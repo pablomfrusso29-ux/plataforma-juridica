@@ -160,6 +160,18 @@ export async function agregarVencimiento(v: {
   o(await supabase.from('vencimientos').insert({ ...v, origen: 'manual' }).select('id'));
 }
 
+/** Vencimiento calculado por el motor de plazos: la base exige la norma. */
+export async function agregarVencimientoCalculado(v: {
+  expediente_id: string;
+  titulo: string;
+  fecha: string;
+  plazo_dias: number;
+  tipo_dias: 'habiles_judiciales' | 'habiles_administrativos';
+  norma: string;
+}) {
+  o(await supabase.from('vencimientos').insert({ ...v, origen: 'calculado' }).select('id'));
+}
+
 export async function marcarVencimiento(id: string, cumplido: boolean) {
   o(await supabase.from('vencimientos').update({ cumplido }).eq('id', id).select('id'));
 }

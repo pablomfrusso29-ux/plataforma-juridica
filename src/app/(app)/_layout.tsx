@@ -31,6 +31,13 @@ export default function AppLayout() {
         }}
       />
       <Tabs.Screen
+        name="plazos"
+        options={{
+          title: 'Plazos',
+          tabBarIcon: icono({ ios: 'hourglass', android: 'hourglass_empty', web: 'hourglass_empty' }),
+        }}
+      />
+      <Tabs.Screen
         name="cuenta"
         options={{ title: 'Cuenta', tabBarIcon: icono({ ios: 'person', android: 'person', web: 'person' }) }}
       />

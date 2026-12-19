@@ -5,8 +5,10 @@ escritos precargados, buscador jurídico por voz, Resolver un caso y toma de
 apuntes de entrevistas. La desarrollan Pablo Russo y Claude. Primera
 jurisdicción: Tierra del Fuego.
 
-**Etapa actual (1 de 6): base.** Ingreso de usuarios, expedientes, partes,
-movimientos con adjuntos, notas y vencimientos cargados a mano.
+**Etapa actual (2 de 6): plazos.** Sobre la base (ingreso de usuarios,
+expedientes, partes, movimientos con adjuntos, notas y vencimientos), el motor
+calcula vencimientos de Tierra del Fuego con su norma y los agenda en el
+expediente.
 
 ## Tecnología
 
@@ -21,9 +23,11 @@ src/app/                 pantallas (cada archivo es una ruta)
   ingresar.tsx           ingreso y alta de cuenta
   (app)/index.tsx        Hoy: vencimientos atrasados, de hoy y de la semana
   (app)/expedientes/     lista, alta, ficha y edición del expediente
+  (app)/plazos.tsx       cálculo de plazos con norma, día por día, y agendado
   (app)/cuenta.tsx       datos de la cuenta y cierre de sesión
 src/components/          piezas de interfaz y paleta (tomada de la maqueta)
 src/lib/                 cliente de Supabase, sesión, consultas, fechas y tipos
+src/lib/plazos/          motor de plazos: reglas con su norma, calendario y pruebas
 supabase/migrations/     esquema de la base, seguridad por filas y bucket de adjuntos
 supabase/tests/          prueba de la seguridad por usuario en un Postgres común
 ```
@@ -76,6 +80,32 @@ psql -d pjtest -f supabase/tests/10-seguridad-por-usuario.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.
+
+## Motor de plazos (Tierra del Fuego)
+
+Todo el cálculo vive en `src/lib/plazos/` y no depende de la base ni de la red.
+
+- `reglas.ts`: cada plazo con días, tipo de días, desde qué acto corre y su
+  norma con enlace. Regímenes cargados: procedimiento administrativo (Ley 141),
+  contencioso administrativo (Ley 133) y Código Procesal Civil, Comercial,
+  Laboral, Rural y Minero (Ley 147). Las reglas cuya fuente no es el texto
+  oficial quedan marcadas `oficial: false` y la app lo muestra.
+- `calendario.ts`: feriados nacionales (Ley 27.399, con el traslado del art. 6
+  y el Decreto 614/2025), feriado provincial (Ley 7), días turísticos por año
+  y ferias judiciales por acordada del STJ.
+- `motor.ts`: cuenta desde el día siguiente a la notificación sin días
+  inhábiles, da el plazo de gracia y el recorrido día por día. Ante la duda
+  (días no laborables, datos que faltan) cuenta el día como hábil y avisa, así
+  el vencimiento nunca queda después del real.
+
+**Mantenimiento anual** (en `calendario.ts`): días turísticos del año
+(`TURISTICOS`), traslados de feriados que caen en fin de semana
+(`TRASLADOS_FIN_DE_SEMANA`) y ferias judiciales de verano e invierno
+(`FERIAS_JUDICIALES`). Mientras falten, el cálculo lo avisa.
+
+```bash
+npm run test:plazos
+```
 
 ## Controles antes de subir cambios
 
