@@ -311,6 +311,8 @@ export const estilos = StyleSheet.create({
   },
   fila: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   opcion: {
+    // Los textos largos se parten en varias líneas en vez de salirse de la pantalla.
+    maxWidth: '100%',
     borderWidth: 1,
     borderColor: color.bordeFuerte,
     borderRadius: 18,
@@ -319,7 +321,7 @@ export const estilos = StyleSheet.create({
     backgroundColor: color.superficie,
   },
   opcionActiva: { borderColor: color.primario, backgroundColor: color.primarioSuave },
-  opcionTexto: { fontSize: 13, color: color.texto },
+  opcionTexto: { fontSize: 13, color: color.texto, flexShrink: 1 },
   chip: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' },
   chipTexto: { fontSize: 12, fontWeight: '600' },
   aviso: { borderWidth: 1, borderRadius: radio.chico, padding: 12 },
