@@ -48,7 +48,7 @@ base, no la app.
 ## Puesta en marcha
 
 1. Creá un proyecto en [Supabase](https://supabase.com/dashboard).
-2. Aplicá la migración: pegá `supabase/migrations/20261219000000_base_expedientes.sql`
+2. Aplicá las migraciones en orden: pegá cada archivo de `supabase/migrations/`
    en el editor SQL del panel, o con la CLI:
    ```bash
    npx supabase login
@@ -71,6 +71,7 @@ Con un Postgres 15 o superior local:
 createdb pjtest   # (00-esquema-simulado.sql también la crea)
 psql -f supabase/tests/00-esquema-simulado.sql
 psql -d pjtest -f supabase/migrations/20261219000000_base_expedientes.sql
+psql -d pjtest -f supabase/migrations/20261219010000_permisos_usuarios.sql
 psql -d pjtest -f supabase/tests/10-seguridad-por-usuario.sql
 ```
 

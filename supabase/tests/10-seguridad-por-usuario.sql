@@ -1,7 +1,6 @@
 -- Prueba que cada abogado vea y toque solo lo suyo. Las líneas marcadas
 -- "debe fallar" tienen que dar error de RLS o de restricción.
 \set ON_ERROR_STOP 0
-grant all on all tables in schema public to authenticated;
 grant all on storage.objects to authenticated;
 insert into auth.users (id, raw_user_meta_data) values ('11111111-1111-1111-1111-111111111111','{"nombre":"Abogada A"}'),('22222222-2222-2222-2222-222222222222','{}');
 select id, nombre, jurisdiccion from perfiles;
