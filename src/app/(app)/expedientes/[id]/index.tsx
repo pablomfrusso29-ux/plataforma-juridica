@@ -170,9 +170,12 @@ export default function DetalleExpediente() {
         <FormVencimiento
           onAgregar={(titulo, fecha) => accion(() => agregarVencimiento({ expediente_id: id, titulo, fecha }))}
         />
-        <TextoSuave chico>
-          Por ahora la fecha se carga a mano. El cálculo automático, con la norma de cada plazo, llega en la próxima etapa.
-        </TextoSuave>
+        <Boton
+          titulo="Calcular un plazo"
+          variante="secundario"
+          chico
+          onPress={() => router.push({ pathname: '/plazos', params: { expediente: id } })}
+        />
       </Seccion>
 
       {/* Historial */}
