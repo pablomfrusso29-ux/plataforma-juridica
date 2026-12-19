@@ -1,0 +1,117 @@
+// Tipos que reflejan las tablas de supabase/migrations.
+
+export type TipoExpediente = 'judicial' | 'administrativo';
+export type EstadoExpediente = 'activo' | 'archivado';
+export type RolParte = 'actora' | 'demandada' | 'tercero' | 'recurrente' | 'organismo' | 'otro';
+export type TipoMovimiento =
+  | 'cedula'
+  | 'providencia'
+  | 'resolucion'
+  | 'escrito_propio'
+  | 'escrito_contraparte'
+  | 'audiencia'
+  | 'nota'
+  | 'otro';
+
+export type Expediente = {
+  id: string;
+  user_id: string;
+  caratula: string;
+  numero: string | null;
+  tipo: TipoExpediente;
+  organismo: string | null;
+  fuero: string | null;
+  jurisdiccion: string;
+  rol_cliente: RolParte | null;
+  estado: EstadoExpediente;
+  fecha_inicio: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DatosExpediente = Pick<
+  Expediente,
+  'caratula' | 'numero' | 'tipo' | 'organismo' | 'fuero' | 'rol_cliente' | 'fecha_inicio'
+>;
+
+export type Parte = {
+  id: string;
+  expediente_id: string;
+  nombre: string;
+  rol: RolParte;
+  es_cliente: boolean;
+  detalle: string | null;
+};
+
+export type Adjunto = {
+  id: string;
+  expediente_id: string;
+  movimiento_id: string | null;
+  storage_path: string;
+  nombre: string;
+  mime: string | null;
+  tamano_bytes: number | null;
+};
+
+export type Movimiento = {
+  id: string;
+  expediente_id: string;
+  fecha: string;
+  tipo: TipoMovimiento;
+  titulo: string;
+  descripcion: string | null;
+  adjuntos?: Adjunto[];
+};
+
+export type Nota = {
+  id: string;
+  expediente_id: string;
+  texto: string;
+  created_at: string;
+};
+
+export type Vencimiento = {
+  id: string;
+  expediente_id: string;
+  movimiento_id: string | null;
+  titulo: string;
+  fecha: string;
+  origen: 'manual' | 'calculado';
+  plazo_dias: number | null;
+  tipo_dias: 'habiles_judiciales' | 'habiles_administrativos' | 'corridos' | null;
+  norma: string | null;
+  cumplido: boolean;
+};
+
+export type VencimientoConExpediente = Vencimiento & {
+  expedientes: Pick<Expediente, 'id' | 'caratula' | 'numero' | 'organismo' | 'tipo'> | null;
+};
+
+export const NOMBRE_TIPO_EXPEDIENTE: Record<TipoExpediente, string> = {
+  judicial: 'Judicial',
+  administrativo: 'Administrativo',
+};
+
+export const NOMBRE_ROL: Record<RolParte, string> = {
+  actora: 'Actora',
+  demandada: 'Demandada',
+  tercero: 'Tercero',
+  recurrente: 'Recurrente',
+  organismo: 'Organismo',
+  otro: 'Otro',
+};
+
+export const NOMBRE_TIPO_MOVIMIENTO: Record<TipoMovimiento, string> = {
+  cedula: 'Cédula',
+  providencia: 'Providencia',
+  resolucion: 'Resolución',
+  escrito_propio: 'Escrito propio',
+  escrito_contraparte: 'Escrito de la contraparte',
+  audiencia: 'Audiencia',
+  nota: 'Nota',
+  otro: 'Otro',
+};
+
+export function opciones<T extends string>(nombres: Record<T, string>) {
+  return (Object.keys(nombres) as T[]).map((valor) => ({ valor, etiqueta: nombres[valor] }));
+}
