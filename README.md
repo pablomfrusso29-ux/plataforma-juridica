@@ -21,10 +21,12 @@ src/app/                 pantallas (cada archivo es una ruta)
   ingresar.tsx           ingreso y alta de cuenta
   (app)/index.tsx        Hoy: vencimientos atrasados, de hoy y de la semana
   (app)/expedientes/     lista, alta, ficha y edición del expediente
+    [id]/entrevistas/    subir audio de entrevista y ver su transcripción
   (app)/cuenta.tsx       datos de la cuenta y cierre de sesión
 src/components/          piezas de interfaz y paleta (tomada de la maqueta)
 src/lib/                 cliente de Supabase, sesión, consultas, fechas y tipos
-supabase/migrations/     esquema de la base, seguridad por filas y bucket de adjuntos
+supabase/migrations/     esquema de la base, seguridad por filas y buckets de archivos
+supabase/functions/      funciones del servidor (transcripción de entrevistas)
 supabase/tests/          prueba de la seguridad por usuario en un Postgres común
 ```
 
@@ -41,6 +43,12 @@ Un único proyecto de Supabase con tablas por módulo. En esta etapa:
 | `adjuntos` | Archivos de cada movimiento, guardados en el bucket privado `adjuntos` |
 | `notas` | Notas internas |
 | `vencimientos` | Agenda. Hoy se cargan a mano; el motor de plazos va a completar los días, el tipo de días y la norma (la base exige la norma en todo vencimiento calculado) |
+
+Apuntes de entrevistas:
+
+| Tabla | Qué guarda |
+|---|---|
+| `entrevistas` | Audio de la entrevista (o resumen dictado) en el bucket privado `entrevistas`, consentimiento del cliente con fecha (obligatorio), transcripción por hablante y apuntes del abogado |
 
 Cada abogado ve y modifica solo lo suyo: lo aseguran las políticas RLS de la
 base, no la app.
@@ -63,6 +71,30 @@ base, no la app.
    npx expo start        # celular con Expo Go, o tecla w para web
    ```
 
+## Transcripción de entrevistas
+
+El abogado sube el audio desde la ficha del expediente, marca el
+consentimiento del cliente y la app llama a la función del servidor
+`transcribir-entrevista` (`supabase/functions/transcribir-entrevista/index.ts`).
+La función le pasa a Deepgram (modelo Nova-3, español, con separación de
+hablantes y `mip_opt_out=true` para que no use el audio para entrenar) un
+enlace temporal al audio, y guarda el resultado en la entrevista.
+
+Puesta en marcha:
+
+1. Aplicá la migración `20261219020000_entrevistas.sql`.
+2. Cargá el secreto `DEEPGRAM_API_KEY` en Supabase → Edge Functions →
+   Secrets (o `npx supabase secrets set DEEPGRAM_API_KEY=...`). La clave
+   nunca va en la app ni en el repositorio.
+3. Publicá la función: `npx supabase functions deploy transcribir-entrevista`,
+   o desde el panel (Edge Functions → Deploy a new function → Via Editor,
+   con el nombre `transcribir-entrevista`, pegando `index.ts`). La función
+   verifica la sesión por su cuenta, así que la verificación de JWT de la
+   plataforma va apagada (`supabase/config.jsonc`).
+
+Límites: audios de hasta 50 MB; la función corre hasta 150 s en el plan
+gratuito de Supabase (400 s en el pago), de sobra para una entrevista típica.
+
 ## Probar la seguridad de la base
 
 Con un Postgres 15 o superior local:
@@ -72,7 +104,9 @@ createdb pjtest   # (00-esquema-simulado.sql también la crea)
 psql -f supabase/tests/00-esquema-simulado.sql
 psql -d pjtest -f supabase/migrations/20261219000000_base_expedientes.sql
 psql -d pjtest -f supabase/migrations/20261219010000_permisos_usuarios.sql
+psql -d pjtest -f supabase/migrations/20261219020000_entrevistas.sql
 psql -d pjtest -f supabase/tests/10-seguridad-por-usuario.sql
+psql -d pjtest -f supabase/tests/20-entrevistas.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.

@@ -115,3 +115,48 @@ export const NOMBRE_TIPO_MOVIMIENTO: Record<TipoMovimiento, string> = {
 export function opciones<T extends string>(nombres: Record<T, string>) {
   return (Object.keys(nombres) as T[]).map((valor) => ({ valor, etiqueta: nombres[valor] }));
 }
+
+// --- Entrevistas ------------------------------------------------------------
+
+export type TipoAudioEntrevista = 'entrevista' | 'dictado';
+export type EstadoEntrevista = 'pendiente' | 'transcribiendo' | 'lista' | 'error';
+
+export type Segmento = { hablante: number; inicio: number; fin: number; texto: string };
+
+export type Entrevista = {
+  id: string;
+  expediente_id: string;
+  titulo: string;
+  fecha_entrevista: string;
+  tipo_audio: TipoAudioEntrevista;
+  consentimiento_cliente: boolean;
+  consentimiento_fecha: string;
+  consentimiento_registrado_at: string;
+  storage_path: string;
+  nombre_archivo: string;
+  mime: string | null;
+  tamano_bytes: number | null;
+  duracion_segundos: number | null;
+  estado: EstadoEntrevista;
+  error_mensaje: string | null;
+  transcripcion: string | null;
+  segmentos?: Segmento[] | null;
+  proveedor: string | null;
+  modelo: string | null;
+  transcripcion_iniciada_at: string | null;
+  transcripta_at: string | null;
+  apuntes: string | null;
+  created_at: string;
+};
+
+export const NOMBRE_TIPO_AUDIO: Record<TipoAudioEntrevista, string> = {
+  entrevista: 'Grabación de la entrevista',
+  dictado: 'Resumen dictado por mí',
+};
+
+export const NOMBRE_ESTADO_ENTREVISTA: Record<EstadoEntrevista, string> = {
+  pendiente: 'Sin transcribir',
+  transcribiendo: 'Transcribiendo…',
+  lista: 'Transcripta',
+  error: 'Error',
+};

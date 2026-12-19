@@ -30,14 +30,17 @@ import {
   borrarVencimiento,
   detalleExpediente,
   enlaceAdjunto,
+  listarEntrevistas,
   marcarVencimiento,
   obtenerExpediente,
   subirAdjunto,
 } from '@/lib/datos';
 import { diasEntre, formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import {
+  NOMBRE_ESTADO_ENTREVISTA,
   NOMBRE_ROL,
   NOMBRE_TIPO_EXPEDIENTE,
+  NOMBRE_TIPO_AUDIO,
   NOMBRE_TIPO_MOVIMIENTO,
   opciones,
   type Movimiento,
@@ -51,8 +54,12 @@ export default function DetalleExpediente() {
   const { sesion } = useAuth();
   const { datos, error, cargando, recargar } = useCarga(
     async () => {
-      const [expediente, detalle] = await Promise.all([obtenerExpediente(id), detalleExpediente(id)]);
-      return { expediente, ...detalle };
+      const [expediente, detalle, entrevistas] = await Promise.all([
+        obtenerExpediente(id),
+        detalleExpediente(id),
+        listarEntrevistas(id),
+      ]);
+      return { expediente, ...detalle, entrevistas };
     },
     id,
   );
@@ -200,6 +207,45 @@ export default function DetalleExpediente() {
         ))}
       </Seccion>
 
+      {/* Entrevistas */}
+      <Seccion titulo="Entrevistas">
+        {datos.entrevistas.length === 0 ? (
+          <TextoSuave>Sin entrevistas. Subí la grabación o un resumen dictado y se transcribe solo.</TextoSuave>
+        ) : null}
+        {datos.entrevistas.map((en) => (
+          <Item key={en.id}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                router.push({ pathname: '/expedientes/[id]/entrevistas/[entrevistaId]', params: { id, entrevistaId: en.id } })
+              }
+              style={({ pressed }) => [{ gap: 4 }, pressed && { opacity: 0.6 }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text style={{ flex: 1, fontSize: 14, fontWeight: '500', color: color.texto }}>🎙 {en.titulo}</Text>
+                <Etiqueta
+                  texto={NOMBRE_ESTADO_ENTREVISTA[en.estado]}
+                  tono={en.estado === 'lista' ? 'ok' : en.estado === 'error' ? 'urgente' : 'primario'}
+                />
+              </View>
+              <TextoSuave chico>
+                {formatoCorto(en.fecha_entrevista)} · {NOMBRE_TIPO_AUDIO[en.tipo_audio]}
+              </TextoSuave>
+              {en.apuntes || en.transcripcion ? (
+                <Text numberOfLines={2} style={{ fontSize: 13, color: color.textoSuave }}>
+                  {en.apuntes || en.transcripcion}
+                </Text>
+              ) : null}
+            </Pressable>
+          </Item>
+        ))}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push({ pathname: '/expedientes/[id]/entrevistas/nueva', params: { id } })}
+          style={{ paddingVertical: 6 }}>
+          <Text style={{ color: color.primario, fontWeight: '600', fontSize: 14 }}>+ Subir audio de entrevista</Text>
+        </Pressable>
+      </Seccion>
+
       {/* Partes */}
       <Seccion titulo="Partes">
         {datos.partes.length === 0 ? <TextoSuave>Sin partes cargadas.</TextoSuave> : null}
@@ -236,7 +282,7 @@ export default function DetalleExpediente() {
       </Seccion>
 
       <View style={{ marginTop: 16, gap: 6 }}>
-        <TextoSuave chico>Borrar el expediente elimina también sus movimientos, adjuntos, notas y vencimientos.</TextoSuave>
+        <TextoSuave chico>Borrar el expediente elimina también sus movimientos, adjuntos, notas, vencimientos y entrevistas.</TextoSuave>
         <BotonBorrar
           titulo="Borrar expediente"
           onConfirmar={async () => {

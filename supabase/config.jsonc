@@ -465,6 +465,14 @@
     // },
   },
 
+  // Funciones del servidor. La sesión del abogado se verifica dentro de la
+  // función (compatible con las claves nuevas de Supabase).
+  "functions": {
+    "transcribir-entrevista": {
+      "verify_jwt": false
+    }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

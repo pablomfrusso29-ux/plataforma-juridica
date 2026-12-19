@@ -19,6 +19,8 @@ export default function ExpedientesLayout() {
       <Stack.Screen name="nuevo" options={{ title: 'Nuevo expediente' }} />
       <Stack.Screen name="[id]/index" options={{ title: 'Expediente' }} />
       <Stack.Screen name="[id]/editar" options={{ title: 'Editar expediente' }} />
+      <Stack.Screen name="[id]/entrevistas/nueva" options={{ title: 'Subir entrevista' }} />
+      <Stack.Screen name="[id]/entrevistas/[entrevistaId]" options={{ title: 'Entrevista' }} />
     </Stack>
   );
 }
