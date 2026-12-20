@@ -1,18 +1,22 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, Switch, Text, View } from 'react-native';
 
-import { Enlace, FilaNota, FilaVencimiento, FormNota, FormVencimiento, Item, Seccion } from '@/components/secciones';
+import { Desplegable, Enlace, FilaNota, FilaVencimiento, FormNota, FormVencimiento, Item, Seccion } from '@/components/secciones';
+import { TarjetaProblema } from '@/components/TarjetaProblema';
 import { color } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Campo, Cargando, Etiqueta, Pantalla, Selector, TextoSuave } from '@/components/ui';
 import {
   agregarNota,
+  agregarTarea,
   agregarVencimiento,
   borrarCaso,
   borrarNota,
+  borrarTarea,
   borrarVencimiento,
   cambiarEtapa,
   detalleCaso,
+  marcarTarea,
   marcarVencimiento,
   obtenerCaso,
 } from '@/lib/datos';
@@ -40,6 +44,16 @@ export default function FichaCaso() {
   }, casoId);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [cerrando, setCerrando] = useState(false);
+  const [ahora, setAhora] = useState(0);
+  const buscando = datos?.problema?.fuentes_estado === 'buscando';
+  useEffect(() => {
+    if (!buscando) return;
+    const t = setInterval(() => {
+      setAhora(Date.now());
+      recargar();
+    }, 5000);
+    return () => clearInterval(t);
+  }, [buscando, recargar]);
 
   async function accion(f: () => Promise<unknown>) {
     setErrorAccion(null);
@@ -139,6 +153,29 @@ export default function FichaCaso() {
         ) : null}
       </Seccion>
 
+      {/* Tareas */}
+      <Seccion titulo="Próximos pasos">
+        {datos.tareas.length === 0 ? <TextoSuave>Sin tareas pendientes.</TextoSuave> : null}
+        {datos.tareas.map((t) => (
+          <Item key={t.id}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Switch value={t.hecha} onValueChange={(h) => accion(() => marcarTarea(t.id, h))} accessibilityLabel="Hecha" />
+              <Text
+                style={{
+                  flex: 1,
+                  fontSize: 14,
+                  color: t.hecha ? color.textoSuave : color.texto,
+                  textDecorationLine: t.hecha ? 'line-through' : 'none',
+                }}>
+                {t.titulo}
+              </Text>
+              <BotonBorrar onConfirmar={() => accion(() => borrarTarea(t.id))} />
+            </View>
+          </Item>
+        ))}
+        <FormTarea onAgregar={(titulo) => accion(() => agregarTarea(casoId, titulo))} />
+      </Seccion>
+
       {/* Vencimientos */}
       <Seccion titulo="Vencimientos" urgente={!!proximo && proximo.fecha <= hoy}>
         {datos.vencimientos.length === 0 ? (
@@ -206,6 +243,29 @@ export default function FichaCaso() {
           <Boton titulo="Subir entrevista" variante="secundario" chico onPress={() => subirAudio('entrevista')} />
         </View>
       </Seccion>
+
+      {/* Análisis de la consulta de la que nació el caso */}
+      {datos.problema ? (
+        <>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+            <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>Análisis de la consulta</Text>
+            {caso.consulta_id ? (
+              <Boton
+                titulo="Ver la consulta"
+                variante="texto"
+                chico
+                onPress={() =>
+                  router.push({
+                    pathname: '/clientes/[clienteId]/consultas/[consultaId]',
+                    params: { clienteId, consultaId: caso.consulta_id! },
+                  })
+                }
+              />
+            ) : null}
+          </View>
+          <TarjetaProblema p={datos.problema} ahora={ahora} onCambio={recargar} onError={setErrorAccion} />
+        </>
+      ) : null}
 
       {/* Expedientes */}
       <Seccion titulo="Expedientes">
@@ -352,5 +412,35 @@ function FormCierre({
       </View>
       <TextoSuave chico>Al cerrar el caso, sus expedientes pasan a archivados.</TextoSuave>
     </View>
+  );
+}
+
+function FormTarea({ onAgregar }: { onAgregar: (titulo: string) => Promise<void> }) {
+  const [titulo, setTitulo] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  return (
+    <Desplegable titulo="Agregar tarea">
+      {(cerrar) => (
+        <>
+          <Campo etiqueta="Qué hay que hacer" value={titulo} onChangeText={setTitulo} placeholder="Ej.: Pedir los recibos de sueldo" />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Boton
+              titulo="Agregar"
+              chico
+              cargando={guardando}
+              deshabilitado={!titulo.trim()}
+              onPress={async () => {
+                setGuardando(true);
+                await onAgregar(titulo.trim());
+                setGuardando(false);
+                setTitulo('');
+                cerrar();
+              }}
+            />
+            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
+          </View>
+        </>
+      )}
+    </Desplegable>
   );
 }

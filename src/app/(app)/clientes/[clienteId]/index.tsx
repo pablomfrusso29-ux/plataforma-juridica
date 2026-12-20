@@ -1,11 +1,11 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 
-import { Seccion } from '@/components/secciones';
+import { Item, Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Cargando, Etiqueta, Pantalla, Tarjeta, TextoSuave } from '@/components/ui';
-import { borrarCliente, listarCasosDeCliente, obtenerCliente } from '@/lib/datos';
+import { borrarCliente, listarCasosDeCliente, listarConsultasDeCliente, obtenerCliente } from '@/lib/datos';
 import { formatoCorto } from '@/lib/fechas';
 import { NOMBRE_ETAPA, NOMBRE_RESULTADO, NOMBRE_TIPO_CLIENTE } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
@@ -13,8 +13,12 @@ import { useCarga } from '@/lib/useCarga';
 export default function FichaCliente() {
   const { clienteId } = useLocalSearchParams<{ clienteId: string }>();
   const { datos, error, cargando } = useCarga(async () => {
-    const [cliente, casos] = await Promise.all([obtenerCliente(clienteId), listarCasosDeCliente(clienteId)]);
-    return { cliente, casos };
+    const [cliente, casos, consultas] = await Promise.all([
+      obtenerCliente(clienteId),
+      listarCasosDeCliente(clienteId),
+      listarConsultasDeCliente(clienteId),
+    ]);
+    return { cliente, casos, consultas };
   }, clienteId);
   const [verCerrados, setVerCerrados] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
@@ -77,10 +81,53 @@ export default function FichaCliente() {
 
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
 
+      <Seccion titulo="Consultas">
+        <View style={{ flexDirection: 'row' }}>
+          <Boton
+            titulo="Nueva consulta"
+            onPress={() => router.push({ pathname: '/clientes/[clienteId]/consultas/nueva', params: { clienteId } })}
+          />
+        </View>
+        {datos.consultas.length === 0 ? (
+          <TextoSuave>
+            Empezá por acá: subí el audio de WhatsApp o la entrevista, y la consulta te propone los problemas jurídicos y
+            el camino para cada uno.
+          </TextoSuave>
+        ) : null}
+        {datos.consultas.map((q) => {
+          const propuestos = q.problemas.filter((p) => p.estado === 'propuesto').length;
+          const aceptados = q.problemas.filter((p) => p.estado === 'aceptado').length;
+          return (
+            <Item key={q.id}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  router.push({ pathname: '/clientes/[clienteId]/consultas/[consultaId]', params: { clienteId, consultaId: q.id } })
+                }
+                style={({ pressed }) => [{ gap: 4 }, pressed && { opacity: 0.6 }]}>
+                <Text style={{ fontSize: 14, fontWeight: '500', color: color.texto }}>{q.titulo}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                  <TextoSuave chico>{formatoCorto(q.fecha)}</TextoSuave>
+                  {q.analisis_estado === 'generando' ? <Etiqueta texto="Analizando…" tono="primario" /> : null}
+                  {!q.analisis_estado ? <Etiqueta texto="Sin analizar" /> : null}
+                  {propuestos > 0 ? (
+                    <Etiqueta texto={`${propuestos} ${propuestos === 1 ? 'problema por decidir' : 'problemas por decidir'}`} tono="urgente" />
+                  ) : null}
+                  {aceptados > 0 ? (
+                    <Etiqueta texto={`${aceptados} ${aceptados === 1 ? 'caso abierto' : 'casos abiertos'}`} tono="ok" />
+                  ) : null}
+                </View>
+              </Pressable>
+            </Item>
+          );
+        })}
+      </Seccion>
+
       <Seccion titulo="Casos">
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           <Boton
-            titulo="Nuevo caso"
+            titulo="Nuevo caso a mano"
+            variante="secundario"
             chico
             onPress={() => router.push({ pathname: '/clientes/[clienteId]/casos/nuevo', params: { clienteId } })}
           />
@@ -95,7 +142,7 @@ export default function FichaCliente() {
         </View>
         {lista.length === 0 ? (
           <TextoSuave>
-            {verCerrados ? 'No hay casos cerrados.' : 'No hay casos abiertos. Abrí uno con la primera consulta.'}
+            {verCerrados ? 'No hay casos cerrados.' : 'No hay casos abiertos. Se abren desde una consulta, o a mano.'}
           </TextoSuave>
         ) : null}
       </Seccion>
@@ -123,7 +170,7 @@ export default function FichaCliente() {
       ))}
 
       <View style={{ marginTop: 16, gap: 6 }}>
-        <TextoSuave chico>Borrar el cliente elimina todos sus casos, expedientes, audios y archivos.</TextoSuave>
+        <TextoSuave chico>Borrar el cliente elimina todas sus consultas, casos, expedientes, audios y archivos.</TextoSuave>
         <BotonBorrar
           titulo="Borrar cliente"
           onConfirmar={async () => {

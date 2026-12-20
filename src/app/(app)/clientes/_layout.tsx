@@ -6,6 +6,7 @@ import { color } from '@/components/tema';
 export const unstable_settings = { initialRouteName: 'index' };
 
 const C = '[clienteId]/casos/[casoId]';
+const Q = '[clienteId]/consultas/[consultaId]';
 
 export default function ClientesLayout() {
   return (
@@ -22,6 +23,10 @@ export default function ClientesLayout() {
       <Stack.Screen name="[clienteId]/index" options={{ title: 'Cliente' }} />
       <Stack.Screen name="[clienteId]/editar" options={{ title: 'Editar cliente' }} />
       <Stack.Screen name="[clienteId]/casos/nuevo" options={{ title: 'Nuevo caso' }} />
+      <Stack.Screen name="[clienteId]/consultas/nueva" options={{ title: 'Nueva consulta' }} />
+      <Stack.Screen name={`${Q}/index`} options={{ title: 'Consulta' }} />
+      <Stack.Screen name={`${Q}/audio`} options={{ title: 'Subir audio' }} />
+      <Stack.Screen name={`${Q}/entrevistas/[entrevistaId]`} options={{ title: 'Audio' }} />
       <Stack.Screen name={`${C}/index`} options={{ title: 'Caso' }} />
       <Stack.Screen name={`${C}/editar`} options={{ title: 'Editar caso' }} />
       <Stack.Screen name={`${C}/audio`} options={{ title: 'Subir audio' }} />

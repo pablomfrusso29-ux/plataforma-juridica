@@ -11,6 +11,10 @@ import type {
   DatosExpediente,
   EtapaCaso,
   ResultadoCaso,
+  Consulta,
+  FuenteEncontrada,
+  Problema,
+  Tarea,
   Entrevista,
   Expediente,
   Movimiento,
@@ -70,6 +74,8 @@ export async function actualizarCliente(id: string, datos: Partial<DatosCliente>
 export async function borrarCliente(id: string): Promise<void> {
   const casos = o(await supabase.from('casos').select('id').eq('cliente_id', id));
   await borrarArchivosDeCasos(casos.map((c) => c.id));
+  const consultas = o(await supabase.from('consultas').select('id').eq('cliente_id', id));
+  await borrarAudiosDeConsultas(consultas.map((c) => c.id));
   o(await supabase.from('clientes').delete().eq('id', id).select('id'));
 }
 
@@ -135,17 +141,32 @@ export type DetalleCaso = {
   expedientes: Expediente[];
   notas: Nota[];
   vencimientos: Vencimiento[];
+  tareas: Tarea[];
+  /** El problema de la consulta del que nació el caso, con su análisis y fuentes. */
+  problema: Problema | null;
   entrevistas: Entrevista[];
 };
 
 export async function detalleCaso(id: string): Promise<DetalleCaso> {
-  const [expedientes, notas, vencimientos, entrevistas] = await Promise.all([
+  const [expedientes, notas, vencimientos, tareas, problema] = await Promise.all([
     supabase.from('expedientes').select('*').eq('caso_id', id).order('created_at'),
     supabase.from('notas').select('*').eq('caso_id', id).order('created_at', { ascending: false }),
     supabase.from('vencimientos').select('*').eq('caso_id', id).order('cumplido').order('fecha'),
-    listarEntrevistas(id),
+    supabase.from('tareas').select('*').eq('caso_id', id).order('hecha').order('created_at'),
+    supabase.from('problemas').select('*').eq('caso_id', id).limit(1),
   ]);
-  return { expedientes: o(expedientes), notas: o(notas), vencimientos: o(vencimientos), entrevistas };
+  const caso = o<{ consulta_id: string | null } | null>(
+    await supabase.from('casos').select('consulta_id').eq('id', id).maybeSingle(),
+  );
+  const entrevistas = await listarEntrevistas({ casoId: id, consultaId: caso?.consulta_id });
+  return {
+    expedientes: o(expedientes),
+    notas: o(notas),
+    vencimientos: o(vencimientos),
+    tareas: o(tareas),
+    problema: (o(problema) as Problema[])[0] ?? null,
+    entrevistas,
+  };
 }
 
 /** Borra el caso con sus expedientes, entrevistas y archivos. */
@@ -171,6 +192,97 @@ async function borrarArchivosDeCasos(casoIds: string[]) {
   }
 }
 
+async function borrarAudiosDeConsultas(consultaIds: string[]) {
+  if (consultaIds.length === 0) return;
+  const audios = o(await supabase.from('entrevistas').select('storage_path').in('consulta_id', consultaIds));
+  if (audios.length > 0) {
+    const r = await supabase.storage.from('entrevistas').remove(audios.map((a) => a.storage_path));
+    if (r.error) throw new Error(r.error.message);
+  }
+}
+
+// --- Tareas -------------------------------------------------------------------
+
+export async function agregarTarea(caso_id: string, titulo: string) {
+  o(await supabase.from('tareas').insert({ caso_id, titulo }).select('id'));
+}
+
+export async function marcarTarea(id: string, hecha: boolean) {
+  o(await supabase.from('tareas').update({ hecha }).eq('id', id).select('id'));
+}
+
+export async function borrarTarea(id: string) {
+  o(await supabase.from('tareas').delete().eq('id', id).select('id'));
+}
+
+// --- Consultas ----------------------------------------------------------------
+
+export type ConsultaConResumen = Consulta & { problemas: Pick<Problema, 'id' | 'estado'>[] };
+
+export async function listarConsultasDeCliente(clienteId: string): Promise<ConsultaConResumen[]> {
+  return o(
+    await supabase
+      .from('consultas')
+      .select('*, problemas(id, estado)')
+      .eq('cliente_id', clienteId)
+      .order('fecha', { ascending: false })
+      .order('created_at', { ascending: false }),
+  ) as unknown as ConsultaConResumen[];
+}
+
+export async function obtenerConsulta(id: string): Promise<Consulta | null> {
+  return o(await supabase.from('consultas').select('*').eq('id', id).maybeSingle());
+}
+
+export async function crearConsulta(datos: { cliente_id: string; titulo: string; fecha: string; relato: string | null }) {
+  return o<Consulta>(await supabase.from('consultas').insert(datos).select().single());
+}
+
+export async function actualizarConsulta(id: string, datos: Partial<Pick<Consulta, 'titulo' | 'fecha' | 'relato'>>) {
+  o(await supabase.from('consultas').update(datos).eq('id', id).select('id'));
+}
+
+/** Borra la consulta con sus audios y problemas. Los casos que nacieron de ella quedan. */
+export async function borrarConsulta(id: string) {
+  await borrarAudiosDeConsultas([id]);
+  o(await supabase.from('consultas').delete().eq('id', id).select('id'));
+}
+
+export async function listarProblemas(consultaId: string): Promise<Problema[]> {
+  return o(await supabase.from('problemas').select('*').eq('consulta_id', consultaId).order('orden'));
+}
+
+/** Pide al servidor que analice la consulta y proponga los problemas jurídicos. */
+export async function analizarConsulta(consultaId: string) {
+  await llamarServidor({ consulta_id: consultaId, accion: 'analizar' }, 'analizar-consulta');
+}
+
+/** Pide al servidor que busque normas y fallos para un problema. */
+export async function buscarFuentes(problemaId: string) {
+  await llamarServidor({ problema_id: problemaId, accion: 'fuentes' }, 'analizar-consulta');
+}
+
+/** Acepta el problema: crea el caso con su etapa y su primera tarea. Devuelve el id del caso. */
+export async function aceptarProblema(problemaId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('aceptar_problema', { p_problema_id: problemaId });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+
+export async function cambiarEstadoProblema(id: string, estado: 'propuesto' | 'descartado') {
+  o(await supabase.from('problemas').update({ estado }).eq('id', id).select('id'));
+}
+
+/** Guarda una fuente encontrada en la biblioteca del abogado (sin marcarla como cotejada). */
+export async function guardarEnBiblioteca(f: FuenteEncontrada) {
+  o(
+    await supabase
+      .from('fuentes')
+      .insert({ tipo: f.tipo, titulo: f.cita, url: f.url, sumario: f.sumario, voces: f.voces })
+      .select('id'),
+  );
+}
+
 // --- Expedientes ------------------------------------------------------------
 
 export async function listarExpedientes(estado: 'activo' | 'archivado'): Promise<Expediente[]> {
@@ -190,7 +302,7 @@ export async function obtenerExpediente(id: string): Promise<Expediente | null> 
 export async function crearExpediente(casoId: string, datos: DatosExpediente): Promise<Expediente> {
   const exp = o<Expediente>(await supabase.from('expedientes').insert({ ...datos, caso_id: casoId }).select().single());
   // Si el caso estaba en consulta, negociación o mediación, pasa a juicio o trámite.
-  await supabase.from('casos').update({ etapa: 'tramite' }).eq('id', casoId).in('etapa', ['consulta', 'negociacion', 'mediacion']);
+  await supabase.from('casos').update({ etapa: 'tramite' }).eq('id', casoId).in('etapa', ['consulta', 'intimacion', 'negociacion', 'mediacion']);
   return exp;
 }
 
@@ -368,17 +480,20 @@ export async function enlaceAdjunto(ruta: string): Promise<string> {
 export const MAX_BYTES_AUDIO = 50 * 1024 * 1024;
 
 const COLUMNAS_LISTA =
-  'id, caso_id, expediente_id, titulo, fecha_entrevista, tipo_audio, consentimiento_cliente, consentimiento_fecha, ' +
+  'id, caso_id, consulta_id, expediente_id, titulo, fecha_entrevista, tipo_audio, consentimiento_cliente, consentimiento_fecha, ' +
   'consentimiento_registrado_at, storage_path, nombre_archivo, mime, tamano_bytes, duracion_segundos, estado, ' +
   'error_mensaje, transcripcion, proveedor, modelo, transcripcion_iniciada_at, transcripta_at, apuntes, resumen, ' +
   'resumen_estado, resumen_error, resumen_modelo, resumen_iniciado_at, resumido_at, created_at';
 
-export async function listarEntrevistas(casoId: string): Promise<Entrevista[]> {
+/** Audios de un caso (y de la consulta de la que nació) o de una consulta. */
+export async function listarEntrevistas(de: { casoId?: string; consultaId?: string | null }): Promise<Entrevista[]> {
+  const filtros = [de.casoId && `caso_id.eq.${de.casoId}`, de.consultaId && `consulta_id.eq.${de.consultaId}`].filter(Boolean);
+  if (filtros.length === 0) return [];
   return o(
     await supabase
       .from('entrevistas')
       .select(COLUMNAS_LISTA)
-      .eq('caso_id', casoId)
+      .or(filtros.join(','))
       .order('fecha_entrevista', { ascending: false })
       .order('created_at', { ascending: false }),
   ) as unknown as Entrevista[];
@@ -417,7 +532,9 @@ export function mimeDeAudio(nombre: string, mime: string | null): string | null 
  */
 export async function subirEntrevista(args: {
   userId: string;
-  casoId: string;
+  /** Un caso o una consulta (uno de los dos). */
+  casoId?: string;
+  consultaId?: string;
   uri: string;
   nombre: string;
   mime: string;
@@ -426,7 +543,9 @@ export async function subirEntrevista(args: {
   tipoAudio: TipoAudioEntrevista;
   consentimientoFecha: string;
 }): Promise<{ id: string; errorTranscripcion: string | null }> {
-  const ruta = `${args.userId}/${args.casoId}/${Date.now()}-${nombreSeguro(args.nombre)}`;
+  const carpeta = args.casoId ?? args.consultaId;
+  if (!carpeta) throw new Error('Falta el caso o la consulta.');
+  const ruta = `${args.userId}/${carpeta}/${Date.now()}-${nombreSeguro(args.nombre)}`;
   const cuerpo = await (await fetch(args.uri)).arrayBuffer();
   if (cuerpo.byteLength > MAX_BYTES_AUDIO) {
     throw new Error('El audio pesa más de 50 MB. Probá exportarlo en m4a o mp3 con menor calidad.');
@@ -436,7 +555,8 @@ export async function subirEntrevista(args: {
   const r = await supabase
     .from('entrevistas')
     .insert({
-      caso_id: args.casoId,
+      caso_id: args.casoId ?? null,
+      consulta_id: args.consultaId ?? null,
       titulo: args.titulo,
       fecha_entrevista: args.fechaEntrevista,
       tipo_audio: args.tipoAudio,
@@ -472,8 +592,8 @@ export async function resumirEntrevista(id: string): Promise<void> {
   await llamarServidor({ entrevista_id: id, accion: 'resumir' });
 }
 
-async function llamarServidor(body: Record<string, string>): Promise<void> {
-  const { error } = await supabase.functions.invoke('transcribir-entrevista', { body });
+async function llamarServidor(body: Record<string, string>, funcion = 'transcribir-entrevista'): Promise<void> {
+  const { error } = await supabase.functions.invoke(funcion, { body });
   if (!error) return;
   if (error instanceof FunctionsHttpError) {
     try {
