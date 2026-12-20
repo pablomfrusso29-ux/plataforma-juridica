@@ -1,138 +1,220 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
-import { ChipVoz } from '@/components/SelectorVoces';
+import { InsigniaTipo } from '@/components/InsigniaTipo';
+import { MisFuentes } from '@/components/MisFuentes';
 import { color } from '@/components/tema';
-import { Aviso, Boton, Campo, Cargando, Etiqueta, Pantalla, Selector, Tarjeta, TextoSuave, Titulo, estilos } from '@/components/ui';
-import { listarFuentes, type FuenteConCasos } from '@/lib/datos';
+import { Aviso, Boton, Campo, Cargando, Pantalla, Selector, Tarjeta, TextoSuave, Titulo, estilos } from '@/components/ui';
+import { listarBiblioteca, NOMBRE_TIPO_BIBLIOTECA, type ItemBiblioteca, type TipoBiblioteca } from '@/lib/biblioteca';
 import { formatoCorto } from '@/lib/fechas';
-import { normalizar } from '@/lib/tesauro';
-import { NOMBRE_TIPO_FUENTE, opciones, type TipoFuente } from '@/lib/tipos';
+import { buscarVoces, normalizar } from '@/lib/tesauro';
 import { useCarga } from '@/lib/useCarga';
 
-type Estado = 'cotejadas' | 'sin_cotejar';
+type Vista = 'general' | 'mias';
+
+const TIPOS = Object.keys(NOMBRE_TIPO_BIBLIOTECA) as TipoBiblioteca[];
+const POR_PAGINA = 40;
 
 export default function Biblioteca() {
-  const { datos, error, cargando } = useCarga(listarFuentes);
+  // La voz elegida va en la dirección, así los chips de una ficha llevan a la búsqueda.
+  const params = useLocalSearchParams<{ voz?: string }>();
+  const voz = params.voz || null;
+  const setVoz = (v: string | null) => router.setParams({ voz: v ?? '' });
+
+  const [vista, setVista] = useState<Vista>('general');
+  const { datos, error, cargando } = useCarga(listarBiblioteca);
   const [busqueda, setBusqueda] = useState('');
-  const [tipo, setTipo] = useState<TipoFuente | null>(null);
-  const [estado, setEstado] = useState<Estado | null>(null);
-  const [voz, setVoz] = useState<string | null>(null);
+  const [tipo, setTipo] = useState<TipoBiblioteca | null>(null);
+  const [mostrar, setMostrar] = useState(POR_PAGINA);
 
   const q = normalizar(busqueda);
-  const lista = (datos ?? []).filter(
-    (f) =>
-      (!tipo || f.tipo === tipo) &&
-      (!estado || f.verificada === (estado === 'cotejadas')) &&
-      (!voz || f.voces.includes(voz)) &&
-      (!q || coincide(f, q)),
+  const todos = useMemo(() => datos ?? [], [datos]);
+  const porVoz = voz ? todos.filter((i) => i.voces.includes(voz)) : todos;
+  const porTexto = q ? porVoz.filter((i) => coincide(i, q)) : porVoz;
+  const lista = tipo ? porTexto.filter((i) => i.tipo === tipo) : porTexto;
+
+  // Cantidades por tipo y por voz, sobre lo que queda con los otros filtros.
+  const cantidadTipo = contar(porTexto.map((i) => i.tipo));
+  const cantidadVoz = contar(
+    (tipo ? porTexto.filter((i) => i.tipo === tipo) : porTexto).flatMap((i) => i.voces),
   );
-  const tiposPresentes = new Set((datos ?? []).map((f) => f.tipo));
-  const hayFiltro = !!(busqueda || tipo || estado || voz);
+  const vocesFrecuentes = [...cantidadVoz.entries()]
+    .filter(([v]) => v !== voz)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 12);
+
+  // Voces que coinciden con lo que se escribe: las que tienen fuentes primero
+  // y después las del tesauro que todavía no tienen ninguna.
+  const todasLasVoces = useMemo(() => contar(todos.flatMap((i) => i.voces)), [todos]);
+  const sugeridas = useMemo(() => {
+    if (q.length < 3) return [];
+    const conFuentes = [...todasLasVoces.entries()]
+      .filter(([v]) => normalizar(v).includes(q))
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6);
+    const ya = new Set(conFuentes.map(([v]) => normalizar(v)));
+    const delTesauro = buscarVoces(busqueda, 6)
+      .filter((v) => !ya.has(normalizar(v.voz)))
+      .slice(0, Math.max(0, 6 - conFuentes.length))
+      .map((v) => [v.voz, 0] as [string, number]);
+    return [...conFuentes, ...delTesauro].filter(([v]) => v !== voz);
+  }, [q, busqueda, todasLasVoces, voz]);
+
+  const hayFiltro = !!(q || tipo || voz);
 
   return (
     <Pantalla>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-        <Titulo>Biblioteca</Titulo>
-        <Boton titulo="Nueva" onPress={() => router.push('/biblioteca/nueva')} />
-      </View>
-      <TextoSuave>
-        Tus normas, fallos, dictámenes y doctrina, cada uno con su enlace a la fuente pública. Las consultas también buscan
-        acá.
-      </TextoSuave>
-
-      <Campo
-        etiqueta="Buscar"
-        value={busqueda}
-        onChangeText={setBusqueda}
-        placeholder="Cita, tribunal, voz o palabra"
-        autoCorrect={false}
+      <Titulo>Biblioteca</Titulo>
+      <Selector<Vista>
+        opciones={[
+          { valor: 'general', etiqueta: 'Normas, fallos y dictámenes' },
+          { valor: 'mias', etiqueta: 'Mis fuentes' },
+        ]}
+        valor={vista}
+        onCambio={(v) => v && setVista(v)}
       />
-      {datos && datos.length > 0 ? (
+
+      {vista === 'mias' ? (
+        <MisFuentes />
+      ) : (
         <>
-          <Selector
-            opciones={opciones(NOMBRE_TIPO_FUENTE).filter((o) => tiposPresentes.has(o.valor))}
-            valor={tipo}
-            onCambio={setTipo}
-            permitirVacio
+          <Campo
+            etiqueta="Buscar"
+            value={busqueda}
+            onChangeText={(t) => {
+              setBusqueda(t);
+              setMostrar(POR_PAGINA);
+            }}
+            placeholder="Palabra, carátula o voz del tesauro"
+            autoCorrect={false}
           />
-          <Selector<Estado>
-            opciones={[
-              { valor: 'cotejadas', etiqueta: 'Cotejadas' },
-              { valor: 'sin_cotejar', etiqueta: 'Sin cotejar' },
-            ]}
-            valor={estado}
-            onCambio={setEstado}
-            permitirVacio
-          />
-        </>
-      ) : null}
-      {voz ? (
-        <View style={estilos.fila}>
-          <TextoSuave>Voz:</TextoSuave>
-          <ChipVoz voz={voz} onQuitar={() => setVoz(null)} />
-        </View>
-      ) : null}
-
-      {error ? <Aviso texto={`No se pudo cargar la biblioteca: ${error}`} /> : null}
-      {cargando && !datos ? <Cargando /> : null}
-
-      {datos && hayFiltro ? (
-        <TextoSuave chico>
-          {lista.length} de {datos.length} {datos.length === 1 ? 'fuente' : 'fuentes'}
-        </TextoSuave>
-      ) : null}
-
-      {datos && lista.length === 0 ? (
-        <Tarjeta>
-          <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>
-            {hayFiltro ? 'No hay fuentes que coincidan' : 'Tu biblioteca está vacía'}
-          </Text>
-          {!hayFiltro ? (
-            <TextoSuave>
-              Guardá acá las fuentes que encuentres al analizar una consulta («Guardar en la biblioteca»), o cargalas a mano
-              con «Nueva». Cada una necesita su enlace a la fuente pública.
-            </TextoSuave>
-          ) : null}
-        </Tarjeta>
-      ) : null}
-
-      {lista.map((f) => (
-        <Tarjeta key={f.id} onPress={() => router.push({ pathname: '/biblioteca/[fuenteId]', params: { fuenteId: f.id } })}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            <Etiqueta texto={NOMBRE_TIPO_FUENTE[f.tipo]} />
-            {f.verificada ? <Etiqueta texto="Cotejada" tono="ok" /> : <Etiqueta texto="Sin cotejar" />}
-            {f.caso_fuentes.length > 0 ? (
-              <Etiqueta
-                texto={`En ${f.caso_fuentes.length} ${f.caso_fuentes.length === 1 ? 'caso' : 'casos'}`}
-                tono="primario"
-              />
-            ) : null}
-          </View>
-          <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>{f.titulo}</Text>
-          {f.organismo || f.fecha ? (
-            <TextoSuave chico>{[f.organismo, f.fecha && formatoCorto(f.fecha)].filter(Boolean).join(' · ')}</TextoSuave>
-          ) : null}
-          {f.sumario ? (
-            <Text numberOfLines={2} style={{ fontSize: 14, color: color.texto }}>
-              {f.sumario}
-            </Text>
-          ) : null}
-          {f.voces.length > 0 ? (
-            <View style={[estilos.fila, { marginTop: 4 }]}>
-              {f.voces.map((v) => (
-                <ChipVoz key={v} voz={v} onPress={() => setVoz(v)} />
-              ))}
+          {sugeridas.length > 0 ? (
+            <View style={{ gap: 6 }}>
+              <TextoSuave chico>Buscar por voz</TextoSuave>
+              <View style={estilos.fila}>
+                {sugeridas.map(([v, n]) => (
+                  <ChipConCantidad
+                    key={v}
+                    voz={v}
+                    cantidad={n}
+                    onPress={() => {
+                      setVoz(v);
+                      setBusqueda('');
+                    }}
+                  />
+                ))}
+              </View>
             </View>
           ) : null}
-        </Tarjeta>
-      ))}
+
+          {voz ? (
+            <View style={[estilos.fila, { gap: 6 }]}>
+              <TextoSuave>Voz:</TextoSuave>
+              <ChipConCantidad voz={voz} cantidad={porVoz.length} activo onPress={() => setVoz(null)} />
+            </View>
+          ) : null}
+
+          {datos ? (
+            <Selector<TipoBiblioteca>
+              opciones={TIPOS.map((t) => ({
+                valor: t,
+                etiqueta: `${NOMBRE_TIPO_BIBLIOTECA[t]} · ${cantidadTipo.get(t) ?? 0}`,
+              }))}
+              valor={tipo}
+              onCambio={(t) => {
+                setTipo(t);
+                setMostrar(POR_PAGINA);
+              }}
+              permitirVacio
+            />
+          ) : null}
+
+          {vocesFrecuentes.length > 0 ? (
+            <View style={{ gap: 6 }}>
+              <TextoSuave chico>Voces más frecuentes</TextoSuave>
+              <View style={estilos.fila}>
+                {vocesFrecuentes.map(([v, n]) => (
+                  <ChipConCantidad key={v} voz={v} cantidad={n} onPress={() => setVoz(v)} />
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          {error ? <Aviso texto={`No se pudo cargar la biblioteca: ${error}`} /> : null}
+          {cargando && !datos ? <Cargando /> : null}
+
+          {datos ? (
+            <TextoSuave chico>
+              {hayFiltro ? `${lista.length} de ${todos.length}` : todos.length}{' '}
+              {todos.length === 1 ? 'fuente' : 'fuentes'}
+            </TextoSuave>
+          ) : null}
+
+          {datos && lista.length === 0 ? (
+            <Tarjeta>
+              <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>No hay fuentes que coincidan</Text>
+              {tipo === 'plenaria' ? (
+                <TextoSuave>Las resoluciones plenarias están en revisión y todavía no se muestran.</TextoSuave>
+              ) : null}
+            </Tarjeta>
+          ) : null}
+
+          {lista.slice(0, mostrar).map((i) => (
+            <Tarjeta key={i.id} onPress={() => router.push({ pathname: '/biblioteca/[id]', params: { id: i.id } })}>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                <InsigniaTipo tipo={i.tipo} chica />
+                <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>{i.titulo}</Text>
+              </View>
+              <TextoSuave chico>{[i.categoria, i.fecha && formatoCorto(i.fecha)].filter(Boolean).join(' · ')}</TextoSuave>
+              {i.voces.length > 0 ? (
+                <Text numberOfLines={1} style={{ fontSize: 13, color: color.primario }}>
+                  {i.voces.slice(0, 3).join(' · ')}
+                  {i.voces.length > 3 ? ` y ${i.voces.length - 3} más` : ''}
+                </Text>
+              ) : null}
+            </Tarjeta>
+          ))}
+          {lista.length > mostrar ? (
+            <Boton titulo={`Mostrar más (${lista.length - mostrar})`} variante="secundario" onPress={() => setMostrar(mostrar + POR_PAGINA)} />
+          ) : null}
+        </>
+      )}
     </Pantalla>
   );
 }
 
-function coincide(f: FuenteConCasos, q: string) {
-  const textos = [f.titulo, f.organismo, f.jurisdiccion, f.identificador, f.sumario, f.texto, ...f.voces];
-  return textos.some((t) => t && normalizar(t).includes(q));
+function ChipConCantidad({
+  voz,
+  cantidad,
+  activo,
+  onPress,
+}: {
+  voz: string;
+  cantidad: number;
+  activo?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={activo ? `Quitar la voz ${voz}` : `Buscar por la voz ${voz}`}
+      onPress={onPress}
+      style={[estilos.opcion, { minHeight: 44, paddingVertical: 8 }, activo && estilos.opcionActiva]}>
+      <Text style={[estilos.opcionTexto, { fontSize: 14 }, activo && { color: color.primario, fontWeight: '600' }]}>
+        {voz} <Text style={{ color: color.textoSuave }}>{cantidad}</Text>
+        {activo ? '  ✕' : ''}
+      </Text>
+    </Pressable>
+  );
+}
+
+function contar<T>(valores: T[]) {
+  const m = new Map<T, number>();
+  for (const v of valores) m.set(v, (m.get(v) ?? 0) + 1);
+  return m;
+}
+
+function coincide(i: ItemBiblioteca, q: string) {
+  return [i.titulo, i.categoria, ...i.voces].some((t) => normalizar(t).includes(q));
 }

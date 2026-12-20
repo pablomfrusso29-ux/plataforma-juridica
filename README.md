@@ -90,6 +90,17 @@ Biblioteca jurídica (pestaña «Biblioteca»: buscar por cita, tribunal, voz o 
 Cada abogado ve y modifica solo lo suyo: lo aseguran las políticas RLS de la
 base, no la app.
 
+Biblioteca normativa compartida (pestaña «Biblioteca» → «Normas, fallos y dictámenes»; la cargan los administradores y todos los usuarios la leen):
+
+| Tabla | Qué guarda |
+|---|---|
+| `biblioteca_normas`, `biblioteca_articulos` | Normas y su articulado vigente (la ficha de una norma muestra los artículos) |
+| `biblioteca_versiones`, `biblioteca_modificaciones`, `biblioteca_reglamentacion`, `biblioteca_notas` | Historia y reglamentación de cada artículo (todavía no se muestran) |
+| `biblioteca_referencias` | Fallos, dictámenes, resoluciones plenarias, doctrina y normativa relacionada. La app solo muestra las que tienen fuente pública (`enlace_interno = false`) y resumen revisado (`requiere_revision = false`) |
+| `biblioteca_sumarios` | Sumarios de cada referencia: supuesto, regla resultante, fundamento y voces. Los escribe un editor (`"rol": "editor"` en app_metadata) y la app muestra solo los validados |
+
+La ficha de fuente (`src/app/(app)/biblioteca/[id].tsx`) tiene «Ver documento», «Copiar cita» y «Agregar al caso» (que guarda una copia en «Mis fuentes» y la vincula al caso). En la web, desde 900 px de ancho, muestra el análisis y el documento lado a lado; si el sitio oficial no deja embeber el documento en 4 segundos, ofrece abrirlo en una pestaña nueva. Capturas en `docs/capturas/ficha-de-fuente/`.
+
 ## Puesta en marcha
 
 1. Creá un proyecto en [Supabase](https://supabase.com/dashboard).
@@ -194,6 +205,9 @@ psql -d pjtest -1 -f supabase/migrations/20261222000000_consultas.sql
 psql -d pjtest -f supabase/tests/40-consultas.sql
 psql -d pjtest -1 -f supabase/migrations/20261223000000_honorarios.sql
 psql -d pjtest -f supabase/tests/50-honorarios.sql
+psql -d pjtest -1 -f supabase/migrations/20261224000000_biblioteca_normativa.sql
+psql -d pjtest -1 -f supabase/migrations/20261224010000_biblioteca_sumarios.sql
+psql -d pjtest -f supabase/tests/60-biblioteca.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.

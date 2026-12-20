@@ -11,7 +11,7 @@ export default function NuevaFuente() {
         textoBoton="Guardar en la biblioteca"
         onGuardar={async (datos) => {
           const f = await crearFuente(datos);
-          router.replace({ pathname: '/biblioteca/[fuenteId]', params: { fuenteId: f.id } });
+          router.replace({ pathname: '/biblioteca/mias/[fuenteId]', params: { fuenteId: f.id } });
         }}
       />
     </Pantalla>

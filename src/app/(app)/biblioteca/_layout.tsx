@@ -15,9 +15,10 @@ export default function BibliotecaLayout() {
         headerBackTitle: 'Volver',
       }}>
       <Stack.Screen name="index" options={{ headerShown: false, title: 'Biblioteca' }} />
-      <Stack.Screen name="nueva" options={{ title: 'Nueva fuente' }} />
-      <Stack.Screen name="[fuenteId]/index" options={{ title: 'Fuente' }} />
-      <Stack.Screen name="[fuenteId]/editar" options={{ title: 'Editar fuente' }} />
+      <Stack.Screen name="[id]" options={{ title: 'Ficha de fuente' }} />
+      <Stack.Screen name="mias/nueva" options={{ title: 'Nueva fuente' }} />
+      <Stack.Screen name="mias/[fuenteId]/index" options={{ title: 'Mi fuente' }} />
+      <Stack.Screen name="mias/[fuenteId]/editar" options={{ title: 'Editar fuente' }} />
     </Stack>
   );
 }

@@ -278,7 +278,7 @@ export default function FichaCaso() {
             <Item key={cf.id}>
               <Pressable
                 accessibilityRole="link"
-                onPress={() => router.navigate({ pathname: '/biblioteca/[fuenteId]', params: { fuenteId: cf.fuentes!.id } })}
+                onPress={() => router.navigate({ pathname: '/biblioteca/mias/[fuenteId]', params: { fuenteId: cf.fuentes!.id } })}
                 style={({ pressed }) => [{ gap: 4 }, pressed && { opacity: 0.6 }]}>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   <Etiqueta texto={NOMBRE_TIPO_FUENTE[cf.fuentes.tipo]} />
