@@ -16,14 +16,24 @@ import sys
 
 FUENTE = 'https://servicios.infoleg.gob.ar/infolegInternet/anexos/235000-239999/235975/texact.htm'
 
+# Solo en mayúsculas: «libro», «título» o «capítulo» en minúscula son texto.
 ENCABEZADOS = [
-    ('libro', re.compile(r'^(LIBRO\s+[A-ZÁÉÍÓÚ]+)\b\s*[-–.:]?\s*(.*)$', re.I)),
-    ('titulo', re.compile(r'^(T[IÍ]TULO\s+(?:PRELIMINAR|[IVXLC]+))\b\s*[-–.:]?\s*(.*)$', re.I)),
-    ('capitulo', re.compile(r'^(CAP[IÍ]TULO\s+\d+|CAP[IÍ]TULO\s+[IVXLC]+)\b\s*[-–.:]?\s*(.*)$', re.I)),
-    ('seccion', re.compile(r'^(SECCI[OÓ]N\s+\d+[ªº°]?)\s*[-–.:]?\s*(.*)$', re.I)),
+    ('libro', re.compile(r'^(LIBRO\s+[A-ZÁÉÍÓÚ]+)\b\s*[-–.:]?\s*(.*)$')),
+    ('titulo', re.compile(r'^(T[IÍ]TULO\s+(?:PRELIMINAR|[IVXLC]+))\b\s*[-–.:]?\s*(.*)$')),
+    ('capitulo', re.compile(r'^(CAP[IÍ]TULO\s+\d+|CAP[IÍ]TULO\s+[IVXLC]+)\b\s*[-–.:]?\s*(.*)$')),
+    ('seccion', re.compile(r'^(SECCI[OÓ]N\s+\d+[ªº°]?)\s*[-–.:]?\s*(.*)$')),
+    ('paragrafo', re.compile(r'^(Par[aá]grafo\s+\d+[ªº°]?)\s*[-–.:]?\s*(.*)$')),
 ]
+# El Código es el anexo I; antes están los artículos de la ley y después el
+# anexo II (reformas a otras leyes), que también tienen «ARTICULO 1°».
+INICIO_ANEXO_I = re.compile(r'^ANEXO I$')
+FIN_ANEXO_I = re.compile(r'^ANEXO II$')
+# La página corta las líneas a unos 70 caracteres; una línea más corta que
+# termina en puntuación cierra el párrafo.
+ANCHO_CORTE = 60
+EMPIEZA_PARRAFO = re.compile(r'^(\(|[a-zñ]{1,2}\)\s|\d{1,2}\)\s|[IVX]+\)\s)')
 NIVELES = [n for n, _ in ENCABEZADOS]
-ARTICULO = re.compile(r'^ART[IÍ]CULO\s+(\d{1,4})\s*[°º]?\s*[.\-–]*\s*(.*)$', re.I)
+ARTICULO = re.compile(r'^ART[IÍ]CULO\s+(\d{1,4})\s*[°º]?\s*(bis|ter|quater)?\s*[.:\-–—]*\s*(.*)$')
 
 
 def lineas(texto_html: str):
@@ -35,6 +45,19 @@ def lineas(texto_html: str):
         linea = re.sub(r'\s+', ' ', linea).strip()
         if linea:
             yield linea
+
+
+def unir_parrafos(renglones):
+    parrafos = []
+    for r in renglones:
+        if parrafos:
+            previo = parrafos[-1]
+            cierra = re.search(r'[.:;]["”»)]?$', previo) and len(previo.split('\n')[-1]) < ANCHO_CORTE
+            if not cierra and not EMPIEZA_PARRAFO.match(r) and not (previo.startswith('(') and previo.endswith(')')):
+                parrafos[-1] = previo + ' ' + r
+                continue
+        parrafos.append(r)
+    return '\n'.join(parrafos)
 
 
 def sql(s):
@@ -54,15 +77,29 @@ def main(ruta):
     articulos = {}
     actual = None
 
+    dentro = False
     for linea in lineas(texto):
+        if not dentro:
+            dentro = bool(INICIO_ANEXO_I.match(linea))
+            continue
+        if FIN_ANEXO_I.match(linea):
+            break
         m = ARTICULO.match(linea)
         if m:
             numero = int(m.group(1))
-            resto = m.group(2).strip()
-            # «Epígrafe. Texto…»: el epígrafe termina en el primer punto.
-            ep = re.match(r'^([^.]{2,120})\.\s*(.*)$', resto)
-            epigrafe, cuerpo = (ep.group(1).strip(), ep.group(2).strip()) if ep else (None, resto)
-            actual = {'articulo': numero, 'epigrafe': epigrafe, 'texto': [cuerpo] if cuerpo else [], **ubic}
+            sufijo = m.group(2)
+            resto = m.group(3).strip()
+            if sufijo:
+                # «ARTICULO 700 bis»: la tabla tiene un artículo por número, así
+                # que el bis va como párrafo aparte al final del artículo base.
+                base = articulos.get(numero)
+                actual = None
+                if base is not None:
+                    base['bis'].append([f'Artículo {numero} {sufijo}: {resto}'])
+                    actual = {'texto': base['bis'][-1]}
+                pendiente = None
+                continue
+            actual = {'articulo': numero, 'texto': [resto] if resto else [], 'bis': [], **ubic}
             if 1 <= numero <= 2671:
                 articulos[numero] = actual
             pendiente = None
@@ -93,16 +130,26 @@ def main(ruta):
     faltan = [n for n in range(1, 2672) if n not in articulos]
     print(f'-- {len(articulos)} artículos leídos; faltan {len(faltan)}: {faltan[:20]}', file=sys.stderr)
 
-    print('-- Texto oficial de la Ley 26.994 (anexo I) en InfoLEG, generado con scripts/ccyc-desde-infoleg.py.')
+    print('-- Texto actualizado de la Ley 26.994 (anexo I) en InfoLEG, generado con scripts/ccyc-desde-infoleg.py.')
     print('begin;')
     for n in sorted(articulos):
         a = articulos[n]
-        cuerpo = '\n'.join(a['texto']).strip()
+        # «Epígrafe. Texto…»: el epígrafe termina en el primer punto y a veces
+        # sigue en el renglón siguiente, por eso se corta después de unir.
+        completo = unir_parrafos(a['texto']).strip()
+        ep = re.match(r'^([^.:\n(]{2,160})[.:]\s*(.*)$', completo, re.S)
+        epigrafe, cuerpo = (ep.group(1).strip(), ep.group(2).strip()) if ep else (None, completo)
+        a['epigrafe'] = epigrafe
+        for bis in a['bis']:
+            cuerpo += '\n\n' + unir_parrafos(bis).strip()
+        seccion = a['seccion']
+        if a['paragrafo']:
+            seccion = f"{seccion} · {a['paragrafo']}" if seccion else a['paragrafo']
         if not cuerpo:
             continue
         print(
             'insert into public.ccyc_articulos (articulo, libro, titulo, capitulo, seccion, epigrafe, texto, fuente_url) values ('
-            f"{n}, {sql(a['libro'])}, {sql(a['titulo'])}, {sql(a['capitulo'])}, {sql(a['seccion'])}, "
+            f"{n}, {sql(a['libro'])}, {sql(a['titulo'])}, {sql(a['capitulo'])}, {sql(seccion)}, "
             f"{sql(a['epigrafe'])}, {sql(cuerpo)}, {sql(FUENTE)}) "
             'on conflict (articulo) do update set libro = excluded.libro, titulo = excluded.titulo, '
             'capitulo = excluded.capitulo, seccion = excluded.seccion, epigrafe = excluded.epigrafe, '
