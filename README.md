@@ -80,7 +80,7 @@ Apuntes de entrevistas:
 |---|---|
 | `entrevistas` | De la consulta o del caso. Audio del cliente (WhatsApp), de la entrevista o resumen dictado, en el bucket privado `entrevistas`, consentimiento del cliente con fecha (obligatorio), transcripción por hablante y apuntes del abogado |
 
-Biblioteca jurídica (desde cada norma o fallo encontrado se puede guardar en la biblioteca; la pantalla propia llega más adelante):
+Biblioteca jurídica (pestaña «Biblioteca»: buscar por cita, tribunal, voz o sumario; filtrar por tipo y por cotejo; cargar a mano; marcar como cotejada; vincular a casos. También se guarda desde cada norma o fallo que encuentra el análisis de una consulta, sin duplicar el mismo enlace. Las voces se eligen del tesauro, en `src/lib/tesauro-voces.ts`, generado desde la planilla del tesauro sin sus notas; una voz que no está queda marcada «fuera del tesauro» para proponerla):
 
 | Tabla | Qué guarda |
 |---|---|
@@ -89,6 +89,19 @@ Biblioteca jurídica (desde cada norma o fallo encontrado se puede guardar en la
 
 Cada abogado ve y modifica solo lo suyo: lo aseguran las políticas RLS de la
 base, no la app.
+
+Biblioteca normativa compartida (pestaña «Biblioteca» → «Normas, fallos y dictámenes»; la cargan los administradores y todos los usuarios la leen):
+
+| Tabla | Qué guarda |
+|---|---|
+| `biblioteca_normas`, `biblioteca_articulos` | Normas y su articulado vigente (la ficha de una norma muestra los artículos) |
+| `biblioteca_versiones`, `biblioteca_modificaciones`, `biblioteca_reglamentacion`, `biblioteca_notas` | Historia y reglamentación de cada artículo (todavía no se muestran) |
+| `biblioteca_referencias` | Fallos, dictámenes, resoluciones plenarias, doctrina y normativa relacionada. La app solo muestra las que tienen fuente pública (`enlace_interno = false`) y resumen revisado (`requiere_revision = false`) |
+| `biblioteca_sumarios` | Sumarios de cada referencia: supuesto, regla resultante, fundamento y voces. Los escribe un editor (`"rol": "editor"` en app_metadata) y la app muestra solo los validados |
+
+La ficha de fuente (`src/app/(app)/biblioteca/[id].tsx`) tiene «Ver documento», «Copiar cita» y «Agregar al caso» (que guarda una copia en «Mis fuentes» y la vincula al caso). En la web, desde 900 px de ancho, muestra el análisis y el documento lado a lado; si el sitio oficial no deja embeber el documento en 4 segundos, ofrece abrirlo en una pestaña nueva. Capturas en `docs/capturas/ficha-de-fuente/`.
+
+Código Civil y Comercial comentado (`src/app/(app)/biblioteca/ccyc/[articulo].tsx`): texto oficial de cada artículo (tabla `ccyc_articulos`, de la Ley 26.994 en InfoLEG) y, a la derecha en la web, el comentario de Infojus (ed. 2022) en la página que indica `ccyc_indice` (arts. 1 a 2276). Para cargar el texto: guardar desde el navegador el texto actualizado (texact.htm) en InfoLEG y correr `python3 scripts/ccyc-desde-infoleg.py texact.htm > ccyc.sql`, después aplicar ese SQL. El texto ya cargado (texto actualizado al 20/12/2026) queda también en `supabase/datos/ccyc_articulos.json`. Capturas en `docs/capturas/ccyc/`.
 
 ## Puesta en marcha
 
@@ -194,6 +207,9 @@ psql -d pjtest -1 -f supabase/migrations/20261222000000_consultas.sql
 psql -d pjtest -f supabase/tests/40-consultas.sql
 psql -d pjtest -1 -f supabase/migrations/20261223000000_honorarios.sql
 psql -d pjtest -f supabase/tests/50-honorarios.sql
+psql -d pjtest -1 -f supabase/migrations/20261224000000_biblioteca_normativa.sql
+psql -d pjtest -1 -f supabase/migrations/20261224010000_biblioteca_sumarios.sql
+psql -d pjtest -f supabase/tests/60-biblioteca.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.

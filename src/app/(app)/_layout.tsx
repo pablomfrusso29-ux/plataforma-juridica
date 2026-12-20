@@ -48,6 +48,13 @@ export default function AppLayout() {
         }}
       />
       <Tabs.Screen
+        name="biblioteca"
+        options={{
+          title: 'Biblioteca',
+          tabBarIcon: icono({ ios: 'books.vertical', android: 'local_library', web: 'local_library' }),
+        }}
+      />
+      <Tabs.Screen
         name="cuenta"
         options={{ title: 'Cuenta', tabBarIcon: icono({ ios: 'person', android: 'person', web: 'person' }) }}
       />

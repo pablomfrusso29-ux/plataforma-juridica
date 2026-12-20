@@ -13,6 +13,8 @@ import type {
   EtapaCaso,
   ResultadoCaso,
   Consulta,
+  DatosFuente,
+  Fuente,
   FuenteEncontrada,
   Problema,
   Tarea,
@@ -274,14 +276,76 @@ export async function cambiarEstadoProblema(id: string, estado: 'propuesto' | 'd
   o(await supabase.from('problemas').update({ estado }).eq('id', id).select('id'));
 }
 
-/** Guarda una fuente encontrada en la biblioteca del abogado (sin marcarla como cotejada). */
+/**
+ * Guarda una fuente encontrada en la biblioteca del abogado (sin marcarla como
+ * cotejada). Si ya hay una con el mismo enlace, no la duplica.
+ */
 export async function guardarEnBiblioteca(f: FuenteEncontrada) {
+  const ya = o(await supabase.from('fuentes').select('id').eq('url', f.url).limit(1));
+  if (ya.length > 0) return;
   o(
     await supabase
       .from('fuentes')
       .insert({ tipo: f.tipo, titulo: f.cita, url: f.url, sumario: f.sumario, voces: f.voces })
       .select('id'),
   );
+}
+
+// --- Biblioteca jurídica ----------------------------------------------------
+
+export type CasoDeFuente = {
+  id: string;
+  nota: string | null;
+  casos: { id: string; titulo: string; cliente_id: string; clientes: { nombre: string } | null } | null;
+};
+
+export type FuenteConCasos = Fuente & { caso_fuentes: CasoDeFuente[] };
+
+export async function listarFuentes(): Promise<FuenteConCasos[]> {
+  return o(
+    await supabase
+      .from('fuentes')
+      .select('*, caso_fuentes(id, nota, casos(id, titulo, cliente_id, clientes(nombre)))')
+      .order('updated_at', { ascending: false }),
+  ) as unknown as FuenteConCasos[];
+}
+
+export async function obtenerFuente(id: string): Promise<FuenteConCasos | null> {
+  return o(
+    await supabase
+      .from('fuentes')
+      .select('*, caso_fuentes(id, nota, casos(id, titulo, cliente_id, clientes(nombre)))')
+      .eq('id', id)
+      .maybeSingle(),
+  ) as unknown as FuenteConCasos | null;
+}
+
+export async function crearFuente(datos: DatosFuente): Promise<Fuente> {
+  return o(await supabase.from('fuentes').insert(datos).select().single());
+}
+
+export async function actualizarFuente(id: string, datos: Partial<DatosFuente> & { verificada?: boolean }) {
+  o(await supabase.from('fuentes').update(datos).eq('id', id).select('id'));
+}
+
+export async function borrarFuente(id: string) {
+  o(await supabase.from('fuentes').delete().eq('id', id).select('id'));
+}
+
+export async function vincularFuente(fuente_id: string, caso_id: string, nota: string | null) {
+  o(await supabase.from('caso_fuentes').insert({ fuente_id, caso_id, nota }).select('id'));
+}
+
+export async function desvincularFuente(casoFuenteId: string) {
+  o(await supabase.from('caso_fuentes').delete().eq('id', casoFuenteId).select('id'));
+}
+
+export type FuenteDeCaso = { id: string; nota: string | null; fuentes: Fuente | null };
+
+export async function fuentesDeCaso(casoId: string): Promise<FuenteDeCaso[]> {
+  return o(
+    await supabase.from('caso_fuentes').select('id, nota, fuentes(*)').eq('caso_id', casoId).order('created_at'),
+  ) as unknown as FuenteDeCaso[];
 }
 
 // --- Expedientes ------------------------------------------------------------

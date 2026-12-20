@@ -18,6 +18,7 @@ import {
   cambiarEtapa,
   cronometroEnMarcha,
   detalleCaso,
+  fuentesDeCaso,
   marcarTarea,
   marcarVencimiento,
   obtenerCaso,
@@ -29,6 +30,7 @@ import {
   NOMBRE_RESULTADO,
   NOMBRE_TIPO_AUDIO,
   NOMBRE_TIPO_EXPEDIENTE,
+  NOMBRE_TIPO_FUENTE,
   opciones,
   type EtapaCaso,
   type ResultadoCaso,
@@ -41,8 +43,13 @@ const ETAPAS = Object.keys(NOMBRE_ETAPA) as EtapaCaso[];
 export default function FichaCaso() {
   const { clienteId, casoId } = useLocalSearchParams<{ clienteId: string; casoId: string }>();
   const { datos, error, cargando, recargar } = useCarga(async () => {
-    const [caso, detalle, cronometro] = await Promise.all([obtenerCaso(casoId), detalleCaso(casoId), cronometroEnMarcha()]);
-    return { caso, ...detalle, cronometro };
+    const [caso, detalle, cronometro, fuentes] = await Promise.all([
+      obtenerCaso(casoId),
+      detalleCaso(casoId),
+      cronometroEnMarcha(),
+      fuentesDeCaso(casoId),
+    ]);
+    return { caso, ...detalle, cronometro, fuentes };
   }, casoId);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [cerrando, setCerrando] = useState(false);
@@ -257,6 +264,33 @@ export default function FichaCaso() {
           <Boton titulo="Subir audio del cliente" chico onPress={() => subirAudio('audio_cliente')} />
           <Boton titulo="Subir entrevista" variante="secundario" chico onPress={() => subirAudio('entrevista')} />
         </View>
+      </Seccion>
+
+      {/* Fuentes de la biblioteca vinculadas al caso */}
+      <Seccion titulo="Normas y fallos">
+        {datos.fuentes.length === 0 ? (
+          <TextoSuave>
+            Desde la Biblioteca podés vincular a este caso las normas, fallos y dictámenes que vas a usar.
+          </TextoSuave>
+        ) : null}
+        {datos.fuentes.map((cf) =>
+          cf.fuentes ? (
+            <Item key={cf.id}>
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => router.navigate({ pathname: '/biblioteca/mias/[fuenteId]', params: { fuenteId: cf.fuentes!.id } })}
+                style={({ pressed }) => [{ gap: 4 }, pressed && { opacity: 0.6 }]}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  <Etiqueta texto={NOMBRE_TIPO_FUENTE[cf.fuentes.tipo]} />
+                  {cf.fuentes.verificada ? <Etiqueta texto="Cotejada" tono="ok" /> : <Etiqueta texto="Sin cotejar" />}
+                </View>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: color.texto }}>{cf.fuentes.titulo}</Text>
+                {cf.nota ? <TextoSuave chico>{cf.nota}</TextoSuave> : null}
+              </Pressable>
+            </Item>
+          ) : null,
+        )}
+        <Enlace texto="Ir a la biblioteca" onPress={() => router.navigate('/biblioteca')} />
       </Seccion>
 
       {/* Análisis de la consulta de la que nació el caso */}

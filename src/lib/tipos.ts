@@ -297,6 +297,41 @@ export const NOMBRE_CAMINO: Record<CaminoJuridico, string> = {
   otro: 'Otro',
 };
 
+// --- Biblioteca jurídica ----------------------------------------------------
+
+export type TipoFuente = 'norma' | 'fallo' | 'dictamen' | 'doctrina' | 'otro';
+
+export const NOMBRE_TIPO_FUENTE: Record<TipoFuente, string> = {
+  norma: 'Norma',
+  fallo: 'Fallo',
+  dictamen: 'Dictamen',
+  doctrina: 'Doctrina',
+  otro: 'Otro',
+};
+
+export type Fuente = {
+  id: string;
+  user_id: string;
+  tipo: TipoFuente;
+  titulo: string;
+  organismo: string | null;
+  jurisdiccion: string | null;
+  fecha: string | null;
+  identificador: string | null;
+  url: string;
+  sumario: string | null;
+  texto: string | null;
+  voces: string[];
+  verificada: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DatosFuente = Pick<
+  Fuente,
+  'tipo' | 'titulo' | 'organismo' | 'jurisdiccion' | 'fecha' | 'identificador' | 'url' | 'sumario' | 'texto' | 'voces'
+>;
+
 export type FuenteEncontrada = {
   tipo: 'norma' | 'fallo' | 'dictamen' | 'doctrina' | 'otro';
   cita: string;

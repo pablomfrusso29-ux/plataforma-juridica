@@ -1,0 +1,124 @@
+// Código Civil y Comercial de la Nación (Ley 26.994) con el comentario de
+// Infojus (2.ª ed., 2022). El texto de cada artículo sale del texto oficial
+// en InfoLEG (tabla ccyc_articulos); el índice dice en qué tomo y página
+// empieza su comentario (tabla ccyc_indice, arts. 1 a 2276).
+
+import { enlacePublico, tipoDeCategoria, type ItemBiblioteca } from './biblioteca';
+import { supabase } from './supabase';
+
+export const PRIMER_ARTICULO = 1;
+export const ULTIMO_ARTICULO = 2671;
+/** Último artículo con comentario en la edición 2022. */
+export const ULTIMO_COMENTADO = 2276;
+
+/** Texto actualizado de la Ley 26.994 en InfoLEG (anexo I: el Código). */
+export const URL_INFOLEG = 'https://servicios.infoleg.gob.ar/infolegInternet/anexos/235000-239999/235975/texact.htm';
+
+export type ArticuloCcyc = {
+  articulo: number;
+  libro: string | null;
+  titulo: string | null;
+  capitulo: string | null;
+  seccion: string | null;
+  epigrafe: string | null;
+  texto: string;
+  fuente_url: string;
+};
+
+export type Comentario = { tomo: number; pagina: number; url: string };
+
+export type VistaArticulo = {
+  numero: number;
+  articulo: ArticuloCcyc | null;
+  comentario: Comentario | null;
+  referencias: ItemBiblioteca[];
+  voces: string[];
+};
+
+export function esNumeroValido(n: number) {
+  return Number.isInteger(n) && n >= PRIMER_ARTICULO && n <= ULTIMO_ARTICULO;
+}
+
+/**
+ * Los PDF del índice están en http; la app web se sirve por https y el
+ * navegador no deja embeber http adentro. El mismo sitio responde por https.
+ */
+function aHttps(url: string) {
+  return url.replace(/^http:\/\//i, 'https://');
+}
+
+export function enlaceComentario(c: Comentario) {
+  return `${c.url}#page=${c.pagina}`;
+}
+
+export async function obtenerArticulo(numero: number): Promise<VistaArticulo> {
+  const [art, indice, refs] = await Promise.all([
+    supabase.from('ccyc_articulos').select('*').eq('articulo', numero).maybeSingle(),
+    supabase.from('ccyc_indice').select('tomo, pagina, url_pdf').eq('articulo', numero).maybeSingle(),
+    referenciasDelCodigo(),
+  ]);
+  // Si la tabla del texto todavía no existe, la pantalla igual muestra el comentario.
+  const articulo = art.error ? null : ((art.data as ArticuloCcyc | null) ?? null);
+  if (indice.error) throw new Error(indice.error.message);
+  const i = indice.data as { tomo: number; pagina: number; url_pdf: string } | null;
+  const comentario =
+    i && numero <= ULTIMO_COMENTADO && i.url_pdf ? { tomo: i.tomo, pagina: i.pagina, url: aHttps(i.url_pdf) } : null;
+
+  const referencias = refs.filter((r) => r.rangos.some(([a, b]) => numero >= a && numero <= b)).map((r) => r.item);
+  const voces = [...new Set(referencias.flatMap((r) => r.voces))];
+  return { numero, articulo, comentario, referencias, voces };
+}
+
+type ReferenciaConRangos = { item: ItemBiblioteca; rangos: [number, number][] };
+
+let cache: Promise<ReferenciaConRangos[]> | null = null;
+
+/**
+ * Referencias de la biblioteca que citan artículos del Código. Se buscan una
+ * vez por sesión y se guarda qué artículos cubre cada una.
+ */
+function referenciasDelCodigo(): Promise<ReferenciaConRangos[]> {
+  cache ??= (async () => {
+    const r = await supabase
+      .from('biblioteca_referencias')
+      .select('id, categoria, titulo, texto, url, voces, fecha')
+      .eq('enlace_interno', false)
+      .eq('requiere_revision', false)
+      .or('titulo.ilike.%civil y comercial%,titulo.ilike.%ccyc%');
+    if (r.error) {
+      cache = null;
+      return [];
+    }
+    type Fila = { id: number; categoria: string; titulo: string; texto: string | null; url: string | null; voces: string[]; fecha: string | null };
+    return (r.data as Fila[])
+      .map((f) => ({
+        item: {
+          id: `r-${f.id}`,
+          tipo: tipoDeCategoria(f.categoria),
+          titulo: f.titulo.trim(),
+          categoria: f.categoria,
+          fecha: f.fecha,
+          voces: (f.voces ?? []).filter((v) => v.trim().length >= 3),
+          url: enlacePublico(f.url),
+        },
+        rangos: rangosDeArticulos(`${f.titulo} ${f.texto ?? ''}`),
+      }))
+      .filter((x) => x.rangos.length > 0);
+  })();
+  return cache;
+}
+
+/**
+ * Artículos que menciona un texto: «art. 144», «arts. 1533 a 1541»,
+ * «ART. 1187 AL ART. 1221», «artículos 1123 a 1707».
+ */
+export function rangosDeArticulos(texto: string): [number, number][] {
+  const rangos: [number, number][] = [];
+  const re = /art(?:[íi]culos?|s?\.)\s*(\d{1,4})(?:\s*(?:a|al|-)\s*(?:(?:el\s+)?art(?:[íi]culo|\.)\s*)?(\d{1,4}))?/gi;
+  for (const m of texto.matchAll(re)) {
+    const a = Number(m[1]);
+    const b = m[2] ? Number(m[2]) : a;
+    if (esNumeroValido(a) && esNumeroValido(b) && b >= a) rangos.push([a, b]);
+  }
+  return rangos;
+}
