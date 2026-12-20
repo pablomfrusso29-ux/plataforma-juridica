@@ -5,7 +5,7 @@ import { Pressable, Switch, Text, View } from 'react-native';
 import { Cronometro } from '@/components/Honorarios';
 import { Desplegable, Enlace, FilaNota, FilaVencimiento, FormNota, FormVencimiento, Item, Seccion } from '@/components/secciones';
 import { TarjetaProblema } from '@/components/TarjetaProblema';
-import { color } from '@/components/tema';
+import { color, fuenteTitulo } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Campo, Cargando, Etiqueta, Pantalla, Selector, TextoSuave } from '@/components/ui';
 import {
   agregarNota,
@@ -103,7 +103,7 @@ export default function FichaCaso() {
             <Text style={{ fontSize: 14, color: color.primario, fontWeight: '600' }}>{caso.clientes.nombre}</Text>
           </Pressable>
         ) : null}
-        <Text style={{ fontSize: 24, fontWeight: '600', color: color.texto, letterSpacing: -0.3 }}>{caso.titulo}</Text>
+        <Text style={{ fontFamily: fuenteTitulo, fontSize: 28, lineHeight: 32, color: color.texto }}>{caso.titulo}</Text>
         <TextoSuave>
           {[caso.materia, caso.contraparte && `Frente a ${caso.contraparte}`, `Desde ${formatoCorto(caso.fecha_inicio)}`]
             .filter(Boolean)
@@ -392,7 +392,7 @@ function FormCierre({
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   return (
-    <View style={{ gap: 10, backgroundColor: color.fondo, borderRadius: 10, padding: 12 }}>
+    <View style={{ gap: 10, backgroundColor: color.neutroSuave, borderRadius: 10, padding: 12 }}>
       <Selector etiqueta="¿Cómo terminó?" opciones={opciones(NOMBRE_RESULTADO)} valor={resultado} onCambio={setResultado} />
       <Campo
         etiqueta="Detalle (opcional)"

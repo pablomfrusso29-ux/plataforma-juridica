@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import type { ColorValue } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { color } from '@/components/tema';
 
@@ -11,13 +12,22 @@ function icono(name: SymbolViewProps['name']) {
 }
 
 export default function AppLayout() {
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: color.primario,
         tabBarInactiveTintColor: color.textoSuave,
-        tabBarStyle: { backgroundColor: color.superficie, borderTopColor: color.borde },
+        // Barra más alta para que las etiquetas no se corten y sea fácil de tocar.
+        tabBarStyle: {
+          backgroundColor: color.superficie,
+          borderTopColor: color.borde,
+          height: 70 + insets.bottom,
+          paddingTop: 6,
+          paddingBottom: insets.bottom + 10,
+        },
+        tabBarLabelStyle: { fontSize: 12, lineHeight: 18, fontWeight: '600' },
       }}>
       <Tabs.Screen
         name="index"

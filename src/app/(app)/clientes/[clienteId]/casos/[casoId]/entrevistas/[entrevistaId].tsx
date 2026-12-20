@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 
-import { color } from '@/components/tema';
+import { color, fuenteTitulo } from '@/components/tema';
 import {
   Aviso,
   Boton,
@@ -108,7 +108,7 @@ export default function FichaEntrevista() {
           {formatoCorto(e.fecha_entrevista)} · {NOMBRE_TIPO_AUDIO[e.tipo_audio]}
           {e.duracion_segundos ? ` · ${duracion(e.duracion_segundos)}` : ''}
         </TextoSuave>
-        <Text style={{ fontSize: 22, fontWeight: '600', color: color.texto }}>{e.titulo}</Text>
+        <Text style={{ fontFamily: fuenteTitulo, fontSize: 26, lineHeight: 30, color: color.texto }}>{e.titulo}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           <Etiqueta
             texto={NOMBRE_ESTADO_ENTREVISTA[e.estado]}
@@ -185,7 +185,7 @@ function Apuntes({ entrevista, onError, onGuardado }: PropsSeccion) {
   const [guardado, setGuardado] = useState(false);
   const cambio = texto.trim() !== (entrevista.apuntes ?? '').trim();
   return (
-    <Tarjeta style={{ gap: 10, paddingVertical: 16, paddingHorizontal: 16 }}>
+    <Tarjeta style={{ gap: 10, paddingVertical: 16 }}>
       <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>Apuntes</Text>
       <Campo
         etiqueta="Lo importante de la entrevista"
@@ -246,7 +246,7 @@ function Resumen({ entrevista: e, ahora, onError, onGuardado }: PropsSeccion & {
   }
 
   return (
-    <Tarjeta style={{ gap: 10, paddingVertical: 16, paddingHorizontal: 16 }}>
+    <Tarjeta style={{ gap: 10, paddingVertical: 16 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>Resumen</Text>
         {e.resumen && !editando && !generando ? (
@@ -322,7 +322,7 @@ function Transcripcion({ entrevista, onError, onGuardado }: PropsSeccion) {
   const [guardando, setGuardando] = useState(false);
 
   return (
-    <Tarjeta style={{ gap: 10, paddingVertical: 16, paddingHorizontal: 16 }}>
+    <Tarjeta style={{ gap: 10, paddingVertical: 16 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>Transcripción</Text>
         {!editando ? <Boton titulo="Corregir" variante="texto" chico onPress={() => setEditando(true)} /> : null}
