@@ -7,13 +7,19 @@
 //    enlace temporal al audio, guarda la transcripción por hablante y la
 //    marca "lista" (o "error", con un mensaje para el abogado).
 //
+// Con { entrevista_id, accion: 'resumir' } (re)genera solo el resumen.
+// Si está cargada la clave de Anthropic, al terminar de transcribir también
+// arma el resumen con Claude.
+//
 // Secretos que necesita (Supabase → Edge Functions → Secrets):
-//   DEEPGRAM_API_KEY  la clave de Deepgram. Nunca va en la app.
+//   DEEPGRAM_API_KEY   la clave de Deepgram. Nunca va en la app.
+//   ANTHROPIC_API_KEY  la clave de Anthropic, para el resumen (opcional).
 // SUPABASE_URL y las claves del proyecto las pone Supabase solo.
 //
 // Todo está en este único archivo para poder pegarlo en el editor de
 // funciones del panel de Supabase sin usar la línea de comandos.
 
+import Anthropic from 'npm:@anthropic-ai/sdk@1';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 // --- Pedido a Deepgram y lectura de su respuesta ----------------------------
@@ -161,8 +167,11 @@ Deno.serve(async (req) => {
   const userId = usuario.user.id;
 
   let entrevistaId: string | undefined;
+  let accion: string | undefined;
   try {
-    entrevistaId = (await req.json())?.entrevista_id;
+    const cuerpo = await req.json();
+    entrevistaId = cuerpo?.entrevista_id;
+    accion = cuerpo?.accion;
   } catch {
     // cuerpo vacío o inválido
   }
@@ -172,7 +181,7 @@ Deno.serve(async (req) => {
 
   const { data: entrevista, error: errorLectura } = await admin
     .from('entrevistas')
-    .select('id, storage_path, consentimiento_cliente, consentimiento_fecha, estado')
+    .select('id, storage_path, consentimiento_cliente, consentimiento_fecha, estado, transcripcion')
     .eq('id', entrevistaId)
     .eq('user_id', userId)
     .maybeSingle();
@@ -181,6 +190,19 @@ Deno.serve(async (req) => {
   if (!entrevista.consentimiento_cliente || !entrevista.consentimiento_fecha) {
     return responder(422, { error: 'Falta el consentimiento del cliente.' });
   }
+
+  if (accion === 'resumir') {
+    if (entrevista.estado !== 'lista' || !entrevista.transcripcion?.trim()) {
+      return responder(409, { error: 'Primero tiene que estar la transcripción.' });
+    }
+    const claveAnthropic = Deno.env.get('ANTHROPIC_API_KEY');
+    if (!claveAnthropic) return responder(503, { error: 'Falta cargar la clave ANTHROPIC_API_KEY en Supabase.' });
+    if (!(await tomarResumen(admin, entrevistaId))) {
+      return responder(409, { error: 'El resumen ya se está generando.' });
+    }
+    return enSegundoPlano(resumir(admin, entrevistaId, claveAnthropic), 'resumiendo');
+  }
+
   if (entrevista.estado === 'lista') return responder(409, { error: 'La entrevista ya está transcripta.' });
 
   const claveDeepgram = Deno.env.get('DEEPGRAM_API_KEY');
@@ -203,15 +225,19 @@ Deno.serve(async (req) => {
   if (errorToma) return responder(500, { error: errorToma.message });
   if (!tomada || tomada.length === 0) return responder(409, { error: 'La entrevista ya se está transcribiendo.' });
 
-  // 3. Transcribir en segundo plano.
-  const trabajo = transcribir(admin, entrevistaId, entrevista.storage_path, claveDeepgram);
+  // 3. Transcribir (y resumir) en segundo plano.
+  return enSegundoPlano(transcribir(admin, entrevistaId, entrevista.storage_path, claveDeepgram), 'transcribiendo');
+});
+
+/** Responde enseguida y deja el trabajo corriendo en el servidor. */
+async function enSegundoPlano(trabajo: Promise<unknown>, estado: string) {
   if (typeof EdgeRuntime !== 'undefined') {
     EdgeRuntime.waitUntil(trabajo);
-    return responder(202, { estado: 'transcribiendo' });
+    return responder(202, { estado });
   }
   await trabajo;
   return responder(200, { estado: 'terminado' });
-});
+}
 
 async function transcribir(
   admin: SupabaseClient,
@@ -264,5 +290,139 @@ async function transcribir(
   } catch (e) {
     console.error('transcribir-entrevista', e);
     await fallar('Se cortó la transcripción. Probá de nuevo.');
+    return;
+  }
+
+  // Si está la clave de Anthropic, armar también el resumen.
+  const claveAnthropic = Deno.env.get('ANTHROPIC_API_KEY');
+  if (claveAnthropic && (await tomarResumen(admin, entrevistaId))) {
+    await resumir(admin, entrevistaId, claveAnthropic);
+  }
+}
+
+
+// --- Resumen con Claude -----------------------------------------------------
+
+const MODELO_RESUMEN = 'claude-opus-5-5';
+
+const INSTRUCCIONES_RESUMEN = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina.
+Te paso la transcripción automática de una entrevista entre un abogado y su cliente, o un resumen que el abogado dictó después de la entrevista. La transcripción separa a las personas como "Hablante 1", "Hablante 2", etc., puede tener errores de reconocimiento y a veces corta mal los turnos.
+
+Escribí un resumen para la carpeta del caso, en español rioplatense, claro y sin adornos, con estas secciones en este orden. Cada título va solo en su línea, terminado en dos puntos:
+
+Resumen:
+Dos o tres oraciones con el problema y lo que busca el cliente.
+
+Hechos:
+Lo que contó, en orden cronológico, en viñetas que empiecen con "- ".
+
+Lo que pide el cliente:
+Qué quiere lograr.
+
+Fechas, plazos y montos mencionados:
+Solo los que se dicen en la entrevista, tal como se dicen.
+
+Documentos y pruebas:
+Los que tiene, los que hay que pedirle y los que habría que conseguir.
+
+Próximos pasos:
+Las tareas que surgen de la charla.
+
+Puntos a aclarar:
+Contradicciones, datos que faltan y palabras que la transcripción pudo haber entendido mal.
+
+Reglas:
+- Usá solo lo que surge de la transcripción. Si una sección no tiene información, escribí "No surge de la entrevista."
+- No cites normas, artículos, fallos ni doctrina, y no des una opinión jurídica. Si en la entrevista se nombra una norma o un organismo, repetilo tal como se dijo.
+- Llamá a las personas por su rol (el abogado, el cliente, el consejo directivo, etc.). Si un nombre propio aparece en la charla, podés repetirlo, pero no agregues datos personales que no se dijeron.
+- Corregí en silencio los errores evidentes de reconocimiento solo cuando el contexto no deja dudas, y anotá en "Puntos a aclarar" los que no sean seguros.
+- Sin introducción ni despedida: empezá directamente por "Resumen:".`;
+
+/** Marca el resumen como "generando" si no lo está ya (o si quedó trabado). */
+async function tomarResumen(admin: SupabaseClient, entrevistaId: string): Promise<boolean> {
+  const limite = new Date(Date.now() - MINUTOS_REINTENTO * 60_000).toISOString();
+  const { data, error } = await admin
+    .from('entrevistas')
+    .update({ resumen_estado: 'generando', resumen_error: null, resumen_iniciado_at: new Date().toISOString() })
+    .eq('id', entrevistaId)
+    .or(
+      `resumen_estado.is.null,resumen_estado.in.(listo,error),and(resumen_estado.eq.generando,resumen_iniciado_at.lt.${limite})`,
+    )
+    .select('id');
+  if (error) {
+    console.error('tomarResumen', error);
+    return false;
+  }
+  return !!data && data.length > 0;
+}
+
+async function resumir(admin: SupabaseClient, entrevistaId: string, claveAnthropic: string) {
+  const fallar = (mensaje: string) =>
+    admin.from('entrevistas').update({ resumen_estado: 'error', resumen_error: mensaje }).eq('id', entrevistaId);
+  try {
+    const { data: e, error } = await admin
+      .from('entrevistas')
+      .select('transcripcion, tipo_audio')
+      .eq('id', entrevistaId)
+      .single();
+    if (error || !e?.transcripcion?.trim()) {
+      await fallar('No hay transcripción para resumir.');
+      return;
+    }
+    const tipo = e.tipo_audio === 'dictado'
+      ? 'Resumen dictado por el abogado después de la entrevista.'
+      : 'Grabación de la entrevista con el cliente.';
+
+    const claude = new Anthropic({ apiKey: claveAnthropic, maxRetries: 2, timeout: 120_000 });
+    const respuesta = await claude.beta.messages.create({
+      model: MODELO_RESUMEN,
+      max_tokens: 16000,
+      output_config: { effort: 'medium' },
+      // Si el modelo declina por un filtro de seguridad, el servidor reintenta con otro modelo.
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: INSTRUCCIONES_RESUMEN,
+      messages: [
+        {
+          role: 'user',
+          content: `Tipo de audio: ${tipo}\n\n<transcripcion>\n${e.transcripcion}\n</transcripcion>`,
+        },
+      ],
+    });
+
+    if (respuesta.stop_reason === 'refusal') {
+      await fallar('La IA no pudo resumir esta entrevista. Probá de nuevo o escribí los apuntes a mano.');
+      return;
+    }
+    const texto = respuesta.content
+      .map((b) => (b.type === 'text' ? b.text : ''))
+      .join('')
+      .trim();
+    if (!texto) {
+      await fallar('La IA devolvió un resumen vacío. Probá de nuevo.');
+      return;
+    }
+    const { error: errorGuardar } = await admin
+      .from('entrevistas')
+      .update({
+        resumen: texto,
+        resumen_estado: 'listo',
+        resumen_error: null,
+        resumen_modelo: respuesta.model,
+        resumido_at: new Date().toISOString(),
+      })
+      .eq('id', entrevistaId);
+    if (errorGuardar) throw errorGuardar;
+  } catch (err) {
+    console.error('resumir', err);
+    let mensaje = 'Se cortó el resumen. Probá de nuevo.';
+    if (err instanceof Anthropic.AuthenticationError) {
+      mensaje = 'Anthropic rechazó la clave. Revisá que ANTHROPIC_API_KEY esté bien cargada en Supabase.';
+    } else if (err instanceof Anthropic.RateLimitError) {
+      mensaje = 'Anthropic está recibiendo demasiados pedidos. Probá de nuevo en unos minutos.';
+    } else if (err instanceof Anthropic.APIError && /credit|balance|billing/i.test(err.message)) {
+      mensaje = 'La cuenta de Anthropic no tiene saldo. Cargá crédito en la consola de Anthropic.';
+    }
+    await fallar(mensaje);
   }
 }

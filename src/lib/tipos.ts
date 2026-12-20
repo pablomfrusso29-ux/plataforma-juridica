@@ -146,6 +146,12 @@ export type Entrevista = {
   transcripcion_iniciada_at: string | null;
   transcripta_at: string | null;
   apuntes: string | null;
+  resumen: string | null;
+  resumen_estado: 'generando' | 'listo' | 'error' | null;
+  resumen_error: string | null;
+  resumen_modelo: string | null;
+  resumen_iniciado_at: string | null;
+  resumido_at: string | null;
   created_at: string;
 };
 

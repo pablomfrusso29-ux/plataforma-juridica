@@ -14,7 +14,14 @@ import {
   Tarjeta,
   TextoSuave,
 } from '@/components/ui';
-import { borrarEntrevista, enlaceAudio, guardarEntrevista, obtenerEntrevista, transcribirEntrevista } from '@/lib/datos';
+import {
+  borrarEntrevista,
+  enlaceAudio,
+  guardarEntrevista,
+  obtenerEntrevista,
+  resumirEntrevista,
+  transcribirEntrevista,
+} from '@/lib/datos';
 import { formatoCorto } from '@/lib/fechas';
 import { NOMBRE_ESTADO_ENTREVISTA, NOMBRE_TIPO_AUDIO, type Entrevista } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
@@ -36,16 +43,16 @@ export default function FichaEntrevista() {
   // Hora de la última consulta, para saber si la transcripción quedó trabada.
   const [ahora, setAhora] = useState(0);
 
-  // Mientras transcribe, consultar cada 5 segundos.
-  const transcribiendo = e?.estado === 'transcribiendo';
+  // Mientras transcribe o resume, consultar cada 5 segundos.
+  const ocupado = e?.estado === 'transcribiendo' || e?.resumen_estado === 'generando';
   useEffect(() => {
-    if (!transcribiendo) return;
+    if (!ocupado) return;
     const t = setInterval(() => {
       setAhora(Date.now());
       recargar();
     }, 5000);
     return () => clearInterval(t);
-  }, [transcribiendo, recargar]);
+  }, [ocupado, recargar]);
 
   if (cargando && !e) {
     return (
@@ -139,6 +146,10 @@ export default function FichaEntrevista() {
         <Aviso texto="La transcripción tardó demasiado y parece haberse cortado. Podés reintentarla." />
       ) : null}
 
+      {e.estado === 'lista' ? (
+        <Resumen entrevista={e} ahora={ahora} onError={setErrorAccion} onGuardado={recargar} />
+      ) : null}
+
       <Apuntes entrevista={e} onError={setErrorAccion} onGuardado={recargar} />
 
       {e.estado === 'lista' || e.transcripcion ? <Transcripcion entrevista={e} onError={setErrorAccion} onGuardado={recargar} /> : null}
@@ -203,7 +214,100 @@ function Apuntes({ entrevista, onError, onGuardado }: PropsSeccion) {
         />
         {guardado && !cambio ? <TextoSuave chico>Guardado</TextoSuave> : null}
       </View>
-      <TextoSuave chico>El resumen automático de la entrevista llega en una próxima etapa.</TextoSuave>
+    </Tarjeta>
+  );
+}
+
+function Resumen({ entrevista: e, ahora, onError, onGuardado }: PropsSeccion & { ahora: number }) {
+  const [pidiendo, setPidiendo] = useState(false);
+  const [editando, setEditando] = useState(false);
+  const [texto, setTexto] = useState(e.resumen ?? '');
+  const [guardando, setGuardando] = useState(false);
+  const trabado =
+    e.resumen_estado === 'generando' &&
+    !!e.resumen_iniciado_at &&
+    ahora - new Date(e.resumen_iniciado_at).getTime() > MINUTOS_REINTENTO * 60_000;
+  const generando = e.resumen_estado === 'generando' && !trabado;
+
+  async function pedir() {
+    setPidiendo(true);
+    try {
+      await resumirEntrevista(e.id);
+    } catch (err) {
+      onError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setPidiendo(false);
+      await onGuardado();
+    }
+  }
+
+  return (
+    <Tarjeta style={{ gap: 10, paddingVertical: 16, paddingHorizontal: 16 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>Resumen</Text>
+        {e.resumen && !editando && !generando ? (
+          <Boton titulo="Corregir" variante="texto" chico onPress={() => setEditando(true)} />
+        ) : null}
+      </View>
+
+      {generando ? <Aviso tono="primario" texto="Armando el resumen con IA. Esta pantalla se actualiza sola." /> : null}
+      {e.resumen_estado === 'error' && e.resumen_error ? <Aviso texto={e.resumen_error} /> : null}
+      {trabado ? <Aviso texto="El resumen tardó demasiado y parece haberse cortado. Podés pedirlo de nuevo." /> : null}
+
+      {editando ? (
+        <>
+          <Campo etiqueta="Texto" value={texto} onChangeText={setTexto} multiline />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Boton
+              titulo="Guardar"
+              chico
+              cargando={guardando}
+              onPress={async () => {
+                setGuardando(true);
+                try {
+                  await guardarEntrevista(e.id, { resumen: texto });
+                  await onGuardado();
+                  setEditando(false);
+                } catch (err) {
+                  onError(err instanceof Error ? err.message : String(err));
+                } finally {
+                  setGuardando(false);
+                }
+              }}
+            />
+            <Boton
+              titulo="Cancelar"
+              variante="texto"
+              chico
+              onPress={() => {
+                setTexto(e.resumen ?? '');
+                setEditando(false);
+              }}
+            />
+          </View>
+        </>
+      ) : e.resumen ? (
+        <Text selectable style={{ fontSize: 14, lineHeight: 21, color: color.texto }}>
+          {e.resumen}
+        </Text>
+      ) : !generando ? (
+        <TextoSuave>Todavía no hay resumen de esta entrevista.</TextoSuave>
+      ) : null}
+
+      {!generando && !editando ? (
+        <View style={{ flexDirection: 'row' }}>
+          <Boton
+            titulo={e.resumen ? 'Volver a generar' : 'Generar resumen'}
+            variante={e.resumen ? 'secundario' : 'primario'}
+            chico
+            cargando={pidiendo}
+            onPress={pedir}
+          />
+        </View>
+      ) : null}
+      <TextoSuave chico>
+        Resumen hecho con IA a partir de la transcripción: puede omitir o confundir datos. Revisalo antes de usarlo.
+      </TextoSuave>
     </Tarjeta>
   );
 }

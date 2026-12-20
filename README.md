@@ -96,6 +96,12 @@ Puesta en marcha:
    verifica la sesión por su cuenta, así que la verificación de JWT de la
    plataforma va apagada (`supabase/config.jsonc`).
 
+Resumen con IA: si además está cargado el secreto `ANTHROPIC_API_KEY`, al
+terminar de transcribir la misma función arma un resumen con Claude Opus 5.5
+(hechos, lo que pide el cliente, fechas, documentos, próximos pasos y puntos a
+aclarar, sin citar normas ni opinar). También se puede pedir de nuevo desde la
+ficha de la entrevista. Necesita la migración `20261220000000_resumen_entrevistas.sql`.
+
 Límites: audios de hasta 50 MB; la función corre hasta 150 s en el plan
 gratuito de Supabase (400 s en el pago), de sobra para una entrevista típica.
 
@@ -109,6 +115,7 @@ psql -f supabase/tests/00-esquema-simulado.sql
 psql -d pjtest -f supabase/migrations/20261219000000_base_expedientes.sql
 psql -d pjtest -f supabase/migrations/20261219010000_permisos_usuarios.sql
 psql -d pjtest -f supabase/migrations/20261219020000_entrevistas.sql
+psql -d pjtest -f supabase/migrations/20261220000000_resumen_entrevistas.sql
 psql -d pjtest -f supabase/tests/10-seguridad-por-usuario.sql
 psql -d pjtest -f supabase/tests/20-entrevistas.sql
 ```

@@ -233,9 +233,9 @@ export default function DetalleExpediente() {
               <TextoSuave chico>
                 {formatoCorto(en.fecha_entrevista)} · {NOMBRE_TIPO_AUDIO[en.tipo_audio]}
               </TextoSuave>
-              {en.apuntes || en.transcripcion ? (
+              {en.apuntes || en.resumen || en.transcripcion ? (
                 <Text numberOfLines={2} style={{ fontSize: 13, color: color.textoSuave }}>
-                  {en.apuntes || en.transcripcion}
+                  {en.apuntes || en.resumen || en.transcripcion}
                 </Text>
               ) : null}
             </Pressable>

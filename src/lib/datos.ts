@@ -242,7 +242,8 @@ export const MAX_BYTES_AUDIO = 50 * 1024 * 1024;
 const COLUMNAS_LISTA =
   'id, expediente_id, titulo, fecha_entrevista, tipo_audio, consentimiento_cliente, consentimiento_fecha, ' +
   'consentimiento_registrado_at, storage_path, nombre_archivo, mime, tamano_bytes, duracion_segundos, estado, ' +
-  'error_mensaje, transcripcion, proveedor, modelo, transcripcion_iniciada_at, transcripta_at, apuntes, created_at';
+  'error_mensaje, transcripcion, proveedor, modelo, transcripcion_iniciada_at, transcripta_at, apuntes, resumen, ' +
+  'resumen_estado, resumen_error, resumen_modelo, resumen_iniciado_at, resumido_at, created_at';
 
 export async function listarEntrevistas(expedienteId: string): Promise<Entrevista[]> {
   return o(
@@ -335,7 +336,16 @@ export async function subirEntrevista(args: {
 
 /** Pide al servidor que transcriba (o reintente) una entrevista. */
 export async function transcribirEntrevista(id: string): Promise<void> {
-  const { error } = await supabase.functions.invoke('transcribir-entrevista', { body: { entrevista_id: id } });
+  await llamarServidor({ entrevista_id: id });
+}
+
+/** Pide al servidor que (re)genere el resumen con IA de una entrevista ya transcripta. */
+export async function resumirEntrevista(id: string): Promise<void> {
+  await llamarServidor({ entrevista_id: id, accion: 'resumir' });
+}
+
+async function llamarServidor(body: Record<string, string>): Promise<void> {
+  const { error } = await supabase.functions.invoke('transcribir-entrevista', { body });
   if (!error) return;
   if (error instanceof FunctionsHttpError) {
     try {
@@ -345,12 +355,12 @@ export async function transcribirEntrevista(id: string): Promise<void> {
       if (e instanceof Error && e.message) throw e;
     }
   }
-  throw new Error('No se pudo pedir la transcripción. Revisá la conexión y probá de nuevo.');
+  throw new Error('No se pudo comunicar con el servidor. Revisá la conexión y probá de nuevo.');
 }
 
 export async function guardarEntrevista(
   id: string,
-  datos: Partial<Pick<Entrevista, 'titulo' | 'fecha_entrevista' | 'apuntes' | 'transcripcion'>>,
+  datos: Partial<Pick<Entrevista, 'titulo' | 'fecha_entrevista' | 'apuntes' | 'transcripcion' | 'resumen'>>,
 ) {
   o(await supabase.from('entrevistas').update(datos).eq('id', id).select('id'));
 }

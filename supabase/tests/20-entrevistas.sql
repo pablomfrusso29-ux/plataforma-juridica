@@ -57,3 +57,16 @@ reset role;
 \echo '-- queda 1 entrevista, con apuntes, estado pendiente'
 select titulo, estado, apuntes from entrevistas;
 select id, public, file_size_limit, allowed_mime_types from storage.buckets where id = 'entrevistas';
+
+-- Resumen (migración 20261220000000): la app puede corregir el resumen,
+-- pero no tocar su estado.
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+\echo '-- ok: corregir el resumen'
+update entrevistas set resumen = 'Resumen: prueba.' where id = :'eid';
+\echo '-- debe fallar: la app marca el resumen como listo'
+update entrevistas set resumen_estado = 'listo' where id = :'eid';
+reset role;
+\echo '-- debe fallar: estado de resumen inválido'
+update entrevistas set resumen_estado = 'otro' where id = :'eid';
+select resumen, resumen_estado from entrevistas;
