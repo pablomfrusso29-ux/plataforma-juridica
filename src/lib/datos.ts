@@ -3,14 +3,21 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import { hoyISO, sumarDias } from './fechas';
 import { supabase } from './supabase';
 import type {
+  Caso,
+  Cliente,
+  ClienteConCasos,
+  DatosCaso,
+  DatosCliente,
   DatosExpediente,
+  EtapaCaso,
+  ResultadoCaso,
   Entrevista,
   Expediente,
   Movimiento,
   Nota,
   Parte,
   Vencimiento,
-  VencimientoConExpediente,
+  VencimientoConCaso,
   RolParte,
   TipoAudioEntrevista,
   TipoMovimiento,
@@ -24,16 +31,144 @@ function o<T>(r: { data: T | null; error: { message: string } | null }): T {
 // --- Agenda (Hoy) -----------------------------------------------------------
 
 /** Vencimientos pendientes hasta dentro de 7 días, incluidos los atrasados. */
-export async function agendaPendiente(): Promise<VencimientoConExpediente[]> {
+export async function agendaPendiente(): Promise<VencimientoConCaso[]> {
   const hasta = sumarDias(hoyISO(), 7);
   return o(
     await supabase
       .from('vencimientos')
-      .select('*, expedientes(id, caratula, numero, organismo, tipo)')
+      .select('*, casos(id, titulo, cliente_id, clientes(nombre)), expedientes(id, caratula, numero, organismo, tipo)')
       .eq('cumplido', false)
       .lte('fecha', hasta)
       .order('fecha', { ascending: true }),
   );
+}
+
+// --- Clientes ---------------------------------------------------------------
+
+export async function listarClientes(): Promise<ClienteConCasos[]> {
+  return o(
+    await supabase
+      .from('clientes')
+      .select('*, casos(id, titulo, etapa, expedientes(numero, caratula))')
+      .order('nombre'),
+  ) as unknown as ClienteConCasos[];
+}
+
+export async function obtenerCliente(id: string): Promise<Cliente | null> {
+  return o(await supabase.from('clientes').select('*').eq('id', id).maybeSingle());
+}
+
+export async function crearCliente(datos: DatosCliente): Promise<Cliente> {
+  return o(await supabase.from('clientes').insert(datos).select().single());
+}
+
+export async function actualizarCliente(id: string, datos: Partial<DatosCliente>): Promise<void> {
+  o(await supabase.from('clientes').update(datos).eq('id', id).select('id'));
+}
+
+/** Borra el cliente con todos sus casos, expedientes y archivos. */
+export async function borrarCliente(id: string): Promise<void> {
+  const casos = o(await supabase.from('casos').select('id').eq('cliente_id', id));
+  await borrarArchivosDeCasos(casos.map((c) => c.id));
+  o(await supabase.from('clientes').delete().eq('id', id).select('id'));
+}
+
+// --- Casos ------------------------------------------------------------------
+
+export type CasoConCliente = Caso & { clientes: Pick<Cliente, 'id' | 'nombre' | 'tipo'> | null };
+
+export async function listarCasosDeCliente(clienteId: string): Promise<(Caso & { expedientes: Pick<Expediente, 'id' | 'numero'>[] })[]> {
+  return o(
+    await supabase
+      .from('casos')
+      .select('*, expedientes(id, numero)')
+      .eq('cliente_id', clienteId)
+      .order('updated_at', { ascending: false }),
+  ) as unknown as (Caso & { expedientes: Pick<Expediente, 'id' | 'numero'>[] })[];
+}
+
+/** Casos abiertos de todos los clientes, para elegir dónde agendar. */
+export async function listarCasosAbiertos(): Promise<CasoConCliente[]> {
+  return o(
+    await supabase
+      .from('casos')
+      .select('*, clientes(id, nombre, tipo)')
+      .neq('etapa', 'cerrado')
+      .order('updated_at', { ascending: false }),
+  ) as unknown as CasoConCliente[];
+}
+
+export async function obtenerCaso(id: string): Promise<CasoConCliente | null> {
+  return o(await supabase.from('casos').select('*, clientes(id, nombre, tipo)').eq('id', id).maybeSingle()) as unknown as CasoConCliente | null;
+}
+
+export async function crearCaso(datos: DatosCaso & { etapa?: EtapaCaso }): Promise<Caso> {
+  return o(await supabase.from('casos').insert(datos).select().single());
+}
+
+export async function actualizarCaso(id: string, datos: Partial<DatosCaso>): Promise<void> {
+  o(await supabase.from('casos').update(datos).eq('id', id).select('id'));
+}
+
+/** Cambia la etapa. Al cerrar se guarda el resultado; al reabrir se borra. */
+export async function cambiarEtapa(
+  id: string,
+  etapa: EtapaCaso,
+  cierre?: { resultado: ResultadoCaso; detalle: string | null; fecha: string },
+): Promise<void> {
+  const datos =
+    etapa === 'cerrado'
+      ? { etapa, resultado: cierre?.resultado ?? null, resultado_detalle: cierre?.detalle ?? null, fecha_cierre: cierre?.fecha ?? hoyISO() }
+      : { etapa, resultado: null, resultado_detalle: null, fecha_cierre: null };
+  o(await supabase.from('casos').update(datos).eq('id', id).select('id'));
+  // Archivar o reactivar los expedientes acompaña el cierre del caso.
+  o(
+    await supabase
+      .from('expedientes')
+      .update({ estado: etapa === 'cerrado' ? 'archivado' : 'activo' })
+      .eq('caso_id', id)
+      .select('id'),
+  );
+}
+
+export type DetalleCaso = {
+  expedientes: Expediente[];
+  notas: Nota[];
+  vencimientos: Vencimiento[];
+  entrevistas: Entrevista[];
+};
+
+export async function detalleCaso(id: string): Promise<DetalleCaso> {
+  const [expedientes, notas, vencimientos, entrevistas] = await Promise.all([
+    supabase.from('expedientes').select('*').eq('caso_id', id).order('created_at'),
+    supabase.from('notas').select('*').eq('caso_id', id).order('created_at', { ascending: false }),
+    supabase.from('vencimientos').select('*').eq('caso_id', id).order('cumplido').order('fecha'),
+    listarEntrevistas(id),
+  ]);
+  return { expedientes: o(expedientes), notas: o(notas), vencimientos: o(vencimientos), entrevistas };
+}
+
+/** Borra el caso con sus expedientes, entrevistas y archivos. */
+export async function borrarCaso(id: string): Promise<void> {
+  await borrarArchivosDeCasos([id]);
+  o(await supabase.from('casos').delete().eq('id', id).select('id'));
+}
+
+async function borrarArchivosDeCasos(casoIds: string[]) {
+  if (casoIds.length === 0) return;
+  const exps = o(await supabase.from('expedientes').select('id').in('caso_id', casoIds));
+  if (exps.length > 0) {
+    const adjuntos = o(await supabase.from('adjuntos').select('storage_path').in('expediente_id', exps.map((e) => e.id)));
+    if (adjuntos.length > 0) {
+      const r = await supabase.storage.from('adjuntos').remove(adjuntos.map((a) => a.storage_path));
+      if (r.error) throw new Error(r.error.message);
+    }
+  }
+  const audios = o(await supabase.from('entrevistas').select('storage_path').in('caso_id', casoIds));
+  if (audios.length > 0) {
+    const r = await supabase.storage.from('entrevistas').remove(audios.map((a) => a.storage_path));
+    if (r.error) throw new Error(r.error.message);
+  }
 }
 
 // --- Expedientes ------------------------------------------------------------
@@ -52,8 +187,11 @@ export async function obtenerExpediente(id: string): Promise<Expediente | null> 
   return o(await supabase.from('expedientes').select('*').eq('id', id).maybeSingle());
 }
 
-export async function crearExpediente(datos: DatosExpediente): Promise<Expediente> {
-  return o(await supabase.from('expedientes').insert(datos).select().single());
+export async function crearExpediente(casoId: string, datos: DatosExpediente): Promise<Expediente> {
+  const exp = o<Expediente>(await supabase.from('expedientes').insert({ ...datos, caso_id: casoId }).select().single());
+  // Si el caso estaba en consulta, negociación o mediación, pasa a juicio o trámite.
+  await supabase.from('casos').update({ etapa: 'tramite' }).eq('id', casoId).in('etapa', ['consulta', 'negociacion', 'mediacion']);
+  return exp;
 }
 
 export async function actualizarExpediente(
@@ -63,16 +201,11 @@ export async function actualizarExpediente(
   o(await supabase.from('expedientes').update(datos).eq('id', id).select('id'));
 }
 
-/** Borra el expediente, todo lo que cuelga de él y sus archivos (adjuntos y audios). */
+/** Borra el expediente con sus partes, movimientos, adjuntos y vencimientos. Las notas y entrevistas quedan en el caso. */
 export async function borrarExpediente(id: string): Promise<void> {
   const adjuntos = o(await supabase.from('adjuntos').select('storage_path').eq('expediente_id', id));
   if (adjuntos.length > 0) {
     const r = await supabase.storage.from('adjuntos').remove(adjuntos.map((a) => a.storage_path));
-    if (r.error) throw new Error(r.error.message);
-  }
-  const audios = o(await supabase.from('entrevistas').select('storage_path').eq('expediente_id', id));
-  if (audios.length > 0) {
-    const r = await supabase.storage.from('entrevistas').remove(audios.map((a) => a.storage_path));
     if (r.error) throw new Error(r.error.message);
   }
   o(await supabase.from('expedientes').delete().eq('id', id).select('id'));
@@ -83,23 +216,17 @@ export async function borrarExpediente(id: string): Promise<void> {
 export type DetalleExpediente = {
   partes: Parte[];
   movimientos: Movimiento[];
-  notas: Nota[];
   vencimientos: Vencimiento[];
 };
 
 export async function detalleExpediente(id: string): Promise<DetalleExpediente> {
-  const [partes, movimientos, notas, vencimientos] = await Promise.all([
+  const [partes, movimientos, vencimientos] = await Promise.all([
     supabase.from('partes').select('*').eq('expediente_id', id).order('created_at'),
     supabase
       .from('movimientos')
       .select('*, adjuntos(*)')
       .eq('expediente_id', id)
       .order('fecha', { ascending: false })
-      .order('created_at', { ascending: false }),
-    supabase
-      .from('notas')
-      .select('*')
-      .eq('expediente_id', id)
       .order('created_at', { ascending: false }),
     supabase
       .from('vencimientos')
@@ -111,7 +238,6 @@ export async function detalleExpediente(id: string): Promise<DetalleExpediente> 
   return {
     partes: o(partes),
     movimientos: o(movimientos),
-    notas: o(notas),
     vencimientos: o(vencimientos),
   };
 }
@@ -152,8 +278,8 @@ export async function borrarMovimiento(mov: Movimiento) {
   o(await supabase.from('movimientos').delete().eq('id', mov.id).select('id'));
 }
 
-export async function agregarNota(expediente_id: string, texto: string) {
-  o(await supabase.from('notas').insert({ expediente_id, texto }).select('id'));
+export async function agregarNota(caso_id: string, texto: string) {
+  o(await supabase.from('notas').insert({ caso_id, texto }).select('id'));
 }
 
 export async function borrarNota(id: string) {
@@ -161,7 +287,8 @@ export async function borrarNota(id: string) {
 }
 
 export async function agregarVencimiento(v: {
-  expediente_id: string;
+  caso_id: string;
+  expediente_id?: string | null;
   titulo: string;
   fecha: string;
   movimiento_id?: string | null;
@@ -171,7 +298,8 @@ export async function agregarVencimiento(v: {
 
 /** Vencimiento calculado por el motor de plazos: la base exige la norma. */
 export async function agregarVencimientoCalculado(v: {
-  expediente_id: string;
+  caso_id: string;
+  expediente_id?: string | null;
   titulo: string;
   fecha: string;
   plazo_dias: number;
@@ -240,17 +368,17 @@ export async function enlaceAdjunto(ruta: string): Promise<string> {
 export const MAX_BYTES_AUDIO = 50 * 1024 * 1024;
 
 const COLUMNAS_LISTA =
-  'id, expediente_id, titulo, fecha_entrevista, tipo_audio, consentimiento_cliente, consentimiento_fecha, ' +
+  'id, caso_id, expediente_id, titulo, fecha_entrevista, tipo_audio, consentimiento_cliente, consentimiento_fecha, ' +
   'consentimiento_registrado_at, storage_path, nombre_archivo, mime, tamano_bytes, duracion_segundos, estado, ' +
   'error_mensaje, transcripcion, proveedor, modelo, transcripcion_iniciada_at, transcripta_at, apuntes, resumen, ' +
   'resumen_estado, resumen_error, resumen_modelo, resumen_iniciado_at, resumido_at, created_at';
 
-export async function listarEntrevistas(expedienteId: string): Promise<Entrevista[]> {
+export async function listarEntrevistas(casoId: string): Promise<Entrevista[]> {
   return o(
     await supabase
       .from('entrevistas')
       .select(COLUMNAS_LISTA)
-      .eq('expediente_id', expedienteId)
+      .eq('caso_id', casoId)
       .order('fecha_entrevista', { ascending: false })
       .order('created_at', { ascending: false }),
   ) as unknown as Entrevista[];
@@ -289,7 +417,7 @@ export function mimeDeAudio(nombre: string, mime: string | null): string | null 
  */
 export async function subirEntrevista(args: {
   userId: string;
-  expedienteId: string;
+  casoId: string;
   uri: string;
   nombre: string;
   mime: string;
@@ -298,7 +426,7 @@ export async function subirEntrevista(args: {
   tipoAudio: TipoAudioEntrevista;
   consentimientoFecha: string;
 }): Promise<{ id: string; errorTranscripcion: string | null }> {
-  const ruta = `${args.userId}/${args.expedienteId}/${Date.now()}-${nombreSeguro(args.nombre)}`;
+  const ruta = `${args.userId}/${args.casoId}/${Date.now()}-${nombreSeguro(args.nombre)}`;
   const cuerpo = await (await fetch(args.uri)).arrayBuffer();
   if (cuerpo.byteLength > MAX_BYTES_AUDIO) {
     throw new Error('El audio pesa más de 50 MB. Probá exportarlo en m4a o mp3 con menor calidad.');
@@ -308,7 +436,7 @@ export async function subirEntrevista(args: {
   const r = await supabase
     .from('entrevistas')
     .insert({
-      expediente_id: args.expedienteId,
+      caso_id: args.casoId,
       titulo: args.titulo,
       fecha_entrevista: args.fechaEntrevista,
       tipo_audio: args.tipoAudio,

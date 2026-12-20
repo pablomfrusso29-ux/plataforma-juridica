@@ -1,6 +1,6 @@
 # Plataforma jurídica
 
-App para abogados, en celular y web: agenda de expedientes, cálculo de plazos,
+App para abogados, en celular y web: clientes y casos (con o sin expediente), cálculo de plazos,
 escritos precargados, buscador jurídico por voz, Resolver un caso y toma de
 apuntes de entrevistas. La desarrollan Pablo Russo y Claude. Primera
 jurisdicción: Tierra del Fuego.
@@ -22,8 +22,11 @@ expediente.
 src/app/                 pantallas (cada archivo es una ruta)
   ingresar.tsx           ingreso y alta de cuenta
   (app)/index.tsx        Hoy: vencimientos atrasados, de hoy y de la semana
-  (app)/expedientes/     lista, alta, ficha y edición del expediente
-    [id]/entrevistas/    subir audio de entrevista y ver su transcripción
+  (app)/clientes/        lista, alta y ficha del cliente (persona o empresa)
+    [clienteId]/casos/   alta y ficha del caso: etapa, vencimientos, notas
+      [casoId]/audio     subir audio del cliente (WhatsApp) o de una entrevista
+      [casoId]/entrevistas/  ver la transcripción y el resumen
+      [casoId]/expedientes/  alta, ficha y edición del expediente (opcional)
   (app)/plazos.tsx       cálculo de plazos con norma, día por día, y agendado
   (app)/cuenta.tsx       datos de la cuenta y cierre de sesión
 src/components/          piezas de interfaz y paleta (tomada de la maqueta)
@@ -36,23 +39,41 @@ supabase/tests/          prueba de la seguridad por usuario en un Postgres comú
 
 ## Modelo de datos
 
-Un único proyecto de Supabase con tablas por módulo. En esta etapa:
+Un único proyecto de Supabase con tablas por módulo. El eje es el cliente:
+
+```
+cliente (persona o empresa) ──< caso ──< expediente (opcional)
+```
+
+Un caso nace con la primera consulta, aunque no haya expediente, y avanza por
+etapas: consulta, negociación, mediación, juicio o trámite y cerrado (con su
+resultado: acuerdo, acuerdo en mediación, sentencia, desistimiento, etc.).
+Al cargarle un expediente, pasa solo a «Juicio o trámite».
 
 | Tabla | Qué guarda |
 |---|---|
 | `perfiles` | Datos del abogado (se crea solo al registrarse) |
-| `expedientes` | Carátula, número, tipo (judicial o administrativo), organismo, fuero, rol del cliente, estado |
+| `clientes` | Persona o empresa: nombre o razón social, DNI/CUIT, teléfono, correo, domicilio, contacto |
+| `casos` | Cada asunto del cliente: título, materia, contraparte, etapa, resultado y fechas |
+| `expedientes` | Del caso. Carátula, número, tipo (judicial o administrativo), organismo, fuero, rol del cliente, estado |
 | `partes` | Partes del expediente con su rol |
 | `movimientos` | Historial: cédulas, providencias, escritos, audiencias |
 | `adjuntos` | Archivos de cada movimiento, guardados en el bucket privado `adjuntos` |
-| `notas` | Notas internas |
-| `vencimientos` | Agenda. Hoy se cargan a mano; el motor de plazos va a completar los días, el tipo de días y la norma (la base exige la norma en todo vencimiento calculado) |
+| `notas` | Notas internas del caso |
+| `vencimientos` | Agenda del caso; si es de un expediente, lo indica. Hoy se cargan a mano; el motor de plazos va a completar los días, el tipo de días y la norma (la base exige la norma en todo vencimiento calculado) |
 
 Apuntes de entrevistas:
 
 | Tabla | Qué guarda |
 |---|---|
-| `entrevistas` | Audio de la entrevista (o resumen dictado) en el bucket privado `entrevistas`, consentimiento del cliente con fecha (obligatorio), transcripción por hablante y apuntes del abogado |
+| `entrevistas` | Del caso. Audio del cliente (WhatsApp), de la entrevista o resumen dictado, en el bucket privado `entrevistas`, consentimiento del cliente con fecha (obligatorio), transcripción por hablante y apuntes del abogado |
+
+Biblioteca jurídica (la pantalla y el análisis con citas llegan en la etapa siguiente):
+
+| Tabla | Qué guarda |
+|---|---|
+| `fuentes` | Norma, fallo, dictamen o doctrina, con organismo, fecha, identificador, enlace obligatorio a la fuente pública, sumario, voces del tesauro y si el abogado la cotejó |
+| `caso_fuentes` | Fuentes vinculadas a cada caso |
 
 Cada abogado ve y modifica solo lo suyo: lo aseguran las políticas RLS de la
 base, no la app.
@@ -77,7 +98,8 @@ base, no la app.
 
 ## Transcripción de entrevistas
 
-El abogado sube el audio desde la ficha del expediente, marca el
+El abogado sube el audio desde la ficha del caso (el que mandó el cliente por
+WhatsApp, la grabación de la entrevista o un resumen dictado), marca el
 consentimiento del cliente y la app llama a la función del servidor
 `transcribir-entrevista` (`supabase/functions/transcribir-entrevista/index.ts`).
 La función le pasa a Deepgram (modelo Nova-3, español, con separación de
@@ -122,6 +144,8 @@ psql -d pjtest -f supabase/migrations/20261219020000_entrevistas.sql
 psql -d pjtest -f supabase/migrations/20261220000000_resumen_entrevistas.sql
 psql -d pjtest -f supabase/tests/10-seguridad-por-usuario.sql
 psql -d pjtest -f supabase/tests/20-entrevistas.sql
+psql -d pjtest -1 -f supabase/migrations/20261221000000_clientes_y_casos.sql
+psql -d pjtest -f supabase/tests/30-clientes-y-casos.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.

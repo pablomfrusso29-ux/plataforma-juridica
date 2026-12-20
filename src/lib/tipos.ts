@@ -13,9 +13,93 @@ export type TipoMovimiento =
   | 'nota'
   | 'otro';
 
+// --- Clientes y casos --------------------------------------------------------
+
+export type TipoCliente = 'persona' | 'empresa';
+export type EtapaCaso = 'consulta' | 'negociacion' | 'mediacion' | 'tramite' | 'cerrado';
+export type ResultadoCaso =
+  | 'acuerdo'
+  | 'acuerdo_mediacion'
+  | 'sentencia'
+  | 'resolucion_administrativa'
+  | 'desistimiento'
+  | 'sin_avance'
+  | 'otro';
+
+export type Cliente = {
+  id: string;
+  user_id: string;
+  tipo: TipoCliente;
+  nombre: string;
+  documento: string | null;
+  telefono: string | null;
+  email: string | null;
+  domicilio: string | null;
+  contacto: string | null;
+  observaciones: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DatosCliente = Pick<
+  Cliente,
+  'tipo' | 'nombre' | 'documento' | 'telefono' | 'email' | 'domicilio' | 'contacto' | 'observaciones'
+>;
+
+export type Caso = {
+  id: string;
+  user_id: string;
+  cliente_id: string;
+  titulo: string;
+  materia: string | null;
+  contraparte: string | null;
+  descripcion: string | null;
+  etapa: EtapaCaso;
+  resultado: ResultadoCaso | null;
+  resultado_detalle: string | null;
+  fecha_inicio: string;
+  fecha_cierre: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DatosCaso = Pick<Caso, 'cliente_id' | 'titulo' | 'materia' | 'contraparte' | 'descripcion' | 'fecha_inicio'>;
+
+/** Cliente con el resumen de sus casos, para la lista. */
+export type ClienteConCasos = Cliente & {
+  casos: (Pick<Caso, 'id' | 'titulo' | 'etapa'> & { expedientes: Pick<Expediente, 'numero' | 'caratula'>[] })[];
+};
+
+export const NOMBRE_TIPO_CLIENTE: Record<TipoCliente, string> = {
+  persona: 'Persona',
+  empresa: 'Empresa',
+};
+
+/** Etapas en el orden en que suele avanzar un caso. */
+export const NOMBRE_ETAPA: Record<EtapaCaso, string> = {
+  consulta: 'Consulta',
+  negociacion: 'Negociación',
+  mediacion: 'Mediación',
+  tramite: 'Juicio o trámite',
+  cerrado: 'Cerrado',
+};
+
+export const NOMBRE_RESULTADO: Record<ResultadoCaso, string> = {
+  acuerdo: 'Acuerdo extrajudicial',
+  acuerdo_mediacion: 'Acuerdo en mediación',
+  sentencia: 'Sentencia',
+  resolucion_administrativa: 'Resolución administrativa',
+  desistimiento: 'Desistimiento',
+  sin_avance: 'El cliente no siguió',
+  otro: 'Otro',
+};
+
+// --- Expedientes ------------------------------------------------------------
+
 export type Expediente = {
   id: string;
   user_id: string;
+  caso_id: string;
   caratula: string;
   numero: string | null;
   tipo: TipoExpediente;
@@ -65,14 +149,16 @@ export type Movimiento = {
 
 export type Nota = {
   id: string;
-  expediente_id: string;
+  caso_id: string;
+  expediente_id: string | null;
   texto: string;
   created_at: string;
 };
 
 export type Vencimiento = {
   id: string;
-  expediente_id: string;
+  caso_id: string;
+  expediente_id: string | null;
   movimiento_id: string | null;
   titulo: string;
   fecha: string;
@@ -83,7 +169,8 @@ export type Vencimiento = {
   cumplido: boolean;
 };
 
-export type VencimientoConExpediente = Vencimiento & {
+export type VencimientoConCaso = Vencimiento & {
+  casos: (Pick<Caso, 'id' | 'titulo' | 'cliente_id'> & { clientes: Pick<Cliente, 'nombre'> | null }) | null;
   expedientes: Pick<Expediente, 'id' | 'caratula' | 'numero' | 'organismo' | 'tipo'> | null;
 };
 
@@ -118,14 +205,15 @@ export function opciones<T extends string>(nombres: Record<T, string>) {
 
 // --- Entrevistas ------------------------------------------------------------
 
-export type TipoAudioEntrevista = 'entrevista' | 'dictado';
+export type TipoAudioEntrevista = 'entrevista' | 'dictado' | 'audio_cliente';
 export type EstadoEntrevista = 'pendiente' | 'transcribiendo' | 'lista' | 'error';
 
 export type Segmento = { hablante: number; inicio: number; fin: number; texto: string };
 
 export type Entrevista = {
   id: string;
-  expediente_id: string;
+  caso_id: string;
+  expediente_id: string | null;
   titulo: string;
   fecha_entrevista: string;
   tipo_audio: TipoAudioEntrevista;
@@ -156,6 +244,7 @@ export type Entrevista = {
 };
 
 export const NOMBRE_TIPO_AUDIO: Record<TipoAudioEntrevista, string> = {
+  audio_cliente: 'Audio del cliente (WhatsApp)',
   entrevista: 'Grabación de la entrevista',
   dictado: 'Resumen dictado por mí',
 };

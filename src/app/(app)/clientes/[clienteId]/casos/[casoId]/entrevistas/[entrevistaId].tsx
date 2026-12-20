@@ -36,7 +36,12 @@ function duracion(seg: number | null) {
 }
 
 export default function FichaEntrevista() {
-  const { id, entrevistaId, aviso } = useLocalSearchParams<{ id: string; entrevistaId: string; aviso?: string }>();
+  const { clienteId, casoId, entrevistaId, aviso } = useLocalSearchParams<{
+    clienteId: string;
+    casoId: string;
+    entrevistaId: string;
+    aviso?: string;
+  }>();
   const { datos: e, error, cargando, recargar } = useCarga(() => obtenerEntrevista(entrevistaId), entrevistaId);
   const [errorAccion, setErrorAccion] = useState<string | null>(aviso ?? null);
   const [reintentando, setReintentando] = useState(false);
@@ -71,7 +76,7 @@ export default function FichaEntrevista() {
   if (!e) {
     return (
       <Pantalla arriba={false}>
-        <Aviso texto="La entrevista no existe o no tenés acceso." />
+        <Aviso texto="El audio no existe o no tenés acceso." />
       </Pantalla>
     );
   }
@@ -97,7 +102,7 @@ export default function FichaEntrevista() {
 
   return (
     <Pantalla arriba={false}>
-      <Stack.Screen options={{ title: 'Entrevista' }} />
+      <Stack.Screen options={{ title: e.tipo_audio === 'audio_cliente' ? 'Audio del cliente' : 'Entrevista' }} />
 
       <View style={{ gap: 8 }}>
         <TextoSuave>
@@ -162,7 +167,7 @@ export default function FichaEntrevista() {
             try {
               await borrarEntrevista(e);
               if (router.canGoBack()) router.back();
-              else router.replace({ pathname: '/expedientes/[id]', params: { id } });
+              else router.replace({ pathname: '/clientes/[clienteId]/casos/[casoId]', params: { clienteId, casoId } });
             } catch (err) {
               setErrorAccion(err instanceof Error ? err.message : String(err));
             }

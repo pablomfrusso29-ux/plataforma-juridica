@@ -306,7 +306,7 @@ async function transcribir(
 const MODELO_RESUMEN = 'claude-opus-5-5';
 
 const INSTRUCCIONES_RESUMEN = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina.
-Te paso la transcripción automática de una entrevista entre un abogado y su cliente, o un resumen que el abogado dictó después de la entrevista. La transcripción separa a las personas como "Hablante 1", "Hablante 2", etc., puede tener errores de reconocimiento y a veces corta mal los turnos.
+Te paso la transcripción automática de una entrevista entre un abogado y su cliente, de un audio que el cliente le mandó al abogado (por ejemplo, por WhatsApp) contando su problema, o de un resumen que el abogado dictó después de la entrevista. La transcripción separa a las personas como "Hablante 1", "Hablante 2", etc., puede tener errores de reconocimiento y a veces corta mal los turnos.
 
 Escribí un resumen para la carpeta del caso, en español rioplatense, claro y sin adornos, con estas secciones en este orden. Cada título va solo en su línea, terminado en dos puntos:
 
@@ -371,7 +371,9 @@ async function resumir(admin: SupabaseClient, entrevistaId: string, claveAnthrop
     }
     const tipo = e.tipo_audio === 'dictado'
       ? 'Resumen dictado por el abogado después de la entrevista.'
-      : 'Grabación de la entrevista con el cliente.';
+      : e.tipo_audio === 'audio_cliente'
+        ? 'Audio que mandó el cliente contando su problema (habla solo el cliente).'
+        : 'Grabación de la entrevista con el cliente.';
 
     const claude = new Anthropic({ apiKey: claveAnthropic, maxRetries: 2, timeout: 120_000 });
     const respuesta = await claude.beta.messages.create({

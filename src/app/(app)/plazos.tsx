@@ -4,7 +4,7 @@ import { Linking, Pressable, Text, View } from 'react-native';
 
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Etiqueta, Pantalla, Rotulo, Selector, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
-import { agregarVencimientoCalculado, listarExpedientes } from '@/lib/datos';
+import { agregarVencimientoCalculado, listarCasosAbiertos } from '@/lib/datos';
 import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import {
   calcularPlazo,
@@ -26,7 +26,7 @@ import { useCarga } from '@/lib/useCarga';
 const OTRO = 'otro';
 
 export default function Plazos() {
-  const { expediente: expedienteParam } = useLocalSearchParams<{ expediente?: string }>();
+  const { caso: casoParam, expediente: expedienteParam } = useLocalSearchParams<{ caso?: string; expediente?: string }>();
   const [fuero, setFuero] = useState<Fuero>('administrativo');
   const [reglaId, setReglaId] = useState<string | null>(null);
   const [notificacion, setNotificacion] = useState(formatoCorto(hoyISO()));
@@ -179,11 +179,13 @@ export default function Plazos() {
 
           <Agendar
             key={`${reglaId}-${r.vencimiento}`}
-            expedienteFijo={expedienteParam}
+            casoFijo={casoParam}
             tituloInicial={esOtro ? '' : regla!.titulo}
-            alGuardar={(expediente_id, titulo) =>
+            alGuardar={(caso_id, titulo) =>
               agregarVencimientoCalculado({
-                expediente_id,
+                caso_id,
+                // Solo si se llegó desde el expediente y se agenda en ese mismo caso.
+                expediente_id: caso_id === casoParam ? (expedienteParam ?? null) : null,
                 titulo,
                 fecha: r.vencimiento,
                 plazo_dias: r.dias,
@@ -222,58 +224,54 @@ function LineaNorma({ texto, fuente, normaLibre }: { texto: string; fuente: Fuen
 }
 
 function Agendar({
-  expedienteFijo,
+  casoFijo,
   tituloInicial,
   alGuardar,
   puedeGuardar,
 }: {
-  expedienteFijo?: string;
+  casoFijo?: string;
   tituloInicial: string;
-  alGuardar: (expedienteId: string, titulo: string) => Promise<void>;
+  alGuardar: (casoId: string, titulo: string) => Promise<void>;
   puedeGuardar: boolean;
 }) {
-  const { datos: expedientes } = useCarga(() => listarExpedientes('activo'));
-  const [elegido, setElegido] = useState<string | null>(expedienteFijo ?? null);
+  const { datos: casos } = useCarga(listarCasosAbiertos);
+  const [elegido, setElegido] = useState<string | null>(casoFijo ?? null);
   const [titulo, setTitulo] = useState(tituloInicial);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [guardadoEn, setGuardadoEn] = useState<string | null>(null);
 
-  const expedienteId = expedienteFijo ?? elegido;
-  const fijo = expedientes?.find((e) => e.id === expedienteFijo);
+  const casoId = casoFijo ?? elegido;
+  const nombre = (c: NonNullable<typeof casos>[number]) => (c.clientes ? `${c.clientes.nombre} · ${c.titulo}` : c.titulo);
+  const fijo = casos?.find((c) => c.id === casoFijo);
+  const guardado = casos?.find((c) => c.id === guardadoEn);
 
   return (
     <Tarjeta style={{ gap: 10, paddingVertical: 16 }}>
-      <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>Agendar en un expediente</Text>
-      {expedienteFijo ? (
-        <TextoSuave>{fijo ? fijo.caratula : 'Expediente elegido'}</TextoSuave>
-      ) : expedientes && expedientes.length > 0 ? (
-        <Selector
-          opciones={expedientes.map((e) => ({ valor: e.id, etiqueta: e.numero ? `${e.numero} · ${e.caratula}` : e.caratula }))}
-          valor={elegido}
-          onCambio={setElegido}
-        />
+      <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>Agendar en un caso</Text>
+      {casoFijo ? (
+        <TextoSuave>{fijo ? nombre(fijo) : 'Caso elegido'}</TextoSuave>
+      ) : casos && casos.length > 0 ? (
+        <Selector opciones={casos.map((c) => ({ valor: c.id, etiqueta: nombre(c) }))} valor={elegido} onCambio={setElegido} />
       ) : (
-        <TextoSuave>No tenés expedientes activos.</TextoSuave>
+        <TextoSuave>No tenés casos abiertos.</TextoSuave>
       )}
       <Campo etiqueta="Título del vencimiento" value={titulo} onChangeText={setTitulo} />
       {!puedeGuardar ? <TextoSuave chico>Falta la norma del plazo para poder agendarlo.</TextoSuave> : null}
       {error ? <Aviso texto={error} /> : null}
-      {guardadoEn ? (
-        <Aviso tono="primario" texto="Vencimiento agendado con su norma." />
-      ) : null}
+      {guardadoEn ? <Aviso tono="primario" texto="Vencimiento agendado con su norma." /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Boton
           titulo="Agendar vencimiento"
           cargando={guardando}
-          deshabilitado={!expedienteId || !titulo.trim() || !puedeGuardar}
+          deshabilitado={!casoId || !titulo.trim() || !puedeGuardar}
           onPress={async () => {
-            if (!expedienteId) return;
+            if (!casoId) return;
             setGuardando(true);
             setError(null);
             try {
-              await alGuardar(expedienteId, titulo.trim());
-              setGuardadoEn(expedienteId);
+              await alGuardar(casoId, titulo.trim());
+              setGuardadoEn(casoId);
             } catch (e) {
               setError(e instanceof Error ? e.message : String(e));
             } finally {
@@ -281,11 +279,16 @@ function Agendar({
             }
           }}
         />
-        {guardadoEn ? (
+        {guardado ? (
           <Boton
-            titulo="Ir al expediente"
+            titulo="Ir al caso"
             variante="secundario"
-            onPress={() => router.push({ pathname: '/expedientes/[id]', params: { id: guardadoEn } })}
+            onPress={() =>
+              router.push({
+                pathname: '/clientes/[clienteId]/casos/[casoId]',
+                params: { clienteId: guardado.cliente_id, casoId: guardado.id },
+              })
+            }
           />
         ) : null}
       </View>
