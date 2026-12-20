@@ -194,6 +194,7 @@ psql -d pjtest -1 -f supabase/migrations/20261222000000_consultas.sql
 psql -d pjtest -f supabase/tests/40-consultas.sql
 psql -d pjtest -1 -f supabase/migrations/20261223000000_honorarios.sql
 psql -d pjtest -f supabase/tests/50-honorarios.sql
+psql -d pjtest -1 -f supabase/migrations/20261224000000_service_role_lee_clientes_fuentes.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.
