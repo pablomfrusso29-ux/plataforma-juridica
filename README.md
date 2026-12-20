@@ -42,18 +42,30 @@ supabase/tests/          prueba de la seguridad por usuario en un Postgres comú
 Un único proyecto de Supabase con tablas por módulo. El eje es el cliente:
 
 ```
-cliente (persona o empresa) ──< caso ──< expediente (opcional)
+cliente (persona o empresa) ──< consulta ──< problema jurídico ──> caso ──< expediente (opcional)
 ```
 
-Un caso nace con la primera consulta, aunque no haya expediente, y avanza por
-etapas: consulta, negociación, mediación, juicio o trámite y cerrado (con su
-resultado: acuerdo, acuerdo en mediación, sentencia, desistimiento, etc.).
+Todo empieza con una consulta: los audios del cliente (WhatsApp), la grabación
+de la entrevista o un relato escrito. Se transcribe y el análisis con IA propone
+uno o más problemas jurídicos, cada uno con hechos, pretensión, camino sugerido
+(intimación, negociación contractual, conciliación, acción judicial,
+contestación de demanda, trámite administrativo), urgencia, plazos, documentos
+y preguntas pendientes. El abogado acepta o descarta cada uno: al aceptarlo se
+abre el caso en la etapa que corresponde, con su primera tarea. También se
+puede abrir un caso a mano.
+
+Un caso avanza por etapas: consulta, intimación, negociación, conciliación o
+mediación, juicio o trámite y cerrado (con su resultado: acuerdo, acuerdo en
+mediación, sentencia, desistimiento, etc.).
 Al cargarle un expediente, pasa solo a «Juicio o trámite».
 
 | Tabla | Qué guarda |
 |---|---|
 | `perfiles` | Datos del abogado (se crea solo al registrarse) |
 | `clientes` | Persona o empresa: nombre o razón social, DNI/CUIT, teléfono, correo, domicilio, contacto |
+| `consultas` | Cada consulta del cliente: título, fecha, relato escrito y el estado y resumen del análisis |
+| `problemas` | Problemas jurídicos propuestos por el análisis: hechos, pretensión, camino, urgencia, plazos, documentos, preguntas, estado (propuesto, aceptado, descartado), caso que abrió y normas y fallos encontrados con su enlace |
+| `tareas` | Próximos pasos de cada caso |
 | `casos` | Cada asunto del cliente: título, materia, contraparte, etapa, resultado y fechas |
 | `expedientes` | Del caso. Carátula, número, tipo (judicial o administrativo), organismo, fuero, rol del cliente, estado |
 | `partes` | Partes del expediente con su rol |
@@ -66,9 +78,9 @@ Apuntes de entrevistas:
 
 | Tabla | Qué guarda |
 |---|---|
-| `entrevistas` | Del caso. Audio del cliente (WhatsApp), de la entrevista o resumen dictado, en el bucket privado `entrevistas`, consentimiento del cliente con fecha (obligatorio), transcripción por hablante y apuntes del abogado |
+| `entrevistas` | De la consulta o del caso. Audio del cliente (WhatsApp), de la entrevista o resumen dictado, en el bucket privado `entrevistas`, consentimiento del cliente con fecha (obligatorio), transcripción por hablante y apuntes del abogado |
 
-Biblioteca jurídica (la pantalla y el análisis con citas llegan en la etapa siguiente):
+Biblioteca jurídica (desde cada norma o fallo encontrado se puede guardar en la biblioteca; la pantalla propia llega más adelante):
 
 | Tabla | Qué guarda |
 |---|---|
@@ -127,6 +139,25 @@ ficha de la entrevista. Necesita la migración `20261220000000_resumen_entrevist
 Límites: audios de hasta 50 MB; la función corre hasta 150 s en el plan
 gratuito de Supabase (400 s en el pago), de sobra para una entrevista típica.
 
+## Análisis de consultas y búsqueda de fuentes
+
+La función `analizar-consulta` (`supabase/functions/analizar-consulta/index.ts`)
+hace dos cosas, siempre desde el servidor y con Claude Opus 5.5:
+
+- `analizar`: lee el relato, las transcripciones y los apuntes de la consulta y
+  propone los problemas jurídicos. No cita normas ni fallos en este paso.
+- `fuentes`: para un problema, busca en la web solo en sitios oficiales
+  (Poder Judicial y Legislatura de Tierra del Fuego, InfoLEG, SAIJ, Boletín
+  Oficial, CSJN, argentina.gob.ar, MPF) y en la biblioteca del abogado. Cada
+  norma o fallo que se guarda sale de un fragmento que la búsqueda devolvió de
+  verdad, con su enlace; el servidor descarta lo que no tenga fuente. Lo que
+  falte se informa como «a buscar». Siempre hay que abrir y cotejar la fuente.
+
+Puesta en marcha: aplicá la migración `20261222000000_consultas.sql`, cargá el
+secreto `ANTHROPIC_API_KEY` y publicá la función con
+`npx supabase functions deploy analizar-consulta` (la verificación de JWT de la
+plataforma va apagada, como en la otra función).
+
 ## Publicación web
 
 La versión web se publica sola en Expo (EAS Hosting) cada vez que se suma un cambio a `main`. Lo hace el flujo `.eas/workflows/deploy.yml`, que usa las variables públicas de `.env.production`. El proyecto de Expo es `plataforma-juridica`, de la organización `plataforma-juridica`, y está conectado a este repositorio. El historial de publicaciones se ve en la pestaña Workflows del proyecto en expo.dev.
@@ -146,6 +177,8 @@ psql -d pjtest -f supabase/tests/10-seguridad-por-usuario.sql
 psql -d pjtest -f supabase/tests/20-entrevistas.sql
 psql -d pjtest -1 -f supabase/migrations/20261221000000_clientes_y_casos.sql
 psql -d pjtest -f supabase/tests/30-clientes-y-casos.sql
+psql -d pjtest -1 -f supabase/migrations/20261222000000_consultas.sql
+psql -d pjtest -f supabase/tests/40-consultas.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.

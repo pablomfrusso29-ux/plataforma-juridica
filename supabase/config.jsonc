@@ -470,6 +470,9 @@
   "functions": {
     "transcribir-entrevista": {
       "verify_jwt": false
+    },
+    "analizar-consulta": {
+      "verify_jwt": false
     }
   },
 

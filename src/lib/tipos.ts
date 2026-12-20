@@ -16,7 +16,7 @@ export type TipoMovimiento =
 // --- Clientes y casos --------------------------------------------------------
 
 export type TipoCliente = 'persona' | 'empresa';
-export type EtapaCaso = 'consulta' | 'negociacion' | 'mediacion' | 'tramite' | 'cerrado';
+export type EtapaCaso = 'consulta' | 'intimacion' | 'negociacion' | 'mediacion' | 'tramite' | 'cerrado';
 export type ResultadoCaso =
   | 'acuerdo'
   | 'acuerdo_mediacion'
@@ -50,6 +50,7 @@ export type Caso = {
   id: string;
   user_id: string;
   cliente_id: string;
+  consulta_id: string | null;
   titulo: string;
   materia: string | null;
   contraparte: string | null;
@@ -78,8 +79,9 @@ export const NOMBRE_TIPO_CLIENTE: Record<TipoCliente, string> = {
 /** Etapas en el orden en que suele avanzar un caso. */
 export const NOMBRE_ETAPA: Record<EtapaCaso, string> = {
   consulta: 'Consulta',
+  intimacion: 'Intimación',
   negociacion: 'Negociación',
-  mediacion: 'Mediación',
+  mediacion: 'Conciliación o mediación',
   tramite: 'Juicio o trámite',
   cerrado: 'Cerrado',
 };
@@ -212,7 +214,8 @@ export type Segmento = { hablante: number; inicio: number; fin: number; texto: s
 
 export type Entrevista = {
   id: string;
-  caso_id: string;
+  caso_id: string | null;
+  consulta_id: string | null;
   expediente_id: string | null;
   titulo: string;
   fecha_entrevista: string;
@@ -254,4 +257,94 @@ export const NOMBRE_ESTADO_ENTREVISTA: Record<EstadoEntrevista, string> = {
   transcribiendo: 'Transcribiendo…',
   lista: 'Transcripta',
   error: 'Error',
+};
+
+// --- Consultas y problemas jurídicos ------------------------------------------
+
+export type Consulta = {
+  id: string;
+  user_id: string;
+  cliente_id: string;
+  titulo: string;
+  fecha: string;
+  relato: string | null;
+  analisis_estado: 'generando' | 'listo' | 'error' | null;
+  analisis_error: string | null;
+  analisis_resumen: string | null;
+  analisis_modelo: string | null;
+  analisis_iniciado_at: string | null;
+  analizado_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CaminoJuridico =
+  | 'intimacion'
+  | 'negociacion_contractual'
+  | 'conciliacion'
+  | 'accion_judicial'
+  | 'contestacion_demanda'
+  | 'tramite_administrativo'
+  | 'otro';
+
+export const NOMBRE_CAMINO: Record<CaminoJuridico, string> = {
+  intimacion: 'Intimación fehaciente (carta documento)',
+  negociacion_contractual: 'Negociación contractual',
+  conciliacion: 'Pedido de conciliación',
+  accion_judicial: 'Iniciar acción judicial',
+  contestacion_demanda: 'Contestar demanda',
+  tramite_administrativo: 'Trámite administrativo',
+  otro: 'Otro',
+};
+
+export type FuenteEncontrada = {
+  tipo: 'norma' | 'fallo' | 'dictamen' | 'doctrina' | 'otro';
+  cita: string;
+  url: string;
+  titulo_pagina: string;
+  extracto: string | null;
+  de_biblioteca: boolean;
+  sumario: string;
+  uso: 'a_favor' | 'en_contra' | 'contexto';
+  voces: string[];
+};
+
+export const NOMBRE_USO: Record<FuenteEncontrada['uso'], string> = {
+  a_favor: 'A favor',
+  en_contra: 'En contra',
+  contexto: 'Contexto',
+};
+
+export type Problema = {
+  id: string;
+  consulta_id: string;
+  orden: number;
+  titulo: string;
+  hechos: string | null;
+  pretension: string | null;
+  camino: CaminoJuridico;
+  por_que_camino: string | null;
+  urgencia: 'alta' | 'media' | 'baja';
+  plazos: string | null;
+  documentos: string | null;
+  preguntas: string | null;
+  materia: string | null;
+  contraparte: string | null;
+  estado: 'propuesto' | 'aceptado' | 'descartado';
+  caso_id: string | null;
+  fuentes: FuenteEncontrada[];
+  fuentes_huecos: string | null;
+  fuentes_estado: 'buscando' | 'listas' | 'error' | null;
+  fuentes_error: string | null;
+  fuentes_iniciado_at: string | null;
+  fuentes_at: string | null;
+};
+
+export type Tarea = {
+  id: string;
+  caso_id: string;
+  titulo: string;
+  fecha: string | null;
+  hecha: boolean;
+  created_at: string;
 };

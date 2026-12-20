@@ -36,9 +36,8 @@ function duracion(seg: number | null) {
 }
 
 export default function FichaEntrevista() {
-  const { clienteId, casoId, entrevistaId, aviso } = useLocalSearchParams<{
+  const { clienteId, entrevistaId, aviso } = useLocalSearchParams<{
     clienteId: string;
-    casoId: string;
     entrevistaId: string;
     aviso?: string;
   }>();
@@ -167,7 +166,7 @@ export default function FichaEntrevista() {
             try {
               await borrarEntrevista(e);
               if (router.canGoBack()) router.back();
-              else router.replace({ pathname: '/clientes/[clienteId]/casos/[casoId]', params: { clienteId, casoId } });
+              else router.replace({ pathname: '/clientes/[clienteId]', params: { clienteId } });
             } catch (err) {
               setErrorAccion(err instanceof Error ? err.message : String(err));
             }
