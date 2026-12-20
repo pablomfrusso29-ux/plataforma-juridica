@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 
+import { Cronometro } from '@/components/Honorarios';
 import { Desplegable, Enlace, FilaNota, FilaVencimiento, FormNota, FormVencimiento, Item, Seccion } from '@/components/secciones';
 import { TarjetaProblema } from '@/components/TarjetaProblema';
 import { color } from '@/components/tema';
@@ -15,6 +16,7 @@ import {
   borrarTarea,
   borrarVencimiento,
   cambiarEtapa,
+  cronometroEnMarcha,
   detalleCaso,
   marcarTarea,
   marcarVencimiento,
@@ -39,8 +41,8 @@ const ETAPAS = Object.keys(NOMBRE_ETAPA) as EtapaCaso[];
 export default function FichaCaso() {
   const { clienteId, casoId } = useLocalSearchParams<{ clienteId: string; casoId: string }>();
   const { datos, error, cargando, recargar } = useCarga(async () => {
-    const [caso, detalle] = await Promise.all([obtenerCaso(casoId), detalleCaso(casoId)]);
-    return { caso, ...detalle };
+    const [caso, detalle, cronometro] = await Promise.all([obtenerCaso(casoId), detalleCaso(casoId), cronometroEnMarcha()]);
+    return { caso, ...detalle, cronometro };
   }, casoId);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [cerrando, setCerrando] = useState(false);
@@ -151,6 +153,19 @@ export default function FichaCaso() {
             }}
           />
         ) : null}
+      </Seccion>
+
+      <Seccion titulo="Tiempo">
+        <Cronometro
+          clienteId={clienteId}
+          casoId={casoId}
+          enMarcha={datos.cronometro?.cliente_id === clienteId ? datos.cronometro : null}
+          onCambio={recargar}
+        />
+        <Enlace
+          texto="Ver honorarios y tiempo del cliente"
+          onPress={() => router.push({ pathname: '/clientes/[clienteId]/honorarios', params: { clienteId } })}
+        />
       </Seccion>
 
       {/* Tareas */}

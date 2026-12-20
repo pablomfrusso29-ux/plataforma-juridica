@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
 import { hoyISO, sumarDias } from './fechas';
+import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
 import { supabase } from './supabase';
 import type {
   Caso,
@@ -625,4 +626,106 @@ export async function enlaceAudio(ruta: string): Promise<string> {
   const r = await supabase.storage.from('entrevistas').createSignedUrl(ruta, 600);
   if (r.error) throw new Error(r.error.message);
   return r.data.signedUrl;
+}
+
+// --- Honorarios y tiempo ----------------------------------------------------
+
+export type DatosHonorarios = {
+  acuerdos: AcuerdoHonorarios[];
+  registros: RegistroTiempo[];
+  cobros: Cobro[];
+  fechasConsultas: string[];
+};
+
+/** Todo lo de honorarios de un cliente (para el resumen y el detalle). */
+export async function honorariosDeCliente(clienteId: string): Promise<DatosHonorarios> {
+  const [acuerdos, registros, cobros, consultas] = await Promise.all([
+    supabase.from('acuerdos_honorarios').select('*').eq('cliente_id', clienteId).order('desde', { ascending: false }),
+    supabase.from('registros_tiempo').select('*').eq('cliente_id', clienteId).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
+    supabase.from('cobros').select('*').eq('cliente_id', clienteId).order('fecha', { ascending: false }),
+    supabase.from('consultas').select('fecha').eq('cliente_id', clienteId),
+  ]);
+  return {
+    acuerdos: o<AcuerdoHonorarios[]>(acuerdos),
+    registros: o<RegistroTiempo[]>(registros),
+    cobros: o<Cobro[]>(cobros),
+    fechasConsultas: o<{ fecha: string }[]>(consultas).map((c) => c.fecha),
+  };
+}
+
+export type DatosAcuerdo = Pick<
+  AcuerdoHonorarios,
+  'cliente_id' | 'caso_id' | 'modalidad' | 'moneda' | 'monto' | 'cuotas' | 'horas_incluidas' | 'consultas_incluidas' | 'porcentaje' | 'desde' | 'hasta' | 'notas'
+>;
+
+export async function crearAcuerdo(datos: DatosAcuerdo) {
+  o(await supabase.from('acuerdos_honorarios').insert(datos).select('id'));
+}
+
+export async function terminarAcuerdo(id: string, hasta: string) {
+  o(await supabase.from('acuerdos_honorarios').update({ hasta }).eq('id', id).select('id'));
+}
+
+export async function borrarAcuerdo(id: string) {
+  o(await supabase.from('acuerdos_honorarios').delete().eq('id', id).select('id'));
+}
+
+/** El cronómetro en marcha del abogado, si hay uno (de cualquier cliente). */
+export async function cronometroEnMarcha(): Promise<(RegistroTiempo & { clientes: { nombre: string } | null }) | null> {
+  const filas = o<(RegistroTiempo & { clientes: { nombre: string } | null })[]>(
+    await supabase.from('registros_tiempo').select('*, clientes(nombre)').eq('origen', 'cronometro').is('fin', null).limit(1),
+  );
+  return filas[0] ?? null;
+}
+
+export async function iniciarCronometro(args: { cliente_id: string; caso_id?: string | null; descripcion?: string | null }) {
+  const enMarcha = await cronometroEnMarcha();
+  if (enMarcha) {
+    throw new Error(`Ya hay un cronómetro en marcha${enMarcha.clientes ? ` para ${enMarcha.clientes.nombre}` : ''}. Paralo primero.`);
+  }
+  o(
+    await supabase
+      .from('registros_tiempo')
+      .insert({ ...args, origen: 'cronometro', inicio: new Date().toISOString(), fecha: hoyISO() })
+      .select('id'),
+  );
+}
+
+export async function pararCronometro(id: string) {
+  // Los minutos los calcula la base con el inicio y el fin.
+  o(await supabase.from('registros_tiempo').update({ fin: new Date().toISOString() }).eq('id', id).select('id'));
+}
+
+export async function cargarTiempo(args: {
+  cliente_id: string;
+  caso_id?: string | null;
+  fecha: string;
+  minutos: number;
+  descripcion: string | null;
+}) {
+  o(await supabase.from('registros_tiempo').insert({ ...args, origen: 'manual' }).select('id'));
+}
+
+export async function corregirTiempo(id: string, minutos: number) {
+  o(await supabase.from('registros_tiempo').update({ minutos }).eq('id', id).select('id'));
+}
+
+export async function borrarTiempo(id: string) {
+  o(await supabase.from('registros_tiempo').delete().eq('id', id).select('id'));
+}
+
+export async function registrarCobro(args: Pick<Cobro, 'cliente_id' | 'caso_id' | 'acuerdo_id' | 'fecha' | 'monto' | 'moneda' | 'concepto' | 'medio'>) {
+  o(await supabase.from('cobros').insert(args).select('id'));
+}
+
+export async function borrarCobro(id: string) {
+  o(await supabase.from('cobros').delete().eq('id', id).select('id'));
+}
+
+export async function minutosEstimados(): Promise<{ minutos_por_analisis: number; minutos_por_busqueda: number } | null> {
+  return o(await supabase.from('perfiles').select('minutos_por_analisis, minutos_por_busqueda').maybeSingle());
+}
+
+export async function guardarMinutosEstimados(userId: string, datos: { minutos_por_analisis: number; minutos_por_busqueda: number }) {
+  o(await supabase.from('perfiles').update(datos).eq('id', userId).select('id'));
 }

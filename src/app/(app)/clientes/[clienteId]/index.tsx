@@ -2,23 +2,26 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
+import { CifrasDelMes, Cronometro } from '@/components/Honorarios';
 import { Item, Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Cargando, Etiqueta, Pantalla, Tarjeta, TextoSuave } from '@/components/ui';
-import { borrarCliente, listarCasosDeCliente, listarConsultasDeCliente, obtenerCliente } from '@/lib/datos';
-import { formatoCorto } from '@/lib/fechas';
+import { borrarCliente, honorariosDeCliente, listarCasosDeCliente, listarConsultasDeCliente, obtenerCliente } from '@/lib/datos';
+import { formatoCorto, hoyISO } from '@/lib/fechas';
+import { mesDe, nombreMes, resumenDelMes } from '@/lib/honorarios';
 import { NOMBRE_ETAPA, NOMBRE_RESULTADO, NOMBRE_TIPO_CLIENTE } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
 export default function FichaCliente() {
   const { clienteId } = useLocalSearchParams<{ clienteId: string }>();
-  const { datos, error, cargando } = useCarga(async () => {
-    const [cliente, casos, consultas] = await Promise.all([
+  const { datos, error, cargando, recargar } = useCarga(async () => {
+    const [cliente, casos, consultas, honorarios] = await Promise.all([
       obtenerCliente(clienteId),
       listarCasosDeCliente(clienteId),
       listarConsultasDeCliente(clienteId),
+      honorariosDeCliente(clienteId),
     ]);
-    return { cliente, casos, consultas };
+    return { cliente, casos, consultas, honorarios };
   }, clienteId);
   const [verCerrados, setVerCerrados] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
@@ -41,6 +44,8 @@ export default function FichaCliente() {
   const abiertos = datos.casos.filter((k) => k.etapa !== 'cerrado');
   const cerrados = datos.casos.filter((k) => k.etapa === 'cerrado');
   const lista = verCerrados ? cerrados : abiertos;
+  const mes = mesDe(hoyISO());
+  const resumen = resumenDelMes({ mes, ...datos.honorarios });
   const telefono = c.telefono?.replace(/[^\d+]/g, '') ?? '';
 
   return (
@@ -169,8 +174,24 @@ export default function FichaCliente() {
         </Tarjeta>
       ))}
 
+      <Seccion titulo={`Honorarios y tiempo · ${nombreMes(mes)}`}>
+        <CifrasDelMes r={resumen} />
+        {datos.honorarios.acuerdos.length === 0 ? (
+          <TextoSuave chico>Todavía no cargaste cómo le cobrás a este cliente.</TextoSuave>
+        ) : null}
+        <Cronometro clienteId={clienteId} enMarcha={resumen.cronometro} onCambio={recargar} />
+        <View style={{ flexDirection: 'row' }}>
+          <Boton
+            titulo="Ver honorarios y tiempo"
+            variante="secundario"
+            chico
+            onPress={() => router.push({ pathname: '/clientes/[clienteId]/honorarios', params: { clienteId } })}
+          />
+        </View>
+      </Seccion>
+
       <View style={{ marginTop: 16, gap: 6 }}>
-        <TextoSuave chico>Borrar el cliente elimina todas sus consultas, casos, expedientes, audios y archivos.</TextoSuave>
+        <TextoSuave chico>Borrar el cliente elimina todas sus consultas, casos, expedientes, audios, archivos, honorarios y cobros.</TextoSuave>
         <BotonBorrar
           titulo="Borrar cliente"
           onConfirmar={async () => {

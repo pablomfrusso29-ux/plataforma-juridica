@@ -139,6 +139,19 @@ ficha de la entrevista. Necesita la migración `20261220000000_resumen_entrevist
 Límites: audios de hasta 50 MB; la función corre hasta 150 s en el plan
 gratuito de Supabase (400 s en el pago), de sobra para una entrevista típica.
 
+Honorarios y tiempo:
+
+| Tabla | Qué guarda |
+|---|---|
+| `acuerdos_honorarios` | Cómo se le cobra al cliente o a un caso. Se pueden combinar: por consulta, por caso completo (de una vez o en cuotas), abono mensual (con horas o consultas incluidas) y cuota litis (porcentaje al cerrar) |
+| `registros_tiempo` | Tiempo trabajado por cliente, consulta o caso. Se anota solo: duración de cada audio, cada análisis de consulta y cada búsqueda de normas y fallos (los minutos de estos dos se eligen en Cuenta). Además, cronómetro y carga a mano. Todo se puede corregir |
+| `cobros` | Pagos del cliente, a cuenta de un acuerdo si corresponde |
+
+La ficha del cliente muestra el resumen del mes: tiempo, pactado, cobrado y
+saldo pendiente, con aviso cuando se pasa de las horas o consultas del abono.
+La cuota litis no suma al saldo hasta que se cobra. Las cuentas están en
+`src/lib/honorarios.ts` (pruebas: `npm run test:honorarios`).
+
 ## Análisis de consultas y búsqueda de fuentes
 
 La función `analizar-consulta` (`supabase/functions/analizar-consulta/index.ts`)
@@ -179,6 +192,8 @@ psql -d pjtest -1 -f supabase/migrations/20261221000000_clientes_y_casos.sql
 psql -d pjtest -f supabase/tests/30-clientes-y-casos.sql
 psql -d pjtest -1 -f supabase/migrations/20261222000000_consultas.sql
 psql -d pjtest -f supabase/tests/40-consultas.sql
+psql -d pjtest -1 -f supabase/migrations/20261223000000_honorarios.sql
+psql -d pjtest -f supabase/tests/50-honorarios.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.
