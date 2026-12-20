@@ -2,9 +2,9 @@
 """Arma el SQL de carga de ccyc_articulos desde el texto oficial de InfoLEG.
 
 Uso:
-  python3 scripts/ccyc-desde-infoleg.py norma.htm > ccyc_articulos.sql
+  python3 scripts/ccyc-desde-infoleg.py texact.htm > ccyc_articulos.sql
 
-norma.htm es la página del anexo I de la Ley 26.994 en InfoLEG, guardada desde
+texact.htm es el texto actualizado del anexo I de la Ley 26.994 en InfoLEG, guardada desde
 el navegador («Página web, solo HTML»). El script no descarga nada: solo lee
 el archivo. Toma cada «ARTICULO N.-», su epígrafe y su texto, y la ubicación
 vigente (libro, título, capítulo, sección) según los encabezados anteriores.
@@ -14,7 +14,7 @@ import html
 import re
 import sys
 
-FUENTE = 'https://servicios.infoleg.gob.ar/infolegInternet/anexos/235000-239999/235975/norma.htm'
+FUENTE = 'https://servicios.infoleg.gob.ar/infolegInternet/anexos/235000-239999/235975/texact.htm'
 
 ENCABEZADOS = [
     ('libro', re.compile(r'^(LIBRO\s+[A-ZÁÉÍÓÚ]+)\b\s*[-–.:]?\s*(.*)$', re.I)),

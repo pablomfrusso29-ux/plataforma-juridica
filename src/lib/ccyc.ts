@@ -11,8 +11,8 @@ export const ULTIMO_ARTICULO = 2671;
 /** Último artículo con comentario en la edición 2022. */
 export const ULTIMO_COMENTADO = 2276;
 
-/** Texto oficial de la Ley 26.994 en InfoLEG (anexo I: el Código). */
-export const URL_INFOLEG = 'https://servicios.infoleg.gob.ar/infolegInternet/anexos/235000-239999/235975/norma.htm';
+/** Texto actualizado de la Ley 26.994 en InfoLEG (anexo I: el Código). */
+export const URL_INFOLEG = 'https://servicios.infoleg.gob.ar/infolegInternet/anexos/235000-239999/235975/texact.htm';
 
 export type ArticuloCcyc = {
   articulo: number;
