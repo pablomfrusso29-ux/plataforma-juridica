@@ -24,10 +24,10 @@ export default function AppLayout() {
         options={{ title: 'Hoy', tabBarIcon: icono({ ios: 'calendar', android: 'today', web: 'today' }) }}
       />
       <Tabs.Screen
-        name="expedientes"
+        name="clientes"
         options={{
-          title: 'Expedientes',
-          tabBarIcon: icono({ ios: 'folder', android: 'folder_open', web: 'folder_open' }),
+          title: 'Clientes',
+          tabBarIcon: icono({ ios: 'person.2', android: 'group', web: 'group' }),
         }}
       />
       <Tabs.Screen

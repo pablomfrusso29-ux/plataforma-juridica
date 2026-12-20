@@ -5,7 +5,7 @@ import { color } from '@/components/tema';
 import { Aviso, Cargando, Etiqueta, Pantalla, Rotulo, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
 import { agendaPendiente, marcarVencimiento } from '@/lib/datos';
 import { diasEntre, formatoDiaSemana, formatoLargo, hoyISO } from '@/lib/fechas';
-import { NOMBRE_TIPO_EXPEDIENTE, type VencimientoConExpediente } from '@/lib/tipos';
+import type { VencimientoConCaso } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
 export default function Hoy() {
@@ -35,7 +35,7 @@ export default function Hoy() {
       {datos && lista.length === 0 ? (
         <Tarjeta>
           <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>Sin vencimientos esta semana</Text>
-          <TextoSuave>Los vencimientos se cargan desde cada expediente.</TextoSuave>
+          <TextoSuave>Los vencimientos se cargan desde cada caso.</TextoSuave>
         </Tarjeta>
       ) : null}
 
@@ -79,7 +79,8 @@ function Contador({ numero, texto, urgente }: { numero: number; texto: string; u
   );
 }
 
-function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConExpediente; hoy: string; onCambio: () => void }) {
+function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConCaso; hoy: string; onCambio: () => void }) {
+  const caso = v.casos;
   const exp = v.expedientes;
   const dif = diasEntre(hoy, v.fecha);
   const etiqueta =
@@ -88,16 +89,32 @@ function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConExpediente; ho
   return (
     <Tarjeta
       urgente={dif <= 0}
-      onPress={exp ? () => router.push({ pathname: '/expedientes/[id]', params: { id: exp.id } }, { withAnchor: true }) : undefined}>
+      onPress={
+        caso
+          ? () =>
+              router.push(
+                exp
+                  ? {
+                      pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]',
+                      params: { clienteId: caso.cliente_id, casoId: caso.id, id: exp.id },
+                    }
+                  : { pathname: '/clientes/[clienteId]/casos/[casoId]', params: { clienteId: caso.cliente_id, casoId: caso.id } },
+                { withAnchor: true },
+              )
+          : undefined
+      }>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto, flexShrink: 1 }}>{v.titulo}</Text>
         <Etiqueta texto={etiqueta} tono={dif <= 0 ? 'urgente' : 'primario'} />
       </View>
-      {exp ? <Text style={{ fontSize: 13, color: color.texto }}>{exp.caratula}</Text> : null}
+      {caso ? (
+        <Text style={{ fontSize: 13, color: color.texto }}>
+          {caso.clientes ? `${caso.clientes.nombre} · ` : ''}
+          {caso.titulo}
+        </Text>
+      ) : null}
       {exp ? (
-        <TextoSuave chico>
-          {[exp.organismo, exp.numero && `Exp. ${exp.numero}`, NOMBRE_TIPO_EXPEDIENTE[exp.tipo]].filter(Boolean).join(' · ')}
-        </TextoSuave>
+        <TextoSuave chico>{[exp.organismo, exp.numero && `Exp. ${exp.numero}`].filter(Boolean).join(' · ') || exp.caratula}</TextoSuave>
       ) : null}
       <Pressable
         accessibilityRole="button"

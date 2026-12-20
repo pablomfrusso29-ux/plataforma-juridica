@@ -1,8 +1,9 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Linking, Pressable, Switch, Text, View } from 'react-native';
 
+import { Desplegable, FilaVencimiento, FormVencimiento, Item, Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
 import {
   Aviso,
@@ -13,34 +14,28 @@ import {
   Etiqueta,
   Pantalla,
   Selector,
-  Tarjeta,
   TextoSuave,
 } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import {
   actualizarExpediente,
   agregarMovimiento,
-  agregarNota,
   agregarParte,
   agregarVencimiento,
   borrarExpediente,
   borrarMovimiento,
-  borrarNota,
   borrarParte,
   borrarVencimiento,
   detalleExpediente,
   enlaceAdjunto,
-  listarEntrevistas,
   marcarVencimiento,
   obtenerExpediente,
   subirAdjunto,
 } from '@/lib/datos';
-import { diasEntre, formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
+import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import {
-  NOMBRE_ESTADO_ENTREVISTA,
   NOMBRE_ROL,
   NOMBRE_TIPO_EXPEDIENTE,
-  NOMBRE_TIPO_AUDIO,
   NOMBRE_TIPO_MOVIMIENTO,
   opciones,
   type Movimiento,
@@ -50,16 +45,12 @@ import {
 import { useCarga } from '@/lib/useCarga';
 
 export default function DetalleExpediente() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { clienteId, casoId, id } = useLocalSearchParams<{ clienteId: string; casoId: string; id: string }>();
   const { sesion } = useAuth();
   const { datos, error, cargando, recargar } = useCarga(
     async () => {
-      const [expediente, detalle, entrevistas] = await Promise.all([
-        obtenerExpediente(id),
-        detalleExpediente(id),
-        listarEntrevistas(id),
-      ]);
-      return { expediente, ...detalle, entrevistas };
+      const [expediente, detalle] = await Promise.all([obtenerExpediente(id), detalleExpediente(id)]);
+      return { expediente, ...detalle };
     },
     id,
   );
@@ -126,7 +117,12 @@ export default function DetalleExpediente() {
           titulo="Editar datos"
           variante="secundario"
           chico
-          onPress={() => router.push({ pathname: '/expedientes/[id]/editar', params: { id } })}
+          onPress={() =>
+            router.push({
+              pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]/editar',
+              params: { clienteId, casoId, id },
+            })
+          }
         />
         <Boton
           titulo={exp.estado === 'activo' ? 'Archivar' : 'Reactivar'}
@@ -143,45 +139,24 @@ export default function DetalleExpediente() {
       {/* Vencimientos */}
       <Seccion titulo="Vencimientos" urgente={!!proximo && proximo.fecha <= hoy}>
         {datos.vencimientos.length === 0 ? <TextoSuave>Sin vencimientos cargados.</TextoSuave> : null}
-        {datos.vencimientos.map((v) => {
-          const dif = diasEntre(hoy, v.fecha);
-          return (
-            <Item key={v.id}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Switch
-                  value={v.cumplido}
-                  onValueChange={(c) => accion(() => marcarVencimiento(v.id, c))}
-                  accessibilityLabel="Cumplido"
-                />
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={{
-                      fontSize: 14,
-                      fontWeight: '500',
-                      color: v.cumplido ? color.textoSuave : color.texto,
-                      textDecorationLine: v.cumplido ? 'line-through' : 'none',
-                    }}>
-                    {v.titulo}
-                  </Text>
-                  <TextoSuave chico>
-                    {formatoCorto(v.fecha)}
-                    {!v.cumplido && dif < 0 ? ' · vencido' : !v.cumplido && dif === 0 ? ' · vence hoy' : ''}
-                    {v.norma ? ` · ${v.norma}` : ''}
-                  </TextoSuave>
-                </View>
-                <BotonBorrar onConfirmar={() => accion(() => borrarVencimiento(v.id))} />
-              </View>
-            </Item>
-          );
-        })}
+        {datos.vencimientos.map((v) => (
+          <FilaVencimiento
+            key={v.id}
+            v={v}
+            onMarcar={(c) => accion(() => marcarVencimiento(v.id, c))}
+            onBorrar={() => accion(() => borrarVencimiento(v.id))}
+          />
+        ))}
         <FormVencimiento
-          onAgregar={(titulo, fecha) => accion(() => agregarVencimiento({ expediente_id: id, titulo, fecha }))}
+          onAgregar={(titulo, fecha) =>
+            accion(() => agregarVencimiento({ caso_id: exp.caso_id, expediente_id: id, titulo, fecha }))
+          }
         />
         <Boton
           titulo="Calcular un plazo"
           variante="secundario"
           chico
-          onPress={() => router.push({ pathname: '/plazos', params: { expediente: id } })}
+          onPress={() => router.push({ pathname: '/plazos', params: { caso: exp.caso_id, expediente: id } })}
         />
       </Seccion>
 
@@ -210,45 +185,6 @@ export default function DetalleExpediente() {
         ))}
       </Seccion>
 
-      {/* Entrevistas */}
-      <Seccion titulo="Entrevistas">
-        {datos.entrevistas.length === 0 ? (
-          <TextoSuave>Sin entrevistas. Subí la grabación o un resumen dictado y se transcribe solo.</TextoSuave>
-        ) : null}
-        {datos.entrevistas.map((en) => (
-          <Item key={en.id}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() =>
-                router.push({ pathname: '/expedientes/[id]/entrevistas/[entrevistaId]', params: { id, entrevistaId: en.id } })
-              }
-              style={({ pressed }) => [{ gap: 4 }, pressed && { opacity: 0.6 }]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text style={{ flex: 1, fontSize: 14, fontWeight: '500', color: color.texto }}>🎙 {en.titulo}</Text>
-                <Etiqueta
-                  texto={NOMBRE_ESTADO_ENTREVISTA[en.estado]}
-                  tono={en.estado === 'lista' ? 'ok' : en.estado === 'error' ? 'urgente' : 'primario'}
-                />
-              </View>
-              <TextoSuave chico>
-                {formatoCorto(en.fecha_entrevista)} · {NOMBRE_TIPO_AUDIO[en.tipo_audio]}
-              </TextoSuave>
-              {en.apuntes || en.resumen || en.transcripcion ? (
-                <Text numberOfLines={2} style={{ fontSize: 13, color: color.textoSuave }}>
-                  {en.apuntes || en.resumen || en.transcripcion}
-                </Text>
-              ) : null}
-            </Pressable>
-          </Item>
-        ))}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push({ pathname: '/expedientes/[id]/entrevistas/nueva', params: { id } })}
-          style={{ paddingVertical: 6 }}>
-          <Text style={{ color: color.primario, fontWeight: '600', fontSize: 14 }}>+ Subir audio de entrevista</Text>
-        </Pressable>
-      </Seccion>
-
       {/* Partes */}
       <Seccion titulo="Partes">
         {datos.partes.length === 0 ? <TextoSuave>Sin partes cargadas.</TextoSuave> : null}
@@ -270,22 +206,8 @@ export default function DetalleExpediente() {
         <FormParte onAgregar={(p) => accion(() => agregarParte({ expediente_id: id, ...p }))} />
       </Seccion>
 
-      {/* Notas */}
-      <Seccion titulo="Notas">
-        <FormNota onAgregar={(t) => accion(() => agregarNota(id, t))} />
-        {datos.notas.map((n) => (
-          <Item key={n.id}>
-            <Text style={{ fontSize: 14, color: color.texto }}>{n.texto}</Text>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <TextoSuave chico>{new Date(n.created_at).toLocaleString('es-AR')}</TextoSuave>
-              <BotonBorrar onConfirmar={() => accion(() => borrarNota(n.id))} />
-            </View>
-          </Item>
-        ))}
-      </Seccion>
-
       <View style={{ marginTop: 16, gap: 6 }}>
-        <TextoSuave chico>Borrar el expediente elimina también sus movimientos, adjuntos, notas, vencimientos y entrevistas.</TextoSuave>
+        <TextoSuave chico>Borrar el expediente elimina sus partes, movimientos, adjuntos y vencimientos. El caso, sus notas y sus audios quedan.</TextoSuave>
         <BotonBorrar
           titulo="Borrar expediente"
           onConfirmar={async () => {
@@ -303,35 +225,6 @@ export default function DetalleExpediente() {
 }
 
 // --- Piezas -----------------------------------------------------------------
-
-function Seccion({ titulo, children, urgente }: { titulo: string; children: ReactNode; urgente?: boolean }) {
-  return (
-    <Tarjeta urgente={urgente} style={{ gap: 10, paddingVertical: 16, paddingHorizontal: 16 }}>
-      <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>{titulo}</Text>
-      {children}
-    </Tarjeta>
-  );
-}
-
-function Item({ children }: { children: ReactNode }) {
-  return <View style={{ borderTopWidth: 1, borderTopColor: color.borde, paddingTop: 10, gap: 4 }}>{children}</View>;
-}
-
-function Desplegable({ titulo, children }: { titulo: string; children: (cerrar: () => void) => ReactNode }) {
-  const [abierto, setAbierto] = useState(false);
-  if (!abierto) {
-    return (
-      <Pressable accessibilityRole="button" onPress={() => setAbierto(true)} style={{ paddingVertical: 6 }}>
-        <Text style={{ color: color.primario, fontWeight: '600', fontSize: 14 }}>+ {titulo}</Text>
-      </Pressable>
-    );
-  }
-  return (
-    <View style={{ gap: 10, backgroundColor: color.fondo, borderRadius: 10, padding: 12 }}>
-      {children(() => setAbierto(false))}
-    </View>
-  );
-}
 
 function FilaMovimiento({
   m,
@@ -378,50 +271,6 @@ function FilaMovimiento({
         <BotonBorrar onConfirmar={onBorrar} />
       </View>
     </Item>
-  );
-}
-
-function FormVencimiento({ onAgregar }: { onAgregar: (titulo: string, fecha: string) => Promise<void> }) {
-  const [titulo, setTitulo] = useState('');
-  const [fecha, setFecha] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [guardando, setGuardando] = useState(false);
-  return (
-    <Desplegable titulo="Agregar vencimiento">
-      {(cerrar) => (
-        <>
-          <Campo etiqueta="Qué vence" value={titulo} onChangeText={setTitulo} placeholder="Ej.: Contestar traslado" />
-          <Campo
-            etiqueta="Fecha de vencimiento"
-            value={fecha}
-            onChangeText={setFecha}
-            placeholder="dd/mm/aaaa"
-            keyboardType="numbers-and-punctuation"
-          />
-          {error ? <Aviso texto={error} /> : null}
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Boton
-              titulo="Agregar"
-              chico
-              cargando={guardando}
-              onPress={async () => {
-                const iso = leerFecha(fecha);
-                if (!titulo.trim()) return setError('Escribí qué vence.');
-                if (!iso) return setError('La fecha no es válida. Usá dd/mm/aaaa.');
-                setGuardando(true);
-                await onAgregar(titulo.trim(), iso);
-                setGuardando(false);
-                setTitulo('');
-                setFecha('');
-                setError(null);
-                cerrar();
-              }}
-            />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
-          </View>
-        </>
-      )}
-    </Desplegable>
   );
 }
 
@@ -532,36 +381,6 @@ function FormParte({
                 setDetalle('');
                 setEsCliente(false);
                 setError(null);
-                cerrar();
-              }}
-            />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
-          </View>
-        </>
-      )}
-    </Desplegable>
-  );
-}
-
-function FormNota({ onAgregar }: { onAgregar: (texto: string) => Promise<void> }) {
-  const [texto, setTexto] = useState('');
-  const [guardando, setGuardando] = useState(false);
-  return (
-    <Desplegable titulo="Agregar nota">
-      {(cerrar) => (
-        <>
-          <Campo etiqueta="Nota" value={texto} onChangeText={setTexto} multiline />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Boton
-              titulo="Guardar"
-              chico
-              cargando={guardando}
-              deshabilitado={!texto.trim()}
-              onPress={async () => {
-                setGuardando(true);
-                await onAgregar(texto.trim());
-                setGuardando(false);
-                setTexto('');
                 cerrar();
               }}
             />

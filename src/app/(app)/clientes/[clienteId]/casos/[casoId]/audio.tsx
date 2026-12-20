@@ -15,10 +15,20 @@ function tamano(bytes: number | undefined) {
   return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
 }
 
-export default function NuevaEntrevista() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+const TITULO_SUGERIDO: Record<TipoAudioEntrevista, string> = {
+  audio_cliente: 'Audio del cliente',
+  entrevista: 'Entrevista con el cliente',
+  dictado: 'Resumen de la entrevista',
+};
+
+export default function SubirAudio() {
+  const params = useLocalSearchParams<{ clienteId: string; casoId: string; tipo?: TipoAudioEntrevista }>();
+  const { clienteId, casoId } = params;
   const { sesion } = useAuth();
-  const [tipo, setTipo] = useState<TipoAudioEntrevista>('entrevista');
+  const [tipo, setTipo] = useState<TipoAudioEntrevista>(
+    params.tipo && params.tipo in NOMBRE_TIPO_AUDIO ? params.tipo : 'audio_cliente',
+  );
+  const esDelCliente = tipo === 'audio_cliente';
   const [titulo, setTitulo] = useState('');
   const [fecha, setFecha] = useState(formatoCorto(hoyISO()));
   const [archivo, setArchivo] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
@@ -41,7 +51,7 @@ export default function NuevaEntrevista() {
     }
     setError(null);
     setArchivo(a);
-    if (!titulo.trim()) setTitulo(tipo === 'dictado' ? 'Resumen de la entrevista' : 'Entrevista con el cliente');
+    if (!titulo.trim()) setTitulo(TITULO_SUGERIDO[tipo]);
   }
 
   async function guardar() {
@@ -49,7 +59,7 @@ export default function NuevaEntrevista() {
     const isoConsentimiento = leerFecha(fechaConsentimiento);
     if (!archivo) return setError('Elegí el archivo de audio.');
     if (!titulo.trim()) return setError('Escribí un título.');
-    if (!isoFecha) return setError('La fecha de la entrevista no es válida. Usá dd/mm/aaaa.');
+    if (!isoFecha) return setError('La fecha no es válida. Usá dd/mm/aaaa.');
     if (!consiente) return setError('Para subir el audio tenés que confirmar el consentimiento del cliente.');
     if (!isoConsentimiento) return setError('La fecha del consentimiento no es válida. Usá dd/mm/aaaa.');
     if (isoConsentimiento > hoyISO()) return setError('La fecha del consentimiento no puede ser futura.');
@@ -61,7 +71,7 @@ export default function NuevaEntrevista() {
     try {
       const r = await subirEntrevista({
         userId: sesion.user.id,
-        expedienteId: id,
+        casoId,
         uri: archivo.uri,
         nombre: archivo.name,
         mime,
@@ -71,8 +81,13 @@ export default function NuevaEntrevista() {
         consentimientoFecha: isoConsentimiento,
       });
       router.replace({
-        pathname: '/expedientes/[id]/entrevistas/[entrevistaId]',
-        params: { id, entrevistaId: r.id, ...(r.errorTranscripcion ? { aviso: r.errorTranscripcion } : {}) },
+        pathname: '/clientes/[clienteId]/casos/[casoId]/entrevistas/[entrevistaId]',
+        params: {
+          clienteId,
+          casoId,
+          entrevistaId: r.id,
+          ...(r.errorTranscripcion ? { aviso: r.errorTranscripcion } : {}),
+        },
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -83,8 +98,9 @@ export default function NuevaEntrevista() {
   return (
     <Pantalla arriba={false}>
       <TextoSuave>
-        Subí la grabación de la entrevista o un resumen que hayas dictado. El servidor la transcribe, separa quién
-        habla y la deja guardada en el expediente.
+        {esDelCliente
+          ? 'Subí el audio que te mandó el cliente por WhatsApp (en el celular: compartir el audio y guardarlo en Archivos). El servidor lo transcribe y arma un resumen de lo que cuenta.'
+          : 'Subí la grabación de la entrevista o un resumen que hayas dictado. El servidor la transcribe, separa quién habla y la deja guardada en el caso.'}
       </TextoSuave>
 
       <Selector etiqueta="Qué vas a subir" opciones={opciones(NOMBRE_TIPO_AUDIO)} valor={tipo} onCambio={(v) => v && setTipo(v)} />
@@ -104,9 +120,14 @@ export default function NuevaEntrevista() {
         </View>
       </View>
 
-      <Campo etiqueta="Título" value={titulo} onChangeText={setTitulo} placeholder="Ej.: Primera entrevista" />
       <Campo
-        etiqueta="Fecha de la entrevista"
+        etiqueta="Título"
+        value={titulo}
+        onChangeText={setTitulo}
+        placeholder={esDelCliente ? 'Ej.: Cuenta cómo fue el despido' : 'Ej.: Primera entrevista'}
+      />
+      <Campo
+        etiqueta={esDelCliente ? 'Fecha en que lo mandó' : 'Fecha de la entrevista'}
         value={fecha}
         onChangeText={setFecha}
         placeholder="dd/mm/aaaa"
@@ -135,8 +156,9 @@ export default function NuevaEntrevista() {
             {consiente ? <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>✓</Text> : null}
           </View>
           <Text style={{ flex: 1, fontSize: 14, color: color.texto }}>
-            El cliente prestó su consentimiento para grabar la entrevista y para que el audio se procese con un servicio
-            externo de transcripción.
+            {esDelCliente
+              ? 'El cliente autorizó que su audio se procese con un servicio externo de transcripción.'
+              : 'El cliente prestó su consentimiento para grabar la entrevista y para que el audio se procese con un servicio externo de transcripción.'}
           </Text>
         </Pressable>
         <Campo
