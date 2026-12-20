@@ -1,0 +1,14 @@
+# Publica la versión web en EAS Hosting cada vez que se suma un cambio a main.
+name: Publicar web
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  deploy:
+    type: deploy
+    name: Publicar web
+    environment: production
+    params:
+      prod: true
