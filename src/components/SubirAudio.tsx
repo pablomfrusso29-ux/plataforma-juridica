@@ -47,11 +47,14 @@ export function SubirAudio({
   const [subiendo, setSubiendo] = useState(false);
 
   async function elegirArchivo() {
-    const r = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true, multiple: false });
+    // Sin filtro de tipo: en el iPhone, con 'audio/*' Safari deja grisados audios
+    // comunes (por ejemplo los .opus o .m4a de WhatsApp guardados en Archivos).
+    // El tipo se controla después por la extensión con mimeDeAudio.
+    const r = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false });
     if (r.canceled || !r.assets[0]) return;
     const a = r.assets[0];
     if (!mimeDeAudio(a.name, a.mimeType ?? null)) {
-      setError('El archivo no parece ser un audio. Usá m4a, mp3, ogg, opus, wav o webm.');
+      setError('El archivo no parece ser un audio. Usá m4a, mp3, aac, ogg, opus, wav, webm, flac, amr o 3gp.');
       return;
     }
     if (a.size && a.size > MAX_BYTES_AUDIO) {
