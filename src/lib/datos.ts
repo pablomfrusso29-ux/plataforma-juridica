@@ -1,7 +1,10 @@
+import { FunctionsHttpError } from '@supabase/supabase-js';
+
 import { hoyISO, sumarDias } from './fechas';
 import { supabase } from './supabase';
 import type {
   DatosExpediente,
+  Entrevista,
   Expediente,
   Movimiento,
   Nota,
@@ -9,6 +12,7 @@ import type {
   Vencimiento,
   VencimientoConExpediente,
   RolParte,
+  TipoAudioEntrevista,
   TipoMovimiento,
 } from './tipos';
 
@@ -59,11 +63,16 @@ export async function actualizarExpediente(
   o(await supabase.from('expedientes').update(datos).eq('id', id).select('id'));
 }
 
-/** Borra el expediente, todo lo que cuelga de él y sus archivos. */
+/** Borra el expediente, todo lo que cuelga de él y sus archivos (adjuntos y audios). */
 export async function borrarExpediente(id: string): Promise<void> {
   const adjuntos = o(await supabase.from('adjuntos').select('storage_path').eq('expediente_id', id));
   if (adjuntos.length > 0) {
     const r = await supabase.storage.from('adjuntos').remove(adjuntos.map((a) => a.storage_path));
+    if (r.error) throw new Error(r.error.message);
+  }
+  const audios = o(await supabase.from('entrevistas').select('storage_path').eq('expediente_id', id));
+  if (audios.length > 0) {
+    const r = await supabase.storage.from('entrevistas').remove(audios.map((a) => a.storage_path));
     if (r.error) throw new Error(r.error.message);
   }
   o(await supabase.from('expedientes').delete().eq('id', id).select('id'));
@@ -221,6 +230,151 @@ export async function subirAdjunto(args: {
 /** Enlace temporal (10 minutos) para abrir un adjunto privado. */
 export async function enlaceAdjunto(ruta: string): Promise<string> {
   const r = await supabase.storage.from('adjuntos').createSignedUrl(ruta, 600);
+  if (r.error) throw new Error(r.error.message);
+  return r.data.signedUrl;
+}
+
+// --- Entrevistas ------------------------------------------------------------
+
+/** Tamaño máximo de audio: 50 MB (límite del bucket en el plan gratuito de Supabase). */
+export const MAX_BYTES_AUDIO = 50 * 1024 * 1024;
+
+const COLUMNAS_LISTA =
+  'id, expediente_id, titulo, fecha_entrevista, tipo_audio, consentimiento_cliente, consentimiento_fecha, ' +
+  'consentimiento_registrado_at, storage_path, nombre_archivo, mime, tamano_bytes, duracion_segundos, estado, ' +
+  'error_mensaje, transcripcion, proveedor, modelo, transcripcion_iniciada_at, transcripta_at, apuntes, resumen, ' +
+  'resumen_estado, resumen_error, resumen_modelo, resumen_iniciado_at, resumido_at, created_at';
+
+export async function listarEntrevistas(expedienteId: string): Promise<Entrevista[]> {
+  return o(
+    await supabase
+      .from('entrevistas')
+      .select(COLUMNAS_LISTA)
+      .eq('expediente_id', expedienteId)
+      .order('fecha_entrevista', { ascending: false })
+      .order('created_at', { ascending: false }),
+  ) as unknown as Entrevista[];
+}
+
+export async function obtenerEntrevista(id: string): Promise<Entrevista | null> {
+  return o(await supabase.from('entrevistas').select('*').eq('id', id).maybeSingle());
+}
+
+const MIME_POR_EXTENSION: Record<string, string> = {
+  m4a: 'audio/mp4',
+  mp4: 'audio/mp4',
+  aac: 'audio/aac',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  oga: 'audio/ogg',
+  opus: 'audio/ogg',
+  webm: 'audio/webm',
+  flac: 'audio/flac',
+  amr: 'audio/amr',
+  '3gp': 'audio/3gpp',
+};
+
+/** Tipo de audio a partir del que informa el sistema o de la extensión del archivo. */
+export function mimeDeAudio(nombre: string, mime: string | null): string | null {
+  if (mime?.startsWith('audio/')) return mime;
+  const ext = nombre.split('.').pop()?.toLowerCase() ?? '';
+  return MIME_POR_EXTENSION[ext] ?? null;
+}
+
+/**
+ * Sube el audio, registra la entrevista con el consentimiento del cliente y
+ * pide la transcripción al servidor. Devuelve el id de la entrevista aunque
+ * el pedido de transcripción falle (se puede reintentar desde la ficha).
+ */
+export async function subirEntrevista(args: {
+  userId: string;
+  expedienteId: string;
+  uri: string;
+  nombre: string;
+  mime: string;
+  titulo: string;
+  fechaEntrevista: string;
+  tipoAudio: TipoAudioEntrevista;
+  consentimientoFecha: string;
+}): Promise<{ id: string; errorTranscripcion: string | null }> {
+  const ruta = `${args.userId}/${args.expedienteId}/${Date.now()}-${nombreSeguro(args.nombre)}`;
+  const cuerpo = await (await fetch(args.uri)).arrayBuffer();
+  if (cuerpo.byteLength > MAX_BYTES_AUDIO) {
+    throw new Error('El audio pesa más de 50 MB. Probá exportarlo en m4a o mp3 con menor calidad.');
+  }
+  const subida = await supabase.storage.from('entrevistas').upload(ruta, cuerpo, { contentType: args.mime });
+  if (subida.error) throw new Error(subida.error.message);
+  const r = await supabase
+    .from('entrevistas')
+    .insert({
+      expediente_id: args.expedienteId,
+      titulo: args.titulo,
+      fecha_entrevista: args.fechaEntrevista,
+      tipo_audio: args.tipoAudio,
+      consentimiento_cliente: true,
+      consentimiento_fecha: args.consentimientoFecha,
+      storage_path: ruta,
+      nombre_archivo: args.nombre,
+      mime: args.mime,
+      tamano_bytes: cuerpo.byteLength,
+    })
+    .select('id')
+    .single();
+  if (r.error) {
+    await supabase.storage.from('entrevistas').remove([ruta]);
+    throw new Error(r.error.message);
+  }
+  let errorTranscripcion: string | null = null;
+  try {
+    await transcribirEntrevista(r.data.id);
+  } catch (e) {
+    errorTranscripcion = e instanceof Error ? e.message : String(e);
+  }
+  return { id: r.data.id, errorTranscripcion };
+}
+
+/** Pide al servidor que transcriba (o reintente) una entrevista. */
+export async function transcribirEntrevista(id: string): Promise<void> {
+  await llamarServidor({ entrevista_id: id });
+}
+
+/** Pide al servidor que (re)genere el resumen con IA de una entrevista ya transcripta. */
+export async function resumirEntrevista(id: string): Promise<void> {
+  await llamarServidor({ entrevista_id: id, accion: 'resumir' });
+}
+
+async function llamarServidor(body: Record<string, string>): Promise<void> {
+  const { error } = await supabase.functions.invoke('transcribir-entrevista', { body });
+  if (!error) return;
+  if (error instanceof FunctionsHttpError) {
+    try {
+      const cuerpo = await error.context.json();
+      if (cuerpo?.error) throw new Error(cuerpo.error);
+    } catch (e) {
+      if (e instanceof Error && e.message) throw e;
+    }
+  }
+  throw new Error('No se pudo comunicar con el servidor. Revisá la conexión y probá de nuevo.');
+}
+
+export async function guardarEntrevista(
+  id: string,
+  datos: Partial<Pick<Entrevista, 'titulo' | 'fecha_entrevista' | 'apuntes' | 'transcripcion' | 'resumen'>>,
+) {
+  o(await supabase.from('entrevistas').update(datos).eq('id', id).select('id'));
+}
+
+/** Borra la entrevista y su audio. */
+export async function borrarEntrevista(e: Pick<Entrevista, 'id' | 'storage_path'>) {
+  const r = await supabase.storage.from('entrevistas').remove([e.storage_path]);
+  if (r.error) throw new Error(r.error.message);
+  o(await supabase.from('entrevistas').delete().eq('id', e.id).select('id'));
+}
+
+/** Enlace temporal (10 minutos) para escuchar el audio privado. */
+export async function enlaceAudio(ruta: string): Promise<string> {
+  const r = await supabase.storage.from('entrevistas').createSignedUrl(ruta, 600);
   if (r.error) throw new Error(r.error.message);
   return r.data.signedUrl;
 }
