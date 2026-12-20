@@ -79,6 +79,15 @@ export default function Biblioteca() {
         <MisFuentes />
       ) : (
         <>
+          <Tarjeta onPress={() => router.push({ pathname: '/biblioteca/ccyc/[articulo]', params: { articulo: '1' } })}>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+              <InsigniaTipo tipo="norma" chica />
+              <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>
+                Código Civil y Comercial comentado
+              </Text>
+            </View>
+            <TextoSuave chico>Texto oficial de la Ley 26.994 y el comentario de Infojus (ed. 2022), artículo por artículo.</TextoSuave>
+          </Tarjeta>
           <Campo
             etiqueta="Buscar"
             value={busqueda}

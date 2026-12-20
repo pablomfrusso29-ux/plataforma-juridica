@@ -15,7 +15,14 @@ const ESPERA_MS = 4000;
  * reemplaza por una tarjeta para abrirlo en una pestaña nueva.
  * Si cambia el documento, usarlo con key={url} para empezar de cero.
  */
-export function VisorDocumento({ url }: { url: string | null }) {
+export function VisorDocumento({
+  url,
+  textoAbrir = 'Abrir en pestaña nueva',
+}: {
+  url: string | null;
+  /** Texto del botón para abrir el documento aparte. */
+  textoAbrir?: string;
+}) {
   const [estado, setEstado] = useState<'cargando' | 'listo' | 'bloqueado'>('cargando');
 
   useEffect(() => {
@@ -37,7 +44,7 @@ export function VisorDocumento({ url }: { url: string | null }) {
   if (estado === 'bloqueado') {
     return (
       <Tarjetita titulo="Este sitio no permite verlo acá" texto="El sitio oficial no deja mostrar el documento dentro de la app.">
-        <Boton titulo="Abrir en pestaña nueva" onPress={abrir} />
+        <Boton titulo={textoAbrir} onPress={abrir} />
       </Tarjetita>
     );
   }
@@ -45,7 +52,7 @@ export function VisorDocumento({ url }: { url: string | null }) {
   return (
     <View style={{ flex: 1, gap: 6 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-        <Boton titulo="Abrir en pestaña nueva" variante="texto" chico onPress={abrir} />
+        <Boton titulo={textoAbrir} variante="texto" chico onPress={abrir} />
       </View>
       <View
         style={{

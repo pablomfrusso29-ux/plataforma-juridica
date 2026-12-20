@@ -101,6 +101,8 @@ Biblioteca normativa compartida (pestaña «Biblioteca» → «Normas, fallos y 
 
 La ficha de fuente (`src/app/(app)/biblioteca/[id].tsx`) tiene «Ver documento», «Copiar cita» y «Agregar al caso» (que guarda una copia en «Mis fuentes» y la vincula al caso). En la web, desde 900 px de ancho, muestra el análisis y el documento lado a lado; si el sitio oficial no deja embeber el documento en 4 segundos, ofrece abrirlo en una pestaña nueva. Capturas en `docs/capturas/ficha-de-fuente/`.
 
+Código Civil y Comercial comentado (`src/app/(app)/biblioteca/ccyc/[articulo].tsx`): texto oficial de cada artículo (tabla `ccyc_articulos`, de la Ley 26.994 en InfoLEG) y, a la derecha en la web, el comentario de Infojus (ed. 2022) en la página que indica `ccyc_indice` (arts. 1 a 2276). Para cargar el texto: guardar desde el navegador la página del anexo I en InfoLEG y correr `python3 scripts/ccyc-desde-infoleg.py norma.htm > ccyc.sql`, después aplicar ese SQL. Capturas en `docs/capturas/ccyc/`.
+
 ## Puesta en marcha
 
 1. Creá un proyecto en [Supabase](https://supabase.com/dashboard).
