@@ -1,8 +1,9 @@
 import 'react-native-url-polyfill/auto';
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
+
+import { almacenSeguro } from './almacenSeguro';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const clave = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -12,7 +13,8 @@ export const faltaConfiguracion = !url || !clave;
 
 export const supabase = createClient(url ?? 'http://localhost', clave ?? 'sin-clave', {
   auth: {
-    ...(Platform.OS !== 'web' ? { storage: AsyncStorage } : {}),
+    // En celular, la sesión va cifrada en el Llavero / Keystore (ver almacenSeguro.ts).
+    ...(Platform.OS !== 'web' ? { storage: almacenSeguro } : {}),
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,

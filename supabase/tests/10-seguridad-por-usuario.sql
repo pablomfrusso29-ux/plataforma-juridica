@@ -5,6 +5,8 @@ grant all on storage.objects to authenticated;
 insert into auth.users (id, raw_user_meta_data) values ('11111111-1111-1111-1111-111111111111','{"nombre":"Abogada A"}'),('22222222-2222-2222-2222-222222222222','{}');
 select id, nombre, jurisdiccion from perfiles;
 set role authenticated;
+-- Sesiones con el segundo paso hecho (ver 30-dos-pasos.sql).
+set request.jwt.claims = '{"aal":"aal2"}';
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 insert into expedientes (caratula, numero) values ('Actora c/ Provincia s/ amparo por mora','100/2026') returning id \gset
 insert into movimientos (expediente_id, titulo, tipo) values (:'id','Cédula: traslado','cedula') returning id as mid \gset

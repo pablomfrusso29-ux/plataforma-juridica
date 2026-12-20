@@ -49,6 +49,22 @@ Un único proyecto de Supabase con tablas por módulo. En esta etapa:
 Cada abogado ve y modifica solo lo suyo: lo aseguran las políticas RLS de la
 base, no la app.
 
+## Seguridad de la cuenta
+
+- **Verificación en dos pasos obligatoria.** Después de la contraseña, la app
+  pide el código de una app autenticadora (Google Authenticator, Microsoft
+  Authenticator, 1Password, etc.). La primera vez se vincula en la pantalla
+  `dos-pasos`. La base no entrega ni acepta datos sin ese segundo paso:
+  políticas restrictivas `aal2` en todas las tablas y en Storage
+  (`supabase/migrations/20261220000000_dos_pasos.sql`).
+- **Sesión cifrada en el celular.** La sesión se guarda en el Llavero (iPhone)
+  o el Keystore (Android) con `expo-secure-store`, solo en ese dispositivo
+  (`src/lib/almacenSeguro.ts`). En la web queda en el almacenamiento del
+  navegador.
+- **Si un abogado pierde el teléfono:** en el panel de Supabase,
+  Authentication → Users → el usuario → borrar su factor MFA. Al volver a
+  ingresar vincula una app nueva.
+
 ## Puesta en marcha
 
 1. Creá un proyecto en [Supabase](https://supabase.com/dashboard).
@@ -59,9 +75,12 @@ base, no la app.
    npx supabase link --project-ref TU_PROYECTO
    npx supabase db push
    ```
-3. Copiá `.env.example` como `.env` y completá la URL y la clave publicable
+3. Activá la verificación en dos pasos: Authentication → Multi-Factor →
+   TOTP (app autenticadora), con alta y verificación habilitadas. Sin esto
+   nadie puede pasar el segundo paso y la app no muestra datos.
+4. Copiá `.env.example` como `.env` y completá la URL y la clave publicable
    (Project Settings → API).
-4. Instalá y arrancá:
+5. Instalá y arrancá:
    ```bash
    npm install
    npx expo start        # celular con Expo Go, o tecla w para web
@@ -76,7 +95,9 @@ createdb pjtest   # (00-esquema-simulado.sql también la crea)
 psql -f supabase/tests/00-esquema-simulado.sql
 psql -d pjtest -f supabase/migrations/20261219000000_base_expedientes.sql
 psql -d pjtest -f supabase/migrations/20261219010000_permisos_usuarios.sql
+psql -d pjtest -f supabase/migrations/20261220000000_dos_pasos.sql
 psql -d pjtest -f supabase/tests/10-seguridad-por-usuario.sql
+psql -d pjtest -f supabase/tests/30-dos-pasos.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.

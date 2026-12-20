@@ -16,6 +16,7 @@ export default function Cuenta() {
         {nombre ? <TextoSuave>{nombre}</TextoSuave> : null}
         <TextoSuave>{sesion?.user.email}</TextoSuave>
         <TextoSuave chico>Jurisdicción: Tierra del Fuego</TextoSuave>
+        <TextoSuave chico>Verificación en dos pasos: activada</TextoSuave>
       </Tarjeta>
       <Boton
         titulo="Cerrar sesión"
