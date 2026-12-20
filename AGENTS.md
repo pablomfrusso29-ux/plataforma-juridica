@@ -47,4 +47,4 @@ Docs: https://docs.expo.dev/eas/index.md
 - Cada regla de plazos lleva su norma; nunca inventar fallos, normas ni citas.
 - En ejemplos y datos de prueba, usar partes inventadas o roles, nunca personas reales.
 - La IA y la transcripción se llaman solo desde el servidor (Supabase Edge Functions); ninguna clave privada en la app.
-- Toda tabla nueva lleva RLS. Cambios de esquema van como migración nueva en `supabase/migrations/`.
+- Toda tabla nueva lleva RLS y la política restrictiva "dos pasos" (`auth.jwt() ->> 'aal' = 'aal2'`, ver `20261220000000_dos_pasos.sql`). Cambios de esquema van como migración nueva en `supabase/migrations/`.

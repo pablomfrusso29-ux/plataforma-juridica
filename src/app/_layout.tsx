@@ -8,7 +8,8 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 SplashScreen.preventAutoHideAsync();
 
 function Navegacion() {
-  const { sesion, cargando } = useAuth();
+  const { sesion, dosPasos, cargando } = useAuth();
+  const completo = !!sesion && dosPasos === 'completa';
 
   useEffect(() => {
     if (!cargando) SplashScreen.hideAsync();
@@ -18,8 +19,12 @@ function Navegacion() {
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={!!sesion}>
+      <Stack.Protected guard={completo}>
         <Stack.Screen name="(app)" />
+      </Stack.Protected>
+      {/* Con contraseña pero sin el código de dos pasos: solo esta pantalla. */}
+      <Stack.Protected guard={!!sesion && !completo}>
+        <Stack.Screen name="dos-pasos" />
       </Stack.Protected>
       <Stack.Protected guard={!sesion}>
         <Stack.Screen name="ingresar" />
