@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Linking, Pressable, Switch, Text, View } from 'react-native';
 
 import { Desplegable, FilaVencimiento, FormVencimiento, Item, Seccion } from '@/components/secciones';
-import { color } from '@/components/tema';
+import { color, fuenteTitulo } from '@/components/tema';
 import {
   Aviso,
   Boton,
@@ -99,7 +99,7 @@ export default function DetalleExpediente() {
 
       <View style={{ gap: 8 }}>
         <TextoSuave>{[exp.organismo, exp.numero && `Exp. ${exp.numero}`].filter(Boolean).join(' · ')}</TextoSuave>
-        <Text style={{ fontSize: 24, fontWeight: '600', color: color.texto, letterSpacing: -0.3 }}>{exp.caratula}</Text>
+        <Text style={{ fontFamily: fuenteTitulo, fontSize: 26, lineHeight: 30, color: color.texto }}>{exp.caratula}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           <Etiqueta texto={NOMBRE_TIPO_EXPEDIENTE[exp.tipo]} tono="primario" />
           {exp.fuero ? <Etiqueta texto={exp.fuero} tono="primario" /> : null}

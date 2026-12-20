@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { Item, Seccion } from '@/components/secciones';
 import { TarjetaProblema } from '@/components/TarjetaProblema';
-import { color } from '@/components/tema';
+import { color, fuenteTitulo } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Campo, Cargando, Etiqueta, Pantalla, Rotulo, TextoSuave } from '@/components/ui';
 import {
   aceptarProblema,
@@ -98,7 +98,7 @@ export default function FichaConsulta() {
 
       <View style={{ gap: 4 }}>
         <TextoSuave>{formatoCorto(c.fecha)}</TextoSuave>
-        <Text style={{ fontSize: 24, fontWeight: '600', color: color.texto, letterSpacing: -0.3 }}>{c.titulo}</Text>
+        <Text style={{ fontFamily: fuenteTitulo, fontSize: 28, lineHeight: 32, color: color.texto }}>{c.titulo}</Text>
       </View>
 
       {errorAccion ? <Aviso texto={errorAccion} /> : null}

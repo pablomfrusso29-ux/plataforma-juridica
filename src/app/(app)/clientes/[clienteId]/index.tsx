@@ -4,7 +4,7 @@ import { Linking, Pressable, Text, View } from 'react-native';
 
 import { CifrasDelMes, Cronometro } from '@/components/Honorarios';
 import { Item, Seccion } from '@/components/secciones';
-import { color } from '@/components/tema';
+import { color, fuenteTitulo } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Cargando, Etiqueta, Pantalla, Tarjeta, TextoSuave } from '@/components/ui';
 import { borrarCliente, honorariosDeCliente, listarCasosDeCliente, listarConsultasDeCliente, obtenerCliente } from '@/lib/datos';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
@@ -53,7 +53,7 @@ export default function FichaCliente() {
       <Stack.Screen options={{ title: c.tipo === 'empresa' ? 'Empresa' : 'Cliente' }} />
 
       <View style={{ gap: 6 }}>
-        <Text style={{ fontSize: 24, fontWeight: '600', color: color.texto, letterSpacing: -0.3 }}>{c.nombre}</Text>
+        <Text style={{ fontFamily: fuenteTitulo, fontSize: 28, lineHeight: 32, color: color.texto }}>{c.nombre}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           <Etiqueta texto={NOMBRE_TIPO_CLIENTE[c.tipo]} tono="primario" />
           {c.documento ? <Etiqueta texto={c.documento} /> : null}

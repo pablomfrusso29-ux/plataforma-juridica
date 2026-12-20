@@ -6,7 +6,7 @@ import { Linking, Pressable, Text, View } from 'react-native';
 import { buscarFuentes, guardarEnBiblioteca } from '@/lib/datos';
 import { NOMBRE_CAMINO, NOMBRE_USO, type FuenteEncontrada, type Problema } from '@/lib/tipos';
 
-import { color } from './tema';
+import { color, fuenteTitulo } from './tema';
 import { Aviso, Boton, Etiqueta, Tarjeta, TextoSuave } from './ui';
 
 /** Si quedó "buscando" más de esto, se ofrece reintentar (igual que en el servidor). */
@@ -36,9 +36,9 @@ export function TarjetaProblema({
   const buscando = p.fuentes_estado === 'buscando' && !trabada;
 
   return (
-    <Tarjeta urgente={urgente && p.estado === 'propuesto'} style={{ gap: 10, paddingVertical: 16, paddingHorizontal: 16 }}>
+    <Tarjeta urgente={urgente && p.estado === 'propuesto'} style={{ gap: 10, paddingVertical: 16 }}>
       <View style={{ gap: 6 }}>
-        <Text style={{ fontSize: 17, fontWeight: '600', color: color.texto }}>{p.titulo}</Text>
+        <Text style={{ fontFamily: fuenteTitulo, fontSize: 20, lineHeight: 24, color: color.texto }}>{p.titulo}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           <Etiqueta texto={NOMBRE_CAMINO[p.camino]} tono="primario" />
           {urgente ? <Etiqueta texto="Urgente" tono="urgente" /> : null}
@@ -123,7 +123,7 @@ function FilaFuente({ f, onError }: { f: FuenteEncontrada; onError: (e: string) 
   const [guardada, setGuardada] = useState(f.de_biblioteca);
   const [guardando, setGuardando] = useState(false);
   return (
-    <View style={{ gap: 4, backgroundColor: color.fondo, borderRadius: 10, padding: 10 }}>
+    <View style={{ gap: 4, backgroundColor: color.neutroSuave, borderRadius: 10, padding: 10 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         <Etiqueta texto={f.tipo.charAt(0).toUpperCase() + f.tipo.slice(1)} />
         <Etiqueta

@@ -1,23 +1,33 @@
-// Paleta tomada de la maqueta de pantallas.
+// Estilo "Despacho sobrio": fondo blanco, tinta casi negra, bordó para acciones
+// y un naranja fuerte reservado para lo urgente, así los vencimientos no se pierden.
 export const color = {
-  fondo: '#F6F5F2',
+  fondo: '#FFFFFF',
   superficie: '#FFFFFF',
-  borde: '#E4E1DA',
-  bordeFuerte: '#D5D1C9',
-  texto: '#1B2430',
-  textoSuave: '#5B6470',
-  primario: '#1F4E79',
-  primarioSuave: '#E8F0F8',
+  borde: '#E6E2DC',
+  bordeFuerte: '#CFCAC2',
+  texto: '#1A1A1A',
+  textoSuave: '#5F5F5F',
+  /** Bordó: enlaces, pestaña activa y acentos. */
+  primario: '#7D1D2C',
+  primarioSuave: '#F7ECEE',
+  /** Tinta: botón principal. */
+  tinta: '#1A1A1A',
   urgente: '#9A3412',
   urgenteFuerte: '#C2410C',
   urgenteSuave: '#FFF1E8',
-  urgenteBorde: '#F3C9AE',
-  neutroSuave: '#ECEAE5',
-  neutroTexto: '#3F4A57',
+  urgenteBorde: '#F0B48E',
+  neutroSuave: '#F0EEEA',
+  neutroTexto: '#3F3F3F',
   ok: '#166534',
   okSuave: '#E8F5EC',
 };
 
-export const radio = { chico: 10, medio: 14 };
+/** Títulos con serifa (se cargan en el layout raíz; si no cargó, se usa la letra del sistema). */
+export const fuenteTitulo = 'Newsreader_600SemiBold';
+
+export const radio = { chico: 8, medio: 10 };
+
+/** Alto mínimo de todo lo que se toca con el dedo. */
+export const toque = 48;
 
 export const anchoMaximo = 960;

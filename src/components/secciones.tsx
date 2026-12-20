@@ -5,7 +5,7 @@ import { Pressable, Switch, Text, View } from 'react-native';
 import { diasEntre, formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import type { Nota, Vencimiento } from '@/lib/tipos';
 
-import { color } from './tema';
+import { color, fuenteTitulo } from './tema';
 import { Aviso, Boton, BotonBorrar, Campo, Tarjeta, TextoSuave } from './ui';
 
 export function Seccion({
@@ -18,8 +18,8 @@ export function Seccion({
   urgente?: boolean;
 }) {
   return (
-    <Tarjeta urgente={urgente} style={{ gap: 10, paddingVertical: 16, paddingHorizontal: 16 }}>
-      <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>{titulo}</Text>
+    <Tarjeta urgente={urgente} style={{ gap: 10, paddingVertical: 16 }}>
+      <Text style={{ fontFamily: fuenteTitulo, fontSize: 20, lineHeight: 24, color: color.texto }}>{titulo}</Text>
       {children}
     </Tarjeta>
   );
@@ -41,7 +41,7 @@ export function Desplegable({ titulo, children }: { titulo: string; children: (c
   const [abierto, setAbierto] = useState(false);
   if (!abierto) return <Enlace texto={`+ ${titulo}`} onPress={() => setAbierto(true)} />;
   return (
-    <View style={{ gap: 10, backgroundColor: color.fondo, borderRadius: 10, padding: 12 }}>
+    <View style={{ gap: 10, backgroundColor: color.neutroSuave, borderRadius: 10, padding: 12 }}>
       {children(() => setAbierto(false))}
     </View>
   );

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { anchoMaximo, color, radio } from './tema';
+import { anchoMaximo, color, fuenteTitulo, radio, toque } from './tema';
 
 export function Pantalla({
   children,
@@ -52,7 +52,7 @@ export function Rotulo({ children }: { children: ReactNode }) {
 }
 
 export function TextoSuave({ children, chico }: { children: ReactNode; chico?: boolean }) {
-  return <Text style={[estilos.suave, chico && { fontSize: 12 }]}>{children}</Text>;
+  return <Text style={[estilos.suave, chico && { fontSize: 13 }]}>{children}</Text>;
 }
 
 export function Tarjeta({
@@ -66,13 +66,13 @@ export function Tarjeta({
   urgente?: boolean;
   style?: ViewStyle;
 }) {
-  const estilo = [estilos.tarjeta, urgente && { borderColor: color.urgenteBorde }, style];
+  const estilo = [estilos.tarjeta, urgente && estilos.tarjetaUrgente, style];
   if (!onPress) return <View style={estilo}>{children}</View>;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [estilo, pressed && { opacity: 0.7 }]}>
+      style={({ pressed }) => [estilo, pressed && { backgroundColor: urgente ? '#FFE4D2' : color.neutroSuave }]}>
       {children}
     </Pressable>
   );
@@ -97,9 +97,9 @@ export function Boton({
 }) {
   const inactivo = deshabilitado || cargando;
   const fondo: Record<Variante, ViewStyle> = {
-    primario: { backgroundColor: color.primario, borderColor: color.primario },
+    primario: { backgroundColor: color.tinta, borderColor: color.tinta },
     secundario: { backgroundColor: color.superficie, borderColor: color.bordeFuerte },
-    peligro: { backgroundColor: color.superficie, borderColor: color.urgenteBorde },
+    peligro: { backgroundColor: color.superficie, borderColor: color.urgenteFuerte },
     texto: { backgroundColor: 'transparent', borderColor: 'transparent' },
   };
   const colorTexto: Record<Variante, string> = {
@@ -123,7 +123,7 @@ export function Boton({
       {cargando ? (
         <ActivityIndicator color={colorTexto[variante]} />
       ) : (
-        <Text style={[estilos.botonTexto, chico && { fontSize: 13 }, { color: colorTexto[variante] }]}>
+        <Text style={[estilos.botonTexto, chico && { fontSize: 15 }, { color: colorTexto[variante] }]}>
           {titulo}
         </Text>
       )}
@@ -140,7 +140,7 @@ export function Campo({
     <View style={{ gap: 6 }}>
       <Text style={estilos.etiqueta}>{etiqueta}</Text>
       <TextInput
-        placeholderTextColor="#8A96A3"
+        placeholderTextColor="#8A8A8A"
         {...props}
         style={[estilos.campo, props.multiline && { minHeight: 80, textAlignVertical: 'top' }]}
       />
@@ -196,7 +196,8 @@ export function Etiqueta({
   const t = {
     neutro: { bg: color.neutroSuave, fg: color.neutroTexto },
     primario: { bg: color.primarioSuave, fg: color.primario },
-    urgente: { bg: color.urgenteSuave, fg: color.urgente },
+    // Lo urgente va en bloque de color lleno para que salte a la vista.
+    urgente: { bg: color.urgenteFuerte, fg: '#FFFFFF' },
     ok: { bg: color.okSuave, fg: color.ok },
   }[tono];
   return (
@@ -214,7 +215,7 @@ export function Aviso({ texto, tono = 'urgente' }: { texto: string; tono?: 'urge
         estilos.aviso,
         urgente
           ? { backgroundColor: color.urgenteSuave, borderColor: color.urgenteBorde }
-          : { backgroundColor: color.primarioSuave, borderColor: '#C9DAEA' },
+          : { backgroundColor: color.primarioSuave, borderColor: '#E3C3C9' },
       ]}>
       <Text style={{ color: urgente ? color.urgente : color.primario, fontSize: 14 }}>{texto}</Text>
     </View>
@@ -267,46 +268,49 @@ export const estilos = StyleSheet.create({
     paddingHorizontal: 20,
     gap: 12,
   },
-  titulo: { fontSize: 30, fontWeight: '600', color: color.texto, letterSpacing: -0.5 },
-  subtitulo: { fontSize: 17, fontWeight: '600', color: color.texto },
-  rotulo: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: color.textoSuave,
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-    marginTop: 8,
-  },
-  suave: { fontSize: 13, color: color.textoSuave },
+  titulo: { fontFamily: fuenteTitulo, fontSize: 34, lineHeight: 38, color: color.texto },
+  subtitulo: { fontFamily: fuenteTitulo, fontSize: 21, lineHeight: 26, color: color.texto },
+  rotulo: { fontSize: 14, fontWeight: '600', color: color.textoSuave, marginTop: 10 },
+  suave: { fontSize: 14, color: color.textoSuave },
+  // Sin cajas: cada bloque se separa con una línea fina, como en un escrito.
   tarjeta: {
     backgroundColor: color.superficie,
-    borderWidth: 1,
+    borderTopWidth: 1,
     borderColor: color.borde,
-    borderRadius: radio.medio,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 4,
     gap: 4,
   },
+  // Lo urgente sí va en caja, con fondo y borde naranja.
+  tarjetaUrgente: {
+    backgroundColor: color.urgenteSuave,
+    borderWidth: 1.5,
+    borderTopWidth: 1.5,
+    borderColor: color.urgenteFuerte,
+    borderRadius: radio.medio,
+    paddingHorizontal: 14,
+  },
   boton: {
-    minHeight: 44,
+    minHeight: toque,
     borderRadius: radio.chico,
     borderWidth: 1,
     paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  botonChico: { minHeight: 34, paddingHorizontal: 10 },
-  botonTexto: { fontSize: 15, fontWeight: '600' },
-  etiqueta: { fontSize: 13, fontWeight: '600', color: color.texto },
+  botonChico: { minHeight: 44, paddingHorizontal: 12 },
+  botonTexto: { fontSize: 16, fontWeight: '600' },
+  etiqueta: { fontSize: 14, fontWeight: '600', color: color.texto },
   campo: {
-    minHeight: 44,
+    minHeight: toque,
     borderWidth: 1,
     borderColor: color.bordeFuerte,
     borderRadius: radio.chico,
     backgroundColor: color.superficie,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
+    paddingVertical: 12,
+    // 16 evita que el iPhone haga zoom al tocar el campo en la web.
+    fontSize: 16,
     color: color.texto,
   },
   fila: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
@@ -315,14 +319,16 @@ export const estilos = StyleSheet.create({
     maxWidth: '100%',
     borderWidth: 1,
     borderColor: color.bordeFuerte,
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    minHeight: 44,
+    justifyContent: 'center',
+    borderRadius: 22,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     backgroundColor: color.superficie,
   },
   opcionActiva: { borderColor: color.primario, backgroundColor: color.primarioSuave },
-  opcionTexto: { fontSize: 13, color: color.texto, flexShrink: 1 },
-  chip: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' },
-  chipTexto: { fontSize: 12, fontWeight: '600' },
+  opcionTexto: { fontSize: 15, color: color.texto, flexShrink: 1 },
+  chip: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' },
+  chipTexto: { fontSize: 13, fontWeight: '600' },
   aviso: { borderWidth: 1, borderRadius: radio.chico, padding: 12 },
 });
