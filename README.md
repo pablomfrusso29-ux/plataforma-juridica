@@ -105,6 +105,10 @@ ficha de la entrevista. Necesita la migración `20261220000000_resumen_entrevist
 Límites: audios de hasta 50 MB; la función corre hasta 150 s en el plan
 gratuito de Supabase (400 s en el pago), de sobra para una entrevista típica.
 
+## Publicación web
+
+La versión web se publica sola en Expo (EAS Hosting) cada vez que se suma un cambio a `main`. Lo hace el flujo `.eas/workflows/deploy.yml`, que usa las variables públicas de `.env.production`. El proyecto de Expo es `plataforma-juridica`, de la organización `plataforma-juridica`, y está conectado a este repositorio. El historial de publicaciones se ve en la pestaña Workflows del proyecto en expo.dev.
+
 ## Probar la seguridad de la base
 
 Con un Postgres 15 o superior local:
