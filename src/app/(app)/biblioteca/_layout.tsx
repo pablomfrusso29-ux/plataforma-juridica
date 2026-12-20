@@ -1,0 +1,23 @@
+import { Stack } from 'expo-router';
+
+import { color } from '@/components/tema';
+
+export const unstable_settings = { initialRouteName: 'index' };
+
+export default function BibliotecaLayout() {
+  return (
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: color.fondo },
+        headerTintColor: color.primario,
+        headerTitleStyle: { color: color.texto },
+        headerShadowVisible: false,
+        headerBackTitle: 'Volver',
+      }}>
+      <Stack.Screen name="index" options={{ headerShown: false, title: 'Biblioteca' }} />
+      <Stack.Screen name="nueva" options={{ title: 'Nueva fuente' }} />
+      <Stack.Screen name="[fuenteId]/index" options={{ title: 'Fuente' }} />
+      <Stack.Screen name="[fuenteId]/editar" options={{ title: 'Editar fuente' }} />
+    </Stack>
+  );
+}

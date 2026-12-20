@@ -80,7 +80,7 @@ Apuntes de entrevistas:
 |---|---|
 | `entrevistas` | De la consulta o del caso. Audio del cliente (WhatsApp), de la entrevista o resumen dictado, en el bucket privado `entrevistas`, consentimiento del cliente con fecha (obligatorio), transcripción por hablante y apuntes del abogado |
 
-Biblioteca jurídica (desde cada norma o fallo encontrado se puede guardar en la biblioteca; la pantalla propia llega más adelante):
+Biblioteca jurídica (pestaña «Biblioteca»: buscar por cita, tribunal, voz o sumario; filtrar por tipo y por cotejo; cargar a mano; marcar como cotejada; vincular a casos. También se guarda desde cada norma o fallo que encuentra el análisis de una consulta, sin duplicar el mismo enlace. Las voces se eligen del tesauro, en `src/lib/tesauro-voces.ts`, generado desde la planilla del tesauro sin sus notas; una voz que no está queda marcada «fuera del tesauro» para proponerla):
 
 | Tabla | Qué guarda |
 |---|---|
