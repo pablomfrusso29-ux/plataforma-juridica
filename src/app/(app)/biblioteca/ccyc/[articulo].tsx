@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { InsigniaTipo } from '@/components/InsigniaTipo';
-import { ChipVoz } from '@/components/SelectorVoces';
+import { VocesDeFuente } from '@/components/SelectorVoces';
 import { color, fuenteTitulo, radio, toque } from '@/components/tema';
 import { Aviso, Boton, Cargando, Etiqueta, Pantalla, TextoSuave, estilos } from '@/components/ui';
 import { VisorDocumento } from '@/components/VisorDocumento';
@@ -211,15 +211,7 @@ function ColumnaArticulo({ v, conBotonComentario }: { v: VistaArticulo; conBoton
 
       <View style={{ gap: 8 }}>
         <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>Voces</Text>
-        {v.voces.length > 0 ? (
-          <View style={estilos.fila}>
-            {v.voces.map((voz) => (
-              <ChipVoz key={voz} voz={voz} onPress={() => router.navigate({ pathname: '/biblioteca', params: { voz } })} />
-            ))}
-          </View>
-        ) : (
-          <TextoSuave>Sin voces asignadas a este artículo.</TextoSuave>
-        )}
+        <VocesDeFuente voces={v.voces} />
       </View>
 
       <View style={{ gap: 4 }}>

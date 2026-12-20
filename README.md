@@ -80,7 +80,7 @@ Apuntes de entrevistas:
 |---|---|
 | `entrevistas` | De la consulta o del caso. Audio del cliente (WhatsApp), de la entrevista o resumen dictado, en el bucket privado `entrevistas`, consentimiento del cliente con fecha (obligatorio), transcripción por hablante y apuntes del abogado |
 
-Biblioteca jurídica (pestaña «Biblioteca»: buscar por cita, tribunal, voz o sumario; filtrar por tipo y por cotejo; cargar a mano; marcar como cotejada; vincular a casos. También se guarda desde cada norma o fallo que encuentra el análisis de una consulta, sin duplicar el mismo enlace. Las voces se eligen del tesauro, en `src/lib/tesauro-voces.ts`, generado desde la planilla del tesauro sin sus notas; una voz que no está queda marcada «fuera del tesauro» para proponerla):
+Biblioteca jurídica (pestaña «Biblioteca»: buscar por cita, tribunal, voz o sumario; filtrar por tipo y por cotejo; cargar a mano; marcar como cotejada; vincular a casos. También se guarda desde cada norma o fallo que encuentra el análisis de una consulta, sin duplicar el mismo enlace. Las voces se eligen del tesauro, de la tabla `voces` de Supabase, buscando también por sinónimos; una voz que no está queda marcada «fuera del tesauro» para proponerla):
 
 | Tabla | Qué guarda |
 |---|---|
@@ -252,3 +252,12 @@ npx expo lint
 - La app se escribe desde cero, sin material, datos ni código del Tribunal de Cuentas.
 - Cada regla de plazos lleva su norma. Nunca se inventan fallos, normas ni citas.
 - En ejemplos se usan partes inventadas o roles, nunca personas reales.
+
+### Voces de la biblioteca
+
+Las voces de cada fuente salen de `fuente_voces` (migración `20261226000000_voces.sql`, que documenta `voces` y `fuente_voces` sin recrearlas). Cuentan las `validada`; mientras una fuente no tiene ninguna, se muestran las `sugerida` con la leyenda «Voz sugerida, sin revisar». La columna `voces` de `biblioteca_referencias` ya no se usa.
+
+- `biblioteca/voz/[id]`: la voz con su nota de alcance, voz superior, sinónimos y relacionadas, y sus fuentes en cuatro pestañas: Normativa (por jerarquía), Precedentes (resoluciones plenarias y dictámenes) y Fallos (lo más reciente arriba), y Doctrina (por obra).
+- `biblioteca/revisar` (solo rol editor, `"rol": "editor"` en app_metadata): cola de sugeridas en tandas de 20 para validar, descartar o cambiar la voz. La base solo deja hacerlo a un editor y exige que quede firmado con su usuario y la hora.
+- Pruebas: `npm run test:voces` (búsqueda y armado de voces) y `supabase/tests/70-voces.sql` (permisos). Capturas en `docs/capturas/voces/`.
+

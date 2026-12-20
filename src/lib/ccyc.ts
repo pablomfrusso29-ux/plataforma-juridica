@@ -5,6 +5,7 @@
 
 import { enlacePublico, tipoDeCategoria, type ItemBiblioteca } from './biblioteca';
 import { supabase } from './supabase';
+import { vocesDeFuente, vocesDeFuentes, type VozDeFuente } from './voces';
 
 export const PRIMER_ARTICULO = 1;
 export const ULTIMO_ARTICULO = 2671;
@@ -32,7 +33,8 @@ export type VistaArticulo = {
   articulo: ArticuloCcyc | null;
   comentario: Comentario | null;
   referencias: ItemBiblioteca[];
-  voces: string[];
+  /** Las del artículo (fuente_voces, tipo ccyc) o, si no tiene, las de sus referencias. */
+  voces: VozDeFuente[];
 };
 
 export function esNumeroValido(n: number) {
@@ -52,10 +54,11 @@ export function enlaceComentario(c: Comentario) {
 }
 
 export async function obtenerArticulo(numero: number): Promise<VistaArticulo> {
-  const [art, indice, refs] = await Promise.all([
+  const [art, indice, refs, propias] = await Promise.all([
     supabase.from('ccyc_articulos').select('*').eq('articulo', numero).maybeSingle(),
     supabase.from('ccyc_indice').select('tomo, pagina, url_pdf').eq('articulo', numero).maybeSingle(),
     referenciasDelCodigo(),
+    vocesDeFuente('ccyc', String(numero)).catch(() => [] as VozDeFuente[]),
   ]);
   // Si la tabla del texto todavía no existe, la pantalla igual muestra el comentario.
   const articulo = art.error ? null : ((art.data as ArticuloCcyc | null) ?? null);
@@ -65,7 +68,12 @@ export async function obtenerArticulo(numero: number): Promise<VistaArticulo> {
     i && numero <= ULTIMO_COMENTADO && i.url_pdf ? { tomo: i.tomo, pagina: i.pagina, url: aHttps(i.url_pdf) } : null;
 
   const referencias = refs.filter((r) => r.rangos.some(([a, b]) => numero >= a && numero <= b)).map((r) => r.item);
-  const voces = [...new Set(referencias.flatMap((r) => r.voces))];
+  const deReferencias = new Map<number, VozDeFuente>();
+  for (const v of referencias.flatMap((r) => r.voces)) {
+    const ya = deReferencias.get(v.id);
+    if (!ya || (ya.sugerida && !v.sugerida)) deReferencias.set(v.id, v);
+  }
+  const voces = propias.length > 0 ? propias : [...deReferencias.values()].sort((a, b) => a.nombre.localeCompare(b.nombre));
   return { numero, articulo, comentario, referencias, voces };
 }
 
@@ -78,10 +86,10 @@ let cache: Promise<ReferenciaConRangos[]> | null = null;
  * vez por sesión y se guarda qué artículos cubre cada una.
  */
 function referenciasDelCodigo(): Promise<ReferenciaConRangos[]> {
-  cache ??= (async () => {
+  cache ??= (async (): Promise<ReferenciaConRangos[]> => {
     const r = await supabase
       .from('biblioteca_referencias')
-      .select('id, categoria, titulo, texto, url, voces, fecha')
+      .select('id, categoria, titulo, texto, url, fecha')
       .eq('enlace_interno', false)
       .eq('requiere_revision', false)
       .or('titulo.ilike.%civil y comercial%,titulo.ilike.%ccyc%');
@@ -89,8 +97,12 @@ function referenciasDelCodigo(): Promise<ReferenciaConRangos[]> {
       cache = null;
       return [];
     }
-    type Fila = { id: number; categoria: string; titulo: string; texto: string | null; url: string | null; voces: string[]; fecha: string | null };
-    return (r.data as Fila[])
+    type Fila = { id: number; categoria: string; titulo: string; texto: string | null; url: string | null; fecha: string | null };
+    const filas = r.data as Fila[];
+    const voces = filas.length
+      ? await vocesDeFuentes('referencia', filas.map((f) => String(f.id))).catch(() => new Map<string, VozDeFuente[]>())
+      : new Map<string, VozDeFuente[]>();
+    return filas
       .map((f) => ({
         item: {
           id: `r-${f.id}`,
@@ -98,7 +110,7 @@ function referenciasDelCodigo(): Promise<ReferenciaConRangos[]> {
           titulo: f.titulo.trim(),
           categoria: f.categoria,
           fecha: f.fecha,
-          voces: (f.voces ?? []).filter((v) => v.trim().length >= 3),
+          voces: voces.get(String(f.id)) ?? [],
           url: enlacePublico(f.url),
         },
         rangos: rangosDeArticulos(`${f.titulo} ${f.texto ?? ''}`),

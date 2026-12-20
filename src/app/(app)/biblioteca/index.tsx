@@ -8,7 +8,9 @@ import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Cargando, Pantalla, Selector, Tarjeta, TextoSuave, Titulo, estilos } from '@/components/ui';
 import { listarBiblioteca, NOMBRE_TIPO_BIBLIOTECA, type ItemBiblioteca, type TipoBiblioteca } from '@/lib/biblioteca';
 import { formatoCorto } from '@/lib/fechas';
-import { buscarVoces, normalizar } from '@/lib/tesauro';
+import { useEsEditor } from '@/lib/editor';
+import { normalizar } from '@/lib/tesauro';
+import { buscarVoces, useVoces, vozPorNombre } from '@/lib/voces';
 import { useCarga } from '@/lib/useCarga';
 
 type Vista = 'general' | 'mias';
@@ -24,20 +26,23 @@ export default function Biblioteca() {
 
   const [vista, setVista] = useState<Vista>('general');
   const { datos, error, cargando } = useCarga(listarBiblioteca);
+  const { voces: tesauro } = useVoces();
+  const editor = useEsEditor();
+  const vozActual = voz ? vozPorNombre(tesauro, voz) : null;
   const [busqueda, setBusqueda] = useState('');
   const [tipo, setTipo] = useState<TipoBiblioteca | null>(null);
   const [mostrar, setMostrar] = useState(POR_PAGINA);
 
   const q = normalizar(busqueda);
   const todos = useMemo(() => datos ?? [], [datos]);
-  const porVoz = voz ? todos.filter((i) => i.voces.includes(voz)) : todos;
+  const porVoz = voz ? todos.filter((i) => i.voces.some((v) => v.nombre === voz)) : todos;
   const porTexto = q ? porVoz.filter((i) => coincide(i, q)) : porVoz;
   const lista = tipo ? porTexto.filter((i) => i.tipo === tipo) : porTexto;
 
   // Cantidades por tipo y por voz, sobre lo que queda con los otros filtros.
   const cantidadTipo = contar(porTexto.map((i) => i.tipo));
   const cantidadVoz = contar(
-    (tipo ? porTexto.filter((i) => i.tipo === tipo) : porTexto).flatMap((i) => i.voces),
+    (tipo ? porTexto.filter((i) => i.tipo === tipo) : porTexto).flatMap((i) => i.voces.map((v) => v.nombre)),
   );
   const vocesFrecuentes = [...cantidadVoz.entries()]
     .filter(([v]) => v !== voz)
@@ -46,7 +51,7 @@ export default function Biblioteca() {
 
   // Voces que coinciden con lo que se escribe: las que tienen fuentes primero
   // y después las del tesauro que todavía no tienen ninguna.
-  const todasLasVoces = useMemo(() => contar(todos.flatMap((i) => i.voces)), [todos]);
+  const todasLasVoces = useMemo(() => contar(todos.flatMap((i) => i.voces.map((v) => v.nombre))), [todos]);
   const sugeridas = useMemo(() => {
     if (q.length < 3) return [];
     const conFuentes = [...todasLasVoces.entries()]
@@ -54,12 +59,13 @@ export default function Biblioteca() {
       .sort((a, b) => b[1] - a[1])
       .slice(0, 6);
     const ya = new Set(conFuentes.map(([v]) => normalizar(v)));
-    const delTesauro = buscarVoces(busqueda, 6)
-      .filter((v) => !ya.has(normalizar(v.voz)))
+    // Las del tesauro también coinciden por sinónimo.
+    const delTesauro = buscarVoces(tesauro, busqueda, 6)
+      .filter((v) => !ya.has(normalizar(v.nombre)))
       .slice(0, Math.max(0, 6 - conFuentes.length))
-      .map((v) => [v.voz, 0] as [string, number]);
+      .map((v) => [v.nombre, todasLasVoces.get(v.nombre) ?? 0] as [string, number]);
     return [...conFuentes, ...delTesauro].filter(([v]) => v !== voz);
-  }, [q, busqueda, todasLasVoces, voz]);
+  }, [q, busqueda, todasLasVoces, voz, tesauro]);
 
   const hayFiltro = !!(q || tipo || voz);
 
@@ -88,6 +94,9 @@ export default function Biblioteca() {
             </View>
             <TextoSuave chico>Texto oficial de la Ley 26.994 y el comentario de Infojus (ed. 2022), artículo por artículo.</TextoSuave>
           </Tarjeta>
+          {editor ? (
+            <Boton titulo="Revisar voces sugeridas" variante="secundario" onPress={() => router.push('/biblioteca/revisar')} />
+          ) : null}
           <Campo
             etiqueta="Buscar"
             value={busqueda}
@@ -121,6 +130,14 @@ export default function Biblioteca() {
             <View style={[estilos.fila, { gap: 6 }]}>
               <TextoSuave>Voz:</TextoSuave>
               <ChipConCantidad voz={voz} cantidad={porVoz.length} activo onPress={() => setVoz(null)} />
+              {vozActual ? (
+                <Pressable
+                  accessibilityRole="link"
+                  onPress={() => router.push({ pathname: '/biblioteca/voz/[id]', params: { id: String(vozActual.id) } })}
+                  style={{ paddingVertical: 10, paddingHorizontal: 4 }}>
+                  <Text style={{ fontSize: 14, color: color.primario, fontWeight: '600' }}>Ver la voz por clase ›</Text>
+                </Pressable>
+              ) : null}
             </View>
           ) : null}
 
@@ -178,7 +195,10 @@ export default function Biblioteca() {
               <TextoSuave chico>{[i.categoria, i.fecha && formatoCorto(i.fecha)].filter(Boolean).join(' · ')}</TextoSuave>
               {i.voces.length > 0 ? (
                 <Text numberOfLines={1} style={{ fontSize: 13, color: color.primario }}>
-                  {i.voces.slice(0, 3).join(' · ')}
+                  {i.voces
+                    .slice(0, 3)
+                    .map((v) => v.nombre)
+                    .join(' · ')}
                   {i.voces.length > 3 ? ` y ${i.voces.length - 3} más` : ''}
                 </Text>
               ) : null}
@@ -225,5 +245,5 @@ function contar<T>(valores: T[]) {
 }
 
 function coincide(i: ItemBiblioteca, q: string) {
-  return [i.titulo, i.categoria, ...i.voces].some((t) => normalizar(t).includes(q));
+  return [i.titulo, i.categoria, ...i.voces.map((v) => v.nombre)].some((t) => normalizar(t).includes(q));
 }
