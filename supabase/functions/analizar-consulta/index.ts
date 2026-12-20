@@ -173,7 +173,31 @@ function mensajeDeError(err: unknown, accion: string): string {
   if (err instanceof Anthropic.APIError && /credit|balance|billing/i.test(err.message)) {
     return 'La cuenta de Anthropic no tiene saldo. Cargá crédito en la consola de Anthropic.';
   }
-  return `Se cortó ${accion}. Probá de nuevo.`;
+  if (err instanceof Anthropic.PermissionDeniedError || err instanceof Anthropic.NotFoundError) {
+    return `La cuenta de Anthropic no tiene acceso a lo que pide ${accion} (modelo ${MODELO} o búsqueda web). Detalle: ${detalleDeError(err)}`;
+  }
+  if (err instanceof Anthropic.APIConnectionError) {
+    return `No se pudo conectar con Anthropic. Probá de nuevo en unos minutos. Detalle: ${detalleDeError(err)}`;
+  }
+  return `Se cortó ${accion}. Detalle: ${detalleDeError(err)}`;
+}
+
+/** La causa real, corta y sin datos de la consulta, para mostrarla en la app. */
+function detalleDeError(err: unknown): string {
+  let texto: string;
+  if (err instanceof Anthropic.APIError) {
+    const cuerpo = err.error as { error?: { type?: string; message?: string } } | undefined;
+    const tipo = cuerpo?.error?.type ?? '';
+    const mensaje = cuerpo?.error?.message ?? err.message;
+    texto = `Anthropic ${err.status ?? ''} ${tipo}: ${mensaje}`;
+  } else if (err && typeof err === 'object' && 'message' in err) {
+    const e = err as { message: unknown; code?: unknown; name?: unknown };
+    texto = `${e.name ?? 'Error'}${e.code ? ` ${e.code}` : ''}: ${String(e.message)}`;
+  } else {
+    texto = String(err);
+  }
+  texto = texto.replace(/\s+/g, ' ').trim();
+  return texto.length > 400 ? texto.slice(0, 400) + '…' : texto;
 }
 
 // --- Análisis de la consulta -------------------------------------------------
@@ -372,7 +396,7 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
       .eq('id', consultaId);
     if (errorGuardar) throw errorGuardar;
   } catch (err) {
-    console.error('analizar', err);
+    console.error('analizar', detalleDeError(err), err);
     await fallar(mensajeDeError(err, 'el análisis'));
   }
 }
@@ -571,7 +595,7 @@ async function buscarFuentes(admin: SupabaseClient, claude: Anthropic, problemaI
       .eq('id', problemaId);
     if (errorGuardar) throw errorGuardar;
   } catch (err) {
-    console.error('buscarFuentes', err);
+    console.error('buscarFuentes', detalleDeError(err), err);
     await fallar(mensajeDeError(err, 'la búsqueda de fuentes'));
   }
 }
