@@ -46,7 +46,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test:plazos": "node --import tsx --test src/lib/plazos/*.test.ts"
+    "test:plazos": "node --import tsx --test src/lib/plazos/*.test.ts",
+    "test:honorarios": "node --import tsx --test src/lib/honorarios.test.ts"
   },
   "private": true
 }

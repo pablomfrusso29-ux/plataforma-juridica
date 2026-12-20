@@ -23,6 +23,7 @@ export default function ClientesLayout() {
       <Stack.Screen name="[clienteId]/index" options={{ title: 'Cliente' }} />
       <Stack.Screen name="[clienteId]/editar" options={{ title: 'Editar cliente' }} />
       <Stack.Screen name="[clienteId]/casos/nuevo" options={{ title: 'Nuevo caso' }} />
+      <Stack.Screen name="[clienteId]/honorarios" options={{ title: 'Honorarios y tiempo' }} />
       <Stack.Screen name="[clienteId]/consultas/nueva" options={{ title: 'Nueva consulta' }} />
       <Stack.Screen name={`${Q}/index`} options={{ title: 'Consulta' }} />
       <Stack.Screen name={`${Q}/audio`} options={{ title: 'Subir audio' }} />
