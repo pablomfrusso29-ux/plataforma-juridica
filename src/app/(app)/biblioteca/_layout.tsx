@@ -18,6 +18,7 @@ export default function BibliotecaLayout() {
       <Stack.Screen name="[id]" options={{ title: 'Ficha de fuente' }} />
       <Stack.Screen name="voz/[id]" options={{ title: 'Voz' }} />
       <Stack.Screen name="revisar" options={{ title: 'Revisar voces' }} />
+      <Stack.Screen name="fallos" options={{ title: 'Fallos de Tierra del Fuego' }} />
       <Stack.Screen name="ccyc/[articulo]" options={{ title: 'Código Civil y Comercial' }} />
       <Stack.Screen name="mias/nueva" options={{ title: 'Nueva fuente' }} />
       <Stack.Screen name="mias/[fuenteId]/index" options={{ title: 'Mi fuente' }} />

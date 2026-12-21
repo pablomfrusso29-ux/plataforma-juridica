@@ -165,6 +165,14 @@ Pública en `/privacidad` (se ve sin iniciar sesión y está enlazada desde Ingr
 
 `/herramientas` se usa sin cuenta: la calculadora de plazos (la misma de la app, sin subir cédulas ni agendar) y el contador de días hábiles entre dos fechas (`src/lib/plazos/contador.ts`, probado contra el motor de plazos). Están enlazadas desde Ingresar.
 
+## Índice de fallos de Tierra del Fuego
+
+Tabla `fallos_tdf` (migración `20261231000000_fallos_tdf.sql`, prueba `supabase/tests/97-fallos.sql`): por cada fallo publicado en el sitio oficial del Poder Judicial se guardan la cita, el enlace oficial, un sumario propio y voces del tesauro; el texto completo no se copia. Los usuarios con cuenta ven solo los indexados y buscan en Biblioteca → Fallos de Tierra del Fuego (búsqueda en español sobre carátula, tribunal, materia y sumario).
+
+Lo carga la función `indexar-fallos`, solo para el administrador (encabezado `x-indexar-token` igual al secreto `INDEXAR_TOKEN`):
+- `{ "accion": "descubrir" }` lista los PDF del sitio (API de medios de WordPress) y los deja pendientes; descarta por nombre las acordadas, resoluciones y leyes.
+- `{ "accion": "indexar", "limite": 10 }` arma las fichas con Claude (hasta 20 por llamada) y devuelve los tokens usados.
+
 ## Puesta en marcha
 
 1. Creá un proyecto en [Supabase](https://supabase.com/dashboard).
