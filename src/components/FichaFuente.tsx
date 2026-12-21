@@ -13,6 +13,8 @@ import { Aviso, Boton, Cargando, Etiqueta, Pantalla, TextoSuave } from '@/compon
 import { VisorDocumento } from '@/components/VisorDocumento';
 import { agregarAlCaso, citaFormal, obtenerFicha, sitioDe, type Articulo, type Ficha } from '@/lib/biblioteca';
 import { formatoCorto } from '@/lib/fechas';
+import { useEsEditor } from '@/lib/editor';
+import { pedirVocesALaIA } from '@/lib/revision';
 import { useCarga } from '@/lib/useCarga';
 
 /** Desde este ancho, en la web, el análisis y el documento van lado a lado. */
@@ -20,7 +22,7 @@ const ANCHO_DOS_COLUMNAS = 900;
 
 /** Ficha de una fuente de la biblioteca: «r-<id>» para referencias, «n-<id>» para normas. */
 export function FichaFuente({ id }: { id: string }) {
-  const { datos: f, error, cargando } = useCarga(() => obtenerFicha(id), id);
+  const { datos: f, error, cargando, recargar } = useCarga(() => obtenerFicha(id), id);
   const { width } = useWindowDimensions();
   const dosColumnas = Platform.OS === 'web' && width >= ANCHO_DOS_COLUMNAS;
 
@@ -46,7 +48,7 @@ export function FichaFuente({ id }: { id: string }) {
       <Pantalla arriba={false}>
         {titulo}
         <Encabezado f={f} />
-        <PanelAnalisis f={f} />
+        <PanelAnalisis f={f} onVocesNuevas={recargar} />
       </Pantalla>
     );
   }
@@ -57,7 +59,7 @@ export function FichaFuente({ id }: { id: string }) {
       <Encabezado f={f} />
       <View style={{ flex: 1, flexDirection: 'row', gap: 20, minHeight: 0 }}>
         <ScrollView style={{ flex: 4 }} contentContainerStyle={{ paddingBottom: 24 }}>
-          <PanelAnalisis f={f} />
+          <PanelAnalisis f={f} onVocesNuevas={recargar} />
         </ScrollView>
         <View style={{ flex: 6 }}>
           <VisorDocumento key={f.url ?? 'sin-url'} url={f.url} />
@@ -149,7 +151,7 @@ function Encabezado({ f }: { f: Ficha }) {
   );
 }
 
-function PanelAnalisis({ f }: { f: Ficha }) {
+function PanelAnalisis({ f, onVocesNuevas }: { f: Ficha; onVocesNuevas: () => void }) {
   const irAVoz = (voz: string) => router.navigate({ pathname: '/biblioteca', params: { voz } });
   const sitio = sitioDe(f.url);
   const esNorma = f.tipo === 'norma' && f.id.startsWith('n-');
@@ -194,6 +196,7 @@ function PanelAnalisis({ f }: { f: Ficha }) {
         <View style={{ gap: 6, paddingTop: 6 }}>
           <TextoSuave chico>Voces</TextoSuave>
           <VocesDeFuente voces={f.voces} />
+          <PedirVoces id={f.id} onListo={onVocesNuevas} />
         </View>
         <View style={{ borderTopWidth: 1, borderTopColor: color.borde, paddingTop: 10, marginTop: 4 }}>
           <TextoSuave chico>
@@ -234,3 +237,36 @@ function ArticuloPlegable({ a }: { a: Articulo }) {
     </View>
   );
 }
+
+/** Para editores: pide a la IA voces del tesauro para esta fuente (quedan sugeridas, para revisar). */
+function PedirVoces({ id, onListo }: { id: string; onListo: () => void }) {
+  const editor = useEsEditor();
+  const [cargando, setCargando] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  if (!editor) return null;
+  const tipo = id.startsWith('n-') ? 'norma' : 'referencia';
+  return (
+    <View style={{ gap: 6, alignItems: 'flex-start' }}>
+      <Boton
+        titulo="Sugerir voces con IA"
+        variante="secundario"
+        chico
+        cargando={cargando}
+        onPress={async () => {
+          setCargando(true);
+          setAviso(null);
+          try {
+            await pedirVocesALaIA(tipo, id.slice(2));
+            onListo();
+          } catch (e) {
+            setAviso(e instanceof Error ? e.message : String(e));
+          } finally {
+            setCargando(false);
+          }
+        }}
+      />
+      {aviso ? <TextoSuave chico>{aviso}</TextoSuave> : null}
+    </View>
+  );
+}
+

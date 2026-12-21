@@ -657,7 +657,7 @@ export async function resumirEntrevista(id: string): Promise<void> {
   await llamarServidor({ entrevista_id: id, accion: 'resumir' });
 }
 
-async function llamarServidor(body: Record<string, string>, funcion = 'transcribir-entrevista'): Promise<void> {
+export async function llamarServidor(body: Record<string, string>, funcion = 'transcribir-entrevista'): Promise<void> {
   const { error } = await supabase.functions.invoke(funcion, { body });
   if (!error) return;
   if (error instanceof FunctionsHttpError) {

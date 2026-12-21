@@ -159,7 +159,7 @@ function ArticuloDeLaNorma({
               <Text style={{ fontSize: 14, fontWeight: '600', color: color.texto }}>Reglamentación</Text>
               {reglamentacion.map((r) => (
                 <View key={r.id} style={{ gap: 2 }}>
-                  <TextoSuave chico>{[r.norma, r.articulo && `art. ${r.articulo}`, r.alcance].filter(Boolean).join(' · ')}</TextoSuave>
+                  <TextoSuave chico>{[r.norma, r.articulo && conArt(r.articulo), r.alcance].filter(Boolean).join(' · ')}</TextoSuave>
                   {r.texto ? (
                     <Text selectable style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>
                       {r.texto}
@@ -225,7 +225,7 @@ function LineaDeTiempo({ articuloId }: { articuloId: string }) {
     ...datos.modificaciones.map((m) => ({
       clave: `m${m.id}`,
       fecha: m.fecha,
-      titulo: [m.tipo ?? 'Modificación', m.norma_modificatoria, m.articulo_mod && `art. ${m.articulo_mod}`, m.fecha ? formatoCorto(m.fecha) : m.fecha_texto]
+      titulo: [m.tipo ?? 'Modificación', m.norma_modificatoria, m.articulo_mod && conArt(m.articulo_mod), m.fecha ? formatoCorto(m.fecha) : m.fecha_texto]
         .filter(Boolean)
         .join(' · '),
       detalle: m.texto_anterior ? `Texto anterior: ${m.texto_anterior}` : m.nota,
@@ -247,3 +247,8 @@ function LineaDeTiempo({ articuloId }: { articuloId: string }) {
   );
 }
 
+
+/** «art. 5», sin repetir el prefijo si el dato ya lo trae. */
+function conArt(articulo: string) {
+  return /^art/i.test(articulo.trim()) ? articulo.trim() : `art. ${articulo.trim()}`;
+}

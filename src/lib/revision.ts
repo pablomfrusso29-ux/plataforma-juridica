@@ -2,6 +2,7 @@
 // el estado a un editor y exige que lo revisado quede firmado con su usuario
 // y la hora (política fuente_voces_revision_editor).
 
+import { llamarServidor } from './datos';
 import { supabase } from './supabase';
 import type { TipoFuenteVoz } from './voces';
 
@@ -138,4 +139,9 @@ export async function cambiarVoz(s: Sugerencia, nuevaVozId: number, usuario: str
   if (otra.error) throw new Error(otra.error.message);
   await validar((otra.data as { id: number }).id, usuario);
   await descartar(s.id, usuario);
+}
+
+/** Pide a la IA (en el servidor) hasta 5 voces del tesauro para una fuente; quedan como sugeridas. */
+export async function pedirVocesALaIA(fuente_tipo: TipoFuenteVoz, fuente_id: string): Promise<void> {
+  await llamarServidor({ fuente_tipo, fuente_id }, 'sugerir-voces');
 }
