@@ -101,6 +101,9 @@ export default function Ingresar() {
               Política de privacidad
             </Link>
           </Text>
+          <Link href="/herramientas" style={{ color: color.primario, fontSize: 14 }}>
+            Herramientas gratuitas, sin cuenta: plazos y días hábiles
+          </Link>
         </View>
       </Pantalla>
     </KeyboardAvoidingView>

@@ -31,6 +31,7 @@ function Navegacion() {
       </Stack.Protected>
       {/* Pública, con o sin sesión. */}
       <Stack.Screen name="privacidad" />
+      <Stack.Screen name="herramientas" />
     </Stack>
   );
 }

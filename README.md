@@ -161,6 +161,10 @@ from uso_ia where created_at >= date_trunc('month', now()) group by tipo order b
 
 Pública en `/privacidad` (se ve sin iniciar sesión y está enlazada desde Ingresar y Cuenta). Está redactada sobre la Ley 25.326, cotejada con el texto de InfoLEG (arts. 6, 12, 14, 15 y 16). Es un borrador: faltan nombre, CUIT, domicilio y correo del responsable.
 
+## Herramientas públicas
+
+`/herramientas` se usa sin cuenta: la calculadora de plazos (la misma de la app, sin subir cédulas ni agendar) y el contador de días hábiles entre dos fechas (`src/lib/plazos/contador.ts`, probado contra el motor de plazos). Están enlazadas desde Ingresar.
+
 ## Puesta en marcha
 
 1. Creá un proyecto en [Supabase](https://supabase.com/dashboard).
