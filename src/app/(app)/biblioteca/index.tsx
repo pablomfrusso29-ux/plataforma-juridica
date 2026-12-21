@@ -1,249 +1,326 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { InsigniaTipo } from '@/components/InsigniaTipo';
 import { MisFuentes } from '@/components/MisFuentes';
+import { ListaVoces } from '@/components/SelectorVoces';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Cargando, Pantalla, Selector, Tarjeta, TextoSuave, Titulo, estilos } from '@/components/ui';
-import { listarBiblioteca, NOMBRE_TIPO_BIBLIOTECA, type ItemBiblioteca, type TipoBiblioteca } from '@/lib/biblioteca';
-import { formatoCorto } from '@/lib/fechas';
+import { buscarBiblioteca, CLASES, destinoDeResultado, type NombreClase, type Resultado } from '@/lib/biblioteca';
 import { useEsEditor } from '@/lib/editor';
-import { normalizar } from '@/lib/tesauro';
-import { buscarVoces, useVoces, vozPorNombre } from '@/lib/voces';
+import { formatoCorto } from '@/lib/fechas';
 import { useCarga } from '@/lib/useCarga';
+import { buscarVoces, cantidadPorVoz, useVoces, vozPorNombre, type Voz } from '@/lib/voces';
 
 type Vista = 'general' | 'mias';
 
-const TIPOS = Object.keys(NOMBRE_TIPO_BIBLIOTECA) as TipoBiblioteca[];
-const POR_PAGINA = 40;
+/** Desde este ancho, en la web, el árbol de voces va en una columna al costado. */
+const ANCHO_CON_ARBOL = 1000;
+const POR_PAGINA = 30;
 
 export default function Biblioteca() {
-  // La voz elegida va en la dirección, así los chips de una ficha llevan a la búsqueda.
-  const params = useLocalSearchParams<{ voz?: string }>();
-  const voz = params.voz || null;
-  const setVoz = (v: string | null) => router.setParams({ voz: v ?? '' });
-
   const [vista, setVista] = useState<Vista>('general');
-  const { datos, error, cargando } = useCarga(listarBiblioteca);
-  const { voces: tesauro } = useVoces();
-  const editor = useEsEditor();
-  const vozActual = voz ? vozPorNombre(tesauro, voz) : null;
-  const [busqueda, setBusqueda] = useState('');
-  const [tipo, setTipo] = useState<TipoBiblioteca | null>(null);
-  const [mostrar, setMostrar] = useState(POR_PAGINA);
+  const { width } = useWindowDimensions();
+  const conArbol = Platform.OS === 'web' && width >= ANCHO_CON_ARBOL && vista === 'general';
 
-  const q = normalizar(busqueda);
-  const todos = useMemo(() => datos ?? [], [datos]);
-  const porVoz = voz ? todos.filter((i) => i.voces.some((v) => v.nombre === voz)) : todos;
-  const porTexto = q ? porVoz.filter((i) => coincide(i, q)) : porVoz;
-  const lista = tipo ? porTexto.filter((i) => i.tipo === tipo) : porTexto;
-
-  // Cantidades por tipo y por voz, sobre lo que queda con los otros filtros.
-  const cantidadTipo = contar(porTexto.map((i) => i.tipo));
-  const cantidadVoz = contar(
-    (tipo ? porTexto.filter((i) => i.tipo === tipo) : porTexto).flatMap((i) => i.voces.map((v) => v.nombre)),
-  );
-  const vocesFrecuentes = [...cantidadVoz.entries()]
-    .filter(([v]) => v !== voz)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, 12);
-
-  // Voces que coinciden con lo que se escribe: las que tienen fuentes primero
-  // y después las del tesauro que todavía no tienen ninguna.
-  const todasLasVoces = useMemo(() => contar(todos.flatMap((i) => i.voces.map((v) => v.nombre))), [todos]);
-  const sugeridas = useMemo(() => {
-    if (q.length < 3) return [];
-    const conFuentes = [...todasLasVoces.entries()]
-      .filter(([v]) => normalizar(v).includes(q))
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 6);
-    const ya = new Set(conFuentes.map(([v]) => normalizar(v)));
-    // Las del tesauro también coinciden por sinónimo.
-    const delTesauro = buscarVoces(tesauro, busqueda, 6)
-      .filter((v) => !ya.has(normalizar(v.nombre)))
-      .slice(0, Math.max(0, 6 - conFuentes.length))
-      .map((v) => [v.nombre, todasLasVoces.get(v.nombre) ?? 0] as [string, number]);
-    return [...conFuentes, ...delTesauro].filter(([v]) => v !== voz);
-  }, [q, busqueda, todasLasVoces, voz, tesauro]);
-
-  const hayFiltro = !!(q || tipo || voz);
-
-  return (
-    <Pantalla>
+  const contenido = (
+    <>
       <Titulo>Biblioteca</Titulo>
       <Selector<Vista>
         opciones={[
-          { valor: 'general', etiqueta: 'Normas, fallos y dictámenes' },
+          { valor: 'general', etiqueta: 'Normas, precedentes, fallos y doctrina' },
           { valor: 'mias', etiqueta: 'Mis fuentes' },
         ]}
         valor={vista}
         onCambio={(v) => v && setVista(v)}
       />
+      {vista === 'mias' ? <MisFuentes /> : <BibliotecaGeneral />}
+    </>
+  );
 
-      {vista === 'mias' ? (
-        <MisFuentes />
-      ) : (
-        <>
-          <Tarjeta onPress={() => router.push({ pathname: '/biblioteca/ccyc/[articulo]', params: { articulo: '1' } })}>
-            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-              <InsigniaTipo tipo="norma" chica />
-              <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>
-                Código Civil y Comercial comentado
-              </Text>
-            </View>
-            <TextoSuave chico>Texto oficial de la Ley 26.994 y el comentario de Infojus (ed. 2022), artículo por artículo.</TextoSuave>
-          </Tarjeta>
-          {editor ? (
-            <Boton titulo="Revisar voces sugeridas" variante="secundario" onPress={() => router.push('/biblioteca/revisar')} />
-          ) : null}
-          <Campo
-            etiqueta="Buscar"
-            value={busqueda}
-            onChangeText={(t) => {
-              setBusqueda(t);
-              setMostrar(POR_PAGINA);
-            }}
-            placeholder="Palabra, carátula o voz del tesauro"
-            autoCorrect={false}
-          />
-          {sugeridas.length > 0 ? (
-            <View style={{ gap: 6 }}>
-              <TextoSuave chico>Buscar por voz</TextoSuave>
-              <View style={estilos.fila}>
-                {sugeridas.map(([v, n]) => (
-                  <ChipConCantidad
-                    key={v}
-                    voz={v}
-                    cantidad={n}
-                    onPress={() => {
-                      setVoz(v);
-                      setBusqueda('');
-                    }}
-                  />
-                ))}
-              </View>
-            </View>
-          ) : null}
-
-          {voz ? (
-            <View style={[estilos.fila, { gap: 6 }]}>
-              <TextoSuave>Voz:</TextoSuave>
-              <ChipConCantidad voz={voz} cantidad={porVoz.length} activo onPress={() => setVoz(null)} />
-              {vozActual ? (
-                <Pressable
-                  accessibilityRole="link"
-                  onPress={() => router.push({ pathname: '/biblioteca/voz/[id]', params: { id: String(vozActual.id) } })}
-                  style={{ paddingVertical: 10, paddingHorizontal: 4 }}>
-                  <Text style={{ fontSize: 14, color: color.primario, fontWeight: '600' }}>Ver la voz por clase ›</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ) : null}
-
-          {datos ? (
-            <Selector<TipoBiblioteca>
-              opciones={TIPOS.map((t) => ({
-                valor: t,
-                etiqueta: `${NOMBRE_TIPO_BIBLIOTECA[t]} · ${cantidadTipo.get(t) ?? 0}`,
-              }))}
-              valor={tipo}
-              onCambio={(t) => {
-                setTipo(t);
-                setMostrar(POR_PAGINA);
-              }}
-              permitirVacio
-            />
-          ) : null}
-
-          {vocesFrecuentes.length > 0 ? (
-            <View style={{ gap: 6 }}>
-              <TextoSuave chico>Voces más frecuentes</TextoSuave>
-              <View style={estilos.fila}>
-                {vocesFrecuentes.map(([v, n]) => (
-                  <ChipConCantidad key={v} voz={v} cantidad={n} onPress={() => setVoz(v)} />
-                ))}
-              </View>
-            </View>
-          ) : null}
-
-          {error ? <Aviso texto={`No se pudo cargar la biblioteca: ${error}`} /> : null}
-          {cargando && !datos ? <Cargando /> : null}
-
-          {datos ? (
-            <TextoSuave chico>
-              {hayFiltro ? `${lista.length} de ${todos.length}` : todos.length}{' '}
-              {todos.length === 1 ? 'fuente' : 'fuentes'}
-            </TextoSuave>
-          ) : null}
-
-          {datos && lista.length === 0 ? (
-            <Tarjeta>
-              <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>No hay fuentes que coincidan</Text>
-              {tipo === 'plenaria' ? (
-                <TextoSuave>Las resoluciones plenarias están en revisión y todavía no se muestran.</TextoSuave>
-              ) : null}
-            </Tarjeta>
-          ) : null}
-
-          {lista.slice(0, mostrar).map((i) => (
-            <Tarjeta key={i.id} onPress={() => router.push({ pathname: '/biblioteca/[id]', params: { id: i.id } })}>
-              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-                <InsigniaTipo tipo={i.tipo} chica />
-                <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>{i.titulo}</Text>
-              </View>
-              <TextoSuave chico>{[i.categoria, i.fecha && formatoCorto(i.fecha)].filter(Boolean).join(' · ')}</TextoSuave>
-              {i.voces.length > 0 ? (
-                <Text numberOfLines={1} style={{ fontSize: 13, color: color.primario }}>
-                  {i.voces
-                    .slice(0, 3)
-                    .map((v) => v.nombre)
-                    .join(' · ')}
-                  {i.voces.length > 3 ? ` y ${i.voces.length - 3} más` : ''}
-                </Text>
-              ) : null}
-            </Tarjeta>
-          ))}
-          {lista.length > mostrar ? (
-            <Boton titulo={`Mostrar más (${lista.length - mostrar})`} variante="secundario" onPress={() => setMostrar(mostrar + POR_PAGINA)} />
-          ) : null}
-        </>
-      )}
-    </Pantalla>
+  if (!conArbol) return <Pantalla>{contenido}</Pantalla>;
+  return (
+    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: color.fondo }}>
+      <ScrollView
+        style={{ width: 300, flexGrow: 0, borderRightWidth: 1, borderRightColor: color.borde }}
+        contentContainerStyle={{ padding: 20, gap: 4 }}>
+        <ArbolDeVoces />
+      </ScrollView>
+      <View style={{ flex: 1 }}>
+        <Pantalla>{contenido}</Pantalla>
+      </View>
+    </View>
   );
 }
 
-function ChipConCantidad({
-  voz,
-  cantidad,
-  activo,
-  onPress,
-}: {
-  voz: string;
-  cantidad: number;
-  activo?: boolean;
-  onPress: () => void;
-}) {
+/** Lee la voz elegida de la dirección: un id, o un nombre (enlaces viejos y chips de sumarios). */
+function useVozElegida(voces: Voz[]) {
+  const params = useLocalSearchParams<{ voz?: string }>();
+  const crudo = params.voz || '';
+  const voz = /^\d+$/.test(crudo) ? (voces.find((v) => v.id === Number(crudo)) ?? null) : crudo ? vozPorNombre(voces, crudo) : null;
+  const setVoz = (v: Voz | null) => router.setParams({ voz: v ? String(v.id) : '' });
+  return { voz, setVoz, nombreSinVoz: crudo && !/^\d+$/.test(crudo) && !voz && voces.length ? crudo : null };
+}
+
+function BibliotecaGeneral() {
+  const editor = useEsEditor();
+  const { voces } = useVoces();
+  const { voz, setVoz, nombreSinVoz } = useVozElegida(voces);
+  const [busqueda, setBusqueda] = useState('');
+  const [q, setQ] = useState('');
+  const [clase, setClase] = useState<NombreClase>('Normativa');
+  const [soloConEnlace, setSoloConEnlace] = useState(false);
+  // Órgano, año y página valen para una clase y una búsqueda: al cambiar, vuelven a cero.
+  const [filtros, setFiltros] = useState<{ para: string; organo: string | null; anio: string | null; mostrar: number }>({
+    para: '',
+    organo: null,
+    anio: null,
+    mostrar: POR_PAGINA,
+  });
+
+  // Espera a que se termine de escribir antes de buscar.
+  useEffect(() => {
+    const t = setTimeout(() => setQ(busqueda.trim()), 350);
+    return () => clearTimeout(t);
+  }, [busqueda]);
+
+  const clave = `${q}|${voz?.id ?? ''}`;
+  const { datos, error, cargando } = useCarga(() => buscarBiblioteca(q || nombreSinVoz || '', voz ? [voz.id] : [], 200), clave);
+  const frecuentes = useCarga(cantidadPorVoz);
+
+  const para = `${clase}|${clave}`;
+  const vigentes = filtros.para === para ? filtros : { para, organo: null, anio: null, mostrar: POR_PAGINA };
+  const { organo, anio, mostrar } = vigentes;
+  const cambiar = (c: Partial<typeof vigentes>) => setFiltros({ ...vigentes, ...c });
+  const setOrgano = (o: string | null) => cambiar({ organo: o });
+  const setAnio = (a: string | null) => cambiar({ anio: a });
+  const setMostrar = (n: number) => cambiar({ mostrar: n });
+
+  const resultados = useMemo(() => datos ?? [], [datos]);
+  const deLaClase = resultados.filter((r) => r.clase === clase);
+  const organos = contar(deLaClase.map((r) => r.organo).filter((o): o is string => !!o));
+  const anios = contar(deLaClase.map((r) => r.fecha?.slice(0, 4)).filter((a): a is string => !!a));
+  const lista = deLaClase.filter(
+    (r) => (!organo || r.organo === organo) && (!anio || r.fecha?.startsWith(anio)) && (!soloConEnlace || r.enlace_publico),
+  );
+
+  const vocesSugeridas = busqueda.trim().length >= 3 ? buscarVoces(voces, busqueda, 5).filter((v) => v.id !== voz?.id) : [];
+  const masFrecuentes = useMemo(() => {
+    const m = frecuentes.datos;
+    if (!m) return [];
+    return [...m.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 12)
+      .map(([id, n]) => ({ v: voces.find((x) => x.id === id), n }))
+      .filter((x): x is { v: Voz; n: number } => !!x.v);
+  }, [frecuentes.datos, voces]);
+
+  return (
+    <>
+      <Tarjeta onPress={() => router.push({ pathname: '/biblioteca/ccyc/[articulo]', params: { articulo: '1' } })}>
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+          <InsigniaTipo tipo="doctrina" chica />
+          <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>Código Civil y Comercial comentado</Text>
+        </View>
+        <TextoSuave chico>Texto oficial de la Ley 26.994 y el comentario de Infojus (ed. 2022), artículo por artículo.</TextoSuave>
+      </Tarjeta>
+      {editor ? <Boton titulo="Revisar voces sugeridas" variante="secundario" onPress={() => router.push('/biblioteca/revisar')} /> : null}
+
+      <Campo
+        etiqueta="Buscar"
+        ayuda="Palabras, carátula, número o una voz del tesauro. Para dictar, usá el micrófono del teclado."
+        value={busqueda}
+        onChangeText={setBusqueda}
+        placeholder="Ej.: contratación directa por urgencia"
+        autoCorrect={false}
+        returnKeyType="search"
+        onSubmitEditing={() => setQ(busqueda.trim())}
+      />
+      {vocesSugeridas.length > 0 ? (
+        <View style={{ gap: 4 }}>
+          <TextoSuave chico>Buscar por voz</TextoSuave>
+          <ListaVoces
+            voces={vocesSugeridas}
+            texto={busqueda}
+            onElegir={(v) => {
+              setVoz(v);
+              setBusqueda('');
+            }}
+          />
+        </View>
+      ) : null}
+
+      {voz ? (
+        <View style={[estilos.fila, { alignItems: 'center' }]}>
+          <TextoSuave>Voz:</TextoSuave>
+          <ChipConCantidad nombre={voz.nombre} activo onPress={() => setVoz(null)} />
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push({ pathname: '/biblioteca/voz/[id]', params: { id: String(voz.id) } })}
+            style={{ paddingVertical: 10, paddingHorizontal: 4 }}>
+            <Text style={{ fontSize: 14, color: color.primario, fontWeight: '600' }}>Ver la voz ›</Text>
+          </Pressable>
+        </View>
+      ) : masFrecuentes.length > 0 && !busqueda ? (
+        <View style={{ gap: 6 }}>
+          <TextoSuave chico>Voces más frecuentes</TextoSuave>
+          <View style={estilos.fila}>
+            {masFrecuentes.map(({ v, n }) => (
+              <ChipConCantidad key={v.id} nombre={v.nombre} cantidad={n} onPress={() => setVoz(v)} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      <Selector<NombreClase>
+        opciones={CLASES.map((c) => ({
+          valor: c,
+          etiqueta: `${c} · ${datos ? resultados.filter((r) => r.clase === c).length : '…'}`,
+        }))}
+        valor={clase}
+        onCambio={(c) => c && setClase(c)}
+      />
+
+      {datos && deLaClase.length > 0 ? (
+        <View style={{ gap: 8 }}>
+          {organos.size > 1 ? (
+            <Selector<string>
+              etiqueta="Órgano"
+              opciones={[...organos.entries()]
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 8)
+                .map(([o, n]) => ({ valor: o, etiqueta: `${o} · ${n}` }))}
+              valor={organo}
+              onCambio={setOrgano}
+              permitirVacio
+            />
+          ) : null}
+          {anios.size > 1 ? (
+            <Selector<string>
+              etiqueta="Año"
+              opciones={[...anios.keys()]
+                .sort((a, b) => b.localeCompare(a))
+                .slice(0, 12)
+                .map((a) => ({ valor: a, etiqueta: a }))}
+              valor={anio}
+              onCambio={setAnio}
+              permitirVacio
+            />
+          ) : null}
+          <Selector<'si'>
+            opciones={[{ valor: 'si', etiqueta: 'Solo con enlace público' }]}
+            valor={soloConEnlace ? 'si' : null}
+            onCambio={(v) => setSoloConEnlace(v === 'si')}
+            permitirVacio
+          />
+        </View>
+      ) : null}
+
+      {error ? <Aviso texto={`No se pudo buscar: ${error}`} /> : null}
+      {cargando ? <TextoSuave chico>{`Buscando ${clase.toLowerCase()}…`}</TextoSuave> : null}
+      {!datos && cargando ? <Cargando /> : null}
+
+      {datos && lista.length === 0 && !cargando ? (
+        <Tarjeta>
+          <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>Sin fuente encontrada en {clase.toLowerCase()}</Text>
+          {clase === 'Precedentes' ? (
+            <TextoSuave>Las resoluciones plenarias están en revisión y todavía no se muestran.</TextoSuave>
+          ) : null}
+        </Tarjeta>
+      ) : null}
+
+      {lista.slice(0, mostrar).map((r) => (
+        <TarjetaResultado key={`${r.tipo}-${r.fuente_id}`} r={r} />
+      ))}
+      {lista.length > mostrar ? (
+        <Boton titulo={`Mostrar más (${lista.length - mostrar})`} variante="secundario" onPress={() => setMostrar(mostrar + POR_PAGINA)} />
+      ) : null}
+    </>
+  );
+}
+
+function TarjetaResultado({ r }: { r: Resultado }) {
+  return (
+    <Tarjeta onPress={() => router.push(destinoDeResultado(r))}>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+        <InsigniaTipo tipo={r.subtipo} chica />
+        <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>{r.titulo.trim()}</Text>
+      </View>
+      <TextoSuave chico>
+        {[r.organo, r.fecha && formatoCorto(r.fecha), !r.enlace_publico && 'Sin enlace público'].filter(Boolean).join(' · ')}
+      </TextoSuave>
+      {r.resumen ? (
+        <Text numberOfLines={2} style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>
+          {r.resumen.replace(/\s+/g, ' ').trim()}
+        </Text>
+      ) : null}
+    </Tarjeta>
+  );
+}
+
+/** Columna de escritorio: las voces del tesauro agrupadas por materia. */
+function ArbolDeVoces() {
+  const { voces } = useVoces();
+  const [abierta, setAbierta] = useState<string | null>(null);
+  const porMateria = useMemo(() => {
+    const m = new Map<string, Voz[]>();
+    for (const v of voces) {
+      const k = v.materia ?? 'Otras materias';
+      m.set(k, [...(m.get(k) ?? []), v]);
+    }
+    return [...m.entries()].sort((a, b) => b[1].length - a[1].length);
+  }, [voces]);
+  return (
+    <>
+      <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto, paddingBottom: 6 }}>Voces del tesauro</Text>
+      {porMateria.map(([materia, lista]) => (
+        <View key={materia}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: abierta === materia }}
+            onPress={() => setAbierta(abierta === materia ? null : materia)}
+            style={{ paddingVertical: 8, flexDirection: 'row', gap: 6 }}>
+            <Text style={{ fontSize: 12, color: color.primario, width: 12 }}>{abierta === materia ? '▼' : '▶'}</Text>
+            <Text style={{ flex: 1, fontSize: 14, color: color.texto }}>
+              {materia} <Text style={{ color: color.textoSuave }}>{lista.length}</Text>
+            </Text>
+          </Pressable>
+          {abierta === materia
+            ? lista.map((v) => (
+                <Pressable
+                  key={v.id}
+                  accessibilityRole="link"
+                  onPress={() => router.setParams({ voz: String(v.id) })}
+                  style={({ pressed }) => [{ paddingVertical: 5, paddingLeft: 18 }, pressed && { opacity: 0.6 }]}>
+                  <Text style={{ fontSize: 13, color: color.texto }}>{v.nombre}</Text>
+                </Pressable>
+              ))
+            : null}
+        </View>
+      ))}
+    </>
+  );
+}
+
+function ChipConCantidad({ nombre, cantidad, activo, onPress }: { nombre: string; cantidad?: number; activo?: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={activo ? `Quitar la voz ${voz}` : `Buscar por la voz ${voz}`}
+      accessibilityLabel={activo ? `Quitar la voz ${nombre}` : `Buscar por la voz ${nombre}`}
       onPress={onPress}
       style={[estilos.opcion, { minHeight: 44, paddingVertical: 8 }, activo && estilos.opcionActiva]}>
       <Text style={[estilos.opcionTexto, { fontSize: 14 }, activo && { color: color.primario, fontWeight: '600' }]}>
-        {voz} <Text style={{ color: color.textoSuave }}>{cantidad}</Text>
+        {nombre}
+        {cantidad != null ? <Text style={{ color: color.textoSuave }}> {cantidad}</Text> : null}
         {activo ? '  ✕' : ''}
       </Text>
     </Pressable>
   );
 }
 
-function contar<T>(valores: T[]) {
-  const m = new Map<T, number>();
+function contar(valores: string[]) {
+  const m = new Map<string, number>();
   for (const v of valores) m.set(v, (m.get(v) ?? 0) + 1);
   return m;
-}
-
-function coincide(i: ItemBiblioteca, q: string) {
-  return [i.titulo, i.categoria, ...i.voces.map((v) => v.nombre)].some((t) => normalizar(t).includes(q));
 }

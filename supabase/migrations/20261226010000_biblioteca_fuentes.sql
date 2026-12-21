@@ -240,7 +240,8 @@ left join public.ccyc_indice i on i.articulo = c.articulo;
 
 grant select on public.biblioteca_fuentes to authenticated, service_role;
 
-create or replace function public.buscar_biblioteca(
+drop function if exists public.buscar_biblioteca(text, text[], integer[], integer);
+create function public.buscar_biblioteca(
   q text default null,
   clases text[] default null,
   voces integer[] default null,
@@ -258,7 +259,8 @@ returns table (
   url text,
   enlace_publico boolean,
   jerarquia integer,
-  rank real
+  rank real,
+  norma_id text
 )
 language plpgsql
 stable
@@ -344,7 +346,7 @@ begin
     from puntuadas p
   )
   select x.tipo, x.fuente_id, x.subtipo, x.clase, x.titulo, x.organo, x.fecha, x.resumen, x.url,
-         x.enlace_publico, x.jerarquia, x.puntaje
+         x.enlace_publico, x.jerarquia, x.puntaje, x.norma_id
     from numeradas x
    where x.n <= greatest(1, least(coalesce(limite, 20), 200))
    order by array_position(array['Normativa', 'Precedentes', 'Fallos', 'Doctrina'], x.clase), x.n;
