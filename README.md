@@ -172,6 +172,7 @@ Tabla `fallos_tdf` (migración `20261231000000_fallos_tdf.sql`, prueba `supabase
 Lo carga la función `indexar-fallos`, solo para el administrador (encabezado `x-indexar-token` igual al secreto `INDEXAR_TOKEN`):
 - `{ "accion": "descubrir" }` lista los PDF del sitio (API de medios de WordPress) y los deja pendientes; descarta por nombre las acordadas, resoluciones y leyes.
 - `{ "accion": "indexar", "limite": 10 }` arma las fichas con Claude (hasta 20 por llamada) y devuelve los tokens usados.
+- `{ "accion": "indexar_pdf", "url": "...", "pdf_base64": "..." }` arma la ficha de un PDF que bajó otra computadora. El sitio no acepta conexiones desde los servidores de Supabase (la conexión se corta por tiempo), así que los PDF se bajan desde una computadora en Argentina y se mandan con su dirección oficial.
 
 ## Puesta en marcha
 
