@@ -47,7 +47,7 @@ export function useVoces() {
 type FilaFuenteVoz = { fuente_id: string; voz_id: number; estado: 'sugerida' | 'validada'; voces: { nombre: string } | null };
 
 /**
- * Voces de varias fuentes de un tipo: las validadas, o las sugeridas si la
+ * Voces de varias fuentes de un tipo (solo las del tesauro activo): las validadas, o las sugeridas si la
  * fuente todavía no tiene ninguna validada. Sin ids, trae las de todas las
  * fuentes de ese tipo (por páginas, el servidor devuelve hasta 1000 filas).
  */
@@ -57,8 +57,9 @@ export async function vocesDeFuentes(tipo: TipoFuenteVoz, ids?: string[]): Promi
   for (let desde = 0; ; desde += pagina) {
     let consulta = supabase
       .from('fuente_voces')
-      .select('fuente_id, voz_id, estado, voces(nombre)')
+      .select('fuente_id, voz_id, estado, voces!inner(nombre)')
       .eq('fuente_tipo', tipo)
+      .eq('voces.activa', true)
       .in('estado', ['validada', 'sugerida']);
     if (ids) consulta = consulta.in('fuente_id', ids);
     const r = await consulta.order('id').range(desde, desde + pagina - 1);
