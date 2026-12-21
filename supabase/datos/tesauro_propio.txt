@@ -1,0 +1,490 @@
+# Tesauro propio de voces jurídicas de la plataforma.
+#
+# Escrito desde cero para la práctica del abogado particular (21/12/2026).
+# No copia voces, códigos, notas ni relaciones de ningún tesauro institucional.
+#
+# Formato:
+#   @ PREFIJO | Materia | Nota de alcance de la materia
+#   Voz | sinónimo; sinónimo | nota de alcance | relacionada; relacionada
+# Las voces de cada bloque cuelgan de la voz raíz de su materia (la línea @).
+# Las notas describen el alcance de la voz; no citan artículos para no
+# afirmar números de norma sin cotejar.
+# Para regenerar el SQL: python3 scripts/tesauro-propio.py
+
+@ GEN | Parte general civil | Personas, bienes, hechos y actos jurídicos, y el ejercicio de los derechos.
+Persona humana | persona física | Comienzo y fin de la existencia, atributos y derechos personalísimos. | Capacidad
+Capacidad | capacidad de ejercicio; capacidad de derecho | Aptitud para ser titular de derechos y para ejercerlos por sí. | Restricción a la capacidad
+Restricción a la capacidad | incapacidad; inhabilitación; curatela | Proceso y medidas de apoyo o representación de una persona mayor de edad. | Sistema de apoyos
+Sistema de apoyos | apoyos | Medidas que facilitan a la persona tomar decisiones y ejercer su capacidad. | Restricción a la capacidad
+Persona menor de edad | menor; adolescente | Ejercicio de derechos por niñas, niños y adolescentes; representación y autonomía progresiva. | Responsabilidad parental
+Derechos personalísimos | derecho a la imagen; intimidad; honor | Dignidad, imagen, intimidad, honor e identidad de la persona. | Daño moral
+Nombre | apellido; cambio de nombre | Nombre y apellido de la persona, su elección y su modificación judicial.
+Domicilio | domicilio real; domicilio legal; domicilio especial | Domicilio real, legal y especial, y sus efectos.
+Ausencia y presunción de fallecimiento | ausencia con presunción de fallecimiento | Declaración judicial de ausencia y de fallecimiento presunto.
+Persona jurídica | ente ideal | Personas jurídicas públicas y privadas, su personalidad y funcionamiento. | Sociedad
+Asociación civil | asociación | Persona jurídica privada sin fin de lucro.
+Fundación | | Persona jurídica sin fin de lucro con patrimonio afectado a un fin de bien común.
+Bienes | cosas; patrimonio | Bienes, cosas, su clasificación y la relación con las personas.
+Vivienda | bien de familia; afectación de vivienda | Protección de la vivienda frente a acreedores. | Embargo
+Hecho jurídico | | Acontecimiento que produce efectos jurídicos.
+Acto jurídico | negocio jurídico | Acto voluntario lícito destinado a producir efectos jurídicos. | Nulidad del acto jurídico
+Vicios de la voluntad | error; dolo; violencia | Error, dolo y violencia como causas de invalidez del acto.
+Lesión | vicio de lesión | Ventaja patrimonial desproporcionada obtenida por explotación de la necesidad o inexperiencia ajena.
+Simulación | acto simulado | Acto que encubre otro o contiene cláusulas no sinceras. | Fraude
+Fraude | acción revocatoria; acción pauliana | Acto otorgado en perjuicio de los acreedores y su inoponibilidad.
+Nulidad del acto jurídico | nulidad; anulabilidad; nulidad absoluta; nulidad relativa | Invalidez de los actos jurídicos, sus clases y efectos.
+Forma y prueba de los actos | instrumento público; instrumento privado | Exigencias de forma y modos de probar el acto.
+Instrumento público | escritura pública | Instrumento otorgado ante oficial público con fe pública.
+Firma digital | firma electrónica | Firma electrónica y digital y su valor probatorio. | Prueba documental
+Representación | mandato; apoderamiento; poder | Actuación en nombre de otro y sus límites. | Mandato
+Modalidades del acto | condición; plazo; cargo | Condición, plazo y cargo que modifican los efectos del acto.
+Ejercicio abusivo de los derechos | abuso del derecho | Ejercicio contrario a los fines del ordenamiento o a la buena fe. | Buena fe
+Buena fe | | Principio que rige la celebración, interpretación y ejecución de los actos.
+Prescripción liberatoria | prescripción; prescripción de la acción | Extinción de la acción por el transcurso del tiempo; plazos, suspensión e interrupción. | Caducidad de derechos
+Interrupción de la prescripción | | Actos que borran el tiempo transcurrido de la prescripción. | Prescripción liberatoria
+Suspensión de la prescripción | | Causas que detienen el curso de la prescripción. | Prescripción liberatoria
+Caducidad de derechos | caducidad | Pérdida del derecho no ejercido en el plazo fijado. | Prescripción liberatoria
+Cómputo de plazos civiles | plazos del código civil | Modo de contar los plazos fijados en días, meses y años. | Plazo procesal
+
+@ OBL | Obligaciones | Fuentes, clases, efectos, pago y extinción de las obligaciones.
+Obligación | deuda; crédito | Vínculo por el que el acreedor puede exigir una prestación al deudor.
+Obligación de dar sumas de dinero | obligación dineraria | Deudas de dinero y su cumplimiento. | Intereses
+Obligación de valor | deuda de valor | Deuda que se mide por un valor y se cuantifica en dinero al momento de pagar. | Actualización monetaria
+Obligación en moneda extranjera | deuda en dólares | Obligaciones de dar moneda que no es de curso legal.
+Obligación de hacer | | Prestación que consiste en realizar una actividad o un resultado.
+Obligación de no hacer | | Prestación que consiste en una abstención.
+Obligaciones solidarias | solidaridad | Pluralidad de sujetos donde cada uno responde o puede reclamar por el todo.
+Obligaciones concurrentes | obligaciones in solidum | Varios deudores deben el mismo objeto por causas distintas.
+Obligaciones mancomunadas | obligaciones simplemente mancomunadas | Objeto dividido entre varios acreedores o deudores.
+Intereses | intereses moratorios; intereses compensatorios; intereses punitorios | Intereses compensatorios, moratorios y punitorios, y la tasa aplicable. | Tasa de interés
+Tasa de interés | tasa activa; tasa pasiva | Tasa que fija el contrato, la ley o el juez. | Intereses
+Anatocismo | capitalización de intereses | Capitalización de intereses y sus límites.
+Actualización monetaria | indexación; repotenciación | Ajuste del valor de las deudas por inflación y sus límites. | Obligación de valor
+Mora | mora del deudor; mora automática; interpelación | Retardo imputable en el cumplimiento y sus efectos. | Intereses
+Pago | cumplimiento | Cumplimiento de la prestación debida; requisitos, prueba e imputación.
+Pago por consignación | consignación | Pago judicial o extrajudicial ante la negativa o imposibilidad de recibir.
+Pago con subrogación | subrogación | Pago por un tercero que ocupa el lugar del acreedor.
+Compensación | | Extinción de deudas recíprocas hasta la concurrencia de la menor.
+Novación | | Extinción de una obligación por la creación de otra que la reemplaza.
+Dación en pago | | Extinción cuando el acreedor acepta una prestación distinta de la debida.
+Renuncia y remisión | quita; condonación | Abandono del derecho o perdón de la deuda por el acreedor.
+Imposibilidad de cumplimiento | caso fortuito; fuerza mayor | Hecho que impide cumplir y libera al deudor. | Caso fortuito
+Acción subrogatoria | acción oblicua | Ejercicio por el acreedor de los derechos de su deudor inactivo.
+Garantía común de los acreedores | patrimonio como garantía | El patrimonio del deudor como prenda común de sus acreedores. | Embargo
+Privilegios | crédito privilegiado | Preferencia de ciertos créditos para cobrarse sobre bienes del deudor. | Concurso preventivo
+Derecho de retención | retención | Facultad de conservar una cosa ajena hasta que se pague lo debido.
+Enriquecimiento sin causa | enriquecimiento injusto | Restitución de un beneficio obtenido sin causa a costa de otro.
+Pago indebido | repetición | Restitución de lo pagado sin causa o por error.
+Gestión de negocios | | Actuación en interés ajeno sin mandato.
+
+@ CON | Contratos | Formación, efectos, interpretación, extinción y contratos en particular.
+Contrato | convenio; acuerdo | Acto jurídico por el que las partes crean, modifican o extinguen relaciones patrimoniales.
+Formación del contrato | oferta; aceptación; consentimiento | Oferta, aceptación y perfeccionamiento del contrato.
+Tratativas precontractuales | responsabilidad precontractual | Negociaciones previas y daños por su ruptura.
+Contrato por adhesión | cláusulas predispuestas; contrato de adhesión | Contrato con cláusulas redactadas por una sola parte. | Cláusula abusiva
+Cláusula abusiva | cláusulas abusivas | Cláusula que desnaturaliza obligaciones o restringe derechos del adherente. | Contrato de consumo
+Interpretación del contrato | | Criterios para determinar el sentido de lo pactado.
+Efecto relativo del contrato | | El contrato obliga a las partes y no a terceros.
+Señal | seña; arras | Entrega que confirma el contrato o permite arrepentirse.
+Obligación de saneamiento | evicción; vicios redhibitorios; vicios ocultos | Garantía por evicción y por defectos ocultos de la cosa.
+Excepción de incumplimiento | exceptio non adimpleti contractus | Facultad de no cumplir mientras la otra parte no cumpla.
+Imprevisión | teoría de la imprevisión; excesiva onerosidad | Revisión o resolución por alteración extraordinaria de las circunstancias.
+Frustración de la finalidad | | Extinción por frustración del fin tenido en cuenta al contratar.
+Resolución por incumplimiento | pacto comisorio; rescisión; resolución contractual | Extinción del contrato por incumplimiento de la otra parte. | Daño emergente
+Cláusula penal | multa contractual | Pena pactada para el caso de incumplimiento.
+Compraventa | venta | Transmisión del dominio de una cosa por un precio.
+Boleto de compraventa | boleto | Instrumento previo a la escritura en la compraventa de inmuebles.
+Permuta | trueque | Transmisión recíproca del dominio de cosas.
+Suministro | | Entrega periódica o continuada de cosas o servicios.
+Locación | alquiler; arrendamiento; locación de inmueble | Uso y goce temporario de una cosa a cambio de un precio. | Desalojo
+Locación de vivienda | alquiler de vivienda | Locación con destino habitacional y sus reglas propias. | Locación
+Contrato de obra | locación de obra | Obligación de realizar una obra material o intelectual por un precio.
+Contrato de servicios | locación de servicios | Prestación de un servicio independiente por un precio.
+Transporte | contrato de transporte | Traslado de personas o cosas.
+Mandato | | Contrato por el que una parte realiza actos jurídicos en interés de otra. | Representación
+Fianza | fiador; garantía personal | Garantía por la que un tercero responde por la deuda de otro.
+Mutuo | préstamo de dinero; préstamo | Entrega de cosas fungibles con obligación de devolver otras de igual especie.
+Comodato | préstamo de uso | Entrega gratuita de una cosa para su uso con obligación de restituirla.
+Donación | | Transmisión gratuita de una cosa.
+Depósito | | Guarda de una cosa ajena con obligación de restituirla.
+Contratos bancarios | cuenta corriente bancaria; tarjeta de crédito; préstamo bancario | Operaciones con entidades financieras. | Contrato de consumo
+Leasing | arrendamiento financiero | Entrega de un bien para su uso con opción de compra.
+Fideicomiso | fiduciario; fiduciante | Transmisión de bienes a un fiduciario para administrarlos a favor de un beneficiario.
+Franquicia | | Uso de un sistema de negocios y de una marca a cambio de una retribución.
+Agencia, concesión y distribución | contrato de agencia; concesión; distribución | Contratos de colaboración para la comercialización.
+Seguro | contrato de seguro; póliza; aseguradora | Contrato por el que el asegurador se obliga a cubrir un riesgo. | Citación en garantía
+Transacción | acuerdo transaccional | Contrato por el que las partes extinguen obligaciones litigiosas o dudosas con concesiones recíprocas. | Conciliación
+Contratos conexos | conexidad contractual | Contratos vinculados por una finalidad económica común.
+
+@ RCD | Responsabilidad civil y daños | Prevención y reparación de daños, factores de atribución y rubros indemnizatorios.
+Responsabilidad civil | daños y perjuicios; resarcimiento | Deber de reparar el daño injustamente causado.
+Función preventiva | acción preventiva; tutela inhibitoria | Deber y acción para evitar un daño o su agravamiento.
+Antijuridicidad | | Acción u omisión que causa un daño no justificado.
+Relación de causalidad | nexo causal; causalidad adecuada | Vínculo entre el hecho y el daño. | Eximentes de responsabilidad
+Factor de atribución | culpa; dolo; factor objetivo | Razón por la que se atribuye la responsabilidad: subjetiva u objetiva.
+Responsabilidad objetiva | riesgo creado; responsabilidad sin culpa | Responsabilidad que prescinde de la culpa del agente.
+Riesgo o vicio de la cosa | cosa riesgosa; actividad riesgosa | Responsabilidad del dueño o guardián por cosas y actividades riesgosas.
+Accidente de tránsito | choque; colisión; siniestro vial | Daños causados por vehículos en circulación. | Seguro
+Responsabilidad del principal por el dependiente | responsabilidad refleja | Responsabilidad por los hechos de quienes están bajo su dependencia.
+Responsabilidad de los padres | | Responsabilidad por los daños causados por los hijos menores.
+Responsabilidad profesional | mala praxis; responsabilidad médica | Responsabilidad de profesionales liberales por su actuación.
+Responsabilidad del Estado | responsabilidad extracontractual del Estado | Responsabilidad del Estado por actividad lícita o ilícita. | Expropiación
+Daño emergente | | Pérdida patrimonial efectiva causada por el hecho.
+Lucro cesante | | Ganancia dejada de percibir a causa del hecho.
+Pérdida de chance | | Probabilidad frustrada de obtener un beneficio.
+Daño moral | consecuencias no patrimoniales; daño extrapatrimonial | Lesión a intereses espirituales y afecciones de la persona.
+Incapacidad sobreviniente | incapacidad física; incapacidad psíquica | Disminución permanente de aptitudes y su indemnización.
+Gastos médicos y de tratamiento | gastos de curación | Erogaciones por asistencia médica, farmacia y tratamientos.
+Daño psicológico | daño psíquico | Perturbación psíquica derivada del hecho.
+Valor vida | indemnización por fallecimiento | Indemnización a los damnificados indirectos por la muerte.
+Daño punitivo | multa civil; daños punitivos | Sanción pecuniaria por grave menosprecio de derechos ajenos. | Relación de consumo
+Eximentes de responsabilidad | culpa de la víctima; hecho de un tercero | Causas que rompen el nexo causal o liberan de responder.
+Caso fortuito | fuerza mayor | Hecho imprevisible o inevitable que exime de responder.
+Cuantificación del daño | | Criterios y fórmulas para fijar el monto de la indemnización.
+Daño ambiental | ambiente | Alteración negativa del ambiente y su recomposición.
+Responsabilidad contractual | incumplimiento contractual | Daños por incumplimiento de una obligación preexistente.
+Acciones civil y penal | prejudicialidad penal | Relación entre la acción civil por daños y el proceso penal.
+
+@ CNS | Consumo | Relación de consumo, protección del consumidor y del usuario.
+Relación de consumo | consumidor; usuario; proveedor | Vínculo entre proveedor y consumidor o usuario. | Contrato de consumo
+Contrato de consumo | | Contrato celebrado entre un consumidor y un proveedor.
+Deber de información | información al consumidor | Obligación del proveedor de informar en forma cierta, clara y detallada.
+Trato digno | trato equitativo | Derecho del consumidor a condiciones de atención dignas y no discriminatorias.
+Publicidad engañosa | oferta al público; publicidad | Publicidad que induce a error y efectos de la oferta.
+Garantía legal | garantía de producto | Garantía por defectos de cosas muebles no consumibles.
+Servicios públicos domiciliarios | luz; gas; agua; telefonía | Prestación de servicios a usuarios y reclamos por facturación o cortes.
+Venta a distancia | compra por internet; comercio electrónico | Contratos celebrados fuera del establecimiento y derecho de revocación.
+Derecho de revocación | arrepentimiento; botón de arrepentimiento | Facultad del consumidor de revocar la aceptación en ciertos contratos.
+Responsabilidad por producto | responsabilidad solidaria de la cadena | Responsabilidad de fabricantes, distribuidores y vendedores por daños del producto.
+Reclamo administrativo de consumo | defensa del consumidor; COPREC | Reclamos ante la autoridad de aplicación y conciliación previa.
+Acción colectiva | proceso colectivo; derechos de incidencia colectiva | Defensa judicial de derechos de un grupo de consumidores o usuarios. | Amparo colectivo
+Beneficio de justicia gratuita | gratuidad | Exención de gastos para el consumidor que acciona.
+Sobreendeudamiento | | Situación del consumidor que no puede afrontar sus deudas.
+Medicina prepaga | prepaga; obra social | Cobertura de salud y conflictos con los prestadores. | Amparo de salud
+
+@ REA | Derechos reales | Dominio, condominio, propiedad horizontal, posesión y garantías reales.
+Derecho real | | Poder jurídico sobre una cosa, oponible a todos.
+Posesión | poseedor | Poder de hecho sobre una cosa comportándose como titular.
+Tenencia | tenedor | Poder de hecho sobre una cosa reconociendo a otro como dueño.
+Dominio | propiedad | Derecho real de usar, gozar y disponer de una cosa.
+Condominio | copropiedad | Dominio de una cosa que pertenece a varias personas.
+Propiedad horizontal | consorcio; expensas; reglamento de propiedad | Derecho real sobre unidades funcionales de un inmueble. | Expensas
+Expensas | expensas comunes | Gastos del consorcio a cargo de los propietarios y su cobro.
+Conjuntos inmobiliarios | barrio cerrado; club de campo | Urbanizaciones con partes privativas y comunes.
+Usufructo | | Derecho de usar y gozar de una cosa ajena sin alterar su sustancia.
+Servidumbre | | Derecho real sobre un inmueble ajeno en beneficio de otro.
+Hipoteca | garantía hipotecaria | Garantía real sobre un inmueble.
+Prenda | prenda con registro | Garantía real sobre cosas muebles o créditos.
+Usucapión | prescripción adquisitiva | Adquisición del dominio por la posesión durante el tiempo legal.
+Acciones posesorias | interdictos; acción de despojo; acción de mantener | Protección judicial de la posesión y la tenencia.
+Acción reivindicatoria | reivindicación | Acción del titular para recuperar la cosa.
+Restricciones al dominio | límites al dominio; inmisiones | Límites al dominio por relaciones de vecindad.
+Registro de la propiedad | publicidad registral; inscripción registral | Publicidad registral de los derechos reales.
+Automotores | registro automotor; dominio de automotor | Régimen de propiedad de los automotores.
+Tierras fiscales | adjudicación de tierras fiscales | Adjudicación y regularización de tierras del Estado provincial o municipal.
+
+@ FAM | Familia | Matrimonio, uniones convivenciales, filiación, responsabilidad parental, alimentos y violencia familiar.
+Matrimonio | | Celebración, derechos y deberes de los cónyuges.
+Divorcio | divorcio incausado | Disolución del vínculo matrimonial y propuesta reguladora. | Convenio regulador
+Convenio regulador | propuesta reguladora | Acuerdo sobre los efectos del divorcio.
+Compensación económica | | Prestación al cónyuge o conviviente que sufre un desequilibrio por la ruptura.
+Régimen patrimonial del matrimonio | comunidad de ganancias; separación de bienes | Régimen de comunidad o de separación de bienes. | Liquidación de la comunidad
+Liquidación de la comunidad | partición de bienes gananciales | División de los bienes de la comunidad tras su extinción.
+Atribución de la vivienda familiar | uso de la vivienda | Asignación del uso del hogar tras la ruptura.
+Unión convivencial | concubinato; convivencia | Unión de dos personas que conviven y comparten un proyecto de vida.
+Filiación | | Vínculo jurídico entre padres e hijos: por naturaleza, por técnicas de reproducción o por adopción.
+Acción de reclamación de filiación | reconocimiento de paternidad; filiación extramatrimonial | Acción para establecer el vínculo filial.
+Impugnación de filiación | impugnación de paternidad | Acción para desplazar un vínculo filial.
+Prueba genética | ADN | Pruebas biológicas en los juicios de filiación.
+Adopción | guarda con fines de adopción | Proceso de adopción y estado de adoptabilidad.
+Responsabilidad parental | patria potestad | Derechos y deberes de los progenitores sobre los hijos.
+Cuidado personal | tenencia de hijos; cuidado compartido | Cuidado de los hijos tras la separación.
+Régimen de comunicación | régimen de visitas; contacto | Comunicación del hijo con el progenitor no conviviente.
+Plan de parentalidad | | Acuerdo de los progenitores sobre el cuidado de los hijos.
+Alimentos | cuota alimentaria; alimentos provisorios | Obligación alimentaria entre parientes y cónyuges y su fijación. | Incumplimiento alimentario
+Alimentos a hijos mayores | hijo mayor de edad; hijo que estudia | Alimentos a hijos de 18 a 25 años.
+Incumplimiento alimentario | deudores alimentarios; ejecución de alimentos | Medidas ante el incumplimiento de la cuota alimentaria.
+Violencia familiar | violencia doméstica | Medidas de protección por violencia en el ámbito familiar. | Violencia de género
+Violencia de género | violencia contra la mujer | Protección integral de las mujeres frente a la violencia.
+Medidas de protección | exclusión del hogar; prohibición de acercamiento; restricción de contacto | Medidas urgentes para hacer cesar la violencia.
+Interés superior del niño | derechos del niño | Principio rector en las decisiones que involucran a niñas, niños y adolescentes.
+Derecho a ser oído | escucha del niño | Participación de niñas, niños y adolescentes en los procesos que los afectan.
+Restitución internacional de menores | sustracción internacional | Retorno de niños trasladados o retenidos ilícitamente en otro país.
+Tutela | tutor | Representación de personas menores de edad sin responsabilidad parental.
+Proceso de familia | juzgado de familia | Principios y reglas de los procesos de familia.
+Mediación familiar | | Mediación en conflictos familiares.
+
+@ SUC | Sucesiones | Transmisión de bienes por causa de muerte y proceso sucesorio.
+Sucesión | herencia | Transmisión del patrimonio por causa de muerte.
+Proceso sucesorio | juicio sucesorio; sucesión ab intestato | Trámite judicial para declarar herederos y transmitir los bienes.
+Declaratoria de herederos | | Resolución que declara quiénes son herederos.
+Sucesión testamentaria | testamento | Sucesión regida por la voluntad del causante.
+Testamento | testamento ológrafo; testamento por acto público | Formas, validez e interpretación de los testamentos.
+Legítima | porción legítima; herederos forzosos | Porción de la herencia de la que no se puede privar a ciertos herederos.
+Acción de reducción | | Acción del legitimario para proteger su legítima.
+Colación | | Cómputo de las donaciones hechas en vida a herederos.
+Indignidad | | Exclusión de la herencia por conductas graves contra el causante.
+Aceptación y renuncia de la herencia | renuncia a la herencia | Aceptación expresa o tácita y renuncia de la herencia.
+Administración de la herencia | administrador judicial de la sucesión | Gestión de los bienes mientras dura la indivisión.
+Indivisión hereditaria | | Estado de los bienes antes de la partición.
+Partición | partición hereditaria | División de los bienes entre los herederos.
+Herencia vacante | | Herencia sin herederos que pasa al Estado.
+Cónyuge supérstite | derecho de habitación del cónyuge | Derechos sucesorios del cónyuge que sobrevive.
+
+@ LAB | Derecho del trabajo | Contrato de trabajo, remuneración, jornada, extinción, riesgos del trabajo y derecho colectivo.
+Contrato de trabajo | relación laboral; relación de dependencia | Prestación de servicios bajo dependencia a cambio de una remuneración.
+Presunción de contrato de trabajo | | Presunción de relación laboral cuando se prestan servicios para otro.
+Fraude laboral | monotributista; locación de servicios encubierta | Figuras contractuales que encubren una relación de trabajo.
+Trabajo no registrado | trabajo en negro; registración deficiente | Falta de registración o registración incorrecta y sus multas.
+Modalidades contractuales | período de prueba; plazo fijo; trabajo eventual; trabajo de temporada | Contratos por tiempo indeterminado y modalidades especiales.
+Intermediación y solidaridad | contratación y subcontratación; solidaridad laboral | Responsabilidad solidaria de empresas que contratan o subcontratan.
+Remuneración | salario; sueldo | Contraprestación del trabajador y su composición.
+Salario mínimo | salario mínimo vital y móvil | Remuneración mínima garantizada.
+Aguinaldo | sueldo anual complementario; SAC | Sueldo anual complementario.
+Vacaciones | licencia anual | Licencia anual ordinaria y su pago.
+Jornada de trabajo | horas extras; horas extraordinarias | Límites de la jornada y pago de horas suplementarias.
+Licencias | licencia por enfermedad; licencia por maternidad | Licencias pagas y protección de la salud del trabajador.
+Enfermedad inculpable | accidente inculpable | Enfermedad o accidente no vinculado al trabajo y conservación del salario.
+Ius variandi | modificación de las condiciones de trabajo | Facultad del empleador de modificar condiciones no esenciales.
+Poder disciplinario | sanciones disciplinarias; suspensión | Sanciones del empleador y sus límites.
+Despido | despido sin causa; despido con causa | Extinción del contrato por voluntad del empleador. | Indemnización por antigüedad
+Despido indirecto | | Extinción por el trabajador ante una injuria grave del empleador.
+Injuria laboral | justa causa | Incumplimiento grave que impide la continuación del vínculo.
+Indemnización por antigüedad | indemnización por despido | Indemnización por despido sin causa.
+Preaviso | indemnización sustitutiva de preaviso | Aviso previo de la extinción y su indemnización sustitutiva.
+Integración del mes de despido | | Salarios hasta el fin del mes del despido.
+Despido discriminatorio | discriminación laboral | Despido motivado en discriminación y su reparación.
+Protección de la maternidad | despido por embarazo; despido por matrimonio | Protección especial contra el despido por embarazo o matrimonio.
+Renuncia | renuncia del trabajador | Extinción por voluntad del trabajador y sus formas.
+Extinción por mutuo acuerdo | acuerdo extintivo | Extinción del contrato por acuerdo de partes.
+Certificado de trabajo | certificación de servicios | Entrega de certificados al extinguirse el vínculo.
+Intercambio telegráfico | telegrama laboral; carta documento | Comunicaciones entre las partes y su valor.
+Riesgos del trabajo | ART; accidente de trabajo; enfermedad profesional | Régimen de prevención y reparación de infortunios laborales. | Comisiones médicas
+Comisiones médicas | comisión médica jurisdiccional | Instancia administrativa previa en riesgos del trabajo.
+Acción civil por accidente de trabajo | opción por la vía civil | Reclamo por la vía del derecho común por un infortunio laboral.
+Acoso laboral | mobbing; violencia laboral | Hostigamiento en el ámbito del trabajo.
+Teletrabajo | trabajo remoto | Prestación de tareas a distancia.
+Trabajo en casas particulares | empleada doméstica; servicio doméstico | Régimen especial del personal de casas particulares.
+Trabajo agrario | peón rural | Régimen especial del trabajo rural.
+Convenio colectivo de trabajo | CCT | Convenios entre sindicatos y empleadores y su aplicación.
+Libertad sindical | asociación sindical; tutela sindical; delegado gremial | Organización sindical y protección de los representantes.
+Huelga | medidas de fuerza | Derecho de huelga y conflictos colectivos.
+Conciliación laboral | instancia conciliatoria previa | Conciliación obligatoria o voluntaria antes del juicio laboral. | Conciliación
+Procedimiento laboral | juicio laboral; proceso laboral | Reglas del proceso del trabajo.
+Prescripción laboral | | Plazo para reclamar créditos laborales. | Prescripción liberatoria
+
+@ PRV | Seguridad social | Jubilaciones, pensiones, asignaciones y obras sociales.
+Jubilación | jubilación ordinaria; haber jubilatorio | Beneficio por vejez y requisitos de edad y servicios.
+Reajuste de haberes | reajuste jubilatorio; movilidad | Revisión del haber previsional y su movilidad.
+Pensión | pensión por fallecimiento; pensión derivada | Beneficio a los derechohabientes del afiliado fallecido.
+Retiro por invalidez | jubilación por invalidez | Beneficio por incapacidad para trabajar.
+Pensión no contributiva | pensión por discapacidad | Beneficios asistenciales sin aportes.
+Reconocimiento de servicios | cómputo de servicios; certificación de servicios | Acreditación de años de servicio y aportes.
+Caja previsional provincial | régimen previsional provincial | Régimen de jubilaciones de agentes públicos provinciales.
+Reciprocidad jubilatoria | cajas otorgantes | Cómputo de servicios en distintos regímenes.
+Asignaciones familiares | asignación universal por hijo | Prestaciones por cargas de familia.
+Prestación por desempleo | seguro de desempleo | Prestación al trabajador que pierde el empleo.
+Obra social | cobertura de salud | Cobertura de salud de trabajadores y jubilados. | Amparo de salud
+Discapacidad | certificado único de discapacidad; prestaciones por discapacidad | Prestaciones y cobertura para personas con discapacidad.
+Aportes y contribuciones | deuda previsional | Obligaciones de aportar al sistema y su fiscalización.
+Proceso previsional | juicio previsional | Reclamos judiciales contra el organismo previsional.
+
+@ COM | Comercial, sociedades y concursos | Sociedades, títulos de crédito, concursos y quiebras.
+Sociedad | sociedad comercial | Constitución, funcionamiento y disolución de sociedades.
+Sociedad anónima | SA | Sociedad por acciones.
+Sociedad de responsabilidad limitada | SRL | Sociedad con capital dividido en cuotas.
+Sociedad por acciones simplificada | SAS | Sociedad por acciones de constitución simplificada.
+Sociedad no constituida regularmente | sociedad de hecho; sociedad informal | Sociedades atípicas o informales y responsabilidad de los socios.
+Órganos sociales | asamblea; directorio; gerencia; sindicatura | Gobierno, administración y fiscalización de la sociedad.
+Impugnación de decisiones asamblearias | nulidad de asamblea | Acción contra decisiones de la asamblea.
+Responsabilidad de los administradores | responsabilidad de directores | Responsabilidad de directores y gerentes.
+Inoponibilidad de la persona jurídica | levantamiento del velo; corrimiento del velo | Imputación a socios o controlantes por actuación desviada.
+Disolución y liquidación de sociedades | liquidación | Causas de disolución y procedimiento de liquidación.
+Fondo de comercio | transferencia de fondo de comercio | Transferencia del establecimiento comercial.
+Títulos de crédito | títulos valores | Documentos necesarios para ejercer el derecho literal y autónomo.
+Cheque | cheque de pago diferido; echeq | Orden de pago contra un banco y su cobro.
+Pagaré | | Promesa de pago y su ejecución. | Juicio ejecutivo
+Letra de cambio | | Orden de pago dirigida a un tercero.
+Concurso preventivo | concurso | Proceso para que el deudor acuerde con sus acreedores.
+Verificación de créditos | insinuación; verificación tardía | Presentación de los acreedores en el concurso o la quiebra.
+Acuerdo preventivo | propuesta concordataria; cramdown | Propuesta a los acreedores y su homologación.
+Quiebra | | Liquidación del patrimonio del deudor insolvente.
+Pedido de quiebra | quiebra a pedido de acreedor | Solicitud de quiebra por un acreedor.
+Acciones de recomposición patrimonial | ineficacia concursal; período de sospecha | Acciones para reintegrar bienes al activo falencial.
+Fuero de atracción | | Atracción de los juicios contra el concursado o fallido.
+Pronto pago laboral | | Pago anticipado de créditos laborales en el concurso.
+Defensa de la competencia | prácticas anticompetitivas | Conductas que restringen la competencia.
+Marcas | propiedad industrial; registro de marcas | Protección de signos distintivos.
+
+@ TRI | Tributario | Tributos, procedimiento y proceso tributario.
+Tributo | impuesto; tasa; contribución | Prestación exigida por el Estado en ejercicio de su poder tributario.
+Principio de legalidad tributaria | reserva de ley tributaria | Sólo la ley puede crear tributos.
+Hecho imponible | | Hecho que da nacimiento a la obligación tributaria.
+Determinación de oficio | | Determinación del tributo por el fisco.
+Ejecución fiscal | apremio; juicio de apremio | Cobro judicial de deudas tributarias. | Juicio ejecutivo
+Repetición de tributos | repetición | Devolución de tributos pagados indebidamente.
+Infracciones tributarias | multa tributaria | Sanciones por incumplimientos tributarios.
+Prescripción tributaria | | Plazos para que el fisco determine y cobre, y para repetir. | Prescripción liberatoria
+Responsables solidarios tributarios | responsabilidad solidaria de directores | Responsabilidad de terceros por la deuda tributaria.
+Ingresos brutos | impuesto sobre los ingresos brutos | Impuesto provincial sobre la actividad.
+Impuesto inmobiliario | | Impuesto provincial o municipal sobre inmuebles.
+Tasas municipales | tasa de servicios; tasa de seguridad e higiene | Tasas por servicios municipales.
+Tasa de justicia | sellado; tasa judicial | Tributo por la actuación ante los tribunales.
+Régimen especial fiscal de Tierra del Fuego | régimen promocional; área aduanera especial | Régimen fiscal y aduanero especial de la provincia.
+Procedimiento tributario | recurso ante el fisco | Recursos administrativos y judiciales en materia tributaria.
+
+@ PCI | Procesal civil | Proceso civil, comercial y laboral: partes, actos, plazos, prueba, recursos y ejecución.
+Jurisdicción y competencia | competencia; incompetencia | Reglas para determinar el tribunal que debe intervenir.
+Partes | legitimación; parte actora; parte demandada | Sujetos del proceso y su legitimación.
+Litisconsorcio | litisconsorcio necesario; litisconsorcio facultativo | Pluralidad de actores o demandados.
+Intervención de terceros | citación de terceros; tercería | Ingreso de terceros al proceso.
+Citación en garantía | citación de la aseguradora | Citación del asegurador al proceso de daños. | Seguro
+Representación procesal | apoderado; patrocinio letrado; gestor procesal | Actuación por apoderado y patrocinio.
+Mediación prejudicial | mediación obligatoria | Instancia previa de mediación al proceso.
+Conciliación | audiencia de conciliación | Acuerdo de partes que pone fin al conflicto. | Transacción
+Plazo procesal | términos procesales; cómputo de plazos | Plazos, su cómputo, suspensión y ampliación. | Días inhábiles
+Días inhábiles | feria judicial; asueto | Días y períodos que no se computan en los plazos.
+Plazo de gracia | cargo; primeras horas | Presentación válida en las primeras horas del día hábil siguiente.
+Notificaciones | cédula; notificación electrónica; notificación por nota | Formas y efectos de las notificaciones.
+Nulidades procesales | nulidad procesal | Invalidez de actos procesales y su saneamiento.
+Rebeldía | | Situación de la parte que no comparece o abandona el proceso.
+Demanda | escrito de demanda | Requisitos, interposición y efectos de la demanda.
+Contestación de demanda | | Respuesta del demandado, reconocimiento o negativa de los hechos.
+Reconvención | contrademanda | Pretensión del demandado contra el actor en el mismo proceso.
+Excepciones previas | defensas previas | Defensas que se resuelven antes de la sentencia.
+Hechos nuevos | | Hechos ocurridos o conocidos después de trabada la litis.
+Audiencia preliminar | | Audiencia para fijar hechos, ordenar la prueba e intentar la conciliación.
+Prueba | carga de la prueba; ofrecimiento de prueba | Medios, carga y valoración de la prueba.
+Prueba documental | documentos | Documentos como medio de prueba.
+Prueba testimonial | testigos | Declaración de testigos.
+Prueba pericial | pericia; perito | Dictamen de peritos.
+Prueba confesional | absolución de posiciones | Declaración de parte.
+Prueba informativa | informes; oficios | Informes de entidades públicas y privadas.
+Prueba electrónica | captura de pantalla; WhatsApp como prueba; correo electrónico | Documentos y mensajes digitales como prueba.
+Medidas cautelares | cautelar | Medidas para asegurar el resultado del proceso. | Embargo
+Embargo | embargo preventivo; embargo ejecutorio | Afectación de bienes del deudor al pago.
+Inhibición general de bienes | inhibición | Prohibición de disponer o gravar bienes registrables.
+Medida de no innovar | prohibición de innovar | Mantenimiento de la situación de hecho o de derecho.
+Medida autosatisfactiva | tutela anticipada | Medidas urgentes que se agotan con su despacho.
+Proceso ordinario | juicio ordinario | Proceso de conocimiento amplio.
+Proceso sumarísimo | juicio sumarísimo | Proceso abreviado de conocimiento.
+Juicio ejecutivo | ejecución de títulos | Cobro de deudas documentadas en títulos ejecutivos. | Excepciones en el juicio ejecutivo
+Excepciones en el juicio ejecutivo | inhabilidad de título; pago documentado | Defensas admisibles en el juicio ejecutivo.
+Ejecución de sentencia | cumplimiento de sentencia | Cumplimiento forzado de la sentencia.
+Subasta | remate judicial | Venta judicial de bienes embargados.
+Desalojo | juicio de desalojo | Restitución de un inmueble a quien tiene derecho a recuperarlo. | Locación
+Sentencia | sentencia definitiva; sentencia interlocutoria | Resoluciones judiciales y sus requisitos.
+Costas | imposición de costas | Gastos del proceso y su imposición.
+Honorarios profesionales | regulación de honorarios | Regulación y cobro de honorarios de abogados y peritos.
+Beneficio de litigar sin gastos | carta de pobreza | Exención de gastos para quien no puede afrontarlos.
+Aclaratoria | aclaración y ampliación | Corrección de errores y omisiones de una resolución.
+Recurso de reposición | revocatoria | Recurso ante el mismo tribunal contra providencias e interlocutorias.
+Recurso de apelación | apelación; expresión de agravios | Recurso ante el tribunal de alzada.
+Recurso de queja | queja por apelación denegada | Recurso ante la denegación de otro recurso.
+Recursos extraordinarios | recurso de casación; recurso extraordinario federal; inaplicabilidad de ley | Recursos ante los tribunales superiores.
+Caducidad de instancia | perención | Extinción del proceso por inactividad.
+Modos anormales de terminación | desistimiento; allanamiento | Desistimiento, allanamiento, transacción y conciliación.
+Cosa juzgada | | Inmutabilidad de lo decidido por sentencia firme.
+Acumulación de procesos | conexidad | Reunión de procesos vinculados.
+Diligencias preliminares | prueba anticipada | Medidas previas a la demanda.
+Proceso electrónico | expediente electrónico; presentación electrónica | Tramitación y presentaciones digitales.
+
+@ PEN | Penal y procesal penal | Delitos más frecuentes, garantías y proceso penal.
+Garantías constitucionales en el proceso penal | debido proceso penal; non bis in idem | Garantías del imputado.
+Principio de legalidad penal | nullum crimen sine lege | Sólo la ley previa define delitos y penas.
+Imputabilidad | inimputabilidad | Capacidad de culpabilidad del autor.
+Tentativa | | Comienzo de ejecución de un delito que no se consuma.
+Participación criminal | autoría; complicidad; instigación | Formas de intervención en el delito.
+Legítima defensa | causas de justificación | Causas que excluyen la antijuridicidad.
+Homicidio | | Delitos contra la vida.
+Lesiones | lesiones leves; lesiones graves | Daño en el cuerpo o la salud.
+Homicidio y lesiones culposas | delitos culposos; accidente de tránsito penal | Muerte o lesiones por imprudencia o negligencia.
+Delitos contra la integridad sexual | abuso sexual | Delitos contra la libertad sexual.
+Amenazas | coacción | Delitos contra la libertad.
+Hurto | | Apoderamiento ilegítimo de una cosa mueble ajena.
+Robo | | Apoderamiento con fuerza en las cosas o violencia en las personas.
+Estafa | defraudación | Perjuicio patrimonial mediante ardid o engaño.
+Administración fraudulenta | | Perjuicio a intereses confiados.
+Usurpación | ocupación de inmueble | Despojo de la posesión o tenencia de un inmueble.
+Delitos contra la administración pública | peculado; cohecho; abuso de autoridad | Delitos cometidos por o contra funcionarios públicos.
+Incumplimiento de los deberes de asistencia familiar | | Delito por sustraerse de los deberes alimentarios. | Incumplimiento alimentario
+Estupefacientes | tenencia de estupefacientes; drogas | Delitos de la ley de estupefacientes.
+Detención | aprehensión; arresto | Privación de libertad y sus requisitos.
+Prisión preventiva | medidas de coerción | Encarcelamiento durante el proceso y alternativas.
+Excarcelación | exención de prisión | Libertad durante el proceso.
+Querella | querellante particular | Participación de la víctima como acusadora.
+Derechos de la víctima | víctima | Derechos de la víctima en el proceso penal.
+Suspensión del juicio a prueba | probation | Suspensión del proceso con reglas de conducta.
+Juicio abreviado | | Acuerdo sobre la pena y los hechos para evitar el juicio oral.
+Extinción de la acción penal | prescripción penal | Causas que extinguen la acción penal.
+Ejecución de la pena | libertad condicional; régimen penitenciario | Cumplimiento de la condena.
+Hábeas corpus | | Acción contra la privación ilegítima de la libertad.
+Contravenciones | faltas; código de faltas | Infracciones menores y su juzgamiento.
+Responsabilidad penal juvenil | menores en conflicto con la ley penal | Régimen penal de personas menores de edad.
+
+@ ADM | Administrativo | Organización administrativa, acto y procedimiento administrativo, contratos y empleo público.
+Organización administrativa | competencia administrativa; jerarquía; descentralización | Órganos y entes de la Administración y sus relaciones.
+Acto administrativo | | Declaración de un órgano administrativo que produce efectos jurídicos directos.
+Elementos del acto administrativo | causa; motivación; objeto; finalidad; competencia | Requisitos esenciales del acto.
+Motivación | fundamentación del acto | Expresión de las razones del acto.
+Nulidad del acto administrativo | vicios del acto; acto nulo; acto anulable | Invalidez del acto administrativo y sus consecuencias.
+Revocación del acto administrativo | estabilidad del acto | Extinción del acto por la propia Administración y sus límites.
+Presunción de legitimidad | ejecutoriedad | Presunción de validez del acto y su ejecución.
+Silencio administrativo | denegatoria tácita; pronto despacho | Falta de respuesta de la Administración y sus efectos.
+Procedimiento administrativo | expediente administrativo | Reglas del trámite ante la Administración.
+Debido proceso adjetivo | derecho a ser oído; vista de las actuaciones | Garantías del administrado en el procedimiento.
+Plazos administrativos | días hábiles administrativos | Cómputo de plazos en el procedimiento administrativo. | Plazo procesal
+Recurso de reconsideración | | Recurso ante el mismo órgano que dictó el acto.
+Recurso jerárquico | | Recurso ante el superior jerárquico.
+Recurso de alzada | | Recurso contra actos de entes descentralizados.
+Reclamo administrativo previo | reclamo previo | Reclamo ante la Administración antes de demandar.
+Denuncia de ilegitimidad | | Recurso presentado fuera de plazo tramitado como denuncia.
+Agotamiento de la vía administrativa | vía administrativa | Exigencia de agotar los recursos antes de demandar.
+Acceso a la información pública | pedido de información pública | Derecho a acceder a información del Estado.
+Contratación pública | contrataciones del Estado; licitación pública | Selección del contratista y contratos de la Administración.
+Licitación pública | pliego; adjudicación; impugnación de la adjudicación | Procedimiento de selección por licitación.
+Contratación directa | | Contratación sin licitación en los casos previstos.
+Contrato administrativo | | Contratos de la Administración con cláusulas exorbitantes.
+Obra pública | contrato de obra pública; redeterminación de precios | Contrato de obra pública y sus incidencias.
+Concesión de servicio público | servicio público | Gestión de servicios públicos por particulares.
+Empleo público | agente público; estabilidad del empleado público | Ingreso, derechos y deberes de los agentes públicos.
+Sumario administrativo | régimen disciplinario del empleo público; cesantía; exoneración | Investigación y sanciones a los agentes públicos.
+Contratados del Estado | personal contratado; personal transitorio | Contrataciones temporarias en el sector público y sus límites.
+Poder de policía | habilitación comercial; clausura | Regulación y control de actividades privadas.
+Sanciones administrativas | multa administrativa | Sanciones impuestas por la Administración.
+Expropiación | utilidad pública; indemnización expropiatoria | Privación de la propiedad por causa de utilidad pública. | Responsabilidad del Estado
+Dominio público | bienes del dominio público | Bienes del Estado afectados al uso público.
+Municipios | autonomía municipal; carta orgánica | Régimen municipal y competencias.
+Ética pública | incompatibilidades; conflicto de intereses | Deberes y prohibiciones de los funcionarios.
+Control de la Administración | control externo; tribunal de cuentas | Control interno y externo de la gestión pública.
+Juicio de responsabilidad patrimonial de funcionarios | responsabilidad del funcionario | Responsabilidad de los funcionarios por el daño al erario.
+
+@ CAD | Contencioso administrativo | Proceso judicial contra la Administración.
+Proceso contencioso administrativo | demanda contencioso administrativa | Proceso judicial para revisar actos de la Administración.
+Habilitación de la instancia | | Requisitos de admisibilidad de la demanda contra la Administración.
+Plazo de caducidad para demandar | plazo para demandar al Estado | Plazo para promover la acción contra el acto administrativo.
+Acción de lesividad | | Demanda de la Administración contra su propio acto.
+Pretensión anulatoria | | Pedido de nulidad del acto administrativo.
+Pretensión de plena jurisdicción | | Pedido de reconocimiento de un derecho y su reparación.
+Medidas cautelares contra el Estado | suspensión de los efectos del acto | Cautelares en procesos contra la Administración.
+Ejecución de sentencias contra el Estado | inembargabilidad; previsión presupuestaria | Cumplimiento de condenas contra el Estado.
+Proceso sumario contencioso | | Trámite abreviado en materia contencioso administrativa.
+Amparo por mora | | Acción para que la Administración se expida.
+Fiscalía de Estado | representación del Estado en juicio | Representación de la provincia en juicio.
+
+@ CST | Constitucional y amparo | Derechos y garantías constitucionales y acciones de protección.
+Amparo | acción de amparo | Acción rápida contra actos u omisiones que lesionan derechos constitucionales.
+Amparo de salud | amparo contra obra social; amparo contra prepaga | Amparos por prestaciones de salud. | Medicina prepaga
+Amparo colectivo | | Amparo en defensa de derechos de incidencia colectiva. | Acción colectiva
+Hábeas data | datos personales | Acceso, rectificación y supresión de datos personales.
+Acción declarativa de inconstitucionalidad | acción de certeza | Acción para despejar la incertidumbre sobre la validez de una norma.
+Control de constitucionalidad | inconstitucionalidad | Revisión judicial de la validez constitucional de las normas.
+Igualdad y no discriminación | discriminación | Igualdad ante la ley y prohibición de discriminar.
+Derecho de propiedad | | Protección constitucional de la propiedad.
+Libertad de expresión | | Protección de la expresión y sus límites.
+Derecho a la salud | | Acceso a la salud y obligaciones del Estado.
+Derecho a la vivienda | | Acceso a una vivienda digna.
+Tratados de derechos humanos | convencionalidad | Tratados con jerarquía constitucional y control de convencionalidad.
+Pueblos indígenas | comunidades indígenas | Derechos de los pueblos originarios.
+Derecho ambiental | ambiente sano | Derecho a un ambiente sano y su tutela. | Daño ambiental
+Protección de datos personales | datos personales; privacidad | Tratamiento lícito de datos personales. | Hábeas data

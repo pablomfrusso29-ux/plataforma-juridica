@@ -80,7 +80,7 @@ Apuntes de entrevistas:
 |---|---|
 | `entrevistas` | De la consulta o del caso. Audio del cliente (WhatsApp), de la entrevista o resumen dictado, en el bucket privado `entrevistas`, consentimiento del cliente con fecha (obligatorio), transcripción por hablante y apuntes del abogado |
 
-Biblioteca jurídica (pestaña «Biblioteca»: buscar por cita, tribunal, voz o sumario; filtrar por tipo y por cotejo; cargar a mano; marcar como cotejada; vincular a casos. También se guarda desde cada norma o fallo que encuentra el análisis de una consulta, sin duplicar el mismo enlace. Las voces se eligen del tesauro, de la tabla `voces` de Supabase, buscando también por sinónimos; una voz que no está queda marcada «fuera del tesauro» para proponerla):
+Biblioteca jurídica (pestaña «Biblioteca»: buscar por cita, tribunal, voz o sumario; filtrar por tipo y por cotejo; cargar a mano; marcar como cotejada; vincular a casos. También se guarda desde cada norma o fallo que encuentra el análisis de una consulta, sin duplicar el mismo enlace. Las voces se eligen del tesauro propio (tabla `voces` de Supabase, ver «Tesauro propio» más abajo), buscando también por sinónimos; una voz que no está queda marcada «fuera del tesauro» para proponerla):
 
 | Tabla | Qué guarda |
 |---|---|
@@ -102,6 +102,14 @@ Biblioteca normativa compartida (pestaña «Biblioteca» → «Normas, fallos y 
 La ficha de fuente (`src/app/(app)/biblioteca/[id].tsx`) tiene «Ver documento», «Copiar cita» y «Agregar al caso» (que guarda una copia en «Mis fuentes» y la vincula al caso). En la web, desde 900 px de ancho, muestra el análisis y el documento lado a lado; si el sitio oficial no deja embeber el documento en 4 segundos, ofrece abrirlo en una pestaña nueva. Capturas en `docs/capturas/ficha-de-fuente/`.
 
 Código Civil y Comercial comentado (`src/app/(app)/biblioteca/ccyc/[articulo].tsx`): texto oficial de cada artículo (tabla `ccyc_articulos`, de la Ley 26.994 en InfoLEG) y, a la derecha en la web, el comentario de Infojus (ed. 2022) en la página que indica `ccyc_indice` (arts. 1 a 2276). Para cargar el texto: guardar desde el navegador el texto actualizado (texact.htm) en InfoLEG y correr `python3 scripts/ccyc-desde-infoleg.py texact.htm > ccyc.sql`, después aplicar ese SQL. El texto ya cargado (texto actualizado al 20/12/2026) queda también en `supabase/datos/ccyc_articulos.json`. Capturas en `docs/capturas/ccyc/`.
+
+## Tesauro propio
+
+El tesauro de voces está escrito desde cero para la práctica del abogado particular: 444 voces en 17 materias (parte general civil, obligaciones, contratos, daños, consumo, derechos reales, familia, sucesiones, trabajo, seguridad social, comercial y concursos, tributario, procesal civil, penal, administrativo, contencioso administrativo y constitucional). No copia voces, códigos, notas ni relaciones de ningún tesauro institucional.
+
+- La fuente es `supabase/datos/tesauro_propio.txt` (una voz por línea: nombre, sinónimos, nota de alcance y relacionadas).
+- `python3 scripts/tesauro-propio.py > supabase/migrations/20261227000000_tesauro_propio.sql` regenera la migración y `supabase/datos/tesauro_propio.json`. El script frena si una voz se repite o si una relacionada no existe.
+- La migración retira el tesauro anterior (ids 1 a 515) con `activa = false`, sin borrarlo, y la app deja de mostrar esas voces, también en las fuentes y en la revisión. Además sugiere voces para los artículos del Código Civil y Comercial cuyo epígrafe nombra una voz, para que el editor las valide.
 
 ## Puesta en marcha
 
