@@ -34,7 +34,24 @@
           "imageWidth": 76
         }
       ],
-      "expo-sharing"
+      [
+        "expo-sharing",
+        {
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": [
+              "audio/*",
+              "application/pdf",
+              "image/*"
+            ],
+            "multipleShareMimeTypes": [
+              "audio/*",
+              "application/pdf",
+              "image/*"
+            ]
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

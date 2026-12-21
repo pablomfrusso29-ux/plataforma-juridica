@@ -111,6 +111,18 @@ El tesauro de voces está escrito desde cero para la práctica del abogado parti
 - `python3 scripts/tesauro-propio.py > supabase/migrations/20261227000000_tesauro_propio.sql` regenera la migración y `supabase/datos/tesauro_propio.json`. El script frena si una voz se repite o si una relacionada no existe.
 - La migración retira el tesauro anterior (ids 1 a 515) con `activa = false`, sin borrarlo, y la app deja de mostrar esas voces, también en las fuentes y en la revisión. Además sugiere voces para los artículos del Código Civil y Comercial cuyo epígrafe nombra una voz, para que el editor las valide.
 
+## Estudios con varios abogados
+
+Un abogado crea su estudio en Cuenta → Estudio e invita a colegas con un código de 8 letras que vence a los 7 días (se comparte por WhatsApp o se copia). Todos los miembros ven y trabajan los clientes, consultas, casos, expedientes, vencimientos, entrevistas y archivos de los demás. Roles: titular (invita, quita y cambia roles), abogado y secretaría; la secretaría no ve los acuerdos, cobros ni el tiempo de los demás, y cada uno corrige solo su propio tiempo. Lo aseguran las políticas RLS con `public.mis_colegas()` (migración `20261228000000_estudios.sql`, prueba en `supabase/tests/80-estudios.sql`). Las funciones del servidor usan `public.colegas_de()`; después de aplicar la migración hay que volver a publicar `analizar-consulta` y `transcribir-entrevista`.
+
+## Avisos de vencimientos y calendario
+
+En el teléfono, la pantalla Hoy ofrece activar los avisos: la víspera a las 9 y el mismo día a las 8 de cada vencimiento pendiente de los próximos 90 días (hasta 60 avisos). Son notificaciones locales (`expo-notifications`), que se reprograman cada vez que se abre la agenda; no pasan por ningún servidor. En la web, «Descargar calendario (.ics)» baja los mismos vencimientos para importarlos en Google Calendar, Outlook o el calendario del teléfono. La lógica está en `src/lib/avisos/plan.ts` (pruebas: `npm run test:avisos`).
+
+## Compartir desde WhatsApp
+
+En Android, un audio compartido desde WhatsApp (o cualquier app) abre la pantalla `compartido`, que pide elegir el caso y lleva al formulario de audio con el archivo ya cargado. Usa la función experimental de recibir archivos de `expo-sharing` y necesita una compilación propia de la app (no funciona en Expo Go ni en la web). En iPhone requiere una extensión de compartir, que queda para cuando se publique en la App Store.
+
 ## Puesta en marcha
 
 1. Creá un proyecto en [Supabase](https://supabase.com/dashboard).

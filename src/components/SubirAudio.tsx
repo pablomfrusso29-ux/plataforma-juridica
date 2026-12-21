@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { color } from './tema';
 import { Aviso, Boton, Campo, Pantalla, Selector, Tarjeta, TextoSuave } from './ui';
 import { useAuth } from '@/lib/auth';
+import { tomarCompartido } from '@/lib/compartido';
 import { MAX_BYTES_AUDIO, mimeDeAudio, subirEntrevista } from '@/lib/datos';
 import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import { NOMBRE_TIPO_AUDIO, opciones, type TipoAudioEntrevista } from '@/lib/tipos';
@@ -40,7 +41,11 @@ export function SubirAudio({
   const esDelCliente = tipo === 'audio_cliente';
   const [titulo, setTitulo] = useState('');
   const [fecha, setFecha] = useState(formatoCorto(hoyISO()));
-  const [archivo, setArchivo] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
+  // Si el audio llegó con «Compartir» desde WhatsApp u otra app, ya viene elegido.
+  const [archivo, setArchivo] = useState<Pick<DocumentPicker.DocumentPickerAsset, 'uri' | 'name' | 'mimeType' | 'size'> | null>(() => {
+    const c = tomarCompartido();
+    return c ? { uri: c.uri, name: c.name, mimeType: c.mimeType ?? undefined, size: c.size ?? undefined } : null;
+  });
   const [consiente, setConsiente] = useState(false);
   const [fechaConsentimiento, setFechaConsentimiento] = useState(formatoCorto(hoyISO()));
   const [error, setError] = useState<string | null>(null);
