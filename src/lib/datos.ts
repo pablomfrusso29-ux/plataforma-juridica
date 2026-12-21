@@ -1,5 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
+import type { VencimientoParaAviso } from './avisos/plan';
+import { aBase64, interpretarLectura, MAX_BYTES_CEDULA, mimeDeCedula, reglasParaLeer, type LecturaIA } from './cedula/lectura';
 import { hoyISO, sumarDias } from './fechas';
 import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
 import { supabase } from './supabase';
@@ -48,6 +50,27 @@ export async function agendaPendiente(): Promise<VencimientoConCaso[]> {
       .lte('fecha', hasta)
       .order('fecha', { ascending: true }),
   );
+}
+
+/** Vencimientos pendientes de hoy a 90 días, para los avisos y el calendario. */
+export async function vencimientosParaAvisos(): Promise<VencimientoParaAviso[]> {
+  const filas = o<VencimientoConCaso[]>(
+    await supabase
+      .from('vencimientos')
+      .select('*, casos(id, titulo, cliente_id, clientes(nombre)), expedientes(id, caratula, numero, organismo, tipo)')
+      .eq('cumplido', false)
+      .gte('fecha', hoyISO())
+      .lte('fecha', sumarDias(hoyISO(), 90))
+      .order('fecha', { ascending: true }),
+  );
+  return filas.map((v) => ({
+    id: v.id,
+    titulo: v.titulo,
+    fecha: v.fecha,
+    norma: v.norma,
+    caso: v.casos?.titulo ?? null,
+    cliente: v.casos?.clientes?.nombre ?? null,
+  }));
 }
 
 // --- Clientes ---------------------------------------------------------------
@@ -786,10 +809,36 @@ export async function borrarCobro(id: string) {
   o(await supabase.from('cobros').delete().eq('id', id).select('id'));
 }
 
-export async function minutosEstimados(): Promise<{ minutos_por_analisis: number; minutos_por_busqueda: number } | null> {
-  return o(await supabase.from('perfiles').select('minutos_por_analisis, minutos_por_busqueda').maybeSingle());
+export async function minutosEstimados(userId: string): Promise<{ minutos_por_analisis: number; minutos_por_busqueda: number } | null> {
+  // Con estudio, también se ven los perfiles de los colegas: se filtra el propio.
+  return o(await supabase.from('perfiles').select('minutos_por_analisis, minutos_por_busqueda').eq('id', userId).maybeSingle());
 }
 
 export async function guardarMinutosEstimados(userId: string, datos: { minutos_por_analisis: number; minutos_por_busqueda: number }) {
   o(await supabase.from('perfiles').update(datos).eq('id', userId).select('id'));
+}
+
+// --- Cédulas ----------------------------------------------------------------
+
+/**
+ * Manda una cédula (PDF o foto) al servidor para que la IA lea los datos. El
+ * archivo no se guarda. Devuelve la lectura ya validada contra las reglas.
+ */
+export async function leerCedula(archivo: { uri: string; name: string; mimeType: string | null; size: number | null }) {
+  const mime = mimeDeCedula(archivo.name, archivo.mimeType);
+  if (!mime) throw new Error('Subí un PDF o una foto JPG, PNG o WEBP.');
+  if (archivo.size && archivo.size > MAX_BYTES_CEDULA) throw new Error('El archivo supera los 10 MB.');
+  const buffer = await (await fetch(archivo.uri)).arrayBuffer();
+  if (buffer.byteLength > MAX_BYTES_CEDULA) throw new Error('El archivo supera los 10 MB.');
+  const { data, error } = await supabase.functions.invoke('leer-cedula', {
+    body: { archivo_base64: aBase64(buffer), mime, reglas: reglasParaLeer() },
+  });
+  if (error) {
+    if (error instanceof FunctionsHttpError) {
+      const cuerpo = await error.context.json().catch(() => null);
+      if (cuerpo?.error) throw new Error(cuerpo.error);
+    }
+    throw new Error('No se pudo comunicar con el servidor. Revisá la conexión y probá de nuevo.');
+  }
+  return interpretarLectura((data as { lectura: LecturaIA }).lectura, hoyISO());
 }

@@ -2,8 +2,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
+import { SubirCedula } from '@/components/SubirCedula';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Etiqueta, Pantalla, Rotulo, Selector, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
+import { tomarCompartido } from '@/lib/compartido';
 import { agregarVencimientoCalculado, listarCasosAbiertos } from '@/lib/datos';
 import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import {
@@ -26,7 +28,13 @@ import { useCarga } from '@/lib/useCarga';
 const OTRO = 'otro';
 
 export default function Plazos() {
-  const { caso: casoParam, expediente: expedienteParam } = useLocalSearchParams<{ caso?: string; expediente?: string }>();
+  const {
+    caso: casoParam,
+    expediente: expedienteParam,
+    cedula: cedulaParam,
+  } = useLocalSearchParams<{ caso?: string; expediente?: string; cedula?: string }>();
+  // Cédula que llegó con «Compartir» desde otra app.
+  const [compartida] = useState(() => (cedulaParam ? tomarCompartido() : null));
   const [fuero, setFuero] = useState<Fuero>('administrativo');
   const [reglaId, setReglaId] = useState<string | null>(null);
   const [notificacion, setNotificacion] = useState(formatoCorto(hoyISO()));
@@ -61,6 +69,15 @@ export default function Plazos() {
         Tierra del Fuego. La app muestra el cálculo día por día y la norma de cada paso; el control final del
         vencimiento es del profesional.
       </TextoSuave>
+
+      <SubirCedula
+        inicial={compartida}
+        alLeer={(l) => {
+          if (l.fuero) setFuero(l.fuero);
+          setReglaId(l.regla?.id ?? null);
+          if (l.fechaNotificacion) setNotificacion(formatoCorto(l.fechaNotificacion));
+        }}
+      />
 
       <Selector
         etiqueta="Régimen"

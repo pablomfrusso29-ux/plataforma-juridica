@@ -58,6 +58,8 @@ export default function AppLayout() {
         name="cuenta"
         options={{ title: 'Cuenta', tabBarIcon: icono({ ios: 'person', android: 'person', web: 'person' }) }}
       />
+      {/* Lo que llega con «Compartir» desde otra app; no va en la barra. */}
+      <Tabs.Screen name="compartido" options={{ href: null }} />
     </Tabs>
   );
 }

@@ -78,6 +78,14 @@ function claveServicio(): string {
 
 const esUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
+/** El usuario y, si está en un estudio, sus colegas (ver 20261228000000_estudios.sql). */
+async function colegasDe(admin: SupabaseClient, userId: string): Promise<string[]> {
+  const { data, error } = await admin.rpc('colegas_de', { p_user_id: userId });
+  if (error || !Array.isArray(data)) return [userId];
+  const ids = data.map((x: unknown) => (typeof x === 'string' ? x : (x as Record<string, string>).colegas_de)).filter(Boolean);
+  return ids.length ? ids : [userId];
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return responder(405, { error: 'Método no permitido.' });
@@ -91,6 +99,7 @@ Deno.serve(async (req) => {
   const { data: usuario, error: errorUsuario } = await admin.auth.getUser(token);
   if (errorUsuario || !usuario.user) return responder(401, { error: 'La sesión no es válida. Volvé a ingresar.' });
   const userId = usuario.user.id;
+  const colegas = await colegasDe(admin, userId);
 
   let cuerpo: Record<string, unknown> = {};
   try {
@@ -111,7 +120,7 @@ Deno.serve(async (req) => {
       .from('consultas')
       .select('id, relato')
       .eq('id', consultaId)
-      .eq('user_id', userId)
+      .in('user_id', colegas)
       .maybeSingle();
     if (!consulta) return responder(404, { error: 'La consulta no existe o no es tuya.' });
 
@@ -137,7 +146,7 @@ Deno.serve(async (req) => {
       .from('problemas')
       .select('id')
       .eq('id', problemaId)
-      .eq('user_id', userId)
+      .in('user_id', colegas)
       .maybeSingle();
     if (!problema) return responder(404, { error: 'El problema no existe o no es tuyo.' });
 
@@ -456,6 +465,7 @@ Reglas que no se negocian: nunca inventes una fuente, una cita ni un dato. Si el
 type Fragmento = { ref: string; url: string; titulo: string; texto: string };
 
 async function buscarFuentes(admin: SupabaseClient, claude: Anthropic, problemaId: string, userId: string) {
+  const colegas = await colegasDe(admin, userId);
   const fallar = (mensaje: string) =>
     admin.from('problemas').update({ fuentes_estado: 'error', fuentes_error: mensaje }).eq('id', problemaId);
   try {
@@ -517,7 +527,7 @@ async function buscarFuentes(admin: SupabaseClient, claude: Anthropic, problemaI
     const { data: biblioteca } = await admin
       .from('fuentes')
       .select('id, tipo, titulo, organismo, fecha, identificador, url, sumario')
-      .eq('user_id', userId)
+      .in('user_id', colegas)
       .order('updated_at', { ascending: false })
       .limit(40);
     const deBiblioteca: Fragmento[] = (biblioteca ?? []).map((f, i) => ({
