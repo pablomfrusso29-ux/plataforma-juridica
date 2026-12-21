@@ -908,3 +908,19 @@ export async function datosParaEscrito(expedienteId: string, userId: string): Pr
     domicilio: '',
   };
 }
+
+// --- Cupo de IA -------------------------------------------------------------
+
+export type CupoGrupo = { grupo: 'analisis' | 'cedula' | 'audio'; usado: number; limite: number | null; queda: number | null };
+
+/** Uso del mes y cupo del plan (null = sin límite). Vacío si la base no tiene la migración. */
+export async function miCupo(): Promise<CupoGrupo[]> {
+  const { data, error } = await supabase.rpc('mi_cupo');
+  if (error || !Array.isArray(data)) return [];
+  return (data as CupoGrupo[]).map((f) => ({
+    ...f,
+    usado: Number(f.usado),
+    limite: f.limite === null ? null : Number(f.limite),
+    queda: f.queda === null ? null : Number(f.queda),
+  }));
+}
