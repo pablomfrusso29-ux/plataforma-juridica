@@ -7,6 +7,7 @@ import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from
 import { AcordeonSumario } from '@/components/AcordeonSumario';
 import { ElegirCaso } from '@/components/ElegirCaso';
 import { InsigniaTipo } from '@/components/InsigniaTipo';
+import { VocesDeFuente } from '@/components/SelectorVoces';
 import { color, fuenteTitulo, radio, toque } from '@/components/tema';
 import { Aviso, Boton, Cargando, Etiqueta, Pantalla, TextoSuave } from '@/components/ui';
 import { VisorDocumento } from '@/components/VisorDocumento';
@@ -188,28 +189,12 @@ function PanelAnalisis({ f }: { f: Ficha }) {
             ) : (
               <TextoSuave>Todavía no hay texto cargado para esta fuente.</TextoSuave>
             )}
-            {f.voces.length > 0 ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {f.voces.map((v) => (
-                  <Pressable
-                    key={v}
-                    accessibilityRole="button"
-                    onPress={() => irAVoz(v)}
-                    style={{
-                      minHeight: 44,
-                      justifyContent: 'center',
-                      borderWidth: 1,
-                      borderColor: color.bordeFuerte,
-                      borderRadius: 22,
-                      paddingHorizontal: 14,
-                    }}>
-                    <Text style={{ fontSize: 14, color: color.texto }}>{v}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            ) : null}
           </View>
         )}
+        <View style={{ gap: 6, paddingTop: 6 }}>
+          <TextoSuave chico>Voces</TextoSuave>
+          <VocesDeFuente voces={f.voces} />
+        </View>
         <View style={{ borderTopWidth: 1, borderTopColor: color.borde, paddingTop: 10, marginTop: 4 }}>
           <TextoSuave chico>
             {sitio ? `Fuente: ${sitio}` : 'Fuente: sin enlace público'}

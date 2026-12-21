@@ -1,6 +1,6 @@
 -- Prueba del Tablero de análisis: voces y fuentes de cada problema,
 -- documentos de la consulta y consulta sobre un caso existente. Correr
--- después de aplicar 20261226000000_voces.sql (o crear la tabla voces) y
+-- después de aplicar 20261226000000_voces.sql y
 -- 20261227000000_tablero_analisis.sql sobre la base de las pruebas anteriores.
 -- Las líneas marcadas "debe fallar" tienen que dar error.
 \set ON_ERROR_STOP 0
