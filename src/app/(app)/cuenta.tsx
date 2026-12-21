@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { Link } from 'expo-router';
 
+import { SeccionCupo } from '@/components/Cupo';
+import { SeccionEstudio } from '@/components/Estudio';
 import { Seccion } from '@/components/secciones';
+import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Pantalla, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { guardarMinutosEstimados, minutosEstimados } from '@/lib/datos';
@@ -20,6 +24,8 @@ export default function Cuenta() {
         <TextoSuave>{sesion?.user.email}</TextoSuave>
         <TextoSuave chico>Jurisdicción: Tierra del Fuego</TextoSuave>
       </Tarjeta>
+      {sesion ? <SeccionEstudio userId={sesion.user.id} /> : null}
+      <SeccionCupo />
       {sesion ? <MinutosEstimados userId={sesion.user.id} /> : null}
       <Boton
         titulo="Cerrar sesión"
@@ -31,6 +37,9 @@ export default function Cuenta() {
           setSaliendo(false);
         }}
       />
+      <Link href="/privacidad" style={{ color: color.primario, fontSize: 14 }}>
+        Política de privacidad
+      </Link>
     </Pantalla>
   );
 }
@@ -43,14 +52,14 @@ function MinutosEstimados({ userId }: { userId: string }) {
   const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
-    minutosEstimados()
+    minutosEstimados(userId)
       .then((m) => {
         if (!m) return;
         setAnalisis(String(m.minutos_por_analisis));
         setBusqueda(String(m.minutos_por_busqueda));
       })
       .catch(() => {});
-  }, []);
+  }, [userId]);
 
   return (
     <Seccion titulo="Tiempo que se anota solo">

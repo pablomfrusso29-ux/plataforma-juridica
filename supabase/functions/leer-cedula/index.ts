@@ -1,0 +1,254 @@
+// Función del servidor: lee una cédula (PDF o foto) y propone el plazo.
+//
+// La app la llama con la sesión del abogado y este cuerpo:
+//
+//   { archivo_base64, mime, reglas: [{ id, fuero, titulo, desde }] }
+//
+// Claude lee el documento y devuelve los datos de la notificación (fechas,
+// tribunal, carátula, número, qué se notifica) y, si corresponde, cuál de los
+// plazos cargados en la app encaja, con el fragmento de la cédula que lo
+// justifica. La IA nunca calcula el vencimiento: eso lo hace el motor de
+// plazos de la app, con la norma de cada paso, y el abogado confirma la fecha
+// de notificación antes de agendar.
+//
+// El archivo no se guarda: se manda a Claude y se descarta.
+//
+// Secretos: ANTHROPIC_API_KEY (Supabase → Edge Functions → Secrets).
+// Cuenta para el cupo mensual de cédulas del plan gratuito.
+// Todo en un único archivo para poder pegarlo en el editor del panel.
+
+import Anthropic from 'npm:@anthropic-ai/sdk@1';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
+
+const MODELO = 'claude-opus-5-5';
+/** Tamaño máximo del archivo (antes de pasarlo a base64). */
+const MAX_BYTES = 10 * 1024 * 1024;
+const MIMES_IMAGEN = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const;
+type MimeImagen = (typeof MIMES_IMAGEN)[number];
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+function responder(estado: number, cuerpo: Record<string, unknown>) {
+  return new Response(JSON.stringify(cuerpo), {
+    status: estado,
+    headers: { ...CORS, 'Content-Type': 'application/json' },
+  });
+}
+
+/** Clave de servicio: la nueva (SUPABASE_SECRET_KEYS) o la anterior (SUPABASE_SERVICE_ROLE_KEY). */
+function claveServicio(): string {
+  const nuevas = Deno.env.get('SUPABASE_SECRET_KEYS');
+  if (nuevas) {
+    try {
+      const k = JSON.parse(nuevas) as Record<string, string>;
+      if (k.default) return k.default;
+      const primera = Object.values(k)[0];
+      if (primera) return primera;
+    } catch {
+      // formato inesperado: probar la clave anterior
+    }
+  }
+  const vieja = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!vieja) throw new Error('Falta la clave de servicio de Supabase.');
+  return vieja;
+}
+
+// --- Cupos y registro de uso (ver 20261230000000_cupos_ia.sql) ---------------
+
+const NOMBRE_GRUPO: Record<string, string> = {
+  analisis: 'análisis y búsquedas de fuentes',
+  cedula: 'lecturas de cédulas',
+  audio: 'minutos de audio',
+};
+
+/** Mensaje de error si el usuario agotó el cupo del mes, o null si puede seguir. */
+async function cupoAgotado(admin: SupabaseClient, userId: string, grupo: 'analisis' | 'cedula' | 'audio'): Promise<string | null> {
+  const { data, error } = await admin.rpc('cupo_de', { p_user_id: userId });
+  if (error || !Array.isArray(data)) return null; // sin la migración, no se limita
+  const fila = (data as { grupo: string; limite: number | null; queda: number | null }[]).find((f) => f.grupo === grupo);
+  if (!fila || fila.limite === null || fila.queda === null || Number(fila.queda) > 0) return null;
+  return `Llegaste al cupo mensual del plan gratuito (${fila.limite} ${NOMBRE_GRUPO[grupo]}). Se renueva el primer día del mes.`;
+}
+
+type Uso = { input_tokens?: number | null; output_tokens?: number | null; server_tool_use?: { web_search_requests?: number | null } | null };
+
+async function registrarUso(
+  admin: SupabaseClient,
+  userId: string,
+  tipo: 'analisis' | 'fuentes' | 'resumen' | 'cedula' | 'audio',
+  datos: { cantidad?: number; modelo?: string; usos?: (Uso | null | undefined)[] } = {},
+) {
+  const usos = (datos.usos ?? []).filter(Boolean) as Uso[];
+  const suma = (f: (u: Uso) => number | null | undefined) => (usos.length ? usos.reduce((a, u) => a + (f(u) ?? 0), 0) : null);
+  const { error } = await admin.from('uso_ia').insert({
+    user_id: userId,
+    tipo,
+    cantidad: datos.cantidad ?? 1,
+    modelo: datos.modelo ?? null,
+    tokens_entrada: suma((u) => u.input_tokens),
+    tokens_salida: suma((u) => u.output_tokens),
+    busquedas_web: suma((u) => u.server_tool_use?.web_search_requests),
+  });
+  if (error) console.error('registrarUso', error.message);
+}
+
+type ReglaResumida = { id: string; fuero: string; titulo: string; desde: string };
+
+const corto = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
+
+function leerReglas(v: unknown): ReglaResumida[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .slice(0, 80)
+    .map((r) => ({
+      id: corto(r?.id, 60),
+      fuero: corto(r?.fuero, 30),
+      titulo: corto(r?.titulo, 160),
+      desde: corto(r?.desde, 160),
+    }))
+    .filter((r) => /^[a-z0-9-]+$/.test(r.id));
+}
+
+const INSTRUCCIONES = `Sos un asistente de un estudio jurídico de Tierra del Fuego (Argentina). Te pasan una cédula de notificación u otra constancia de notificación judicial o administrativa, en PDF o en foto.
+
+Tu tarea es leerla y transcribir los datos que figuran en ella. Reglas:
+- Copiá solo lo que se lee en el documento. Si un dato no figura o no se lee bien, dejalo vacío y explicalo en "observaciones". No completes con suposiciones.
+- Fechas en formato AAAA-MM-DD.
+- "fecha_notificacion" es la fecha en que el diligenciamiento indica que se practicó la notificación (constancia del oficial notificador, fecha de recepción o de diligenciamiento). No uses la fecha de emisión o firma de la cédula para ese campo: esa va en "fecha_emision".
+- Si la notificación es electrónica, indicalo en "medio" y copiá la fecha que muestre el sistema en "fecha_notificacion" solo si el documento dice expresamente que es la fecha de notificación; si no, dejalo vacío.
+- "que_se_notifica" resume en una o dos oraciones la resolución o el acto notificado (por ejemplo: traslado de la demanda, sentencia definitiva, providencia que ordena algo), y si el documento fija un plazo, copiá cuál.
+- "plazo_en_documento" copia el plazo tal como lo dice el documento (por ejemplo "cinco días"), o vacío si no fija ninguno.
+- "regla_id": elegí, de la lista <plazos_cargados>, el plazo que corresponde a lo que se notifica, solo si encaja claramente. Si ninguno encaja o hay dudas, usá "ninguna". Nunca inventes un id.
+- "fragmentos": citas textuales y breves del documento que respaldan la fecha y el plazo elegido.
+- No calcules el vencimiento ni cites normas que no estén en el documento.`;
+
+const ESQUEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'es_notificacion',
+    'medio',
+    'fecha_notificacion',
+    'fecha_emision',
+    'tribunal',
+    'caratula',
+    'numero_expediente',
+    'destinatario',
+    'que_se_notifica',
+    'plazo_en_documento',
+    'regla_id',
+    'por_que_regla',
+    'fragmentos',
+    'observaciones',
+  ],
+  properties: {
+    es_notificacion: { type: 'boolean' },
+    medio: { type: 'string', enum: ['cedula_papel', 'electronica', 'otro', 'no_se_sabe'] },
+    fecha_notificacion: { type: 'string' },
+    fecha_emision: { type: 'string' },
+    tribunal: { type: 'string' },
+    caratula: { type: 'string' },
+    numero_expediente: { type: 'string' },
+    destinatario: { type: 'string' },
+    que_se_notifica: { type: 'string' },
+    plazo_en_documento: { type: 'string' },
+    regla_id: { type: 'string' },
+    por_que_regla: { type: 'string' },
+    fragmentos: { type: 'array', items: { type: 'string' } },
+    observaciones: { type: 'string' },
+  },
+} as const;
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return responder(405, { error: 'Método no permitido.' });
+
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, claveServicio(), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+  if (!token) return responder(401, { error: 'Falta la sesión.' });
+  const { data: usuario, error: errorUsuario } = await admin.auth.getUser(token);
+  if (errorUsuario || !usuario.user) return responder(401, { error: 'La sesión no es válida. Volvé a ingresar.' });
+  const userId = usuario.user.id;
+  const agotado = await cupoAgotado(admin, userId, 'cedula');
+  if (agotado) return responder(429, { error: agotado });
+
+  let cuerpo: Record<string, unknown> = {};
+  try {
+    cuerpo = await req.json();
+  } catch {
+    return responder(400, { error: 'El pedido llegó vacío.' });
+  }
+
+  const base64 = typeof cuerpo.archivo_base64 === 'string' ? cuerpo.archivo_base64.replace(/\s+/g, '') : '';
+  const mime = typeof cuerpo.mime === 'string' ? cuerpo.mime.toLowerCase() : '';
+  if (!base64 || !/^[A-Za-z0-9+/]+=*$/.test(base64)) return responder(400, { error: 'Falta el archivo.' });
+  if ((base64.length * 3) / 4 > MAX_BYTES) return responder(413, { error: 'El archivo supera los 10 MB.' });
+
+  let bloque: Anthropic.Beta.BetaContentBlockParam;
+  if (mime === 'application/pdf') {
+    bloque = { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } };
+  } else if ((MIMES_IMAGEN as readonly string[]).includes(mime)) {
+    bloque = { type: 'image', source: { type: 'base64', media_type: mime as MimeImagen, data: base64 } };
+  } else {
+    return responder(415, { error: 'Subí un PDF o una foto JPG, PNG o WEBP.' });
+  }
+
+  const reglas = leerReglas(cuerpo.reglas);
+  const ids = ['ninguna', ...reglas.map((r) => r.id)];
+  const esquema = {
+    ...ESQUEMA,
+    properties: { ...ESQUEMA.properties, regla_id: { type: 'string', enum: ids } },
+  };
+  const lista = reglas.map((r) => `- ${r.id} (${r.fuero}): ${r.titulo}; corre desde ${r.desde}`).join('\n');
+
+  const clave = Deno.env.get('ANTHROPIC_API_KEY');
+  if (!clave) return responder(503, { error: 'Falta cargar la clave ANTHROPIC_API_KEY en Supabase.' });
+  const claude = new Anthropic({ apiKey: clave, maxRetries: 2, timeout: 120_000 });
+
+  try {
+    const respuesta = await claude.beta.messages.create({
+      model: MODELO,
+      max_tokens: 8000,
+      thinking: { type: 'adaptive' },
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: esquema } },
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: INSTRUCCIONES,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            bloque,
+            {
+              type: 'text',
+              text: `<plazos_cargados>\n${lista || '(no hay plazos cargados)'}\n</plazos_cargados>\n\nLeé el documento y devolvé los datos.`,
+            },
+          ],
+        },
+      ],
+    });
+    if (respuesta.stop_reason === 'refusal') {
+      return responder(422, { error: 'La IA no pudo leer este documento. Cargá los datos a mano.' });
+    }
+    if (respuesta.stop_reason === 'max_tokens') {
+      return responder(422, { error: 'El documento es muy largo. Subí solo la cédula.' });
+    }
+    await registrarUso(admin, userId, 'cedula', { modelo: respuesta.model, usos: [respuesta.usage] });
+    const texto = respuesta.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+    const lectura = JSON.parse(texto);
+    return responder(200, { lectura });
+  } catch (e) {
+    console.error('leer-cedula', e);
+    const mensaje =
+      e instanceof Anthropic.APIError && e.status === 400
+        ? 'No se pudo abrir el archivo. Probá con otro PDF o con una foto más nítida.'
+        : 'No se pudo leer la cédula. Probá de nuevo en un rato.';
+    return responder(502, { error: mensaje });
+  }
+});

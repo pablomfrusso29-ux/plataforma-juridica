@@ -1,8 +1,11 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
+import type { VencimientoParaAviso } from './avisos/plan';
+import { aBase64, interpretarLectura, MAX_BYTES_CEDULA, mimeDeCedula, reglasParaLeer, type LecturaIA } from './cedula/lectura';
 import { hoyISO, sumarDias } from './fechas';
 import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
 import { supabase } from './supabase';
+import { NOMBRE_ROL } from './tipos';
 import type {
   Caso,
   Cliente,
@@ -51,6 +54,27 @@ export async function agendaPendiente(): Promise<VencimientoConCaso[]> {
       .lte('fecha', hasta)
       .order('fecha', { ascending: true }),
   );
+}
+
+/** Vencimientos pendientes de hoy a 90 días, para los avisos y el calendario. */
+export async function vencimientosParaAvisos(): Promise<VencimientoParaAviso[]> {
+  const filas = o<VencimientoConCaso[]>(
+    await supabase
+      .from('vencimientos')
+      .select('*, casos(id, titulo, cliente_id, clientes(nombre)), expedientes(id, caratula, numero, organismo, tipo)')
+      .eq('cumplido', false)
+      .gte('fecha', hoyISO())
+      .lte('fecha', sumarDias(hoyISO(), 90))
+      .order('fecha', { ascending: true }),
+  );
+  return filas.map((v) => ({
+    id: v.id,
+    titulo: v.titulo,
+    fecha: v.fecha,
+    norma: v.norma,
+    caso: v.casos?.titulo ?? null,
+    cliente: v.casos?.clientes?.nombre ?? null,
+  }));
 }
 
 // --- Clientes ---------------------------------------------------------------
@@ -962,10 +986,117 @@ export async function borrarCobro(id: string) {
   o(await supabase.from('cobros').delete().eq('id', id).select('id'));
 }
 
-export async function minutosEstimados(): Promise<{ minutos_por_analisis: number; minutos_por_busqueda: number } | null> {
-  return o(await supabase.from('perfiles').select('minutos_por_analisis, minutos_por_busqueda').maybeSingle());
+export async function minutosEstimados(userId: string): Promise<{ minutos_por_analisis: number; minutos_por_busqueda: number } | null> {
+  // Con estudio, también se ven los perfiles de los colegas: se filtra el propio.
+  return o(await supabase.from('perfiles').select('minutos_por_analisis, minutos_por_busqueda').eq('id', userId).maybeSingle());
 }
 
 export async function guardarMinutosEstimados(userId: string, datos: { minutos_por_analisis: number; minutos_por_busqueda: number }) {
   o(await supabase.from('perfiles').update(datos).eq('id', userId).select('id'));
+}
+
+// --- Cédulas ----------------------------------------------------------------
+
+/**
+ * Manda una cédula (PDF o foto) al servidor para que la IA lea los datos. El
+ * archivo no se guarda. Devuelve la lectura ya validada contra las reglas.
+ */
+export async function leerCedula(archivo: { uri: string; name: string; mimeType: string | null; size: number | null }) {
+  const mime = mimeDeCedula(archivo.name, archivo.mimeType);
+  if (!mime) throw new Error('Subí un PDF o una foto JPG, PNG o WEBP.');
+  if (archivo.size && archivo.size > MAX_BYTES_CEDULA) throw new Error('El archivo supera los 10 MB.');
+  const buffer = await (await fetch(archivo.uri)).arrayBuffer();
+  if (buffer.byteLength > MAX_BYTES_CEDULA) throw new Error('El archivo supera los 10 MB.');
+  const { data, error } = await supabase.functions.invoke('leer-cedula', {
+    body: { archivo_base64: aBase64(buffer), mime, reglas: reglasParaLeer() },
+  });
+  if (error) {
+    if (error instanceof FunctionsHttpError) {
+      const cuerpo = await error.context.json().catch(() => null);
+      if (cuerpo?.error) throw new Error(cuerpo.error);
+    }
+    throw new Error('No se pudo comunicar con el servidor. Revisá la conexión y probá de nuevo.');
+  }
+  return interpretarLectura((data as { lectura: LecturaIA }).lectura, hoyISO());
+}
+
+// --- Escritos ---------------------------------------------------------------
+
+export type Escrito = {
+  id: string;
+  caso_id: string;
+  expediente_id: string | null;
+  modelo: string;
+  titulo: string;
+  sumilla: string;
+  cuerpo: string;
+  valores: Record<string, string>;
+  updated_at: string;
+};
+
+export async function listarEscritos(expedienteId: string): Promise<Escrito[]> {
+  return o(
+    await supabase.from('escritos').select('*').eq('expediente_id', expedienteId).order('updated_at', { ascending: false }),
+  );
+}
+
+export async function obtenerEscrito(id: string): Promise<Escrito | null> {
+  return o(await supabase.from('escritos').select('*').eq('id', id).maybeSingle());
+}
+
+export async function guardarEscrito(
+  datos: Pick<Escrito, 'caso_id' | 'expediente_id' | 'modelo' | 'titulo' | 'sumilla' | 'cuerpo' | 'valores'> & { id?: string },
+): Promise<string> {
+  const { id, ...resto } = datos;
+  if (id) {
+    o(await supabase.from('escritos').update(resto).eq('id', id).select('id'));
+    return id;
+  }
+  return o<{ id: string }>(await supabase.from('escritos').insert(resto).select('id').single()).id;
+}
+
+export async function borrarEscrito(id: string) {
+  o(await supabase.from('escritos').delete().eq('id', id).select('id'));
+}
+
+/**
+ * Datos comunes para completar un escrito: expediente, cliente y perfil del
+ * abogado que lo arma. Lo que no está cargado queda vacío.
+ */
+export async function datosParaEscrito(expedienteId: string, userId: string): Promise<Record<string, string>> {
+  const exp = o<Expediente>(await supabase.from('expedientes').select('*').eq('id', expedienteId).single());
+  const [caso, partes, perfil] = await Promise.all([
+    supabase.from('casos').select('clientes(nombre, domicilio)').eq('id', exp.caso_id).maybeSingle(),
+    supabase.from('partes').select('nombre, rol, es_cliente').eq('expediente_id', expedienteId),
+    supabase.from('perfiles').select('nombre, matricula').eq('id', userId).maybeSingle(),
+  ]);
+  const cliente = (caso.data?.clientes as unknown as { nombre: string } | null)?.nombre ?? '';
+  const parteCliente = (partes.data ?? []).find((p) => p.es_cliente);
+  const rol = (parteCliente?.rol ?? exp.rol_cliente) as RolParte | null;
+  return {
+    organismo: exp.organismo ?? '',
+    caratula: exp.caratula ?? '',
+    numero: exp.numero ?? '',
+    cliente: parteCliente?.nombre ?? cliente,
+    rol_cliente: rol ? `parte ${NOMBRE_ROL[rol].toLowerCase()}` : '',
+    letrado: perfil.data?.nombre ?? '',
+    matricula: perfil.data?.matricula ?? '',
+    domicilio: '',
+  };
+}
+
+// --- Cupo de IA -------------------------------------------------------------
+
+export type CupoGrupo = { grupo: 'analisis' | 'cedula' | 'audio'; usado: number; limite: number | null; queda: number | null };
+
+/** Uso del mes y cupo del plan (null = sin límite). Vacío si la base no tiene la migración. */
+export async function miCupo(): Promise<CupoGrupo[]> {
+  const { data, error } = await supabase.rpc('mi_cupo');
+  if (error || !Array.isArray(data)) return [];
+  return (data as CupoGrupo[]).map((f) => ({
+    ...f,
+    usado: Number(f.usado),
+    limite: f.limite === null ? null : Number(f.limite),
+    queda: f.queda === null ? null : Number(f.queda),
+  }));
 }

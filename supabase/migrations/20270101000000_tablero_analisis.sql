@@ -12,9 +12,10 @@
 -- Además: documentos adjuntos a la consulta (PDF o foto) cuyo texto extrae el
 -- servidor, la consulta hecha sobre un caso existente y el informe editable.
 --
--- Depende de 20261226000000_voces.sql (tabla voces, id integer) y de
--- 20261226010000_biblioteca_fuentes.sql (buscar_biblioteca), que usa la Edge Function.
--- Todo es por usuario (RLS). Lo que calcula la IA lo escribe solo el servidor.
+-- Depende de la tabla voces (id integer), de buscar_biblioteca, que usa la
+-- Edge Function, y de mis_colegas() (20261228000000_estudios.sql): como el
+-- resto de la consulta, lo ven y lo deciden los miembros del estudio.
+-- Lo que calcula la IA lo escribe solo el servidor.
 
 -- ---------------------------------------------------------------------------
 -- Problemas: análisis ampliado
@@ -36,7 +37,7 @@ alter table public.problemas
   -- { "regla_id": "civ-traslado", "notificacion": "2026-12-01" | null, "motivo": "..." }
   -- La fecha de vencimiento la calcula la app con el motor de src/lib/plazos.
   add column if not exists plazo_sugerido jsonb,
-  -- Id de un escrito precargado (src/lib/escritos.ts) o null.
+  -- Id de un escrito precargado (src/lib/escritos/catalogo.ts) o null.
   add column if not exists escrito_sugerido text,
   -- Lo que no se encontró («sin fuente encontrada») y dónde seguir buscando.
   add column if not exists tablero_huecos text;
@@ -149,7 +150,7 @@ set search_path = ''
 as $$
   select exists (
     select 1 from public.problemas p
-    where p.id = p_problema_id and p.user_id = (select auth.uid())
+    where p.id = p_problema_id and p.user_id in (select public.mis_colegas())
   );
 $$;
 
@@ -165,17 +166,17 @@ alter table public.consulta_documentos enable row level security;
 
 create policy "voces de problemas propios" on public.problema_voces
   for all to authenticated
-  using (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()) and public.es_mi_problema(problema_id));
+  using (user_id in (select public.mis_colegas()))
+  with check (user_id in (select public.mis_colegas()) and public.es_mi_problema(problema_id));
 
 create policy "fuentes de problemas propios" on public.problema_fuentes
   for all to authenticated
-  using (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()) and public.es_mi_problema(problema_id));
+  using (user_id in (select public.mis_colegas()))
+  with check (user_id in (select public.mis_colegas()) and public.es_mi_problema(problema_id));
 
 create policy "documentos de consultas propias" on public.consulta_documentos
   for all to authenticated
-  using (user_id = (select auth.uid()))
+  using (user_id in (select public.mis_colegas()))
   with check (
     user_id = (select auth.uid())
     and public.es_mi_consulta(consulta_id)
@@ -186,9 +187,9 @@ create policy "documentos de consultas propias" on public.consulta_documentos
 drop policy if exists "consultas propias" on public.consultas;
 create policy "consultas propias" on public.consultas
   for all to authenticated
-  using (user_id = (select auth.uid()))
+  using (user_id in (select public.mis_colegas()))
   with check (
-    user_id = (select auth.uid())
+    user_id in (select public.mis_colegas())
     and public.es_mi_cliente(cliente_id)
     and (caso_id is null or public.es_mi_caso(caso_id))
   );
@@ -226,7 +227,7 @@ on conflict (id) do nothing;
 
 create policy "documentos: carpeta propia (ver)" on storage.objects
   for select to authenticated
-  using (bucket_id = 'documentos' and (storage.foldername(name))[1] = (select auth.uid())::text);
+  using (bucket_id = 'documentos' and (storage.foldername(name))[1] in (select c::text from public.mis_colegas() c));
 
 create policy "documentos: carpeta propia (subir)" on storage.objects
   for insert to authenticated
@@ -234,4 +235,4 @@ create policy "documentos: carpeta propia (subir)" on storage.objects
 
 create policy "documentos: carpeta propia (borrar)" on storage.objects
   for delete to authenticated
-  using (bucket_id = 'documentos' and (storage.foldername(name))[1] = (select auth.uid())::text);
+  using (bucket_id = 'documentos' and (storage.foldername(name))[1] in (select c::text from public.mis_colegas() c));

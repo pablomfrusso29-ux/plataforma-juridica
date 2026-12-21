@@ -94,6 +94,13 @@ export default function Biblioteca() {
             </View>
             <TextoSuave chico>Texto oficial de la Ley 26.994 y el comentario de Infojus (ed. 2022), artículo por artículo.</TextoSuave>
           </Tarjeta>
+          <Tarjeta onPress={() => router.push('/biblioteca/fallos')}>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+              <InsigniaTipo tipo="fallo" chica />
+              <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>Fallos de Tierra del Fuego</Text>
+            </View>
+            <TextoSuave chico>Índice propio de los fallos que publica el Poder Judicial, con sumario y enlace oficial.</TextoSuave>
+          </Tarjeta>
           {editor ? (
             <Boton titulo="Revisar voces sugeridas" variante="secundario" onPress={() => router.push('/biblioteca/revisar')} />
           ) : null}

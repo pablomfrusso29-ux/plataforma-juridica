@@ -473,6 +473,12 @@
     },
     "analizar-consulta": {
       "verify_jwt": false
+    },
+    "leer-cedula": {
+      "verify_jwt": false
+    },
+    "indexar-fallos": {
+      "verify_jwt": false
     }
   },
 

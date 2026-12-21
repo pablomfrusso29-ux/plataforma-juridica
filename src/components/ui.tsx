@@ -142,7 +142,7 @@ export function Campo({
       <TextInput
         placeholderTextColor="#8A8A8A"
         {...props}
-        style={[estilos.campo, props.multiline && { minHeight: 80, textAlignVertical: 'top' }]}
+        style={[estilos.campo, props.multiline && { minHeight: 80, textAlignVertical: 'top' }, props.style]}
       />
       {ayuda ? <TextoSuave chico>{ayuda}</TextoSuave> : null}
     </View>

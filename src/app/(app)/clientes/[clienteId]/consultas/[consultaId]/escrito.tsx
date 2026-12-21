@@ -8,10 +8,10 @@ import { Text, TextInput, View } from 'react-native';
 import { color, fuenteTitulo, radio } from '@/components/tema';
 import { Aviso, Boton, Cargando, Pantalla, Selector, TextoSuave, estilos } from '@/components/ui';
 import { obtenerTablero } from '@/lib/datos';
-import { ESCRITOS, buscarEscrito } from '@/lib/escritos';
-import { exportarPdf, exportarWord } from '@/lib/exportar';
+import { ESCRITOS, buscarEscrito } from '@/lib/escritos/catalogo';
+import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { hoyISO } from '@/lib/fechas';
-import { armarEscrito, escritoDelProblema, fuentesParaEscrito, informeAHtml } from '@/lib/tablero';
+import { armarEscrito, escritoDelProblema, fuentesParaEscrito } from '@/lib/tablero';
 import { useCarga } from '@/lib/useCarga';
 
 export default function PasarAEscrito() {
@@ -90,8 +90,8 @@ export default function PasarAEscrito() {
           chico
           onPress={() => hacer(() => Clipboard.setStringAsync(actual).then(() => undefined), 'Texto copiado.')}
         />
-        <Boton titulo="Word" variante="secundario" chico onPress={() => hacer(() => exportarWord(informeAHtml(actual, titulo), titulo))} />
-        <Boton titulo="PDF" variante="secundario" chico onPress={() => hacer(() => exportarPdf(informeAHtml(actual, titulo), titulo))} />
+        <Boton titulo="Word" variante="secundario" chico onPress={() => hacer(() => descargarWord(titulo, '', actual))} />
+        <Boton titulo="PDF" variante="secundario" chico onPress={() => hacer(() => descargarPdf(titulo, '', actual))} />
       </View>
       {aviso ? <Aviso tono="primario" texto={aviso} /> : null}
       {errorAccion ? <Aviso texto={errorAccion} /> : null}

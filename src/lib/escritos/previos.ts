@@ -1,5 +1,7 @@
-// Escritos precargados: esqueletos propios, escritos desde cero, que el
-// tablero completa con los hechos del problema y las citas aceptadas.
+// Escritos previos al juicio (carta documento, propuesta, conciliación,
+// demanda, contestación, reclamo): esqueletos propios, escritos desde cero,
+// que el tablero completa con los hechos del problema y las citas aceptadas.
+// Los escritos dentro del expediente están en modelos.ts.
 // No traen normas ni citas fijas: las citas salen siempre de las fuentes del
 // tablero (con su enlace o su registro en la Biblioteca). Lo que falta queda
 // marcado entre corchetes para que el abogado lo complete.
@@ -7,7 +9,7 @@
 // Si se agrega o cambia un id, actualizar ESCRITOS_IDS en
 // supabase/functions/analizar-consulta/index.ts (un test lo controla).
 
-import type { CaminoJuridico } from './tipos';
+import type { CaminoJuridico } from '../tipos';
 
 export type Escrito = {
   id: string;
@@ -21,7 +23,7 @@ export type Escrito = {
   plantilla: string;
 };
 
-export const ESCRITOS: Escrito[] = [
+export const ESCRITOS_PREVIOS: Escrito[] = [
   {
     id: 'carta-documento-intimacion',
     titulo: 'Carta documento de intimación',
@@ -162,16 +164,8 @@ IV. PETITORIO
   },
 ];
 
-export function buscarEscrito(id: string | null | undefined): Escrito | undefined {
-  return id ? ESCRITOS.find((e) => e.id === id) : undefined;
-}
-
-export function escritoPorCamino(camino: CaminoJuridico): Escrito | undefined {
-  return ESCRITOS.find((e) => e.camino === camino);
-}
-
 /** Completa la plantilla. Lo que falta queda entre corchetes. */
-export function completarEscrito(e: Escrito, datos: Partial<Record<string, string | null>>): string {
+export function completarEscrito(e: Pick<Escrito, 'plantilla'>, datos: Partial<Record<string, string | null>>): string {
   return e.plantilla.replace(/\{\{(\w+)\}\}/g, (_, clave: string) => {
     const v = datos[clave]?.trim();
     return v ? v : `[${clave}]`;

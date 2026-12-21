@@ -45,7 +45,7 @@ export type ResultadoPlazo = {
 
 const MAX_DIAS = 365;
 
-function motivoInhabil(
+export function motivoInhabil(
   f: string,
   tipoDias: TipoDias,
 ): { inhabil: boolean; motivo?: string; fuente?: Fuente; dudoso?: DiaEspecial } {

@@ -1,7 +1,7 @@
 // Lógica del Tablero de análisis: arma lo que muestra cada sección a partir
 // de lo que guardó el servidor. Sin React ni Supabase, para poder probarla.
 
-import { buscarEscrito, completarEscrito, escritoPorCamino, type Escrito } from './escritos';
+import { buscarEscrito, escritoPorCamino, type Escrito } from './escritos/catalogo';
 import { calcularPlazo, NOMBRE_TIPO_DIAS, buscarRegla, type Regla, type ResultadoPlazo } from './plazos';
 import {
   CLASES_FUENTE,
@@ -337,9 +337,8 @@ export function armarEscrito(
   const fundamentos = usadas.length
     ? usadas.map((f) => `${f.por_que} (${citaParaCopiar(f)})`).join('\n')
     : '[Sin fuente encontrada: completar con normas y fallos verificados]';
-  return completarEscrito(e, {
+  return e.armar({
     fecha: fechaDDMMAAAA(hoy),
-    cliente: null,
     contraparte: p.contraparte ?? null,
     hechos: p.hechos,
     pretension: p.pretension,

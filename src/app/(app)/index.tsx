@@ -1,9 +1,19 @@
 import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { color, fuenteTitulo, radio } from '@/components/tema';
 import { Aviso, Boton, Cargando, Etiqueta, Pantalla, Rotulo, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
-import { agendaPendiente, marcarVencimiento } from '@/lib/datos';
+import {
+  activarAvisos,
+  avisosDisponibles,
+  calendarioDisponible,
+  descargarCalendario,
+  estadoAvisos,
+  sincronizarAvisos,
+  type EstadoAvisos,
+} from '@/lib/avisos';
+import { agendaPendiente, marcarVencimiento, vencimientosParaAvisos } from '@/lib/datos';
 import { diasEntre, formatoDiaSemana, formatoLargo, hoyISO } from '@/lib/fechas';
 import type { VencimientoConCaso } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
@@ -56,11 +66,104 @@ export default function Hoy() {
         <FilaVencimiento key={v.id} v={v} hoy={hoy} onCambio={recargar} />
       ))}
 
+      <AvisosYCalendario agenda={datos} />
+
       <TextoSuave chico>
         Los vencimientos los cargás vos. El control del plazo es siempre del profesional.
       </TextoSuave>
     </Pantalla>
   );
+}
+
+/**
+ * En el teléfono: avisos la víspera y el día de cada vencimiento, que se
+ * reprograman cada vez que cambia la agenda. En la web: descargar el
+ * calendario (.ics) para sumarlo a Google Calendar u Outlook.
+ */
+function AvisosYCalendario({ agenda }: { agenda: VencimientoConCaso[] | null }) {
+  const [estado, setEstado] = useState<EstadoAvisos | null>(null);
+  const [mensaje, setMensaje] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+
+  useEffect(() => {
+    if (!avisosDisponibles) return;
+    estadoAvisos()
+      .then(setEstado)
+      .catch(() => setEstado('no_disponible'));
+  }, []);
+
+  // Cada vez que se recarga la agenda, se reprograman los avisos.
+  useEffect(() => {
+    if (!agenda || estado !== 'activos') return;
+    vencimientosParaAvisos()
+      .then(sincronizarAvisos)
+      .catch(() => {});
+  }, [agenda, estado]);
+
+  if (avisosDisponibles && estado && estado !== 'activos') {
+    return (
+      <Tarjeta>
+        <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>Avisos de vencimientos</Text>
+        <TextoSuave>
+          {estado === 'denegados'
+            ? 'Los avisos están desactivados para esta app. Activalos en los ajustes del teléfono.'
+            : 'Te avisamos la víspera a las 9 y el mismo día a las 8 de cada vencimiento.'}
+        </TextoSuave>
+        {estado === 'sin_pedir' ? (
+          <View style={{ flexDirection: 'row' }}>
+            <Boton
+              titulo="Activar avisos"
+              chico
+              cargando={ocupado}
+              onPress={async () => {
+                setOcupado(true);
+                try {
+                  const ok = await activarAvisos();
+                  setEstado(ok ? 'activos' : await estadoAvisos());
+                } finally {
+                  setOcupado(false);
+                }
+              }}
+            />
+          </View>
+        ) : null}
+      </Tarjeta>
+    );
+  }
+
+  if (calendarioDisponible) {
+    return (
+      <View style={{ gap: 6 }}>
+        <View style={{ flexDirection: 'row' }}>
+          <Boton
+            titulo="Descargar calendario (.ics)"
+            variante="secundario"
+            chico
+            cargando={ocupado}
+            onPress={async () => {
+              setOcupado(true);
+              setMensaje(null);
+              try {
+                const v = await vencimientosParaAvisos();
+                await descargarCalendario(v);
+                setMensaje(
+                  v.length
+                    ? `Bajó un archivo con ${v.length} vencimiento${v.length === 1 ? '' : 's'} de los próximos 90 días. Abrilo o importalo en Google Calendar, Outlook o el calendario del teléfono.`
+                    : 'No hay vencimientos pendientes en los próximos 90 días.',
+                );
+              } catch (e) {
+                setMensaje(e instanceof Error ? e.message : String(e));
+              } finally {
+                setOcupado(false);
+              }
+            }}
+          />
+        </View>
+        {mensaje ? <TextoSuave chico>{mensaje}</TextoSuave> : null}
+      </View>
+    );
+  }
+  return null;
 }
 
 function Contador({ numero, texto, urgente }: { numero: number; texto: string; urgente?: boolean }) {
