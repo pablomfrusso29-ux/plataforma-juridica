@@ -1,5 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
+import type { VencimientoParaAviso } from './avisos/plan';
 import { hoyISO, sumarDias } from './fechas';
 import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
 import { supabase } from './supabase';
@@ -48,6 +49,27 @@ export async function agendaPendiente(): Promise<VencimientoConCaso[]> {
       .lte('fecha', hasta)
       .order('fecha', { ascending: true }),
   );
+}
+
+/** Vencimientos pendientes de hoy a 90 días, para los avisos y el calendario. */
+export async function vencimientosParaAvisos(): Promise<VencimientoParaAviso[]> {
+  const filas = o<VencimientoConCaso[]>(
+    await supabase
+      .from('vencimientos')
+      .select('*, casos(id, titulo, cliente_id, clientes(nombre)), expedientes(id, caratula, numero, organismo, tipo)')
+      .eq('cumplido', false)
+      .gte('fecha', hoyISO())
+      .lte('fecha', sumarDias(hoyISO(), 90))
+      .order('fecha', { ascending: true }),
+  );
+  return filas.map((v) => ({
+    id: v.id,
+    titulo: v.titulo,
+    fecha: v.fecha,
+    norma: v.norma,
+    caso: v.casos?.titulo ?? null,
+    cliente: v.casos?.clientes?.nombre ?? null,
+  }));
 }
 
 // --- Clientes ---------------------------------------------------------------
