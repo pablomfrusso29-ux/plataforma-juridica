@@ -131,6 +131,12 @@ Avisos que siempre se muestran: confirmar la fecha con la constancia de diligenc
 
 Usa la misma clave `ANTHROPIC_API_KEY` y los reintentos del servidor ante rechazos (`fallbacks: "default"`).
 
+## Escritos
+
+En cada expediente, «Escritos» lista los escritos guardados y los modelos para empezar uno (`src/lib/escritos/modelos.ts`, 12 modelos redactados desde cero: presentación, documental, pronto despacho, autorización, contestación de traslado, reposición, aclaratoria y apelación de interlocutoria del CPCC, y reconsideración, jerárquico, aclaratoria y vista en el procedimiento administrativo). Los campos comunes salen del expediente, del cliente y del perfil; lo que falta queda marcado «[completar: …]». Los modelos que se fundan en un plazo citan la norma de esa regla del motor de plazos, ya cotejada; los demás no citan normas. El texto se corrige en la app y se guarda en la tabla `escritos` (migración `20261229000000_escritos.sql`, visible para el estudio).
+
+Descarga: Word con la librería `docx` y PDF con `expo-print` en el teléfono (se abre el menú de compartir) y con el diálogo de impresión del navegador en la web («Guardar como PDF»). Formato A4, Times New Roman 12, interlineado 1,5.
+
 ## Puesta en marcha
 
 1. Creá un proyecto en [Supabase](https://supabase.com/dashboard).
@@ -273,7 +279,7 @@ npm run test:plazos
 ```bash
 npx tsc --noEmit
 npx expo lint
-npm run test:plazos && npm run test:voces && npm run test:avisos && npm run test:cedula
+npm run test:plazos && npm run test:voces && npm run test:avisos && npm run test:cedula && npm run test:escritos
 ```
 
 ## Reglas del proyecto
