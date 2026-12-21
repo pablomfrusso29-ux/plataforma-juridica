@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Cargando, Pantalla, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
+import { mimeDeCedula } from '@/lib/cedula/lectura';
 import { guardarCompartido } from '@/lib/compartido';
 import { listarCasosAbiertos, mimeDeAudio } from '@/lib/datos';
 import { normalizar } from '@/lib/tesauro';
@@ -22,6 +23,7 @@ export default function Compartido() {
 
   const archivos = resolvedSharedPayloads.filter((p) => p.contentUri);
   const audio = archivos.find(esAudio);
+  const cedula = audio ? undefined : archivos.find((p) => mimeDeCedula(p.originalName ?? '', p.contentMimeType ?? null));
   const q = normalizar(busqueda);
   const lista = (casos ?? []).filter((c) => !q || normalizar(`${c.titulo} ${c.clientes?.nombre ?? ''}`).includes(q)).slice(0, 10);
 
@@ -50,12 +52,32 @@ export default function Compartido() {
         </Tarjeta>
       ) : null}
 
-      {archivos.length > 0 && !audio ? (
+      {cedula ? (
         <Tarjeta>
-          <TextoSuave>
-            Por ahora se pueden recibir audios (para transcribirlos en un caso). Los PDF y las fotos de cédulas se van a
-            poder subir para calcular el plazo.
-          </TextoSuave>
+          <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>{cedula.originalName ?? 'Cédula'}</Text>
+          <TextoSuave chico>Si es una cédula, la leemos y calculamos el plazo. Revisás todo antes de agendarlo.</TextoSuave>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Boton
+              titulo="Leer la cédula"
+              chico
+              onPress={() => {
+                guardarCompartido({
+                  uri: cedula.contentUri!,
+                  name: cedula.originalName ?? 'cedula.pdf',
+                  mimeType: cedula.contentMimeType,
+                  size: cedula.contentSize,
+                });
+                router.replace({ pathname: '/plazos', params: { cedula: '1' } });
+              }}
+            />
+            <Boton titulo="Descartar" variante="texto" chico onPress={descartar} />
+          </View>
+        </Tarjeta>
+      ) : null}
+
+      {archivos.length > 0 && !audio && !cedula ? (
+        <Tarjeta>
+          <TextoSuave>Se pueden recibir audios (para transcribirlos en un caso) y cédulas en PDF o foto (para calcular el plazo).</TextoSuave>
           <Boton titulo="Volver" variante="secundario" chico onPress={descartar} />
         </Tarjeta>
       ) : null}

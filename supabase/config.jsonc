@@ -473,6 +473,9 @@
     },
     "analizar-consulta": {
       "verify_jwt": false
+    },
+    "leer-cedula": {
+      "verify_jwt": false
     }
   },
 

@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
 import type { VencimientoParaAviso } from './avisos/plan';
+import { aBase64, interpretarLectura, MAX_BYTES_CEDULA, mimeDeCedula, reglasParaLeer, type LecturaIA } from './cedula/lectura';
 import { hoyISO, sumarDias } from './fechas';
 import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
 import { supabase } from './supabase';
@@ -815,4 +816,29 @@ export async function minutosEstimados(userId: string): Promise<{ minutos_por_an
 
 export async function guardarMinutosEstimados(userId: string, datos: { minutos_por_analisis: number; minutos_por_busqueda: number }) {
   o(await supabase.from('perfiles').update(datos).eq('id', userId).select('id'));
+}
+
+// --- Cédulas ----------------------------------------------------------------
+
+/**
+ * Manda una cédula (PDF o foto) al servidor para que la IA lea los datos. El
+ * archivo no se guarda. Devuelve la lectura ya validada contra las reglas.
+ */
+export async function leerCedula(archivo: { uri: string; name: string; mimeType: string | null; size: number | null }) {
+  const mime = mimeDeCedula(archivo.name, archivo.mimeType);
+  if (!mime) throw new Error('Subí un PDF o una foto JPG, PNG o WEBP.');
+  if (archivo.size && archivo.size > MAX_BYTES_CEDULA) throw new Error('El archivo supera los 10 MB.');
+  const buffer = await (await fetch(archivo.uri)).arrayBuffer();
+  if (buffer.byteLength > MAX_BYTES_CEDULA) throw new Error('El archivo supera los 10 MB.');
+  const { data, error } = await supabase.functions.invoke('leer-cedula', {
+    body: { archivo_base64: aBase64(buffer), mime, reglas: reglasParaLeer() },
+  });
+  if (error) {
+    if (error instanceof FunctionsHttpError) {
+      const cuerpo = await error.context.json().catch(() => null);
+      if (cuerpo?.error) throw new Error(cuerpo.error);
+    }
+    throw new Error('No se pudo comunicar con el servidor. Revisá la conexión y probá de nuevo.');
+  }
+  return interpretarLectura((data as { lectura: LecturaIA }).lectura, hoyISO());
 }

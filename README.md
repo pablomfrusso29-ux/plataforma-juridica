@@ -123,6 +123,14 @@ En el teléfono, la pantalla Hoy ofrece activar los avisos: la víspera a las 9 
 
 En Android, un audio compartido desde WhatsApp (o cualquier app) abre la pantalla `compartido`, que pide elegir el caso y lleva al formulario de audio con el archivo ya cargado. Usa la función experimental de recibir archivos de `expo-sharing` y necesita una compilación propia de la app (no funciona en Expo Go ni en la web). En iPhone requiere una extensión de compartir, que queda para cuando se publique en la App Store.
 
+## Subí la cédula
+
+En la pantalla Plazos, «Subí la cédula» manda un PDF o una foto (JPG, PNG, WEBP, hasta 10 MB) a la función del servidor `leer-cedula`. Claude lee tribunal, carátula, expediente, fecha de notificación, qué se notifica y elige, si encaja claramente, uno de los plazos cargados, con fragmentos de la cédula que lo respaldan. La IA no calcula nada: la app valida la fecha y el plazo (`src/lib/cedula/lectura.ts`) y el vencimiento lo calcula el motor de plazos, con la norma de cada paso. El archivo no se guarda. También se puede compartir una cédula desde WhatsApp (Android).
+
+Avisos que siempre se muestran: confirmar la fecha con la constancia de diligenciamiento; si el plazo es común, corre desde la última notificación (Ley 147, art. 168); y en las notificaciones electrónicas, el momento en que se tienen por notificadas lo fija la reglamentación del Superior Tribunal, que la app todavía no tiene cargada.
+
+Usa la misma clave `ANTHROPIC_API_KEY` y los reintentos del servidor ante rechazos (`fallbacks: "default"`).
+
 ## Puesta en marcha
 
 1. Creá un proyecto en [Supabase](https://supabase.com/dashboard).
@@ -265,6 +273,7 @@ npm run test:plazos
 ```bash
 npx tsc --noEmit
 npx expo lint
+npm run test:plazos && npm run test:voces && npm run test:avisos && npm run test:cedula
 ```
 
 ## Reglas del proyecto
