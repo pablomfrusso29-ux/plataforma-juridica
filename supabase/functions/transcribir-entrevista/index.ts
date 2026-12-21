@@ -151,6 +151,14 @@ function mensajeDeepgram(status: number, cuerpo: string): string {
   return `Deepgram respondió con un error (${status}). Probá de nuevo más tarde.`;
 }
 
+/** El usuario y, si está en un estudio, sus colegas (ver 20261228000000_estudios.sql). */
+async function colegasDe(admin: SupabaseClient, userId: string): Promise<string[]> {
+  const { data, error } = await admin.rpc('colegas_de', { p_user_id: userId });
+  if (error || !Array.isArray(data)) return [userId];
+  const ids = data.map((x: unknown) => (typeof x === 'string' ? x : (x as Record<string, string>).colegas_de)).filter(Boolean);
+  return ids.length ? ids : [userId];
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return responder(405, { error: 'Método no permitido.' });
@@ -165,6 +173,7 @@ Deno.serve(async (req) => {
   const { data: usuario, error: errorUsuario } = await admin.auth.getUser(token);
   if (errorUsuario || !usuario.user) return responder(401, { error: 'La sesión no es válida. Volvé a ingresar.' });
   const userId = usuario.user.id;
+  const colegas = await colegasDe(admin, userId);
 
   let entrevistaId: string | undefined;
   let accion: string | undefined;
@@ -183,7 +192,7 @@ Deno.serve(async (req) => {
     .from('entrevistas')
     .select('id, storage_path, consentimiento_cliente, consentimiento_fecha, estado, transcripcion')
     .eq('id', entrevistaId)
-    .eq('user_id', userId)
+    .in('user_id', colegas)
     .maybeSingle();
   if (errorLectura) return responder(500, { error: errorLectura.message });
   if (!entrevista) return responder(404, { error: 'La entrevista no existe o no es tuya.' });

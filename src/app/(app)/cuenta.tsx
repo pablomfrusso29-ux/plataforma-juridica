@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { SeccionEstudio } from '@/components/Estudio';
 import { Seccion } from '@/components/secciones';
 import { Aviso, Boton, Campo, Pantalla, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -20,6 +21,7 @@ export default function Cuenta() {
         <TextoSuave>{sesion?.user.email}</TextoSuave>
         <TextoSuave chico>Jurisdicción: Tierra del Fuego</TextoSuave>
       </Tarjeta>
+      {sesion ? <SeccionEstudio userId={sesion.user.id} /> : null}
       {sesion ? <MinutosEstimados userId={sesion.user.id} /> : null}
       <Boton
         titulo="Cerrar sesión"
@@ -43,14 +45,14 @@ function MinutosEstimados({ userId }: { userId: string }) {
   const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
-    minutosEstimados()
+    minutosEstimados(userId)
       .then((m) => {
         if (!m) return;
         setAnalisis(String(m.minutos_por_analisis));
         setBusqueda(String(m.minutos_por_busqueda));
       })
       .catch(() => {});
-  }, []);
+  }, [userId]);
 
   return (
     <Seccion titulo="Tiempo que se anota solo">

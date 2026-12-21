@@ -786,8 +786,9 @@ export async function borrarCobro(id: string) {
   o(await supabase.from('cobros').delete().eq('id', id).select('id'));
 }
 
-export async function minutosEstimados(): Promise<{ minutos_por_analisis: number; minutos_por_busqueda: number } | null> {
-  return o(await supabase.from('perfiles').select('minutos_por_analisis, minutos_por_busqueda').maybeSingle());
+export async function minutosEstimados(userId: string): Promise<{ minutos_por_analisis: number; minutos_por_busqueda: number } | null> {
+  // Con estudio, también se ven los perfiles de los colegas: se filtra el propio.
+  return o(await supabase.from('perfiles').select('minutos_por_analisis, minutos_por_busqueda').eq('id', userId).maybeSingle());
 }
 
 export async function guardarMinutosEstimados(userId: string, datos: { minutos_por_analisis: number; minutos_por_busqueda: number }) {
