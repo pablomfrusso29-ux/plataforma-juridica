@@ -169,6 +169,17 @@ export default function FichaConsulta() {
             />
           </View>
         ) : null}
+        {datos.problemas.length > 0 ? (
+          <View style={{ flexDirection: 'row' }}>
+            <Boton
+              titulo="Abrir el tablero de análisis"
+              chico
+              onPress={() =>
+                router.push({ pathname: '/clientes/[clienteId]/consultas/[consultaId]/tablero', params: { clienteId, consultaId } })
+              }
+            />
+          </View>
+        ) : null}
         <TextoSuave chico>
           Análisis hecho con IA a partir de lo que contó el cliente: es una propuesta para que decidas vos. Volver a
           analizar reemplaza los problemas que todavía no aceptaste ni descartaste.

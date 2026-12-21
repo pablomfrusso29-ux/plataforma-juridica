@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { color, fuenteTitulo, radio } from '@/components/tema';
-import { Aviso, Cargando, Etiqueta, Pantalla, Rotulo, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
+import { Aviso, Boton, Cargando, Etiqueta, Pantalla, Rotulo, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
 import { agendaPendiente, marcarVencimiento } from '@/lib/datos';
 import { diasEntre, formatoDiaSemana, formatoLargo, hoyISO } from '@/lib/fechas';
 import type { VencimientoConCaso } from '@/lib/tipos';
@@ -23,6 +23,8 @@ export default function Hoy() {
         <TextoSuave>{formatoLargo(hoy)}</TextoSuave>
         <Titulo>Hoy</Titulo>
       </View>
+
+      <Boton titulo="Analizar un caso" onPress={() => router.push('/clientes/analizar')} />
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Contador numero={deHoy.length + atrasados.length} texto={atrasados.length ? 'vencen hoy o atrasados' : 'vencen hoy'} urgente />

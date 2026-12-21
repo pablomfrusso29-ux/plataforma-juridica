@@ -1,0 +1,460 @@
+// Piezas del Tablero de análisis: la columna de cada problema con sus nueve
+// secciones fijas y la tarjeta de cada fuente.
+import * as Clipboard from 'expo-clipboard';
+import { router, type Href } from 'expo-router';
+import { useState, type ReactNode } from 'react';
+import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
+
+import { formatoLargo, leerFecha } from '@/lib/fechas';
+import {
+  agruparPorClase,
+  balance,
+  descripcionRegla,
+  enItems,
+  escritoDelProblema,
+  estadoSeccion,
+  organoYFecha,
+  rutaFicha,
+  rutaVoz,
+  SIN_FUENTE,
+  citaParaCopiar,
+  type Seccion as IdSeccion,
+} from '@/lib/tablero';
+import { buscarRegla, calcularPlazo } from '@/lib/plazos';
+import {
+  NOMBRE_CAMINO,
+  NOMBRE_FUERZA,
+  NOMBRE_POSICION,
+  type ClaseFuente,
+  type FuenteProblema,
+  type Problema,
+  type VozDeProblema,
+} from '@/lib/tipos';
+
+import { ElegirCaso } from './ElegirCaso';
+import { color, fuenteTitulo, radio } from './tema';
+import { Aviso, Boton, Campo, Etiqueta, TextoSuave, estilos } from './ui';
+
+const TONO_POSICION = { a_favor: 'ok', en_contra: 'urgente', neutra: 'neutro' } as const;
+const BORDE_POSICION = { a_favor: color.ok, en_contra: color.urgenteFuerte, neutra: color.bordeFuerte };
+
+export type AccionesFuente = {
+  /** Caso al que se agregan las fuentes, si ya hay uno. */
+  casoId: string | null;
+  onDecidir: (f: FuenteProblema, decision: FuenteProblema['decision']) => Promise<void>;
+  onAgregarAlCaso: (f: FuenteProblema, casoId: string) => Promise<boolean>;
+  onError: (e: string) => void;
+};
+
+/** Encabezado de sección: número, título y estado de carga propio. */
+function Bloque({
+  titulo,
+  estado,
+  children,
+}: {
+  titulo: string;
+  estado: ReturnType<typeof estadoSeccion>;
+  children: ReactNode;
+}) {
+  return (
+    <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: color.borde, paddingTop: 12 }}>
+      <Text style={{ fontSize: 13, fontWeight: '700', letterSpacing: 0.6, color: color.primario, textTransform: 'uppercase' }}>
+        {titulo}
+      </Text>
+      {estado.tipo === 'cargando' ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLiveRegion="polite">
+          <ActivityIndicator color={color.primario} size="small" />
+          <TextoSuave>{estado.mensaje}</TextoSuave>
+        </View>
+      ) : estado.tipo === 'pendiente' ? (
+        <TextoSuave>Esperando el análisis…</TextoSuave>
+      ) : estado.tipo === 'error' ? (
+        <Aviso texto={estado.mensaje} />
+      ) : (
+        children
+      )}
+    </View>
+  );
+}
+
+function Parrafo({ children, suave }: { children: ReactNode; suave?: boolean }) {
+  return (
+    <Text selectable style={{ fontSize: 15, lineHeight: 22, color: suave ? color.textoSuave : color.texto }}>
+      {children}
+    </Text>
+  );
+}
+
+function Lista({ items, numerada }: { items: string[]; numerada?: boolean }) {
+  return (
+    <View style={{ gap: 6 }}>
+      {items.map((t, i) => (
+        <View key={i} style={{ flexDirection: 'row', gap: 8 }}>
+          <Text style={{ fontSize: 15, lineHeight: 22, color: color.primario, fontWeight: '700', minWidth: 16 }}>
+            {numerada ? `${i + 1}.` : '•'}
+          </Text>
+          <Text selectable style={{ flex: 1, fontSize: 15, lineHeight: 22, color: color.texto }}>
+            {t}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function irA(ruta: string) {
+  router.push(ruta as Href);
+}
+
+export function TarjetaFuente({ f, acciones }: { f: FuenteProblema; acciones: AccionesFuente }) {
+  const [verTexto, setVerTexto] = useState(false);
+  const [eligiendoCaso, setEligiendoCaso] = useState(false);
+  const [estado, setEstado] = useState<string | null>(null);
+  const ficha = rutaFicha(f);
+  const sub = organoYFecha(f);
+  const descartada = f.decision === 'descartada';
+
+  async function agregar(casoId: string) {
+    const nuevo = await acciones.onAgregarAlCaso(f, casoId);
+    setEstado(nuevo ? 'Agregada al caso' : 'Ya estaba en el caso');
+    setEligiendoCaso(false);
+  }
+
+  return (
+    <View
+      style={{
+        gap: 6,
+        backgroundColor: color.superficie,
+        borderWidth: 1,
+        borderColor: color.borde,
+        borderLeftWidth: 4,
+        borderLeftColor: BORDE_POSICION[f.posicion],
+        borderRadius: radio.chico,
+        padding: 12,
+        opacity: descartada ? 0.6 : 1,
+      }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        <Etiqueta texto={NOMBRE_POSICION[f.posicion]} tono={TONO_POSICION[f.posicion]} />
+        <Etiqueta texto={NOMBRE_FUERZA[f.fuerza]} tono="primario" />
+        {f.origen === 'web' ? <Etiqueta texto="Sitio oficial" /> : null}
+        {f.origen === 'propia' ? <Etiqueta texto="Tu biblioteca" /> : null}
+        {!f.enlace_publico ? <Etiqueta texto="Sin enlace público" /> : null}
+        {f.decision === 'aceptada' ? <Etiqueta texto="Aceptada" tono="ok" /> : null}
+      </View>
+
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => (ficha ? irA(ficha) : f.url ? Linking.openURL(f.url).catch(() => acciones.onError('No se pudo abrir el enlace.')) : null)}>
+        <Text style={{ fontSize: 16, lineHeight: 21, fontWeight: '600', color: color.texto }}>{f.titulo}</Text>
+      </Pressable>
+      {sub ? <TextoSuave chico>{sub}</TextoSuave> : null}
+
+      <Text selectable style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>
+        <Text style={{ fontWeight: '700' }}>Por qué aplica: </Text>
+        {f.por_que}
+      </Text>
+      {f.regla && f.clase !== 'Normativa' ? (
+        <Text selectable style={{ fontSize: 14, lineHeight: 20, color: color.textoSuave, fontStyle: f.origen === 'web' ? 'italic' : 'normal' }}>
+          {f.origen === 'web' ? `«${f.regla}»` : `Regla: ${f.regla}`}
+        </Text>
+      ) : null}
+
+      {f.texto ? (
+        <View style={{ gap: 4 }}>
+          <Pressable accessibilityRole="button" onPress={() => setVerTexto(!verTexto)} style={{ paddingVertical: 4 }}>
+            <Text style={{ fontSize: 14, fontWeight: '600', color: color.primario }}>
+              {verTexto ? '▾ Ocultar texto vigente' : '▸ Ver texto vigente'}
+            </Text>
+          </Pressable>
+          {verTexto ? (
+            <Text selectable style={{ fontSize: 14, lineHeight: 21, color: color.texto, backgroundColor: color.neutroSuave, padding: 10, borderRadius: radio.chico }}>
+              {f.texto}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      <View style={[estilos.fila, { gap: 4 }]}>
+        {ficha ? <Boton titulo="Abrir ficha" variante="texto" chico onPress={() => irA(ficha)} /> : null}
+        {!ficha && f.url ? (
+          <Boton
+            titulo="Abrir fuente"
+            variante="texto"
+            chico
+            onPress={() => Linking.openURL(f.url!).catch(() => acciones.onError('No se pudo abrir el enlace.'))}
+          />
+        ) : null}
+        {f.clase === 'Doctrina' && f.ccyc_articulo ? (
+          <Boton titulo="Ver comentario" variante="texto" chico onPress={() => irA(`/biblioteca/ccyc/${f.ccyc_articulo}`)} />
+        ) : null}
+        <Boton
+          titulo="Copiar cita"
+          variante="texto"
+          chico
+          onPress={async () => {
+            await Clipboard.setStringAsync(citaParaCopiar(f));
+            setEstado('Cita copiada');
+          }}
+        />
+        {!descartada ? (
+          <Boton
+            titulo="Agregar al caso"
+            variante="texto"
+            chico
+            onPress={async () => {
+              try {
+                if (acciones.casoId) await agregar(acciones.casoId);
+                else setEligiendoCaso(true);
+              } catch (e) {
+                acciones.onError(e instanceof Error ? e.message : String(e));
+              }
+            }}
+          />
+        ) : null}
+        <Boton
+          titulo={descartada ? 'Restaurar' : 'Descartar'}
+          variante="texto"
+          chico
+          onPress={() => acciones.onDecidir(f, descartada ? null : 'descartada')}
+        />
+      </View>
+      {estado ? <TextoSuave chico>{estado}</TextoSuave> : null}
+      {eligiendoCaso ? (
+        <ElegirCaso yaVinculados={[]} onVincular={(casoId) => agregar(casoId)} onCancelar={() => setEligiendoCaso(false)} />
+      ) : null}
+    </View>
+  );
+}
+
+function SeccionFuentes({
+  titulo,
+  fuentes,
+  estado,
+  acciones,
+}: {
+  titulo: string;
+  fuentes: ReturnType<typeof agruparPorClase>[ClaseFuente];
+  estado: ReturnType<typeof estadoSeccion>;
+  acciones: AccionesFuente;
+}) {
+  const [verDescartadas, setVerDescartadas] = useState(false);
+  return (
+    <Bloque titulo={`${titulo} (${fuentes.visibles.length})`} estado={estado}>
+      {fuentes.visibles.length === 0 ? <TextoSuave>{SIN_FUENTE}</TextoSuave> : null}
+      {fuentes.visibles.map((f) => (
+        <TarjetaFuente key={f.id} f={f} acciones={acciones} />
+      ))}
+      {fuentes.descartadas.length > 0 ? (
+        <Boton
+          titulo={verDescartadas ? 'Ocultar descartadas' : `Ver descartadas (${fuentes.descartadas.length})`}
+          variante="texto"
+          chico
+          onPress={() => setVerDescartadas(!verDescartadas)}
+        />
+      ) : null}
+      {verDescartadas ? fuentes.descartadas.map((f) => <TarjetaFuente key={f.id} f={f} acciones={acciones} />) : null}
+    </Bloque>
+  );
+}
+
+function SeccionPlazos({ p }: { p: Problema }) {
+  const s = p.plazo_sugerido;
+  const [fechaTexto, setFechaTexto] = useState('');
+  const regla = s?.regla_id ? (buscarRegla(s.regla_id) ?? null) : null;
+  const notificacion = s?.notificacion ?? leerFecha(fechaTexto);
+  let vencimiento: string | null = null;
+  let avisos: string[] = [];
+  if (regla && notificacion) {
+    try {
+      const r = calcularPlazo({ notificacion, dias: regla.dias, fuero: regla.fuero, tipoDias: regla.tipoDias });
+      vencimiento = r.vencimiento;
+      avisos = r.avisos;
+    } catch {
+      vencimiento = null;
+    }
+  }
+  const documentos = enItems(p.documentos);
+  return (
+    <View style={{ gap: 8 }}>
+      {regla ? (
+        <View
+          style={{
+            gap: 6,
+            padding: 12,
+            borderRadius: radio.chico,
+            borderWidth: 1.5,
+            borderColor: vencimiento ? color.urgenteFuerte : color.bordeFuerte,
+            backgroundColor: vencimiento ? color.urgenteSuave : color.superficie,
+          }}>
+          {vencimiento ? (
+            <Text style={{ fontSize: 17, fontWeight: '700', color: color.urgente }}>Vence el {formatoLargo(vencimiento)}</Text>
+          ) : null}
+          <Text selectable style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>
+            {descripcionRegla(regla)}
+          </Text>
+          {s?.notificacion ? (
+            <TextoSuave chico>Notificación según el relato: {formatoLargo(s.notificacion)}. Verificala en la cédula.</TextoSuave>
+          ) : (
+            <Campo
+              etiqueta="Fecha de notificación (para calcular)"
+              value={fechaTexto}
+              onChangeText={setFechaTexto}
+              placeholder="dd/mm/aaaa"
+              inputMode="numeric"
+            />
+          )}
+          {avisos.slice(0, 2).map((a, i) => (
+            <TextoSuave key={i} chico>
+              {a}
+            </TextoSuave>
+          ))}
+        </View>
+      ) : null}
+      {s?.motivo ? <Parrafo>{s.motivo}</Parrafo> : p.plazos ? <Parrafo>{p.plazos}</Parrafo> : null}
+      {!regla && !s?.motivo && !p.plazos ? <TextoSuave>No surge un plazo del relato.</TextoSuave> : null}
+      {documentos.length ? (
+        <>
+          <Text style={{ fontSize: 14, fontWeight: '700', color: color.texto }}>Documentos a pedir</Text>
+          <Lista items={documentos} />
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+export function ColumnaProblema({
+  p,
+  fuentes,
+  voces,
+  ahora,
+  acciones,
+  encabezado,
+}: {
+  p: Problema;
+  fuentes: FuenteProblema[];
+  voces: VozDeProblema[];
+  ahora: number;
+  acciones: AccionesFuente;
+  /** Botones del problema (aceptar, pasar a escrito, reanalizar…). */
+  encabezado?: ReactNode;
+}) {
+  const est = (s: IdSeccion) => estadoSeccion(p, s, ahora);
+  const grupos = agruparPorClase(fuentes);
+  const preguntas = enItems(p.preguntas);
+  const b = balance(fuentes);
+  const escrito = escritoDelProblema(p);
+  return (
+    <View style={{ gap: 12 }}>
+      {encabezado}
+      {p.tablero_estado === 'listo' ? (
+        <TextoSuave chico>
+          {b.a_favor} a favor · {b.en_contra} en contra · {b.neutra} neutras
+        </TextoSuave>
+      ) : null}
+
+      <Bloque titulo="1. Hechos relevantes" estado={est('hechos')}>
+        {p.hechos ? <Parrafo>{p.hechos}</Parrafo> : <TextoSuave>Sin hechos cargados.</TextoSuave>}
+        {p.pretension ? (
+          <Parrafo>
+            <Text style={{ fontWeight: '700' }}>Qué quiere el cliente: </Text>
+            {p.pretension}
+          </Parrafo>
+        ) : null}
+        {preguntas.length ? (
+          <>
+            <Text style={{ fontSize: 14, fontWeight: '700', color: color.texto }}>Preguntas pendientes al cliente</Text>
+            <Lista items={preguntas} />
+          </>
+        ) : null}
+      </Bloque>
+
+      <Bloque titulo="2. Voces" estado={est('voces')}>
+        {voces.length === 0 ? <TextoSuave>Sin voces del tesauro.</TextoSuave> : null}
+        <View style={estilos.fila}>
+          {voces.map((v) => (
+            <Pressable
+              key={v.voz_id}
+              accessibilityRole="link"
+              onPress={() => irA(rutaVoz(v.voz_id))}
+              style={({ pressed }) => [
+                {
+                  borderWidth: 1,
+                  borderColor: color.primario,
+                  borderRadius: 16,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  backgroundColor: pressed ? color.primarioSuave : color.superficie,
+                },
+              ]}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: color.primario }}>{v.voces?.nombre ?? `Voz ${v.voz_id}`}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Bloque>
+
+      <SeccionFuentes titulo="3. Normativa" fuentes={grupos.Normativa} estado={est('Normativa')} acciones={acciones} />
+      <SeccionFuentes titulo="4. Precedentes" fuentes={grupos.Precedentes} estado={est('Precedentes')} acciones={acciones} />
+      <SeccionFuentes titulo="5. Fallos" fuentes={grupos.Fallos} estado={est('Fallos')} acciones={acciones} />
+      <SeccionFuentes titulo="6. Doctrina" fuentes={grupos.Doctrina} estado={est('Doctrina')} acciones={acciones} />
+
+      <Bloque titulo="7. Contraargumentos y respuesta" estado={est('contraargumentos')}>
+        {p.contraargumentos.length === 0 ? <TextoSuave>Sin contraargumentos previstos.</TextoSuave> : null}
+        {p.contraargumentos.map((c, i) => (
+          <View key={i} style={{ gap: 4, backgroundColor: color.neutroSuave, borderRadius: radio.chico, padding: 10 }}>
+            <Parrafo>
+              <Text style={{ fontWeight: '700' }}>La otra parte puede decir: </Text>
+              {c.argumento}
+            </Parrafo>
+            <Parrafo>
+              <Text style={{ fontWeight: '700', color: color.ok }}>Respuesta: </Text>
+              {c.respuesta}
+            </Parrafo>
+          </View>
+        ))}
+      </Bloque>
+
+      <Bloque titulo="8. Estrategia y camino" estado={est('estrategia')}>
+        <Etiqueta texto={NOMBRE_CAMINO[p.camino]} tono="primario" />
+        {p.por_que_camino ? <Parrafo suave>{p.por_que_camino}</Parrafo> : null}
+        {p.estrategia.length ? <Lista items={p.estrategia} numerada /> : null}
+        {p.riesgos.length ? (
+          <>
+            <Text style={{ fontSize: 14, fontWeight: '700', color: color.urgente }}>Riesgos</Text>
+            <Lista items={p.riesgos} />
+          </>
+        ) : null}
+        {escrito ? <TextoSuave chico>Escrito sugerido: {escrito.titulo}</TextoSuave> : null}
+      </Bloque>
+
+      <Bloque titulo="9. Plazos y documentos" estado={est('plazos')}>
+        <SeccionPlazos p={p} />
+      </Bloque>
+
+      {p.tablero_huecos && p.tablero_estado === 'listo' ? (
+        <View style={{ gap: 4, borderTopWidth: 1, borderTopColor: color.borde, paddingTop: 12 }}>
+          <Text style={{ fontSize: 13, fontWeight: '700', letterSpacing: 0.6, color: color.textoSuave, textTransform: 'uppercase' }}>
+            Lo que falta
+          </Text>
+          <Lista items={enItems(p.tablero_huecos)} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Título del problema para la cabecera de su columna o de su acordeón. */
+export function TituloProblema({ p, numero }: { p: Problema; numero: number }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={{ fontFamily: fuenteTitulo, fontSize: 21, lineHeight: 26, color: color.texto }}>
+        {numero}. {p.titulo}
+      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {p.urgencia === 'alta' ? <Etiqueta texto="Urgente" tono="urgente" /> : null}
+        {p.materia ? <Etiqueta texto={p.materia} /> : null}
+        {p.estado === 'aceptado' ? <Etiqueta texto="Aceptado" tono="ok" /> : null}
+        {p.estado === 'descartado' ? <Etiqueta texto="Descartado" /> : null}
+      </View>
+    </View>
+  );
+}

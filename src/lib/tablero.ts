@@ -1,0 +1,478 @@
+// Lógica del Tablero de análisis: arma lo que muestra cada sección a partir
+// de lo que guardó el servidor. Sin React ni Supabase, para poder probarla.
+
+import { buscarEscrito, completarEscrito, escritoPorCamino, type Escrito } from './escritos';
+import { calcularPlazo, NOMBRE_TIPO_DIAS, buscarRegla, type Regla, type ResultadoPlazo } from './plazos';
+import {
+  CLASES_FUENTE,
+  NOMBRE_CAMINO,
+  NOMBRE_FUERZA,
+  NOMBRE_POSICION,
+  type ClaseFuente,
+  type Consulta,
+  type EstadoTablero,
+  type FuenteProblema,
+  type Problema,
+} from './tipos';
+
+export const LEYENDA_IA = 'Análisis orientativo generado con IA; verificá las fuentes antes de usarlo.';
+
+export const SIN_FUENTE = 'Sin fuente encontrada.';
+
+// --- Secciones y estados de carga --------------------------------------------
+
+export type Seccion =
+  | 'hechos'
+  | 'voces'
+  | 'Normativa'
+  | 'Precedentes'
+  | 'Fallos'
+  | 'Doctrina'
+  | 'contraargumentos'
+  | 'estrategia'
+  | 'plazos';
+
+export const SECCIONES: { id: Seccion; titulo: string }[] = [
+  { id: 'hechos', titulo: '1. Hechos y preguntas al cliente' },
+  { id: 'voces', titulo: '2. Voces' },
+  { id: 'Normativa', titulo: '3. Normativa' },
+  { id: 'Precedentes', titulo: '4. Precedentes' },
+  { id: 'Fallos', titulo: '5. Fallos' },
+  { id: 'Doctrina', titulo: '6. Doctrina' },
+  { id: 'contraargumentos', titulo: '7. Contraargumentos y respuesta' },
+  { id: 'estrategia', titulo: '8. Estrategia y camino' },
+  { id: 'plazos', titulo: '9. Plazos y documentos a pedir' },
+];
+
+const ORDEN_ETAPA: Record<Exclude<EstadoTablero, null | 'error'>, number> = {
+  voces: 1,
+  biblioteca: 2,
+  web: 3,
+  armando: 4,
+  listo: 5,
+};
+
+const MENSAJE_CARGA: Record<Seccion, string> = {
+  hechos: 'Ordenando los hechos…',
+  voces: 'Eligiendo voces del tesauro…',
+  Normativa: 'Buscando normativa…',
+  Precedentes: 'Buscando precedentes…',
+  Fallos: 'Buscando fallos…',
+  Doctrina: 'Buscando doctrina…',
+  contraargumentos: 'Pensando contraargumentos…',
+  estrategia: 'Armando la estrategia…',
+  plazos: 'Calculando plazos…',
+};
+
+export type EstadoSeccion =
+  | { tipo: 'lista' }
+  | { tipo: 'cargando'; mensaje: string }
+  | { tipo: 'pendiente' }
+  | { tipo: 'error'; mensaje: string };
+
+/** Si quedó en curso más de esto, se considera cortado (igual que en el servidor). */
+export const MINUTOS_REINTENTO = 10;
+
+export function tableroTrabado(p: Pick<Problema, 'tablero_estado' | 'tablero_iniciado_at'>, ahora: number): boolean {
+  return (
+    !!p.tablero_estado &&
+    p.tablero_estado !== 'listo' &&
+    p.tablero_estado !== 'error' &&
+    !!p.tablero_iniciado_at &&
+    ahora - new Date(p.tablero_iniciado_at).getTime() > MINUTOS_REINTENTO * 60_000
+  );
+}
+
+export function tableroEnCurso(p: Pick<Problema, 'tablero_estado' | 'tablero_iniciado_at'>, ahora: number): boolean {
+  return !!p.tablero_estado && p.tablero_estado !== 'listo' && p.tablero_estado !== 'error' && !tableroTrabado(p, ahora);
+}
+
+/**
+ * Qué muestra una sección según la etapa del armado: los hechos salen del
+ * análisis de la consulta; las voces, después de la primera etapa; lo demás,
+ * cuando el tablero está listo. Mientras tanto, un mensaje por sección.
+ */
+export function estadoSeccion(
+  p: Pick<Problema, 'tablero_estado' | 'tablero_error' | 'tablero_iniciado_at'>,
+  seccion: Seccion,
+  ahora: number,
+): EstadoSeccion {
+  if (seccion === 'hechos') return { tipo: 'lista' };
+  const e = p.tablero_estado;
+  if (e === 'listo') return { tipo: 'lista' };
+  if (e === 'error') return { tipo: 'error', mensaje: p.tablero_error ?? 'No se pudo armar el tablero.' };
+  if (!e) return { tipo: 'pendiente' };
+  if (tableroTrabado(p, ahora)) {
+    return { tipo: 'error', mensaje: 'El análisis tardó demasiado y parece haberse cortado. Podés reanalizar.' };
+  }
+  if (seccion === 'voces' && ORDEN_ETAPA[e] > ORDEN_ETAPA.voces) return { tipo: 'lista' };
+  let mensaje = MENSAJE_CARGA[seccion];
+  if ((seccion === 'Fallos' || seccion === 'Precedentes' || seccion === 'Normativa') && e === 'web') {
+    mensaje = `${mensaje.replace('…', '')} en sitios oficiales…`;
+  }
+  if ((seccion === 'Normativa' || seccion === 'Doctrina') && e === 'biblioteca') {
+    mensaje = `${mensaje.replace('…', '')} en la Biblioteca…`;
+  }
+  return { tipo: 'cargando', mensaje };
+}
+
+// --- Fuentes -------------------------------------------------------------------
+
+/** Ninguna cita sin enlace real o sin registro en la Biblioteca. */
+export function tieneRespaldo(f: Pick<FuenteProblema, 'url' | 'fuente_id'>): boolean {
+  return !!f.url || !!f.fuente_id;
+}
+
+function compararFecha(a: string | null, b: string | null): number {
+  if (a === b) return 0;
+  if (!a) return 1;
+  if (!b) return -1;
+  return a < b ? 1 : -1;
+}
+
+/**
+ * Orden de cada clase: Normativa por jerarquía; Precedentes y Fallos por
+ * fecha, lo más reciente arriba; Doctrina por obra.
+ */
+export function ordenarFuentes(fuentes: FuenteProblema[], clase: ClaseFuente): FuenteProblema[] {
+  const lista = [...fuentes];
+  if (clase === 'Normativa') {
+    lista.sort((a, b) => (a.jerarquia ?? 99) - (b.jerarquia ?? 99) || a.orden - b.orden);
+  } else if (clase === 'Precedentes' || clase === 'Fallos') {
+    lista.sort((a, b) => compararFecha(a.fecha, b.fecha) || a.orden - b.orden);
+  } else {
+    lista.sort((a, b) => a.titulo.localeCompare(b.titulo, 'es') || a.orden - b.orden);
+  }
+  return lista;
+}
+
+export type GrupoFuentes = { visibles: FuenteProblema[]; descartadas: FuenteProblema[] };
+
+/** Agrupa las fuentes de un problema por clase, sin las que no tienen respaldo. */
+export function agruparPorClase(fuentes: FuenteProblema[], maximo = 5): Record<ClaseFuente, GrupoFuentes> {
+  const salida = {} as Record<ClaseFuente, GrupoFuentes>;
+  for (const clase of CLASES_FUENTE) {
+    const de = fuentes.filter((f) => f.clase === clase && tieneRespaldo(f));
+    const ordenadas = ordenarFuentes(
+      de.filter((f) => f.decision !== 'descartada'),
+      clase,
+    );
+    // Las aceptadas primero, así no se pierden al recortar.
+    ordenadas.sort((a, b) => Number(b.decision === 'aceptada') - Number(a.decision === 'aceptada'));
+    salida[clase] = {
+      visibles: ordenadas.slice(0, Math.max(maximo, ordenadas.filter((f) => f.decision === 'aceptada').length)),
+      descartadas: de.filter((f) => f.decision === 'descartada'),
+    };
+  }
+  return salida;
+}
+
+/** Cuántas fuentes a favor y en contra tiene el problema (sin descartadas). */
+export function balance(fuentes: FuenteProblema[]): { a_favor: number; en_contra: number; neutra: number } {
+  const b = { a_favor: 0, en_contra: 0, neutra: 0 };
+  for (const f of fuentes) if (f.decision !== 'descartada' && tieneRespaldo(f)) b[f.posicion]++;
+  return b;
+}
+
+/** Órgano · fecha, para la línea de debajo del título. */
+export function organoYFecha(f: Pick<FuenteProblema, 'organo' | 'fecha'>): string | null {
+  const fecha = f.fecha ? fechaDDMMAAAA(f.fecha) : null;
+  const partes = [f.organo, fecha].filter(Boolean);
+  return partes.length ? partes.join(' · ') : null;
+}
+
+export function fechaDDMMAAAA(iso: string): string {
+  const [a, m, d] = iso.slice(0, 10).split('-');
+  return a && m && d ? `${d}/${m}/${a}` : iso;
+}
+
+/** Cita para pegar en un escrito, con su enlace o la leyenda «Sin enlace público». */
+export function citaParaCopiar(f: Pick<FuenteProblema, 'cita' | 'fecha' | 'url' | 'enlace_publico'>): string {
+  let cita = f.cita.trim().replace(/\.$/, '');
+  if (f.fecha && !cita.includes(fechaDDMMAAAA(f.fecha))) cita += `, ${fechaDDMMAAAA(f.fecha)}`;
+  return f.url && f.enlace_publico ? `${cita}. Disponible en: ${f.url}` : `${cita}. Sin enlace público.`;
+}
+
+/**
+ * Ruta de la Ficha de fuente: normas en biblioteca/norma/[id]; artículos y
+ * reglamentación, en la ficha de su norma; referencias (fallos, plenarias,
+ * dictámenes, doctrina) en biblioteca/referencia/[id]; el CCyC en
+ * biblioteca/ccyc/[articulo]; la biblioteca personal en biblioteca/mias/[id].
+ * Los resultados web no tienen ficha: se abre el enlace.
+ */
+export function rutaFicha(
+  f: Pick<FuenteProblema, 'origen' | 'fuente_tipo' | 'fuente_id'> & { norma_id?: string | null },
+): string | null {
+  if (!f.fuente_id) return null;
+  const id = encodeURIComponent(f.fuente_id);
+  if (f.origen === 'ccyc' || f.fuente_tipo === 'ccyc') return `/biblioteca/ccyc/${id}`;
+  if (f.origen === 'propia') return `/biblioteca/mias/${id}`;
+  if (f.origen !== 'biblioteca') return null;
+  if (f.fuente_tipo === 'norma') return `/biblioteca/norma/${id}`;
+  if (f.fuente_tipo === 'referencia') return `/biblioteca/referencia/${id}`;
+  if ((f.fuente_tipo === 'articulo' || f.fuente_tipo === 'reglamentacion') && f.norma_id) {
+    return `/biblioteca/norma/${encodeURIComponent(f.norma_id)}`;
+  }
+  return null;
+}
+
+export function rutaVoz(vozId: number): string {
+  return `/biblioteca/voz/${vozId}`;
+}
+
+// --- Plazos y semáforo ------------------------------------------------------------
+
+export type PlazoDelProblema = {
+  regla: Regla;
+  /** null si no se sabe la fecha de notificación. */
+  resultado: ResultadoPlazo | null;
+  motivo: string | null;
+};
+
+/** Calcula el plazo sugerido con el motor de plazos, si hay regla. */
+export function plazoDelProblema(p: Pick<Problema, 'plazo_sugerido'>): PlazoDelProblema | null {
+  const s = p.plazo_sugerido;
+  if (!s?.regla_id) return null;
+  const regla = buscarRegla(s.regla_id);
+  if (!regla) return null;
+  let resultado: ResultadoPlazo | null = null;
+  if (s.notificacion) {
+    try {
+      resultado = calcularPlazo({ notificacion: s.notificacion, dias: regla.dias, fuero: regla.fuero, tipoDias: regla.tipoDias });
+    } catch {
+      resultado = null;
+    }
+  }
+  return { regla, resultado, motivo: s.motivo };
+}
+
+export function descripcionRegla(r: Regla): string {
+  return `${r.titulo}: ${r.dias} ${NOMBRE_TIPO_DIAS[r.tipoDias]} desde ${r.desde} (${r.fuente.norma}).`;
+}
+
+export type Vencimiento = { problemaId: string; titulo: string; fecha: string; regla: Regla };
+
+/** El vencimiento calculado más próximo de los problemas que siguen en juego. */
+export function proximoVencimiento(problemas: Problema[], hoy: string): Vencimiento | null {
+  let mejor: Vencimiento | null = null;
+  for (const p of problemas) {
+    if (p.estado === 'descartado') continue;
+    const pl = plazoDelProblema(p);
+    const fecha = pl?.resultado?.vencimiento;
+    if (!pl || !fecha || fecha < hoy) continue;
+    if (!mejor || fecha < mejor.fecha) mejor = { problemaId: p.id, titulo: p.titulo, fecha, regla: pl.regla };
+  }
+  return mejor;
+}
+
+export type Semaforo = 'rojo' | 'amarillo' | 'verde';
+
+function diasCorridos(desde: string, hasta: string): number {
+  return Math.round((Date.parse(`${hasta}T00:00:00Z`) - Date.parse(`${desde}T00:00:00Z`)) / 86_400_000);
+}
+
+/**
+ * Rojo: algún problema urgente o un vencimiento en 5 días o menos.
+ * Amarillo: urgencia media o vencimiento en 15 días o menos. Verde: el resto.
+ */
+export function semaforo(problemas: Problema[], hoy: string): Semaforo {
+  const activos = problemas.filter((p) => p.estado !== 'descartado');
+  const v = proximoVencimiento(activos, hoy);
+  const dias = v ? diasCorridos(hoy, v.fecha) : null;
+  if (activos.some((p) => p.urgencia === 'alta') || (dias !== null && dias <= 5)) return 'rojo';
+  if (activos.some((p) => p.urgencia === 'media') || (dias !== null && dias <= 15)) return 'amarillo';
+  return 'verde';
+}
+
+export const NOMBRE_SEMAFORO: Record<Semaforo, string> = {
+  rojo: 'Urgente',
+  amarillo: 'Atención',
+  verde: 'Sin urgencia',
+};
+
+/** El resumen en hasta tres líneas para el encabezado. */
+export function resumenCorto(texto: string | null, lineas = 3): string[] {
+  if (!texto?.trim()) return [];
+  const oraciones = texto
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑ¿¡])/);
+  return oraciones.slice(0, lineas);
+}
+
+/** Separa un texto en ítems (por líneas, guiones o signos de pregunta). */
+export function enItems(texto: string | null): string[] {
+  if (!texto?.trim()) return [];
+  const porLinea = texto
+    .split(/\n+/)
+    .map((l) => l.replace(/^\s*[-•*\d.)]+\s*/, '').trim())
+    .filter(Boolean);
+  if (porLinea.length > 1) return porLinea;
+  const preguntas = texto.match(/¿[^?]+\?/g);
+  if (preguntas && preguntas.length > 1) return preguntas.map((x) => x.trim());
+  return [texto.trim()];
+}
+
+// --- Escrito sugerido ---------------------------------------------------------------
+
+export function escritoDelProblema(p: Pick<Problema, 'escrito_sugerido' | 'camino'>): Escrito | undefined {
+  return buscarEscrito(p.escrito_sugerido) ?? escritoPorCamino(p.camino);
+}
+
+/** Fuentes que se vuelcan al escrito: las aceptadas, o si no hay, las que no se descartaron. */
+export function fuentesParaEscrito(fuentes: FuenteProblema[]): FuenteProblema[] {
+  const conRespaldo = fuentes.filter(tieneRespaldo);
+  const aceptadas = conRespaldo.filter((f) => f.decision === 'aceptada');
+  const base = aceptadas.length ? aceptadas : conRespaldo.filter((f) => f.decision !== 'descartada' && f.posicion !== 'en_contra');
+  return CLASES_FUENTE.flatMap((c) => ordenarFuentes(base.filter((f) => f.clase === c), c));
+}
+
+export function armarEscrito(
+  e: Escrito,
+  p: Pick<Problema, 'hechos' | 'pretension' | 'contraparte'>,
+  fuentes: FuenteProblema[],
+  hoy: string,
+): string {
+  const usadas = fuentesParaEscrito(fuentes);
+  const fundamentos = usadas.length
+    ? usadas.map((f) => `${f.por_que} (${citaParaCopiar(f)})`).join('\n')
+    : '[Sin fuente encontrada: completar con normas y fallos verificados]';
+  return completarEscrito(e, {
+    fecha: fechaDDMMAAAA(hoy),
+    cliente: null,
+    contraparte: p.contraparte ?? null,
+    hechos: p.hechos,
+    pretension: p.pretension,
+    fundamentos,
+    citas: usadas.map((f) => citaParaCopiar(f)).join('\n'),
+  });
+}
+
+// --- Informe --------------------------------------------------------------------------
+
+/**
+ * Texto del informe, con títulos marcados con # para exportar a PDF y Word.
+ * Se arma con todo el tablero; el abogado lo puede editar antes de enviarlo.
+ */
+export function armarInforme(args: {
+  consulta: Pick<Consulta, 'titulo' | 'fecha' | 'analisis_resumen'>;
+  problemas: Problema[];
+  fuentes: FuenteProblema[];
+  voces: Record<string, string[]>;
+  hoy: string;
+}): string {
+  const { consulta, problemas, fuentes, voces, hoy } = args;
+  const l: string[] = [];
+  l.push(`# Informe de análisis: ${consulta.titulo}`);
+  l.push(`Fecha de la consulta: ${fechaDDMMAAAA(consulta.fecha)} · Informe: ${fechaDDMMAAAA(hoy)}`);
+  l.push(LEYENDA_IA);
+  if (consulta.analisis_resumen) {
+    l.push('## Resumen');
+    l.push(consulta.analisis_resumen.trim());
+  }
+  const v = proximoVencimiento(problemas, hoy);
+  if (v) l.push(`Próximo vencimiento calculado: ${fechaDDMMAAAA(v.fecha)} (${v.titulo}; ${v.regla.fuente.norma}).`);
+
+  problemas
+    .filter((p) => p.estado !== 'descartado')
+    .forEach((p, i) => {
+      l.push(`## ${i + 1}. ${p.titulo}`);
+      l.push(`Camino sugerido: ${NOMBRE_CAMINO[p.camino]}. Urgencia: ${p.urgencia}.`);
+      if (p.hechos) {
+        l.push('### Hechos relevantes');
+        l.push(p.hechos.trim());
+      }
+      if (p.pretension) l.push(`Pretensión: ${p.pretension.trim()}`);
+      const preguntas = enItems(p.preguntas);
+      if (preguntas.length) {
+        l.push('### Preguntas pendientes al cliente');
+        preguntas.forEach((q) => l.push(`- ${q}`));
+      }
+      const vs = voces[p.id] ?? [];
+      if (vs.length) l.push(`Voces: ${vs.join(' · ')}`);
+
+      const grupos = agruparPorClase(fuentes.filter((f) => f.problema_id === p.id));
+      for (const clase of CLASES_FUENTE) {
+        l.push(`### ${clase}`);
+        const g = grupos[clase].visibles;
+        if (!g.length) {
+          l.push(SIN_FUENTE);
+          continue;
+        }
+        for (const f of g) {
+          l.push(
+            `- ${f.titulo} [${NOMBRE_POSICION[f.posicion]} · ${NOMBRE_FUERZA[f.fuerza]}]. ${f.por_que} Cita: ${citaParaCopiar(f)}`,
+          );
+        }
+      }
+      if (p.contraargumentos.length) {
+        l.push('### Contraargumentos y respuesta');
+        p.contraargumentos.forEach((c) => l.push(`- ${c.argumento} Respuesta: ${c.respuesta}`));
+      }
+      if (p.estrategia.length || p.por_que_camino) {
+        l.push('### Estrategia');
+        if (p.por_que_camino) l.push(p.por_que_camino.trim());
+        p.estrategia.forEach((x, j) => l.push(`- ${j + 1}. ${x}`));
+      }
+      if (p.riesgos.length) {
+        l.push('### Riesgos');
+        p.riesgos.forEach((x) => l.push(`- ${x}`));
+      }
+      l.push('### Plazos y documentos');
+      const pl = plazoDelProblema(p);
+      if (pl?.resultado) {
+        l.push(`- Vence el ${fechaDDMMAAAA(pl.resultado.vencimiento)}: ${descripcionRegla(pl.regla)}`);
+      } else if (pl) {
+        l.push(`- ${descripcionRegla(pl.regla)} Falta la fecha de notificación para calcular el vencimiento.`);
+      }
+      if (p.plazo_sugerido?.motivo) l.push(`- ${p.plazo_sugerido.motivo}`);
+      else if (p.plazos) l.push(`- ${p.plazos.trim()}`);
+      enItems(p.documentos).forEach((d) => l.push(`- Pedir: ${d}`));
+      if (p.tablero_huecos) {
+        l.push('### Lo que falta');
+        enItems(p.tablero_huecos).forEach((h) => l.push(`- ${h}`));
+      }
+    });
+  l.push('');
+  l.push(LEYENDA_IA);
+  return l.join('\n\n');
+}
+
+function escaparHtml(t: string): string {
+  return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** Pasa el texto del informe (con # y -) a HTML para imprimir o abrir en Word. */
+export function informeAHtml(texto: string, titulo = 'Informe'): string {
+  const bloques = texto.split(/\n{2,}|\n(?=[-#])/);
+  const cuerpo: string[] = [];
+  let enLista = false;
+  for (const crudo of bloques) {
+    const b = crudo.trim();
+    if (!b) continue;
+    const esItem = b.startsWith('- ');
+    if (esItem && !enLista) {
+      cuerpo.push('<ul>');
+      enLista = true;
+    }
+    if (!esItem && enLista) {
+      cuerpo.push('</ul>');
+      enLista = false;
+    }
+    const enlaces = (s: string) =>
+      escaparHtml(s).replace(/(https?:\/\/[^\s<]+[^\s<.,;)])/g, '<a href="$1">$1</a>');
+    if (b.startsWith('### ')) cuerpo.push(`<h3>${enlaces(b.slice(4))}</h3>`);
+    else if (b.startsWith('## ')) cuerpo.push(`<h2>${enlaces(b.slice(3))}</h2>`);
+    else if (b.startsWith('# ')) cuerpo.push(`<h1>${enlaces(b.slice(2))}</h1>`);
+    else if (esItem) cuerpo.push(`<li>${enlaces(b.slice(2))}</li>`);
+    else cuerpo.push(`<p>${enlaces(b).replace(/\n/g, '<br>')}</p>`);
+  }
+  if (enLista) cuerpo.push('</ul>');
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${escaparHtml(titulo)}</title>
+<style>
+body{font-family:Georgia,'Times New Roman',serif;color:#1A1A1A;max-width:760px;margin:32px auto;padding:0 24px;line-height:1.5;font-size:12pt}
+h1{font-size:20pt;margin:0 0 8px}h2{font-size:15pt;margin:24px 0 6px;border-bottom:1px solid #CFCAC2;padding-bottom:4px}
+h3{font-size:12pt;margin:14px 0 4px;color:#7D1D2C}p{margin:6px 0}ul{margin:4px 0 8px 20px;padding:0}li{margin:3px 0}
+a{color:#7D1D2C;word-break:break-all}
+</style></head><body>${cuerpo.join('\n')}</body></html>`;
+}

@@ -1,0 +1,241 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+import { ESCRITOS } from './escritos';
+import { REGLAS } from './plazos';
+import {
+  agruparPorClase,
+  armarEscrito,
+  armarInforme,
+  citaParaCopiar,
+  enItems,
+  estadoSeccion,
+  informeAHtml,
+  LEYENDA_IA,
+  plazoDelProblema,
+  proximoVencimiento,
+  resumenCorto,
+  rutaFicha,
+  semaforo,
+  SIN_FUENTE,
+} from './tablero';
+import type { FuenteProblema, Problema } from './tipos';
+
+// Partes inventadas, por su rol.
+function problema(extra: Partial<Problema> = {}): Problema {
+  return {
+    id: 'p1',
+    consulta_id: 'c1',
+    orden: 1,
+    titulo: 'Daños por filtraciones desde la terraza',
+    hechos: 'El propietario de la unidad de abajo reclama por filtraciones desde la terraza común.',
+    pretension: 'Que el consorcio repare la terraza y pague los daños.',
+    camino: 'intimacion',
+    por_que_camino: 'Conviene intimar antes de demandar.',
+    urgencia: 'media',
+    plazos: null,
+    documentos: 'Fotos de los daños\nPóliza del consorcio',
+    preguntas: '¿Reclamó por escrito? ¿La terraza es de uso exclusivo?',
+    materia: 'Civil',
+    contraparte: 'el consorcio',
+    estado: 'propuesto',
+    caso_id: null,
+    fuentes: [],
+    fuentes_huecos: null,
+    fuentes_estado: null,
+    fuentes_error: null,
+    fuentes_iniciado_at: null,
+    fuentes_at: null,
+    tablero_estado: 'listo',
+    tablero_error: null,
+    tablero_iniciado_at: null,
+    tablero_at: null,
+    contraargumentos: [{ argumento: 'La terraza es de uso exclusivo.', respuesta: 'El reglamento la define como común.' }],
+    estrategia: ['Pedir el reglamento', 'Enviar carta documento'],
+    riesgos: ['Que el daño venga de una cañería propia'],
+    plazo_sugerido: null,
+    escrito_sugerido: null,
+    tablero_huecos: 'Sin fuente encontrada: jurisprudencia del STJ sobre filtraciones.',
+    ...extra,
+  };
+}
+
+let n = 0;
+function fuente(extra: Partial<FuenteProblema> = {}): FuenteProblema {
+  n++;
+  return {
+    id: `f${n}`,
+    problema_id: 'p1',
+    clase: 'Normativa',
+    origen: 'ccyc',
+    fuente_tipo: 'ccyc',
+    fuente_id: String(2000 + n),
+    norma_id: null,
+    clave: `k${n}`,
+    titulo: `CCyC, art. ${2000 + n}`,
+    cita: `Código Civil y Comercial de la Nación, art. ${2000 + n}`,
+    organo: null,
+    fecha: null,
+    url: 'https://servicios.infoleg.gob.ar/x',
+    enlace_publico: true,
+    regla: null,
+    texto: 'Texto del artículo.',
+    ccyc_articulo: null,
+    jerarquia: null,
+    por_que: 'Define las partes comunes.',
+    posicion: 'a_favor',
+    fuerza: 'vinculante',
+    orden: n,
+    decision: null,
+    ...extra,
+  };
+}
+
+test('agrupa por clase, ordena fallos por fecha y oculta descartadas', () => {
+  const fs = [
+    fuente({ clase: 'Fallos', origen: 'web', fuente_id: null, fuente_tipo: null, fecha: '2019-05-01' }),
+    fuente({ clase: 'Fallos', origen: 'web', fuente_id: null, fuente_tipo: null, fecha: '2024-02-10' }),
+    fuente({ clase: 'Fallos', origen: 'web', fuente_id: null, fuente_tipo: null, fecha: null }),
+    fuente({ clase: 'Normativa', decision: 'descartada' }),
+    fuente({ clase: 'Normativa', jerarquia: 3 }),
+    fuente({ clase: 'Normativa', jerarquia: 1 }),
+  ];
+  const g = agruparPorClase(fs);
+  assert.deepEqual(
+    g.Fallos.visibles.map((f) => f.fecha),
+    ['2024-02-10', '2019-05-01', null],
+  );
+  assert.deepEqual(
+    g.Normativa.visibles.map((f) => f.jerarquia),
+    [1, 3],
+  );
+  assert.equal(g.Normativa.descartadas.length, 1);
+  assert.equal(g.Doctrina.visibles.length, 0);
+});
+
+test('nunca muestra una fuente sin enlace ni registro', () => {
+  const g = agruparPorClase([fuente({ url: null, fuente_id: null })]);
+  assert.equal(g.Normativa.visibles.length, 0);
+});
+
+test('recorta a 5 por clase pero no pierde las aceptadas', () => {
+  const fs = Array.from({ length: 7 }, (_, i) =>
+    fuente({ clase: 'Doctrina', titulo: `Obra ${i}`, decision: i === 6 ? 'aceptada' : null }),
+  );
+  const g = agruparPorClase(fs);
+  assert.equal(g.Doctrina.visibles.length, 5);
+  assert.equal(g.Doctrina.visibles[0].titulo, 'Obra 6');
+});
+
+test('estado de cada sección según la etapa del armado', () => {
+  const ahora = Date.parse('2026-12-20T12:00:00Z');
+  const enWeb = { tablero_estado: 'web' as const, tablero_error: null, tablero_iniciado_at: '2026-12-20T11:58:00Z' };
+  assert.deepEqual(estadoSeccion(enWeb, 'hechos', ahora), { tipo: 'lista' });
+  assert.deepEqual(estadoSeccion(enWeb, 'voces', ahora), { tipo: 'lista' });
+  assert.deepEqual(estadoSeccion(enWeb, 'Fallos', ahora), { tipo: 'cargando', mensaje: 'Buscando fallos en sitios oficiales…' });
+  const enVoces = { ...enWeb, tablero_estado: 'voces' as const };
+  assert.equal(estadoSeccion(enVoces, 'voces', ahora).tipo, 'cargando');
+  const trabado = { ...enWeb, tablero_iniciado_at: '2026-12-20T11:00:00Z' };
+  assert.equal(estadoSeccion(trabado, 'Fallos', ahora).tipo, 'error');
+  assert.equal(estadoSeccion({ ...enWeb, tablero_estado: null }, 'Fallos', ahora).tipo, 'pendiente');
+});
+
+test('calcula el plazo con el motor y muestra la norma', () => {
+  const p = problema({ plazo_sugerido: { regla_id: 'civ-traslado', notificacion: '2026-03-02', motivo: 'Hay un traslado.' } });
+  const pl = plazoDelProblema(p);
+  assert.ok(pl?.resultado);
+  assert.equal(pl.regla.id, 'civ-traslado');
+  assert.match(pl.regla.fuente.norma, /Ley 147/);
+  // Sin fecha de notificación: regla sí, vencimiento no.
+  const sinFecha = plazoDelProblema(problema({ plazo_sugerido: { regla_id: 'civ-traslado', notificacion: null, motivo: null } }));
+  assert.equal(sinFecha?.resultado, null);
+  // Regla desconocida: nada.
+  assert.equal(plazoDelProblema(problema({ plazo_sugerido: { regla_id: 'inventada', notificacion: null, motivo: null } })), null);
+});
+
+test('próximo vencimiento y semáforo', () => {
+  const p1 = problema({ id: 'a', plazo_sugerido: { regla_id: 'civ-traslado', notificacion: '2026-03-02', motivo: null } });
+  const p2 = problema({ id: 'b', plazo_sugerido: { regla_id: 'ca-demanda', notificacion: '2026-03-02', motivo: null } });
+  const v = proximoVencimiento([p2, p1], '2026-03-01');
+  assert.equal(v?.problemaId, 'a');
+  assert.equal(semaforo([p1], '2026-03-01'), 'amarillo'); // vence en 8 días
+  assert.equal(semaforo([p1], '2026-03-05'), 'rojo'); // vence en 4 días
+  assert.equal(semaforo([problema({ urgencia: 'baja' })], '2026-03-01'), 'verde');
+  assert.equal(semaforo([problema({ urgencia: 'alta', estado: 'descartado' }), problema({ urgencia: 'baja' })], '2026-03-01'), 'verde');
+});
+
+test('cita para copiar con enlace o con «Sin enlace público»', () => {
+  assert.equal(
+    citaParaCopiar({ cita: 'STJ, «Actora c/ Demandada s/ daños»', fecha: '2023-04-05', url: 'https://ejemplo.gob.ar/f', enlace_publico: true }),
+    'STJ, «Actora c/ Demandada s/ daños», 05/04/2023. Disponible en: https://ejemplo.gob.ar/f',
+  );
+  assert.equal(
+    citaParaCopiar({ cita: 'Dictamen PTN 100:200.', fecha: null, url: null, enlace_publico: false }),
+    'Dictamen PTN 100:200. Sin enlace público.',
+  );
+});
+
+test('ruta de la ficha según el origen', () => {
+  assert.equal(rutaFicha({ origen: 'ccyc', fuente_tipo: 'ccyc', fuente_id: '2040' }), '/biblioteca/ccyc/2040');
+  assert.equal(
+    rutaFicha({ origen: 'biblioteca', fuente_tipo: 'articulo', fuente_id: 'ley-141-a59', norma_id: 'ley-141' }),
+    '/biblioteca/norma/ley-141',
+  );
+  assert.equal(rutaFicha({ origen: 'biblioteca', fuente_tipo: 'referencia', fuente_id: '42' }), '/biblioteca/referencia/42');
+  assert.equal(rutaFicha({ origen: 'biblioteca', fuente_tipo: 'norma', fuente_id: 'ley-141' }), '/biblioteca/norma/ley-141');
+  assert.equal(rutaFicha({ origen: 'web', fuente_tipo: null, fuente_id: null }), null);
+});
+
+test('resumen en tres líneas e ítems', () => {
+  assert.deepEqual(resumenCorto('Uno. Dos. Tres. Cuatro.'), ['Uno.', 'Dos.', 'Tres.']);
+  assert.deepEqual(enItems('¿Reclamó por escrito? ¿La terraza es de uso exclusivo?'), [
+    '¿Reclamó por escrito?',
+    '¿La terraza es de uso exclusivo?',
+  ]);
+  assert.deepEqual(enItems('- a\n- b'), ['a', 'b']);
+});
+
+test('el informe trae todas las secciones, la leyenda y «sin fuente encontrada»', () => {
+  const fs = [fuente({ clase: 'Normativa' })];
+  const texto = armarInforme({
+    consulta: { titulo: 'Filtraciones', fecha: '2026-12-20', analisis_resumen: 'Resumen corto.' },
+    problemas: [problema()],
+    fuentes: fs,
+    voces: { p1: ['Propiedad horizontal'] },
+    hoy: '2026-12-20',
+  });
+  assert.ok(texto.startsWith('# Informe de análisis: Filtraciones'));
+  assert.ok(texto.includes(LEYENDA_IA));
+  assert.ok(texto.includes('### Normativa'));
+  assert.ok(texto.includes('Disponible en: https://servicios.infoleg.gob.ar/x'));
+  assert.ok(texto.includes(`### Fallos\n\n${SIN_FUENTE}`));
+  assert.ok(texto.includes('Voces: Propiedad horizontal'));
+  const html = informeAHtml(texto, 'Informe');
+  assert.match(html, /<h1>Informe de análisis: Filtraciones<\/h1>/);
+  assert.match(html, /<a href="https:\/\/servicios\.infoleg\.gob\.ar\/x">/);
+  assert.ok(!html.includes('<script'));
+});
+
+test('el escrito vuelca hechos y citas, y marca lo que falta', () => {
+  const e = ESCRITOS.find((x) => x.id === 'carta-documento-intimacion')!;
+  const t = armarEscrito(e, problema(), [fuente(), fuente({ posicion: 'en_contra' })], '2026-12-20');
+  assert.ok(t.includes('20/12/2026'));
+  assert.ok(t.includes('filtraciones desde la terraza común'));
+  assert.ok(t.includes('Define las partes comunes. (Código Civil'));
+  assert.equal((t.match(/Disponible en/g) ?? []).length, 1); // la que juega en contra no va
+  assert.ok(t.includes('[plazo]'));
+  const sinFuentes = armarEscrito(e, problema(), [], '2026-12-20');
+  assert.ok(sinFuentes.includes('Sin fuente encontrada'));
+});
+
+test('el servidor conoce las mismas reglas de plazos y escritos que la app', () => {
+  const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
+  const bloque = (nombre: string) => {
+    const desde = fn.indexOf(`const ${nombre}`);
+    const hasta = fn.indexOf('};', desde);
+    return [...fn.slice(desde, hasta).matchAll(/^\s*'?([a-z0-9-]+)'?:/gm)].map((m) => m[1]).sort();
+  };
+  assert.deepEqual(bloque('REGLAS_PLAZO'), REGLAS.map((r) => r.id).sort());
+  assert.deepEqual(bloque('ESCRITOS_IDS'), ESCRITOS.map((e) => e.id).sort());
+});

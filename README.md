@@ -210,6 +210,10 @@ psql -d pjtest -f supabase/tests/50-honorarios.sql
 psql -d pjtest -1 -f supabase/migrations/20261224000000_biblioteca_normativa.sql
 psql -d pjtest -1 -f supabase/migrations/20261224010000_biblioteca_sumarios.sql
 psql -d pjtest -f supabase/tests/60-biblioteca.sql
+psql -d pjtest -1 -f supabase/migrations/20261225000000_ccyc.sql
+# (voces y buscar_biblioteca: migraciones 20261226…; para la prueba alcanza con crear la tabla voces)
+psql -d pjtest -1 -f supabase/migrations/20261227000000_tablero_analisis.sql
+psql -d pjtest -f supabase/tests/70-tablero.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.

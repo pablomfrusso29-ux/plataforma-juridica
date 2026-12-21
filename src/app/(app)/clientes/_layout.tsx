@@ -20,12 +20,16 @@ export default function ClientesLayout() {
       }}>
       <Stack.Screen name="index" options={{ headerShown: false, title: 'Clientes' }} />
       <Stack.Screen name="nuevo" options={{ title: 'Nuevo cliente' }} />
+      <Stack.Screen name="analizar" options={{ title: 'Analizar un caso' }} />
       <Stack.Screen name="[clienteId]/index" options={{ title: 'Cliente' }} />
       <Stack.Screen name="[clienteId]/editar" options={{ title: 'Editar cliente' }} />
       <Stack.Screen name="[clienteId]/casos/nuevo" options={{ title: 'Nuevo caso' }} />
       <Stack.Screen name="[clienteId]/honorarios" options={{ title: 'Honorarios y tiempo' }} />
       <Stack.Screen name="[clienteId]/consultas/nueva" options={{ title: 'Nueva consulta' }} />
       <Stack.Screen name={`${Q}/index`} options={{ title: 'Consulta' }} />
+      <Stack.Screen name={`${Q}/tablero`} options={{ title: 'Tablero de análisis' }} />
+      <Stack.Screen name={`${Q}/informe`} options={{ title: 'Informe' }} />
+      <Stack.Screen name={`${Q}/escrito`} options={{ title: 'Escrito' }} />
       <Stack.Screen name={`${Q}/audio`} options={{ title: 'Subir audio' }} />
       <Stack.Screen name={`${Q}/entrevistas/[entrevistaId]`} options={{ title: 'Audio' }} />
       <Stack.Screen name={`${C}/index`} options={{ title: 'Caso' }} />

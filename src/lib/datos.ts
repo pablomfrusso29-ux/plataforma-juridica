@@ -13,6 +13,9 @@ import type {
   EtapaCaso,
   ResultadoCaso,
   Consulta,
+  DocumentoConsulta,
+  FuenteProblema,
+  VozDeProblema,
   DatosFuente,
   Fuente,
   FuenteEncontrada,
@@ -289,6 +292,179 @@ export async function guardarEnBiblioteca(f: FuenteEncontrada) {
       .insert({ tipo: f.tipo, titulo: f.cita, url: f.url, sumario: f.sumario, voces: f.voces })
       .select('id'),
   );
+}
+
+// --- Analizar un caso y Tablero de análisis ----------------------------------
+
+export type DatosTablero = {
+  consulta: Consulta;
+  cliente: Pick<Cliente, 'id' | 'nombre'> | null;
+  problemas: Problema[];
+  fuentes: FuenteProblema[];
+  voces: VozDeProblema[];
+};
+
+export async function obtenerTablero(consultaId: string): Promise<DatosTablero | null> {
+  const consulta = o<(Consulta & { clientes: Pick<Cliente, 'id' | 'nombre'> | null }) | null>(
+    await supabase.from('consultas').select('*, clientes(id, nombre)').eq('id', consultaId).maybeSingle(),
+  );
+  if (!consulta) return null;
+  const problemas = await listarProblemas(consultaId);
+  const ids = problemas.map((p) => p.id);
+  if (ids.length === 0) return { consulta, cliente: consulta.clientes, problemas, fuentes: [], voces: [] };
+  const [fuentes, voces] = await Promise.all([
+    supabase.from('problema_fuentes').select('*').in('problema_id', ids).order('orden'),
+    supabase.from('problema_voces').select('problema_id, voz_id, origen, voces(id, nombre)').in('problema_id', ids),
+  ]);
+  return {
+    consulta,
+    cliente: consulta.clientes,
+    problemas,
+    fuentes: o(fuentes) as FuenteProblema[],
+    // Si la tabla de voces todavía no está, el tablero sigue sin voces.
+    voces: voces.error ? [] : (voces.data as unknown as VozDeProblema[]),
+  };
+}
+
+/** Pide al servidor que arme (o rearme) el tablero de un problema. */
+export async function pedirTablero(problemaId: string) {
+  await llamarServidor({ problema_id: problemaId, accion: 'tablero' }, 'analizar-consulta');
+}
+
+export async function decidirFuente(id: string, decision: FuenteProblema['decision']) {
+  o(await supabase.from('problema_fuentes').update({ decision }).eq('id', id).select('id'));
+}
+
+/** Acepta el problema vinculándolo a un caso que ya existe. */
+export async function vincularProblemaACaso(problemaId: string, casoId: string) {
+  o(await supabase.from('problemas').update({ estado: 'aceptado', caso_id: casoId }).eq('id', problemaId).select('id'));
+}
+
+export async function guardarInforme(consultaId: string, informe: string | null) {
+  o(
+    await supabase
+      .from('consultas')
+      .update({ informe, informe_at: informe ? new Date().toISOString() : null })
+      .eq('id', consultaId)
+      .select('id'),
+  );
+}
+
+/** Crea una consulta para analizar (opcionalmente sobre un caso existente). */
+export async function crearConsultaParaAnalizar(datos: {
+  cliente_id: string;
+  caso_id: string | null;
+  titulo: string;
+  relato: string | null;
+}): Promise<Consulta> {
+  return o<Consulta>(
+    await supabase
+      .from('consultas')
+      .insert({ ...datos, fecha: hoyISO() })
+      .select()
+      .single(),
+  );
+}
+
+/** Consultas del cliente (o del caso) que se pueden seguir analizando. */
+export async function consultasParaAnalizar(clienteId: string, casoId?: string | null): Promise<Consulta[]> {
+  let q = supabase.from('consultas').select('*').eq('cliente_id', clienteId);
+  if (casoId) q = q.eq('caso_id', casoId);
+  return o(await q.order('fecha', { ascending: false }).order('created_at', { ascending: false }).limit(10));
+}
+
+export type EntrevistaDeCliente = Pick<
+  Entrevista,
+  'id' | 'titulo' | 'fecha_entrevista' | 'tipo_audio' | 'estado' | 'transcripcion' | 'resumen' | 'apuntes'
+>;
+
+/** Entrevistas ya transcriptas del cliente, de sus casos y de sus consultas. */
+export async function entrevistasDeCliente(clienteId: string): Promise<EntrevistaDeCliente[]> {
+  const [casos, consultas] = await Promise.all([
+    supabase.from('casos').select('id').eq('cliente_id', clienteId),
+    supabase.from('consultas').select('id').eq('cliente_id', clienteId),
+  ]);
+  const filtros = [
+    ...(o(casos) as { id: string }[]).map((c) => `caso_id.eq.${c.id}`),
+    ...(o(consultas) as { id: string }[]).map((c) => `consulta_id.eq.${c.id}`),
+  ];
+  if (filtros.length === 0) return [];
+  return o(
+    await supabase
+      .from('entrevistas')
+      .select('id, titulo, fecha_entrevista, tipo_audio, estado, transcripcion, resumen, apuntes')
+      .or(filtros.join(','))
+      .eq('estado', 'lista')
+      .order('fecha_entrevista', { ascending: false })
+      .limit(30),
+  ) as unknown as EntrevistaDeCliente[];
+}
+
+export const MAX_BYTES_DOCUMENTO = 20 * 1024 * 1024;
+
+export async function listarDocumentos(consultaId: string): Promise<DocumentoConsulta[]> {
+  return o(
+    await supabase
+      .from('consulta_documentos')
+      .select('id, consulta_id, nombre, mime, storage_path, estado, error, created_at')
+      .eq('consulta_id', consultaId)
+      .order('created_at'),
+  );
+}
+
+/** Sube un PDF o una foto a la consulta; el texto lo extrae el servidor al analizar. */
+export async function subirDocumento(args: { userId: string; consultaId: string; uri: string; nombre: string; mime: string }) {
+  const cuerpo = await (await fetch(args.uri)).arrayBuffer();
+  if (cuerpo.byteLength > MAX_BYTES_DOCUMENTO) throw new Error('El documento pesa más de 20 MB.');
+  const ruta = `${args.userId}/${args.consultaId}/${Date.now()}-${nombreSeguro(args.nombre)}`;
+  const subida = await supabase.storage.from('documentos').upload(ruta, cuerpo, { contentType: args.mime });
+  if (subida.error) throw new Error(subida.error.message);
+  const r = await supabase
+    .from('consulta_documentos')
+    .insert({ consulta_id: args.consultaId, nombre: args.nombre, mime: args.mime, storage_path: ruta })
+    .select('id');
+  if (r.error) {
+    await supabase.storage.from('documentos').remove([ruta]);
+    throw new Error(r.error.message);
+  }
+}
+
+export async function borrarDocumento(d: Pick<DocumentoConsulta, 'id' | 'storage_path'>) {
+  await supabase.storage.from('documentos').remove([d.storage_path]);
+  o(await supabase.from('consulta_documentos').delete().eq('id', d.id).select('id'));
+}
+
+/**
+ * Agrega una fuente del tablero a un caso (caso_fuentes). La biblioteca
+ * personal guarda una copia con su enlace; si ya estaba, se reusa. Devuelve
+ * false si ya estaba vinculada.
+ */
+export async function agregarFuenteAlCaso(f: FuenteProblema, casoId: string): Promise<boolean> {
+  let fuenteId: string | undefined = f.origen === 'propia' ? (f.fuente_id ?? undefined) : undefined;
+  if (!fuenteId) {
+    if (!f.url || !f.enlace_publico) {
+      throw new Error('Esta fuente no tiene enlace público: copiá la cita y agregala a mano al caso.');
+    }
+    const ya = o(await supabase.from('fuentes').select('id').eq('url', f.url).limit(1)) as { id: string }[];
+    fuenteId = ya[0]?.id;
+    if (!fuenteId) {
+      const tipo = f.clase === 'Normativa' ? 'norma' : f.clase === 'Fallos' ? 'fallo' : f.clase === 'Precedentes' ? 'dictamen' : 'doctrina';
+      const nueva = o(
+        await supabase
+          .from('fuentes')
+          .insert({ tipo, titulo: f.cita, organismo: f.organo, fecha: f.fecha, url: f.url, sumario: f.regla, voces: [] })
+          .select('id')
+          .single(),
+      ) as { id: string };
+      fuenteId = nueva.id;
+    }
+  }
+  const v = await supabase.from('caso_fuentes').insert({ caso_id: casoId, fuente_id: fuenteId, nota: f.por_que });
+  if (v.error) {
+    if (v.error.code === '23505') return false;
+    throw new Error(v.error.message);
+  }
+  return true;
 }
 
 // --- Biblioteca jurídica ----------------------------------------------------
