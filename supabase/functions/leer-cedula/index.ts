@@ -14,10 +14,11 @@
 // El archivo no se guarda: se manda a Claude y se descarta.
 //
 // Secretos: ANTHROPIC_API_KEY (Supabase → Edge Functions → Secrets).
+// Cuenta para el cupo mensual de cédulas del plan gratuito.
 // Todo en un único archivo para poder pegarlo en el editor del panel.
 
 import Anthropic from 'npm:@anthropic-ai/sdk@1';
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 const MODELO = 'claude-opus-5-5';
 /** Tamaño máximo del archivo (antes de pasarlo a base64). */
@@ -54,6 +55,45 @@ function claveServicio(): string {
   const vieja = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!vieja) throw new Error('Falta la clave de servicio de Supabase.');
   return vieja;
+}
+
+// --- Cupos y registro de uso (ver 20261230000000_cupos_ia.sql) ---------------
+
+const NOMBRE_GRUPO: Record<string, string> = {
+  analisis: 'análisis y búsquedas de fuentes',
+  cedula: 'lecturas de cédulas',
+  audio: 'minutos de audio',
+};
+
+/** Mensaje de error si el usuario agotó el cupo del mes, o null si puede seguir. */
+async function cupoAgotado(admin: SupabaseClient, userId: string, grupo: 'analisis' | 'cedula' | 'audio'): Promise<string | null> {
+  const { data, error } = await admin.rpc('cupo_de', { p_user_id: userId });
+  if (error || !Array.isArray(data)) return null; // sin la migración, no se limita
+  const fila = (data as { grupo: string; limite: number | null; queda: number | null }[]).find((f) => f.grupo === grupo);
+  if (!fila || fila.limite === null || fila.queda === null || Number(fila.queda) > 0) return null;
+  return `Llegaste al cupo mensual del plan gratuito (${fila.limite} ${NOMBRE_GRUPO[grupo]}). Se renueva el primer día del mes.`;
+}
+
+type Uso = { input_tokens?: number | null; output_tokens?: number | null; server_tool_use?: { web_search_requests?: number | null } | null };
+
+async function registrarUso(
+  admin: SupabaseClient,
+  userId: string,
+  tipo: 'analisis' | 'fuentes' | 'resumen' | 'cedula' | 'audio',
+  datos: { cantidad?: number; modelo?: string; usos?: (Uso | null | undefined)[] } = {},
+) {
+  const usos = (datos.usos ?? []).filter(Boolean) as Uso[];
+  const suma = (f: (u: Uso) => number | null | undefined) => (usos.length ? usos.reduce((a, u) => a + (f(u) ?? 0), 0) : null);
+  const { error } = await admin.from('uso_ia').insert({
+    user_id: userId,
+    tipo,
+    cantidad: datos.cantidad ?? 1,
+    modelo: datos.modelo ?? null,
+    tokens_entrada: suma((u) => u.input_tokens),
+    tokens_salida: suma((u) => u.output_tokens),
+    busquedas_web: suma((u) => u.server_tool_use?.web_search_requests),
+  });
+  if (error) console.error('registrarUso', error.message);
 }
 
 type ReglaResumida = { id: string; fuero: string; titulo: string; desde: string };
@@ -134,6 +174,9 @@ Deno.serve(async (req) => {
   if (!token) return responder(401, { error: 'Falta la sesión.' });
   const { data: usuario, error: errorUsuario } = await admin.auth.getUser(token);
   if (errorUsuario || !usuario.user) return responder(401, { error: 'La sesión no es válida. Volvé a ingresar.' });
+  const userId = usuario.user.id;
+  const agotado = await cupoAgotado(admin, userId, 'cedula');
+  if (agotado) return responder(429, { error: agotado });
 
   let cuerpo: Record<string, unknown> = {};
   try {
@@ -196,6 +239,7 @@ Deno.serve(async (req) => {
     if (respuesta.stop_reason === 'max_tokens') {
       return responder(422, { error: 'El documento es muy largo. Subí solo la cédula.' });
     }
+    await registrarUso(admin, userId, 'cedula', { modelo: respuesta.model, usos: [respuesta.usage] });
     const texto = respuesta.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
     const lectura = JSON.parse(texto);
     return responder(200, { lectura });

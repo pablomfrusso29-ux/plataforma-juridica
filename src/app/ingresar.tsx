@@ -1,3 +1,4 @@
+import { Link } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 
@@ -95,8 +96,14 @@ export default function Ingresar() {
           <Boton titulo={modo === 'ingresar' ? 'Ingresar' : 'Crear cuenta'} onPress={enviar} cargando={cargando} />
 
           <Text style={{ fontSize: 12, color: color.textoSuave, lineHeight: 18 }}>
-            Tus expedientes son privados: solo los ve tu cuenta.
+            Tus expedientes son privados: solo los ven tu cuenta y, si armás un estudio, tus colegas.{' '}
+            <Link href="/privacidad" style={{ color: color.primario }}>
+              Política de privacidad
+            </Link>
           </Text>
+          <Link href="/herramientas" style={{ color: color.primario, fontSize: 14 }}>
+            Herramientas gratuitas, sin cuenta: plazos y días hábiles
+          </Link>
         </View>
       </Pantalla>
     </KeyboardAvoidingView>

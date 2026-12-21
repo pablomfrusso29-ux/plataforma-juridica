@@ -131,6 +131,48 @@ Avisos que siempre se muestran: confirmar la fecha con la constancia de diligenc
 
 Usa la misma clave `ANTHROPIC_API_KEY` y los reintentos del servidor ante rechazos (`fallbacks: "default"`).
 
+## Escritos
+
+En cada expediente, «Escritos» lista los escritos guardados y los modelos para empezar uno (`src/lib/escritos/modelos.ts`, 12 modelos redactados desde cero: presentación, documental, pronto despacho, autorización, contestación de traslado, reposición, aclaratoria y apelación de interlocutoria del CPCC, y reconsideración, jerárquico, aclaratoria y vista en el procedimiento administrativo). Los campos comunes salen del expediente, del cliente y del perfil; lo que falta queda marcado «[completar: …]». Los modelos que se fundan en un plazo citan la norma de esa regla del motor de plazos, ya cotejada; los demás no citan normas. El texto se corrige en la app y se guarda en la tabla `escritos` (migración `20261229000000_escritos.sql`, visible para el estudio).
+
+Descarga: Word con la librería `docx` y PDF con `expo-print` en el teléfono (se abre el menú de compartir) y con el diálogo de impresión del navegador en la web («Guardar como PDF»). Formato A4, Times New Roman 12, interlineado 1,5.
+
+## Cupos y costo de IA
+
+Cada llamada a la IA o a la transcripción deja una fila en `uso_ia` (tipo, tokens de entrada y salida, búsquedas web, minutos de audio y modelo), y el plan de cada abogado está en `planes_usuario` (migración `20261230000000_cupos_ia.sql`, prueba en `supabase/tests/95-cupos.sql`). Plan gratuito por mes calendario: 5 análisis o búsquedas de fuentes, 10 cédulas y 60 minutos de audio. El plan pago no tiene cupo. Las funciones del servidor controlan el cupo antes de llamar a la IA (`cupo_de`, solo rol de servicio) y responden 429 con un mensaje si se agotó; en Cuenta se ve el uso del mes (`mi_cupo`). Los resúmenes de entrevistas se registran pero no tienen cupo propio.
+
+Para pasar a alguien al plan pago (desde el editor SQL de Supabase):
+
+```sql
+insert into planes_usuario (user_id, plan, hasta) values ('<id del usuario>', 'pago', '2027-12-31')
+on conflict (user_id) do update set plan = excluded.plan, hasta = excluded.hasta, updated_at = now();
+```
+
+Costo estimado del mes, con los precios de Claude Opus 5.5 (US$4 por millón de tokens de entrada, US$20 de salida) y de la búsqueda web (US$10 cada mil); el audio se calcula aparte con el precio de Deepgram de la planilla de costos:
+
+```sql
+select tipo, count(*) as llamadas, sum(cantidad) as cantidad,
+  round(sum(coalesce(tokens_entrada, 0)) * 4 / 1e6 + sum(coalesce(tokens_salida, 0)) * 20 / 1e6
+        + sum(coalesce(busquedas_web, 0)) * 10 / 1e3, 2) as usd_claude
+from uso_ia where created_at >= date_trunc('month', now()) group by tipo order by tipo;
+```
+
+## Política de privacidad
+
+Pública en `/privacidad` (se ve sin iniciar sesión y está enlazada desde Ingresar y Cuenta). Está redactada sobre la Ley 25.326, cotejada con el texto de InfoLEG (arts. 6, 12, 14, 15 y 16). Es un borrador: faltan nombre, CUIT, domicilio y correo del responsable.
+
+## Herramientas públicas
+
+`/herramientas` se usa sin cuenta: la calculadora de plazos (la misma de la app, sin subir cédulas ni agendar) y el contador de días hábiles entre dos fechas (`src/lib/plazos/contador.ts`, probado contra el motor de plazos). Están enlazadas desde Ingresar.
+
+## Índice de fallos de Tierra del Fuego
+
+Tabla `fallos_tdf` (migración `20261231000000_fallos_tdf.sql`, prueba `supabase/tests/97-fallos.sql`): por cada fallo publicado en el sitio oficial del Poder Judicial se guardan la cita, el enlace oficial, un sumario propio y voces del tesauro; el texto completo no se copia. Los usuarios con cuenta ven solo los indexados y buscan en Biblioteca → Fallos de Tierra del Fuego (búsqueda en español sobre carátula, tribunal, materia y sumario).
+
+Lo carga la función `indexar-fallos`, solo para el administrador (encabezado `x-indexar-token` igual al secreto `INDEXAR_TOKEN`):
+- `{ "accion": "descubrir" }` lista los PDF del sitio (API de medios de WordPress) y los deja pendientes; descarta por nombre las acordadas, resoluciones y leyes.
+- `{ "accion": "indexar", "limite": 10 }` arma las fichas con Claude (hasta 20 por llamada) y devuelve los tokens usados.
+
 ## Puesta en marcha
 
 1. Creá un proyecto en [Supabase](https://supabase.com/dashboard).
@@ -273,7 +315,7 @@ npm run test:plazos
 ```bash
 npx tsc --noEmit
 npx expo lint
-npm run test:plazos && npm run test:voces && npm run test:avisos && npm run test:cedula
+npm run test:plazos && npm run test:voces && npm run test:avisos && npm run test:cedula && npm run test:escritos
 ```
 
 ## Reglas del proyecto
