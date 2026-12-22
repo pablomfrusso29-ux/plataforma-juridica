@@ -1,0 +1,130 @@
+import * as DocumentPicker from 'expo-document-picker';
+import { useEffect, useRef, useState } from 'react';
+import { Text, View } from 'react-native';
+
+import { color } from '@/components/tema';
+import { Aviso, Boton, Rotulo, Tarjeta, TextoSuave } from '@/components/ui';
+import type { LecturaCedula } from '@/lib/cedula/lectura';
+import type { ArchivoCompartido } from '@/lib/compartido';
+import { leerCedula } from '@/lib/datos';
+import { formatoCorto } from '@/lib/fechas';
+
+/**
+ * «Subí la cédula»: la IA del servidor lee la cédula (PDF o foto) y la
+ * pantalla de plazos completa régimen, plazo y fecha. El abogado revisa todo
+ * antes de agendar; el vencimiento lo calcula siempre el motor de plazos.
+ */
+export function SubirCedula({
+  inicial,
+  alLeer,
+}: {
+  /** Archivo que llegó con «Compartir» desde otra app. */
+  inicial?: ArchivoCompartido | null;
+  alLeer: (l: LecturaCedula) => void;
+}) {
+  const [leyendo, setLeyendo] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [lectura, setLectura] = useState<LecturaCedula | null>(null);
+  const [nombre, setNombre] = useState<string | null>(null);
+  const yaLeido = useRef(false);
+
+  async function leer(a: ArchivoCompartido) {
+    setError(null);
+    setLeyendo(true);
+    setNombre(a.name);
+    try {
+      const l = await leerCedula(a);
+      setLectura(l);
+      alLeer(l);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLeyendo(false);
+    }
+  }
+
+  useEffect(() => {
+    if (inicial && !yaLeido.current) {
+      yaLeido.current = true;
+      void leer(inicial);
+    }
+    // Solo al montar, con el archivo compartido.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function elegir() {
+    const r = await DocumentPicker.getDocumentAsync({
+      type: ['application/pdf', 'image/*'],
+      copyToCacheDirectory: true,
+      multiple: false,
+    });
+    if (r.canceled || !r.assets[0]) return;
+    const a = r.assets[0];
+    await leer({ uri: a.uri, name: a.name, mimeType: a.mimeType ?? null, size: a.size ?? null });
+  }
+
+  return (
+    <Tarjeta style={{ gap: 10, paddingVertical: 16 }}>
+      <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>Subí la cédula</Text>
+      <TextoSuave chico>
+        PDF o foto. La IA lee la fecha, el expediente y qué se notifica, y propone el plazo. El archivo no se guarda.
+      </TextoSuave>
+      <View style={{ flexDirection: 'row' }}>
+        <Boton
+          titulo={lectura ? 'Leer otra cédula' : 'Elegir PDF o foto'}
+          variante="secundario"
+          chico
+          cargando={leyendo}
+          onPress={elegir}
+        />
+      </View>
+      {leyendo ? <TextoSuave chico>Leyendo {nombre ?? 'la cédula'}…</TextoSuave> : null}
+      {error ? <Aviso texto={error} /> : null}
+
+      {lectura && !leyendo ? (
+        <View style={{ gap: 8 }}>
+          {lectura.datos.map((d) => (
+            <View key={d.etiqueta} style={{ gap: 2 }}>
+              <Rotulo>{d.etiqueta}</Rotulo>
+              <Text style={{ fontSize: 14, color: color.texto }}>{d.valor}</Text>
+            </View>
+          ))}
+          <View style={{ gap: 2 }}>
+            <Rotulo>Fecha de notificación leída</Rotulo>
+            <Text style={{ fontSize: 14, color: color.texto }}>
+              {lectura.fechaNotificacion ? formatoCorto(lectura.fechaNotificacion) : 'No se pudo leer'}
+              {lectura.fechaEmision ? ` (cédula emitida el ${formatoCorto(lectura.fechaEmision)})` : ''}
+            </Text>
+          </View>
+          {lectura.queSeNotifica ? (
+            <View style={{ gap: 2 }}>
+              <Rotulo>Qué se notifica</Rotulo>
+              <Text style={{ fontSize: 14, color: color.texto }}>{lectura.queSeNotifica}</Text>
+              {lectura.plazoEnDocumento ? (
+                <TextoSuave chico>Plazo que menciona la cédula: {lectura.plazoEnDocumento}</TextoSuave>
+              ) : null}
+            </View>
+          ) : null}
+          {lectura.regla ? (
+            <TextoSuave chico>
+              Plazo propuesto: {lectura.regla.titulo}. {lectura.porQueRegla}
+            </TextoSuave>
+          ) : null}
+          {lectura.fragmentos.length > 0 ? (
+            <View style={{ gap: 4 }}>
+              <Rotulo>Fragmentos de la cédula</Rotulo>
+              {lectura.fragmentos.map((f) => (
+                <Text key={f} style={{ fontSize: 13, color: color.textoSuave, fontStyle: 'italic' }}>
+                  «{f}»
+                </Text>
+              ))}
+            </View>
+          ) : null}
+          {lectura.avisos.map((a) => (
+            <Aviso key={a} texto={a} tono="primario" />
+          ))}
+        </View>
+      ) : null}
+    </Tarjeta>
+  );
+}

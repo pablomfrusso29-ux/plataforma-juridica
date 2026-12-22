@@ -78,6 +78,53 @@ function claveServicio(): string {
 
 const esUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
+/** El usuario y, si está en un estudio, sus colegas (ver 20261228000000_estudios.sql). */
+async function colegasDe(admin: SupabaseClient, userId: string): Promise<string[]> {
+  const { data, error } = await admin.rpc('colegas_de', { p_user_id: userId });
+  if (error || !Array.isArray(data)) return [userId];
+  const ids = data.map((x: unknown) => (typeof x === 'string' ? x : (x as Record<string, string>).colegas_de)).filter(Boolean);
+  return ids.length ? ids : [userId];
+}
+
+// --- Cupos y registro de uso (ver 20261230000000_cupos_ia.sql) ---------------
+
+const NOMBRE_GRUPO: Record<string, string> = {
+  analisis: 'análisis y búsquedas de fuentes',
+  cedula: 'lecturas de cédulas',
+  audio: 'minutos de audio',
+};
+
+/** Mensaje de error si el usuario agotó el cupo del mes, o null si puede seguir. */
+async function cupoAgotado(admin: SupabaseClient, userId: string, grupo: 'analisis' | 'cedula' | 'audio'): Promise<string | null> {
+  const { data, error } = await admin.rpc('cupo_de', { p_user_id: userId });
+  if (error || !Array.isArray(data)) return null; // sin la migración, no se limita
+  const fila = (data as { grupo: string; limite: number | null; queda: number | null }[]).find((f) => f.grupo === grupo);
+  if (!fila || fila.limite === null || fila.queda === null || Number(fila.queda) > 0) return null;
+  return `Llegaste al cupo mensual del plan gratuito (${fila.limite} ${NOMBRE_GRUPO[grupo]}). Se renueva el primer día del mes.`;
+}
+
+type Uso = { input_tokens?: number | null; output_tokens?: number | null; server_tool_use?: { web_search_requests?: number | null } | null };
+
+async function registrarUso(
+  admin: SupabaseClient,
+  userId: string,
+  tipo: 'analisis' | 'fuentes' | 'resumen' | 'cedula' | 'audio',
+  datos: { cantidad?: number; modelo?: string; usos?: (Uso | null | undefined)[] } = {},
+) {
+  const usos = (datos.usos ?? []).filter(Boolean) as Uso[];
+  const suma = (f: (u: Uso) => number | null | undefined) => (usos.length ? usos.reduce((a, u) => a + (f(u) ?? 0), 0) : null);
+  const { error } = await admin.from('uso_ia').insert({
+    user_id: userId,
+    tipo,
+    cantidad: datos.cantidad ?? 1,
+    modelo: datos.modelo ?? null,
+    tokens_entrada: suma((u) => u.input_tokens),
+    tokens_salida: suma((u) => u.output_tokens),
+    busquedas_web: suma((u) => u.server_tool_use?.web_search_requests),
+  });
+  if (error) console.error('registrarUso', error.message);
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return responder(405, { error: 'Método no permitido.' });
@@ -91,6 +138,7 @@ Deno.serve(async (req) => {
   const { data: usuario, error: errorUsuario } = await admin.auth.getUser(token);
   if (errorUsuario || !usuario.user) return responder(401, { error: 'La sesión no es válida. Volvé a ingresar.' });
   const userId = usuario.user.id;
+  const colegas = await colegasDe(admin, userId);
 
   let cuerpo: Record<string, unknown> = {};
   try {
@@ -104,6 +152,11 @@ Deno.serve(async (req) => {
   const claude = new Anthropic({ apiKey: clave, maxRetries: 2, timeout: 140_000 });
   const limite = new Date(Date.now() - MINUTOS_REINTENTO * 60_000).toISOString();
 
+  if (cuerpo.accion === 'analizar' || cuerpo.accion === 'fuentes') {
+    const agotado = await cupoAgotado(admin, userId, 'analisis');
+    if (agotado) return responder(429, { error: agotado });
+  }
+
   if (cuerpo.accion === 'analizar') {
     if (!esUuid(cuerpo.consulta_id)) return responder(400, { error: 'Falta consulta_id.' });
     const consultaId = cuerpo.consulta_id;
@@ -111,7 +164,7 @@ Deno.serve(async (req) => {
       .from('consultas')
       .select('id, relato')
       .eq('id', consultaId)
-      .eq('user_id', userId)
+      .in('user_id', colegas)
       .maybeSingle();
     if (!consulta) return responder(404, { error: 'La consulta no existe o no es tuya.' });
 
@@ -137,7 +190,7 @@ Deno.serve(async (req) => {
       .from('problemas')
       .select('id')
       .eq('id', problemaId)
-      .eq('user_id', userId)
+      .in('user_id', colegas)
       .maybeSingle();
     if (!problema) return responder(404, { error: 'El problema no existe o no es tuyo.' });
 
@@ -358,6 +411,7 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
       await fallar('La consulta es muy larga para analizarla de una vez. Probá dividirla en dos consultas.');
       return;
     }
+    await registrarUso(admin, userId, 'analisis', { modelo: respuesta.model, usos: [respuesta.usage] });
     const texto = respuesta.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
     const salida = JSON.parse(texto) as { resumen: string; problemas: ProblemaIA[] };
 
@@ -456,6 +510,7 @@ Reglas que no se negocian: nunca inventes una fuente, una cita ni un dato. Si el
 type Fragmento = { ref: string; url: string; titulo: string; texto: string };
 
 async function buscarFuentes(admin: SupabaseClient, claude: Anthropic, problemaId: string, userId: string) {
+  const colegas = await colegasDe(admin, userId);
   const fallar = (mensaje: string) =>
     admin.from('problemas').update({ fuentes_estado: 'error', fuentes_error: mensaje }).eq('id', problemaId);
   try {
@@ -482,6 +537,8 @@ async function buscarFuentes(admin: SupabaseClient, claude: Anthropic, problemaI
     const fragmentos: Fragmento[] = [];
     const vistas = new Set<string>();
     let informe = '';
+    const usos: Uso[] = [];
+    let modeloUsado = MODELO;
     for (let vuelta = 0; vuelta < 3; vuelta++) {
       const r = await claude.beta.messages.create({
         model: MODELO,
@@ -493,6 +550,8 @@ async function buscarFuentes(admin: SupabaseClient, claude: Anthropic, problemaI
         tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 6, allowed_domains: DOMINIOS_OFICIALES }],
         messages: mensajes,
       });
+      usos.push(r.usage);
+      modeloUsado = r.model;
       if (r.stop_reason === 'refusal') {
         await fallar('La IA no pudo buscar fuentes para este problema.');
         return;
@@ -517,7 +576,7 @@ async function buscarFuentes(admin: SupabaseClient, claude: Anthropic, problemaI
     const { data: biblioteca } = await admin
       .from('fuentes')
       .select('id, tipo, titulo, organismo, fecha, identificador, url, sumario')
-      .eq('user_id', userId)
+      .in('user_id', colegas)
       .order('updated_at', { ascending: false })
       .limit(40);
     const deBiblioteca: Fragmento[] = (biblioteca ?? []).map((f, i) => ({
@@ -528,7 +587,10 @@ async function buscarFuentes(admin: SupabaseClient, claude: Anthropic, problemaI
     }));
 
     const todos = [...fragmentos, ...deBiblioteca];
+    // La búsqueda ya se hizo: cuenta para el cupo aunque no haya fichas.
+    const registrar = (extra: Uso[] = []) => registrarUso(admin, userId, 'fuentes', { modelo: modeloUsado, usos: [...usos, ...extra] });
     if (todos.length === 0) {
+      await registrar();
       await admin
         .from('problemas')
         .update({
@@ -557,6 +619,7 @@ async function buscarFuentes(admin: SupabaseClient, claude: Anthropic, problemaI
         },
       ],
     });
+    await registrar([r2.usage]);
     if (r2.stop_reason === 'refusal') {
       await fallar('La IA no pudo armar las fichas de las fuentes.');
       return;

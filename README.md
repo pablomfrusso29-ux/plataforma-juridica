@@ -80,7 +80,7 @@ Apuntes de entrevistas:
 |---|---|
 | `entrevistas` | De la consulta o del caso. Audio del cliente (WhatsApp), de la entrevista o resumen dictado, en el bucket privado `entrevistas`, consentimiento del cliente con fecha (obligatorio), transcripción por hablante y apuntes del abogado |
 
-Biblioteca jurídica (pestaña «Biblioteca»: buscar por cita, tribunal, voz o sumario; filtrar por tipo y por cotejo; cargar a mano; marcar como cotejada; vincular a casos. También se guarda desde cada norma o fallo que encuentra el análisis de una consulta, sin duplicar el mismo enlace. Las voces se eligen del tesauro, de la tabla `voces` de Supabase, buscando también por sinónimos; una voz que no está queda marcada «fuera del tesauro» para proponerla):
+Biblioteca jurídica (pestaña «Biblioteca»: buscar por cita, tribunal, voz o sumario; filtrar por tipo y por cotejo; cargar a mano; marcar como cotejada; vincular a casos. También se guarda desde cada norma o fallo que encuentra el análisis de una consulta, sin duplicar el mismo enlace. Las voces se eligen del tesauro propio (tabla `voces` de Supabase, ver «Tesauro propio» más abajo), buscando también por sinónimos; una voz que no está queda marcada «fuera del tesauro» para proponerla):
 
 | Tabla | Qué guarda |
 |---|---|
@@ -102,6 +102,76 @@ Biblioteca normativa compartida (pestaña «Biblioteca» → «Normas, fallos y 
 La ficha de fuente (`src/app/(app)/biblioteca/[id].tsx`) tiene «Ver documento», «Copiar cita» y «Agregar al caso» (que guarda una copia en «Mis fuentes» y la vincula al caso). En la web, desde 900 px de ancho, muestra el análisis y el documento lado a lado; si el sitio oficial no deja embeber el documento en 4 segundos, ofrece abrirlo en una pestaña nueva. Capturas en `docs/capturas/ficha-de-fuente/`.
 
 Código Civil y Comercial comentado (`src/app/(app)/biblioteca/ccyc/[articulo].tsx`): texto oficial de cada artículo (tabla `ccyc_articulos`, de la Ley 26.994 en InfoLEG) y, a la derecha en la web, el comentario de Infojus (ed. 2022) en la página que indica `ccyc_indice` (arts. 1 a 2276). Para cargar el texto: guardar desde el navegador el texto actualizado (texact.htm) en InfoLEG y correr `python3 scripts/ccyc-desde-infoleg.py texact.htm > ccyc.sql`, después aplicar ese SQL. El texto ya cargado (texto actualizado al 20/12/2026) queda también en `supabase/datos/ccyc_articulos.json`. Capturas en `docs/capturas/ccyc/`.
+
+## Tesauro propio
+
+El tesauro de voces está escrito desde cero para la práctica del abogado particular: 444 voces en 17 materias (parte general civil, obligaciones, contratos, daños, consumo, derechos reales, familia, sucesiones, trabajo, seguridad social, comercial y concursos, tributario, procesal civil, penal, administrativo, contencioso administrativo y constitucional). No copia voces, códigos, notas ni relaciones de ningún tesauro institucional.
+
+- La fuente es `supabase/datos/tesauro_propio.txt` (una voz por línea: nombre, sinónimos, nota de alcance y relacionadas).
+- `python3 scripts/tesauro-propio.py > supabase/migrations/20261227000000_tesauro_propio.sql` regenera la migración y `supabase/datos/tesauro_propio.json`. El script frena si una voz se repite o si una relacionada no existe.
+- La migración retira el tesauro anterior (ids 1 a 515) con `activa = false`, sin borrarlo, y la app deja de mostrar esas voces, también en las fuentes y en la revisión. Además sugiere voces para los artículos del Código Civil y Comercial cuyo epígrafe nombra una voz, para que el editor las valide.
+
+## Estudios con varios abogados
+
+Un abogado crea su estudio en Cuenta → Estudio e invita a colegas con un código de 8 letras que vence a los 7 días (se comparte por WhatsApp o se copia). Todos los miembros ven y trabajan los clientes, consultas, casos, expedientes, vencimientos, entrevistas y archivos de los demás. Roles: titular (invita, quita y cambia roles), abogado y secretaría; la secretaría no ve los acuerdos, cobros ni el tiempo de los demás, y cada uno corrige solo su propio tiempo. Lo aseguran las políticas RLS con `public.mis_colegas()` (migración `20261228000000_estudios.sql`, prueba en `supabase/tests/80-estudios.sql`). Las funciones del servidor usan `public.colegas_de()`; después de aplicar la migración hay que volver a publicar `analizar-consulta` y `transcribir-entrevista`.
+
+## Avisos de vencimientos y calendario
+
+En el teléfono, la pantalla Hoy ofrece activar los avisos: la víspera a las 9 y el mismo día a las 8 de cada vencimiento pendiente de los próximos 90 días (hasta 60 avisos). Son notificaciones locales (`expo-notifications`), que se reprograman cada vez que se abre la agenda; no pasan por ningún servidor. En la web, «Descargar calendario (.ics)» baja los mismos vencimientos para importarlos en Google Calendar, Outlook o el calendario del teléfono. La lógica está en `src/lib/avisos/plan.ts` (pruebas: `npm run test:avisos`).
+
+## Compartir desde WhatsApp
+
+En Android, un audio compartido desde WhatsApp (o cualquier app) abre la pantalla `compartido`, que pide elegir el caso y lleva al formulario de audio con el archivo ya cargado. Usa la función experimental de recibir archivos de `expo-sharing` y necesita una compilación propia de la app (no funciona en Expo Go ni en la web). En iPhone requiere una extensión de compartir, que queda para cuando se publique en la App Store.
+
+## Subí la cédula
+
+En la pantalla Plazos, «Subí la cédula» manda un PDF o una foto (JPG, PNG, WEBP, hasta 10 MB) a la función del servidor `leer-cedula`. Claude lee tribunal, carátula, expediente, fecha de notificación, qué se notifica y elige, si encaja claramente, uno de los plazos cargados, con fragmentos de la cédula que lo respaldan. La IA no calcula nada: la app valida la fecha y el plazo (`src/lib/cedula/lectura.ts`) y el vencimiento lo calcula el motor de plazos, con la norma de cada paso. El archivo no se guarda. También se puede compartir una cédula desde WhatsApp (Android).
+
+Avisos que siempre se muestran: confirmar la fecha con la constancia de diligenciamiento; si el plazo es común, corre desde la última notificación (Ley 147, art. 168); y en las notificaciones electrónicas, el momento en que se tienen por notificadas lo fija la reglamentación del Superior Tribunal, que la app todavía no tiene cargada.
+
+Usa la misma clave `ANTHROPIC_API_KEY` y los reintentos del servidor ante rechazos (`fallbacks: "default"`).
+
+## Escritos
+
+En cada expediente, «Escritos» lista los escritos guardados y los modelos para empezar uno (`src/lib/escritos/modelos.ts`, 12 modelos redactados desde cero: presentación, documental, pronto despacho, autorización, contestación de traslado, reposición, aclaratoria y apelación de interlocutoria del CPCC, y reconsideración, jerárquico, aclaratoria y vista en el procedimiento administrativo). Los campos comunes salen del expediente, del cliente y del perfil; lo que falta queda marcado «[completar: …]». Los modelos que se fundan en un plazo citan la norma de esa regla del motor de plazos, ya cotejada; los demás no citan normas. El texto se corrige en la app y se guarda en la tabla `escritos` (migración `20261229000000_escritos.sql`, visible para el estudio).
+
+Descarga: Word con la librería `docx` y PDF con `expo-print` en el teléfono (se abre el menú de compartir) y con el diálogo de impresión del navegador en la web («Guardar como PDF»). Formato A4, Times New Roman 12, interlineado 1,5.
+
+## Cupos y costo de IA
+
+Cada llamada a la IA o a la transcripción deja una fila en `uso_ia` (tipo, tokens de entrada y salida, búsquedas web, minutos de audio y modelo), y el plan de cada abogado está en `planes_usuario` (migración `20261230000000_cupos_ia.sql`, prueba en `supabase/tests/95-cupos.sql`). Plan gratuito por mes calendario: 5 análisis o búsquedas de fuentes, 10 cédulas y 60 minutos de audio. El plan pago no tiene cupo. Las funciones del servidor controlan el cupo antes de llamar a la IA (`cupo_de`, solo rol de servicio) y responden 429 con un mensaje si se agotó; en Cuenta se ve el uso del mes (`mi_cupo`). Los resúmenes de entrevistas se registran pero no tienen cupo propio.
+
+Para pasar a alguien al plan pago (desde el editor SQL de Supabase):
+
+```sql
+insert into planes_usuario (user_id, plan, hasta) values ('<id del usuario>', 'pago', '2027-12-31')
+on conflict (user_id) do update set plan = excluded.plan, hasta = excluded.hasta, updated_at = now();
+```
+
+Costo estimado del mes, con los precios de Claude Opus 5.5 (US$4 por millón de tokens de entrada, US$20 de salida) y de la búsqueda web (US$10 cada mil); el audio se calcula aparte con el precio de Deepgram de la planilla de costos:
+
+```sql
+select tipo, count(*) as llamadas, sum(cantidad) as cantidad,
+  round(sum(coalesce(tokens_entrada, 0)) * 4 / 1e6 + sum(coalesce(tokens_salida, 0)) * 20 / 1e6
+        + sum(coalesce(busquedas_web, 0)) * 10 / 1e3, 2) as usd_claude
+from uso_ia where created_at >= date_trunc('month', now()) group by tipo order by tipo;
+```
+
+## Política de privacidad
+
+Pública en `/privacidad` (se ve sin iniciar sesión y está enlazada desde Ingresar y Cuenta). Está redactada sobre la Ley 25.326, cotejada con el texto de InfoLEG (arts. 6, 12, 14, 15 y 16). Es un borrador: faltan nombre, CUIT, domicilio y correo del responsable.
+
+## Herramientas públicas
+
+`/herramientas` se usa sin cuenta: la calculadora de plazos (la misma de la app, sin subir cédulas ni agendar) y el contador de días hábiles entre dos fechas (`src/lib/plazos/contador.ts`, probado contra el motor de plazos). Están enlazadas desde Ingresar.
+
+## Índice de fallos de Tierra del Fuego
+
+Tabla `fallos_tdf` (migración `20261231000000_fallos_tdf.sql`, prueba `supabase/tests/97-fallos.sql`): por cada fallo publicado en el sitio oficial del Poder Judicial se guardan la cita, el enlace oficial, un sumario propio y voces del tesauro; el texto completo no se copia. Los usuarios con cuenta ven solo los indexados y buscan en Biblioteca → Fallos de Tierra del Fuego (búsqueda en español sobre carátula, tribunal, materia y sumario).
+
+Lo carga la función `indexar-fallos`, solo para el administrador (encabezado `x-indexar-token` igual al secreto `INDEXAR_TOKEN`):
+- `{ "accion": "descubrir" }` lista los PDF del sitio (API de medios de WordPress) y los deja pendientes; descarta por nombre las acordadas, resoluciones y leyes.
+- `{ "accion": "indexar", "limite": 10 }` arma las fichas con Claude (hasta 20 por llamada) y devuelve los tokens usados.
 
 ## Puesta en marcha
 
@@ -245,6 +315,7 @@ npm run test:plazos
 ```bash
 npx tsc --noEmit
 npx expo lint
+npm run test:plazos && npm run test:voces && npm run test:avisos && npm run test:cedula && npm run test:escritos
 ```
 
 ## Reglas del proyecto

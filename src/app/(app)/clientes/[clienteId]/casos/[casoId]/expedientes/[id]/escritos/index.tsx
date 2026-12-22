@@ -1,0 +1,63 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Pressable, Text } from 'react-native';
+
+import { Item, Seccion } from '@/components/secciones';
+import { color } from '@/components/tema';
+import { Aviso, Cargando, Pantalla, TextoSuave } from '@/components/ui';
+import { listarEscritos } from '@/lib/datos';
+import { MODELOS } from '@/lib/escritos/modelos';
+import { formatoCorto } from '@/lib/fechas';
+import { NOMBRE_FUERO } from '@/lib/plazos';
+import { useCarga } from '@/lib/useCarga';
+
+/** Escritos del expediente y modelos para empezar uno nuevo. */
+export default function EscritosDelExpediente() {
+  const { clienteId, casoId, id } = useLocalSearchParams<{ clienteId: string; casoId: string; id: string }>();
+  const { datos: escritos, error, cargando } = useCarga(() => listarEscritos(id), id);
+  const ruta = '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]/escritos/[escritoId]' as const;
+
+  const abrir = (escritoId: string, modelo?: string) =>
+    router.push({ pathname: ruta, params: { clienteId, casoId, id, escritoId, ...(modelo ? { modelo } : {}) } });
+
+  const grupos: { titulo: string; modelos: typeof MODELOS }[] = [
+    { titulo: 'Para cualquier fuero', modelos: MODELOS.filter((m) => !m.fuero) },
+    { titulo: NOMBRE_FUERO.civil, modelos: MODELOS.filter((m) => m.fuero === 'civil') },
+    { titulo: NOMBRE_FUERO.administrativo, modelos: MODELOS.filter((m) => m.fuero === 'administrativo') },
+  ];
+
+  return (
+    <Pantalla>
+      <Stack.Screen options={{ title: 'Escritos' }} />
+      {error ? <Aviso texto={error} /> : null}
+
+      <Seccion titulo="Escritos del expediente">
+        {cargando && !escritos ? <Cargando /> : null}
+        {escritos && escritos.length === 0 ? <TextoSuave>Todavía no hay escritos.</TextoSuave> : null}
+        {(escritos ?? []).map((e) => (
+          <Item key={e.id}>
+            <Pressable accessibilityRole="button" onPress={() => abrir(e.id)}>
+              <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>{e.titulo}</Text>
+              <TextoSuave chico>Modificado el {formatoCorto(e.updated_at.slice(0, 10))}</TextoSuave>
+            </Pressable>
+          </Item>
+        ))}
+      </Seccion>
+
+      <Seccion titulo="Nuevo escrito">
+        <TextoSuave chico>
+          Los modelos se completan con los datos del expediente. Revisá siempre el texto antes de presentarlo.
+        </TextoSuave>
+        {grupos.map((g) => (
+          <Item key={g.titulo}>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: color.textoSuave }}>{g.titulo}</Text>
+            {g.modelos.map((m) => (
+              <Pressable key={m.id} accessibilityRole="button" onPress={() => abrir('nuevo', m.id)} style={{ paddingVertical: 6 }}>
+                <Text style={{ fontSize: 15, color: color.primario }}>{m.titulo}</Text>
+              </Pressable>
+            ))}
+          </Item>
+        ))}
+      </Seccion>
+    </Pantalla>
+  );
+}

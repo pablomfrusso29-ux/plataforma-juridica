@@ -151,6 +151,53 @@ function mensajeDeepgram(status: number, cuerpo: string): string {
   return `Deepgram respondió con un error (${status}). Probá de nuevo más tarde.`;
 }
 
+/** El usuario y, si está en un estudio, sus colegas (ver 20261228000000_estudios.sql). */
+async function colegasDe(admin: SupabaseClient, userId: string): Promise<string[]> {
+  const { data, error } = await admin.rpc('colegas_de', { p_user_id: userId });
+  if (error || !Array.isArray(data)) return [userId];
+  const ids = data.map((x: unknown) => (typeof x === 'string' ? x : (x as Record<string, string>).colegas_de)).filter(Boolean);
+  return ids.length ? ids : [userId];
+}
+
+// --- Cupos y registro de uso (ver 20261230000000_cupos_ia.sql) ---------------
+
+const NOMBRE_GRUPO: Record<string, string> = {
+  analisis: 'análisis y búsquedas de fuentes',
+  cedula: 'lecturas de cédulas',
+  audio: 'minutos de audio',
+};
+
+/** Mensaje de error si el usuario agotó el cupo del mes, o null si puede seguir. */
+async function cupoAgotado(admin: SupabaseClient, userId: string, grupo: 'analisis' | 'cedula' | 'audio'): Promise<string | null> {
+  const { data, error } = await admin.rpc('cupo_de', { p_user_id: userId });
+  if (error || !Array.isArray(data)) return null; // sin la migración, no se limita
+  const fila = (data as { grupo: string; limite: number | null; queda: number | null }[]).find((f) => f.grupo === grupo);
+  if (!fila || fila.limite === null || fila.queda === null || Number(fila.queda) > 0) return null;
+  return `Llegaste al cupo mensual del plan gratuito (${fila.limite} ${NOMBRE_GRUPO[grupo]}). Se renueva el primer día del mes.`;
+}
+
+type Uso = { input_tokens?: number | null; output_tokens?: number | null; server_tool_use?: { web_search_requests?: number | null } | null };
+
+async function registrarUso(
+  admin: SupabaseClient,
+  userId: string,
+  tipo: 'analisis' | 'fuentes' | 'resumen' | 'cedula' | 'audio',
+  datos: { cantidad?: number; modelo?: string; usos?: (Uso | null | undefined)[] } = {},
+) {
+  const usos = (datos.usos ?? []).filter(Boolean) as Uso[];
+  const suma = (f: (u: Uso) => number | null | undefined) => (usos.length ? usos.reduce((a, u) => a + (f(u) ?? 0), 0) : null);
+  const { error } = await admin.from('uso_ia').insert({
+    user_id: userId,
+    tipo,
+    cantidad: datos.cantidad ?? 1,
+    modelo: datos.modelo ?? null,
+    tokens_entrada: suma((u) => u.input_tokens),
+    tokens_salida: suma((u) => u.output_tokens),
+    busquedas_web: suma((u) => u.server_tool_use?.web_search_requests),
+  });
+  if (error) console.error('registrarUso', error.message);
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return responder(405, { error: 'Método no permitido.' });
@@ -165,6 +212,7 @@ Deno.serve(async (req) => {
   const { data: usuario, error: errorUsuario } = await admin.auth.getUser(token);
   if (errorUsuario || !usuario.user) return responder(401, { error: 'La sesión no es válida. Volvé a ingresar.' });
   const userId = usuario.user.id;
+  const colegas = await colegasDe(admin, userId);
 
   let entrevistaId: string | undefined;
   let accion: string | undefined;
@@ -183,7 +231,7 @@ Deno.serve(async (req) => {
     .from('entrevistas')
     .select('id, storage_path, consentimiento_cliente, consentimiento_fecha, estado, transcripcion')
     .eq('id', entrevistaId)
-    .eq('user_id', userId)
+    .in('user_id', colegas)
     .maybeSingle();
   if (errorLectura) return responder(500, { error: errorLectura.message });
   if (!entrevista) return responder(404, { error: 'La entrevista no existe o no es tuya.' });
@@ -200,10 +248,12 @@ Deno.serve(async (req) => {
     if (!(await tomarResumen(admin, entrevistaId))) {
       return responder(409, { error: 'El resumen ya se está generando.' });
     }
-    return enSegundoPlano(resumir(admin, entrevistaId, claveAnthropic), 'resumiendo');
+    return enSegundoPlano(resumir(admin, entrevistaId, claveAnthropic, userId), 'resumiendo');
   }
 
   if (entrevista.estado === 'lista') return responder(409, { error: 'La entrevista ya está transcripta.' });
+  const agotado = await cupoAgotado(admin, userId, 'audio');
+  if (agotado) return responder(429, { error: agotado });
 
   const claveDeepgram = Deno.env.get('DEEPGRAM_API_KEY');
   if (!claveDeepgram) {
@@ -226,7 +276,7 @@ Deno.serve(async (req) => {
   if (!tomada || tomada.length === 0) return responder(409, { error: 'La entrevista ya se está transcribiendo.' });
 
   // 3. Transcribir (y resumir) en segundo plano.
-  return enSegundoPlano(transcribir(admin, entrevistaId, entrevista.storage_path, claveDeepgram), 'transcribiendo');
+  return enSegundoPlano(transcribir(admin, entrevistaId, entrevista.storage_path, claveDeepgram, userId), 'transcribiendo');
 });
 
 /** Responde enseguida y deja el trabajo corriendo en el servidor. */
@@ -244,6 +294,7 @@ async function transcribir(
   entrevistaId: string,
   storagePath: string,
   claveDeepgram: string,
+  userId: string,
 ) {
   const fallar = (mensaje: string) =>
     admin.from('entrevistas').update({ estado: 'error', error_mensaje: mensaje }).eq('id', entrevistaId);
@@ -287,6 +338,8 @@ async function transcribir(
       })
       .eq('id', entrevistaId);
     if (error) throw error;
+    const minutos = Math.ceil(((resultado.metadata?.duration ?? 0) / 60) * 10) / 10;
+    await registrarUso(admin, userId, 'audio', { cantidad: minutos, modelo: `deepgram ${MODELO}` });
   } catch (e) {
     console.error('transcribir-entrevista', e);
     await fallar('Se cortó la transcripción. Probá de nuevo.');
@@ -296,7 +349,7 @@ async function transcribir(
   // Si está la clave de Anthropic, armar también el resumen.
   const claveAnthropic = Deno.env.get('ANTHROPIC_API_KEY');
   if (claveAnthropic && (await tomarResumen(admin, entrevistaId))) {
-    await resumir(admin, entrevistaId, claveAnthropic);
+    await resumir(admin, entrevistaId, claveAnthropic, userId);
   }
 }
 
@@ -356,7 +409,7 @@ async function tomarResumen(admin: SupabaseClient, entrevistaId: string): Promis
   return !!data && data.length > 0;
 }
 
-async function resumir(admin: SupabaseClient, entrevistaId: string, claveAnthropic: string) {
+async function resumir(admin: SupabaseClient, entrevistaId: string, claveAnthropic: string, userId: string) {
   const fallar = (mensaje: string) =>
     admin.from('entrevistas').update({ resumen_estado: 'error', resumen_error: mensaje }).eq('id', entrevistaId);
   try {
@@ -392,6 +445,7 @@ async function resumir(admin: SupabaseClient, entrevistaId: string, claveAnthrop
       ],
     });
 
+    await registrarUso(admin, userId, 'resumen', { modelo: respuesta.model, usos: [respuesta.usage] });
     if (respuesta.stop_reason === 'refusal') {
       await fallar('La IA no pudo resumir esta entrevista. Probá de nuevo o escribí los apuntes a mano.');
       return;

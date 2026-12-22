@@ -1,8 +1,10 @@
 /**
  * Plazos de Tierra del Fuego con la norma que los funda.
  *
- * Solo se cargan plazos cuyo texto pudimos leer. Cuando la fuente no es el
- * texto oficial, `fuente.oficial` es false y la app lo muestra.
+ * Solo se cargan plazos cuyo texto pudimos leer. Los de la Ley 147 se
+ * cotejaron el 21/12/2026 con la edición digital oficial de la Legislatura.
+ * Cuando la fuente no es el texto oficial, `fuente.oficial` es false y la app
+ * lo muestra.
  */
 
 import type { Fuente } from './calendario';
@@ -42,11 +44,6 @@ const CPCC_OFICIAL: Omit<Fuente, 'norma'> = {
   url: 'https://www.legistdf.gob.ar/lp/leyes/Ediciones%20Digitales/147%20Final.pdf',
   oficial: true,
 };
-/** Copia no oficial, artículo por artículo. Falta cotejar con el texto ordenado oficial. */
-const CPCC_NO_OFICIAL = (art: string): Omit<Fuente, 'norma'> => ({
-  url: `https://leyes-ar.com/codigo_procesal_civil_comercial_laboral_rural_y_minero_tierra_del_fuego/${art}.htm`,
-  oficial: false,
-});
 
 export const NOMBRE_FUERO: Record<Fuero, string> = {
   administrativo: 'Procedimiento administrativo (Ley 141)',
@@ -216,7 +213,16 @@ export const REGLAS: Regla[] = [
     dias: 3,
     tipoDias: 'habiles_judiciales',
     desde: 'la notificación de la providencia',
-    fuente: { ...CPCC_NO_OFICIAL('269'), norma: 'Ley 147 (TDF), art. 269.1' },
+    fuente: { ...CPCC_OFICIAL, norma: 'Ley 147 (TDF), art. 269.1' },
+  },
+  {
+    id: 'civ-traslado-reposicion',
+    fuero: 'civil',
+    titulo: 'Contestación del traslado de la reposición (trámite escrito)',
+    dias: 3,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación del traslado',
+    fuente: { ...CPCC_OFICIAL, norma: 'Ley 147 (TDF), art. 269.2' },
   },
   {
     id: 'civ-aclaratoria',
@@ -225,7 +231,8 @@ export const REGLAS: Regla[] = [
     dias: 3,
     tipoDias: 'habiles_judiciales',
     desde: 'la notificación de la providencia o sentencia',
-    fuente: { ...CPCC_NO_OFICIAL('267'), norma: 'Ley 147 (TDF), art. 267' },
+    fuente: { ...CPCC_OFICIAL, norma: 'Ley 147 (TDF), art. 267.1' },
+    nota: 'Los plazos de los otros recursos corren desde la notificación de lo que se resuelva sobre la aclaración (art. 267.2).',
   },
   {
     id: 'civ-apelacion-definitiva',
@@ -234,7 +241,7 @@ export const REGLAS: Regla[] = [
     dias: 15,
     tipoDias: 'habiles_judiciales',
     desde: 'la notificación de la sentencia',
-    fuente: { ...CPCC_NO_OFICIAL('275'), norma: 'Ley 147 (TDF), art. 275.1' },
+    fuente: { ...CPCC_OFICIAL, norma: 'Ley 147 (TDF), art. 275.1' },
   },
   {
     id: 'civ-contestacion-apelacion',
@@ -243,7 +250,7 @@ export const REGLAS: Regla[] = [
     dias: 15,
     tipoDias: 'habiles_judiciales',
     desde: 'la notificación del traslado',
-    fuente: { ...CPCC_NO_OFICIAL('275'), norma: 'Ley 147 (TDF), art. 275.1' },
+    fuente: { ...CPCC_OFICIAL, norma: 'Ley 147 (TDF), art. 275.1' },
   },
   {
     id: 'civ-apelacion-interlocutoria',
@@ -252,7 +259,16 @@ export const REGLAS: Regla[] = [
     dias: 6,
     tipoDias: 'habiles_judiciales',
     desde: 'la notificación de la resolución',
-    fuente: { ...CPCC_NO_OFICIAL('276'), norma: 'Ley 147 (TDF), art. 276' },
+    fuente: { ...CPCC_OFICIAL, norma: 'Ley 147 (TDF), art. 276.1' },
+  },
+  {
+    id: 'civ-contestacion-apelacion-interlocutoria',
+    fuero: 'civil',
+    titulo: 'Contestación del traslado de la apelación (interlocutoria fuera de audiencia)',
+    dias: 6,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación del traslado',
+    fuente: { ...CPCC_OFICIAL, norma: 'Ley 147 (TDF), art. 276.1' },
   },
   {
     id: 'civ-traslado',

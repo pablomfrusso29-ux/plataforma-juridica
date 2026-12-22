@@ -1,0 +1,5672 @@
+[
+ {
+  "id": 1001,
+  "codigo": "GEN-000",
+  "nombre": "Parte general civil",
+  "materia": "Parte general civil",
+  "nota_alcance": "Personas, bienes, hechos y actos jurídicos, y el ejercicio de los derechos.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": null
+ },
+ {
+  "id": 1002,
+  "codigo": "GEN-001",
+  "nombre": "Persona humana",
+  "materia": "Parte general civil",
+  "nota_alcance": "Comienzo y fin de la existencia, atributos y derechos personalísimos.",
+  "sinonimos": [
+   "persona física"
+  ],
+  "relacionadas": [
+   "Capacidad"
+  ],
+  "padre_id": 1001
+ },
+ {
+  "id": 1003,
+  "codigo": "GEN-002",
+  "nombre": "Capacidad",
+  "materia": "Parte general civil",
+  "nota_alcance": "Aptitud para ser titular de derechos y para ejercerlos por sí.",
+  "sinonimos": [
+   "capacidad de ejercicio",
+   "capacidad de derecho"
+  ],
+  "relacionadas": [
+   "Restricción a la capacidad"
+  ],
+  "padre_id": 1001
+ },
+ {
+  "id": 1004,
+  "codigo": "GEN-003",
+  "nombre": "Restricción a la capacidad",
+  "materia": "Parte general civil",
+  "nota_alcance": "Proceso y medidas de apoyo o representación de una persona mayor de edad.",
+  "sinonimos": [
+   "incapacidad",
+   "inhabilitación",
+   "curatela"
+  ],
+  "relacionadas": [
+   "Sistema de apoyos"
+  ],
+  "padre_id": 1001
+ },
+ {
+  "id": 1005,
+  "codigo": "GEN-004",
+  "nombre": "Sistema de apoyos",
+  "materia": "Parte general civil",
+  "nota_alcance": "Medidas que facilitan a la persona tomar decisiones y ejercer su capacidad.",
+  "sinonimos": [
+   "apoyos"
+  ],
+  "relacionadas": [
+   "Restricción a la capacidad"
+  ],
+  "padre_id": 1001
+ },
+ {
+  "id": 1006,
+  "codigo": "GEN-005",
+  "nombre": "Persona menor de edad",
+  "materia": "Parte general civil",
+  "nota_alcance": "Ejercicio de derechos por niñas, niños y adolescentes; representación y autonomía progresiva.",
+  "sinonimos": [
+   "menor",
+   "adolescente"
+  ],
+  "relacionadas": [
+   "Responsabilidad parental"
+  ],
+  "padre_id": 1001
+ },
+ {
+  "id": 1007,
+  "codigo": "GEN-006",
+  "nombre": "Derechos personalísimos",
+  "materia": "Parte general civil",
+  "nota_alcance": "Dignidad, imagen, intimidad, honor e identidad de la persona.",
+  "sinonimos": [
+   "derecho a la imagen",
+   "intimidad",
+   "honor"
+  ],
+  "relacionadas": [
+   "Daño moral"
+  ],
+  "padre_id": 1001
+ },
+ {
+  "id": 1008,
+  "codigo": "GEN-007",
+  "nombre": "Nombre",
+  "materia": "Parte general civil",
+  "nota_alcance": "Nombre y apellido de la persona, su elección y su modificación judicial.",
+  "sinonimos": [
+   "apellido",
+   "cambio de nombre"
+  ],
+  "relacionadas": [],
+  "padre_id": 1001
+ },
+ {
+  "id": 1009,
+  "codigo": "GEN-008",
+  "nombre": "Domicilio",
+  "materia": "Parte general civil",
+  "nota_alcance": "Domicilio real, legal y especial, y sus efectos.",
+  "sinonimos": [
+   "domicilio real",
+   "domicilio legal",
+   "domicilio especial"
+  ],
+  "relacionadas": [],
+  "padre_id": 1001
+ },
+ {
+  "id": 1010,
+  "codigo": "GEN-009",
+  "nombre": "Ausencia y presunción de fallecimiento",
+  "materia": "Parte general civil",
+  "nota_alcance": "Declaración judicial de ausencia y de fallecimiento presunto.",
+  "sinonimos": [
+   "ausencia con presunción de fallecimiento"
+  ],
+  "relacionadas": [],
+  "padre_id": 1001
+ },
+ {
+  "id": 1011,
+  "codigo": "GEN-010",
+  "nombre": "Persona jurídica",
+  "materia": "Parte general civil",
+  "nota_alcance": "Personas jurídicas públicas y privadas, su personalidad y funcionamiento.",
+  "sinonimos": [
+   "ente ideal"
+  ],
+  "relacionadas": [
+   "Sociedad"
+  ],
+  "padre_id": 1001
+ },
+ {
+  "id": 1012,
+  "codigo": "GEN-011",
+  "nombre": "Asociación civil",
+  "materia": "Parte general civil",
+  "nota_alcance": "Persona jurídica privada sin fin de lucro.",
+  "sinonimos": [
+   "asociación"
+  ],
+  "relacionadas": [],
+  "padre_id": 1001
+ },
+ {
+  "id": 1013,
+  "codigo": "GEN-012",
+  "nombre": "Fundación",
+  "materia": "Parte general civil",
+  "nota_alcance": "Persona jurídica sin fin de lucro con patrimonio afectado a un fin de bien común.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1001
+ },
+ {
+  "id": 1014,
+  "codigo": "GEN-013",
+  "nombre": "Bienes",
+  "materia": "Parte general civil",
+  "nota_alcance": "Bienes, cosas, su clasificación y la relación con las personas.",
+  "sinonimos": [
+   "cosas",
+   "patrimonio"
+  ],
+  "relacionadas": [],
+  "padre_id": 1001
+ },
+ {
+  "id": 1015,
+  "codigo": "GEN-014",
+  "nombre": "Vivienda",
+  "materia": "Parte general civil",
+  "nota_alcance": "Protección de la vivienda frente a acreedores.",
+  "sinonimos": [
+   "bien de familia",
+   "afectación de vivienda"
+  ],
+  "relacionadas": [
+   "Embargo"
+  ],
+  "padre_id": 1001
+ },
+ {
+  "id": 1016,
+  "codigo": "GEN-015",
+  "nombre": "Hecho jurídico",
+  "materia": "Parte general civil",
+  "nota_alcance": "Acontecimiento que produce efectos jurídicos.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1001
+ },
+ {
+  "id": 1017,
+  "codigo": "GEN-016",
+  "nombre": "Acto jurídico",
+  "materia": "Parte general civil",
+  "nota_alcance": "Acto voluntario lícito destinado a producir efectos jurídicos.",
+  "sinonimos": [
+   "negocio jurídico"
+  ],
+  "relacionadas": [
+   "Nulidad del acto jurídico"
+  ],
+  "padre_id": 1001
+ },
+ {
+  "id": 1018,
+  "codigo": "GEN-017",
+  "nombre": "Vicios de la voluntad",
+  "materia": "Parte general civil",
+  "nota_alcance": "Error, dolo y violencia como causas de invalidez del acto.",
+  "sinonimos": [
+   "error",
+   "dolo",
+   "violencia"
+  ],
+  "relacionadas": [],
+  "padre_id": 1001
+ },
+ {
+  "id": 1019,
+  "codigo": "GEN-018",
+  "nombre": "Lesión",
+  "materia": "Parte general civil",
+  "nota_alcance": "Ventaja patrimonial desproporcionada obtenida por explotación de la necesidad o inexperiencia ajena.",
+  "sinonimos": [
+   "vicio de lesión"
+  ],
+  "relacionadas": [],
+  "padre_id": 1001
+ },
+ {
+  "id": 1020,
+  "codigo": "GEN-019",
+  "nombre": "Simulación",
+  "materia": "Parte general civil",
+  "nota_alcance": "Acto que encubre otro o contiene cláusulas no sinceras.",
+  "sinonimos": [
+   "acto simulado"
+  ],
+  "relacionadas": [
+   "Fraude"
+  ],
+  "padre_id": 1001
+ },
+ {
+  "id": 1021,
+  "codigo": "GEN-020",
+  "nombre": "Fraude",
+  "materia": "Parte general civil",
+  "nota_alcance": "Acto otorgado en perjuicio de los acreedores y su inoponibilidad.",
+  "sinonimos": [
+   "acción revocatoria",
+   "acción pauliana"
+  ],
+  "relacionadas": [],
+  "padre_id": 1001
+ },
+ {
+  "id": 1022,
+  "codigo": "GEN-021",
+  "nombre": "Nulidad del acto jurídico",
+  "materia": "Parte general civil",
+  "nota_alcance": "Invalidez de los actos jurídicos, sus clases y efectos.",
+  "sinonimos": [
+   "nulidad",
+   "anulabilidad",
+   "nulidad absoluta",
+   "nulidad relativa"
+  ],
+  "relacionadas": [],
+  "padre_id": 1001
+ },
+ {
+  "id": 1023,
+  "codigo": "GEN-022",
+  "nombre": "Forma y prueba de los actos",
+  "materia": "Parte general civil",
+  "nota_alcance": "Exigencias de forma y modos de probar el acto.",
+  "sinonimos": [
+   "instrumento público",
+   "instrumento privado"
+  ],
+  "relacionadas": [],
+  "padre_id": 1001
+ },
+ {
+  "id": 1024,
+  "codigo": "GEN-023",
+  "nombre": "Instrumento público",
+  "materia": "Parte general civil",
+  "nota_alcance": "Instrumento otorgado ante oficial público con fe pública.",
+  "sinonimos": [
+   "escritura pública"
+  ],
+  "relacionadas": [],
+  "padre_id": 1001
+ },
+ {
+  "id": 1025,
+  "codigo": "GEN-024",
+  "nombre": "Firma digital",
+  "materia": "Parte general civil",
+  "nota_alcance": "Firma electrónica y digital y su valor probatorio.",
+  "sinonimos": [
+   "firma electrónica"
+  ],
+  "relacionadas": [
+   "Prueba documental"
+  ],
+  "padre_id": 1001
+ },
+ {
+  "id": 1026,
+  "codigo": "GEN-025",
+  "nombre": "Representación",
+  "materia": "Parte general civil",
+  "nota_alcance": "Actuación en nombre de otro y sus límites.",
+  "sinonimos": [
+   "mandato",
+   "apoderamiento",
+   "poder"
+  ],
+  "relacionadas": [
+   "Mandato"
+  ],
+  "padre_id": 1001
+ },
+ {
+  "id": 1027,
+  "codigo": "GEN-026",
+  "nombre": "Modalidades del acto",
+  "materia": "Parte general civil",
+  "nota_alcance": "Condición, plazo y cargo que modifican los efectos del acto.",
+  "sinonimos": [
+   "condición",
+   "plazo",
+   "cargo"
+  ],
+  "relacionadas": [],
+  "padre_id": 1001
+ },
+ {
+  "id": 1028,
+  "codigo": "GEN-027",
+  "nombre": "Ejercicio abusivo de los derechos",
+  "materia": "Parte general civil",
+  "nota_alcance": "Ejercicio contrario a los fines del ordenamiento o a la buena fe.",
+  "sinonimos": [
+   "abuso del derecho"
+  ],
+  "relacionadas": [
+   "Buena fe"
+  ],
+  "padre_id": 1001
+ },
+ {
+  "id": 1029,
+  "codigo": "GEN-028",
+  "nombre": "Buena fe",
+  "materia": "Parte general civil",
+  "nota_alcance": "Principio que rige la celebración, interpretación y ejecución de los actos.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1001
+ },
+ {
+  "id": 1030,
+  "codigo": "GEN-029",
+  "nombre": "Prescripción liberatoria",
+  "materia": "Parte general civil",
+  "nota_alcance": "Extinción de la acción por el transcurso del tiempo; plazos, suspensión e interrupción.",
+  "sinonimos": [
+   "prescripción",
+   "prescripción de la acción"
+  ],
+  "relacionadas": [
+   "Caducidad de derechos"
+  ],
+  "padre_id": 1001
+ },
+ {
+  "id": 1031,
+  "codigo": "GEN-030",
+  "nombre": "Interrupción de la prescripción",
+  "materia": "Parte general civil",
+  "nota_alcance": "Actos que borran el tiempo transcurrido de la prescripción.",
+  "sinonimos": [],
+  "relacionadas": [
+   "Prescripción liberatoria"
+  ],
+  "padre_id": 1001
+ },
+ {
+  "id": 1032,
+  "codigo": "GEN-031",
+  "nombre": "Suspensión de la prescripción",
+  "materia": "Parte general civil",
+  "nota_alcance": "Causas que detienen el curso de la prescripción.",
+  "sinonimos": [],
+  "relacionadas": [
+   "Prescripción liberatoria"
+  ],
+  "padre_id": 1001
+ },
+ {
+  "id": 1033,
+  "codigo": "GEN-032",
+  "nombre": "Caducidad de derechos",
+  "materia": "Parte general civil",
+  "nota_alcance": "Pérdida del derecho no ejercido en el plazo fijado.",
+  "sinonimos": [
+   "caducidad"
+  ],
+  "relacionadas": [
+   "Prescripción liberatoria"
+  ],
+  "padre_id": 1001
+ },
+ {
+  "id": 1034,
+  "codigo": "GEN-033",
+  "nombre": "Cómputo de plazos civiles",
+  "materia": "Parte general civil",
+  "nota_alcance": "Modo de contar los plazos fijados en días, meses y años.",
+  "sinonimos": [
+   "plazos del código civil"
+  ],
+  "relacionadas": [
+   "Plazo procesal"
+  ],
+  "padre_id": 1001
+ },
+ {
+  "id": 1035,
+  "codigo": "OBL-000",
+  "nombre": "Obligaciones",
+  "materia": "Obligaciones",
+  "nota_alcance": "Fuentes, clases, efectos, pago y extinción de las obligaciones.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": null
+ },
+ {
+  "id": 1036,
+  "codigo": "OBL-001",
+  "nombre": "Obligación",
+  "materia": "Obligaciones",
+  "nota_alcance": "Vínculo por el que el acreedor puede exigir una prestación al deudor.",
+  "sinonimos": [
+   "deuda",
+   "crédito"
+  ],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1037,
+  "codigo": "OBL-002",
+  "nombre": "Obligación de dar sumas de dinero",
+  "materia": "Obligaciones",
+  "nota_alcance": "Deudas de dinero y su cumplimiento.",
+  "sinonimos": [
+   "obligación dineraria"
+  ],
+  "relacionadas": [
+   "Intereses"
+  ],
+  "padre_id": 1035
+ },
+ {
+  "id": 1038,
+  "codigo": "OBL-003",
+  "nombre": "Obligación de valor",
+  "materia": "Obligaciones",
+  "nota_alcance": "Deuda que se mide por un valor y se cuantifica en dinero al momento de pagar.",
+  "sinonimos": [
+   "deuda de valor"
+  ],
+  "relacionadas": [
+   "Actualización monetaria"
+  ],
+  "padre_id": 1035
+ },
+ {
+  "id": 1039,
+  "codigo": "OBL-004",
+  "nombre": "Obligación en moneda extranjera",
+  "materia": "Obligaciones",
+  "nota_alcance": "Obligaciones de dar moneda que no es de curso legal.",
+  "sinonimos": [
+   "deuda en dólares"
+  ],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1040,
+  "codigo": "OBL-005",
+  "nombre": "Obligación de hacer",
+  "materia": "Obligaciones",
+  "nota_alcance": "Prestación que consiste en realizar una actividad o un resultado.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1041,
+  "codigo": "OBL-006",
+  "nombre": "Obligación de no hacer",
+  "materia": "Obligaciones",
+  "nota_alcance": "Prestación que consiste en una abstención.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1042,
+  "codigo": "OBL-007",
+  "nombre": "Obligaciones solidarias",
+  "materia": "Obligaciones",
+  "nota_alcance": "Pluralidad de sujetos donde cada uno responde o puede reclamar por el todo.",
+  "sinonimos": [
+   "solidaridad"
+  ],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1043,
+  "codigo": "OBL-008",
+  "nombre": "Obligaciones concurrentes",
+  "materia": "Obligaciones",
+  "nota_alcance": "Varios deudores deben el mismo objeto por causas distintas.",
+  "sinonimos": [
+   "obligaciones in solidum"
+  ],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1044,
+  "codigo": "OBL-009",
+  "nombre": "Obligaciones mancomunadas",
+  "materia": "Obligaciones",
+  "nota_alcance": "Objeto dividido entre varios acreedores o deudores.",
+  "sinonimos": [
+   "obligaciones simplemente mancomunadas"
+  ],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1045,
+  "codigo": "OBL-010",
+  "nombre": "Intereses",
+  "materia": "Obligaciones",
+  "nota_alcance": "Intereses compensatorios, moratorios y punitorios, y la tasa aplicable.",
+  "sinonimos": [
+   "intereses moratorios",
+   "intereses compensatorios",
+   "intereses punitorios"
+  ],
+  "relacionadas": [
+   "Tasa de interés"
+  ],
+  "padre_id": 1035
+ },
+ {
+  "id": 1046,
+  "codigo": "OBL-011",
+  "nombre": "Tasa de interés",
+  "materia": "Obligaciones",
+  "nota_alcance": "Tasa que fija el contrato, la ley o el juez.",
+  "sinonimos": [
+   "tasa activa",
+   "tasa pasiva"
+  ],
+  "relacionadas": [
+   "Intereses"
+  ],
+  "padre_id": 1035
+ },
+ {
+  "id": 1047,
+  "codigo": "OBL-012",
+  "nombre": "Anatocismo",
+  "materia": "Obligaciones",
+  "nota_alcance": "Capitalización de intereses y sus límites.",
+  "sinonimos": [
+   "capitalización de intereses"
+  ],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1048,
+  "codigo": "OBL-013",
+  "nombre": "Actualización monetaria",
+  "materia": "Obligaciones",
+  "nota_alcance": "Ajuste del valor de las deudas por inflación y sus límites.",
+  "sinonimos": [
+   "indexación",
+   "repotenciación"
+  ],
+  "relacionadas": [
+   "Obligación de valor"
+  ],
+  "padre_id": 1035
+ },
+ {
+  "id": 1049,
+  "codigo": "OBL-014",
+  "nombre": "Mora",
+  "materia": "Obligaciones",
+  "nota_alcance": "Retardo imputable en el cumplimiento y sus efectos.",
+  "sinonimos": [
+   "mora del deudor",
+   "mora automática",
+   "interpelación"
+  ],
+  "relacionadas": [
+   "Intereses"
+  ],
+  "padre_id": 1035
+ },
+ {
+  "id": 1050,
+  "codigo": "OBL-015",
+  "nombre": "Pago",
+  "materia": "Obligaciones",
+  "nota_alcance": "Cumplimiento de la prestación debida; requisitos, prueba e imputación.",
+  "sinonimos": [
+   "cumplimiento"
+  ],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1051,
+  "codigo": "OBL-016",
+  "nombre": "Pago por consignación",
+  "materia": "Obligaciones",
+  "nota_alcance": "Pago judicial o extrajudicial ante la negativa o imposibilidad de recibir.",
+  "sinonimos": [
+   "consignación"
+  ],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1052,
+  "codigo": "OBL-017",
+  "nombre": "Pago con subrogación",
+  "materia": "Obligaciones",
+  "nota_alcance": "Pago por un tercero que ocupa el lugar del acreedor.",
+  "sinonimos": [
+   "subrogación"
+  ],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1053,
+  "codigo": "OBL-018",
+  "nombre": "Compensación",
+  "materia": "Obligaciones",
+  "nota_alcance": "Extinción de deudas recíprocas hasta la concurrencia de la menor.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1054,
+  "codigo": "OBL-019",
+  "nombre": "Novación",
+  "materia": "Obligaciones",
+  "nota_alcance": "Extinción de una obligación por la creación de otra que la reemplaza.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1055,
+  "codigo": "OBL-020",
+  "nombre": "Dación en pago",
+  "materia": "Obligaciones",
+  "nota_alcance": "Extinción cuando el acreedor acepta una prestación distinta de la debida.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1056,
+  "codigo": "OBL-021",
+  "nombre": "Renuncia y remisión",
+  "materia": "Obligaciones",
+  "nota_alcance": "Abandono del derecho o perdón de la deuda por el acreedor.",
+  "sinonimos": [
+   "quita",
+   "condonación"
+  ],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1057,
+  "codigo": "OBL-022",
+  "nombre": "Imposibilidad de cumplimiento",
+  "materia": "Obligaciones",
+  "nota_alcance": "Hecho que impide cumplir y libera al deudor.",
+  "sinonimos": [
+   "caso fortuito",
+   "fuerza mayor"
+  ],
+  "relacionadas": [
+   "Caso fortuito"
+  ],
+  "padre_id": 1035
+ },
+ {
+  "id": 1058,
+  "codigo": "OBL-023",
+  "nombre": "Acción subrogatoria",
+  "materia": "Obligaciones",
+  "nota_alcance": "Ejercicio por el acreedor de los derechos de su deudor inactivo.",
+  "sinonimos": [
+   "acción oblicua"
+  ],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1059,
+  "codigo": "OBL-024",
+  "nombre": "Garantía común de los acreedores",
+  "materia": "Obligaciones",
+  "nota_alcance": "El patrimonio del deudor como prenda común de sus acreedores.",
+  "sinonimos": [
+   "patrimonio como garantía"
+  ],
+  "relacionadas": [
+   "Embargo"
+  ],
+  "padre_id": 1035
+ },
+ {
+  "id": 1060,
+  "codigo": "OBL-025",
+  "nombre": "Privilegios",
+  "materia": "Obligaciones",
+  "nota_alcance": "Preferencia de ciertos créditos para cobrarse sobre bienes del deudor.",
+  "sinonimos": [
+   "crédito privilegiado"
+  ],
+  "relacionadas": [
+   "Concurso preventivo"
+  ],
+  "padre_id": 1035
+ },
+ {
+  "id": 1061,
+  "codigo": "OBL-026",
+  "nombre": "Derecho de retención",
+  "materia": "Obligaciones",
+  "nota_alcance": "Facultad de conservar una cosa ajena hasta que se pague lo debido.",
+  "sinonimos": [
+   "retención"
+  ],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1062,
+  "codigo": "OBL-027",
+  "nombre": "Enriquecimiento sin causa",
+  "materia": "Obligaciones",
+  "nota_alcance": "Restitución de un beneficio obtenido sin causa a costa de otro.",
+  "sinonimos": [
+   "enriquecimiento injusto"
+  ],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1063,
+  "codigo": "OBL-028",
+  "nombre": "Pago indebido",
+  "materia": "Obligaciones",
+  "nota_alcance": "Restitución de lo pagado sin causa o por error.",
+  "sinonimos": [
+   "repetición"
+  ],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1064,
+  "codigo": "OBL-029",
+  "nombre": "Gestión de negocios",
+  "materia": "Obligaciones",
+  "nota_alcance": "Actuación en interés ajeno sin mandato.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1035
+ },
+ {
+  "id": 1065,
+  "codigo": "CON-000",
+  "nombre": "Contratos",
+  "materia": "Contratos",
+  "nota_alcance": "Formación, efectos, interpretación, extinción y contratos en particular.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": null
+ },
+ {
+  "id": 1066,
+  "codigo": "CON-001",
+  "nombre": "Contrato",
+  "materia": "Contratos",
+  "nota_alcance": "Acto jurídico por el que las partes crean, modifican o extinguen relaciones patrimoniales.",
+  "sinonimos": [
+   "convenio",
+   "acuerdo"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1067,
+  "codigo": "CON-002",
+  "nombre": "Formación del contrato",
+  "materia": "Contratos",
+  "nota_alcance": "Oferta, aceptación y perfeccionamiento del contrato.",
+  "sinonimos": [
+   "oferta",
+   "aceptación",
+   "consentimiento"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1068,
+  "codigo": "CON-003",
+  "nombre": "Tratativas precontractuales",
+  "materia": "Contratos",
+  "nota_alcance": "Negociaciones previas y daños por su ruptura.",
+  "sinonimos": [
+   "responsabilidad precontractual"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1069,
+  "codigo": "CON-004",
+  "nombre": "Contrato por adhesión",
+  "materia": "Contratos",
+  "nota_alcance": "Contrato con cláusulas redactadas por una sola parte.",
+  "sinonimos": [
+   "cláusulas predispuestas",
+   "contrato de adhesión"
+  ],
+  "relacionadas": [
+   "Cláusula abusiva"
+  ],
+  "padre_id": 1065
+ },
+ {
+  "id": 1070,
+  "codigo": "CON-005",
+  "nombre": "Cláusula abusiva",
+  "materia": "Contratos",
+  "nota_alcance": "Cláusula que desnaturaliza obligaciones o restringe derechos del adherente.",
+  "sinonimos": [
+   "cláusulas abusivas"
+  ],
+  "relacionadas": [
+   "Contrato de consumo"
+  ],
+  "padre_id": 1065
+ },
+ {
+  "id": 1071,
+  "codigo": "CON-006",
+  "nombre": "Interpretación del contrato",
+  "materia": "Contratos",
+  "nota_alcance": "Criterios para determinar el sentido de lo pactado.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1072,
+  "codigo": "CON-007",
+  "nombre": "Efecto relativo del contrato",
+  "materia": "Contratos",
+  "nota_alcance": "El contrato obliga a las partes y no a terceros.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1073,
+  "codigo": "CON-008",
+  "nombre": "Señal",
+  "materia": "Contratos",
+  "nota_alcance": "Entrega que confirma el contrato o permite arrepentirse.",
+  "sinonimos": [
+   "seña",
+   "arras"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1074,
+  "codigo": "CON-009",
+  "nombre": "Obligación de saneamiento",
+  "materia": "Contratos",
+  "nota_alcance": "Garantía por evicción y por defectos ocultos de la cosa.",
+  "sinonimos": [
+   "evicción",
+   "vicios redhibitorios",
+   "vicios ocultos"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1075,
+  "codigo": "CON-010",
+  "nombre": "Excepción de incumplimiento",
+  "materia": "Contratos",
+  "nota_alcance": "Facultad de no cumplir mientras la otra parte no cumpla.",
+  "sinonimos": [
+   "exceptio non adimpleti contractus"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1076,
+  "codigo": "CON-011",
+  "nombre": "Imprevisión",
+  "materia": "Contratos",
+  "nota_alcance": "Revisión o resolución por alteración extraordinaria de las circunstancias.",
+  "sinonimos": [
+   "teoría de la imprevisión",
+   "excesiva onerosidad"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1077,
+  "codigo": "CON-012",
+  "nombre": "Frustración de la finalidad",
+  "materia": "Contratos",
+  "nota_alcance": "Extinción por frustración del fin tenido en cuenta al contratar.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1078,
+  "codigo": "CON-013",
+  "nombre": "Resolución por incumplimiento",
+  "materia": "Contratos",
+  "nota_alcance": "Extinción del contrato por incumplimiento de la otra parte.",
+  "sinonimos": [
+   "pacto comisorio",
+   "rescisión",
+   "resolución contractual"
+  ],
+  "relacionadas": [
+   "Daño emergente"
+  ],
+  "padre_id": 1065
+ },
+ {
+  "id": 1079,
+  "codigo": "CON-014",
+  "nombre": "Cláusula penal",
+  "materia": "Contratos",
+  "nota_alcance": "Pena pactada para el caso de incumplimiento.",
+  "sinonimos": [
+   "multa contractual"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1080,
+  "codigo": "CON-015",
+  "nombre": "Compraventa",
+  "materia": "Contratos",
+  "nota_alcance": "Transmisión del dominio de una cosa por un precio.",
+  "sinonimos": [
+   "venta"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1081,
+  "codigo": "CON-016",
+  "nombre": "Boleto de compraventa",
+  "materia": "Contratos",
+  "nota_alcance": "Instrumento previo a la escritura en la compraventa de inmuebles.",
+  "sinonimos": [
+   "boleto"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1082,
+  "codigo": "CON-017",
+  "nombre": "Permuta",
+  "materia": "Contratos",
+  "nota_alcance": "Transmisión recíproca del dominio de cosas.",
+  "sinonimos": [
+   "trueque"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1083,
+  "codigo": "CON-018",
+  "nombre": "Suministro",
+  "materia": "Contratos",
+  "nota_alcance": "Entrega periódica o continuada de cosas o servicios.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1084,
+  "codigo": "CON-019",
+  "nombre": "Locación",
+  "materia": "Contratos",
+  "nota_alcance": "Uso y goce temporario de una cosa a cambio de un precio.",
+  "sinonimos": [
+   "alquiler",
+   "arrendamiento",
+   "locación de inmueble"
+  ],
+  "relacionadas": [
+   "Desalojo"
+  ],
+  "padre_id": 1065
+ },
+ {
+  "id": 1085,
+  "codigo": "CON-020",
+  "nombre": "Locación de vivienda",
+  "materia": "Contratos",
+  "nota_alcance": "Locación con destino habitacional y sus reglas propias.",
+  "sinonimos": [
+   "alquiler de vivienda"
+  ],
+  "relacionadas": [
+   "Locación"
+  ],
+  "padre_id": 1065
+ },
+ {
+  "id": 1086,
+  "codigo": "CON-021",
+  "nombre": "Contrato de obra",
+  "materia": "Contratos",
+  "nota_alcance": "Obligación de realizar una obra material o intelectual por un precio.",
+  "sinonimos": [
+   "locación de obra"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1087,
+  "codigo": "CON-022",
+  "nombre": "Contrato de servicios",
+  "materia": "Contratos",
+  "nota_alcance": "Prestación de un servicio independiente por un precio.",
+  "sinonimos": [
+   "locación de servicios"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1088,
+  "codigo": "CON-023",
+  "nombre": "Transporte",
+  "materia": "Contratos",
+  "nota_alcance": "Traslado de personas o cosas.",
+  "sinonimos": [
+   "contrato de transporte"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1089,
+  "codigo": "CON-024",
+  "nombre": "Mandato",
+  "materia": "Contratos",
+  "nota_alcance": "Contrato por el que una parte realiza actos jurídicos en interés de otra.",
+  "sinonimos": [],
+  "relacionadas": [
+   "Representación"
+  ],
+  "padre_id": 1065
+ },
+ {
+  "id": 1090,
+  "codigo": "CON-025",
+  "nombre": "Fianza",
+  "materia": "Contratos",
+  "nota_alcance": "Garantía por la que un tercero responde por la deuda de otro.",
+  "sinonimos": [
+   "fiador",
+   "garantía personal"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1091,
+  "codigo": "CON-026",
+  "nombre": "Mutuo",
+  "materia": "Contratos",
+  "nota_alcance": "Entrega de cosas fungibles con obligación de devolver otras de igual especie.",
+  "sinonimos": [
+   "préstamo de dinero",
+   "préstamo"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1092,
+  "codigo": "CON-027",
+  "nombre": "Comodato",
+  "materia": "Contratos",
+  "nota_alcance": "Entrega gratuita de una cosa para su uso con obligación de restituirla.",
+  "sinonimos": [
+   "préstamo de uso"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1093,
+  "codigo": "CON-028",
+  "nombre": "Donación",
+  "materia": "Contratos",
+  "nota_alcance": "Transmisión gratuita de una cosa.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1094,
+  "codigo": "CON-029",
+  "nombre": "Depósito",
+  "materia": "Contratos",
+  "nota_alcance": "Guarda de una cosa ajena con obligación de restituirla.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1095,
+  "codigo": "CON-030",
+  "nombre": "Contratos bancarios",
+  "materia": "Contratos",
+  "nota_alcance": "Operaciones con entidades financieras.",
+  "sinonimos": [
+   "cuenta corriente bancaria",
+   "tarjeta de crédito",
+   "préstamo bancario"
+  ],
+  "relacionadas": [
+   "Contrato de consumo"
+  ],
+  "padre_id": 1065
+ },
+ {
+  "id": 1096,
+  "codigo": "CON-031",
+  "nombre": "Leasing",
+  "materia": "Contratos",
+  "nota_alcance": "Entrega de un bien para su uso con opción de compra.",
+  "sinonimos": [
+   "arrendamiento financiero"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1097,
+  "codigo": "CON-032",
+  "nombre": "Fideicomiso",
+  "materia": "Contratos",
+  "nota_alcance": "Transmisión de bienes a un fiduciario para administrarlos a favor de un beneficiario.",
+  "sinonimos": [
+   "fiduciario",
+   "fiduciante"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1098,
+  "codigo": "CON-033",
+  "nombre": "Franquicia",
+  "materia": "Contratos",
+  "nota_alcance": "Uso de un sistema de negocios y de una marca a cambio de una retribución.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1099,
+  "codigo": "CON-034",
+  "nombre": "Agencia, concesión y distribución",
+  "materia": "Contratos",
+  "nota_alcance": "Contratos de colaboración para la comercialización.",
+  "sinonimos": [
+   "contrato de agencia",
+   "concesión",
+   "distribución"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1100,
+  "codigo": "CON-035",
+  "nombre": "Seguro",
+  "materia": "Contratos",
+  "nota_alcance": "Contrato por el que el asegurador se obliga a cubrir un riesgo.",
+  "sinonimos": [
+   "contrato de seguro",
+   "póliza",
+   "aseguradora"
+  ],
+  "relacionadas": [
+   "Citación en garantía"
+  ],
+  "padre_id": 1065
+ },
+ {
+  "id": 1101,
+  "codigo": "CON-036",
+  "nombre": "Transacción",
+  "materia": "Contratos",
+  "nota_alcance": "Contrato por el que las partes extinguen obligaciones litigiosas o dudosas con concesiones recíprocas.",
+  "sinonimos": [
+   "acuerdo transaccional"
+  ],
+  "relacionadas": [
+   "Conciliación"
+  ],
+  "padre_id": 1065
+ },
+ {
+  "id": 1102,
+  "codigo": "CON-037",
+  "nombre": "Contratos conexos",
+  "materia": "Contratos",
+  "nota_alcance": "Contratos vinculados por una finalidad económica común.",
+  "sinonimos": [
+   "conexidad contractual"
+  ],
+  "relacionadas": [],
+  "padre_id": 1065
+ },
+ {
+  "id": 1103,
+  "codigo": "RCD-000",
+  "nombre": "Responsabilidad civil y daños",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Prevención y reparación de daños, factores de atribución y rubros indemnizatorios.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": null
+ },
+ {
+  "id": 1104,
+  "codigo": "RCD-001",
+  "nombre": "Responsabilidad civil",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Deber de reparar el daño injustamente causado.",
+  "sinonimos": [
+   "daños y perjuicios",
+   "resarcimiento"
+  ],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1105,
+  "codigo": "RCD-002",
+  "nombre": "Función preventiva",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Deber y acción para evitar un daño o su agravamiento.",
+  "sinonimos": [
+   "acción preventiva",
+   "tutela inhibitoria"
+  ],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1106,
+  "codigo": "RCD-003",
+  "nombre": "Antijuridicidad",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Acción u omisión que causa un daño no justificado.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1107,
+  "codigo": "RCD-004",
+  "nombre": "Relación de causalidad",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Vínculo entre el hecho y el daño.",
+  "sinonimos": [
+   "nexo causal",
+   "causalidad adecuada"
+  ],
+  "relacionadas": [
+   "Eximentes de responsabilidad"
+  ],
+  "padre_id": 1103
+ },
+ {
+  "id": 1108,
+  "codigo": "RCD-005",
+  "nombre": "Factor de atribución",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Razón por la que se atribuye la responsabilidad: subjetiva u objetiva.",
+  "sinonimos": [
+   "culpa",
+   "dolo",
+   "factor objetivo"
+  ],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1109,
+  "codigo": "RCD-006",
+  "nombre": "Responsabilidad objetiva",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Responsabilidad que prescinde de la culpa del agente.",
+  "sinonimos": [
+   "riesgo creado",
+   "responsabilidad sin culpa"
+  ],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1110,
+  "codigo": "RCD-007",
+  "nombre": "Riesgo o vicio de la cosa",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Responsabilidad del dueño o guardián por cosas y actividades riesgosas.",
+  "sinonimos": [
+   "cosa riesgosa",
+   "actividad riesgosa"
+  ],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1111,
+  "codigo": "RCD-008",
+  "nombre": "Accidente de tránsito",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Daños causados por vehículos en circulación.",
+  "sinonimos": [
+   "choque",
+   "colisión",
+   "siniestro vial"
+  ],
+  "relacionadas": [
+   "Seguro"
+  ],
+  "padre_id": 1103
+ },
+ {
+  "id": 1112,
+  "codigo": "RCD-009",
+  "nombre": "Responsabilidad del principal por el dependiente",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Responsabilidad por los hechos de quienes están bajo su dependencia.",
+  "sinonimos": [
+   "responsabilidad refleja"
+  ],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1113,
+  "codigo": "RCD-010",
+  "nombre": "Responsabilidad de los padres",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Responsabilidad por los daños causados por los hijos menores.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1114,
+  "codigo": "RCD-011",
+  "nombre": "Responsabilidad profesional",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Responsabilidad de profesionales liberales por su actuación.",
+  "sinonimos": [
+   "mala praxis",
+   "responsabilidad médica"
+  ],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1115,
+  "codigo": "RCD-012",
+  "nombre": "Responsabilidad del Estado",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Responsabilidad del Estado por actividad lícita o ilícita.",
+  "sinonimos": [
+   "responsabilidad extracontractual del Estado"
+  ],
+  "relacionadas": [
+   "Expropiación"
+  ],
+  "padre_id": 1103
+ },
+ {
+  "id": 1116,
+  "codigo": "RCD-013",
+  "nombre": "Daño emergente",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Pérdida patrimonial efectiva causada por el hecho.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1117,
+  "codigo": "RCD-014",
+  "nombre": "Lucro cesante",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Ganancia dejada de percibir a causa del hecho.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1118,
+  "codigo": "RCD-015",
+  "nombre": "Pérdida de chance",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Probabilidad frustrada de obtener un beneficio.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1119,
+  "codigo": "RCD-016",
+  "nombre": "Daño moral",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Lesión a intereses espirituales y afecciones de la persona.",
+  "sinonimos": [
+   "consecuencias no patrimoniales",
+   "daño extrapatrimonial"
+  ],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1120,
+  "codigo": "RCD-017",
+  "nombre": "Incapacidad sobreviniente",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Disminución permanente de aptitudes y su indemnización.",
+  "sinonimos": [
+   "incapacidad física",
+   "incapacidad psíquica"
+  ],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1121,
+  "codigo": "RCD-018",
+  "nombre": "Gastos médicos y de tratamiento",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Erogaciones por asistencia médica, farmacia y tratamientos.",
+  "sinonimos": [
+   "gastos de curación"
+  ],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1122,
+  "codigo": "RCD-019",
+  "nombre": "Daño psicológico",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Perturbación psíquica derivada del hecho.",
+  "sinonimos": [
+   "daño psíquico"
+  ],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1123,
+  "codigo": "RCD-020",
+  "nombre": "Valor vida",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Indemnización a los damnificados indirectos por la muerte.",
+  "sinonimos": [
+   "indemnización por fallecimiento"
+  ],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1124,
+  "codigo": "RCD-021",
+  "nombre": "Daño punitivo",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Sanción pecuniaria por grave menosprecio de derechos ajenos.",
+  "sinonimos": [
+   "multa civil",
+   "daños punitivos"
+  ],
+  "relacionadas": [
+   "Relación de consumo"
+  ],
+  "padre_id": 1103
+ },
+ {
+  "id": 1125,
+  "codigo": "RCD-022",
+  "nombre": "Eximentes de responsabilidad",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Causas que rompen el nexo causal o liberan de responder.",
+  "sinonimos": [
+   "culpa de la víctima",
+   "hecho de un tercero"
+  ],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1126,
+  "codigo": "RCD-023",
+  "nombre": "Caso fortuito",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Hecho imprevisible o inevitable que exime de responder.",
+  "sinonimos": [
+   "fuerza mayor"
+  ],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1127,
+  "codigo": "RCD-024",
+  "nombre": "Cuantificación del daño",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Criterios y fórmulas para fijar el monto de la indemnización.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1128,
+  "codigo": "RCD-025",
+  "nombre": "Daño ambiental",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Alteración negativa del ambiente y su recomposición.",
+  "sinonimos": [
+   "ambiente"
+  ],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1129,
+  "codigo": "RCD-026",
+  "nombre": "Responsabilidad contractual",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Daños por incumplimiento de una obligación preexistente.",
+  "sinonimos": [
+   "incumplimiento contractual"
+  ],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1130,
+  "codigo": "RCD-027",
+  "nombre": "Acciones civil y penal",
+  "materia": "Responsabilidad civil y daños",
+  "nota_alcance": "Relación entre la acción civil por daños y el proceso penal.",
+  "sinonimos": [
+   "prejudicialidad penal"
+  ],
+  "relacionadas": [],
+  "padre_id": 1103
+ },
+ {
+  "id": 1131,
+  "codigo": "CNS-000",
+  "nombre": "Consumo",
+  "materia": "Consumo",
+  "nota_alcance": "Relación de consumo, protección del consumidor y del usuario.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": null
+ },
+ {
+  "id": 1132,
+  "codigo": "CNS-001",
+  "nombre": "Relación de consumo",
+  "materia": "Consumo",
+  "nota_alcance": "Vínculo entre proveedor y consumidor o usuario.",
+  "sinonimos": [
+   "consumidor",
+   "usuario",
+   "proveedor"
+  ],
+  "relacionadas": [
+   "Contrato de consumo"
+  ],
+  "padre_id": 1131
+ },
+ {
+  "id": 1133,
+  "codigo": "CNS-002",
+  "nombre": "Contrato de consumo",
+  "materia": "Consumo",
+  "nota_alcance": "Contrato celebrado entre un consumidor y un proveedor.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1131
+ },
+ {
+  "id": 1134,
+  "codigo": "CNS-003",
+  "nombre": "Deber de información",
+  "materia": "Consumo",
+  "nota_alcance": "Obligación del proveedor de informar en forma cierta, clara y detallada.",
+  "sinonimos": [
+   "información al consumidor"
+  ],
+  "relacionadas": [],
+  "padre_id": 1131
+ },
+ {
+  "id": 1135,
+  "codigo": "CNS-004",
+  "nombre": "Trato digno",
+  "materia": "Consumo",
+  "nota_alcance": "Derecho del consumidor a condiciones de atención dignas y no discriminatorias.",
+  "sinonimos": [
+   "trato equitativo"
+  ],
+  "relacionadas": [],
+  "padre_id": 1131
+ },
+ {
+  "id": 1136,
+  "codigo": "CNS-005",
+  "nombre": "Publicidad engañosa",
+  "materia": "Consumo",
+  "nota_alcance": "Publicidad que induce a error y efectos de la oferta.",
+  "sinonimos": [
+   "oferta al público",
+   "publicidad"
+  ],
+  "relacionadas": [],
+  "padre_id": 1131
+ },
+ {
+  "id": 1137,
+  "codigo": "CNS-006",
+  "nombre": "Garantía legal",
+  "materia": "Consumo",
+  "nota_alcance": "Garantía por defectos de cosas muebles no consumibles.",
+  "sinonimos": [
+   "garantía de producto"
+  ],
+  "relacionadas": [],
+  "padre_id": 1131
+ },
+ {
+  "id": 1138,
+  "codigo": "CNS-007",
+  "nombre": "Servicios públicos domiciliarios",
+  "materia": "Consumo",
+  "nota_alcance": "Prestación de servicios a usuarios y reclamos por facturación o cortes.",
+  "sinonimos": [
+   "luz",
+   "gas",
+   "agua",
+   "telefonía"
+  ],
+  "relacionadas": [],
+  "padre_id": 1131
+ },
+ {
+  "id": 1139,
+  "codigo": "CNS-008",
+  "nombre": "Venta a distancia",
+  "materia": "Consumo",
+  "nota_alcance": "Contratos celebrados fuera del establecimiento y derecho de revocación.",
+  "sinonimos": [
+   "compra por internet",
+   "comercio electrónico"
+  ],
+  "relacionadas": [],
+  "padre_id": 1131
+ },
+ {
+  "id": 1140,
+  "codigo": "CNS-009",
+  "nombre": "Derecho de revocación",
+  "materia": "Consumo",
+  "nota_alcance": "Facultad del consumidor de revocar la aceptación en ciertos contratos.",
+  "sinonimos": [
+   "arrepentimiento",
+   "botón de arrepentimiento"
+  ],
+  "relacionadas": [],
+  "padre_id": 1131
+ },
+ {
+  "id": 1141,
+  "codigo": "CNS-010",
+  "nombre": "Responsabilidad por producto",
+  "materia": "Consumo",
+  "nota_alcance": "Responsabilidad de fabricantes, distribuidores y vendedores por daños del producto.",
+  "sinonimos": [
+   "responsabilidad solidaria de la cadena"
+  ],
+  "relacionadas": [],
+  "padre_id": 1131
+ },
+ {
+  "id": 1142,
+  "codigo": "CNS-011",
+  "nombre": "Reclamo administrativo de consumo",
+  "materia": "Consumo",
+  "nota_alcance": "Reclamos ante la autoridad de aplicación y conciliación previa.",
+  "sinonimos": [
+   "defensa del consumidor",
+   "COPREC"
+  ],
+  "relacionadas": [],
+  "padre_id": 1131
+ },
+ {
+  "id": 1143,
+  "codigo": "CNS-012",
+  "nombre": "Acción colectiva",
+  "materia": "Consumo",
+  "nota_alcance": "Defensa judicial de derechos de un grupo de consumidores o usuarios.",
+  "sinonimos": [
+   "proceso colectivo",
+   "derechos de incidencia colectiva"
+  ],
+  "relacionadas": [
+   "Amparo colectivo"
+  ],
+  "padre_id": 1131
+ },
+ {
+  "id": 1144,
+  "codigo": "CNS-013",
+  "nombre": "Beneficio de justicia gratuita",
+  "materia": "Consumo",
+  "nota_alcance": "Exención de gastos para el consumidor que acciona.",
+  "sinonimos": [
+   "gratuidad"
+  ],
+  "relacionadas": [],
+  "padre_id": 1131
+ },
+ {
+  "id": 1145,
+  "codigo": "CNS-014",
+  "nombre": "Sobreendeudamiento",
+  "materia": "Consumo",
+  "nota_alcance": "Situación del consumidor que no puede afrontar sus deudas.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1131
+ },
+ {
+  "id": 1146,
+  "codigo": "CNS-015",
+  "nombre": "Medicina prepaga",
+  "materia": "Consumo",
+  "nota_alcance": "Cobertura de salud y conflictos con los prestadores.",
+  "sinonimos": [
+   "prepaga",
+   "obra social"
+  ],
+  "relacionadas": [
+   "Amparo de salud"
+  ],
+  "padre_id": 1131
+ },
+ {
+  "id": 1147,
+  "codigo": "REA-000",
+  "nombre": "Derechos reales",
+  "materia": "Derechos reales",
+  "nota_alcance": "Dominio, condominio, propiedad horizontal, posesión y garantías reales.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": null
+ },
+ {
+  "id": 1148,
+  "codigo": "REA-001",
+  "nombre": "Derecho real",
+  "materia": "Derechos reales",
+  "nota_alcance": "Poder jurídico sobre una cosa, oponible a todos.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1147
+ },
+ {
+  "id": 1149,
+  "codigo": "REA-002",
+  "nombre": "Posesión",
+  "materia": "Derechos reales",
+  "nota_alcance": "Poder de hecho sobre una cosa comportándose como titular.",
+  "sinonimos": [
+   "poseedor"
+  ],
+  "relacionadas": [],
+  "padre_id": 1147
+ },
+ {
+  "id": 1150,
+  "codigo": "REA-003",
+  "nombre": "Tenencia",
+  "materia": "Derechos reales",
+  "nota_alcance": "Poder de hecho sobre una cosa reconociendo a otro como dueño.",
+  "sinonimos": [
+   "tenedor"
+  ],
+  "relacionadas": [],
+  "padre_id": 1147
+ },
+ {
+  "id": 1151,
+  "codigo": "REA-004",
+  "nombre": "Dominio",
+  "materia": "Derechos reales",
+  "nota_alcance": "Derecho real de usar, gozar y disponer de una cosa.",
+  "sinonimos": [
+   "propiedad"
+  ],
+  "relacionadas": [],
+  "padre_id": 1147
+ },
+ {
+  "id": 1152,
+  "codigo": "REA-005",
+  "nombre": "Condominio",
+  "materia": "Derechos reales",
+  "nota_alcance": "Dominio de una cosa que pertenece a varias personas.",
+  "sinonimos": [
+   "copropiedad"
+  ],
+  "relacionadas": [],
+  "padre_id": 1147
+ },
+ {
+  "id": 1153,
+  "codigo": "REA-006",
+  "nombre": "Propiedad horizontal",
+  "materia": "Derechos reales",
+  "nota_alcance": "Derecho real sobre unidades funcionales de un inmueble.",
+  "sinonimos": [
+   "consorcio",
+   "expensas",
+   "reglamento de propiedad"
+  ],
+  "relacionadas": [
+   "Expensas"
+  ],
+  "padre_id": 1147
+ },
+ {
+  "id": 1154,
+  "codigo": "REA-007",
+  "nombre": "Expensas",
+  "materia": "Derechos reales",
+  "nota_alcance": "Gastos del consorcio a cargo de los propietarios y su cobro.",
+  "sinonimos": [
+   "expensas comunes"
+  ],
+  "relacionadas": [],
+  "padre_id": 1147
+ },
+ {
+  "id": 1155,
+  "codigo": "REA-008",
+  "nombre": "Conjuntos inmobiliarios",
+  "materia": "Derechos reales",
+  "nota_alcance": "Urbanizaciones con partes privativas y comunes.",
+  "sinonimos": [
+   "barrio cerrado",
+   "club de campo"
+  ],
+  "relacionadas": [],
+  "padre_id": 1147
+ },
+ {
+  "id": 1156,
+  "codigo": "REA-009",
+  "nombre": "Usufructo",
+  "materia": "Derechos reales",
+  "nota_alcance": "Derecho de usar y gozar de una cosa ajena sin alterar su sustancia.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1147
+ },
+ {
+  "id": 1157,
+  "codigo": "REA-010",
+  "nombre": "Servidumbre",
+  "materia": "Derechos reales",
+  "nota_alcance": "Derecho real sobre un inmueble ajeno en beneficio de otro.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1147
+ },
+ {
+  "id": 1158,
+  "codigo": "REA-011",
+  "nombre": "Hipoteca",
+  "materia": "Derechos reales",
+  "nota_alcance": "Garantía real sobre un inmueble.",
+  "sinonimos": [
+   "garantía hipotecaria"
+  ],
+  "relacionadas": [],
+  "padre_id": 1147
+ },
+ {
+  "id": 1159,
+  "codigo": "REA-012",
+  "nombre": "Prenda",
+  "materia": "Derechos reales",
+  "nota_alcance": "Garantía real sobre cosas muebles o créditos.",
+  "sinonimos": [
+   "prenda con registro"
+  ],
+  "relacionadas": [],
+  "padre_id": 1147
+ },
+ {
+  "id": 1160,
+  "codigo": "REA-013",
+  "nombre": "Usucapión",
+  "materia": "Derechos reales",
+  "nota_alcance": "Adquisición del dominio por la posesión durante el tiempo legal.",
+  "sinonimos": [
+   "prescripción adquisitiva"
+  ],
+  "relacionadas": [],
+  "padre_id": 1147
+ },
+ {
+  "id": 1161,
+  "codigo": "REA-014",
+  "nombre": "Acciones posesorias",
+  "materia": "Derechos reales",
+  "nota_alcance": "Protección judicial de la posesión y la tenencia.",
+  "sinonimos": [
+   "interdictos",
+   "acción de despojo",
+   "acción de mantener"
+  ],
+  "relacionadas": [],
+  "padre_id": 1147
+ },
+ {
+  "id": 1162,
+  "codigo": "REA-015",
+  "nombre": "Acción reivindicatoria",
+  "materia": "Derechos reales",
+  "nota_alcance": "Acción del titular para recuperar la cosa.",
+  "sinonimos": [
+   "reivindicación"
+  ],
+  "relacionadas": [],
+  "padre_id": 1147
+ },
+ {
+  "id": 1163,
+  "codigo": "REA-016",
+  "nombre": "Restricciones al dominio",
+  "materia": "Derechos reales",
+  "nota_alcance": "Límites al dominio por relaciones de vecindad.",
+  "sinonimos": [
+   "límites al dominio",
+   "inmisiones"
+  ],
+  "relacionadas": [],
+  "padre_id": 1147
+ },
+ {
+  "id": 1164,
+  "codigo": "REA-017",
+  "nombre": "Registro de la propiedad",
+  "materia": "Derechos reales",
+  "nota_alcance": "Publicidad registral de los derechos reales.",
+  "sinonimos": [
+   "publicidad registral",
+   "inscripción registral"
+  ],
+  "relacionadas": [],
+  "padre_id": 1147
+ },
+ {
+  "id": 1165,
+  "codigo": "REA-018",
+  "nombre": "Automotores",
+  "materia": "Derechos reales",
+  "nota_alcance": "Régimen de propiedad de los automotores.",
+  "sinonimos": [
+   "registro automotor",
+   "dominio de automotor"
+  ],
+  "relacionadas": [],
+  "padre_id": 1147
+ },
+ {
+  "id": 1166,
+  "codigo": "REA-019",
+  "nombre": "Tierras fiscales",
+  "materia": "Derechos reales",
+  "nota_alcance": "Adjudicación y regularización de tierras del Estado provincial o municipal.",
+  "sinonimos": [
+   "adjudicación de tierras fiscales"
+  ],
+  "relacionadas": [],
+  "padre_id": 1147
+ },
+ {
+  "id": 1167,
+  "codigo": "FAM-000",
+  "nombre": "Familia",
+  "materia": "Familia",
+  "nota_alcance": "Matrimonio, uniones convivenciales, filiación, responsabilidad parental, alimentos y violencia familiar.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": null
+ },
+ {
+  "id": 1168,
+  "codigo": "FAM-001",
+  "nombre": "Matrimonio",
+  "materia": "Familia",
+  "nota_alcance": "Celebración, derechos y deberes de los cónyuges.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1169,
+  "codigo": "FAM-002",
+  "nombre": "Divorcio",
+  "materia": "Familia",
+  "nota_alcance": "Disolución del vínculo matrimonial y propuesta reguladora.",
+  "sinonimos": [
+   "divorcio incausado"
+  ],
+  "relacionadas": [
+   "Convenio regulador"
+  ],
+  "padre_id": 1167
+ },
+ {
+  "id": 1170,
+  "codigo": "FAM-003",
+  "nombre": "Convenio regulador",
+  "materia": "Familia",
+  "nota_alcance": "Acuerdo sobre los efectos del divorcio.",
+  "sinonimos": [
+   "propuesta reguladora"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1171,
+  "codigo": "FAM-004",
+  "nombre": "Compensación económica",
+  "materia": "Familia",
+  "nota_alcance": "Prestación al cónyuge o conviviente que sufre un desequilibrio por la ruptura.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1172,
+  "codigo": "FAM-005",
+  "nombre": "Régimen patrimonial del matrimonio",
+  "materia": "Familia",
+  "nota_alcance": "Régimen de comunidad o de separación de bienes.",
+  "sinonimos": [
+   "comunidad de ganancias",
+   "separación de bienes"
+  ],
+  "relacionadas": [
+   "Liquidación de la comunidad"
+  ],
+  "padre_id": 1167
+ },
+ {
+  "id": 1173,
+  "codigo": "FAM-006",
+  "nombre": "Liquidación de la comunidad",
+  "materia": "Familia",
+  "nota_alcance": "División de los bienes de la comunidad tras su extinción.",
+  "sinonimos": [
+   "partición de bienes gananciales"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1174,
+  "codigo": "FAM-007",
+  "nombre": "Atribución de la vivienda familiar",
+  "materia": "Familia",
+  "nota_alcance": "Asignación del uso del hogar tras la ruptura.",
+  "sinonimos": [
+   "uso de la vivienda"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1175,
+  "codigo": "FAM-008",
+  "nombre": "Unión convivencial",
+  "materia": "Familia",
+  "nota_alcance": "Unión de dos personas que conviven y comparten un proyecto de vida.",
+  "sinonimos": [
+   "concubinato",
+   "convivencia"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1176,
+  "codigo": "FAM-009",
+  "nombre": "Filiación",
+  "materia": "Familia",
+  "nota_alcance": "Vínculo jurídico entre padres e hijos: por naturaleza, por técnicas de reproducción o por adopción.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1177,
+  "codigo": "FAM-010",
+  "nombre": "Acción de reclamación de filiación",
+  "materia": "Familia",
+  "nota_alcance": "Acción para establecer el vínculo filial.",
+  "sinonimos": [
+   "reconocimiento de paternidad",
+   "filiación extramatrimonial"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1178,
+  "codigo": "FAM-011",
+  "nombre": "Impugnación de filiación",
+  "materia": "Familia",
+  "nota_alcance": "Acción para desplazar un vínculo filial.",
+  "sinonimos": [
+   "impugnación de paternidad"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1179,
+  "codigo": "FAM-012",
+  "nombre": "Prueba genética",
+  "materia": "Familia",
+  "nota_alcance": "Pruebas biológicas en los juicios de filiación.",
+  "sinonimos": [
+   "ADN"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1180,
+  "codigo": "FAM-013",
+  "nombre": "Adopción",
+  "materia": "Familia",
+  "nota_alcance": "Proceso de adopción y estado de adoptabilidad.",
+  "sinonimos": [
+   "guarda con fines de adopción"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1181,
+  "codigo": "FAM-014",
+  "nombre": "Responsabilidad parental",
+  "materia": "Familia",
+  "nota_alcance": "Derechos y deberes de los progenitores sobre los hijos.",
+  "sinonimos": [
+   "patria potestad"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1182,
+  "codigo": "FAM-015",
+  "nombre": "Cuidado personal",
+  "materia": "Familia",
+  "nota_alcance": "Cuidado de los hijos tras la separación.",
+  "sinonimos": [
+   "tenencia de hijos",
+   "cuidado compartido"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1183,
+  "codigo": "FAM-016",
+  "nombre": "Régimen de comunicación",
+  "materia": "Familia",
+  "nota_alcance": "Comunicación del hijo con el progenitor no conviviente.",
+  "sinonimos": [
+   "régimen de visitas",
+   "contacto"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1184,
+  "codigo": "FAM-017",
+  "nombre": "Plan de parentalidad",
+  "materia": "Familia",
+  "nota_alcance": "Acuerdo de los progenitores sobre el cuidado de los hijos.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1185,
+  "codigo": "FAM-018",
+  "nombre": "Alimentos",
+  "materia": "Familia",
+  "nota_alcance": "Obligación alimentaria entre parientes y cónyuges y su fijación.",
+  "sinonimos": [
+   "cuota alimentaria",
+   "alimentos provisorios"
+  ],
+  "relacionadas": [
+   "Incumplimiento alimentario"
+  ],
+  "padre_id": 1167
+ },
+ {
+  "id": 1186,
+  "codigo": "FAM-019",
+  "nombre": "Alimentos a hijos mayores",
+  "materia": "Familia",
+  "nota_alcance": "Alimentos a hijos de 18 a 25 años.",
+  "sinonimos": [
+   "hijo mayor de edad",
+   "hijo que estudia"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1187,
+  "codigo": "FAM-020",
+  "nombre": "Incumplimiento alimentario",
+  "materia": "Familia",
+  "nota_alcance": "Medidas ante el incumplimiento de la cuota alimentaria.",
+  "sinonimos": [
+   "deudores alimentarios",
+   "ejecución de alimentos"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1188,
+  "codigo": "FAM-021",
+  "nombre": "Violencia familiar",
+  "materia": "Familia",
+  "nota_alcance": "Medidas de protección por violencia en el ámbito familiar.",
+  "sinonimos": [
+   "violencia doméstica"
+  ],
+  "relacionadas": [
+   "Violencia de género"
+  ],
+  "padre_id": 1167
+ },
+ {
+  "id": 1189,
+  "codigo": "FAM-022",
+  "nombre": "Violencia de género",
+  "materia": "Familia",
+  "nota_alcance": "Protección integral de las mujeres frente a la violencia.",
+  "sinonimos": [
+   "violencia contra la mujer"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1190,
+  "codigo": "FAM-023",
+  "nombre": "Medidas de protección",
+  "materia": "Familia",
+  "nota_alcance": "Medidas urgentes para hacer cesar la violencia.",
+  "sinonimos": [
+   "exclusión del hogar",
+   "prohibición de acercamiento",
+   "restricción de contacto"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1191,
+  "codigo": "FAM-024",
+  "nombre": "Interés superior del niño",
+  "materia": "Familia",
+  "nota_alcance": "Principio rector en las decisiones que involucran a niñas, niños y adolescentes.",
+  "sinonimos": [
+   "derechos del niño"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1192,
+  "codigo": "FAM-025",
+  "nombre": "Derecho a ser oído",
+  "materia": "Familia",
+  "nota_alcance": "Participación de niñas, niños y adolescentes en los procesos que los afectan.",
+  "sinonimos": [
+   "escucha del niño"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1193,
+  "codigo": "FAM-026",
+  "nombre": "Restitución internacional de menores",
+  "materia": "Familia",
+  "nota_alcance": "Retorno de niños trasladados o retenidos ilícitamente en otro país.",
+  "sinonimos": [
+   "sustracción internacional"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1194,
+  "codigo": "FAM-027",
+  "nombre": "Tutela",
+  "materia": "Familia",
+  "nota_alcance": "Representación de personas menores de edad sin responsabilidad parental.",
+  "sinonimos": [
+   "tutor"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1195,
+  "codigo": "FAM-028",
+  "nombre": "Proceso de familia",
+  "materia": "Familia",
+  "nota_alcance": "Principios y reglas de los procesos de familia.",
+  "sinonimos": [
+   "juzgado de familia"
+  ],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1196,
+  "codigo": "FAM-029",
+  "nombre": "Mediación familiar",
+  "materia": "Familia",
+  "nota_alcance": "Mediación en conflictos familiares.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1167
+ },
+ {
+  "id": 1197,
+  "codigo": "SUC-000",
+  "nombre": "Sucesiones",
+  "materia": "Sucesiones",
+  "nota_alcance": "Transmisión de bienes por causa de muerte y proceso sucesorio.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": null
+ },
+ {
+  "id": 1198,
+  "codigo": "SUC-001",
+  "nombre": "Sucesión",
+  "materia": "Sucesiones",
+  "nota_alcance": "Transmisión del patrimonio por causa de muerte.",
+  "sinonimos": [
+   "herencia"
+  ],
+  "relacionadas": [],
+  "padre_id": 1197
+ },
+ {
+  "id": 1199,
+  "codigo": "SUC-002",
+  "nombre": "Proceso sucesorio",
+  "materia": "Sucesiones",
+  "nota_alcance": "Trámite judicial para declarar herederos y transmitir los bienes.",
+  "sinonimos": [
+   "juicio sucesorio",
+   "sucesión ab intestato"
+  ],
+  "relacionadas": [],
+  "padre_id": 1197
+ },
+ {
+  "id": 1200,
+  "codigo": "SUC-003",
+  "nombre": "Declaratoria de herederos",
+  "materia": "Sucesiones",
+  "nota_alcance": "Resolución que declara quiénes son herederos.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1197
+ },
+ {
+  "id": 1201,
+  "codigo": "SUC-004",
+  "nombre": "Sucesión testamentaria",
+  "materia": "Sucesiones",
+  "nota_alcance": "Sucesión regida por la voluntad del causante.",
+  "sinonimos": [
+   "testamento"
+  ],
+  "relacionadas": [],
+  "padre_id": 1197
+ },
+ {
+  "id": 1202,
+  "codigo": "SUC-005",
+  "nombre": "Testamento",
+  "materia": "Sucesiones",
+  "nota_alcance": "Formas, validez e interpretación de los testamentos.",
+  "sinonimos": [
+   "testamento ológrafo",
+   "testamento por acto público"
+  ],
+  "relacionadas": [],
+  "padre_id": 1197
+ },
+ {
+  "id": 1203,
+  "codigo": "SUC-006",
+  "nombre": "Legítima",
+  "materia": "Sucesiones",
+  "nota_alcance": "Porción de la herencia de la que no se puede privar a ciertos herederos.",
+  "sinonimos": [
+   "porción legítima",
+   "herederos forzosos"
+  ],
+  "relacionadas": [],
+  "padre_id": 1197
+ },
+ {
+  "id": 1204,
+  "codigo": "SUC-007",
+  "nombre": "Acción de reducción",
+  "materia": "Sucesiones",
+  "nota_alcance": "Acción del legitimario para proteger su legítima.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1197
+ },
+ {
+  "id": 1205,
+  "codigo": "SUC-008",
+  "nombre": "Colación",
+  "materia": "Sucesiones",
+  "nota_alcance": "Cómputo de las donaciones hechas en vida a herederos.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1197
+ },
+ {
+  "id": 1206,
+  "codigo": "SUC-009",
+  "nombre": "Indignidad",
+  "materia": "Sucesiones",
+  "nota_alcance": "Exclusión de la herencia por conductas graves contra el causante.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1197
+ },
+ {
+  "id": 1207,
+  "codigo": "SUC-010",
+  "nombre": "Aceptación y renuncia de la herencia",
+  "materia": "Sucesiones",
+  "nota_alcance": "Aceptación expresa o tácita y renuncia de la herencia.",
+  "sinonimos": [
+   "renuncia a la herencia"
+  ],
+  "relacionadas": [],
+  "padre_id": 1197
+ },
+ {
+  "id": 1208,
+  "codigo": "SUC-011",
+  "nombre": "Administración de la herencia",
+  "materia": "Sucesiones",
+  "nota_alcance": "Gestión de los bienes mientras dura la indivisión.",
+  "sinonimos": [
+   "administrador judicial de la sucesión"
+  ],
+  "relacionadas": [],
+  "padre_id": 1197
+ },
+ {
+  "id": 1209,
+  "codigo": "SUC-012",
+  "nombre": "Indivisión hereditaria",
+  "materia": "Sucesiones",
+  "nota_alcance": "Estado de los bienes antes de la partición.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1197
+ },
+ {
+  "id": 1210,
+  "codigo": "SUC-013",
+  "nombre": "Partición",
+  "materia": "Sucesiones",
+  "nota_alcance": "División de los bienes entre los herederos.",
+  "sinonimos": [
+   "partición hereditaria"
+  ],
+  "relacionadas": [],
+  "padre_id": 1197
+ },
+ {
+  "id": 1211,
+  "codigo": "SUC-014",
+  "nombre": "Herencia vacante",
+  "materia": "Sucesiones",
+  "nota_alcance": "Herencia sin herederos que pasa al Estado.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1197
+ },
+ {
+  "id": 1212,
+  "codigo": "SUC-015",
+  "nombre": "Cónyuge supérstite",
+  "materia": "Sucesiones",
+  "nota_alcance": "Derechos sucesorios del cónyuge que sobrevive.",
+  "sinonimos": [
+   "derecho de habitación del cónyuge"
+  ],
+  "relacionadas": [],
+  "padre_id": 1197
+ },
+ {
+  "id": 1213,
+  "codigo": "LAB-000",
+  "nombre": "Derecho del trabajo",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Contrato de trabajo, remuneración, jornada, extinción, riesgos del trabajo y derecho colectivo.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": null
+ },
+ {
+  "id": 1214,
+  "codigo": "LAB-001",
+  "nombre": "Contrato de trabajo",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Prestación de servicios bajo dependencia a cambio de una remuneración.",
+  "sinonimos": [
+   "relación laboral",
+   "relación de dependencia"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1215,
+  "codigo": "LAB-002",
+  "nombre": "Presunción de contrato de trabajo",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Presunción de relación laboral cuando se prestan servicios para otro.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1216,
+  "codigo": "LAB-003",
+  "nombre": "Fraude laboral",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Figuras contractuales que encubren una relación de trabajo.",
+  "sinonimos": [
+   "monotributista",
+   "locación de servicios encubierta"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1217,
+  "codigo": "LAB-004",
+  "nombre": "Trabajo no registrado",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Falta de registración o registración incorrecta y sus multas.",
+  "sinonimos": [
+   "trabajo en negro",
+   "registración deficiente"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1218,
+  "codigo": "LAB-005",
+  "nombre": "Modalidades contractuales",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Contratos por tiempo indeterminado y modalidades especiales.",
+  "sinonimos": [
+   "período de prueba",
+   "plazo fijo",
+   "trabajo eventual",
+   "trabajo de temporada"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1219,
+  "codigo": "LAB-006",
+  "nombre": "Intermediación y solidaridad",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Responsabilidad solidaria de empresas que contratan o subcontratan.",
+  "sinonimos": [
+   "contratación y subcontratación",
+   "solidaridad laboral"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1220,
+  "codigo": "LAB-007",
+  "nombre": "Remuneración",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Contraprestación del trabajador y su composición.",
+  "sinonimos": [
+   "salario",
+   "sueldo"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1221,
+  "codigo": "LAB-008",
+  "nombre": "Salario mínimo",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Remuneración mínima garantizada.",
+  "sinonimos": [
+   "salario mínimo vital y móvil"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1222,
+  "codigo": "LAB-009",
+  "nombre": "Aguinaldo",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Sueldo anual complementario.",
+  "sinonimos": [
+   "sueldo anual complementario",
+   "SAC"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1223,
+  "codigo": "LAB-010",
+  "nombre": "Vacaciones",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Licencia anual ordinaria y su pago.",
+  "sinonimos": [
+   "licencia anual"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1224,
+  "codigo": "LAB-011",
+  "nombre": "Jornada de trabajo",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Límites de la jornada y pago de horas suplementarias.",
+  "sinonimos": [
+   "horas extras",
+   "horas extraordinarias"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1225,
+  "codigo": "LAB-012",
+  "nombre": "Licencias",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Licencias pagas y protección de la salud del trabajador.",
+  "sinonimos": [
+   "licencia por enfermedad",
+   "licencia por maternidad"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1226,
+  "codigo": "LAB-013",
+  "nombre": "Enfermedad inculpable",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Enfermedad o accidente no vinculado al trabajo y conservación del salario.",
+  "sinonimos": [
+   "accidente inculpable"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1227,
+  "codigo": "LAB-014",
+  "nombre": "Ius variandi",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Facultad del empleador de modificar condiciones no esenciales.",
+  "sinonimos": [
+   "modificación de las condiciones de trabajo"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1228,
+  "codigo": "LAB-015",
+  "nombre": "Poder disciplinario",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Sanciones del empleador y sus límites.",
+  "sinonimos": [
+   "sanciones disciplinarias",
+   "suspensión"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1229,
+  "codigo": "LAB-016",
+  "nombre": "Despido",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Extinción del contrato por voluntad del empleador.",
+  "sinonimos": [
+   "despido sin causa",
+   "despido con causa"
+  ],
+  "relacionadas": [
+   "Indemnización por antigüedad"
+  ],
+  "padre_id": 1213
+ },
+ {
+  "id": 1230,
+  "codigo": "LAB-017",
+  "nombre": "Despido indirecto",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Extinción por el trabajador ante una injuria grave del empleador.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1231,
+  "codigo": "LAB-018",
+  "nombre": "Injuria laboral",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Incumplimiento grave que impide la continuación del vínculo.",
+  "sinonimos": [
+   "justa causa"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1232,
+  "codigo": "LAB-019",
+  "nombre": "Indemnización por antigüedad",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Indemnización por despido sin causa.",
+  "sinonimos": [
+   "indemnización por despido"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1233,
+  "codigo": "LAB-020",
+  "nombre": "Preaviso",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Aviso previo de la extinción y su indemnización sustitutiva.",
+  "sinonimos": [
+   "indemnización sustitutiva de preaviso"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1234,
+  "codigo": "LAB-021",
+  "nombre": "Integración del mes de despido",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Salarios hasta el fin del mes del despido.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1235,
+  "codigo": "LAB-022",
+  "nombre": "Despido discriminatorio",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Despido motivado en discriminación y su reparación.",
+  "sinonimos": [
+   "discriminación laboral"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1236,
+  "codigo": "LAB-023",
+  "nombre": "Protección de la maternidad",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Protección especial contra el despido por embarazo o matrimonio.",
+  "sinonimos": [
+   "despido por embarazo",
+   "despido por matrimonio"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1237,
+  "codigo": "LAB-024",
+  "nombre": "Renuncia",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Extinción por voluntad del trabajador y sus formas.",
+  "sinonimos": [
+   "renuncia del trabajador"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1238,
+  "codigo": "LAB-025",
+  "nombre": "Extinción por mutuo acuerdo",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Extinción del contrato por acuerdo de partes.",
+  "sinonimos": [
+   "acuerdo extintivo"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1239,
+  "codigo": "LAB-026",
+  "nombre": "Certificado de trabajo",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Entrega de certificados al extinguirse el vínculo.",
+  "sinonimos": [
+   "certificación de servicios"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1240,
+  "codigo": "LAB-027",
+  "nombre": "Intercambio telegráfico",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Comunicaciones entre las partes y su valor.",
+  "sinonimos": [
+   "telegrama laboral",
+   "carta documento"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1241,
+  "codigo": "LAB-028",
+  "nombre": "Riesgos del trabajo",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Régimen de prevención y reparación de infortunios laborales.",
+  "sinonimos": [
+   "ART",
+   "accidente de trabajo",
+   "enfermedad profesional"
+  ],
+  "relacionadas": [
+   "Comisiones médicas"
+  ],
+  "padre_id": 1213
+ },
+ {
+  "id": 1242,
+  "codigo": "LAB-029",
+  "nombre": "Comisiones médicas",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Instancia administrativa previa en riesgos del trabajo.",
+  "sinonimos": [
+   "comisión médica jurisdiccional"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1243,
+  "codigo": "LAB-030",
+  "nombre": "Acción civil por accidente de trabajo",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Reclamo por la vía del derecho común por un infortunio laboral.",
+  "sinonimos": [
+   "opción por la vía civil"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1244,
+  "codigo": "LAB-031",
+  "nombre": "Acoso laboral",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Hostigamiento en el ámbito del trabajo.",
+  "sinonimos": [
+   "mobbing",
+   "violencia laboral"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1245,
+  "codigo": "LAB-032",
+  "nombre": "Teletrabajo",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Prestación de tareas a distancia.",
+  "sinonimos": [
+   "trabajo remoto"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1246,
+  "codigo": "LAB-033",
+  "nombre": "Trabajo en casas particulares",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Régimen especial del personal de casas particulares.",
+  "sinonimos": [
+   "empleada doméstica",
+   "servicio doméstico"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1247,
+  "codigo": "LAB-034",
+  "nombre": "Trabajo agrario",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Régimen especial del trabajo rural.",
+  "sinonimos": [
+   "peón rural"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1248,
+  "codigo": "LAB-035",
+  "nombre": "Convenio colectivo de trabajo",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Convenios entre sindicatos y empleadores y su aplicación.",
+  "sinonimos": [
+   "CCT"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1249,
+  "codigo": "LAB-036",
+  "nombre": "Libertad sindical",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Organización sindical y protección de los representantes.",
+  "sinonimos": [
+   "asociación sindical",
+   "tutela sindical",
+   "delegado gremial"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1250,
+  "codigo": "LAB-037",
+  "nombre": "Huelga",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Derecho de huelga y conflictos colectivos.",
+  "sinonimos": [
+   "medidas de fuerza"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1251,
+  "codigo": "LAB-038",
+  "nombre": "Conciliación laboral",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Conciliación obligatoria o voluntaria antes del juicio laboral.",
+  "sinonimos": [
+   "instancia conciliatoria previa"
+  ],
+  "relacionadas": [
+   "Conciliación"
+  ],
+  "padre_id": 1213
+ },
+ {
+  "id": 1252,
+  "codigo": "LAB-039",
+  "nombre": "Procedimiento laboral",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Reglas del proceso del trabajo.",
+  "sinonimos": [
+   "juicio laboral",
+   "proceso laboral"
+  ],
+  "relacionadas": [],
+  "padre_id": 1213
+ },
+ {
+  "id": 1253,
+  "codigo": "LAB-040",
+  "nombre": "Prescripción laboral",
+  "materia": "Derecho del trabajo",
+  "nota_alcance": "Plazo para reclamar créditos laborales.",
+  "sinonimos": [],
+  "relacionadas": [
+   "Prescripción liberatoria"
+  ],
+  "padre_id": 1213
+ },
+ {
+  "id": 1254,
+  "codigo": "PRV-000",
+  "nombre": "Seguridad social",
+  "materia": "Seguridad social",
+  "nota_alcance": "Jubilaciones, pensiones, asignaciones y obras sociales.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": null
+ },
+ {
+  "id": 1255,
+  "codigo": "PRV-001",
+  "nombre": "Jubilación",
+  "materia": "Seguridad social",
+  "nota_alcance": "Beneficio por vejez y requisitos de edad y servicios.",
+  "sinonimos": [
+   "jubilación ordinaria",
+   "haber jubilatorio"
+  ],
+  "relacionadas": [],
+  "padre_id": 1254
+ },
+ {
+  "id": 1256,
+  "codigo": "PRV-002",
+  "nombre": "Reajuste de haberes",
+  "materia": "Seguridad social",
+  "nota_alcance": "Revisión del haber previsional y su movilidad.",
+  "sinonimos": [
+   "reajuste jubilatorio",
+   "movilidad"
+  ],
+  "relacionadas": [],
+  "padre_id": 1254
+ },
+ {
+  "id": 1257,
+  "codigo": "PRV-003",
+  "nombre": "Pensión",
+  "materia": "Seguridad social",
+  "nota_alcance": "Beneficio a los derechohabientes del afiliado fallecido.",
+  "sinonimos": [
+   "pensión por fallecimiento",
+   "pensión derivada"
+  ],
+  "relacionadas": [],
+  "padre_id": 1254
+ },
+ {
+  "id": 1258,
+  "codigo": "PRV-004",
+  "nombre": "Retiro por invalidez",
+  "materia": "Seguridad social",
+  "nota_alcance": "Beneficio por incapacidad para trabajar.",
+  "sinonimos": [
+   "jubilación por invalidez"
+  ],
+  "relacionadas": [],
+  "padre_id": 1254
+ },
+ {
+  "id": 1259,
+  "codigo": "PRV-005",
+  "nombre": "Pensión no contributiva",
+  "materia": "Seguridad social",
+  "nota_alcance": "Beneficios asistenciales sin aportes.",
+  "sinonimos": [
+   "pensión por discapacidad"
+  ],
+  "relacionadas": [],
+  "padre_id": 1254
+ },
+ {
+  "id": 1260,
+  "codigo": "PRV-006",
+  "nombre": "Reconocimiento de servicios",
+  "materia": "Seguridad social",
+  "nota_alcance": "Acreditación de años de servicio y aportes.",
+  "sinonimos": [
+   "cómputo de servicios",
+   "certificación de servicios"
+  ],
+  "relacionadas": [],
+  "padre_id": 1254
+ },
+ {
+  "id": 1261,
+  "codigo": "PRV-007",
+  "nombre": "Caja previsional provincial",
+  "materia": "Seguridad social",
+  "nota_alcance": "Régimen de jubilaciones de agentes públicos provinciales.",
+  "sinonimos": [
+   "régimen previsional provincial"
+  ],
+  "relacionadas": [],
+  "padre_id": 1254
+ },
+ {
+  "id": 1262,
+  "codigo": "PRV-008",
+  "nombre": "Reciprocidad jubilatoria",
+  "materia": "Seguridad social",
+  "nota_alcance": "Cómputo de servicios en distintos regímenes.",
+  "sinonimos": [
+   "cajas otorgantes"
+  ],
+  "relacionadas": [],
+  "padre_id": 1254
+ },
+ {
+  "id": 1263,
+  "codigo": "PRV-009",
+  "nombre": "Asignaciones familiares",
+  "materia": "Seguridad social",
+  "nota_alcance": "Prestaciones por cargas de familia.",
+  "sinonimos": [
+   "asignación universal por hijo"
+  ],
+  "relacionadas": [],
+  "padre_id": 1254
+ },
+ {
+  "id": 1264,
+  "codigo": "PRV-010",
+  "nombre": "Prestación por desempleo",
+  "materia": "Seguridad social",
+  "nota_alcance": "Prestación al trabajador que pierde el empleo.",
+  "sinonimos": [
+   "seguro de desempleo"
+  ],
+  "relacionadas": [],
+  "padre_id": 1254
+ },
+ {
+  "id": 1265,
+  "codigo": "PRV-011",
+  "nombre": "Obra social",
+  "materia": "Seguridad social",
+  "nota_alcance": "Cobertura de salud de trabajadores y jubilados.",
+  "sinonimos": [
+   "cobertura de salud"
+  ],
+  "relacionadas": [
+   "Amparo de salud"
+  ],
+  "padre_id": 1254
+ },
+ {
+  "id": 1266,
+  "codigo": "PRV-012",
+  "nombre": "Discapacidad",
+  "materia": "Seguridad social",
+  "nota_alcance": "Prestaciones y cobertura para personas con discapacidad.",
+  "sinonimos": [
+   "certificado único de discapacidad",
+   "prestaciones por discapacidad"
+  ],
+  "relacionadas": [],
+  "padre_id": 1254
+ },
+ {
+  "id": 1267,
+  "codigo": "PRV-013",
+  "nombre": "Aportes y contribuciones",
+  "materia": "Seguridad social",
+  "nota_alcance": "Obligaciones de aportar al sistema y su fiscalización.",
+  "sinonimos": [
+   "deuda previsional"
+  ],
+  "relacionadas": [],
+  "padre_id": 1254
+ },
+ {
+  "id": 1268,
+  "codigo": "PRV-014",
+  "nombre": "Proceso previsional",
+  "materia": "Seguridad social",
+  "nota_alcance": "Reclamos judiciales contra el organismo previsional.",
+  "sinonimos": [
+   "juicio previsional"
+  ],
+  "relacionadas": [],
+  "padre_id": 1254
+ },
+ {
+  "id": 1269,
+  "codigo": "COM-000",
+  "nombre": "Comercial, sociedades y concursos",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Sociedades, títulos de crédito, concursos y quiebras.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": null
+ },
+ {
+  "id": 1270,
+  "codigo": "COM-001",
+  "nombre": "Sociedad",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Constitución, funcionamiento y disolución de sociedades.",
+  "sinonimos": [
+   "sociedad comercial"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1271,
+  "codigo": "COM-002",
+  "nombre": "Sociedad anónima",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Sociedad por acciones.",
+  "sinonimos": [
+   "SA"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1272,
+  "codigo": "COM-003",
+  "nombre": "Sociedad de responsabilidad limitada",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Sociedad con capital dividido en cuotas.",
+  "sinonimos": [
+   "SRL"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1273,
+  "codigo": "COM-004",
+  "nombre": "Sociedad por acciones simplificada",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Sociedad por acciones de constitución simplificada.",
+  "sinonimos": [
+   "SAS"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1274,
+  "codigo": "COM-005",
+  "nombre": "Sociedad no constituida regularmente",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Sociedades atípicas o informales y responsabilidad de los socios.",
+  "sinonimos": [
+   "sociedad de hecho",
+   "sociedad informal"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1275,
+  "codigo": "COM-006",
+  "nombre": "Órganos sociales",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Gobierno, administración y fiscalización de la sociedad.",
+  "sinonimos": [
+   "asamblea",
+   "directorio",
+   "gerencia",
+   "sindicatura"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1276,
+  "codigo": "COM-007",
+  "nombre": "Impugnación de decisiones asamblearias",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Acción contra decisiones de la asamblea.",
+  "sinonimos": [
+   "nulidad de asamblea"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1277,
+  "codigo": "COM-008",
+  "nombre": "Responsabilidad de los administradores",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Responsabilidad de directores y gerentes.",
+  "sinonimos": [
+   "responsabilidad de directores"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1278,
+  "codigo": "COM-009",
+  "nombre": "Inoponibilidad de la persona jurídica",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Imputación a socios o controlantes por actuación desviada.",
+  "sinonimos": [
+   "levantamiento del velo",
+   "corrimiento del velo"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1279,
+  "codigo": "COM-010",
+  "nombre": "Disolución y liquidación de sociedades",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Causas de disolución y procedimiento de liquidación.",
+  "sinonimos": [
+   "liquidación"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1280,
+  "codigo": "COM-011",
+  "nombre": "Fondo de comercio",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Transferencia del establecimiento comercial.",
+  "sinonimos": [
+   "transferencia de fondo de comercio"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1281,
+  "codigo": "COM-012",
+  "nombre": "Títulos de crédito",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Documentos necesarios para ejercer el derecho literal y autónomo.",
+  "sinonimos": [
+   "títulos valores"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1282,
+  "codigo": "COM-013",
+  "nombre": "Cheque",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Orden de pago contra un banco y su cobro.",
+  "sinonimos": [
+   "cheque de pago diferido",
+   "echeq"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1283,
+  "codigo": "COM-014",
+  "nombre": "Pagaré",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Promesa de pago y su ejecución.",
+  "sinonimos": [],
+  "relacionadas": [
+   "Juicio ejecutivo"
+  ],
+  "padre_id": 1269
+ },
+ {
+  "id": 1284,
+  "codigo": "COM-015",
+  "nombre": "Letra de cambio",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Orden de pago dirigida a un tercero.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1285,
+  "codigo": "COM-016",
+  "nombre": "Concurso preventivo",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Proceso para que el deudor acuerde con sus acreedores.",
+  "sinonimos": [
+   "concurso"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1286,
+  "codigo": "COM-017",
+  "nombre": "Verificación de créditos",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Presentación de los acreedores en el concurso o la quiebra.",
+  "sinonimos": [
+   "insinuación",
+   "verificación tardía"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1287,
+  "codigo": "COM-018",
+  "nombre": "Acuerdo preventivo",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Propuesta a los acreedores y su homologación.",
+  "sinonimos": [
+   "propuesta concordataria",
+   "cramdown"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1288,
+  "codigo": "COM-019",
+  "nombre": "Quiebra",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Liquidación del patrimonio del deudor insolvente.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1289,
+  "codigo": "COM-020",
+  "nombre": "Pedido de quiebra",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Solicitud de quiebra por un acreedor.",
+  "sinonimos": [
+   "quiebra a pedido de acreedor"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1290,
+  "codigo": "COM-021",
+  "nombre": "Acciones de recomposición patrimonial",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Acciones para reintegrar bienes al activo falencial.",
+  "sinonimos": [
+   "ineficacia concursal",
+   "período de sospecha"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1291,
+  "codigo": "COM-022",
+  "nombre": "Fuero de atracción",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Atracción de los juicios contra el concursado o fallido.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1292,
+  "codigo": "COM-023",
+  "nombre": "Pronto pago laboral",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Pago anticipado de créditos laborales en el concurso.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1293,
+  "codigo": "COM-024",
+  "nombre": "Defensa de la competencia",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Conductas que restringen la competencia.",
+  "sinonimos": [
+   "prácticas anticompetitivas"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1294,
+  "codigo": "COM-025",
+  "nombre": "Marcas",
+  "materia": "Comercial, sociedades y concursos",
+  "nota_alcance": "Protección de signos distintivos.",
+  "sinonimos": [
+   "propiedad industrial",
+   "registro de marcas"
+  ],
+  "relacionadas": [],
+  "padre_id": 1269
+ },
+ {
+  "id": 1295,
+  "codigo": "TRI-000",
+  "nombre": "Tributario",
+  "materia": "Tributario",
+  "nota_alcance": "Tributos, procedimiento y proceso tributario.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": null
+ },
+ {
+  "id": 1296,
+  "codigo": "TRI-001",
+  "nombre": "Tributo",
+  "materia": "Tributario",
+  "nota_alcance": "Prestación exigida por el Estado en ejercicio de su poder tributario.",
+  "sinonimos": [
+   "impuesto",
+   "tasa",
+   "contribución"
+  ],
+  "relacionadas": [],
+  "padre_id": 1295
+ },
+ {
+  "id": 1297,
+  "codigo": "TRI-002",
+  "nombre": "Principio de legalidad tributaria",
+  "materia": "Tributario",
+  "nota_alcance": "Sólo la ley puede crear tributos.",
+  "sinonimos": [
+   "reserva de ley tributaria"
+  ],
+  "relacionadas": [],
+  "padre_id": 1295
+ },
+ {
+  "id": 1298,
+  "codigo": "TRI-003",
+  "nombre": "Hecho imponible",
+  "materia": "Tributario",
+  "nota_alcance": "Hecho que da nacimiento a la obligación tributaria.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1295
+ },
+ {
+  "id": 1299,
+  "codigo": "TRI-004",
+  "nombre": "Determinación de oficio",
+  "materia": "Tributario",
+  "nota_alcance": "Determinación del tributo por el fisco.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1295
+ },
+ {
+  "id": 1300,
+  "codigo": "TRI-005",
+  "nombre": "Ejecución fiscal",
+  "materia": "Tributario",
+  "nota_alcance": "Cobro judicial de deudas tributarias.",
+  "sinonimos": [
+   "apremio",
+   "juicio de apremio"
+  ],
+  "relacionadas": [
+   "Juicio ejecutivo"
+  ],
+  "padre_id": 1295
+ },
+ {
+  "id": 1301,
+  "codigo": "TRI-006",
+  "nombre": "Repetición de tributos",
+  "materia": "Tributario",
+  "nota_alcance": "Devolución de tributos pagados indebidamente.",
+  "sinonimos": [
+   "repetición"
+  ],
+  "relacionadas": [],
+  "padre_id": 1295
+ },
+ {
+  "id": 1302,
+  "codigo": "TRI-007",
+  "nombre": "Infracciones tributarias",
+  "materia": "Tributario",
+  "nota_alcance": "Sanciones por incumplimientos tributarios.",
+  "sinonimos": [
+   "multa tributaria"
+  ],
+  "relacionadas": [],
+  "padre_id": 1295
+ },
+ {
+  "id": 1303,
+  "codigo": "TRI-008",
+  "nombre": "Prescripción tributaria",
+  "materia": "Tributario",
+  "nota_alcance": "Plazos para que el fisco determine y cobre, y para repetir.",
+  "sinonimos": [],
+  "relacionadas": [
+   "Prescripción liberatoria"
+  ],
+  "padre_id": 1295
+ },
+ {
+  "id": 1304,
+  "codigo": "TRI-009",
+  "nombre": "Responsables solidarios tributarios",
+  "materia": "Tributario",
+  "nota_alcance": "Responsabilidad de terceros por la deuda tributaria.",
+  "sinonimos": [
+   "responsabilidad solidaria de directores"
+  ],
+  "relacionadas": [],
+  "padre_id": 1295
+ },
+ {
+  "id": 1305,
+  "codigo": "TRI-010",
+  "nombre": "Ingresos brutos",
+  "materia": "Tributario",
+  "nota_alcance": "Impuesto provincial sobre la actividad.",
+  "sinonimos": [
+   "impuesto sobre los ingresos brutos"
+  ],
+  "relacionadas": [],
+  "padre_id": 1295
+ },
+ {
+  "id": 1306,
+  "codigo": "TRI-011",
+  "nombre": "Impuesto inmobiliario",
+  "materia": "Tributario",
+  "nota_alcance": "Impuesto provincial o municipal sobre inmuebles.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1295
+ },
+ {
+  "id": 1307,
+  "codigo": "TRI-012",
+  "nombre": "Tasas municipales",
+  "materia": "Tributario",
+  "nota_alcance": "Tasas por servicios municipales.",
+  "sinonimos": [
+   "tasa de servicios",
+   "tasa de seguridad e higiene"
+  ],
+  "relacionadas": [],
+  "padre_id": 1295
+ },
+ {
+  "id": 1308,
+  "codigo": "TRI-013",
+  "nombre": "Tasa de justicia",
+  "materia": "Tributario",
+  "nota_alcance": "Tributo por la actuación ante los tribunales.",
+  "sinonimos": [
+   "sellado",
+   "tasa judicial"
+  ],
+  "relacionadas": [],
+  "padre_id": 1295
+ },
+ {
+  "id": 1309,
+  "codigo": "TRI-014",
+  "nombre": "Régimen especial fiscal de Tierra del Fuego",
+  "materia": "Tributario",
+  "nota_alcance": "Régimen fiscal y aduanero especial de la provincia.",
+  "sinonimos": [
+   "régimen promocional",
+   "área aduanera especial"
+  ],
+  "relacionadas": [],
+  "padre_id": 1295
+ },
+ {
+  "id": 1310,
+  "codigo": "TRI-015",
+  "nombre": "Procedimiento tributario",
+  "materia": "Tributario",
+  "nota_alcance": "Recursos administrativos y judiciales en materia tributaria.",
+  "sinonimos": [
+   "recurso ante el fisco"
+  ],
+  "relacionadas": [],
+  "padre_id": 1295
+ },
+ {
+  "id": 1311,
+  "codigo": "PCI-000",
+  "nombre": "Procesal civil",
+  "materia": "Procesal civil",
+  "nota_alcance": "Proceso civil, comercial y laboral: partes, actos, plazos, prueba, recursos y ejecución.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": null
+ },
+ {
+  "id": 1312,
+  "codigo": "PCI-001",
+  "nombre": "Jurisdicción y competencia",
+  "materia": "Procesal civil",
+  "nota_alcance": "Reglas para determinar el tribunal que debe intervenir.",
+  "sinonimos": [
+   "competencia",
+   "incompetencia"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1313,
+  "codigo": "PCI-002",
+  "nombre": "Partes",
+  "materia": "Procesal civil",
+  "nota_alcance": "Sujetos del proceso y su legitimación.",
+  "sinonimos": [
+   "legitimación",
+   "parte actora",
+   "parte demandada"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1314,
+  "codigo": "PCI-003",
+  "nombre": "Litisconsorcio",
+  "materia": "Procesal civil",
+  "nota_alcance": "Pluralidad de actores o demandados.",
+  "sinonimos": [
+   "litisconsorcio necesario",
+   "litisconsorcio facultativo"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1315,
+  "codigo": "PCI-004",
+  "nombre": "Intervención de terceros",
+  "materia": "Procesal civil",
+  "nota_alcance": "Ingreso de terceros al proceso.",
+  "sinonimos": [
+   "citación de terceros",
+   "tercería"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1316,
+  "codigo": "PCI-005",
+  "nombre": "Citación en garantía",
+  "materia": "Procesal civil",
+  "nota_alcance": "Citación del asegurador al proceso de daños.",
+  "sinonimos": [
+   "citación de la aseguradora"
+  ],
+  "relacionadas": [
+   "Seguro"
+  ],
+  "padre_id": 1311
+ },
+ {
+  "id": 1317,
+  "codigo": "PCI-006",
+  "nombre": "Representación procesal",
+  "materia": "Procesal civil",
+  "nota_alcance": "Actuación por apoderado y patrocinio.",
+  "sinonimos": [
+   "apoderado",
+   "patrocinio letrado",
+   "gestor procesal"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1318,
+  "codigo": "PCI-007",
+  "nombre": "Mediación prejudicial",
+  "materia": "Procesal civil",
+  "nota_alcance": "Instancia previa de mediación al proceso.",
+  "sinonimos": [
+   "mediación obligatoria"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1319,
+  "codigo": "PCI-008",
+  "nombre": "Conciliación",
+  "materia": "Procesal civil",
+  "nota_alcance": "Acuerdo de partes que pone fin al conflicto.",
+  "sinonimos": [
+   "audiencia de conciliación"
+  ],
+  "relacionadas": [
+   "Transacción"
+  ],
+  "padre_id": 1311
+ },
+ {
+  "id": 1320,
+  "codigo": "PCI-009",
+  "nombre": "Plazo procesal",
+  "materia": "Procesal civil",
+  "nota_alcance": "Plazos, su cómputo, suspensión y ampliación.",
+  "sinonimos": [
+   "términos procesales",
+   "cómputo de plazos"
+  ],
+  "relacionadas": [
+   "Días inhábiles"
+  ],
+  "padre_id": 1311
+ },
+ {
+  "id": 1321,
+  "codigo": "PCI-010",
+  "nombre": "Días inhábiles",
+  "materia": "Procesal civil",
+  "nota_alcance": "Días y períodos que no se computan en los plazos.",
+  "sinonimos": [
+   "feria judicial",
+   "asueto"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1322,
+  "codigo": "PCI-011",
+  "nombre": "Plazo de gracia",
+  "materia": "Procesal civil",
+  "nota_alcance": "Presentación válida en las primeras horas del día hábil siguiente.",
+  "sinonimos": [
+   "cargo",
+   "primeras horas"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1323,
+  "codigo": "PCI-012",
+  "nombre": "Notificaciones",
+  "materia": "Procesal civil",
+  "nota_alcance": "Formas y efectos de las notificaciones.",
+  "sinonimos": [
+   "cédula",
+   "notificación electrónica",
+   "notificación por nota"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1324,
+  "codigo": "PCI-013",
+  "nombre": "Nulidades procesales",
+  "materia": "Procesal civil",
+  "nota_alcance": "Invalidez de actos procesales y su saneamiento.",
+  "sinonimos": [
+   "nulidad procesal"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1325,
+  "codigo": "PCI-014",
+  "nombre": "Rebeldía",
+  "materia": "Procesal civil",
+  "nota_alcance": "Situación de la parte que no comparece o abandona el proceso.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1326,
+  "codigo": "PCI-015",
+  "nombre": "Demanda",
+  "materia": "Procesal civil",
+  "nota_alcance": "Requisitos, interposición y efectos de la demanda.",
+  "sinonimos": [
+   "escrito de demanda"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1327,
+  "codigo": "PCI-016",
+  "nombre": "Contestación de demanda",
+  "materia": "Procesal civil",
+  "nota_alcance": "Respuesta del demandado, reconocimiento o negativa de los hechos.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1328,
+  "codigo": "PCI-017",
+  "nombre": "Reconvención",
+  "materia": "Procesal civil",
+  "nota_alcance": "Pretensión del demandado contra el actor en el mismo proceso.",
+  "sinonimos": [
+   "contrademanda"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1329,
+  "codigo": "PCI-018",
+  "nombre": "Excepciones previas",
+  "materia": "Procesal civil",
+  "nota_alcance": "Defensas que se resuelven antes de la sentencia.",
+  "sinonimos": [
+   "defensas previas"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1330,
+  "codigo": "PCI-019",
+  "nombre": "Hechos nuevos",
+  "materia": "Procesal civil",
+  "nota_alcance": "Hechos ocurridos o conocidos después de trabada la litis.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1331,
+  "codigo": "PCI-020",
+  "nombre": "Audiencia preliminar",
+  "materia": "Procesal civil",
+  "nota_alcance": "Audiencia para fijar hechos, ordenar la prueba e intentar la conciliación.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1332,
+  "codigo": "PCI-021",
+  "nombre": "Prueba",
+  "materia": "Procesal civil",
+  "nota_alcance": "Medios, carga y valoración de la prueba.",
+  "sinonimos": [
+   "carga de la prueba",
+   "ofrecimiento de prueba"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1333,
+  "codigo": "PCI-022",
+  "nombre": "Prueba documental",
+  "materia": "Procesal civil",
+  "nota_alcance": "Documentos como medio de prueba.",
+  "sinonimos": [
+   "documentos"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1334,
+  "codigo": "PCI-023",
+  "nombre": "Prueba testimonial",
+  "materia": "Procesal civil",
+  "nota_alcance": "Declaración de testigos.",
+  "sinonimos": [
+   "testigos"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1335,
+  "codigo": "PCI-024",
+  "nombre": "Prueba pericial",
+  "materia": "Procesal civil",
+  "nota_alcance": "Dictamen de peritos.",
+  "sinonimos": [
+   "pericia",
+   "perito"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1336,
+  "codigo": "PCI-025",
+  "nombre": "Prueba confesional",
+  "materia": "Procesal civil",
+  "nota_alcance": "Declaración de parte.",
+  "sinonimos": [
+   "absolución de posiciones"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1337,
+  "codigo": "PCI-026",
+  "nombre": "Prueba informativa",
+  "materia": "Procesal civil",
+  "nota_alcance": "Informes de entidades públicas y privadas.",
+  "sinonimos": [
+   "informes",
+   "oficios"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1338,
+  "codigo": "PCI-027",
+  "nombre": "Prueba electrónica",
+  "materia": "Procesal civil",
+  "nota_alcance": "Documentos y mensajes digitales como prueba.",
+  "sinonimos": [
+   "captura de pantalla",
+   "WhatsApp como prueba",
+   "correo electrónico"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1339,
+  "codigo": "PCI-028",
+  "nombre": "Medidas cautelares",
+  "materia": "Procesal civil",
+  "nota_alcance": "Medidas para asegurar el resultado del proceso.",
+  "sinonimos": [
+   "cautelar"
+  ],
+  "relacionadas": [
+   "Embargo"
+  ],
+  "padre_id": 1311
+ },
+ {
+  "id": 1340,
+  "codigo": "PCI-029",
+  "nombre": "Embargo",
+  "materia": "Procesal civil",
+  "nota_alcance": "Afectación de bienes del deudor al pago.",
+  "sinonimos": [
+   "embargo preventivo",
+   "embargo ejecutorio"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1341,
+  "codigo": "PCI-030",
+  "nombre": "Inhibición general de bienes",
+  "materia": "Procesal civil",
+  "nota_alcance": "Prohibición de disponer o gravar bienes registrables.",
+  "sinonimos": [
+   "inhibición"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1342,
+  "codigo": "PCI-031",
+  "nombre": "Medida de no innovar",
+  "materia": "Procesal civil",
+  "nota_alcance": "Mantenimiento de la situación de hecho o de derecho.",
+  "sinonimos": [
+   "prohibición de innovar"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1343,
+  "codigo": "PCI-032",
+  "nombre": "Medida autosatisfactiva",
+  "materia": "Procesal civil",
+  "nota_alcance": "Medidas urgentes que se agotan con su despacho.",
+  "sinonimos": [
+   "tutela anticipada"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1344,
+  "codigo": "PCI-033",
+  "nombre": "Proceso ordinario",
+  "materia": "Procesal civil",
+  "nota_alcance": "Proceso de conocimiento amplio.",
+  "sinonimos": [
+   "juicio ordinario"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1345,
+  "codigo": "PCI-034",
+  "nombre": "Proceso sumarísimo",
+  "materia": "Procesal civil",
+  "nota_alcance": "Proceso abreviado de conocimiento.",
+  "sinonimos": [
+   "juicio sumarísimo"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1346,
+  "codigo": "PCI-035",
+  "nombre": "Juicio ejecutivo",
+  "materia": "Procesal civil",
+  "nota_alcance": "Cobro de deudas documentadas en títulos ejecutivos.",
+  "sinonimos": [
+   "ejecución de títulos"
+  ],
+  "relacionadas": [
+   "Excepciones en el juicio ejecutivo"
+  ],
+  "padre_id": 1311
+ },
+ {
+  "id": 1347,
+  "codigo": "PCI-036",
+  "nombre": "Excepciones en el juicio ejecutivo",
+  "materia": "Procesal civil",
+  "nota_alcance": "Defensas admisibles en el juicio ejecutivo.",
+  "sinonimos": [
+   "inhabilidad de título",
+   "pago documentado"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1348,
+  "codigo": "PCI-037",
+  "nombre": "Ejecución de sentencia",
+  "materia": "Procesal civil",
+  "nota_alcance": "Cumplimiento forzado de la sentencia.",
+  "sinonimos": [
+   "cumplimiento de sentencia"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1349,
+  "codigo": "PCI-038",
+  "nombre": "Subasta",
+  "materia": "Procesal civil",
+  "nota_alcance": "Venta judicial de bienes embargados.",
+  "sinonimos": [
+   "remate judicial"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1350,
+  "codigo": "PCI-039",
+  "nombre": "Desalojo",
+  "materia": "Procesal civil",
+  "nota_alcance": "Restitución de un inmueble a quien tiene derecho a recuperarlo.",
+  "sinonimos": [
+   "juicio de desalojo"
+  ],
+  "relacionadas": [
+   "Locación"
+  ],
+  "padre_id": 1311
+ },
+ {
+  "id": 1351,
+  "codigo": "PCI-040",
+  "nombre": "Sentencia",
+  "materia": "Procesal civil",
+  "nota_alcance": "Resoluciones judiciales y sus requisitos.",
+  "sinonimos": [
+   "sentencia definitiva",
+   "sentencia interlocutoria"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1352,
+  "codigo": "PCI-041",
+  "nombre": "Costas",
+  "materia": "Procesal civil",
+  "nota_alcance": "Gastos del proceso y su imposición.",
+  "sinonimos": [
+   "imposición de costas"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1353,
+  "codigo": "PCI-042",
+  "nombre": "Honorarios profesionales",
+  "materia": "Procesal civil",
+  "nota_alcance": "Regulación y cobro de honorarios de abogados y peritos.",
+  "sinonimos": [
+   "regulación de honorarios"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1354,
+  "codigo": "PCI-043",
+  "nombre": "Beneficio de litigar sin gastos",
+  "materia": "Procesal civil",
+  "nota_alcance": "Exención de gastos para quien no puede afrontarlos.",
+  "sinonimos": [
+   "carta de pobreza"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1355,
+  "codigo": "PCI-044",
+  "nombre": "Aclaratoria",
+  "materia": "Procesal civil",
+  "nota_alcance": "Corrección de errores y omisiones de una resolución.",
+  "sinonimos": [
+   "aclaración y ampliación"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1356,
+  "codigo": "PCI-045",
+  "nombre": "Recurso de reposición",
+  "materia": "Procesal civil",
+  "nota_alcance": "Recurso ante el mismo tribunal contra providencias e interlocutorias.",
+  "sinonimos": [
+   "revocatoria"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1357,
+  "codigo": "PCI-046",
+  "nombre": "Recurso de apelación",
+  "materia": "Procesal civil",
+  "nota_alcance": "Recurso ante el tribunal de alzada.",
+  "sinonimos": [
+   "apelación",
+   "expresión de agravios"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1358,
+  "codigo": "PCI-047",
+  "nombre": "Recurso de queja",
+  "materia": "Procesal civil",
+  "nota_alcance": "Recurso ante la denegación de otro recurso.",
+  "sinonimos": [
+   "queja por apelación denegada"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1359,
+  "codigo": "PCI-048",
+  "nombre": "Recursos extraordinarios",
+  "materia": "Procesal civil",
+  "nota_alcance": "Recursos ante los tribunales superiores.",
+  "sinonimos": [
+   "recurso de casación",
+   "recurso extraordinario federal",
+   "inaplicabilidad de ley"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1360,
+  "codigo": "PCI-049",
+  "nombre": "Caducidad de instancia",
+  "materia": "Procesal civil",
+  "nota_alcance": "Extinción del proceso por inactividad.",
+  "sinonimos": [
+   "perención"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1361,
+  "codigo": "PCI-050",
+  "nombre": "Modos anormales de terminación",
+  "materia": "Procesal civil",
+  "nota_alcance": "Desistimiento, allanamiento, transacción y conciliación.",
+  "sinonimos": [
+   "desistimiento",
+   "allanamiento"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1362,
+  "codigo": "PCI-051",
+  "nombre": "Cosa juzgada",
+  "materia": "Procesal civil",
+  "nota_alcance": "Inmutabilidad de lo decidido por sentencia firme.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1363,
+  "codigo": "PCI-052",
+  "nombre": "Acumulación de procesos",
+  "materia": "Procesal civil",
+  "nota_alcance": "Reunión de procesos vinculados.",
+  "sinonimos": [
+   "conexidad"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1364,
+  "codigo": "PCI-053",
+  "nombre": "Diligencias preliminares",
+  "materia": "Procesal civil",
+  "nota_alcance": "Medidas previas a la demanda.",
+  "sinonimos": [
+   "prueba anticipada"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1365,
+  "codigo": "PCI-054",
+  "nombre": "Proceso electrónico",
+  "materia": "Procesal civil",
+  "nota_alcance": "Tramitación y presentaciones digitales.",
+  "sinonimos": [
+   "expediente electrónico",
+   "presentación electrónica"
+  ],
+  "relacionadas": [],
+  "padre_id": 1311
+ },
+ {
+  "id": 1366,
+  "codigo": "PEN-000",
+  "nombre": "Penal y procesal penal",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Delitos más frecuentes, garantías y proceso penal.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": null
+ },
+ {
+  "id": 1367,
+  "codigo": "PEN-001",
+  "nombre": "Garantías constitucionales en el proceso penal",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Garantías del imputado.",
+  "sinonimos": [
+   "debido proceso penal",
+   "non bis in idem"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1368,
+  "codigo": "PEN-002",
+  "nombre": "Principio de legalidad penal",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Sólo la ley previa define delitos y penas.",
+  "sinonimos": [
+   "nullum crimen sine lege"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1369,
+  "codigo": "PEN-003",
+  "nombre": "Imputabilidad",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Capacidad de culpabilidad del autor.",
+  "sinonimos": [
+   "inimputabilidad"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1370,
+  "codigo": "PEN-004",
+  "nombre": "Tentativa",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Comienzo de ejecución de un delito que no se consuma.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1371,
+  "codigo": "PEN-005",
+  "nombre": "Participación criminal",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Formas de intervención en el delito.",
+  "sinonimos": [
+   "autoría",
+   "complicidad",
+   "instigación"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1372,
+  "codigo": "PEN-006",
+  "nombre": "Legítima defensa",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Causas que excluyen la antijuridicidad.",
+  "sinonimos": [
+   "causas de justificación"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1373,
+  "codigo": "PEN-007",
+  "nombre": "Homicidio",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Delitos contra la vida.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1374,
+  "codigo": "PEN-008",
+  "nombre": "Lesiones",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Daño en el cuerpo o la salud.",
+  "sinonimos": [
+   "lesiones leves",
+   "lesiones graves"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1375,
+  "codigo": "PEN-009",
+  "nombre": "Homicidio y lesiones culposas",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Muerte o lesiones por imprudencia o negligencia.",
+  "sinonimos": [
+   "delitos culposos",
+   "accidente de tránsito penal"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1376,
+  "codigo": "PEN-010",
+  "nombre": "Delitos contra la integridad sexual",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Delitos contra la libertad sexual.",
+  "sinonimos": [
+   "abuso sexual"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1377,
+  "codigo": "PEN-011",
+  "nombre": "Amenazas",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Delitos contra la libertad.",
+  "sinonimos": [
+   "coacción"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1378,
+  "codigo": "PEN-012",
+  "nombre": "Hurto",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Apoderamiento ilegítimo de una cosa mueble ajena.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1379,
+  "codigo": "PEN-013",
+  "nombre": "Robo",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Apoderamiento con fuerza en las cosas o violencia en las personas.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1380,
+  "codigo": "PEN-014",
+  "nombre": "Estafa",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Perjuicio patrimonial mediante ardid o engaño.",
+  "sinonimos": [
+   "defraudación"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1381,
+  "codigo": "PEN-015",
+  "nombre": "Administración fraudulenta",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Perjuicio a intereses confiados.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1382,
+  "codigo": "PEN-016",
+  "nombre": "Usurpación",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Despojo de la posesión o tenencia de un inmueble.",
+  "sinonimos": [
+   "ocupación de inmueble"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1383,
+  "codigo": "PEN-017",
+  "nombre": "Delitos contra la administración pública",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Delitos cometidos por o contra funcionarios públicos.",
+  "sinonimos": [
+   "peculado",
+   "cohecho",
+   "abuso de autoridad"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1384,
+  "codigo": "PEN-018",
+  "nombre": "Incumplimiento de los deberes de asistencia familiar",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Delito por sustraerse de los deberes alimentarios.",
+  "sinonimos": [],
+  "relacionadas": [
+   "Incumplimiento alimentario"
+  ],
+  "padre_id": 1366
+ },
+ {
+  "id": 1385,
+  "codigo": "PEN-019",
+  "nombre": "Estupefacientes",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Delitos de la ley de estupefacientes.",
+  "sinonimos": [
+   "tenencia de estupefacientes",
+   "drogas"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1386,
+  "codigo": "PEN-020",
+  "nombre": "Detención",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Privación de libertad y sus requisitos.",
+  "sinonimos": [
+   "aprehensión",
+   "arresto"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1387,
+  "codigo": "PEN-021",
+  "nombre": "Prisión preventiva",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Encarcelamiento durante el proceso y alternativas.",
+  "sinonimos": [
+   "medidas de coerción"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1388,
+  "codigo": "PEN-022",
+  "nombre": "Excarcelación",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Libertad durante el proceso.",
+  "sinonimos": [
+   "exención de prisión"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1389,
+  "codigo": "PEN-023",
+  "nombre": "Querella",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Participación de la víctima como acusadora.",
+  "sinonimos": [
+   "querellante particular"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1390,
+  "codigo": "PEN-024",
+  "nombre": "Derechos de la víctima",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Derechos de la víctima en el proceso penal.",
+  "sinonimos": [
+   "víctima"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1391,
+  "codigo": "PEN-025",
+  "nombre": "Suspensión del juicio a prueba",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Suspensión del proceso con reglas de conducta.",
+  "sinonimos": [
+   "probation"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1392,
+  "codigo": "PEN-026",
+  "nombre": "Juicio abreviado",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Acuerdo sobre la pena y los hechos para evitar el juicio oral.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1393,
+  "codigo": "PEN-027",
+  "nombre": "Extinción de la acción penal",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Causas que extinguen la acción penal.",
+  "sinonimos": [
+   "prescripción penal"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1394,
+  "codigo": "PEN-028",
+  "nombre": "Ejecución de la pena",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Cumplimiento de la condena.",
+  "sinonimos": [
+   "libertad condicional",
+   "régimen penitenciario"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1395,
+  "codigo": "PEN-029",
+  "nombre": "Hábeas corpus",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Acción contra la privación ilegítima de la libertad.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1396,
+  "codigo": "PEN-030",
+  "nombre": "Contravenciones",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Infracciones menores y su juzgamiento.",
+  "sinonimos": [
+   "faltas",
+   "código de faltas"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1397,
+  "codigo": "PEN-031",
+  "nombre": "Responsabilidad penal juvenil",
+  "materia": "Penal y procesal penal",
+  "nota_alcance": "Régimen penal de personas menores de edad.",
+  "sinonimos": [
+   "menores en conflicto con la ley penal"
+  ],
+  "relacionadas": [],
+  "padre_id": 1366
+ },
+ {
+  "id": 1398,
+  "codigo": "ADM-000",
+  "nombre": "Administrativo",
+  "materia": "Administrativo",
+  "nota_alcance": "Organización administrativa, acto y procedimiento administrativo, contratos y empleo público.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": null
+ },
+ {
+  "id": 1399,
+  "codigo": "ADM-001",
+  "nombre": "Organización administrativa",
+  "materia": "Administrativo",
+  "nota_alcance": "Órganos y entes de la Administración y sus relaciones.",
+  "sinonimos": [
+   "competencia administrativa",
+   "jerarquía",
+   "descentralización"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1400,
+  "codigo": "ADM-002",
+  "nombre": "Acto administrativo",
+  "materia": "Administrativo",
+  "nota_alcance": "Declaración de un órgano administrativo que produce efectos jurídicos directos.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1401,
+  "codigo": "ADM-003",
+  "nombre": "Elementos del acto administrativo",
+  "materia": "Administrativo",
+  "nota_alcance": "Requisitos esenciales del acto.",
+  "sinonimos": [
+   "causa",
+   "motivación",
+   "objeto",
+   "finalidad",
+   "competencia"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1402,
+  "codigo": "ADM-004",
+  "nombre": "Motivación",
+  "materia": "Administrativo",
+  "nota_alcance": "Expresión de las razones del acto.",
+  "sinonimos": [
+   "fundamentación del acto"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1403,
+  "codigo": "ADM-005",
+  "nombre": "Nulidad del acto administrativo",
+  "materia": "Administrativo",
+  "nota_alcance": "Invalidez del acto administrativo y sus consecuencias.",
+  "sinonimos": [
+   "vicios del acto",
+   "acto nulo",
+   "acto anulable"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1404,
+  "codigo": "ADM-006",
+  "nombre": "Revocación del acto administrativo",
+  "materia": "Administrativo",
+  "nota_alcance": "Extinción del acto por la propia Administración y sus límites.",
+  "sinonimos": [
+   "estabilidad del acto"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1405,
+  "codigo": "ADM-007",
+  "nombre": "Presunción de legitimidad",
+  "materia": "Administrativo",
+  "nota_alcance": "Presunción de validez del acto y su ejecución.",
+  "sinonimos": [
+   "ejecutoriedad"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1406,
+  "codigo": "ADM-008",
+  "nombre": "Silencio administrativo",
+  "materia": "Administrativo",
+  "nota_alcance": "Falta de respuesta de la Administración y sus efectos.",
+  "sinonimos": [
+   "denegatoria tácita",
+   "pronto despacho"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1407,
+  "codigo": "ADM-009",
+  "nombre": "Procedimiento administrativo",
+  "materia": "Administrativo",
+  "nota_alcance": "Reglas del trámite ante la Administración.",
+  "sinonimos": [
+   "expediente administrativo"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1408,
+  "codigo": "ADM-010",
+  "nombre": "Debido proceso adjetivo",
+  "materia": "Administrativo",
+  "nota_alcance": "Garantías del administrado en el procedimiento.",
+  "sinonimos": [
+   "derecho a ser oído",
+   "vista de las actuaciones"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1409,
+  "codigo": "ADM-011",
+  "nombre": "Plazos administrativos",
+  "materia": "Administrativo",
+  "nota_alcance": "Cómputo de plazos en el procedimiento administrativo.",
+  "sinonimos": [
+   "días hábiles administrativos"
+  ],
+  "relacionadas": [
+   "Plazo procesal"
+  ],
+  "padre_id": 1398
+ },
+ {
+  "id": 1410,
+  "codigo": "ADM-012",
+  "nombre": "Recurso de reconsideración",
+  "materia": "Administrativo",
+  "nota_alcance": "Recurso ante el mismo órgano que dictó el acto.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1411,
+  "codigo": "ADM-013",
+  "nombre": "Recurso jerárquico",
+  "materia": "Administrativo",
+  "nota_alcance": "Recurso ante el superior jerárquico.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1412,
+  "codigo": "ADM-014",
+  "nombre": "Recurso de alzada",
+  "materia": "Administrativo",
+  "nota_alcance": "Recurso contra actos de entes descentralizados.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1413,
+  "codigo": "ADM-015",
+  "nombre": "Reclamo administrativo previo",
+  "materia": "Administrativo",
+  "nota_alcance": "Reclamo ante la Administración antes de demandar.",
+  "sinonimos": [
+   "reclamo previo"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1414,
+  "codigo": "ADM-016",
+  "nombre": "Denuncia de ilegitimidad",
+  "materia": "Administrativo",
+  "nota_alcance": "Recurso presentado fuera de plazo tramitado como denuncia.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1415,
+  "codigo": "ADM-017",
+  "nombre": "Agotamiento de la vía administrativa",
+  "materia": "Administrativo",
+  "nota_alcance": "Exigencia de agotar los recursos antes de demandar.",
+  "sinonimos": [
+   "vía administrativa"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1416,
+  "codigo": "ADM-018",
+  "nombre": "Acceso a la información pública",
+  "materia": "Administrativo",
+  "nota_alcance": "Derecho a acceder a información del Estado.",
+  "sinonimos": [
+   "pedido de información pública"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1417,
+  "codigo": "ADM-019",
+  "nombre": "Contratación pública",
+  "materia": "Administrativo",
+  "nota_alcance": "Selección del contratista y contratos de la Administración.",
+  "sinonimos": [
+   "contrataciones del Estado",
+   "licitación pública"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1418,
+  "codigo": "ADM-020",
+  "nombre": "Licitación pública",
+  "materia": "Administrativo",
+  "nota_alcance": "Procedimiento de selección por licitación.",
+  "sinonimos": [
+   "pliego",
+   "adjudicación",
+   "impugnación de la adjudicación"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1419,
+  "codigo": "ADM-021",
+  "nombre": "Contratación directa",
+  "materia": "Administrativo",
+  "nota_alcance": "Contratación sin licitación en los casos previstos.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1420,
+  "codigo": "ADM-022",
+  "nombre": "Contrato administrativo",
+  "materia": "Administrativo",
+  "nota_alcance": "Contratos de la Administración con cláusulas exorbitantes.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1421,
+  "codigo": "ADM-023",
+  "nombre": "Obra pública",
+  "materia": "Administrativo",
+  "nota_alcance": "Contrato de obra pública y sus incidencias.",
+  "sinonimos": [
+   "contrato de obra pública",
+   "redeterminación de precios"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1422,
+  "codigo": "ADM-024",
+  "nombre": "Concesión de servicio público",
+  "materia": "Administrativo",
+  "nota_alcance": "Gestión de servicios públicos por particulares.",
+  "sinonimos": [
+   "servicio público"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1423,
+  "codigo": "ADM-025",
+  "nombre": "Empleo público",
+  "materia": "Administrativo",
+  "nota_alcance": "Ingreso, derechos y deberes de los agentes públicos.",
+  "sinonimos": [
+   "agente público",
+   "estabilidad del empleado público"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1424,
+  "codigo": "ADM-026",
+  "nombre": "Sumario administrativo",
+  "materia": "Administrativo",
+  "nota_alcance": "Investigación y sanciones a los agentes públicos.",
+  "sinonimos": [
+   "régimen disciplinario del empleo público",
+   "cesantía",
+   "exoneración"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1425,
+  "codigo": "ADM-027",
+  "nombre": "Contratados del Estado",
+  "materia": "Administrativo",
+  "nota_alcance": "Contrataciones temporarias en el sector público y sus límites.",
+  "sinonimos": [
+   "personal contratado",
+   "personal transitorio"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1426,
+  "codigo": "ADM-028",
+  "nombre": "Poder de policía",
+  "materia": "Administrativo",
+  "nota_alcance": "Regulación y control de actividades privadas.",
+  "sinonimos": [
+   "habilitación comercial",
+   "clausura"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1427,
+  "codigo": "ADM-029",
+  "nombre": "Sanciones administrativas",
+  "materia": "Administrativo",
+  "nota_alcance": "Sanciones impuestas por la Administración.",
+  "sinonimos": [
+   "multa administrativa"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1428,
+  "codigo": "ADM-030",
+  "nombre": "Expropiación",
+  "materia": "Administrativo",
+  "nota_alcance": "Privación de la propiedad por causa de utilidad pública.",
+  "sinonimos": [
+   "utilidad pública",
+   "indemnización expropiatoria"
+  ],
+  "relacionadas": [
+   "Responsabilidad del Estado"
+  ],
+  "padre_id": 1398
+ },
+ {
+  "id": 1429,
+  "codigo": "ADM-031",
+  "nombre": "Dominio público",
+  "materia": "Administrativo",
+  "nota_alcance": "Bienes del Estado afectados al uso público.",
+  "sinonimos": [
+   "bienes del dominio público"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1430,
+  "codigo": "ADM-032",
+  "nombre": "Municipios",
+  "materia": "Administrativo",
+  "nota_alcance": "Régimen municipal y competencias.",
+  "sinonimos": [
+   "autonomía municipal",
+   "carta orgánica"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1431,
+  "codigo": "ADM-033",
+  "nombre": "Ética pública",
+  "materia": "Administrativo",
+  "nota_alcance": "Deberes y prohibiciones de los funcionarios.",
+  "sinonimos": [
+   "incompatibilidades",
+   "conflicto de intereses"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1432,
+  "codigo": "ADM-034",
+  "nombre": "Control de la Administración",
+  "materia": "Administrativo",
+  "nota_alcance": "Control interno y externo de la gestión pública.",
+  "sinonimos": [
+   "control externo",
+   "tribunal de cuentas"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1433,
+  "codigo": "ADM-035",
+  "nombre": "Juicio de responsabilidad patrimonial de funcionarios",
+  "materia": "Administrativo",
+  "nota_alcance": "Responsabilidad de los funcionarios por el daño al erario.",
+  "sinonimos": [
+   "responsabilidad del funcionario"
+  ],
+  "relacionadas": [],
+  "padre_id": 1398
+ },
+ {
+  "id": 1434,
+  "codigo": "CAD-000",
+  "nombre": "Contencioso administrativo",
+  "materia": "Contencioso administrativo",
+  "nota_alcance": "Proceso judicial contra la Administración.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": null
+ },
+ {
+  "id": 1435,
+  "codigo": "CAD-001",
+  "nombre": "Proceso contencioso administrativo",
+  "materia": "Contencioso administrativo",
+  "nota_alcance": "Proceso judicial para revisar actos de la Administración.",
+  "sinonimos": [
+   "demanda contencioso administrativa"
+  ],
+  "relacionadas": [],
+  "padre_id": 1434
+ },
+ {
+  "id": 1436,
+  "codigo": "CAD-002",
+  "nombre": "Habilitación de la instancia",
+  "materia": "Contencioso administrativo",
+  "nota_alcance": "Requisitos de admisibilidad de la demanda contra la Administración.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1434
+ },
+ {
+  "id": 1437,
+  "codigo": "CAD-003",
+  "nombre": "Plazo de caducidad para demandar",
+  "materia": "Contencioso administrativo",
+  "nota_alcance": "Plazo para promover la acción contra el acto administrativo.",
+  "sinonimos": [
+   "plazo para demandar al Estado"
+  ],
+  "relacionadas": [],
+  "padre_id": 1434
+ },
+ {
+  "id": 1438,
+  "codigo": "CAD-004",
+  "nombre": "Acción de lesividad",
+  "materia": "Contencioso administrativo",
+  "nota_alcance": "Demanda de la Administración contra su propio acto.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1434
+ },
+ {
+  "id": 1439,
+  "codigo": "CAD-005",
+  "nombre": "Pretensión anulatoria",
+  "materia": "Contencioso administrativo",
+  "nota_alcance": "Pedido de nulidad del acto administrativo.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1434
+ },
+ {
+  "id": 1440,
+  "codigo": "CAD-006",
+  "nombre": "Pretensión de plena jurisdicción",
+  "materia": "Contencioso administrativo",
+  "nota_alcance": "Pedido de reconocimiento de un derecho y su reparación.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1434
+ },
+ {
+  "id": 1441,
+  "codigo": "CAD-007",
+  "nombre": "Medidas cautelares contra el Estado",
+  "materia": "Contencioso administrativo",
+  "nota_alcance": "Cautelares en procesos contra la Administración.",
+  "sinonimos": [
+   "suspensión de los efectos del acto"
+  ],
+  "relacionadas": [],
+  "padre_id": 1434
+ },
+ {
+  "id": 1442,
+  "codigo": "CAD-008",
+  "nombre": "Ejecución de sentencias contra el Estado",
+  "materia": "Contencioso administrativo",
+  "nota_alcance": "Cumplimiento de condenas contra el Estado.",
+  "sinonimos": [
+   "inembargabilidad",
+   "previsión presupuestaria"
+  ],
+  "relacionadas": [],
+  "padre_id": 1434
+ },
+ {
+  "id": 1443,
+  "codigo": "CAD-009",
+  "nombre": "Proceso sumario contencioso",
+  "materia": "Contencioso administrativo",
+  "nota_alcance": "Trámite abreviado en materia contencioso administrativa.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1434
+ },
+ {
+  "id": 1444,
+  "codigo": "CAD-010",
+  "nombre": "Amparo por mora",
+  "materia": "Contencioso administrativo",
+  "nota_alcance": "Acción para que la Administración se expida.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1434
+ },
+ {
+  "id": 1445,
+  "codigo": "CAD-011",
+  "nombre": "Fiscalía de Estado",
+  "materia": "Contencioso administrativo",
+  "nota_alcance": "Representación de la provincia en juicio.",
+  "sinonimos": [
+   "representación del Estado en juicio"
+  ],
+  "relacionadas": [],
+  "padre_id": 1434
+ },
+ {
+  "id": 1446,
+  "codigo": "CST-000",
+  "nombre": "Constitucional y amparo",
+  "materia": "Constitucional y amparo",
+  "nota_alcance": "Derechos y garantías constitucionales y acciones de protección.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": null
+ },
+ {
+  "id": 1447,
+  "codigo": "CST-001",
+  "nombre": "Amparo",
+  "materia": "Constitucional y amparo",
+  "nota_alcance": "Acción rápida contra actos u omisiones que lesionan derechos constitucionales.",
+  "sinonimos": [
+   "acción de amparo"
+  ],
+  "relacionadas": [],
+  "padre_id": 1446
+ },
+ {
+  "id": 1448,
+  "codigo": "CST-002",
+  "nombre": "Amparo de salud",
+  "materia": "Constitucional y amparo",
+  "nota_alcance": "Amparos por prestaciones de salud.",
+  "sinonimos": [
+   "amparo contra obra social",
+   "amparo contra prepaga"
+  ],
+  "relacionadas": [
+   "Medicina prepaga"
+  ],
+  "padre_id": 1446
+ },
+ {
+  "id": 1449,
+  "codigo": "CST-003",
+  "nombre": "Amparo colectivo",
+  "materia": "Constitucional y amparo",
+  "nota_alcance": "Amparo en defensa de derechos de incidencia colectiva.",
+  "sinonimos": [],
+  "relacionadas": [
+   "Acción colectiva"
+  ],
+  "padre_id": 1446
+ },
+ {
+  "id": 1450,
+  "codigo": "CST-004",
+  "nombre": "Hábeas data",
+  "materia": "Constitucional y amparo",
+  "nota_alcance": "Acceso, rectificación y supresión de datos personales.",
+  "sinonimos": [
+   "datos personales"
+  ],
+  "relacionadas": [],
+  "padre_id": 1446
+ },
+ {
+  "id": 1451,
+  "codigo": "CST-005",
+  "nombre": "Acción declarativa de inconstitucionalidad",
+  "materia": "Constitucional y amparo",
+  "nota_alcance": "Acción para despejar la incertidumbre sobre la validez de una norma.",
+  "sinonimos": [
+   "acción de certeza"
+  ],
+  "relacionadas": [],
+  "padre_id": 1446
+ },
+ {
+  "id": 1452,
+  "codigo": "CST-006",
+  "nombre": "Control de constitucionalidad",
+  "materia": "Constitucional y amparo",
+  "nota_alcance": "Revisión judicial de la validez constitucional de las normas.",
+  "sinonimos": [
+   "inconstitucionalidad"
+  ],
+  "relacionadas": [],
+  "padre_id": 1446
+ },
+ {
+  "id": 1453,
+  "codigo": "CST-007",
+  "nombre": "Igualdad y no discriminación",
+  "materia": "Constitucional y amparo",
+  "nota_alcance": "Igualdad ante la ley y prohibición de discriminar.",
+  "sinonimos": [
+   "discriminación"
+  ],
+  "relacionadas": [],
+  "padre_id": 1446
+ },
+ {
+  "id": 1454,
+  "codigo": "CST-008",
+  "nombre": "Derecho de propiedad",
+  "materia": "Constitucional y amparo",
+  "nota_alcance": "Protección constitucional de la propiedad.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1446
+ },
+ {
+  "id": 1455,
+  "codigo": "CST-009",
+  "nombre": "Libertad de expresión",
+  "materia": "Constitucional y amparo",
+  "nota_alcance": "Protección de la expresión y sus límites.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1446
+ },
+ {
+  "id": 1456,
+  "codigo": "CST-010",
+  "nombre": "Derecho a la salud",
+  "materia": "Constitucional y amparo",
+  "nota_alcance": "Acceso a la salud y obligaciones del Estado.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1446
+ },
+ {
+  "id": 1457,
+  "codigo": "CST-011",
+  "nombre": "Derecho a la vivienda",
+  "materia": "Constitucional y amparo",
+  "nota_alcance": "Acceso a una vivienda digna.",
+  "sinonimos": [],
+  "relacionadas": [],
+  "padre_id": 1446
+ },
+ {
+  "id": 1458,
+  "codigo": "CST-012",
+  "nombre": "Tratados de derechos humanos",
+  "materia": "Constitucional y amparo",
+  "nota_alcance": "Tratados con jerarquía constitucional y control de convencionalidad.",
+  "sinonimos": [
+   "convencionalidad"
+  ],
+  "relacionadas": [],
+  "padre_id": 1446
+ },
+ {
+  "id": 1459,
+  "codigo": "CST-013",
+  "nombre": "Pueblos indígenas",
+  "materia": "Constitucional y amparo",
+  "nota_alcance": "Derechos de los pueblos originarios.",
+  "sinonimos": [
+   "comunidades indígenas"
+  ],
+  "relacionadas": [],
+  "padre_id": 1446
+ },
+ {
+  "id": 1460,
+  "codigo": "CST-014",
+  "nombre": "Derecho ambiental",
+  "materia": "Constitucional y amparo",
+  "nota_alcance": "Derecho a un ambiente sano y su tutela.",
+  "sinonimos": [
+   "ambiente sano"
+  ],
+  "relacionadas": [
+   "Daño ambiental"
+  ],
+  "padre_id": 1446
+ },
+ {
+  "id": 1461,
+  "codigo": "CST-015",
+  "nombre": "Protección de datos personales",
+  "materia": "Constitucional y amparo",
+  "nota_alcance": "Tratamiento lícito de datos personales.",
+  "sinonimos": [
+   "datos personales",
+   "privacidad"
+  ],
+  "relacionadas": [
+   "Hábeas data"
+  ],
+  "padre_id": 1446
+ }
+]

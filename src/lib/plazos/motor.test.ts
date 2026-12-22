@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { calendarioAnual, domingoDePascua, esDiaHabil, calcularPlazo } from './index';
+import { REGLAS } from './reglas';
 
 describe('calendario', () => {
   it('calcula el domingo de Pascua', () => {
@@ -89,5 +90,14 @@ describe('calcularPlazo', () => {
   it('rechaza datos inválidos', () => {
     assert.throws(() => calcularPlazo({ notificacion: '2026-02-30', dias: 5, fuero: 'civil' }));
     assert.throws(() => calcularPlazo({ notificacion: '2026-03-02', dias: 0, fuero: 'civil' }));
+  });
+});
+
+describe('reglas', () => {
+  it('toda regla cita el texto oficial de su norma', () => {
+    for (const r of REGLAS) {
+      assert.equal(r.fuente.oficial, true, `${r.id} no apunta al texto oficial`);
+      assert.match(r.fuente.norma, /\S/);
+    }
   });
 });

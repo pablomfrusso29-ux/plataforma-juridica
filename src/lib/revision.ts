@@ -26,8 +26,9 @@ type Fila = Omit<Sugerencia, 'fuente' | 'voz'> & { voces: { nombre: string; mate
 export async function tandaDeSugerencias(): Promise<{ sugerencias: Sugerencia[]; quedan: number }> {
   const r = await supabase
     .from('fuente_voces')
-    .select('id, fuente_tipo, fuente_id, voz_id, origen, puntaje, voces(nombre, materia)', { count: 'exact' })
+    .select('id, fuente_tipo, fuente_id, voz_id, origen, puntaje, voces!inner(nombre, materia)', { count: 'exact' })
     .eq('estado', 'sugerida')
+    .eq('voces.activa', true)
     .order('puntaje', { ascending: false, nullsFirst: false })
     .order('id')
     .range(0, TANDA - 1);

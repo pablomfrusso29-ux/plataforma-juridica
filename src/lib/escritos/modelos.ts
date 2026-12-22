@@ -1,0 +1,280 @@
+// Modelos de escritos, redactados desde cero para la app.
+//
+// Cada modelo es un texto con campos entre llaves dobles ({{caratula}}). Los
+// campos comunes salen del expediente y del perfil; los propios del modelo
+// los completa el abogado. Cuando un escrito se funda en un plazo cargado en
+// el motor (por ejemplo, la reposición), la norma sale de esa regla: así no
+// hay citas escritas a mano que no se hayan cotejado. Los modelos sin regla
+// no citan normas.
+
+import { REGLAS, type Fuero, type Regla } from '../plazos/reglas';
+
+export type CampoModelo = {
+  clave: string;
+  etiqueta: string;
+  ayuda?: string;
+  largo?: boolean;
+};
+
+export type Modelo = {
+  id: string;
+  titulo: string;
+  /** Fuero al que apunta; null = sirve para cualquiera. */
+  fuero: Fuero | null;
+  /** Regla del motor de plazos cuya norma se cita, si la hay. */
+  reglaId?: string;
+  /** Campos propios del modelo, además de los comunes. */
+  campos: CampoModelo[];
+  /** Sumilla (lo que va arriba a la derecha). */
+  sumilla: string;
+  cuerpo: string;
+};
+
+/** Campos comunes que se completan con el expediente y el perfil. */
+export const CAMPOS_COMUNES: CampoModelo[] = [
+  { clave: 'organismo', etiqueta: 'Juzgado u organismo' },
+  { clave: 'caratula', etiqueta: 'Carátula' },
+  { clave: 'numero', etiqueta: 'Número de expediente' },
+  { clave: 'cliente', etiqueta: 'Cliente (nombre completo)' },
+  { clave: 'rol_cliente', etiqueta: 'Carácter del cliente', ayuda: 'Ej.: parte actora' },
+  { clave: 'letrado', etiqueta: 'Letrado/a' },
+  { clave: 'matricula', etiqueta: 'Matrícula' },
+  { clave: 'domicilio', etiqueta: 'Domicilio constituido' },
+];
+
+const ENCABEZADO = `{{cliente}}, en su carácter de {{rol_cliente}}, con el patrocinio letrado de {{letrado}} (matrícula {{matricula}}), con domicilio constituido en {{domicilio}}, en los autos caratulados «{{caratula}}» (expediente {{numero}}), ante {{organismo}} me presento y digo:`;
+
+const PETITORIO = `Proveer de conformidad, que SERÁ JUSTICIA.`;
+
+export const MODELOS: Modelo[] = [
+  {
+    id: 'presentacion',
+    titulo: 'Se presenta y constituye domicilio',
+    fuero: null,
+    campos: [{ clave: 'personeria', etiqueta: 'Cómo se acredita la personería', ayuda: 'Ej.: poder general que se acompaña', largo: true }],
+    sumilla: 'SE PRESENTA. CONSTITUYE DOMICILIO. ACREDITA PERSONERÍA.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Vengo a presentarme en estas actuaciones, a constituir domicilio en el indicado y a solicitar que se me tenga por parte.
+
+II. PERSONERÍA
+{{personeria}}
+
+III. PETITORIO
+Por lo expuesto, solicito:
+1. Se me tenga por presentado/a, por parte y por constituido el domicilio.
+2. Se agregue la documentación acompañada.
+
+${PETITORIO}`,
+  },
+  {
+    id: 'acompana-documental',
+    titulo: 'Acompaña documental',
+    fuero: null,
+    campos: [{ clave: 'documentos', etiqueta: 'Documentos que se acompañan', ayuda: 'Uno por línea', largo: true }],
+    sumilla: 'ACOMPAÑA DOCUMENTAL.',
+    cuerpo: `${ENCABEZADO}
+
+Que vengo a acompañar la siguiente documentación:
+{{documentos}}
+
+Solicito se la tenga presente y se la agregue a las actuaciones.
+
+${PETITORIO}`,
+  },
+  {
+    id: 'pronto-despacho',
+    titulo: 'Solicita pronto despacho',
+    fuero: null,
+    campos: [
+      { clave: 'pendiente', etiqueta: 'Qué está pendiente de resolver', largo: true },
+      { clave: 'fecha_pedido', etiqueta: 'Desde cuándo', ayuda: 'Ej.: presentación del 01/02/2026' },
+    ],
+    sumilla: 'SOLICITA PRONTO DESPACHO.',
+    cuerpo: `${ENCABEZADO}
+
+Que se encuentra pendiente de resolución {{pendiente}}, desde {{fecha_pedido}}, sin que a la fecha se haya expedido.
+
+Por ello solicito se dicte pronto despacho.
+
+${PETITORIO}`,
+  },
+  {
+    id: 'autoriza',
+    titulo: 'Autoriza a compulsar y retirar',
+    fuero: null,
+    campos: [{ clave: 'autorizados', etiqueta: 'Personas autorizadas y documento', largo: true }],
+    sumilla: 'AUTORIZA.',
+    cuerpo: `${ENCABEZADO}
+
+Que autorizo a {{autorizados}} a compulsar las actuaciones, extraer copias, retirar oficios, cédulas y documentación, y realizar todo otro trámite de mero impulso.
+
+${PETITORIO}`,
+  },
+  {
+    id: 'contesta-traslado',
+    titulo: 'Contesta traslado o vista',
+    fuero: 'civil',
+    reglaId: 'civ-traslado',
+    campos: [
+      { clave: 'que_se_contesta', etiqueta: 'Qué traslado se contesta', ayuda: 'Ej.: el conferido por providencia del 01/02/2026' },
+      { clave: 'contestacion', etiqueta: 'Contestación', largo: true },
+    ],
+    sumilla: 'CONTESTA TRASLADO.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Que en tiempo y forma ({{norma}}) vengo a contestar el traslado {{que_se_contesta}}.
+
+II. CONTESTACIÓN
+{{contestacion}}
+
+III. PETITORIO
+Solicito se tenga por contestado el traslado en los términos expuestos.
+
+${PETITORIO}`,
+  },
+  {
+    id: 'reposicion',
+    titulo: 'Recurso de reposición',
+    fuero: 'civil',
+    reglaId: 'civ-reposicion',
+    campos: [
+      { clave: 'providencia', etiqueta: 'Providencia recurrida', ayuda: 'Fecha y contenido' },
+      { clave: 'agravios', etiqueta: 'Fundamentos', largo: true },
+    ],
+    sumilla: 'INTERPONE RECURSO DE REPOSICIÓN.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Que en tiempo y forma ({{norma}}) vengo a interponer recurso de reposición contra la providencia {{providencia}}, solicitando se la revoque por contrario imperio.
+
+II. FUNDAMENTOS
+{{agravios}}
+
+III. PETITORIO
+Solicito se haga lugar al recurso y se revoque la providencia recurrida.
+
+${PETITORIO}`,
+  },
+  {
+    id: 'aclaratoria',
+    titulo: 'Pide aclaración',
+    fuero: 'civil',
+    reglaId: 'civ-aclaratoria',
+    campos: [
+      { clave: 'resolucion', etiqueta: 'Resolución', ayuda: 'Fecha y tipo' },
+      { clave: 'que_aclarar', etiqueta: 'Qué hay que aclarar, corregir o ampliar', largo: true },
+    ],
+    sumilla: 'SOLICITA ACLARACIÓN.',
+    cuerpo: `${ENCABEZADO}
+
+Que en tiempo y forma ({{norma}}) solicito se aclare la resolución {{resolucion}} en el siguiente sentido:
+{{que_aclarar}}
+
+${PETITORIO}`,
+  },
+  {
+    id: 'apelacion-interlocutoria',
+    titulo: 'Apela interlocutoria',
+    fuero: 'civil',
+    reglaId: 'civ-apelacion-interlocutoria',
+    campos: [
+      { clave: 'resolucion', etiqueta: 'Resolución apelada', ayuda: 'Fecha y contenido' },
+      { clave: 'agravios', etiqueta: 'Agravios', largo: true },
+    ],
+    sumilla: 'INTERPONE RECURSO DE APELACIÓN.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Que en tiempo y forma ({{norma}}) vengo a interponer recurso de apelación contra la resolución {{resolucion}}.
+
+II. AGRAVIOS
+{{agravios}}
+
+III. PETITORIO
+Solicito se conceda el recurso y, en su oportunidad, se revoque la resolución apelada.
+
+${PETITORIO}`,
+  },
+  {
+    id: 'reconsideracion',
+    titulo: 'Recurso de reconsideración (administrativo)',
+    fuero: 'administrativo',
+    reglaId: 'adm-reconsideracion',
+    campos: [
+      { clave: 'acto', etiqueta: 'Acto recurrido', ayuda: 'Ej.: Resolución N.º 000/2026, notificada el 01/02/2026' },
+      { clave: 'agravios', etiqueta: 'Fundamentos', largo: true },
+    ],
+    sumilla: 'INTERPONE RECURSO DE RECONSIDERACIÓN.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Que en tiempo y forma ({{norma}}) vengo a interponer recurso de reconsideración contra {{acto}}, solicitando se lo revoque.
+
+II. FUNDAMENTOS
+{{agravios}}
+
+III. PETITORIO
+Solicito se haga lugar al recurso y se revoque el acto recurrido.
+
+Saludo atentamente.`,
+  },
+  {
+    id: 'jerarquico',
+    titulo: 'Recurso jerárquico (administrativo)',
+    fuero: 'administrativo',
+    reglaId: 'adm-jerarquico',
+    campos: [
+      { clave: 'acto', etiqueta: 'Acto recurrido', ayuda: 'Número, fecha y fecha de notificación' },
+      { clave: 'agravios', etiqueta: 'Fundamentos', largo: true },
+    ],
+    sumilla: 'INTERPONE RECURSO JERÁRQUICO.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Que en tiempo y forma ({{norma}}) vengo a interponer recurso jerárquico contra {{acto}}, solicitando se lo eleve al superior para que lo revoque.
+
+II. FUNDAMENTOS
+{{agravios}}
+
+III. PETITORIO
+Solicito se eleven las actuaciones, se haga lugar al recurso y se revoque el acto recurrido.
+
+Saludo atentamente.`,
+  },
+  {
+    id: 'aclaratoria-administrativa',
+    titulo: 'Aclaratoria (administrativo)',
+    fuero: 'administrativo',
+    reglaId: 'adm-aclaratoria',
+    campos: [
+      { clave: 'acto', etiqueta: 'Acto', ayuda: 'Número y fecha' },
+      { clave: 'que_aclarar', etiqueta: 'Qué hay que aclarar', largo: true },
+    ],
+    sumilla: 'SOLICITA ACLARATORIA.',
+    cuerpo: `${ENCABEZADO}
+
+Que en tiempo y forma ({{norma}}) solicito se aclare {{acto}} en el siguiente sentido:
+{{que_aclarar}}
+
+Saludo atentamente.`,
+  },
+  {
+    id: 'vista-actuaciones',
+    titulo: 'Pide vista de las actuaciones (administrativo)',
+    fuero: 'administrativo',
+    campos: [{ clave: 'motivo', etiqueta: 'Para qué se pide', ayuda: 'Ej.: para preparar el recurso', largo: true }],
+    sumilla: 'SOLICITA VISTA.',
+    cuerpo: `${ENCABEZADO}
+
+Que solicito se me conceda vista de las actuaciones {{motivo}}, con copia de lo actuado.
+
+Saludo atentamente.`,
+  },
+];
+
+export function reglaDelModelo(m: Modelo): Regla | null {
+  return m.reglaId ? (REGLAS.find((r) => r.id === m.reglaId) ?? null) : null;
+}
