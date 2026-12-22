@@ -336,7 +336,9 @@ Las voces de cada fuente salen de `fuente_voces` (migración `20261226000000_voc
 
 La migración `20261226010000_biblioteca_fuentes.sql` agrega la vista `biblioteca_fuentes` (normas, artículos, reglamentación, referencias revisadas y CCyC comentado, cada una con su clase: Normativa, Precedentes, Fallos o Doctrina) y la función `buscar_biblioteca(q, clases, voces, limite)`. Busca por texto en español sin acentos, por parecido de palabras y por voces: si lo escrito coincide con una voz o un sinónimo del tesauro, suma las fuentes de esa voz.
 
-- `biblioteca`: buscador (para dictar, el micrófono del teclado), voces más frecuentes, cuatro pestañas con contador y filtros por órgano, año y «solo con enlace público». En escritorio, una columna con el árbol de voces por materia.
+- `biblioteca`: buscador (para dictar, el micrófono del teclado), voces más frecuentes, cuatro pestañas con contador (control segmentado que queda fijo arriba al bajar) y filtros por órgano, año y «solo con enlace público». En escritorio, una columna con el árbol de voces por materia.
+- Fallos de Tierra del Fuego: la migración `20270101000000_biblioteca_fallos_tdf.sql` suma el índice propio (`fallos_tdf`, solo los indexados) a la vista y a la búsqueda, en Fallos. Sus voces las puso la IA, así que cuentan como sugeridas; la tarjeta abre el fallo en el sitio oficial.
+- `biblioteca/voz/[id]`: además de las fuentes con la voz, trae los fallos y dictámenes cuyo sumario tiene la voz (con la regla de ese sumario, si está validado) y los fallos del índice propio.
 - `biblioteca/norma/[id]`: artículos con texto vigente, «Vigente según…», «Ver versiones» (línea de tiempo con versiones y modificaciones), reglamentación y las fuentes que citan cada artículo.
 - `biblioteca/[tipo]/[id]`: ficha de cada fuente. Las que no tienen enlace público se muestran con su cita y la leyenda «Sin enlace público».
 - `FuentesPorVoz`: las tres primeras fuentes por clase para las voces de un problema, con «Ver todo en Biblioteca».

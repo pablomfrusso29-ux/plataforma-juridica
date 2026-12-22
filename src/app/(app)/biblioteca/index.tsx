@@ -1,13 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { InsigniaTipo } from '@/components/InsigniaTipo';
 import { MisFuentes } from '@/components/MisFuentes';
 import { ListaVoces } from '@/components/SelectorVoces';
 import { color } from '@/components/tema';
-import { Aviso, Boton, Campo, Cargando, Pantalla, Selector, Tarjeta, TextoSuave, Titulo, estilos } from '@/components/ui';
-import { buscarBiblioteca, CLASES, destinoDeResultado, type NombreClase, type Resultado } from '@/lib/biblioteca';
+import { Aviso, Boton, Campo, Cargando, ControlSegmentado, Pantalla, PantallaConFijo, Selector, Tarjeta, TextoSuave, Titulo, estilos } from '@/components/ui';
+import { abrirResultado } from '@/lib/abrir-resultado';
+import { buscarBiblioteca, CLASES, type NombreClase, type Resultado } from '@/lib/biblioteca';
 import { useEsEditor } from '@/lib/editor';
 import { formatoCorto } from '@/lib/fechas';
 import { useCarga } from '@/lib/useCarga';
@@ -24,7 +25,7 @@ export default function Biblioteca() {
   const { width } = useWindowDimensions();
   const conArbol = Platform.OS === 'web' && width >= ANCHO_CON_ARBOL && vista === 'general';
 
-  const contenido = (
+  const encabezado = (
     <>
       <Titulo>Biblioteca</Titulo>
       <Selector<Vista>
@@ -35,11 +36,19 @@ export default function Biblioteca() {
         valor={vista}
         onCambio={(v) => v && setVista(v)}
       />
-      {vista === 'mias' ? <MisFuentes /> : <BibliotecaGeneral />}
     </>
   );
 
-  if (!conArbol) return <Pantalla>{contenido}</Pantalla>;
+  if (vista === 'mias') {
+    return (
+      <Pantalla>
+        {encabezado}
+        <MisFuentes />
+      </Pantalla>
+    );
+  }
+  const general = <BibliotecaGeneral encabezado={encabezado} />;
+  if (!conArbol) return general;
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: color.fondo }}>
       <ScrollView
@@ -47,9 +56,7 @@ export default function Biblioteca() {
         contentContainerStyle={{ padding: 20, gap: 4 }}>
         <ArbolDeVoces />
       </ScrollView>
-      <View style={{ flex: 1 }}>
-        <Pantalla>{contenido}</Pantalla>
-      </View>
+      <View style={{ flex: 1 }}>{general}</View>
     </View>
   );
 }
@@ -63,7 +70,7 @@ function useVozElegida(voces: Voz[]) {
   return { voz, setVoz, nombreSinVoz: crudo && !/^\d+$/.test(crudo) && !voz && voces.length ? crudo : null };
 }
 
-function BibliotecaGeneral() {
+function BibliotecaGeneral({ encabezado }: { encabezado: ReactNode }) {
   const editor = useEsEditor();
   const { voces } = useVoces();
   const { voz, setVoz, nombreSinVoz } = useVozElegida(voces);
@@ -117,78 +124,84 @@ function BibliotecaGeneral() {
   }, [frecuentes.datos, voces]);
 
   return (
-    <>
-      <Tarjeta onPress={() => router.push({ pathname: '/biblioteca/ccyc/[articulo]', params: { articulo: '1' } })}>
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-          <InsigniaTipo tipo="doctrina" chica />
-          <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>Código Civil y Comercial comentado</Text>
-        </View>
-        <TextoSuave chico>Texto oficial de la Ley 26.994 y el comentario de Infojus (ed. 2022), artículo por artículo.</TextoSuave>
-      </Tarjeta>
-      <Tarjeta onPress={() => router.push('/biblioteca/fallos')}>
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-          <InsigniaTipo tipo="fallo" chica />
-          <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>Fallos de Tierra del Fuego</Text>
-        </View>
-        <TextoSuave chico>Índice propio de los fallos que publica el Poder Judicial, con sumario y enlace oficial.</TextoSuave>
-      </Tarjeta>
-      {editor ? <Boton titulo="Revisar voces sugeridas" variante="secundario" onPress={() => router.push('/biblioteca/revisar')} /> : null}
+    <PantallaConFijo
+      antes={
+        <>
+          {encabezado}
+          <Tarjeta onPress={() => router.push({ pathname: '/biblioteca/ccyc/[articulo]', params: { articulo: '1' } })}>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+              <InsigniaTipo tipo="doctrina" chica />
+              <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>Código Civil y Comercial comentado</Text>
+            </View>
+            <TextoSuave chico>Texto oficial de la Ley 26.994 y el comentario de Infojus (ed. 2022), artículo por artículo.</TextoSuave>
+          </Tarjeta>
+          <Tarjeta onPress={() => router.push('/biblioteca/fallos')}>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+              <InsigniaTipo tipo="fallo" chica />
+              <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>Fallos de Tierra del Fuego</Text>
+            </View>
+            <TextoSuave chico>Índice propio de los fallos que publica el Poder Judicial, con sumario y enlace oficial.</TextoSuave>
+          </Tarjeta>
+          {editor ? <Boton titulo="Revisar voces sugeridas" variante="secundario" onPress={() => router.push('/biblioteca/revisar')} /> : null}
 
-      <Campo
-        etiqueta="Buscar"
-        ayuda="Palabras, carátula, número o una voz del tesauro. Para dictar, usá el micrófono del teclado."
-        value={busqueda}
-        onChangeText={setBusqueda}
-        placeholder="Ej.: contratación directa por urgencia"
-        autoCorrect={false}
-        returnKeyType="search"
-        onSubmitEditing={() => setQ(busqueda.trim())}
-      />
-      {vocesSugeridas.length > 0 ? (
-        <View style={{ gap: 4 }}>
-          <TextoSuave chico>Buscar por voz</TextoSuave>
-          <ListaVoces
-            voces={vocesSugeridas}
-            texto={busqueda}
-            onElegir={(v) => {
-              setVoz(v);
-              setBusqueda('');
-            }}
+          <Campo
+            etiqueta="Buscar"
+            ayuda="Palabras, carátula, número o una voz del tesauro. Para dictar, usá el micrófono del teclado."
+            value={busqueda}
+            onChangeText={setBusqueda}
+            placeholder="Ej.: contratación directa por urgencia"
+            autoCorrect={false}
+            returnKeyType="search"
+            onSubmitEditing={() => setQ(busqueda.trim())}
           />
-        </View>
-      ) : null}
+          {vocesSugeridas.length > 0 ? (
+            <View style={{ gap: 4 }}>
+              <TextoSuave chico>Buscar por voz</TextoSuave>
+              <ListaVoces
+                voces={vocesSugeridas}
+                texto={busqueda}
+                onElegir={(v) => {
+                  setVoz(v);
+                  setBusqueda('');
+                }}
+              />
+            </View>
+          ) : null}
 
-      {voz ? (
-        <View style={[estilos.fila, { alignItems: 'center' }]}>
-          <TextoSuave>Voz:</TextoSuave>
-          <ChipConCantidad nombre={voz.nombre} activo onPress={() => setVoz(null)} />
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => router.push({ pathname: '/biblioteca/voz/[id]', params: { id: String(voz.id) } })}
-            style={{ paddingVertical: 10, paddingHorizontal: 4 }}>
-            <Text style={{ fontSize: 14, color: color.primario, fontWeight: '600' }}>Ver la voz ›</Text>
-          </Pressable>
-        </View>
-      ) : masFrecuentes.length > 0 && !busqueda ? (
-        <View style={{ gap: 6 }}>
-          <TextoSuave chico>Voces más frecuentes</TextoSuave>
-          <View style={estilos.fila}>
-            {masFrecuentes.map(({ v, n }) => (
-              <ChipConCantidad key={v.id} nombre={v.nombre} cantidad={n} onPress={() => setVoz(v)} />
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      <Selector<NombreClase>
-        opciones={CLASES.map((c) => ({
-          valor: c,
-          etiqueta: `${c} · ${datos ? resultados.filter((r) => r.clase === c).length : '…'}`,
-        }))}
-        valor={clase}
-        onCambio={(c) => c && setClase(c)}
-      />
-
+          {voz ? (
+            <View style={[estilos.fila, { alignItems: 'center' }]}>
+              <TextoSuave>Voz:</TextoSuave>
+              <ChipConCantidad nombre={voz.nombre} activo onPress={() => setVoz(null)} />
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => router.push({ pathname: '/biblioteca/voz/[id]', params: { id: String(voz.id) } })}
+                style={{ paddingVertical: 10, paddingHorizontal: 4 }}>
+                <Text style={{ fontSize: 14, color: color.primario, fontWeight: '600' }}>Ver la voz ›</Text>
+              </Pressable>
+            </View>
+          ) : masFrecuentes.length > 0 && !busqueda ? (
+            <View style={{ gap: 6 }}>
+              <TextoSuave chico>Voces más frecuentes</TextoSuave>
+              <View style={estilos.fila}>
+                {masFrecuentes.map(({ v, n }) => (
+                  <ChipConCantidad key={v.id} nombre={v.nombre} cantidad={n} onPress={() => setVoz(v)} />
+                ))}
+              </View>
+            </View>
+          ) : null}
+        </>
+      }
+      fijo={
+        <ControlSegmentado<NombreClase>
+          opciones={CLASES.map((c) => ({
+            valor: c,
+            etiqueta: c,
+            cantidad: datos ? String(resultados.filter((r) => r.clase === c).length) : '…',
+          }))}
+          valor={clase}
+          onCambio={setClase}
+        />
+      }>
       {datos && deLaClase.length > 0 ? (
         <View style={{ gap: 8 }}>
           {organos.size > 1 ? (
@@ -243,13 +256,13 @@ function BibliotecaGeneral() {
       {lista.length > mostrar ? (
         <Boton titulo={`Mostrar más (${lista.length - mostrar})`} variante="secundario" onPress={() => setMostrar(mostrar + POR_PAGINA)} />
       ) : null}
-    </>
+    </PantallaConFijo>
   );
 }
 
 function TarjetaResultado({ r }: { r: Resultado }) {
   return (
-    <Tarjeta onPress={() => router.push(destinoDeResultado(r))}>
+    <Tarjeta onPress={() => abrirResultado(r)}>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
         <InsigniaTipo tipo={r.subtipo} chica />
         <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>{r.titulo.trim()}</Text>

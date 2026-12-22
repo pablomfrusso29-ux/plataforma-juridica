@@ -39,6 +39,37 @@ export function Pantalla({
   );
 }
 
+/**
+ * Pantalla con una franja fija: `antes` se va con el desplazamiento, `fijo`
+ * (por ejemplo, unas pestañas) queda pegado arriba y `children` pasa por debajo.
+ */
+export function PantallaConFijo({
+  antes,
+  fijo,
+  children,
+  arriba = true,
+}: {
+  antes: ReactNode;
+  fijo: ReactNode;
+  children: ReactNode;
+  arriba?: boolean;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <ScrollView
+      style={estilos.pantalla}
+      contentContainerStyle={{ paddingBottom: 40 }}
+      keyboardShouldPersistTaps="handled"
+      stickyHeaderIndices={[1]}>
+      <View style={[estilos.contenido, { paddingTop: arriba ? insets.top + 20 : 16, paddingBottom: 12 }]}>{antes}</View>
+      <View style={{ backgroundColor: color.fondo, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: color.borde }}>
+        <View style={[estilos.contenido, { gap: 0 }]}>{fijo}</View>
+      </View>
+      <View style={[estilos.contenido, { paddingTop: 12 }]}>{children}</View>
+    </ScrollView>
+  );
+}
+
 export function Titulo({ children }: { children: ReactNode }) {
   return <Text style={estilos.titulo}>{children}</Text>;
 }
@@ -182,6 +213,61 @@ export function Selector<T extends string>({
           );
         })}
       </View>
+    </View>
+  );
+}
+
+/**
+ * Control segmentado: una sola fila de opciones del mismo ancho, con un número
+ * debajo de cada una (por ejemplo, cuántos resultados hay en cada pestaña).
+ */
+export function ControlSegmentado<T extends string>({
+  opciones,
+  valor,
+  onCambio,
+}: {
+  opciones: { valor: T; etiqueta: string; cantidad?: string }[];
+  valor: T;
+  onCambio: (v: T) => void;
+}) {
+  return (
+    <View
+      accessibilityRole="tablist"
+      style={{ flexDirection: 'row', borderWidth: 1, borderColor: color.borde, borderRadius: radio.medio, padding: 2, gap: 2, backgroundColor: color.fondo }}>
+      {opciones.map((o) => {
+        const activo = o.valor === valor;
+        return (
+          <Pressable
+            key={o.valor}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activo }}
+            accessibilityLabel={o.cantidad ? `${o.etiqueta}, ${o.cantidad}` : o.etiqueta}
+            onPress={() => onCambio(o.valor)}
+            style={({ pressed }) => [
+              {
+                flex: 1,
+                minHeight: toque,
+                borderRadius: radio.chico,
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: 0,
+                paddingVertical: 4,
+              },
+              activo && { backgroundColor: color.primarioSuave },
+              pressed && { opacity: 0.6 },
+            ]}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={{ fontSize: 13, color: activo ? color.primario : color.texto, fontWeight: activo ? '700' : '500' }}>
+              {o.etiqueta}
+            </Text>
+            {o.cantidad !== undefined ? (
+              <Text style={{ fontSize: 12, color: activo ? color.primario : color.textoSuave }}>{o.cantidad}</Text>
+            ) : null}
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

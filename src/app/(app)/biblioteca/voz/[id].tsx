@@ -1,11 +1,11 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 
 import { InsigniaTipo } from '@/components/InsigniaTipo';
 import { ChipVoz } from '@/components/SelectorVoces';
 import { color, fuenteTitulo } from '@/components/tema';
-import { Aviso, Cargando, Etiqueta, Pantalla, Selector, Tarjeta, TextoSuave, estilos } from '@/components/ui';
+import { Aviso, Cargando, ControlSegmentado, Etiqueta, Pantalla, PantallaConFijo, Tarjeta, TextoSuave, estilos } from '@/components/ui';
 import {
   fuentesDeVoz,
   NOMBRE_CLASE,
@@ -50,16 +50,21 @@ export default function PantallaVoz() {
   const lista = porClase(clase);
 
   return (
-    <Pantalla arriba={false}>
-      <Stack.Screen options={{ title: voz.nombre }} />
-      <Encabezado voz={voz} />
-
-      <Selector<Clase>
-        opciones={ORDEN_CLASE.map((c) => ({ valor: c, etiqueta: `${NOMBRE_CLASE[c]} · ${porClase(c).length}` }))}
-        valor={clase}
-        onCambio={(c) => c && setClase(c)}
-      />
-
+    <PantallaConFijo
+      arriba={false}
+      antes={
+        <>
+          <Stack.Screen options={{ title: voz.nombre }} />
+          <Encabezado voz={voz} />
+        </>
+      }
+      fijo={
+        <ControlSegmentado<Clase>
+          opciones={ORDEN_CLASE.map((c) => ({ valor: c, etiqueta: NOMBRE_CLASE[c], cantidad: String(porClase(c).length) }))}
+          valor={clase}
+          onCambio={setClase}
+        />
+      }>
       {lista.length === 0 ? (
         <Tarjeta>
           <TextoSuave>
@@ -71,7 +76,7 @@ export default function PantallaVoz() {
       ) : (
         lista.map((f) => <TarjetaFuente key={f.clave} f={f} />)
       )}
-    </Pantalla>
+    </PantallaConFijo>
   );
 }
 
@@ -109,7 +114,7 @@ function Encabezado({ voz }: { voz: Voz }) {
 
 function TarjetaFuente({ f }: { f: FuenteDeVoz }) {
   return (
-    <Tarjeta onPress={() => router.push(f.destino)}>
+    <Tarjeta onPress={() => (f.enlace ? void Linking.openURL(f.enlace) : router.push(f.destino))}>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
         <InsigniaTipo tipo={f.tipo} chica />
         <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>{f.titulo}</Text>

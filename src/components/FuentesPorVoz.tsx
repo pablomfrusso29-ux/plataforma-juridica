@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 
-import { buscarBiblioteca, CLASES, destinoDeResultado } from '@/lib/biblioteca';
+import { abrirResultado } from '@/lib/abrir-resultado';
+import { buscarBiblioteca, CLASES } from '@/lib/biblioteca';
 import { formatoCorto } from '@/lib/fechas';
 import { useCarga } from '@/lib/useCarga';
 
@@ -29,7 +30,7 @@ export function FuentesPorVoz({ voces }: { voces: number[] }) {
             <Text style={{ fontSize: 14, fontWeight: '600', color: color.texto }}>{c}</Text>
             {de.length === 0 ? <TextoSuave chico>Sin fuente encontrada.</TextoSuave> : null}
             {de.map((r) => (
-              <Tarjeta key={`${r.tipo}-${r.fuente_id}`} onPress={() => router.push(destinoDeResultado(r))}>
+              <Tarjeta key={`${r.tipo}-${r.fuente_id}`} onPress={() => abrirResultado(r)}>
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
                   <InsigniaTipo tipo={r.subtipo} chica />
                   <Text style={{ flex: 1, fontSize: 14, color: color.texto }}>{r.titulo.trim()}</Text>

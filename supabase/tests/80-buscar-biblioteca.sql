@@ -1,5 +1,6 @@
 -- Prueba de biblioteca_fuentes y buscar_biblioteca. Correr después de aplicar
--- las migraciones de la biblioteca, voces y 20261226010000_biblioteca_fuentes.sql.
+-- las migraciones de la biblioteca, voces, 20261226010000_biblioteca_fuentes.sql,
+-- 20261231000000_fallos_tdf.sql y 20270101000000_biblioteca_fallos_tdf.sql.
 -- Datos inventados. Las líneas marcadas "debe fallar" tienen que dar error.
 \set ON_ERROR_STOP 0
 
@@ -19,6 +20,9 @@ insert into voces (id, codigo, nombre, materia, sinonimos) values
   (995001, 'PRB.001', 'Contratación directa', 'Contrataciones públicas', '{"adjudicación directa"}');
 insert into fuente_voces (fuente_tipo, fuente_id, voz_id, origen, estado) values
   ('referencia', '910002', 995001, 'automatica', 'sugerida');
+insert into fallos_tdf (url, estado, tribunal, fecha, caratula, numero, sumario, voz_ids) values
+  ('https://www.justierradelfuego.gov.ar/prueba-1.pdf', 'indexado', 'Superior Tribunal de Justicia', '2025-09-01', 'PRESTADORA C/ PROVINCIA S/ COBRO', 'Expte. 1/25', 'Se rechaza el cobro de servicios prestados sin contrato.', '{995001}'),
+  ('https://www.justierradelfuego.gov.ar/prueba-2.pdf', 'pendiente', null, null, 'PENDIENTE DE INDEXAR', null, null, '{995001}');
 
 set role authenticated;
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
@@ -38,6 +42,10 @@ select clase, fuente_id from buscar_biblioteca('Organsmo de prueba') where tipo 
 \echo '-- solo por voz, filtrando clases'
 select clase, fuente_id from buscar_biblioteca(null, array['Fallos'], array[995001]);
 
+\echo '-- fallos del índice propio: el indexado aparece por su voz y por texto (sin tildes); el pendiente no'
+select tipo, titulo, enlace_publico from buscar_biblioteca(null, array['Fallos'], array[995001]) where tipo = 'fallo_tdf';
+select tipo, titulo from buscar_biblioteca('servicios prestados sin contrato') where tipo = 'fallo_tdf';
+
 \echo '-- límite por clase'
 select clase, count(*) from buscar_biblioteca('ley', null, null, 1) group by clase order by clase;
 
@@ -47,6 +55,7 @@ set role anon;
 select count(*) from buscar_biblioteca('contratacion');
 reset role;
 
+delete from fallos_tdf where url like 'https://www.justierradelfuego.gov.ar/prueba-%';
 delete from fuente_voces where voz_id = 995001;
 delete from voces where id = 995001;
 delete from biblioteca_referencias where id between 910001 and 910005;
