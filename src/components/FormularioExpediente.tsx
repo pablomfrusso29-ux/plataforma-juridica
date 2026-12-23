@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { formatoCorto, leerFecha } from '@/lib/fechas';
+import { leerEnlaceKayen } from '@/lib/kayen/enlace';
 import {
   NOMBRE_ROL,
   NOMBRE_TIPO_EXPEDIENTE,
@@ -11,7 +12,7 @@ import {
   type TipoExpediente,
 } from '@/lib/tipos';
 
-import { Aviso, Boton, Campo, Selector } from './ui';
+import { Aviso, Boton, Campo, Selector, TextoSuave } from './ui';
 
 export function FormularioExpediente({
   inicial,
@@ -29,6 +30,7 @@ export function FormularioExpediente({
   const [fuero, setFuero] = useState(inicial?.fuero ?? '');
   const [rol, setRol] = useState<RolParte | null>(inicial?.rol_cliente ?? null);
   const [fecha, setFecha] = useState(formatoCorto(inicial?.fecha_inicio));
+  const [enlace, setEnlace] = useState(inicial?.enlace_kayen ?? '');
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
@@ -46,6 +48,11 @@ export function FormularioExpediente({
         return;
       }
     }
+    const kayen = tipo === 'judicial' ? leerEnlaceKayen(enlace) : { enlace: null, error: null };
+    if (kayen.error) {
+      setError(kayen.error);
+      return;
+    }
     setGuardando(true);
     try {
       await onGuardar({
@@ -56,6 +63,7 @@ export function FormularioExpediente({
         fuero: fuero.trim() || null,
         rol_cliente: rol,
         fecha_inicio: fechaISO,
+        enlace_kayen: kayen.enlace,
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -105,6 +113,20 @@ export function FormularioExpediente({
         placeholder="dd/mm/aaaa"
         keyboardType="numbers-and-punctuation"
       />
+      {tipo === 'judicial' ? (
+        <View style={{ gap: 4 }}>
+          <Campo
+            etiqueta="Enlace en Kayen (opcional)"
+            value={enlace}
+            onChangeText={setEnlace}
+            placeholder="https://kayen.justierradelfuego.gov.ar/…"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+          />
+          <TextoSuave chico>Abrí el expediente en Kayen y copiá la dirección del navegador.</TextoSuave>
+        </View>
+      ) : null}
       {error ? <Aviso texto={error} /> : null}
       <Boton titulo={textoBoton} onPress={guardar} cargando={guardando} />
     </View>
