@@ -316,6 +316,11 @@ Todo el cálculo vive en `src/lib/plazos/` y no depende de la base ni de la red.
   (días no laborables, datos que faltan) cuenta el día como hábil y avisa, así
   el vencimiento nunca queda después del real.
 
+- Los plazos que tiene la Administración para resolver (`obligado:
+  'administracion'`, por ejemplo el silencio de 45 días) dicen «Se cumple» en
+  lugar de «Vence», no llevan plazo de gracia y explican qué se puede hacer al
+  día siguiente.
+
 **Mantenimiento anual** (en `calendario.ts`): días turísticos del año
 (`TURISTICOS`), traslados de feriados que caen en fin de semana
 (`TRASLADOS_FIN_DE_SEMANA`) y ferias judiciales de verano e invierno
@@ -324,6 +329,26 @@ Todo el cálculo vive en `src/lib/plazos/` y no depende de la base ni de la red.
 ```bash
 npm run test:plazos
 ```
+
+## Leyes provinciales y guías por materia
+
+- **Leyes 141 y 133**: `scripts/leyes-tdf-desde-pdf.py` lee el PDF oficial de la
+  Legislatura y arma los artículos (`supabase/datos/ley_141_articulos.json` y
+  `ley_133_articulos.json`) y la carga (`supabase/datos/leyes_141_133.sql`). Cada
+  artículo guarda el enlace a su página (`biblioteca_articulos.url`). Si falta o
+  se repite un artículo, el script no escribe nada.
+- **Guías** (`supabase/datos/guias/<materia>.md`): lo que la app lee antes de
+  analizar un caso de esa materia (qué preguntar, normas, plazos, trampas y
+  escritos). El encabezado dice qué materias abarca y qué artículos se ofrecen
+  siempre en el Tablero. Para sumar una materia (la próxima es familia): copiá
+  `_molde.md`, completalo con fuentes leídas, dejalo en `borrador` hasta que
+  esté aprobado y corré `python3 scripts/guias-a-sql.py`. Los tests de plazos
+  controlan que cada plazo de la guía exista en el motor con la misma norma.
+
+Puesta en marcha: migración `20270104000000_guias_y_enlace_por_articulo.sql`,
+después `supabase/datos/leyes_141_133.sql` y `supabase/datos/guias.sql` (las dos
+cargas se pueden repetir) y volver a publicar `analizar-consulta`. Prueba en
+`supabase/tests/99c-guias.sql`.
 
 ## Controles antes de subir cambios
 

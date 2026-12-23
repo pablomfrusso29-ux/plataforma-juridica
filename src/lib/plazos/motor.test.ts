@@ -1,10 +1,14 @@
 /// <reference types="node" />
 // Pruebas del motor de plazos. Correr con: npm run test:plazos
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 import { calendarioAnual, domingoDePascua, esDiaHabil, calcularPlazo } from './index';
-import { REGLAS } from './reglas';
+import { buscarRegla, REGLAS, verboPlazo } from './reglas';
+
+const DATOS = new URL('../../../supabase/datos/', import.meta.url);
+const leer = (ruta: string) => readFileSync(new URL(ruta, DATOS), 'utf8');
 
 describe('calendario', () => {
   it('calcula el domingo de Pascua', () => {
@@ -98,6 +102,64 @@ describe('reglas', () => {
     for (const r of REGLAS) {
       assert.equal(r.fuente.oficial, true, `${r.id} no apunta al texto oficial`);
       assert.match(r.fuente.norma, /\S/);
+    }
+  });
+
+  it('cada regla de las Leyes 141 y 133 abre la página de su artículo, y el artículo dice esos días', () => {
+    const enLetras: Record<number, string> = {
+      5: 'cinco (5)', 10: 'diez (10)', 15: 'quince (15)', 30: 'treinta (30)', 45: 'cuarenta y cinco (45)', 90: 'noventa (90)',
+    };
+    let controladas = 0;
+    for (const r of REGLAS) {
+      const m = /^Ley (141|133) \(TDF\), arts?\. (\d+)/.exec(r.fuente.norma);
+      if (!m) continue;
+      const articulos = JSON.parse(leer(`ley_${m[1]}_articulos.json`)) as { articulo: number; pagina: number; texto: string }[];
+      const a = articulos.find((x) => x.articulo === Number(m[2]))!;
+      assert.ok(r.fuente.url.endsWith(`#page=${a.pagina}`), `${r.id}: la página del art. ${m[2]} es ${a.pagina}`);
+      const texto = a.texto.replace(/\s+/g, ' ');
+      assert.ok(texto.includes(enLetras[r.dias]), `${r.id}: el art. ${m[2]} no dice ${enLetras[r.dias]}`);
+      controladas++;
+    }
+    assert.equal(controladas, REGLAS.filter((r) => r.fuero !== 'civil').length);
+  });
+
+  it('los plazos de la Administración para resolver se distinguen de los del abogado', () => {
+    const silencio = buscarRegla('adm-silencio')!;
+    assert.equal(verboPlazo(silencio), 'Se cumple');
+    assert.equal(verboPlazo(buscarRegla('adm-reclamo')!), 'Vence');
+    for (const r of REGLAS) assert.equal(!!r.obligado, !!r.alCumplirse, r.id);
+  });
+
+  it('art. 54: 90 días administrativos si la notificación no indicó los recursos', () => {
+    const r = buscarRegla('adm-recurso-sin-indicacion')!;
+    const c = calcularPlazo({ notificacion: '2026-03-02', dias: r.dias, fuero: r.fuero });
+    assert.equal(c.recorrido.filter((d) => d.numero !== null).length, 90);
+    assert.equal(c.vencimiento, '2026-07-16');
+  });
+});
+
+describe('guías por materia', () => {
+  const guias = readdirSync(new URL('guias/', DATOS)).filter((f) => /^[a-z].*\.md$/.test(f));
+
+  it('cada regla que nombra una guía existe en el motor, con los mismos días y la misma norma', () => {
+    assert.ok(guias.length > 0);
+    for (const g of guias) {
+      const filas = [...leer(`guias/${g}`).matchAll(/^\| (.+?) \| (.+?) \| (.+?) \| `([a-z0-9-]+)` \|$/gm)];
+      assert.ok(filas.length > 0, g);
+      for (const [, , plazo, norma, id] of filas) {
+        const r = buscarRegla(id);
+        assert.ok(r, `${g}: no existe la regla ${id}`);
+        assert.ok(plazo.startsWith(`${r.dias} días`), `${g}: ${id} dice «${plazo}»`);
+        assert.equal(r.fuente.norma.replace(' (TDF)', ''), norma, id);
+      }
+    }
+  });
+
+  it('la carga SQL está al día con las guías', () => {
+    const sql = leer('guias.sql');
+    for (const g of guias) {
+      const cuerpo = leer(`guias/${g}`).split('\n---\n').slice(1).join('\n---\n').trim();
+      assert.ok(sql.includes(cuerpo.replace(/'/g, "''")), `${g}: corré python3 scripts/guias-a-sql.py`);
     }
   });
 });

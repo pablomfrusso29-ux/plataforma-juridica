@@ -3,7 +3,7 @@
 
 import { pasosDeEstrategia } from './redaccion';
 import { buscarEscrito, escritoPorCamino, type Escrito } from './escritos/catalogo';
-import { calcularPlazo, NOMBRE_TIPO_DIAS, buscarRegla, type Regla, type ResultadoPlazo } from './plazos';
+import { calcularPlazo, NOMBRE_TIPO_DIAS, buscarRegla, verboPlazo, type Regla, type ResultadoPlazo } from './plazos';
 import {
   CLASES_FUENTE,
   NOMBRE_CAMINO,
@@ -248,7 +248,8 @@ export function plazoDelProblema(p: Pick<Problema, 'plazo_sugerido'>): PlazoDelP
 }
 
 export function descripcionRegla(r: Regla): string {
-  return `${r.titulo}: ${r.dias} ${NOMBRE_TIPO_DIAS[r.tipoDias]} desde ${r.desde} (${r.fuente.norma}).`;
+  const base = `${r.titulo}: ${r.dias} ${NOMBRE_TIPO_DIAS[r.tipoDias]} desde ${r.desde} (${r.fuente.norma}).`;
+  return r.alCumplirse ? `${base} Al cumplirse: ${r.alCumplirse}` : base;
 }
 
 export type Vencimiento = { problemaId: string; titulo: string; fecha: string; regla: Regla };
@@ -260,7 +261,8 @@ export function proximoVencimiento(problemas: Problema[], hoy: string): Vencimie
     if (p.estado === 'descartado') continue;
     const pl = plazoDelProblema(p);
     const fecha = pl?.resultado?.vencimiento;
-    if (!pl || !fecha || fecha < hoy) continue;
+    // Lo que tiene que resolver la Administración no es un vencimiento del abogado.
+    if (!pl || pl.regla.obligado || !fecha || fecha < hoy) continue;
     if (!mejor || fecha < mejor.fecha) mejor = { problemaId: p.id, titulo: p.titulo, fecha, regla: pl.regla };
   }
   return mejor;
@@ -422,7 +424,7 @@ export function armarInforme(args: {
       l.push('### Plazos y documentos');
       const pl = plazoDelProblema(p);
       if (pl?.resultado) {
-        l.push(`- Vence el ${fechaDDMMAAAA(pl.resultado.vencimiento)}: ${descripcionRegla(pl.regla)}`);
+        l.push(`- ${verboPlazo(pl.regla)} el ${fechaDDMMAAAA(pl.resultado.vencimiento)}: ${descripcionRegla(pl.regla)}`);
       } else if (pl) {
         l.push(`- ${descripcionRegla(pl.regla)} Falta la fecha de notificación para calcular el vencimiento.`);
       }

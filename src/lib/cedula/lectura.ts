@@ -39,9 +39,12 @@ export type LecturaCedula = {
   avisos: string[];
 };
 
-/** Reglas que se mandan al servidor para que la IA elija una (no calcula nada). */
+/**
+ * Reglas que se mandan al servidor para que la IA elija una (no calcula nada).
+ * Los plazos de la Administración para resolver no nacen de una cédula.
+ */
 export function reglasParaLeer(): { id: string; fuero: Fuero; titulo: string; desde: string }[] {
-  return REGLAS.map((r) => ({ id: r.id, fuero: r.fuero, titulo: r.titulo, desde: r.desde }));
+  return REGLAS.filter((r) => !r.obligado).map((r) => ({ id: r.id, fuero: r.fuero, titulo: r.titulo, desde: r.desde }));
 }
 
 function fechaValida(v: string | undefined | null): string | null {
