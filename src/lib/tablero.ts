@@ -49,7 +49,8 @@ const ORDEN_ETAPA: Record<Exclude<EstadoTablero, null | 'error'>, number> = {
   biblioteca: 2,
   web: 3,
   armando: 4,
-  listo: 5,
+  estrategia: 5,
+  listo: 6,
 };
 
 const MENSAJE_CARGA: Record<Seccion, string> = {
@@ -70,8 +71,11 @@ export type EstadoSeccion =
   | { tipo: 'pendiente' }
   | { tipo: 'error'; mensaje: string };
 
-/** Si quedó en curso más de esto, se considera cortado (igual que en el servidor). */
+/** Si el análisis de la consulta quedó en curso más de esto, se considera cortado (igual que en el servidor). */
 export const MINUTOS_REINTENTO = 10;
+
+/** Cada paso del tablero dura menos que esto; si lo pasa, se cortó (igual que en el servidor). */
+export const SEGUNDOS_POR_PASO = 180;
 
 export function tableroTrabado(p: Pick<Problema, 'tablero_estado' | 'tablero_iniciado_at'>, ahora: number): boolean {
   return (
@@ -79,13 +83,25 @@ export function tableroTrabado(p: Pick<Problema, 'tablero_estado' | 'tablero_ini
     p.tablero_estado !== 'listo' &&
     p.tablero_estado !== 'error' &&
     !!p.tablero_iniciado_at &&
-    ahora - new Date(p.tablero_iniciado_at).getTime() > MINUTOS_REINTENTO * 60_000
+    ahora - new Date(p.tablero_iniciado_at).getTime() > SEGUNDOS_POR_PASO * 1000
   );
 }
 
 export function tableroEnCurso(p: Pick<Problema, 'tablero_estado' | 'tablero_iniciado_at'>, ahora: number): boolean {
   return !!p.tablero_estado && p.tablero_estado !== 'listo' && p.tablero_estado !== 'error' && !tableroTrabado(p, ahora);
 }
+
+/** Por qué no se completó el tablero, o null si sigue o terminó bien. */
+export function errorDelTablero(
+  p: Pick<Problema, 'tablero_estado' | 'tablero_error' | 'tablero_iniciado_at'>,
+  ahora: number,
+): string | null {
+  if (p.tablero_estado === 'error') return p.tablero_error ?? 'No se pudo armar el tablero.';
+  if (tableroTrabado(p, ahora)) return 'El armado del tablero se cortó antes de terminar.';
+  return null;
+}
+
+const SECCIONES_DE_FUENTES: readonly Seccion[] = ['Normativa', 'Precedentes', 'Fallos', 'Doctrina'];
 
 /**
  * Qué muestra una sección según la etapa del armado: los hechos salen del
@@ -96,16 +112,18 @@ export function estadoSeccion(
   p: Pick<Problema, 'tablero_estado' | 'tablero_error' | 'tablero_iniciado_at'>,
   seccion: Seccion,
   ahora: number,
+  /** Lo que ya quedó guardado se muestra aunque el armado se haya cortado. */
+  guardado = false,
 ): EstadoSeccion {
   if (seccion === 'hechos') return { tipo: 'lista' };
   const e = p.tablero_estado;
   if (e === 'listo') return { tipo: 'lista' };
-  if (e === 'error') return { tipo: 'error', mensaje: p.tablero_error ?? 'No se pudo armar el tablero.' };
   if (!e) return { tipo: 'pendiente' };
-  if (tableroTrabado(p, ahora)) {
-    return { tipo: 'error', mensaje: 'El análisis tardó demasiado y parece haberse cortado. Podés reanalizar.' };
+  if (e === 'error' || tableroTrabado(p, ahora)) {
+    return guardado ? { tipo: 'lista' } : { tipo: 'error', mensaje: 'Este apartado no se completó.' };
   }
   if (seccion === 'voces' && ORDEN_ETAPA[e] > ORDEN_ETAPA.voces) return { tipo: 'lista' };
+  if (SECCIONES_DE_FUENTES.includes(seccion) && ORDEN_ETAPA[e] > ORDEN_ETAPA.armando) return { tipo: 'lista' };
   let mensaje = MENSAJE_CARGA[seccion];
   if ((seccion === 'Fallos' || seccion === 'Precedentes' || seccion === 'Normativa') && e === 'web') {
     mensaje = `${mensaje.replace('…', '')} en sitios oficiales…`;
