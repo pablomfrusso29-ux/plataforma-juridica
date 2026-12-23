@@ -26,7 +26,7 @@ const SECCIONES: { titulo: string; parrafos: string[] }[] = [
       'De la cuenta: correo electrónico, nombre y matrícula que cargue el abogado.',
       'Del trabajo del abogado: clientes, consultas, casos, expedientes, partes, movimientos, vencimientos, notas, escritos, honorarios y archivos adjuntos que el propio abogado carga.',
       'De las entrevistas: el audio que sube el abogado, con la constancia del consentimiento del cliente, su transcripción y el resumen. El audio puede borrarse después de transcribirlo.',
-      'Las cédulas que se suben para calcular un plazo no se guardan: se leen y se descartan.',
+      'Las cédulas que se suben para calcular un plazo no se guardan: se leen y se descartan. Los PDF que se suben al historial de un expediente también se leen, y quedan guardados como adjuntos si el abogado confirma el movimiento.',
     ],
   },
   {
@@ -40,7 +40,7 @@ const SECCIONES: { titulo: string; parrafos: string[] }[] = [
     titulo: 'Proveedores que procesan datos',
     parrafos: [
       'Supabase: base de datos, archivos e inicio de sesión.',
-      'Anthropic (Estados Unidos): inteligencia artificial que analiza consultas, resume entrevistas y lee cédulas, solo cuando el abogado lo pide.',
+      'Anthropic (Estados Unidos): inteligencia artificial que analiza consultas, resume entrevistas y lee cédulas y actuaciones, solo cuando el abogado lo pide.',
       'Deepgram (Estados Unidos): transcripción de audios. Se le pide que no use los audios para entrenar sus modelos.',
       'Estos proveedores reciben solo lo necesario para cada tarea. Parte del procesamiento ocurre fuera de la Argentina; la Ley 25.326 regula la transferencia internacional de datos en su artículo 12.',
     ],

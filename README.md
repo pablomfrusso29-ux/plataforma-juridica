@@ -67,7 +67,7 @@ Al cargarle un expediente, pasa solo a «Juicio o trámite».
 | `problemas` | Problemas jurídicos propuestos por el análisis: hechos, pretensión, camino, urgencia, plazos, documentos, preguntas, estado (propuesto, aceptado, descartado), caso que abrió y normas y fallos encontrados con su enlace |
 | `tareas` | Próximos pasos de cada caso |
 | `casos` | Cada asunto del cliente: título, materia, contraparte, etapa, resultado y fechas |
-| `expedientes` | Del caso. Carátula, número, tipo (judicial o administrativo), organismo, fuero, rol del cliente, estado |
+| `expedientes` | Del caso. Carátula, número, tipo (judicial o administrativo), organismo, fuero, rol del cliente, estado, enlace en Kayen |
 | `partes` | Partes del expediente con su rol |
 | `movimientos` | Historial: cédulas, providencias, escritos, audiencias |
 | `adjuntos` | Archivos de cada movimiento, guardados en el bucket privado `adjuntos` |
@@ -130,6 +130,14 @@ En la pantalla Plazos, «Subí la cédula» manda un PDF o una foto (JPG, PNG, W
 Avisos que siempre se muestran: confirmar la fecha con la constancia de diligenciamiento; si el plazo es común, corre desde la última notificación (Ley 147, art. 168); y en las notificaciones electrónicas, el momento en que se tienen por notificadas lo fija la reglamentación del Superior Tribunal, que la app todavía no tiene cargada.
 
 Usa la misma clave `ANTHROPIC_API_KEY` y los reintentos del servidor ante rechazos (`fallbacks: "default"`).
+
+## Kayen y PDF del expediente
+
+La app no ingresa a Kayen ni guarda claves: el portal pide usuario, no ofrece una conexión publicada para otros programas y no se deja mostrar dentro de otra página. En cada expediente judicial de Tierra del Fuego, «Abrir en Kayen» abre el enlace guardado (`expedientes.enlace_kayen`, migración `20270101000000_enlace_kayen.sql`, prueba `supabase/tests/98-kayen.sql`; solo acepta direcciones de `kayen.justierradelfuego.gov.ar`). Sin enlace, abre el buscador y copia el número.
+
+En el historial, «Subir PDF del expediente» manda la actuación que bajó el abogado a `leer-cedula` con `modo: 'movimiento'`. La IA propone tipo, fecha, título y detalle; la app valida la fecha, avisa si el número es de otro expediente (`src/lib/kayen/movimiento.ts`) y guarda el movimiento con el PDF solo cuando el abogado lo confirma. Usa el cupo de cédulas. Pruebas: `npm run test:kayen`.
+
+Para publicarlo: primero la migración, después `leer-cedula` y recién entonces la app, porque el formulario del expediente ya escribe la columna nueva.
 
 ## Escritos
 
@@ -283,7 +291,7 @@ psql -d pjtest -f supabase/tests/60-biblioteca.sql
 psql -d pjtest -1 -f supabase/migrations/20261225000000_ccyc.sql
 psql -d pjtest -1 -f supabase/migrations/20261226000000_voces.sql
 # … el resto de las migraciones, en orden, hasta:
-psql -d pjtest -1 -f supabase/migrations/20270101000000_tablero_analisis.sql
+psql -d pjtest -1 -f supabase/migrations/20270102000000_tablero_analisis.sql
 psql -d pjtest -f supabase/tests/99-tablero.sql
 ```
 
@@ -320,7 +328,7 @@ npm run test:plazos
 ```bash
 npx tsc --noEmit
 npx expo lint
-npm run test:plazos && npm run test:voces && npm run test:avisos && npm run test:cedula && npm run test:escritos
+npm run test:plazos && npm run test:voces && npm run test:avisos && npm run test:cedula && npm run test:kayen && npm run test:escritos
 ```
 
 ## Reglas del proyecto

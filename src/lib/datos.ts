@@ -3,6 +3,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import type { VencimientoParaAviso } from './avisos/plan';
 import { aBase64, interpretarLectura, MAX_BYTES_CEDULA, mimeDeCedula, reglasParaLeer, type LecturaIA } from './cedula/lectura';
 import { hoyISO, sumarDias } from './fechas';
+import { interpretarMovimiento, type MovimientoIA, type MovimientoPropuesto } from './kayen/movimiento';
 import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
 import { supabase } from './supabase';
 import { NOMBRE_ROL } from './tipos';
@@ -646,6 +647,29 @@ export async function agregarMovimiento(m: {
   return mov;
 }
 
+/** Movimiento con su archivo. Si el archivo no sube, borra el movimiento para no dejarlo a medias. */
+export async function agregarMovimientoConArchivo(
+  m: Parameters<typeof agregarMovimiento>[0],
+  archivo: ArchivoAdjunto | null,
+  userId: string,
+): Promise<void> {
+  const mov = await agregarMovimiento(m);
+  if (!archivo) return;
+  try {
+    await subirAdjunto({
+      userId,
+      expedienteId: m.expediente_id,
+      movimientoId: mov.id,
+      uri: archivo.uri,
+      nombre: archivo.name,
+      mime: archivo.mimeType,
+    });
+  } catch (e) {
+    await borrarMovimiento(mov).catch(() => undefined);
+    throw e;
+  }
+}
+
 export async function borrarMovimiento(mov: Movimiento) {
   const rutas = (mov.adjuntos ?? []).map((a) => a.storage_path);
   if (rutas.length > 0) {
@@ -695,6 +719,8 @@ export async function borrarVencimiento(id: string) {
 }
 
 // --- Adjuntos ---------------------------------------------------------------
+
+export type ArchivoAdjunto = { uri: string; name: string; mimeType: string | null; size: number | null };
 
 function nombreSeguro(nombre: string) {
   return nombre.normalize('NFD').replace(/[^\w.-]+/g, '_').slice(-120);
@@ -1001,14 +1027,26 @@ export async function guardarMinutosEstimados(userId: string, datos: { minutos_p
  * Manda una cédula (PDF o foto) al servidor para que la IA lea los datos. El
  * archivo no se guarda. Devuelve la lectura ya validada contra las reglas.
  */
-export async function leerCedula(archivo: { uri: string; name: string; mimeType: string | null; size: number | null }) {
+export async function leerCedula(archivo: ArchivoAdjunto) {
+  const { lectura } = await pedirLectura<{ lectura: LecturaIA }>(archivo, { reglas: reglasParaLeer() });
+  return interpretarLectura(lectura, hoyISO());
+}
+
+/** Manda un PDF del expediente para que la IA proponga el movimiento. No guarda nada. */
+export async function leerMovimiento(archivo: ArchivoAdjunto, numero: string | null): Promise<MovimientoPropuesto> {
+  const { movimiento } = await pedirLectura<{ movimiento?: MovimientoIA }>(archivo, { modo: 'movimiento' });
+  if (!movimiento) throw new Error('El servidor todavía no sabe leer estos documentos.');
+  return interpretarMovimiento(movimiento, hoyISO(), numero);
+}
+
+async function pedirLectura<T>(archivo: ArchivoAdjunto, extra: Record<string, unknown>): Promise<T> {
   const mime = mimeDeCedula(archivo.name, archivo.mimeType);
   if (!mime) throw new Error('Subí un PDF o una foto JPG, PNG o WEBP.');
   if (archivo.size && archivo.size > MAX_BYTES_CEDULA) throw new Error('El archivo supera los 10 MB.');
   const buffer = await (await fetch(archivo.uri)).arrayBuffer();
   if (buffer.byteLength > MAX_BYTES_CEDULA) throw new Error('El archivo supera los 10 MB.');
   const { data, error } = await supabase.functions.invoke('leer-cedula', {
-    body: { archivo_base64: aBase64(buffer), mime, reglas: reglasParaLeer() },
+    body: { archivo_base64: aBase64(buffer), mime, ...extra },
   });
   if (error) {
     if (error instanceof FunctionsHttpError) {
@@ -1017,7 +1055,7 @@ export async function leerCedula(archivo: { uri: string; name: string; mimeType:
     }
     throw new Error('No se pudo comunicar con el servidor. Revisá la conexión y probá de nuevo.');
   }
-  return interpretarLectura((data as { lectura: LecturaIA }).lectura, hoyISO());
+  return data as T;
 }
 
 // --- Escritos ---------------------------------------------------------------
