@@ -110,6 +110,8 @@ export type Expediente = {
   jurisdiccion: string;
   rol_cliente: RolParte | null;
   estado: EstadoExpediente;
+  /** Dirección del expediente en Kayen (solo judiciales). */
+  enlace_kayen: string | null;
   fecha_inicio: string | null;
   created_at: string;
   updated_at: string;
@@ -117,7 +119,7 @@ export type Expediente = {
 
 export type DatosExpediente = Pick<
   Expediente,
-  'caratula' | 'numero' | 'tipo' | 'organismo' | 'fuero' | 'rol_cliente' | 'fecha_inicio'
+  'caratula' | 'numero' | 'tipo' | 'organismo' | 'fuero' | 'rol_cliente' | 'fecha_inicio' | 'enlace_kayen'
 >;
 
 export type Parte = {

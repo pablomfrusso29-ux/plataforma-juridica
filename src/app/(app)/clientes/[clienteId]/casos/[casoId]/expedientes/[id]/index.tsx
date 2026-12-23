@@ -1,8 +1,9 @@
-import * as DocumentPicker from 'expo-document-picker';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, Switch, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, Switch, Text, View } from 'react-native';
 
+import { AbrirKayen } from '@/components/AbrirKayen';
+import { FormMovimiento, SubirDocumento, type NuevoMovimiento } from '@/components/Movimientos';
 import { Desplegable, FilaVencimiento, FormVencimiento, Item, Seccion } from '@/components/secciones';
 import { color, fuenteTitulo } from '@/components/tema';
 import {
@@ -16,10 +17,11 @@ import {
   Selector,
   TextoSuave,
 } from '@/components/ui';
+import { VisorDocumento } from '@/components/VisorDocumento';
 import { useAuth } from '@/lib/auth';
 import {
   actualizarExpediente,
-  agregarMovimiento,
+  agregarMovimientoConArchivo,
   agregarParte,
   agregarVencimiento,
   borrarExpediente,
@@ -30,17 +32,17 @@ import {
   enlaceAdjunto,
   marcarVencimiento,
   obtenerExpediente,
-  subirAdjunto,
+  type ArchivoAdjunto,
 } from '@/lib/datos';
-import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
+import { formatoCorto, hoyISO } from '@/lib/fechas';
 import {
   NOMBRE_ROL,
   NOMBRE_TIPO_EXPEDIENTE,
   NOMBRE_TIPO_MOVIMIENTO,
   opciones,
+  type Adjunto,
   type Movimiento,
   type RolParte,
-  type TipoMovimiento,
 } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
@@ -89,6 +91,12 @@ export default function DetalleExpediente() {
     );
   }
 
+  async function guardarMovimiento(m: NuevoMovimiento, archivo: ArchivoAdjunto | null) {
+    if (!sesion) throw new Error('La sesión venció. Volvé a ingresar.');
+    await agregarMovimientoConArchivo({ expediente_id: id, ...m }, archivo, sesion.user.id);
+    await recargar();
+  }
+
   const hoy = hoyISO();
   const pendientes = datos.vencimientos.filter((v) => !v.cumplido);
   const proximo = pendientes[0];
@@ -134,6 +142,10 @@ export default function DetalleExpediente() {
         />
       </View>
 
+      {exp.tipo === 'judicial' && exp.jurisdiccion === 'tdf' ? (
+        <AbrirKayen enlace={exp.enlace_kayen ?? null} numero={exp.numero} />
+      ) : null}
+
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
 
       {/* Vencimientos */}
@@ -177,23 +189,8 @@ export default function DetalleExpediente() {
       </Seccion>
 
       <Seccion titulo="Historial">
-        <FormMovimiento
-          onAgregar={async (m, archivo) => {
-            await accion(async () => {
-              const mov = await agregarMovimiento({ expediente_id: id, ...m });
-              if (archivo && sesion) {
-                await subirAdjunto({
-                  userId: sesion.user.id,
-                  expedienteId: id,
-                  movimientoId: mov.id,
-                  uri: archivo.uri,
-                  nombre: archivo.name,
-                  mime: archivo.mimeType ?? null,
-                });
-              }
-            });
-          }}
-        />
+        <SubirDocumento numero={exp.numero} onGuardar={guardarMovimiento} />
+        <FormMovimiento onGuardar={guardarMovimiento} />
         {datos.movimientos.length === 0 ? <TextoSuave>Sin movimientos.</TextoSuave> : null}
         {datos.movimientos.map((m) => (
           <FilaMovimiento key={m.id} m={m} onBorrar={() => accion(() => borrarMovimiento(m))} onError={setErrorAccion} />
@@ -269,18 +266,7 @@ function FilaMovimiento({
           <TextoSuave chico>{formatoCorto(m.fecha)}</TextoSuave>
           {m.descripcion ? <Text style={{ fontSize: 13, color: color.texto }}>{m.descripcion}</Text> : null}
           {(m.adjuntos ?? []).map((a) => (
-            <Pressable
-              key={a.id}
-              accessibilityRole="link"
-              onPress={async () => {
-                try {
-                  await Linking.openURL(await enlaceAdjunto(a.storage_path));
-                } catch (e) {
-                  onError(e instanceof Error ? e.message : String(e));
-                }
-              }}>
-              <Text style={{ color: color.primario, fontSize: 13, textDecorationLine: 'underline' }}>📎 {a.nombre}</Text>
-            </Pressable>
+            <FilaAdjunto key={a.id} a={a} onError={onError} />
           ))}
         </View>
         <BotonBorrar onConfirmar={onBorrar} />
@@ -289,73 +275,40 @@ function FilaMovimiento({
   );
 }
 
-function FormMovimiento({
-  onAgregar,
-}: {
-  onAgregar: (
-    m: { fecha: string; tipo: TipoMovimiento; titulo: string; descripcion: string | null },
-    archivo: DocumentPicker.DocumentPickerAsset | null,
-  ) => Promise<void>;
-}) {
-  const [fecha, setFecha] = useState(formatoCorto(hoyISO()));
-  const [tipo, setTipo] = useState<TipoMovimiento>('cedula');
-  const [titulo, setTitulo] = useState('');
-  const [descripcion, setDescripcion] = useState('');
-  const [archivo, setArchivo] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [guardando, setGuardando] = useState(false);
+/** El PDF se puede ver en la misma pantalla en la web; en el celular se abre aparte. */
+function FilaAdjunto({ a, onError }: { a: Adjunto; onError: (e: string) => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const seVeAca = Platform.OS === 'web' && a.mime === 'application/pdf';
+
+  async function conEnlace(f: (url: string) => unknown) {
+    try {
+      await f(await enlaceAdjunto(a.storage_path));
+    } catch (e) {
+      onError(e instanceof Error ? e.message : String(e));
+    }
+  }
 
   return (
-    <Desplegable titulo="Nuevo movimiento">
-      {(cerrar) => (
-        <>
-          <Selector etiqueta="Tipo" opciones={opciones(NOMBRE_TIPO_MOVIMIENTO)} valor={tipo} onCambio={(v) => v && setTipo(v)} />
-          <Campo etiqueta="Título" value={titulo} onChangeText={setTitulo} placeholder="Ej.: Traslado de la demanda" />
-          <Campo
-            etiqueta="Fecha"
-            value={fecha}
-            onChangeText={setFecha}
-            placeholder="dd/mm/aaaa"
-            keyboardType="numbers-and-punctuation"
+    <View style={{ gap: 6 }}>
+      <Pressable accessibilityRole="link" onPress={() => conEnlace((u) => Linking.openURL(u))}>
+        <Text style={{ color: color.primario, fontSize: 13, textDecorationLine: 'underline' }}>📎 {a.nombre}</Text>
+      </Pressable>
+      {seVeAca ? (
+        <View style={{ flexDirection: 'row' }}>
+          <Boton
+            titulo={url ? 'Ocultar el PDF' : 'Ver el PDF acá'}
+            variante="secundario"
+            chico
+            onPress={() => (url ? setUrl(null) : conEnlace(setUrl))}
           />
-          <Campo etiqueta="Detalle (opcional)" value={descripcion} onChangeText={setDescripcion} multiline />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <Boton
-              titulo={archivo ? 'Cambiar adjunto' : 'Adjuntar archivo'}
-              variante="secundario"
-              chico
-              onPress={async () => {
-                const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
-                if (!r.canceled && r.assets[0]) setArchivo(r.assets[0]);
-              }}
-            />
-            {archivo ? <TextoSuave chico>{archivo.name}</TextoSuave> : null}
-          </View>
-          {error ? <Aviso texto={error} /> : null}
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Boton
-              titulo="Guardar"
-              chico
-              cargando={guardando}
-              onPress={async () => {
-                const iso = leerFecha(fecha);
-                if (!titulo.trim()) return setError('Escribí un título.');
-                if (!iso) return setError('La fecha no es válida. Usá dd/mm/aaaa.');
-                setGuardando(true);
-                await onAgregar({ fecha: iso, tipo, titulo: titulo.trim(), descripcion: descripcion.trim() || null }, archivo);
-                setGuardando(false);
-                setTitulo('');
-                setDescripcion('');
-                setArchivo(null);
-                setError(null);
-                cerrar();
-              }}
-            />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
-          </View>
-        </>
-      )}
-    </Desplegable>
+        </View>
+      ) : null}
+      {url ? (
+        <View style={{ height: 520 }}>
+          <VisorDocumento key={url} url={url} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
