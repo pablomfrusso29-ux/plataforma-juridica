@@ -12,6 +12,7 @@ import {
   descripcionRegla,
   enItems,
   escritoDelProblema,
+  errorDelTablero,
   estadoSeccion,
   organoYFecha,
   rutaFicha,
@@ -57,10 +58,12 @@ export type AccionesFuente = {
 function Bloque({
   titulo,
   estado,
+  onReintentar,
   children,
 }: {
   titulo: string;
   estado: ReturnType<typeof estadoSeccion>;
+  onReintentar?: () => void;
   children: ReactNode;
 }) {
   return (
@@ -76,7 +79,10 @@ function Bloque({
       ) : estado.tipo === 'pendiente' ? (
         <TextoSuave>Esperando el análisis…</TextoSuave>
       ) : estado.tipo === 'error' ? (
-        <Aviso texto={estado.mensaje} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          <TextoSuave>{estado.mensaje}</TextoSuave>
+          {onReintentar ? <Boton titulo="Reintentar" variante="texto" chico onPress={onReintentar} /> : null}
+        </View>
       ) : (
         children
       )}
@@ -228,15 +234,17 @@ function SeccionFuentes({
   fuentes,
   estado,
   acciones,
+  onReintentar,
 }: {
   titulo: string;
   fuentes: ReturnType<typeof agruparPorClase>[ClaseFuente];
   estado: ReturnType<typeof estadoSeccion>;
   acciones: AccionesFuente;
+  onReintentar?: () => void;
 }) {
   const [verDescartadas, setVerDescartadas] = useState(false);
   return (
-    <Bloque titulo={`${titulo} (${fuentes.visibles.length})`} estado={estado}>
+    <Bloque titulo={estado.tipo === 'lista' ? `${titulo} (${fuentes.visibles.length})` : titulo} estado={estado} onReintentar={onReintentar}>
       {fuentes.visibles.length === 0 ? <TextoSuave>{SIN_FUENTE}</TextoSuave> : null}
       {fuentes.visibles.map((f) => (
         <TarjetaFuente key={f.id} f={f} acciones={acciones} />
@@ -329,6 +337,7 @@ export function ColumnaProblema({
   voces,
   ahora,
   acciones,
+  onReintentar,
   encabezado,
 }: {
   p: Problema;
@@ -336,10 +345,20 @@ export function ColumnaProblema({
   voces: VozDeProblema[];
   ahora: number;
   acciones: AccionesFuente;
+  /** Retoma el armado desde el paso que se cortó. */
+  onReintentar: () => void;
   /** Botones del problema (aceptar, pasar a escrito, reanalizar…). */
   encabezado?: ReactNode;
 }) {
-  const est = (s: IdSeccion) => estadoSeccion(p, s, ahora);
+  const fallo = errorDelTablero(p, ahora);
+  const guardado: Partial<Record<IdSeccion, boolean>> = {
+    voces: voces.length > 0,
+    Normativa: fuentes.length > 0,
+    Precedentes: fuentes.length > 0,
+    Fallos: fuentes.length > 0,
+    Doctrina: fuentes.length > 0,
+  };
+  const est = (s: IdSeccion) => estadoSeccion(p, s, ahora, guardado[s]);
   const grupos = agruparPorClase(fuentes);
   const preguntas = enItems(p.preguntas);
   const b = balance(fuentes);
@@ -347,6 +366,12 @@ export function ColumnaProblema({
   return (
     <View style={{ gap: 12 }}>
       {encabezado}
+      {fallo ? (
+        <View style={{ gap: 8 }}>
+          <Aviso texto={`${fallo} Lo que ya se encontró queda guardado y no se descontó del cupo.`} />
+          <Boton titulo="Reintentar" chico onPress={onReintentar} />
+        </View>
+      ) : null}
       {p.tablero_estado === 'listo' ? (
         <TextoSuave chico>
           {b.a_favor} a favor · {b.en_contra} en contra · {b.neutra} neutras
@@ -369,7 +394,7 @@ export function ColumnaProblema({
         ) : null}
       </Bloque>
 
-      <Bloque titulo="2. Voces" estado={est('voces')}>
+      <Bloque titulo="2. Voces" estado={est('voces')} onReintentar={onReintentar}>
         {voces.length === 0 ? <TextoSuave>Sin voces del tesauro.</TextoSuave> : null}
         <View style={estilos.fila}>
           {voces.map((v) => (
@@ -393,12 +418,12 @@ export function ColumnaProblema({
         </View>
       </Bloque>
 
-      <SeccionFuentes titulo="3. Normativa" fuentes={grupos.Normativa} estado={est('Normativa')} acciones={acciones} />
-      <SeccionFuentes titulo="4. Precedentes" fuentes={grupos.Precedentes} estado={est('Precedentes')} acciones={acciones} />
-      <SeccionFuentes titulo="5. Fallos" fuentes={grupos.Fallos} estado={est('Fallos')} acciones={acciones} />
-      <SeccionFuentes titulo="6. Doctrina" fuentes={grupos.Doctrina} estado={est('Doctrina')} acciones={acciones} />
+      <SeccionFuentes titulo="3. Normativa" fuentes={grupos.Normativa} estado={est('Normativa')} acciones={acciones} onReintentar={onReintentar} />
+      <SeccionFuentes titulo="4. Precedentes" fuentes={grupos.Precedentes} estado={est('Precedentes')} acciones={acciones} onReintentar={onReintentar} />
+      <SeccionFuentes titulo="5. Fallos" fuentes={grupos.Fallos} estado={est('Fallos')} acciones={acciones} onReintentar={onReintentar} />
+      <SeccionFuentes titulo="6. Doctrina" fuentes={grupos.Doctrina} estado={est('Doctrina')} acciones={acciones} onReintentar={onReintentar} />
 
-      <Bloque titulo="7. Contraargumentos y respuesta" estado={est('contraargumentos')}>
+      <Bloque titulo="7. Contraargumentos y respuesta" estado={est('contraargumentos')} onReintentar={onReintentar}>
         {p.contraargumentos.length === 0 ? <TextoSuave>Sin contraargumentos previstos.</TextoSuave> : null}
         {p.contraargumentos.map((c, i) => (
           <View key={i} style={{ gap: 4, backgroundColor: color.neutroSuave, borderRadius: radio.chico, padding: 10 }}>
@@ -414,7 +439,7 @@ export function ColumnaProblema({
         ))}
       </Bloque>
 
-      <Bloque titulo="8. Estrategia y camino" estado={est('estrategia')}>
+      <Bloque titulo="8. Estrategia y camino" estado={est('estrategia')} onReintentar={onReintentar}>
         <Etiqueta texto={NOMBRE_CAMINO[p.camino]} tono="primario" />
         {p.por_que_camino ? <Parrafo suave>{p.por_que_camino}</Parrafo> : null}
         {p.estrategia.length ? <Lista items={p.estrategia} numerada /> : null}
@@ -427,7 +452,7 @@ export function ColumnaProblema({
         {escrito ? <TextoSuave chico>Escrito sugerido: {escrito.titulo}</TextoSuave> : null}
       </Bloque>
 
-      <Bloque titulo="9. Plazos y documentos" estado={est('plazos')}>
+      <Bloque titulo="9. Plazos y documentos" estado={est('plazos')} onReintentar={onReintentar}>
         <SeccionPlazos p={p} />
       </Bloque>
 

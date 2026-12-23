@@ -22,6 +22,7 @@ import {
 } from '@/lib/datos';
 import { formatoLargo, hoyISO } from '@/lib/fechas';
 import {
+  errorDelTablero,
   LEYENDA_IA,
   MINUTOS_REINTENTO,
   NOMBRE_SEMAFORO,
@@ -182,7 +183,7 @@ export default function TableroAnalisis() {
             }
           />
         ) : null}
-        {!tableroEnCurso(p, ahora) && p.estado !== 'descartado' ? (
+        {!tableroEnCurso(p, ahora) && !errorDelTablero(p, ahora) && p.estado !== 'descartado' ? (
           <Boton
             titulo="Reanalizar"
             variante="texto"
@@ -208,6 +209,7 @@ export default function TableroAnalisis() {
         voces={datos!.voces.filter((v) => v.problema_id === p.id)}
         ahora={ahora}
         acciones={acciones(p)}
+        onReintentar={() => accion(() => pedirTablero(p.id))}
         encabezado={
           <View style={{ gap: 10 }}>
             {conTitulo ? <TituloProblema p={p} numero={i + 1} /> : null}
