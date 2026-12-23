@@ -126,12 +126,19 @@ export default function FichaCaso() {
         {caso.resultado_detalle ? <TextoSuave>{caso.resultado_detalle}</TextoSuave> : null}
       </View>
 
-      <Boton
-        titulo="Editar datos"
-        variante="secundario"
-        chico
-        onPress={() => router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]/editar', params: { clienteId, casoId } })}
-      />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <Boton
+          titulo="Analizar un caso"
+          chico
+          onPress={() => router.push({ pathname: '/clientes/analizar', params: { clienteId, casoId } })}
+        />
+        <Boton
+          titulo="Editar datos"
+          variante="secundario"
+          chico
+          onPress={() => router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]/editar', params: { clienteId, casoId } })}
+        />
+      </View>
 
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
 

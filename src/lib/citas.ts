@@ -1,0 +1,165 @@
+// Citas verificables: cómo se muestra el documento oficial de cada fuente al
+// lado de su cita, según lo que permite cada sitio.
+//
+// Lo que se probó con cada sitio oficial (23/12/2026):
+//   - Procuración del Tesoro (api.ptn.gob.ar): el PDF se puede mostrar dentro
+//     de la app y abre en la página exacta (#page=N).
+//   - Corte Suprema (sjconsulta.csjn.gov.ar): el documento se puede mostrar
+//     dentro de la app, pero no abre en una página elegida.
+//   - Juris, Tierra del Fuego (juris.justierradelfuego.gov.ar): no deja
+//     mostrarse dentro de la app. Se abre en otra pestaña, en la página exacta.
+// Ningún bloqueo se esquiva: si un sitio no deja embeberse, se abre aparte.
+// Los demás sitios se abren aparte hasta probarlos.
+import type { FuenteProblema } from './tipos';
+
+export type Sitio = {
+  nombre: string;
+  /** El sitio deja mostrar el documento dentro de la app (iframe en la web). */
+  embebible: boolean;
+  /** El documento abre en una página elegida con #page=N. */
+  conPagina: boolean;
+};
+
+const SITIOS: { host: RegExp; sitio: Sitio }[] = [
+  { host: /(^|\.)ptn\.gob\.ar$/i, sitio: { nombre: 'Procuración del Tesoro', embebible: true, conPagina: true } },
+  { host: /(^|\.)csjn\.gov\.ar$/i, sitio: { nombre: 'Corte Suprema', embebible: true, conPagina: false } },
+  { host: /^juris\.justierradelfuego\.gov\.ar$/i, sitio: { nombre: 'Juris, Tierra del Fuego', embebible: false, conPagina: true } },
+  { host: /(^|\.)justierradelfuego\.gov\.ar$/i, sitio: { nombre: 'Poder Judicial de Tierra del Fuego', embebible: false, conPagina: true } },
+  { host: /(^|\.)legistdf\.gob\.ar$/i, sitio: { nombre: 'Legislatura de Tierra del Fuego', embebible: false, conPagina: true } },
+  { host: /(^|\.)infoleg\.gob\.ar$/i, sitio: { nombre: 'InfoLEG', embebible: false, conPagina: false } },
+  { host: /(^|\.)saij\.gob\.ar$/i, sitio: { nombre: 'SAIJ', embebible: false, conPagina: false } },
+  { host: /(^|\.)infojus\.gob\.ar$/i, sitio: { nombre: 'Infojus', embebible: false, conPagina: true } },
+  { host: /(^|\.)boletinoficial\.gob\.ar$/i, sitio: { nombre: 'Boletín Oficial', embebible: false, conPagina: false } },
+  { host: /(^|\.)argentina\.gob\.ar$/i, sitio: { nombre: 'argentina.gob.ar', embebible: false, conPagina: false } },
+];
+
+/**
+ * Enlaces al Tribunal de Cuentas: quedan fuera de los análisis (no se borran
+ * de la Biblioteca). La Edge Function usa la misma expresión.
+ */
+export const HOSTS_TRIBUNAL_DE_CUENTAS = /(^|\.)tcptdf(-my\.sharepoint\.com|\.gob\.ar)$/i;
+
+function hostDe(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const m = /^https?:\/\/([^/?#:]+)/i.exec(url.trim());
+  return m ? m[1].toLowerCase() : null;
+}
+
+export function esDelTribunalDeCuentas(url: string | null | undefined): boolean {
+  const h = hostDe(url);
+  return !!h && HOSTS_TRIBUNAL_DE_CUENTAS.test(h);
+}
+
+export function sitioDe(url: string | null | undefined): Sitio | null {
+  const h = hostDe(url);
+  if (!h) return null;
+  return SITIOS.find((s) => s.host.test(h))?.sitio ?? { nombre: h.replace(/^www\./, ''), embebible: false, conPagina: false };
+}
+
+/** Página del documento, si el enlace la trae (#page=N). */
+export function paginaDe(url: string | null | undefined): number | null {
+  const m = url ? /#(?:.*&)?page=(\d+)/i.exec(url) : null;
+  const n = m ? Number(m[1]) : NaN;
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+/** El enlace abierto en la página indicada, si el sitio lo permite. */
+export function urlEnPagina(url: string, pagina: number | null, sitio: Sitio | null = sitioDe(url)): string {
+  if (!pagina || !sitio?.conPagina) return url;
+  const base = url.replace(/#.*$/, '');
+  return `${base}#page=${pagina}`;
+}
+
+export type ModoVisor =
+  /** El texto oficial está en nuestra base (artículo, CCyC, sumario validado). */
+  | { tipo: 'texto'; texto: string }
+  /** El documento oficial se muestra dentro de la app. */
+  | { tipo: 'embebido'; url: string; sitio: Sitio }
+  /** El sitio no deja mostrarlo adentro: se abre en otra pestaña. */
+  | { tipo: 'externo'; url: string; sitio: Sitio }
+  | { tipo: 'sin_documento' };
+
+/**
+ * Cómo mostrar el documento de una fuente. Si el sitio deja embeberse, se
+ * prefiere el documento oficial; si no, el texto de nuestra base, y si no hay,
+ * el enlace para abrirlo aparte.
+ */
+export function modoVisor(f: Pick<FuenteProblema, 'url' | 'texto' | 'regla' | 'origen' | 'pagina'>, web: boolean): ModoVisor {
+  const sitio = sitioDe(f.url);
+  const url = f.url ? urlEnPagina(f.url, f.pagina ?? paginaDe(f.url), sitio) : null;
+  if (url && sitio?.embebible && web) return { tipo: 'embebido', url, sitio };
+  const texto = f.texto ?? (f.origen !== 'web' ? f.regla : null);
+  if (texto) return { tipo: 'texto', texto };
+  if (url && sitio) return { tipo: sitio.embebible ? 'embebido' : 'externo', url, sitio };
+  return { tipo: 'sin_documento' };
+}
+
+/** Pliega un carácter sin cambiar el largo: minúsculas y comillas iguales. */
+function plegarCaracter(c: string): string {
+  if ('«»“”"'.includes(c)) return '"';
+  if ('‘’'.includes(c)) return "'";
+  const m = c.toLowerCase();
+  return m.length === 1 ? m : c;
+}
+
+/** Colapsa los espacios y pliega cada carácter; guarda la posición original de cada uno. */
+function aplanar(texto: string): { plano: string; posiciones: number[] } {
+  const posiciones: number[] = [];
+  let plano = '';
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (/\s/.test(c)) {
+      if (plano.length === 0 || plano.endsWith(' ')) continue;
+      plano += ' ';
+    } else {
+      plano += plegarCaracter(c);
+    }
+    posiciones.push(i);
+  }
+  return { plano, posiciones };
+}
+
+function plegar(s: string): string {
+  return aplanar(s.normalize('NFC')).plano.trim();
+}
+
+const LARGO_MINIMO_PASAJE = 12;
+
+/**
+ * El pasaje tiene que estar copiado literalmente de un texto real de la fuente
+ * (se toleran espacios, mayúsculas y comillas distintas). La Edge Function
+ * aplica la misma regla antes de guardarlo.
+ */
+export function pasajeEstaEn(pasaje: string | null | undefined, textos: (string | null | undefined)[]): boolean {
+  const p = plegar(pasaje ?? '');
+  if (p.length < LARGO_MINIMO_PASAJE) return false;
+  return textos.some((t) => !!t && plegar(t).includes(p));
+}
+
+export type Tramo = { texto: string; marcado: boolean };
+
+/**
+ * Parte el texto para marcar el pasaje citado. Si el pasaje no aparece, el
+ * texto queda entero y sin marcar.
+ */
+export function partirPorPasaje(texto: string, pasaje: string | null | undefined): Tramo[] {
+  const p = plegar(pasaje ?? '');
+  if (p.length < LARGO_MINIMO_PASAJE) return [{ texto, marcado: false }];
+  const { plano, posiciones } = aplanar(texto);
+  const desde = plano.indexOf(p);
+  if (desde < 0) return [{ texto, marcado: false }];
+  const ini = posiciones[desde];
+  const fin = posiciones[desde + p.length - 1] + 1;
+  return [
+    { texto: texto.slice(0, ini), marcado: false },
+    { texto: texto.slice(ini, fin), marcado: true },
+    { texto: texto.slice(fin), marcado: false },
+  ].filter((t) => t.texto.length > 0);
+}
+
+/** Línea de quién y dónde: «Corte Suprema · p. 11». */
+export function dondeLeer(f: Pick<FuenteProblema, 'url' | 'pagina' | 'organo'>): string {
+  const sitio = sitioDe(f.url);
+  const pagina = f.pagina ?? paginaDe(f.url);
+  return [f.organo || sitio?.nombre, pagina ? `p. ${pagina}` : null].filter(Boolean).join(' · ');
+}

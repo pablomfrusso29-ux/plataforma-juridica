@@ -276,6 +276,11 @@ export type Consulta = {
   analisis_modelo: string | null;
   analisis_iniciado_at: string | null;
   analizado_at: string | null;
+  /** Caso existente sobre el que se abrió la consulta («Analizar un caso» desde un caso). */
+  caso_id: string | null;
+  /** Informe del tablero, editado por el abogado. */
+  informe: string | null;
+  informe_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -375,6 +380,92 @@ export type Problema = {
   fuentes_error: string | null;
   fuentes_iniciado_at: string | null;
   fuentes_at: string | null;
+  // Tablero de análisis (lo escribe solo el servidor).
+  tablero_estado: EstadoTablero;
+  tablero_error: string | null;
+  tablero_iniciado_at: string | null;
+  tablero_at: string | null;
+  contraargumentos: { argumento: string; respuesta: string }[];
+  estrategia: string[];
+  riesgos: string[];
+  plazo_sugerido: PlazoSugerido | null;
+  escrito_sugerido: string | null;
+  tablero_huecos: string | null;
+};
+
+/** Etapa del armado del tablero de un problema. */
+export type EstadoTablero = 'voces' | 'biblioteca' | 'web' | 'armando' | 'listo' | 'error' | null;
+
+export type PlazoSugerido = {
+  /** Id de una regla de src/lib/plazos/reglas.ts, o null si ninguna aplica. */
+  regla_id: string | null;
+  /** Fecha de notificación si surge del relato (AAAA-MM-DD). */
+  notificacion: string | null;
+  motivo: string | null;
+};
+
+export type ClaseFuente = 'Normativa' | 'Precedentes' | 'Fallos' | 'Doctrina';
+
+export const CLASES_FUENTE: ClaseFuente[] = ['Normativa', 'Precedentes', 'Fallos', 'Doctrina'];
+
+export type PosicionFuente = 'a_favor' | 'en_contra' | 'neutra';
+
+export const NOMBRE_POSICION: Record<PosicionFuente, string> = {
+  a_favor: 'A favor',
+  en_contra: 'En contra',
+  neutra: 'Neutra',
+};
+
+export type FuerzaFuente = 'vinculante' | 'orientadora' | 'doctrinaria';
+
+export const NOMBRE_FUERZA: Record<FuerzaFuente, string> = {
+  vinculante: 'Vinculante',
+  orientadora: 'Orientadora',
+  doctrinaria: 'Doctrinaria',
+};
+
+/** Una fuente del tablero de un problema (tabla problema_fuentes). */
+export type FuenteProblema = {
+  id: string;
+  problema_id: string;
+  clase: ClaseFuente;
+  origen: 'biblioteca' | 'ccyc' | 'propia' | 'web';
+  fuente_tipo: string | null;
+  fuente_id: string | null;
+  norma_id: string | null;
+  clave: string;
+  titulo: string;
+  cita: string;
+  organo: string | null;
+  fecha: string | null;
+  url: string | null;
+  enlace_publico: boolean;
+  regla: string | null;
+  texto: string | null;
+  ccyc_articulo: number | null;
+  jerarquia: number | null;
+  /** Pasaje copiado literalmente del documento, que respalda «por qué aplica». */
+  pasaje: string | null;
+  /** Página del documento donde está el pasaje, si se conoce. */
+  pagina: number | null;
+  por_que: string;
+  posicion: PosicionFuente;
+  fuerza: FuerzaFuente;
+  orden: number;
+  decision: 'aceptada' | 'descartada' | null;
+};
+
+export type VozDeProblema = { problema_id: string; voz_id: number; origen: 'ia' | 'manual'; voces: { id: number; nombre: string } | null };
+
+export type DocumentoConsulta = {
+  id: string;
+  consulta_id: string;
+  nombre: string;
+  mime: string;
+  storage_path: string;
+  estado: 'pendiente' | 'listo' | 'error';
+  error: string | null;
+  created_at: string;
 };
 
 export type Tarea = {

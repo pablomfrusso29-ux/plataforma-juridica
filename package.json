@@ -59,7 +59,8 @@
     "test:avisos": "node --import tsx --test src/lib/avisos/plan.test.ts",
     "test:cedula": "node --import tsx --test src/lib/cedula/*.test.ts",
     "test:kayen": "node --import tsx --test src/lib/kayen/*.test.ts",
-    "test:escritos": "node --import tsx --test src/lib/escritos/*.test.ts"
+    "test:escritos": "node --import tsx --test src/lib/escritos/*.test.ts",
+    "test:tablero": "node --import tsx --test src/lib/tablero.test.ts src/lib/citas.test.ts"
   },
   "private": true
 }

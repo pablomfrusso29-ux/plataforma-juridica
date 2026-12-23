@@ -34,6 +34,8 @@ export default function Hoy() {
         <Titulo>Hoy</Titulo>
       </View>
 
+      <Boton titulo="Analizar un caso" onPress={() => router.push('/clientes/analizar')} />
+
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Contador numero={deHoy.length + atrasados.length} texto={atrasados.length ? 'vencen hoy o atrasados' : 'vencen hoy'} urgente />
         <Contador numero={semana.length} texto="próximos 7 días" />

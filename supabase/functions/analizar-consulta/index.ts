@@ -9,6 +9,15 @@
 //     jurídicos, cada uno con su camino sugerido. Reemplaza los problemas
 //     todavía "propuestos"; los aceptados y descartados quedan.
 //
+//   { problema_id, accion: 'tablero' }
+//     Arma el Tablero de análisis de un problema: voces del tesauro (solo de
+//     la tabla voces), fuentes de la Biblioteca primero (buscar_biblioteca y
+//     artículos del CCyC con su texto), sitios oficiales para completar, y
+//     por cada fuente «por qué aplica», posición y fuerza. Además
+//     contraargumentos, estrategia, riesgos, plazo (regla del motor de plazos)
+//     y escrito sugerido. Conserva las fuentes que el abogado ya aceptó o
+//     descartó.
+//
 //   { problema_id, accion: 'fuentes' }
 //     Busca normas, fallos y dictámenes para ese problema en sitios oficiales
 //     (búsqueda web del servidor de Anthropic, limitada a esos dominios) y en
@@ -41,6 +50,7 @@ const DOMINIOS_OFICIALES = [
   'boletinoficial.gob.ar', // Boletín Oficial de la Nación
   'csjn.gov.ar', // Corte Suprema de Justicia de la Nación
   'mpf.gob.ar', // Ministerio Público Fiscal (dictámenes de la Procuración General)
+  'ptn.gob.ar', // Procuración del Tesoro (buscador y PDF de dictámenes)
 ];
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
@@ -152,7 +162,7 @@ Deno.serve(async (req) => {
   const claude = new Anthropic({ apiKey: clave, maxRetries: 2, timeout: 140_000 });
   const limite = new Date(Date.now() - MINUTOS_REINTENTO * 60_000).toISOString();
 
-  if (cuerpo.accion === 'analizar' || cuerpo.accion === 'fuentes') {
+  if (cuerpo.accion === 'analizar' || cuerpo.accion === 'fuentes' || cuerpo.accion === 'tablero') {
     const agotado = await cupoAgotado(admin, userId, 'analisis');
     if (agotado) return responder(429, { error: agotado });
   }
@@ -202,6 +212,29 @@ Deno.serve(async (req) => {
       .select('id');
     if (!tomado || tomado.length === 0) return responder(409, { error: 'Ya se están buscando fuentes para este problema.' });
     return enSegundoPlano(buscarFuentes(admin, claude, problemaId, userId), 'buscando');
+  }
+
+  if (cuerpo.accion === 'tablero') {
+    if (!esUuid(cuerpo.problema_id)) return responder(400, { error: 'Falta problema_id.' });
+    const problemaId = cuerpo.problema_id;
+    const { data: problema } = await admin
+      .from('problemas')
+      .select('id')
+      .eq('id', problemaId)
+      .in('user_id', colegas)
+      .maybeSingle();
+    if (!problema) return responder(404, { error: 'El problema no existe o no es tuyo.' });
+
+    const { data: tomado } = await admin
+      .from('problemas')
+      .update({ tablero_estado: 'voces', tablero_error: null, tablero_iniciado_at: new Date().toISOString() })
+      .eq('id', problemaId)
+      .or(
+        `tablero_estado.is.null,tablero_estado.in.(listo,error),and(tablero_estado.in.(voces,biblioteca,web,armando),tablero_iniciado_at.lt.${limite})`,
+      )
+      .select('id');
+    if (!tomado || tomado.length === 0) return responder(409, { error: 'Ya se está armando el tablero de este problema.' });
+    return enSegundoPlano(armarTablero(admin, claude, problemaId, userId), 'armando');
   }
 
   return responder(400, { error: 'Acción desconocida.' });
@@ -323,7 +356,7 @@ type ProblemaIA = {
 
 const INSTRUCCIONES_ANALISIS = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina. Escribís en español rioplatense, claro y sin adornos.
 
-Te paso lo que contó un cliente en una consulta: el relato que escribió el abogado y las transcripciones automáticas de audios (audios que el cliente mandó por WhatsApp, grabaciones de la entrevista o resúmenes dictados por el abogado). Las transcripciones pueden tener errores de reconocimiento.
+Te paso lo que contó un cliente en una consulta: el relato que escribió el abogado, el texto de documentos que adjuntó (pólizas, contratos, cartas, notificaciones) y las transcripciones automáticas de audios (audios que el cliente mandó por WhatsApp, grabaciones de la entrevista o resúmenes dictados por el abogado). Las transcripciones pueden tener errores de reconocimiento.
 
 Tu tarea es ordenar la consulta en problemas jurídicos para que el abogado decida qué casos abrir. Un mismo relato puede tener varios problemas (por ejemplo, un despido y además una deuda con un proveedor); separalos solo cuando cada uno pide un camino o una contraparte distinta.
 
@@ -347,12 +380,12 @@ Para cada problema:
 - materia: laboral, civil, comercial, familia, administrativo, etc.
 - contraparte: frente a quién, por su rol.
 
-En resumen escribí dos o tres oraciones con el panorama general de la consulta.
+En resumen escribí como máximo tres oraciones cortas con el panorama general de la consulta: se muestran como encabezado del tablero.
 
 Reglas que no se negocian:
 - No cites normas, artículos, fallos, dictámenes ni doctrina: las fuentes se buscan después, en un paso aparte, con enlace a la fuente oficial. Si el cliente nombra una norma, repetila tal como la dijo.
 - Usá solo lo que surge de la consulta. Si algo no se sabe, decilo en preguntas en lugar de suponerlo.
-- Usá roles, no nombres de personas, salvo que el nombre sea necesario para entender el problema.
+- Nombrá a las personas solo por su rol (el cliente, el propietario, la empresa contratista, el administrador), nunca por su nombre, en todos los campos.
 - Si no surge ningún problema jurídico, devolvé la lista vacía y explicalo en el resumen.`;
 
 async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: string, userId: string) {
@@ -389,8 +422,11 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
       );
       if (a.apuntes?.trim()) partes.push(`<apuntes_del_abogado>\n${a.apuntes.trim()}\n</apuntes_del_abogado>`);
     }
+    for (const d of await extraerDocumentos(admin, claude, consultaId, userId)) {
+      partes.push(`<documento nombre="${d.nombre.replace(/"/g, "'")}">\n${d.texto}\n</documento>`);
+    }
     if (partes.length === 1) {
-      await fallar('La consulta está vacía: escribí lo que contó el cliente o subí un audio.');
+      await fallar('La consulta está vacía: escribí lo que contó el cliente, subí un audio o adjuntá un documento.');
       return;
     }
 
@@ -508,6 +544,50 @@ En huecos explicá qué no se encontró y dónde convendría seguir buscando.
 Reglas que no se negocian: nunca inventes una fuente, una cita ni un dato. Si el fragmento no alcanza para saber qué dice la fuente, no la incluyas. Si no hay fuentes útiles, devolvé la lista vacía y explicalo en huecos.`;
 
 type Fragmento = { ref: string; url: string; titulo: string; texto: string };
+
+/**
+ * Búsqueda web en sitios oficiales. Devuelve el informe y los fragmentos
+ * citados (W1, W2…), cada uno con la URL real del resultado.
+ */
+async function buscarEnWeb(
+  claude: Anthropic,
+  problema: string,
+): Promise<{ fragmentos: Fragmento[]; informe: string; rechazo: boolean; usos: Uso[] }> {
+  const mensajes: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: problema }];
+  const fragmentos: Fragmento[] = [];
+  const vistas = new Set<string>();
+  let informe = '';
+  const usos: Uso[] = [];
+  for (let vuelta = 0; vuelta < 3; vuelta++) {
+    const r = await claude.beta.messages.create({
+      model: MODELO,
+      max_tokens: 16000,
+      output_config: { effort: 'medium' },
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: INSTRUCCIONES_BUSQUEDA,
+      tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 6, allowed_domains: DOMINIOS_OFICIALES }],
+      messages: mensajes,
+    });
+    usos.push(r.usage);
+    if (r.stop_reason === 'refusal') return { fragmentos, informe, rechazo: true, usos };
+    for (const b of r.content) {
+      if (b.type === 'text') {
+        informe += b.text;
+        for (const c of b.citations ?? []) {
+          if (c.type !== 'web_search_result_location' || !c.url) continue;
+          const clave = `${c.url}|${c.cited_text}`;
+          if (vistas.has(clave)) continue;
+          vistas.add(clave);
+          fragmentos.push({ ref: `W${fragmentos.length + 1}`, url: c.url, titulo: c.title ?? '', texto: c.cited_text });
+        }
+      }
+    }
+    if (r.stop_reason !== 'pause_turn') break;
+    mensajes.push({ role: 'assistant', content: r.content });
+  }
+  return { fragmentos, informe, rechazo: false, usos };
+}
 
 async function buscarFuentes(admin: SupabaseClient, claude: Anthropic, problemaId: string, userId: string) {
   const colegas = await colegasDe(admin, userId);
@@ -660,5 +740,735 @@ async function buscarFuentes(admin: SupabaseClient, claude: Anthropic, problemaI
   } catch (err) {
     console.error('buscarFuentes', detalleDeError(err), err);
     await fallar(mensajeDeError(err, 'la búsqueda de fuentes'));
+  }
+}
+
+// --- Documentos adjuntos ------------------------------------------------------
+
+const MAX_DOCUMENTO_BYTES = 20 * 1024 * 1024;
+const IMAGENES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+
+const INSTRUCCIONES_DOCUMENTO = `Transcribí el texto de este documento tal como está, en orden, sin resumir ni comentar. Mantené números, fechas, montos y cláusulas. Reemplazá los nombres de personas humanas particulares por su rol entre corchetes (por ejemplo [el asegurado], [la propietaria], [el administrador]); los nombres de empresas, organismos y tribunales quedan. Si una parte no se lee, escribí [ilegible]. Devolvé solo el texto.`;
+
+function aBase64(bytes: Uint8Array): string {
+  let binario = '';
+  const trozo = 0x8000;
+  for (let i = 0; i < bytes.length; i += trozo) {
+    binario += String.fromCharCode(...bytes.subarray(i, i + trozo));
+  }
+  return btoa(binario);
+}
+
+/**
+ * Extrae el texto de los documentos adjuntos que todavía no lo tienen (PDF o
+ * foto) y devuelve todos los que tienen texto. Si uno falla, se marca con su
+ * error y el análisis sigue con los demás.
+ */
+async function extraerDocumentos(
+  admin: SupabaseClient,
+  claude: Anthropic,
+  consultaId: string,
+  userId: string,
+): Promise<{ nombre: string; texto: string }[]> {
+  const { data: docs } = await admin
+    .from('consulta_documentos')
+    .select('id, nombre, mime, storage_path, texto, estado')
+    .eq('consulta_id', consultaId)
+    .order('created_at');
+  const salida: { nombre: string; texto: string }[] = [];
+  for (const d of docs ?? []) {
+    if (d.estado === 'listo' && d.texto) {
+      salida.push({ nombre: d.nombre, texto: d.texto });
+      continue;
+    }
+    const marcarError = (error: string) =>
+      admin.from('consulta_documentos').update({ estado: 'error', error }).eq('id', d.id);
+    try {
+      const esPdf = d.mime === 'application/pdf';
+      if (!esPdf && !IMAGENES.includes(d.mime)) {
+        await marcarError('Formato no admitido. Subí un PDF o una foto en JPG o PNG.');
+        continue;
+      }
+      const { data: archivo, error } = await admin.storage.from('documentos').download(d.storage_path);
+      if (error || !archivo) throw error ?? new Error('descarga');
+      const bytes = new Uint8Array(await archivo.arrayBuffer());
+      if (bytes.length > MAX_DOCUMENTO_BYTES) {
+        await marcarError('El documento pesa más de 20 MB.');
+        continue;
+      }
+      const datos = aBase64(bytes);
+      const bloque: Anthropic.Beta.BetaContentBlockParam = esPdf
+        ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: datos } }
+        : {
+            type: 'image',
+            source: {
+              type: 'base64',
+              media_type: d.mime as 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp',
+              data: datos,
+            },
+          };
+      const r = await claude.beta.messages.create({
+        model: MODELO,
+        max_tokens: 16000,
+        output_config: { effort: 'low' },
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        system: INSTRUCCIONES_DOCUMENTO,
+        messages: [{ role: 'user', content: [bloque, { type: 'text', text: `Documento: ${d.nombre}` }] }],
+      });
+      // Se registra el consumo; no descuenta del cupo (cuenta el análisis).
+      await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: r.model, usos: [r.usage] });
+      const texto = r.content
+        .map((b) => (b.type === 'text' ? b.text : ''))
+        .join('')
+        .trim();
+      if (!texto) {
+        await marcarError('No se pudo leer texto en el documento.');
+        continue;
+      }
+      await admin.from('consulta_documentos').update({ texto, estado: 'listo', error: null }).eq('id', d.id);
+      salida.push({ nombre: d.nombre, texto });
+    } catch (err) {
+      console.error('extraerDocumentos', detalleDeError(err));
+      await marcarError(mensajeDeError(err, 'la lectura del documento'));
+    }
+  }
+  return salida;
+}
+
+// --- Tablero de análisis --------------------------------------------------------
+
+/**
+ * Reglas del motor de plazos (src/lib/plazos/reglas.ts). La IA solo elige un
+ * id; la fecha la calcula la app con el motor y muestra la norma.
+ * Un test controla que esta lista coincida con la de la app.
+ */
+const REGLAS_PLAZO: Record<string, string> = {
+  'adm-reconsideracion': 'Recurso de reconsideración (procedimiento administrativo TDF)',
+  'adm-jerarquico': 'Recurso jerárquico (procedimiento administrativo TDF)',
+  'adm-aclaratoria': 'Aclaratoria de acto administrativo',
+  'adm-alegato': 'Alegato en procedimiento administrativo',
+  'adm-supletorio': 'Trámites, traslados, vistas e informes administrativos sin plazo fijado',
+  'adm-revision': 'Recurso de revisión administrativo',
+  'ca-demanda': 'Demanda contencioso administrativa (desde que se agota la vía)',
+  'ca-lesividad': 'Acción de lesividad',
+  'ca-contestacion': 'Contestación de demanda contencioso administrativa (ordinario)',
+  'ca-excepciones': 'Excepciones previas contencioso administrativas',
+  'ca-contestacion-sumario': 'Contestación de demanda contencioso administrativa (sumario)',
+  'ca-traslado': 'Traslado o vista contencioso administrativa sin plazo fijado',
+  'civ-reposicion': 'Recurso de reposición (civil, comercial, laboral)',
+  'civ-aclaratoria': 'Aclaración y ampliación (civil, comercial, laboral)',
+  'civ-apelacion-definitiva': 'Apelación de sentencia definitiva (civil, comercial, laboral)',
+  'civ-contestacion-apelacion': 'Contestación del traslado de la apelación',
+  'civ-apelacion-interlocutoria': 'Apelación de interlocutoria fuera de audiencia',
+  'civ-contestacion-apelacion-interlocutoria': 'Contestación del traslado de la apelación de una interlocutoria',
+  'civ-traslado': 'Vistas y traslados civiles sin plazo fijado',
+  'civ-traslado-reposicion': 'Traslado del recurso de reposición',
+};
+
+/** Escritos precargados (src/lib/escritos/catalogo.ts). Un test controla que coincidan. */
+const ESCRITOS_IDS: Record<string, string> = {
+  'carta-documento-intimacion': 'Carta documento de intimación',
+  'propuesta-negociacion': 'Nota con propuesta de acuerdo',
+  'pedido-conciliacion': 'Pedido de conciliación o mediación previa',
+  demanda: 'Demanda',
+  'contestacion-demanda': 'Contestación de demanda',
+  'reclamo-administrativo': 'Reclamo administrativo',
+  'presentacion': 'Se presenta y constituye domicilio (dentro del expediente)',
+  'acompana-documental': 'Acompaña documental (dentro del expediente)',
+  'pronto-despacho': 'Solicita pronto despacho (dentro del expediente)',
+  'autoriza': 'Autoriza a compulsar y retirar (dentro del expediente)',
+  'contesta-traslado': 'Contesta traslado o vista (dentro del expediente)',
+  'reposicion': 'Recurso de reposición (dentro del expediente)',
+  'aclaratoria': 'Pide aclaración (dentro del expediente)',
+  'apelacion-interlocutoria': 'Apela interlocutoria (dentro del expediente)',
+  'reconsideracion': 'Recurso de reconsideración (administrativo) (dentro del expediente)',
+  'jerarquico': 'Recurso jerárquico (administrativo) (dentro del expediente)',
+  'aclaratoria-administrativa': 'Aclaratoria (administrativo) (dentro del expediente)',
+  'vista-actuaciones': 'Pide vista de las actuaciones (administrativo) (dentro del expediente)',
+};
+
+const CLASES = ['Normativa', 'Precedentes', 'Fallos', 'Doctrina'] as const;
+type Clase = (typeof CLASES)[number];
+const POR_CLASE = 5;
+
+type Candidata = {
+  ref: string;
+  clase: Clase | null;
+  origen: 'biblioteca' | 'ccyc' | 'propia' | 'web';
+  fuente_tipo: string | null;
+  fuente_id: string | null;
+  norma_id: string | null;
+  titulo: string;
+  cita: string;
+  organo: string | null;
+  fecha: string | null;
+  url: string | null;
+  enlace_publico: boolean;
+  regla: string | null;
+  texto: string | null;
+  ccyc_articulo: number | null;
+  jerarquia: number | null;
+  /** Lo que lee la IA para decidir si aplica. */
+  contenido: string;
+};
+
+type FilaBuscar = {
+  tipo: string;
+  fuente_id: string;
+  norma_id: string | null;
+  clase: string;
+  titulo: string;
+  organo: string | null;
+  fecha: string | null;
+  resumen: string | null;
+  url: string | null;
+  enlace_publico: boolean | null;
+  jerarquia: number | null;
+};
+
+const INSTRUCCIONES_VOCES = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina.
+
+Te paso un problema jurídico y la lista cerrada de voces del tesauro del estudio (id y nombre). Elegí:
+- voces: de 2 a 5 ids de la lista que mejor describan el problema. Solo ids que estén en la lista; nunca inventes voces.
+- ccyc: números de artículos del Código Civil y Comercial de la Nación que probablemente apliquen (hasta 10). El servidor trae el texto oficial de cada uno y después se decide si aplica; si la materia no es civil o comercial, devolvé la lista vacía.
+- busqueda: de 3 a 8 palabras clave para buscar en la biblioteca.`;
+
+const INSTRUCCIONES_TABLERO = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina. Escribís en español rioplatense, claro, corto y concreto: el abogado lee esto en un tablero, no en un informe.
+
+Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la Biblioteca del estudio (B…), artículos del Código Civil y Comercial con su texto oficial (C…), la biblioteca personal del abogado (P…) y fragmentos de búsqueda web en sitios oficiales (W…). Tu tarea:
+
+1. fuentes: elegí solo las que de verdad aplican al problema, después de leer su contenido. Para cada una:
+   - ref: el número de la lista (por ejemplo "C2" o "W5"). Solo números de la lista.
+   - clase: Normativa (constitución, tratados, leyes, decretos, resoluciones, artículos de códigos), Precedentes (resoluciones plenarias y dictámenes de la PTN, Fiscalía de Estado u ONC), Fallos (jurisprudencia) o Doctrina.
+   - por_que: una sola oración que diga por qué aplica a ESTE problema, mencionando el hecho concreto (por ejemplo "La terraza es parte común: el consorcio responde por su mantenimiento").
+   - posicion: a_favor, en_contra o neutra, respecto de lo que pide el cliente.
+   - fuerza: vinculante (norma aplicable o fallo obligatorio para el tribunal que resuelve), orientadora (fallos de otros tribunales, dictámenes) o doctrinaria.
+   - cita: solo para fragmentos W, la cita tal como surge del fragmento (tribunal, carátula, fecha; o norma y artículo). Para las demás, cadena vacía.
+   - pasaje: la frase o el párrafo corto (de 1 a 3 oraciones) que respalda el por_que, copiado letra por letra del contenido de esa candidata, sin cambiar ni agregar nada. El abogado lo ve marcado en el documento oficial. Si ningún pasaje del contenido lo respalda, cadena vacía.
+   Incluí también las que juegan en contra: el abogado tiene que verlas.
+2. contraargumentos: lo que probablemente diga la otra parte y cómo responderlo (de 2 a 5).
+3. estrategia: pasos concretos y ordenados (de 3 a 6), cada uno en una línea.
+4. riesgos: de 1 a 4, cada uno en una línea.
+5. plazo: si alguna de las reglas de plazos de la lista aplica a lo que hay que hacer ahora, su id y la fecha de notificación si surge del relato (AAAA-MM-DD, si no, cadena vacía), y en motivo una línea que explique. Si ninguna aplica, regla_id "ninguna" y explicá en motivo qué plazo podría estar corriendo y que hay que verificarlo, sin calcular fechas.
+6. escrito: el id del escrito precargado que conviene preparar, o "ninguno".
+7. huecos: qué no se encontró, en una o dos líneas por tema, empezando por «Sin fuente encontrada:». Ejemplo: «Sin fuente encontrada: jurisprudencia del STJ sobre filtraciones desde partes comunes.»
+
+Reglas que no se negocian:
+- Nunca menciones una norma, artículo, fallo, dictamen ni doctrina que no esté en la lista de candidatas. Si hace falta y no está, va en huecos.
+- Las personas, siempre por su rol, nunca por su nombre.
+- No escribas URLs.`;
+
+function esquemaTablero(reglas: string[], escritos: string[]) {
+  return {
+    type: 'object',
+    additionalProperties: false,
+    required: ['fuentes', 'contraargumentos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'huecos'],
+    properties: {
+      fuentes: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['ref', 'clase', 'por_que', 'posicion', 'fuerza', 'cita', 'pasaje'],
+          properties: {
+            ref: { type: 'string' },
+            clase: { type: 'string', enum: [...CLASES] },
+            por_que: { type: 'string' },
+            posicion: { type: 'string', enum: ['a_favor', 'en_contra', 'neutra'] },
+            fuerza: { type: 'string', enum: ['vinculante', 'orientadora', 'doctrinaria'] },
+            cita: { type: 'string' },
+            pasaje: { type: 'string' },
+          },
+        },
+      },
+      contraargumentos: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['argumento', 'respuesta'],
+          properties: { argumento: { type: 'string' }, respuesta: { type: 'string' } },
+        },
+      },
+      estrategia: { type: 'array', items: { type: 'string' } },
+      riesgos: { type: 'array', items: { type: 'string' } },
+      plazo: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['regla_id', 'notificacion', 'motivo'],
+        properties: {
+          regla_id: { type: 'string', enum: [...reglas, 'ninguna'] },
+          notificacion: { type: 'string' },
+          motivo: { type: 'string' },
+        },
+      },
+      escrito: { type: 'string', enum: [...escritos, 'ninguno'] },
+      huecos: { type: 'string' },
+    },
+  } as const;
+}
+
+type SalidaTablero = {
+  fuentes: { ref: string; clase: Clase; por_que: string; posicion: string; fuerza: string; cita: string; pasaje: string }[];
+  contraargumentos: { argumento: string; respuesta: string }[];
+  estrategia: string[];
+  riesgos: string[];
+  plazo: { regla_id: string; notificacion: string; motivo: string };
+  escrito: string;
+  huecos: string;
+};
+
+const CLASE_DE_WEB_O_PROPIA: Record<string, Clase> = {
+  norma: 'Normativa',
+  dictamen: 'Precedentes',
+  fallo: 'Fallos',
+  doctrina: 'Doctrina',
+};
+
+function fuerzaPorDefecto(c: Clase): 'vinculante' | 'orientadora' | 'doctrinaria' {
+  return c === 'Normativa' ? 'vinculante' : c === 'Doctrina' ? 'doctrinaria' : 'orientadora';
+}
+
+function recortar(t: string | null | undefined, n: number): string {
+  const s = (t ?? '').replace(/\s+/g, ' ').trim();
+  return s.length > n ? s.slice(0, n) + '…' : s;
+}
+
+// Enlaces al Tribunal de Cuentas: quedan fuera de los análisis, sin borrarlos
+// de la Biblioteca. Misma expresión que src/lib/citas.ts.
+const HOSTS_TRIBUNAL_DE_CUENTAS = /(^|\.)tcptdf(-my\.sharepoint\.com|\.gob\.ar)$/i;
+
+function hostDe(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const m = /^https?:\/\/([^/?#:]+)/i.exec(url.trim());
+  return m ? m[1].toLowerCase() : null;
+}
+
+function esDelTribunalDeCuentas(url: string | null | undefined): boolean {
+  const h = hostDe(url);
+  return !!h && HOSTS_TRIBUNAL_DE_CUENTAS.test(h);
+}
+
+/** Página del documento, si el enlace la trae (#page=N). */
+function paginaDe(url: string | null | undefined): number | null {
+  const m = url ? /#(?:.*&)?page=(\d+)/i.exec(url) : null;
+  const n = m ? Number(m[1]) : NaN;
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+// El pasaje citado tiene que estar copiado literalmente de un texto real de la
+// fuente (se toleran espacios, mayúsculas y comillas). Misma regla que
+// pasajeEstaEn en src/lib/citas.ts.
+function plegar(s: string): string {
+  let plano = '';
+  for (const c of s.normalize('NFC')) {
+    if (/\s/.test(c)) {
+      if (plano.length === 0 || plano.endsWith(' ')) continue;
+      plano += ' ';
+    } else if ('«»“”"'.includes(c)) plano += '"';
+    else if ('‘’'.includes(c)) plano += "'";
+    else {
+      const m = c.toLowerCase();
+      plano += m.length === 1 ? m : c;
+    }
+  }
+  return plano.trim();
+}
+
+function pasajeEstaEn(pasaje: string | null | undefined, textos: (string | null | undefined)[]): boolean {
+  const p = plegar(pasaje ?? '');
+  if (p.length < 12) return false;
+  return textos.some((t) => !!t && plegar(t).includes(p));
+}
+
+function salidaJson<T>(r: Anthropic.Beta.BetaMessage): T {
+  return JSON.parse(r.content.map((b) => (b.type === 'text' ? b.text : '')).join('')) as T;
+}
+
+async function armarTablero(admin: SupabaseClient, claude: Anthropic, problemaId: string, userId: string) {
+  const etapa = (tablero_estado: string) => admin.from('problemas').update({ tablero_estado }).eq('id', problemaId);
+  const fallar = (mensaje: string) =>
+    admin.from('problemas').update({ tablero_estado: 'error', tablero_error: mensaje }).eq('id', problemaId);
+  const huecosServidor: string[] = [];
+  const usos: Uso[] = [];
+  let modeloUsado = MODELO;
+  // Cuenta como una búsqueda de fuentes para el cupo, aunque falle a mitad de camino.
+  const registrar = () => (usos.length ? registrarUso(admin, userId, 'fuentes', { modelo: modeloUsado, usos }) : Promise.resolve());
+  try {
+    const { data: p, error } = await admin
+      .from('problemas')
+      .select('titulo, hechos, pretension, camino, por_que_camino, materia, contraparte, plazos, consultas(relato, fecha)')
+      .eq('id', problemaId)
+      .single();
+    if (error || !p) throw error ?? new Error('problema');
+    const consulta = p.consultas as unknown as { relato: string | null; fecha: string } | null;
+    const problema = [
+      `Problema: ${p.titulo}`,
+      p.materia && `Materia: ${p.materia}`,
+      p.contraparte && `Contraparte: ${p.contraparte}`,
+      p.hechos && `Hechos: ${p.hechos}`,
+      p.pretension && `Lo que pide el cliente: ${p.pretension}`,
+      `Camino sugerido: ${p.camino}. ${p.por_que_camino ?? ''}`,
+      p.plazos && `Plazos mencionados: ${p.plazos}`,
+      consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`,
+      'Jurisdicción: Tierra del Fuego, Argentina.',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    // 1. Voces del tesauro (solo de la tabla) y artículos del CCyC candidatos.
+    const { data: voces, error: errorVoces } = await admin
+      .from('voces')
+      .select('id, nombre, materia')
+      .eq('activa', true)
+      .order('nombre')
+      .range(0, 1999);
+    const listaVoces = (voces ?? []) as { id: number; nombre: string; materia: string | null }[];
+    if (errorVoces) huecosServidor.push('El tesauro de voces no está disponible todavía.');
+    const r1 = await claude.beta.messages.create({
+      model: MODELO,
+      max_tokens: 2000,
+      output_config: {
+        effort: 'low',
+        format: {
+          type: 'json_schema',
+          schema: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['voces', 'ccyc', 'busqueda'],
+            properties: {
+              voces: { type: 'array', items: { type: 'integer' } },
+              ccyc: { type: 'array', items: { type: 'integer' } },
+              busqueda: { type: 'string' },
+            },
+          },
+        },
+      },
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: INSTRUCCIONES_VOCES,
+      messages: [
+        {
+          role: 'user',
+          content: `${problema}\n\n<voces>\n${listaVoces.map((v) => `${v.id}|${v.nombre}${v.materia ? ` (${v.materia})` : ''}`).join('\n')}\n</voces>`,
+        },
+      ],
+    });
+    usos.push(r1.usage);
+    modeloUsado = r1.model;
+    if (r1.stop_reason === 'refusal') {
+      await registrar();
+      await fallar('La IA no pudo analizar este problema.');
+      return;
+    }
+    const s1 = salidaJson<{ voces: number[]; ccyc: number[]; busqueda: string }>(r1);
+    const validas = new Set(listaVoces.map((v) => v.id));
+    const vozIds = [...new Set(s1.voces.filter((id) => validas.has(id)))].slice(0, 5);
+    await admin.from('problema_voces').delete().eq('problema_id', problemaId).eq('origen', 'ia');
+    if (vozIds.length > 0) {
+      const { error: e } = await admin
+        .from('problema_voces')
+        .upsert(
+          vozIds.map((voz_id) => ({ problema_id: problemaId, voz_id, user_id: userId, origen: 'ia' })),
+          { onConflict: 'problema_id,voz_id', ignoreDuplicates: true },
+        );
+      if (e) throw e;
+    }
+
+    // 2. Biblioteca primero.
+    await etapa('biblioteca');
+    const candidatas: Candidata[] = [];
+    const q = [p.titulo, s1.busqueda].filter(Boolean).join(' ');
+    const { data: filas, error: errorBuscar } = await admin.rpc('buscar_biblioteca', {
+      q,
+      clases: null,
+      voces: vozIds.length ? vozIds : null,
+      limite: POR_CLASE,
+    });
+    if (errorBuscar) {
+      console.error('buscar_biblioteca', errorBuscar.message);
+      huecosServidor.push('La búsqueda en la Biblioteca no está disponible todavía; solo se usaron el CCyC y sitios oficiales.');
+    }
+    const deBiblioteca = ((filas ?? []) as FilaBuscar[]).filter(
+      (f) => (CLASES as readonly string[]).includes(f.clase) && !esDelTribunalDeCuentas(f.url),
+    );
+
+    // Texto vigente de los artículos (resumen trae la regla del sumario validado o el texto).
+    const idsArticulos = deBiblioteca.filter((f) => f.tipo === 'articulo').map((f) => f.fuente_id);
+    const { data: arts } = idsArticulos.length
+      ? await admin.from('biblioteca_articulos').select('id, texto_vigente').in('id', idsArticulos)
+      : { data: [] };
+    const textoArt = new Map(((arts ?? []) as { id: string; texto_vigente: string | null }[]).map((a) => [a.id, a.texto_vigente]));
+    for (const f of deBiblioteca) {
+      // El CCyC llega como Doctrina (comentario); su texto oficial se trae abajo.
+      if (f.tipo === 'ccyc') continue;
+      const texto =
+        f.tipo === 'articulo' ? (textoArt.get(f.fuente_id) ?? f.resumen) : f.tipo === 'reglamentacion' ? f.resumen : null;
+      const regla = f.tipo === 'referencia' ? f.resumen : null;
+      candidatas.push({
+        ref: `B${candidatas.length + 1}`,
+        clase: f.clase as Clase,
+        origen: 'biblioteca',
+        fuente_tipo: f.tipo,
+        fuente_id: f.fuente_id,
+        norma_id: f.norma_id ?? null,
+        titulo: f.titulo,
+        cita: [f.organo, f.titulo].filter(Boolean).join(', '),
+        organo: f.organo,
+        fecha: f.fecha,
+        url: f.enlace_publico ? f.url : null,
+        enlace_publico: !!f.enlace_publico && !!f.url,
+        regla,
+        texto,
+        ccyc_articulo: null,
+        jerarquia: f.jerarquia,
+        contenido: recortar([f.resumen, texto && texto !== f.resumen ? texto : null].filter(Boolean).join(' · '), 1500),
+      });
+    }
+
+    // Artículos del CCyC: por la búsqueda y los que sugirió la IA, con texto oficial.
+    const numerosCcyc = new Set<number>(
+      [
+        ...deBiblioteca.filter((f) => f.tipo === 'ccyc').map((f) => Number(f.fuente_id)),
+        ...s1.ccyc,
+      ].filter((n) => Number.isInteger(n) && n >= 1 && n <= 2671),
+    );
+    const comentarioDe = new Map<number, string>();
+    if (numerosCcyc.size > 0) {
+      const lista = [...numerosCcyc].slice(0, 12);
+      const [{ data: ccyc }, { data: indice }] = await Promise.all([
+        admin.from('ccyc_articulos').select('articulo, epigrafe, texto, fuente_url').in('articulo', lista),
+        admin.from('ccyc_indice').select('articulo, pagina, url_pdf').in('articulo', lista),
+      ]);
+      // Enlace al comentario en la página justa (el PDF responde también por https).
+      for (const i of (indice ?? []) as { articulo: number; pagina: number | null; url_pdf: string | null }[]) {
+        if (!i.url_pdf) continue;
+        const pdf = i.url_pdf.replace(/^http:\/\//i, 'https://');
+        comentarioDe.set(i.articulo, i.pagina ? `${pdf}#page=${i.pagina}` : pdf);
+      }
+      for (const f of deBiblioteca) {
+        if (f.tipo === 'ccyc' && f.url) comentarioDe.set(Number(f.fuente_id), f.url);
+      }
+      for (const a of (ccyc ?? []) as { articulo: number; epigrafe: string | null; texto: string; fuente_url: string }[]) {
+        candidatas.push({
+          ref: `C${a.articulo}`,
+          clase: 'Normativa',
+          origen: 'ccyc',
+          fuente_tipo: 'ccyc',
+          fuente_id: String(a.articulo),
+          norma_id: null,
+          titulo: `CCyC, art. ${a.articulo}${a.epigrafe ? `. ${a.epigrafe}` : ''}`,
+          cita: `Código Civil y Comercial de la Nación (Ley 26.994), art. ${a.articulo}`,
+          organo: null,
+          fecha: null,
+          url: a.fuente_url,
+          enlace_publico: true,
+          regla: null,
+          texto: a.texto,
+          ccyc_articulo: comentarioDe.has(a.articulo) ? a.articulo : null,
+          jerarquia: null,
+          contenido: recortar(a.texto, 1500),
+        });
+      }
+      const faltan = lista.filter((n) => !((ccyc ?? []) as { articulo: number }[]).some((a) => a.articulo === n));
+      if (faltan.length) console.warn('ccyc sin texto', faltan.join(','));
+    }
+
+    // Biblioteca personal del abogado (con enlace).
+    const { data: propias } = await admin
+      .from('fuentes')
+      .select('id, tipo, titulo, organismo, fecha, identificador, url, sumario')
+      .eq('user_id', userId)
+      .order('updated_at', { ascending: false })
+      .limit(30);
+    for (const f of propias ?? []) {
+      if (esDelTribunalDeCuentas(f.url)) continue;
+      candidatas.push({
+        ref: `P${candidatas.length + 1}`,
+        clase: CLASE_DE_WEB_O_PROPIA[f.tipo] ?? null,
+        origen: 'propia',
+        fuente_tipo: 'propia',
+        fuente_id: f.id,
+        norma_id: null,
+        titulo: f.titulo,
+        cita: [f.organismo, f.titulo, f.identificador].filter(Boolean).join(', '),
+        organo: f.organismo,
+        fecha: f.fecha,
+        url: f.url,
+        enlace_publico: true,
+        regla: f.sumario,
+        texto: null,
+        ccyc_articulo: null,
+        jerarquia: null,
+        contenido: recortar([f.tipo, f.organismo, f.fecha, f.identificador, f.sumario].filter(Boolean).join(' · '), 600),
+      });
+    }
+
+    // 3. Sitios oficiales, solo para completar lo que la Biblioteca no cubre.
+    const porClase = (c: Clase) => candidatas.filter((x) => x.clase === c && x.origen !== 'propia').length;
+    const faltaJurisprudencia = porClase('Fallos') < 2 || porClase('Precedentes') + porClase('Fallos') < 3;
+    let informe = '';
+    if (faltaJurisprudencia || porClase('Normativa') < 2) {
+      await etapa('web');
+      const web = await buscarEnWeb(claude, problema);
+      usos.push(...web.usos);
+      informe = web.informe;
+      for (const f of web.fragmentos) {
+        if (esDelTribunalDeCuentas(f.url)) continue;
+        candidatas.push({
+          ref: f.ref,
+          clase: null,
+          origen: 'web',
+          fuente_tipo: null,
+          fuente_id: null,
+          norma_id: null,
+          titulo: f.titulo || f.url,
+          cita: f.titulo || f.url,
+          organo: null,
+          fecha: null,
+          url: f.url,
+          enlace_publico: true,
+          regla: recortar(f.texto, 600),
+          texto: null,
+          ccyc_articulo: null,
+          jerarquia: null,
+          contenido: f.texto,
+        });
+      }
+    }
+
+    // 4. Armado: la IA elige entre candidatas reales; enlaces y registros los pone el servidor.
+    await etapa('armando');
+    const lista = candidatas
+      .map((c) => `[${c.ref}]${c.clase ? ` (${c.clase})` : ''} ${c.titulo}${c.organo ? ` · ${c.organo}` : ''}${c.fecha ? ` · ${c.fecha}` : ''}\n${c.contenido}`)
+      .join('\n\n');
+    const r2 = await claude.beta.messages.create({
+      model: MODELO,
+      max_tokens: 16000,
+      output_config: {
+        effort: 'high',
+        format: { type: 'json_schema', schema: esquemaTablero(Object.keys(REGLAS_PLAZO), Object.keys(ESCRITOS_IDS)) },
+      },
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: INSTRUCCIONES_TABLERO,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            problema,
+            `<reglas_de_plazos>\n${Object.entries(REGLAS_PLAZO).map(([id, t]) => `${id}: ${t}`).join('\n')}\n</reglas_de_plazos>`,
+            `<escritos>\n${Object.entries(ESCRITOS_IDS).map(([id, t]) => `${id}: ${t}`).join('\n')}\n</escritos>`,
+            informe ? `<informe_de_busqueda_web>\n${informe}\n</informe_de_busqueda_web>` : '',
+            `<candidatas>\n${lista || '(ninguna)'}\n</candidatas>`,
+          ]
+            .filter(Boolean)
+            .join('\n\n'),
+        },
+      ],
+    });
+    usos.push(r2.usage);
+    if (r2.stop_reason === 'refusal') {
+      await registrar();
+      await fallar('La IA no pudo armar el tablero de este problema.');
+      return;
+    }
+    const s2 = salidaJson<SalidaTablero>(r2);
+
+    const porRef = new Map(candidatas.map((c) => [c.ref, c]));
+    const cuenta: Record<Clase, number> = { Normativa: 0, Precedentes: 0, Fallos: 0, Doctrina: 0 };
+    const filasFuentes: Record<string, unknown>[] = [];
+    const agregar = (c: Candidata, clase: Clase, f: SalidaTablero['fuentes'][number], extra?: Partial<Candidata>) => {
+      if (cuenta[clase] >= POR_CLASE) return;
+      cuenta[clase]++;
+      const fuerza = ['vinculante', 'orientadora', 'doctrinaria'].includes(f.fuerza) ? f.fuerza : fuerzaPorDefecto(clase);
+      const final = { ...c, ...extra };
+      filasFuentes.push({
+        user_id: userId,
+        problema_id: problemaId,
+        clase,
+        origen: final.origen,
+        fuente_tipo: final.fuente_tipo,
+        fuente_id: final.fuente_id,
+        norma_id: final.norma_id,
+        clave: final.fuente_id ? `${final.fuente_tipo}:${final.fuente_id}${clase === 'Doctrina' && final.origen === 'ccyc' ? ':comentario' : ''}` : `url:${final.url}`,
+        titulo: final.titulo,
+        // Para resultados web, la cita la redacta la IA desde el fragmento; el enlace es el real.
+        cita: final.origen === 'web' && f.cita.trim() ? f.cita.trim() : final.cita,
+        organo: final.organo,
+        fecha: final.fecha,
+        url: final.url,
+        enlace_publico: final.enlace_publico,
+        regla: final.regla,
+        texto: final.texto,
+        ccyc_articulo: final.ccyc_articulo,
+        jerarquia: final.jerarquia,
+        // Solo si está copiado del texto real que se le pasó a la IA.
+        pasaje: pasajeEstaEn(f.pasaje, extra ? [final.texto, final.regla] : [final.texto, final.regla, c.contenido]) ? f.pasaje.replace(/\s+/g, ' ').trim() : null,
+        pagina: paginaDe(final.url),
+        por_que: f.por_que.trim(),
+        posicion: ['a_favor', 'en_contra', 'neutra'].includes(f.posicion) ? f.posicion : 'neutra',
+        fuerza,
+        orden: filasFuentes.length + 1,
+      });
+    };
+    for (const f of s2.fuentes) {
+      const c = porRef.get(f.ref.trim());
+      if (!c || !f.por_que?.trim()) continue;
+      // La clase de la Biblioteca y del CCyC la fija el registro, no la IA.
+      const clase: Clase = c.clase && c.origen !== 'web' ? c.clase : (CLASES as readonly string[]).includes(f.clase) ? f.clase : 'Normativa';
+      agregar(c, clase, f);
+      // Artículo del CCyC con comentario: también en Doctrina, con «Ver comentario».
+      if (c.origen === 'ccyc' && c.ccyc_articulo) {
+        agregar(c, 'Doctrina', { ...f, fuerza: 'doctrinaria' }, {
+          titulo: `CCyC comentado, art. ${c.ccyc_articulo}`,
+          cita: `Código Civil y Comercial de la Nación comentado (Infojus), comentario al art. ${c.ccyc_articulo}`,
+          url: comentarioDe.get(c.ccyc_articulo) ?? c.url,
+          texto: null,
+        });
+      }
+    }
+
+    // Conservar lo que el abogado ya aceptó o descartó; reemplazar lo demás.
+    await admin.from('problema_fuentes').delete().eq('problema_id', problemaId).is('decision', null);
+    if (filasFuentes.length > 0) {
+      const { error: e } = await admin
+        .from('problema_fuentes')
+        .upsert(filasFuentes, { onConflict: 'problema_id,clave', ignoreDuplicates: true });
+      if (e) throw e;
+    }
+
+    const regla = s2.plazo.regla_id in REGLAS_PLAZO ? s2.plazo.regla_id : null;
+    const notificacion = /^\d{4}-\d{2}-\d{2}$/.test(s2.plazo.notificacion) ? s2.plazo.notificacion : null;
+    const vacias = CLASES.filter((c) => cuenta[c] === 0);
+    const huecos = [
+      ...huecosServidor,
+      s2.huecos.trim(),
+      vacias.length ? `Sin fuente encontrada en: ${vacias.join(', ')}.` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const { error: errorGuardar } = await admin
+      .from('problemas')
+      .update({
+        contraargumentos: s2.contraargumentos.filter((x) => x.argumento.trim()),
+        estrategia: s2.estrategia.map((x) => x.trim()).filter(Boolean),
+        riesgos: s2.riesgos.map((x) => x.trim()).filter(Boolean),
+        plazo_sugerido: { regla_id: regla, notificacion, motivo: s2.plazo.motivo.trim() || null },
+        escrito_sugerido: s2.escrito in ESCRITOS_IDS ? s2.escrito : null,
+        tablero_huecos: huecos || null,
+        tablero_estado: 'listo',
+        tablero_error: null,
+        tablero_at: new Date().toISOString(),
+      })
+      .eq('id', problemaId);
+    if (errorGuardar) throw errorGuardar;
+    await registrar();
+  } catch (err) {
+    await registrar();
+    console.error('armarTablero', detalleDeError(err), err);
+    await fallar(mensajeDeError(err, 'el armado del tablero'));
   }
 }

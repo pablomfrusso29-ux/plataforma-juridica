@@ -64,6 +64,11 @@ export default function FichaCliente() {
         {c.observaciones ? <Text style={{ fontSize: 14, color: color.texto }}>{c.observaciones}</Text> : null}
       </View>
 
+      <Boton
+        titulo="Analizar un caso"
+        onPress={() => router.push({ pathname: '/clientes/analizar', params: { clienteId } })}
+      />
+
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {telefono ? (
           <Boton
