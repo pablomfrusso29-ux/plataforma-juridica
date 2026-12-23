@@ -16,7 +16,12 @@
 //     por cada fuente «por qué aplica», posición y fuerza. Además
 //     contraargumentos, estrategia, riesgos, plazo (regla del motor de plazos)
 //     y escrito sugerido. Conserva las fuentes que el abogado ya aceptó o
-//     descartó.
+//     descartó. Va en pasos cortos (voces, web, fuentes, estrategia), cada uno
+//     en su propia corrida; si se cortó, retoma desde el paso que faltaba.
+//
+//   { problema_id, accion: 'tablero_seguir' }
+//     Hace el próximo paso del tablero. Lo pide la propia función al terminar
+//     el anterior, con la misma sesión del abogado.
 //
 //   { problema_id, accion: 'redactar', tipo, lado, paso?, indicaciones? }
 //     Redacta el proyecto de un escrito (recurso, carta documento, nota,
@@ -43,6 +48,23 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 const MODELO = 'claude-opus-5-5';
 const MINUTOS_REINTENTO = 10;
+
+/**
+ * Supabase apaga cada corrida a los 150 segundos de arrancar, sin avisar, y
+ * una corrida puede atender varios pedidos. Las llamadas a la IA se cortan un
+ * poco antes, para llegar a guardar lo hecho o el error.
+ */
+const FIN_DE_LA_CORRIDA = Date.now() + 138_000;
+const tiempoRestante = () => FIN_DE_LA_CORRIDA - Date.now();
+const seAcaboElTiempo = () => tiempoRestante() <= 0;
+
+/** fetch que se corta solo cuando se acaba el tiempo de la corrida. */
+const fetchConLimite: typeof fetch = (entrada, opciones) => {
+  if (seAcaboElTiempo()) return Promise.reject(new DOMException('Se acabó el tiempo de la corrida.', 'TimeoutError'));
+  const limite = AbortSignal.timeout(Math.max(1, tiempoRestante()));
+  const signal = opciones?.signal ? AbortSignal.any([opciones.signal, limite]) : limite;
+  return fetch(entrada, { ...opciones, signal });
+};
 
 /**
  * Sitios oficiales donde se buscan fuentes (método de búsqueda de Pablo:
@@ -166,7 +188,7 @@ Deno.serve(async (req) => {
 
   const clave = Deno.env.get('ANTHROPIC_API_KEY');
   if (!clave) return responder(503, { error: 'Falta cargar la clave ANTHROPIC_API_KEY en Supabase.' });
-  const claude = new Anthropic({ apiKey: clave, maxRetries: 2, timeout: 140_000 });
+  const claude = new Anthropic({ apiKey: clave, maxRetries: 2, timeout: 140_000, fetch: fetchConLimite });
   const limite = new Date(Date.now() - MINUTOS_REINTENTO * 60_000).toISOString();
 
   if (cuerpo.accion === 'analizar' || cuerpo.accion === 'fuentes' || cuerpo.accion === 'tablero' || cuerpo.accion === 'redactar') {
@@ -232,16 +254,37 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (!problema) return responder(404, { error: 'El problema no existe o no es tuyo.' });
 
+    const limitePaso = new Date(Date.now() - SEGUNDOS_POR_PASO * 1000).toISOString();
     const { data: tomado } = await admin
       .from('problemas')
       .update({ tablero_estado: 'voces', tablero_error: null, tablero_iniciado_at: new Date().toISOString() })
       .eq('id', problemaId)
       .or(
-        `tablero_estado.is.null,tablero_estado.in.(listo,error),and(tablero_estado.in.(voces,biblioteca,web,armando),tablero_iniciado_at.lt.${limite})`,
+        `tablero_estado.is.null,tablero_estado.in.(listo,error),and(tablero_estado.in.(voces,biblioteca,web,armando,estrategia),tablero_iniciado_at.lt.${limitePaso})`,
       )
       .select('id');
     if (!tomado || tomado.length === 0) return responder(409, { error: 'Ya se está armando el tablero de este problema.' });
-    return enSegundoPlano(armarTablero(admin, claude, problemaId, userId), 'armando');
+    const errorBorrador = await prepararBorrador(admin, problemaId);
+    if (errorBorrador) {
+      await admin.from('problemas').update({ tablero_estado: 'error', tablero_error: errorBorrador }).eq('id', problemaId);
+      return responder(500, { error: errorBorrador });
+    }
+    return enSegundoPlano(avanzarTablero(admin, claude, problemaId, userId, token), 'armando');
+  }
+
+  if (cuerpo.accion === 'tablero_seguir') {
+    // A esta corrida ya casi no le queda tiempo: que lo tome otra.
+    if (tiempoRestante() < 30_000) return responder(503, { error: 'Sin tiempo para otro paso.' });
+    if (!esUuid(cuerpo.problema_id)) return responder(400, { error: 'Falta problema_id.' });
+    const problemaId = cuerpo.problema_id;
+    const { data: problema } = await admin
+      .from('problemas')
+      .select('id')
+      .eq('id', problemaId)
+      .in('user_id', colegas)
+      .maybeSingle();
+    if (!problema) return responder(404, { error: 'El problema no existe o no es tuyo.' });
+    return enSegundoPlano(avanzarTablero(admin, claude, problemaId, userId, token), 'armando');
   }
 
   if (cuerpo.accion === 'redactar') {
@@ -294,6 +337,9 @@ async function enSegundoPlano(trabajo: Promise<unknown>, estado: string) {
 }
 
 function mensajeDeError(err: unknown, accion: string): string {
+  if (seAcaboElTiempo()) {
+    return `Se cortó ${accion} porque tardó más de lo que permite el servidor. Probá de nuevo.`;
+  }
   if (err instanceof Anthropic.AuthenticationError) {
     return 'Anthropic rechazó la clave. Revisá que ANTHROPIC_API_KEY esté bien cargada en Supabase.';
   }
@@ -625,41 +671,49 @@ type Fragmento = { ref: string; url: string; titulo: string; texto: string };
 async function buscarEnWeb(
   claude: Anthropic,
   problema: string,
-): Promise<{ fragmentos: Fragmento[]; informe: string; rechazo: boolean; usos: Uso[] }> {
+): Promise<{ fragmentos: Fragmento[]; informe: string; cortada: boolean; usos: Uso[] }> {
   const mensajes: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: problema }];
   const fragmentos: Fragmento[] = [];
   const vistas = new Set<string>();
   let informe = '';
   const usos: Uso[] = [];
+  // Va guardando cada bloque apenas llega: si se acaba el tiempo, sirve lo encontrado hasta ahí.
+  const anotar = (b: Anthropic.Beta.BetaContentBlock) => {
+    if (b.type !== 'text') return;
+    informe += b.text;
+    for (const c of b.citations ?? []) {
+      if (c.type !== 'web_search_result_location' || !c.url) continue;
+      const clave = `${c.url}|${c.cited_text}`;
+      if (vistas.has(clave)) continue;
+      vistas.add(clave);
+      fragmentos.push({ ref: `W${fragmentos.length + 1}`, url: c.url, titulo: c.title ?? '', texto: c.cited_text });
+    }
+  };
   for (let vuelta = 0; vuelta < 3; vuelta++) {
-    const r = await claude.beta.messages.create({
+    const corriente = claude.beta.messages.stream({
       model: MODELO,
       max_tokens: 16000,
-      output_config: { effort: 'medium' },
+      output_config: { effort: 'low' },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       system: INSTRUCCIONES_BUSQUEDA,
-      tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 6, allowed_domains: DOMINIOS_OFICIALES }],
+      tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 4, allowed_domains: DOMINIOS_OFICIALES }],
       messages: mensajes,
     });
-    usos.push(r.usage);
-    if (r.stop_reason === 'refusal') return { fragmentos, informe, rechazo: true, usos };
-    for (const b of r.content) {
-      if (b.type === 'text') {
-        informe += b.text;
-        for (const c of b.citations ?? []) {
-          if (c.type !== 'web_search_result_location' || !c.url) continue;
-          const clave = `${c.url}|${c.cited_text}`;
-          if (vistas.has(clave)) continue;
-          vistas.add(clave);
-          fragmentos.push({ ref: `W${fragmentos.length + 1}`, url: c.url, titulo: c.title ?? '', texto: c.cited_text });
-        }
-      }
+    corriente.on('contentBlock', anotar);
+    let r: Anthropic.Beta.BetaMessage;
+    try {
+      r = await corriente.finalMessage();
+    } catch (err) {
+      if (!seAcaboElTiempo()) throw err;
+      if (corriente.currentMessage) usos.push(corriente.currentMessage.usage);
+      return { fragmentos, informe, cortada: true, usos };
     }
+    usos.push(r.usage);
     if (r.stop_reason !== 'pause_turn') break;
     mensajes.push({ role: 'assistant', content: r.content });
   }
-  return { fragmentos, informe, rechazo: false, usos };
+  return { fragmentos, informe, cortada: false, usos };
 }
 
 async function buscarFuentes(admin: SupabaseClient, claude: Anthropic, problemaId: string, userId: string) {
@@ -1279,427 +1333,622 @@ function salidaJson<T>(r: Anthropic.Beta.BetaMessage): T {
   return JSON.parse(r.content.map((b) => (b.type === 'text' ? b.text : '')).join('')) as T;
 }
 
-async function armarTablero(admin: SupabaseClient, claude: Anthropic, problemaId: string, userId: string) {
-  const etapa = (tablero_estado: string) => admin.from('problemas').update({ tablero_estado }).eq('id', problemaId);
+// El armado va en pasos (ver 20270105000000_tablero_por_pasos.sql). Cada paso
+// corre en su propio pedido, guarda lo suyo y pide el siguiente.
+
+const PASOS = ['voces', 'web', 'fuentes', 'estrategia'] as const;
+type Paso = (typeof PASOS)[number];
+const ETAPA_DE: Record<Paso, string> = { voces: 'voces', web: 'web', fuentes: 'armando', estrategia: 'estrategia' };
+
+/** Un paso que lleva más que esto se da por cortado (igual que en src/lib/tablero.ts). */
+const SEGUNDOS_POR_PASO = 180;
+/** Si un paso se queda sin tiempo, se repite solo hasta completar estos intentos. */
+const INTENTOS_POR_PASO = 2;
+const HORAS_DEL_BORRADOR = 24;
+
+type DatosBorrador = {
+  candidatas: Candidata[];
+  informe: string;
+  /** Enlace al comentario del CCyC, por artículo. */
+  comentarios: Record<string, string>;
+  huecos: string[];
+};
+
+type Contexto = {
+  admin: SupabaseClient;
+  claude: Anthropic;
+  problemaId: string;
+  userId: string;
+  intento: number;
+  etapa: (estado: string) => PromiseLike<unknown>;
+};
+
+/** La IA no quiso responder: no tiene sentido reintentar solo. */
+class Rechazo extends Error {}
+
+/** Anota los tokens de cada paso. El cupo se descuenta una sola vez, cuando el tablero queda listo. */
+const consumo = (ctx: Contexto, r: { model: string; usage: Uso }, cantidad = 0) =>
+  registrarUso(ctx.admin, ctx.userId, 'fuentes', { cantidad, modelo: r.model, usos: [r.usage] });
+
+/** Empieza de cero o, si el armado anterior quedó a medias, lo deja listo para retomar. */
+async function prepararBorrador(admin: SupabaseClient, problemaId: string): Promise<string | null> {
+  const reciente = new Date(Date.now() - HORAS_DEL_BORRADOR * 3_600_000).toISOString();
+  const libre = { intento: 0, tomado_at: null, updated_at: new Date().toISOString() };
+  const { data: retomado, error } = await admin
+    .from('tablero_borradores')
+    .update(libre)
+    .eq('problema_id', problemaId)
+    .gt('updated_at', reciente)
+    .select('problema_id');
+  if (!error && retomado.length > 0) return null;
+  const { error: errorNuevo } = await admin
+    .from('tablero_borradores')
+    .upsert({ problema_id: problemaId, paso: 'voces', datos: {}, ...libre });
+  if (!errorNuevo) return null;
+  console.error('prepararBorrador', errorNuevo.message);
+  return 'No se pudo empezar el tablero. Probá de nuevo en unos minutos.';
+}
+
+/**
+ * Pide el próximo paso en otro pedido, para que tenga su propio tiempo. Insiste
+ * mientras le quede margen a esta corrida; si no hay caso, deja el error a la vista.
+ */
+async function pedirProximoPaso(admin: SupabaseClient, problemaId: string, token: string) {
+  let motivo = '';
+  do {
+    try {
+      const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/analizar-consulta`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problema_id: problemaId, accion: 'tablero_seguir' }),
+        signal: AbortSignal.timeout(6_000),
+      });
+      await r.body?.cancel();
+      if (r.ok) return;
+      motivo = `respondió ${r.status}`;
+      if (r.status < 500) break;
+    } catch (err) {
+      motivo = detalleDeError(err);
+    }
+    // El pedido pudo haber llegado aunque no se haya visto la respuesta.
+    const { data: b } = await admin.from('tablero_borradores').select('tomado_at').eq('problema_id', problemaId).maybeSingle();
+    if (!b || b.tomado_at) return;
+    await new Promise((seguir) => setTimeout(seguir, 2_000));
+  } while (!seAcaboElTiempo());
+  console.error('pedirProximoPaso', motivo);
+  await admin
+    .from('problemas')
+    .update({ tablero_estado: 'error', tablero_error: 'El armado del tablero se interrumpió entre un paso y otro. Probá de nuevo.' })
+    .eq('id', problemaId);
+}
+
+async function avanzarTablero(admin: SupabaseClient, claude: Anthropic, problemaId: string, userId: string, token: string) {
   const fallar = (mensaje: string) =>
     admin.from('problemas').update({ tablero_estado: 'error', tablero_error: mensaje }).eq('id', problemaId);
-  const huecosServidor: string[] = [];
-  const usos: Uso[] = [];
-  let modeloUsado = MODELO;
-  // Cuenta como una búsqueda de fuentes para el cupo, aunque falle a mitad de camino.
-  const registrar = () => (usos.length ? registrarUso(admin, userId, 'fuentes', { modelo: modeloUsado, usos }) : Promise.resolve());
+  const guardar = (cambios: Record<string, unknown>) =>
+    admin
+      .from('tablero_borradores')
+      .update({ ...cambios, updated_at: new Date().toISOString() })
+      .eq('problema_id', problemaId);
+  let intento = 0;
   try {
-    const { data: p, error } = await admin
-      .from('problemas')
-      .select('titulo, hechos, pretension, camino, por_que_camino, materia, contraparte, plazos, consultas(relato, fecha)')
-      .eq('id', problemaId)
-      .single();
-    if (error || !p) throw error ?? new Error('problema');
-    const consulta = p.consultas as unknown as { relato: string | null; fecha: string } | null;
-    const problema = [
-      `Problema: ${p.titulo}`,
-      p.materia && `Materia: ${p.materia}`,
-      p.contraparte && `Contraparte: ${p.contraparte}`,
-      p.hechos && `Hechos: ${p.hechos}`,
-      p.pretension && `Lo que pide el cliente: ${p.pretension}`,
-      `Camino sugerido: ${p.camino}. ${p.por_que_camino ?? ''}`,
-      p.plazos && `Plazos mencionados: ${p.plazos}`,
-      consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`,
-      'Jurisdicción: Tierra del Fuego, Argentina.',
-    ]
-      .filter(Boolean)
-      .join('\n');
+    const { data: b, error } = await admin
+      .from('tablero_borradores')
+      .select('paso, intento, tomado_at, datos')
+      .eq('problema_id', problemaId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!b || b.tomado_at) return; // ya terminó, o lo está haciendo otra corrida
+    const paso = b.paso as Paso;
+    const { data: tomado, error: errorTomar } = await guardar({ tomado_at: new Date().toISOString(), intento: b.intento + 1 })
+      .eq('paso', paso)
+      .eq('intento', b.intento)
+      .is('tomado_at', null)
+      .select('problema_id');
+    if (errorTomar) throw errorTomar;
+    if (tomado.length === 0) return;
+    intento = b.intento + 1;
 
-    // 1. Voces del tesauro (solo de la tabla) y artículos del CCyC candidatos.
-    const { data: voces, error: errorVoces } = await admin
-      .from('voces')
-      .select('id, nombre, materia')
-      .eq('activa', true)
-      .order('nombre')
-      .range(0, 1999);
-    const listaVoces = (voces ?? []) as { id: number; nombre: string; materia: string | null }[];
-    if (errorVoces) huecosServidor.push('El tesauro de voces no está disponible todavía.');
-    const r1 = await claude.beta.messages.create({
-      model: MODELO,
-      max_tokens: 2000,
-      output_config: {
-        effort: 'low',
-        format: {
-          type: 'json_schema',
-          schema: {
-            type: 'object',
-            additionalProperties: false,
-            required: ['voces', 'ccyc', 'busqueda'],
-            properties: {
-              voces: { type: 'array', items: { type: 'integer' } },
-              ccyc: { type: 'array', items: { type: 'integer' } },
-              busqueda: { type: 'string' },
-            },
+    // Cada paso renueva la hora de inicio: la app da por cortado el que se pasa.
+    await admin
+      .from('problemas')
+      .update({ tablero_estado: ETAPA_DE[paso], tablero_error: null, tablero_iniciado_at: new Date().toISOString() })
+      .eq('id', problemaId);
+    const ctx: Contexto = {
+      admin,
+      claude,
+      problemaId,
+      userId,
+      intento,
+      etapa: (tablero_estado) => admin.from('problemas').update({ tablero_estado }).eq('id', problemaId),
+    };
+    const datos: DatosBorrador = { candidatas: [], informe: '', comentarios: {}, huecos: [], ...(b.datos as Partial<DatosBorrador>) };
+
+    if (paso === 'estrategia') {
+      await pasoEstrategia(ctx, datos);
+      await admin.from('tablero_borradores').delete().eq('problema_id', problemaId);
+      return;
+    }
+    const nuevos = paso === 'voces' ? await pasoVoces(ctx) : paso === 'web' ? await pasoWeb(ctx, datos) : await pasoFuentes(ctx, datos);
+    const { error: errorGuardar } = await guardar({
+      paso: PASOS[PASOS.indexOf(paso) + 1],
+      intento: 0,
+      tomado_at: null,
+      datos: nuevos,
+    });
+    if (errorGuardar) throw errorGuardar;
+  } catch (err) {
+    console.error('avanzarTablero', detalleDeError(err), err);
+    if (intento > 0) await guardar({ tomado_at: null });
+    if (err instanceof Rechazo || !seAcaboElTiempo() || intento === 0 || intento >= INTENTOS_POR_PASO) {
+      await fallar(err instanceof Rechazo ? err.message : mensajeDeError(err, 'el armado del tablero'));
+      return;
+    }
+  }
+  await pedirProximoPaso(admin, problemaId, token);
+}
+
+/** El problema como lo lee la IA, y su materia. */
+async function leerProblema(admin: SupabaseClient, problemaId: string) {
+  const { data: p, error } = await admin
+    .from('problemas')
+    .select('titulo, hechos, pretension, camino, por_que_camino, materia, contraparte, plazos, consultas(relato, fecha)')
+    .eq('id', problemaId)
+    .single();
+  if (error || !p) throw error ?? new Error('problema');
+  const consulta = p.consultas as unknown as { relato: string | null; fecha: string } | null;
+  const problema = [
+    `Problema: ${p.titulo}`,
+    p.materia && `Materia: ${p.materia}`,
+    p.contraparte && `Contraparte: ${p.contraparte}`,
+    p.hechos && `Hechos: ${p.hechos}`,
+    p.pretension && `Lo que pide el cliente: ${p.pretension}`,
+    `Camino sugerido: ${p.camino}. ${p.por_que_camino ?? ''}`,
+    p.plazos && `Plazos mencionados: ${p.plazos}`,
+    consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`,
+    'Jurisdicción: Tierra del Fuego, Argentina.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+  return { problema, titulo: p.titulo as string, materia: p.materia as string | null };
+}
+
+/** Paso 1: voces del tesauro y candidatas de la Biblioteca. */
+async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
+  const { admin, claude, problemaId, userId } = ctx;
+  const p = await leerProblema(admin, problemaId);
+  const { problema } = p;
+  const huecosServidor: string[] = [];
+
+  // 1. Voces del tesauro (solo de la tabla) y artículos del CCyC candidatos.
+  const { data: voces, error: errorVoces } = await admin
+    .from('voces')
+    .select('id, nombre, materia')
+    .eq('activa', true)
+    .order('nombre')
+    .range(0, 1999);
+  const listaVoces = (voces ?? []) as { id: number; nombre: string; materia: string | null }[];
+  if (errorVoces) huecosServidor.push('El tesauro de voces no está disponible todavía.');
+  const r1 = await claude.beta.messages.create({
+    model: MODELO,
+    max_tokens: 2000,
+    output_config: {
+      effort: 'low',
+      format: {
+        type: 'json_schema',
+        schema: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['voces', 'ccyc', 'busqueda'],
+          properties: {
+            voces: { type: 'array', items: { type: 'integer' } },
+            ccyc: { type: 'array', items: { type: 'integer' } },
+            busqueda: { type: 'string' },
           },
         },
       },
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system: INSTRUCCIONES_VOCES,
-      messages: [
-        {
-          role: 'user',
-          content: `${problema}\n\n<voces>\n${listaVoces.map((v) => `${v.id}|${v.nombre}${v.materia ? ` (${v.materia})` : ''}`).join('\n')}\n</voces>`,
-        },
-      ],
+    },
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    system: INSTRUCCIONES_VOCES,
+    messages: [
+      {
+        role: 'user',
+        content: `${problema}\n\n<voces>\n${listaVoces.map((v) => `${v.id}|${v.nombre}${v.materia ? ` (${v.materia})` : ''}`).join('\n')}\n</voces>`,
+      },
+    ],
+  });
+  await consumo(ctx, r1);
+  if (r1.stop_reason === 'refusal') throw new Rechazo('La IA no pudo analizar este problema.');
+  const s1 = salidaJson<{ voces: number[]; ccyc: number[]; busqueda: string }>(r1);
+  const validas = new Set(listaVoces.map((v) => v.id));
+  const vozIds = [...new Set(s1.voces.filter((id) => validas.has(id)))].slice(0, 5);
+  await admin.from('problema_voces').delete().eq('problema_id', problemaId).eq('origen', 'ia');
+  if (vozIds.length > 0) {
+    const { error: e } = await admin
+      .from('problema_voces')
+      .upsert(
+        vozIds.map((voz_id) => ({ problema_id: problemaId, voz_id, user_id: userId, origen: 'ia' })),
+        { onConflict: 'problema_id,voz_id', ignoreDuplicates: true },
+      );
+    if (e) throw e;
+  }
+
+  // 2. Biblioteca primero.
+  await ctx.etapa('biblioteca');
+  const candidatas: Candidata[] = [];
+  const q = [p.titulo, s1.busqueda].filter(Boolean).join(' ');
+  const { data: filas, error: errorBuscar } = await admin.rpc('buscar_biblioteca', {
+    q,
+    clases: null,
+    voces: vozIds.length ? vozIds : null,
+    limite: POR_CLASE,
+  });
+  if (errorBuscar) {
+    console.error('buscar_biblioteca', errorBuscar.message);
+    huecosServidor.push('La búsqueda en la Biblioteca no está disponible todavía; solo se usaron el CCyC y sitios oficiales.');
+  }
+  const deBiblioteca = ((filas ?? []) as FilaBuscar[]).filter(
+    (f) => (CLASES as readonly string[]).includes(f.clase) && !esDelTribunalDeCuentas(f.url),
+  );
+
+  // Artículos que la guía de la materia pide tener siempre a la vista.
+  const guias = guiasDe(await guiasVigentes(admin), p.materia);
+  const yaEstan = new Set(deBiblioteca.filter((f) => f.tipo === 'articulo').map((f) => f.fuente_id));
+  const deGuia = [...new Set(guias.flatMap((g) => g.articulos))].filter((id) => !yaEstan.has(id));
+
+  // Texto vigente de los artículos (resumen trae la regla del sumario validado o el texto).
+  const idsArticulos = [...yaEstan, ...deGuia];
+  const { data: arts, error: errorArts } = idsArticulos.length
+    ? await admin
+        .from('biblioteca_articulos')
+        .select('id, norma_id, numero, epigrafe, texto_vigente, url, biblioteca_normas(titulo, ambito, url)')
+        .in('id', idsArticulos)
+        .order('id')
+    : { data: [], error: null };
+  if (errorArts) console.error('biblioteca_articulos', errorArts.message);
+  const articulos = (arts ?? []) as unknown as ArticuloBiblioteca[];
+  const textoArt = new Map(articulos.map((a) => [a.id, a.texto_vigente]));
+  // El enlace del artículo abre el texto oficial en su página; si no hay, el de la norma.
+  const urlArt = new Map(articulos.map((a) => [a.id, a.url]));
+  for (const a of articulos) {
+    if (yaEstan.has(a.id) || !a.texto_vigente) continue;
+    const url = a.url ?? a.biblioteca_normas?.url ?? null;
+    deBiblioteca.push({
+      tipo: 'articulo',
+      fuente_id: a.id,
+      norma_id: a.norma_id,
+      clase: 'Normativa',
+      titulo: `${a.biblioteca_normas?.titulo ?? a.norma_id}, art. ${a.numero}${a.epigrafe ? ` — ${a.epigrafe}` : ''}`,
+      organo: a.biblioteca_normas?.ambito ?? null,
+      fecha: null,
+      resumen: a.texto_vigente,
+      url,
+      enlace_publico: !!url,
+      jerarquia: a.norma_id.startsWith('cp-') ? 3 : 4,
     });
-    usos.push(r1.usage);
-    modeloUsado = r1.model;
-    if (r1.stop_reason === 'refusal') {
-      await registrar();
-      await fallar('La IA no pudo analizar este problema.');
-      return;
-    }
-    const s1 = salidaJson<{ voces: number[]; ccyc: number[]; busqueda: string }>(r1);
-    const validas = new Set(listaVoces.map((v) => v.id));
-    const vozIds = [...new Set(s1.voces.filter((id) => validas.has(id)))].slice(0, 5);
-    await admin.from('problema_voces').delete().eq('problema_id', problemaId).eq('origen', 'ia');
-    if (vozIds.length > 0) {
-      const { error: e } = await admin
-        .from('problema_voces')
-        .upsert(
-          vozIds.map((voz_id) => ({ problema_id: problemaId, voz_id, user_id: userId, origen: 'ia' })),
-          { onConflict: 'problema_id,voz_id', ignoreDuplicates: true },
-        );
-      if (e) throw e;
-    }
-
-    // 2. Biblioteca primero.
-    await etapa('biblioteca');
-    const candidatas: Candidata[] = [];
-    const q = [p.titulo, s1.busqueda].filter(Boolean).join(' ');
-    const { data: filas, error: errorBuscar } = await admin.rpc('buscar_biblioteca', {
-      q,
-      clases: null,
-      voces: vozIds.length ? vozIds : null,
-      limite: POR_CLASE,
+  }
+  for (const f of deBiblioteca) {
+    // El CCyC llega como Doctrina (comentario); su texto oficial se trae abajo.
+    if (f.tipo === 'ccyc') continue;
+    const texto =
+      f.tipo === 'articulo' ? (textoArt.get(f.fuente_id) ?? f.resumen) : f.tipo === 'reglamentacion' ? f.resumen : null;
+    const regla = f.tipo === 'referencia' ? f.resumen : null;
+    const url = (f.tipo === 'articulo' ? urlArt.get(f.fuente_id) : null) ?? (f.enlace_publico ? f.url : null);
+    candidatas.push({
+      ref: `B${candidatas.length + 1}`,
+      clase: f.clase as Clase,
+      origen: 'biblioteca',
+      fuente_tipo: f.tipo,
+      fuente_id: f.fuente_id,
+      norma_id: f.norma_id ?? null,
+      titulo: f.titulo,
+      cita: [f.organo, f.titulo].filter(Boolean).join(', '),
+      organo: f.organo,
+      fecha: f.fecha,
+      url,
+      enlace_publico: !!url,
+      regla,
+      texto,
+      ccyc_articulo: null,
+      jerarquia: f.jerarquia,
+      contenido: recortar([f.resumen, texto && texto !== f.resumen ? texto : null].filter(Boolean).join(' · '), 1500),
     });
-    if (errorBuscar) {
-      console.error('buscar_biblioteca', errorBuscar.message);
-      huecosServidor.push('La búsqueda en la Biblioteca no está disponible todavía; solo se usaron el CCyC y sitios oficiales.');
-    }
-    const deBiblioteca = ((filas ?? []) as FilaBuscar[]).filter(
-      (f) => (CLASES as readonly string[]).includes(f.clase) && !esDelTribunalDeCuentas(f.url),
-    );
+  }
 
-    // Artículos que la guía de la materia pide tener siempre a la vista.
-    const guias = guiasDe(await guiasVigentes(admin), p.materia);
-    const yaEstan = new Set(deBiblioteca.filter((f) => f.tipo === 'articulo').map((f) => f.fuente_id));
-    const deGuia = [...new Set(guias.flatMap((g) => g.articulos))].filter((id) => !yaEstan.has(id));
-
-    // Texto vigente de los artículos (resumen trae la regla del sumario validado o el texto).
-    const idsArticulos = [...yaEstan, ...deGuia];
-    const { data: arts, error: errorArts } = idsArticulos.length
-      ? await admin
-          .from('biblioteca_articulos')
-          .select('id, norma_id, numero, epigrafe, texto_vigente, url, biblioteca_normas(titulo, ambito, url)')
-          .in('id', idsArticulos)
-          .order('id')
-      : { data: [], error: null };
-    if (errorArts) console.error('biblioteca_articulos', errorArts.message);
-    const articulos = (arts ?? []) as unknown as ArticuloBiblioteca[];
-    const textoArt = new Map(articulos.map((a) => [a.id, a.texto_vigente]));
-    // El enlace del artículo abre el texto oficial en su página; si no hay, el de la norma.
-    const urlArt = new Map(articulos.map((a) => [a.id, a.url]));
-    for (const a of articulos) {
-      if (yaEstan.has(a.id) || !a.texto_vigente) continue;
-      const url = a.url ?? a.biblioteca_normas?.url ?? null;
-      deBiblioteca.push({
-        tipo: 'articulo',
-        fuente_id: a.id,
-        norma_id: a.norma_id,
-        clase: 'Normativa',
-        titulo: `${a.biblioteca_normas?.titulo ?? a.norma_id}, art. ${a.numero}${a.epigrafe ? ` — ${a.epigrafe}` : ''}`,
-        organo: a.biblioteca_normas?.ambito ?? null,
-        fecha: null,
-        resumen: a.texto_vigente,
-        url,
-        enlace_publico: !!url,
-        jerarquia: a.norma_id.startsWith('cp-') ? 3 : 4,
-      });
+  // Artículos del CCyC: por la búsqueda y los que sugirió la IA, con texto oficial.
+  const numerosCcyc = new Set<number>(
+    [
+      ...deBiblioteca.filter((f) => f.tipo === 'ccyc').map((f) => Number(f.fuente_id)),
+      ...s1.ccyc,
+    ].filter((n) => Number.isInteger(n) && n >= 1 && n <= 2671),
+  );
+  const comentarioDe = new Map<number, string>();
+  if (numerosCcyc.size > 0) {
+    const lista = [...numerosCcyc].slice(0, 12);
+    const [{ data: ccyc }, { data: indice }] = await Promise.all([
+      admin.from('ccyc_articulos').select('articulo, epigrafe, texto, fuente_url').in('articulo', lista),
+      admin.from('ccyc_indice').select('articulo, pagina, url_pdf').in('articulo', lista),
+    ]);
+    // Enlace al comentario en la página justa (el PDF responde también por https).
+    for (const i of (indice ?? []) as { articulo: number; pagina: number | null; url_pdf: string | null }[]) {
+      if (!i.url_pdf) continue;
+      const pdf = i.url_pdf.replace(/^http:\/\//i, 'https://');
+      comentarioDe.set(i.articulo, i.pagina ? `${pdf}#page=${i.pagina}` : pdf);
     }
     for (const f of deBiblioteca) {
-      // El CCyC llega como Doctrina (comentario); su texto oficial se trae abajo.
-      if (f.tipo === 'ccyc') continue;
-      const texto =
-        f.tipo === 'articulo' ? (textoArt.get(f.fuente_id) ?? f.resumen) : f.tipo === 'reglamentacion' ? f.resumen : null;
-      const regla = f.tipo === 'referencia' ? f.resumen : null;
-      const url = (f.tipo === 'articulo' ? urlArt.get(f.fuente_id) : null) ?? (f.enlace_publico ? f.url : null);
-      candidatas.push({
-        ref: `B${candidatas.length + 1}`,
-        clase: f.clase as Clase,
-        origen: 'biblioteca',
-        fuente_tipo: f.tipo,
-        fuente_id: f.fuente_id,
-        norma_id: f.norma_id ?? null,
-        titulo: f.titulo,
-        cita: [f.organo, f.titulo].filter(Boolean).join(', '),
-        organo: f.organo,
-        fecha: f.fecha,
-        url,
-        enlace_publico: !!url,
-        regla,
-        texto,
-        ccyc_articulo: null,
-        jerarquia: f.jerarquia,
-        contenido: recortar([f.resumen, texto && texto !== f.resumen ? texto : null].filter(Boolean).join(' · '), 1500),
-      });
+      if (f.tipo === 'ccyc' && f.url) comentarioDe.set(Number(f.fuente_id), f.url);
     }
-
-    // Artículos del CCyC: por la búsqueda y los que sugirió la IA, con texto oficial.
-    const numerosCcyc = new Set<number>(
-      [
-        ...deBiblioteca.filter((f) => f.tipo === 'ccyc').map((f) => Number(f.fuente_id)),
-        ...s1.ccyc,
-      ].filter((n) => Number.isInteger(n) && n >= 1 && n <= 2671),
-    );
-    const comentarioDe = new Map<number, string>();
-    if (numerosCcyc.size > 0) {
-      const lista = [...numerosCcyc].slice(0, 12);
-      const [{ data: ccyc }, { data: indice }] = await Promise.all([
-        admin.from('ccyc_articulos').select('articulo, epigrafe, texto, fuente_url').in('articulo', lista),
-        admin.from('ccyc_indice').select('articulo, pagina, url_pdf').in('articulo', lista),
-      ]);
-      // Enlace al comentario en la página justa (el PDF responde también por https).
-      for (const i of (indice ?? []) as { articulo: number; pagina: number | null; url_pdf: string | null }[]) {
-        if (!i.url_pdf) continue;
-        const pdf = i.url_pdf.replace(/^http:\/\//i, 'https://');
-        comentarioDe.set(i.articulo, i.pagina ? `${pdf}#page=${i.pagina}` : pdf);
-      }
-      for (const f of deBiblioteca) {
-        if (f.tipo === 'ccyc' && f.url) comentarioDe.set(Number(f.fuente_id), f.url);
-      }
-      for (const a of (ccyc ?? []) as { articulo: number; epigrafe: string | null; texto: string; fuente_url: string }[]) {
-        candidatas.push({
-          ref: `C${a.articulo}`,
-          clase: 'Normativa',
-          origen: 'ccyc',
-          fuente_tipo: 'ccyc',
-          fuente_id: String(a.articulo),
-          norma_id: null,
-          titulo: `CCyC, art. ${a.articulo}${a.epigrafe ? `. ${a.epigrafe}` : ''}`,
-          cita: `Código Civil y Comercial de la Nación (Ley 26.994), art. ${a.articulo}`,
-          organo: null,
-          fecha: null,
-          url: a.fuente_url,
-          enlace_publico: true,
-          regla: null,
-          texto: a.texto,
-          ccyc_articulo: comentarioDe.has(a.articulo) ? a.articulo : null,
-          jerarquia: null,
-          contenido: recortar(a.texto, 1500),
-        });
-      }
-      const faltan = lista.filter((n) => !((ccyc ?? []) as { articulo: number }[]).some((a) => a.articulo === n));
-      if (faltan.length) console.warn('ccyc sin texto', faltan.join(','));
-    }
-
-    // Biblioteca personal del abogado (con enlace).
-    const { data: propias } = await admin
-      .from('fuentes')
-      .select('id, tipo, titulo, organismo, fecha, identificador, url, sumario')
-      .eq('user_id', userId)
-      .order('updated_at', { ascending: false })
-      .limit(30);
-    for (const f of propias ?? []) {
-      if (esDelTribunalDeCuentas(f.url)) continue;
+    for (const a of (ccyc ?? []) as { articulo: number; epigrafe: string | null; texto: string; fuente_url: string }[]) {
       candidatas.push({
-        ref: `P${candidatas.length + 1}`,
-        clase: CLASE_DE_WEB_O_PROPIA[f.tipo] ?? null,
-        origen: 'propia',
-        fuente_tipo: 'propia',
-        fuente_id: f.id,
+        ref: `C${a.articulo}`,
+        clase: 'Normativa',
+        origen: 'ccyc',
+        fuente_tipo: 'ccyc',
+        fuente_id: String(a.articulo),
         norma_id: null,
-        titulo: f.titulo,
-        cita: [f.organismo, f.titulo, f.identificador].filter(Boolean).join(', '),
-        organo: f.organismo,
-        fecha: f.fecha,
-        url: f.url,
+        titulo: `CCyC, art. ${a.articulo}${a.epigrafe ? `. ${a.epigrafe}` : ''}`,
+        cita: `Código Civil y Comercial de la Nación (Ley 26.994), art. ${a.articulo}`,
+        organo: null,
+        fecha: null,
+        url: a.fuente_url,
         enlace_publico: true,
-        regla: f.sumario,
-        texto: null,
-        ccyc_articulo: null,
+        regla: null,
+        texto: a.texto,
+        ccyc_articulo: comentarioDe.has(a.articulo) ? a.articulo : null,
         jerarquia: null,
-        contenido: recortar([f.tipo, f.organismo, f.fecha, f.identificador, f.sumario].filter(Boolean).join(' · '), 600),
+        contenido: recortar(a.texto, 1500),
       });
     }
-
-    // 3. Sitios oficiales, solo para completar lo que la Biblioteca no cubre.
-    const porClase = (c: Clase) => candidatas.filter((x) => x.clase === c && x.origen !== 'propia').length;
-    const faltaJurisprudencia = porClase('Fallos') < 2 || porClase('Precedentes') + porClase('Fallos') < 3;
-    let informe = '';
-    if (faltaJurisprudencia || porClase('Normativa') < 2) {
-      await etapa('web');
-      const web = await buscarEnWeb(claude, problema);
-      usos.push(...web.usos);
-      informe = web.informe;
-      for (const f of web.fragmentos) {
-        if (esDelTribunalDeCuentas(f.url)) continue;
-        candidatas.push({
-          ref: f.ref,
-          clase: null,
-          origen: 'web',
-          fuente_tipo: null,
-          fuente_id: null,
-          norma_id: null,
-          titulo: f.titulo || f.url,
-          cita: f.titulo || f.url,
-          organo: null,
-          fecha: null,
-          url: f.url,
-          enlace_publico: true,
-          regla: recortar(f.texto, 600),
-          texto: null,
-          ccyc_articulo: null,
-          jerarquia: null,
-          contenido: f.texto,
-        });
-      }
-    }
-
-    // 4. Armado: la IA elige entre candidatas reales; enlaces y registros los pone el servidor.
-    await etapa('armando');
-    const lista = candidatas
-      .map((c) => `[${c.ref}]${c.clase ? ` (${c.clase})` : ''} ${c.titulo}${c.organo ? ` · ${c.organo}` : ''}${c.fecha ? ` · ${c.fecha}` : ''}\n${c.contenido}`)
-      .join('\n\n');
-    const r2 = await claude.beta.messages.create({
-      model: MODELO,
-      max_tokens: 16000,
-      output_config: {
-        effort: 'high',
-        format: { type: 'json_schema', schema: esquemaTablero(Object.keys(REGLAS_PLAZO), Object.keys(ESCRITOS_IDS)) },
-      },
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system: INSTRUCCIONES_TABLERO,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            problema,
-            bloqueDeGuias(guias),
-            `<reglas_de_plazos>\n${Object.entries(REGLAS_PLAZO).map(([id, t]) => `${id}: ${t}`).join('\n')}\n</reglas_de_plazos>`,
-            `<escritos>\n${Object.entries(ESCRITOS_IDS).map(([id, t]) => `${id}: ${t}`).join('\n')}\n</escritos>`,
-            `<redacciones>\n${Object.entries(REDACCIONES).map(([id, r]) => `${id}: ${r.titulo}${r.lados.length ? ` (${r.lados.join(', ')})` : ''}`).join('\n')}\n</redacciones>`,
-            informe ? `<informe_de_busqueda_web>\n${informe}\n</informe_de_busqueda_web>` : '',
-            `<candidatas>\n${lista || '(ninguna)'}\n</candidatas>`,
-          ]
-            .filter(Boolean)
-            .join('\n\n'),
-        },
-      ],
-    });
-    usos.push(r2.usage);
-    if (r2.stop_reason === 'refusal') {
-      await registrar();
-      await fallar('La IA no pudo armar el tablero de este problema.');
-      return;
-    }
-    const s2 = salidaJson<SalidaTablero>(r2);
-
-    const porRef = new Map(candidatas.map((c) => [c.ref, c]));
-    const cuenta: Record<Clase, number> = { Normativa: 0, Precedentes: 0, Fallos: 0, Doctrina: 0 };
-    const filasFuentes: Record<string, unknown>[] = [];
-    const agregar = (c: Candidata, clase: Clase, f: SalidaTablero['fuentes'][number], extra?: Partial<Candidata>) => {
-      if (cuenta[clase] >= POR_CLASE) return;
-      cuenta[clase]++;
-      const fuerza = ['vinculante', 'orientadora', 'doctrinaria'].includes(f.fuerza) ? f.fuerza : fuerzaPorDefecto(clase);
-      const final = { ...c, ...extra };
-      filasFuentes.push({
-        user_id: userId,
-        problema_id: problemaId,
-        clase,
-        origen: final.origen,
-        fuente_tipo: final.fuente_tipo,
-        fuente_id: final.fuente_id,
-        norma_id: final.norma_id,
-        clave: final.fuente_id ? `${final.fuente_tipo}:${final.fuente_id}${clase === 'Doctrina' && final.origen === 'ccyc' ? ':comentario' : ''}` : `url:${final.url}`,
-        titulo: final.titulo,
-        // Para resultados web, la cita la redacta la IA desde el fragmento; el enlace es el real.
-        cita: final.origen === 'web' && f.cita.trim() ? f.cita.trim() : final.cita,
-        organo: final.organo,
-        fecha: final.fecha,
-        url: final.url,
-        enlace_publico: final.enlace_publico,
-        regla: final.regla,
-        texto: final.texto,
-        ccyc_articulo: final.ccyc_articulo,
-        jerarquia: final.jerarquia,
-        // Solo si está copiado del texto real que se le pasó a la IA.
-        pasaje: pasajeEstaEn(f.pasaje, extra ? [final.texto, final.regla] : [final.texto, final.regla, c.contenido]) ? f.pasaje.replace(/\s+/g, ' ').trim() : null,
-        pagina: paginaDe(final.url),
-        por_que: f.por_que.trim(),
-        posicion: ['a_favor', 'en_contra', 'neutra'].includes(f.posicion) ? f.posicion : 'neutra',
-        fuerza,
-        orden: filasFuentes.length + 1,
-      });
-    };
-    for (const f of s2.fuentes) {
-      const c = porRef.get(f.ref.trim());
-      if (!c || !f.por_que?.trim()) continue;
-      // La clase de la Biblioteca y del CCyC la fija el registro, no la IA.
-      const clase: Clase = c.clase && c.origen !== 'web' ? c.clase : (CLASES as readonly string[]).includes(f.clase) ? f.clase : 'Normativa';
-      agregar(c, clase, f);
-      // Artículo del CCyC con comentario: también en Doctrina, con «Ver comentario».
-      if (c.origen === 'ccyc' && c.ccyc_articulo) {
-        agregar(c, 'Doctrina', { ...f, fuerza: 'doctrinaria' }, {
-          titulo: `CCyC comentado, art. ${c.ccyc_articulo}`,
-          cita: `Código Civil y Comercial de la Nación comentado (Infojus), comentario al art. ${c.ccyc_articulo}`,
-          url: comentarioDe.get(c.ccyc_articulo) ?? c.url,
-          texto: null,
-        });
-      }
-    }
-
-    // Conservar lo que el abogado ya aceptó o descartó; reemplazar lo demás.
-    await admin.from('problema_fuentes').delete().eq('problema_id', problemaId).is('decision', null);
-    if (filasFuentes.length > 0) {
-      const { error: e } = await admin
-        .from('problema_fuentes')
-        .upsert(filasFuentes, { onConflict: 'problema_id,clave', ignoreDuplicates: true });
-      if (e) throw e;
-    }
-
-    const regla = s2.plazo.regla_id in REGLAS_PLAZO ? s2.plazo.regla_id : null;
-    const notificacion = /^\d{4}-\d{2}-\d{2}$/.test(s2.plazo.notificacion) ? s2.plazo.notificacion : null;
-    const vacias = CLASES.filter((c) => cuenta[c] === 0);
-    const huecos = [
-      ...huecosServidor,
-      s2.huecos.trim(),
-      vacias.length ? `Sin fuente encontrada en: ${vacias.join(', ')}.` : '',
-    ]
-      .filter(Boolean)
-      .join('\n');
-
-    const { error: errorGuardar } = await admin
-      .from('problemas')
-      .update({
-        contraargumentos: s2.contraargumentos.filter((x) => x.argumento.trim()),
-        estrategia: s2.estrategia
-          .map((x) => ({ paso: x.paso.trim(), escrito: x.escrito in REDACCIONES ? x.escrito : null }))
-          .filter((x) => x.paso),
-        lado: s2.lado === 'administracion' ? 'administracion' : 'particular',
-        riesgos: s2.riesgos.map((x) => x.trim()).filter(Boolean),
-        plazo_sugerido: { regla_id: regla, notificacion, motivo: s2.plazo.motivo.trim() || null },
-        escrito_sugerido: s2.escrito in ESCRITOS_IDS ? s2.escrito : null,
-        tablero_huecos: huecos || null,
-        tablero_estado: 'listo',
-        tablero_error: null,
-        tablero_at: new Date().toISOString(),
-      })
-      .eq('id', problemaId);
-    if (errorGuardar) throw errorGuardar;
-    await registrar();
-  } catch (err) {
-    await registrar();
-    console.error('armarTablero', detalleDeError(err), err);
-    await fallar(mensajeDeError(err, 'el armado del tablero'));
+    const faltan = lista.filter((n) => !((ccyc ?? []) as { articulo: number }[]).some((a) => a.articulo === n));
+    if (faltan.length) console.warn('ccyc sin texto', faltan.join(','));
   }
+
+  // Biblioteca personal del abogado (con enlace).
+  const { data: propias } = await admin
+    .from('fuentes')
+    .select('id, tipo, titulo, organismo, fecha, identificador, url, sumario')
+    .eq('user_id', userId)
+    .order('updated_at', { ascending: false })
+    .limit(30);
+  for (const f of propias ?? []) {
+    if (esDelTribunalDeCuentas(f.url)) continue;
+    candidatas.push({
+      ref: `P${candidatas.length + 1}`,
+      clase: CLASE_DE_WEB_O_PROPIA[f.tipo] ?? null,
+      origen: 'propia',
+      fuente_tipo: 'propia',
+      fuente_id: f.id,
+      norma_id: null,
+      titulo: f.titulo,
+      cita: [f.organismo, f.titulo, f.identificador].filter(Boolean).join(', '),
+      organo: f.organismo,
+      fecha: f.fecha,
+      url: f.url,
+      enlace_publico: true,
+      regla: f.sumario,
+      texto: null,
+      ccyc_articulo: null,
+      jerarquia: null,
+      contenido: recortar([f.tipo, f.organismo, f.fecha, f.identificador, f.sumario].filter(Boolean).join(' · '), 600),
+    });
+  }
+
+  return { candidatas, informe: '', comentarios: Object.fromEntries(comentarioDe), huecos: huecosServidor };
+}
+
+/** Paso 2: sitios oficiales, solo para completar lo que la Biblioteca no cubre. */
+async function pasoWeb(ctx: Contexto, datos: DatosBorrador): Promise<DatosBorrador> {
+  const candidatas = [...datos.candidatas];
+  const huecos = [...datos.huecos];
+  const porClase = (c: Clase) => candidatas.filter((x) => x.clase === c && x.origen !== 'propia').length;
+  const faltaJurisprudencia = porClase('Fallos') < 2 || porClase('Precedentes') + porClase('Fallos') < 3;
+  if (!faltaJurisprudencia && porClase('Normativa') >= 2) return datos;
+
+  const { problema } = await leerProblema(ctx.admin, ctx.problemaId);
+  const web = await buscarEnWeb(ctx.claude, problema);
+  await registrarUso(ctx.admin, ctx.userId, 'fuentes', { cantidad: 0, modelo: MODELO, usos: web.usos });
+  if (web.cortada) {
+    // Sin nada que mostrar, se repite; en el último intento sigue solo con la Biblioteca.
+    if (web.fragmentos.length === 0 && ctx.intento < INTENTOS_POR_PASO) throw new Error('la búsqueda web no llegó a terminar');
+    huecos.push('La búsqueda en sitios oficiales no llegó a terminar: conviene completarla a mano en los portales.');
+  }
+  for (const f of web.fragmentos) {
+    if (esDelTribunalDeCuentas(f.url)) continue;
+    candidatas.push({
+      ref: f.ref,
+      clase: null,
+      origen: 'web',
+      fuente_tipo: null,
+      fuente_id: null,
+      norma_id: null,
+      titulo: f.titulo || f.url,
+      cita: f.titulo || f.url,
+      organo: null,
+      fecha: null,
+      url: f.url,
+      enlace_publico: true,
+      regla: recortar(f.texto, 600),
+      texto: null,
+      ccyc_articulo: null,
+      jerarquia: null,
+      contenido: f.texto,
+    });
+  }
+  return { ...datos, candidatas, informe: web.informe, huecos };
+}
+
+/** Las instrucciones y el esquema son los del tablero entero; cada paso pide su parte. */
+async function pedirParte<T>(
+  ctx: Contexto,
+  partes: (keyof SalidaTablero)[],
+  bloques: string[],
+  siRechaza: string,
+): Promise<{ salida: T; respuesta: Anthropic.Beta.BetaMessage }> {
+  const esquema = esquemaTablero(Object.keys(REGLAS_PLAZO), Object.keys(ESCRITOS_IDS));
+  const schema = {
+    ...esquema,
+    required: partes,
+    properties: Object.fromEntries(partes.map((k) => [k, esquema.properties[k]])),
+  };
+  const respuesta = await ctx.claude.beta.messages.create({
+    model: MODELO,
+    max_tokens: 16000,
+    output_config: { effort: 'medium', format: { type: 'json_schema', schema } },
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    system: `${INSTRUCCIONES_TABLERO}\n\nEn este paso devolvé solo estos puntos: ${partes.join(', ')}.`,
+    messages: [{ role: 'user', content: bloques.filter(Boolean).join('\n\n') }],
+  });
+  if (respuesta.stop_reason === 'refusal') {
+    await consumo(ctx, respuesta);
+    throw new Rechazo(siRechaza);
+  }
+  return { salida: salidaJson<T>(respuesta), respuesta };
+}
+
+/** Paso 3: la IA elige entre candidatas reales; enlaces y registros los pone el servidor. */
+async function pasoFuentes(ctx: Contexto, datos: DatosBorrador): Promise<DatosBorrador> {
+  const { admin, problemaId, userId } = ctx;
+  const { candidatas, informe } = datos;
+  const comentarioDe = new Map(Object.entries(datos.comentarios).map(([n, url]) => [Number(n), url]));
+  const { problema, materia } = await leerProblema(admin, problemaId);
+  const guias = guiasDe(await guiasVigentes(admin), materia);
+  const lista = candidatas
+    .map((c) => `[${c.ref}]${c.clase ? ` (${c.clase})` : ''} ${c.titulo}${c.organo ? ` · ${c.organo}` : ''}${c.fecha ? ` · ${c.fecha}` : ''}\n${c.contenido}`)
+    .join('\n\n');
+  const { salida: s2, respuesta } = await pedirParte<Pick<SalidaTablero, 'fuentes' | 'huecos'>>(
+    ctx,
+    ['fuentes', 'huecos'],
+    [
+      problema,
+      bloqueDeGuias(guias),
+      informe ? `<informe_de_busqueda_web>\n${informe}\n</informe_de_busqueda_web>` : '',
+      `<candidatas>\n${lista || '(ninguna)'}\n</candidatas>`,
+    ],
+    'La IA no pudo elegir las fuentes de este problema.',
+  );
+  await consumo(ctx, respuesta);
+
+  const porRef = new Map(candidatas.map((c) => [c.ref, c]));
+  const cuenta: Record<Clase, number> = { Normativa: 0, Precedentes: 0, Fallos: 0, Doctrina: 0 };
+  const filasFuentes: Record<string, unknown>[] = [];
+  const agregar = (c: Candidata, clase: Clase, f: SalidaTablero['fuentes'][number], extra?: Partial<Candidata>) => {
+    if (cuenta[clase] >= POR_CLASE) return;
+    cuenta[clase]++;
+    const fuerza = ['vinculante', 'orientadora', 'doctrinaria'].includes(f.fuerza) ? f.fuerza : fuerzaPorDefecto(clase);
+    const final = { ...c, ...extra };
+    filasFuentes.push({
+      user_id: userId,
+      problema_id: problemaId,
+      clase,
+      origen: final.origen,
+      fuente_tipo: final.fuente_tipo,
+      fuente_id: final.fuente_id,
+      norma_id: final.norma_id,
+      clave: final.fuente_id ? `${final.fuente_tipo}:${final.fuente_id}${clase === 'Doctrina' && final.origen === 'ccyc' ? ':comentario' : ''}` : `url:${final.url}`,
+      titulo: final.titulo,
+      // Para resultados web, la cita la redacta la IA desde el fragmento; el enlace es el real.
+      cita: final.origen === 'web' && f.cita.trim() ? f.cita.trim() : final.cita,
+      organo: final.organo,
+      fecha: final.fecha,
+      url: final.url,
+      enlace_publico: final.enlace_publico,
+      regla: final.regla,
+      texto: final.texto,
+      ccyc_articulo: final.ccyc_articulo,
+      jerarquia: final.jerarquia,
+      // Solo si está copiado del texto real que se le pasó a la IA.
+      pasaje: pasajeEstaEn(f.pasaje, extra ? [final.texto, final.regla] : [final.texto, final.regla, c.contenido]) ? f.pasaje.replace(/\s+/g, ' ').trim() : null,
+      pagina: paginaDe(final.url),
+      por_que: f.por_que.trim(),
+      posicion: ['a_favor', 'en_contra', 'neutra'].includes(f.posicion) ? f.posicion : 'neutra',
+      fuerza,
+      orden: filasFuentes.length + 1,
+    });
+  };
+  for (const f of s2.fuentes) {
+    const c = porRef.get(f.ref.trim());
+    if (!c || !f.por_que?.trim()) continue;
+    // La clase de la Biblioteca y del CCyC la fija el registro, no la IA.
+    const clase: Clase = c.clase && c.origen !== 'web' ? c.clase : (CLASES as readonly string[]).includes(f.clase) ? f.clase : 'Normativa';
+    agregar(c, clase, f);
+    // Artículo del CCyC con comentario: también en Doctrina, con «Ver comentario».
+    if (c.origen === 'ccyc' && c.ccyc_articulo) {
+      agregar(c, 'Doctrina', { ...f, fuerza: 'doctrinaria' }, {
+        titulo: `CCyC comentado, art. ${c.ccyc_articulo}`,
+        cita: `Código Civil y Comercial de la Nación comentado (Infojus), comentario al art. ${c.ccyc_articulo}`,
+        url: comentarioDe.get(c.ccyc_articulo) ?? c.url,
+        texto: null,
+      });
+    }
+  }
+
+  // Conservar lo que el abogado ya aceptó o descartó; reemplazar lo demás.
+  await admin.from('problema_fuentes').delete().eq('problema_id', problemaId).is('decision', null);
+  if (filasFuentes.length > 0) {
+    const { error: e } = await admin
+      .from('problema_fuentes')
+      .upsert(filasFuentes, { onConflict: 'problema_id,clave', ignoreDuplicates: true });
+    if (e) throw e;
+  }
+
+  const vacias = CLASES.filter((c) => cuenta[c] === 0);
+  const huecos = [...datos.huecos, s2.huecos.trim(), vacias.length ? `Sin fuente encontrada en: ${vacias.join(', ')}.` : ''].filter(Boolean);
+  // Lo elegido ya quedó en problema_fuentes: el último paso solo necesita los huecos.
+  return { candidatas: [], informe: '', comentarios: {}, huecos };
+}
+
+/** Paso 4: contraargumentos, estrategia, riesgos, plazo y escrito, sobre las fuentes elegidas. */
+async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
+  const { admin, problemaId } = ctx;
+  const { problema, materia } = await leerProblema(admin, problemaId);
+  const guias = guiasDe(await guiasVigentes(admin), materia);
+  const { data: fuentes, error } = await admin
+    .from('problema_fuentes')
+    .select('clase, titulo, cita, posicion, por_que, pasaje, regla, texto')
+    .eq('problema_id', problemaId)
+    .or('decision.is.null,decision.eq.aceptada')
+    .order('orden');
+  if (error) throw error;
+  const lista = (fuentes ?? [])
+    .map((f, i) => `[F${i + 1}] (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}\nPor qué aplica: ${f.por_que}\n${recortar(f.texto ?? f.regla ?? f.pasaje, 1500)}`)
+    .join('\n\n');
+  const { salida: s2, respuesta } = await pedirParte<Omit<SalidaTablero, 'fuentes' | 'huecos'>>(
+    ctx,
+    ['contraargumentos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'lado'],
+    [
+      problema,
+      bloqueDeGuias(guias),
+      `<reglas_de_plazos>\n${Object.entries(REGLAS_PLAZO).map(([id, t]) => `${id}: ${t}`).join('\n')}\n</reglas_de_plazos>`,
+      `<escritos>\n${Object.entries(ESCRITOS_IDS).map(([id, t]) => `${id}: ${t}`).join('\n')}\n</escritos>`,
+      `<redacciones>\n${Object.entries(REDACCIONES).map(([id, r]) => `${id}: ${r.titulo}${r.lados.length ? ` (${r.lados.join(', ')})` : ''}`).join('\n')}\n</redacciones>`,
+      `Fuentes ya elegidas para este problema. Al mencionarlas, usá su cita y no el número entre corchetes.\n<candidatas>\n${lista || '(ninguna)'}\n</candidatas>`,
+    ],
+    'La IA no pudo armar la estrategia de este problema.',
+  );
+
+  const regla = s2.plazo.regla_id in REGLAS_PLAZO ? s2.plazo.regla_id : null;
+  const notificacion = /^\d{4}-\d{2}-\d{2}$/.test(s2.plazo.notificacion) ? s2.plazo.notificacion : null;
+  const { error: errorGuardar } = await admin
+    .from('problemas')
+    .update({
+      contraargumentos: s2.contraargumentos.filter((x) => x.argumento.trim()),
+      estrategia: s2.estrategia
+        .map((x) => ({ paso: x.paso.trim(), escrito: x.escrito in REDACCIONES ? x.escrito : null }))
+        .filter((x) => x.paso),
+      lado: s2.lado === 'administracion' ? 'administracion' : 'particular',
+      riesgos: s2.riesgos.map((x) => x.trim()).filter(Boolean),
+      plazo_sugerido: { regla_id: regla, notificacion, motivo: s2.plazo.motivo.trim() || null },
+      escrito_sugerido: s2.escrito in ESCRITOS_IDS ? s2.escrito : null,
+      tablero_huecos: datos.huecos.join('\n') || null,
+      tablero_estado: 'listo',
+      tablero_error: null,
+      tablero_at: new Date().toISOString(),
+    })
+    .eq('id', problemaId);
+  if (errorGuardar) throw errorGuardar;
+  await consumo(ctx, respuesta, 1);
 }
 
 // --- Redacción de escritos ---------------------------------------------------

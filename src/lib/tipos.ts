@@ -397,7 +397,7 @@ export type Problema = {
 };
 
 /** Etapa del armado del tablero de un problema. */
-export type EstadoTablero = 'voces' | 'biblioteca' | 'web' | 'armando' | 'listo' | 'error' | null;
+export type EstadoTablero = 'voces' | 'biblioteca' | 'web' | 'armando' | 'estrategia' | 'listo' | 'error' | null;
 
 export type PlazoSugerido = {
   /** Id de una regla de src/lib/plazos/reglas.ts, o null si ninguna aplica. */

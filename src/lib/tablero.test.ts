@@ -10,7 +10,10 @@ import {
   armarInforme,
   citaParaCopiar,
   enItems,
+  errorDelTablero,
   estadoSeccion,
+  SEGUNDOS_POR_PASO,
+  tableroEnCurso,
   informeAHtml,
   LEYENDA_IA,
   plazoDelProblema,
@@ -141,6 +144,30 @@ test('estado de cada sección según la etapa del armado', () => {
   const trabado = { ...enWeb, tablero_iniciado_at: '2026-12-20T11:00:00Z' };
   assert.equal(estadoSeccion(trabado, 'Fallos', ahora).tipo, 'error');
   assert.equal(estadoSeccion({ ...enWeb, tablero_estado: null }, 'Fallos', ahora).tipo, 'pendiente');
+});
+
+test('un armado cortado muestra el error y conserva lo que ya se encontró', () => {
+  const ahora = Date.parse('2026-12-20T12:00:00Z');
+  const enCurso = { tablero_estado: 'web' as const, tablero_error: null, tablero_iniciado_at: '2026-12-20T11:58:00Z' };
+  assert.equal(errorDelTablero(enCurso, ahora), null);
+  assert.equal(tableroEnCurso(enCurso, ahora), true);
+  // Supabase corta a los 150 segundos sin avisar: pasados los 180, se da por cortado.
+  const cortado = { ...enCurso, tablero_iniciado_at: '2026-12-20T11:56:50Z' };
+  assert.match(errorDelTablero(cortado, ahora) ?? '', /se cortó/);
+  assert.equal(tableroEnCurso(cortado, ahora), false);
+  assert.equal(estadoSeccion(cortado, 'Fallos', ahora).tipo, 'error');
+  assert.equal(estadoSeccion(cortado, 'Fallos', ahora, true).tipo, 'lista');
+  const conError = { ...enCurso, tablero_estado: 'error' as const, tablero_error: 'Sin saldo.' };
+  assert.equal(errorDelTablero(conError, ahora), 'Sin saldo.');
+  // Con las fuentes guardadas, se ven mientras se arma la estrategia.
+  const enEstrategia = { ...enCurso, tablero_estado: 'estrategia' as const };
+  assert.equal(estadoSeccion(enEstrategia, 'Normativa', ahora).tipo, 'lista');
+  assert.equal(estadoSeccion(enEstrategia, 'estrategia', ahora).tipo, 'cargando');
+});
+
+test('el servidor y la app dan por cortado un paso con el mismo límite', () => {
+  const servidor = readFileSync('supabase/functions/analizar-consulta/index.ts', 'utf8');
+  assert.equal(Number(/const SEGUNDOS_POR_PASO = (\d+);/.exec(servidor)?.[1]), SEGUNDOS_POR_PASO);
 });
 
 test('calcula el plazo con el motor y muestra la norma', () => {

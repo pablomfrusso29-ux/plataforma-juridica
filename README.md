@@ -295,6 +295,8 @@ psql -d pjtest -1 -f supabase/migrations/20270102000000_tablero_analisis.sql
 psql -d pjtest -f supabase/tests/99-tablero.sql
 psql -d pjtest -1 -f supabase/migrations/20270103000000_redaccion_escritos.sql
 psql -d pjtest -f supabase/tests/99b-redaccion.sql
+psql -d pjtest -1 -f supabase/migrations/20270105000000_tablero_por_pasos.sql
+psql -d pjtest -f supabase/tests/99d-tablero-por-pasos.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.
@@ -349,6 +351,16 @@ Puesta en marcha: migración `20270104000000_guias_y_enlace_por_articulo.sql`,
 después `supabase/datos/leyes_141_133.sql` y `supabase/datos/guias.sql` (las dos
 cargas se pueden repetir) y volver a publicar `analizar-consulta`. Prueba en
 `supabase/tests/99c-guias.sql`.
+
+## Límite de tiempo del servidor
+
+Supabase apaga cada corrida de una función a los 150 segundos, sin avisar. Por eso
+el Tablero se arma en cuatro pasos (voces, sitios oficiales, fuentes y estrategia),
+cada uno en su propio pedido. Lo que falta hacer queda en `tablero_borradores`: si
+un paso se corta, se repite solo una vez y, si vuelve a fallar, la app muestra el
+error con «Reintentar», que sigue desde ese paso. El cupo se descuenta recién
+cuando el tablero queda listo. Puesta en marcha: migración
+`20270105000000_tablero_por_pasos.sql` y volver a publicar `analizar-consulta`.
 
 ## Controles antes de subir cambios
 
