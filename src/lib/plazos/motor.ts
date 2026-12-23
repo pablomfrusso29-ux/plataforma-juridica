@@ -90,8 +90,8 @@ export function calcularPlazo(args: {
   const avisos: string[] = [];
   const reglas = COMPUTO[fuero];
 
-  // El día de la notificación no se cuenta.
-  recorrido.push({ fecha: notificacion, numero: null, motivo: 'Día de la notificación (no se cuenta)' });
+  // El día de la notificación (o de la presentación) no se cuenta.
+  recorrido.push({ fecha: notificacion, numero: null, motivo: 'Día de inicio (no se cuenta)' });
 
   let contados = 0;
   let d = notificacion;

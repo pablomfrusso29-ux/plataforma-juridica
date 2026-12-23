@@ -20,7 +20,7 @@ import {
   citaParaCopiar,
   type Seccion as IdSeccion,
 } from '@/lib/tablero';
-import { buscarRegla, calcularPlazo } from '@/lib/plazos';
+import { buscarRegla, calcularPlazo, verboPlazo } from '@/lib/plazos';
 import {
   NOMBRE_CAMINO,
   NOMBRE_FUERZA,
@@ -284,16 +284,20 @@ function SeccionPlazos({ p }: { p: Problema }) {
             backgroundColor: vencimiento ? color.urgenteSuave : color.superficie,
           }}>
           {vencimiento ? (
-            <Text style={{ fontSize: 17, fontWeight: '700', color: color.urgente }}>Vence el {formatoLargo(vencimiento)}</Text>
+            <Text style={{ fontSize: 17, fontWeight: '700', color: color.urgente }}>{verboPlazo(regla)} el {formatoLargo(vencimiento)}</Text>
           ) : null}
           <Text selectable style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>
             {descripcionRegla(regla)}
           </Text>
           {s?.notificacion ? (
-            <TextoSuave chico>Notificación según el relato: {formatoLargo(s.notificacion)}. Verificala en la cédula.</TextoSuave>
+            <TextoSuave chico>
+              {regla.obligado
+                ? `Corre desde ${regla.desde}. Fecha según el relato: ${formatoLargo(s.notificacion)}. Verificala en el cargo de recepción.`
+                : `Notificación según el relato: ${formatoLargo(s.notificacion)}. Verificala en la cédula.`}
+            </TextoSuave>
           ) : (
             <Campo
-              etiqueta="Fecha de notificación (para calcular)"
+              etiqueta={regla.obligado ? `Fecha de ${regla.desde} (para calcular)` : 'Fecha de notificación (para calcular)'}
               value={fechaTexto}
               onChangeText={setFechaTexto}
               placeholder="dd/mm/aaaa"

@@ -286,6 +286,31 @@ function detalleDeError(err: unknown): string {
   return texto.length > 400 ? texto.slice(0, 400) + '…' : texto;
 }
 
+// --- Guías por materia (ver 20270104000000_guias_y_enlace_por_articulo.sql) --
+
+type Guia = { materia: string; titulo: string; alias: string[]; articulos: string[]; contenido: string };
+
+/** Guías vigentes. Sin la migración o sin guías cargadas, sigue sin ellas. */
+async function guiasVigentes(admin: SupabaseClient): Promise<Guia[]> {
+  const { data, error } = await admin
+    .from('guias_materia')
+    .select('materia, titulo, alias, articulos, contenido')
+    .eq('estado', 'vigente')
+    .order('materia');
+  if (error) console.error('guias_materia', error.message);
+  return (data ?? []) as Guia[];
+}
+
+/** Las guías que corresponden a la materia de un problema. */
+function guiasDe(guias: Guia[], materia: string | null): Guia[] {
+  const m = (materia ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return m ? guias.filter((g) => g.alias.some((a) => m.includes(a))) : [];
+}
+
+function bloqueDeGuias(guias: Guia[]): string {
+  return guias.map((g) => `<guia materia="${g.materia}" titulo="${g.titulo}">\n${g.contenido}\n</guia>`).join('\n\n');
+}
+
 // --- Análisis de la consulta -------------------------------------------------
 
 const CAMINOS = [
@@ -386,6 +411,7 @@ Reglas que no se negocian:
 - No cites normas, artículos, fallos, dictámenes ni doctrina: las fuentes se buscan después, en un paso aparte, con enlace a la fuente oficial. Si el cliente nombra una norma, repetila tal como la dijo.
 - Usá solo lo que surge de la consulta. Si algo no se sabe, decilo en preguntas en lugar de suponerlo.
 - Nombrá a las personas solo por su rol (el cliente, el propietario, la empresa contratista, el administrador), nunca por su nombre, en todos los campos.
+- Si te paso guías del estudio por materia, usá la de la materia de cada problema para elegir el camino y para completar preguntas, documentos y plazos. No traslades sus citas a la respuesta ni la apliques a otra materia.
 - Si no surge ningún problema jurídico, devolvé la lista vacía y explicalo en el resumen.`;
 
 async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: string, userId: string) {
@@ -429,6 +455,9 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
       await fallar('La consulta está vacía: escribí lo que contó el cliente, subí un audio o adjuntá un documento.');
       return;
     }
+
+    const guias = await guiasVigentes(admin);
+    if (guias.length) partes.push(bloqueDeGuias(guias));
 
     const respuesta = await claude.beta.messages.create({
       model: MODELO,
@@ -850,6 +879,14 @@ const REGLAS_PLAZO: Record<string, string> = {
   'adm-alegato': 'Alegato en procedimiento administrativo',
   'adm-supletorio': 'Trámites, traslados, vistas e informes administrativos sin plazo fijado',
   'adm-revision': 'Recurso de revisión administrativo',
+  'adm-recurso-sin-indicacion': 'Recurso administrativo cuando la notificación no indicó qué recursos había',
+  'adm-alzada': 'Recurso de alzada contra actos de entes autárquicos o descentralizados TDF',
+  'adm-reclamo': 'Reclamo administrativo por hechos, omisiones, actos generales o reglamentos (desde que se conocieron)',
+  'adm-silencio': 'Silencio de la Administración sin plazo especial (desde la petición; no vence nada del abogado)',
+  'adm-silencio-pronto-despacho': 'Silencio después de un pronto despacho ya presentado (desde esa presentación)',
+  'adm-resolver-reconsideracion': 'Plazo de la Administración para resolver una reconsideración ya presentada (desde la interposición)',
+  'adm-resolver-jerarquico': 'Plazo de la Administración para resolver un jerárquico (desde que vencen los 5 días para ampliarlo)',
+  'adm-resolver-reclamo': 'Plazo de la Administración para resolver un reclamo ya presentado (desde la presentación)',
   'ca-demanda': 'Demanda contencioso administrativa (desde que se agota la vía)',
   'ca-lesividad': 'Acción de lesividad',
   'ca-contestacion': 'Contestación de demanda contencioso administrativa (ordinario)',
@@ -927,6 +964,16 @@ type FilaBuscar = {
   jerarquia: number | null;
 };
 
+type ArticuloBiblioteca = {
+  id: string;
+  norma_id: string;
+  numero: string;
+  epigrafe: string | null;
+  texto_vigente: string | null;
+  url: string | null;
+  biblioteca_normas: { titulo: string; ambito: string | null; url: string | null } | null;
+};
+
 const INSTRUCCIONES_VOCES = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina.
 
 Te paso un problema jurídico y la lista cerrada de voces del tesauro del estudio (id y nombre). Elegí:
@@ -953,6 +1000,8 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
 5. plazo: si alguna de las reglas de plazos de la lista aplica a lo que hay que hacer ahora, su id y la fecha de notificación si surge del relato (AAAA-MM-DD, si no, cadena vacía), y en motivo una línea que explique. Si ninguna aplica, regla_id "ninguna" y explicá en motivo qué plazo podría estar corriendo y que hay que verificarlo, sin calcular fechas.
 6. escrito: el id del escrito precargado que conviene preparar, o "ninguno".
 7. huecos: qué no se encontró, en una o dos líneas por tema, empezando por «Sin fuente encontrada:». Ejemplo: «Sin fuente encontrada: jurisprudencia del STJ sobre filtraciones desde partes comunes.»
+
+Si te paso una guía del estudio para la materia, seguila: orden de las normas, plazos, trampas y escritos de cada lado. Orienta el análisis, pero no es una fuente: lo que cites tiene que estar en la lista de candidatas.
 
 Reglas que no se negocian:
 - Nunca menciones una norma, artículo, fallo, dictamen ni doctrina que no esté en la lista de candidatas. Si hace falta y no está, va en huecos.
@@ -1194,18 +1243,49 @@ async function armarTablero(admin: SupabaseClient, claude: Anthropic, problemaId
       (f) => (CLASES as readonly string[]).includes(f.clase) && !esDelTribunalDeCuentas(f.url),
     );
 
+    // Artículos que la guía de la materia pide tener siempre a la vista.
+    const guias = guiasDe(await guiasVigentes(admin), p.materia);
+    const yaEstan = new Set(deBiblioteca.filter((f) => f.tipo === 'articulo').map((f) => f.fuente_id));
+    const deGuia = [...new Set(guias.flatMap((g) => g.articulos))].filter((id) => !yaEstan.has(id));
+
     // Texto vigente de los artículos (resumen trae la regla del sumario validado o el texto).
-    const idsArticulos = deBiblioteca.filter((f) => f.tipo === 'articulo').map((f) => f.fuente_id);
-    const { data: arts } = idsArticulos.length
-      ? await admin.from('biblioteca_articulos').select('id, texto_vigente').in('id', idsArticulos)
-      : { data: [] };
-    const textoArt = new Map(((arts ?? []) as { id: string; texto_vigente: string | null }[]).map((a) => [a.id, a.texto_vigente]));
+    const idsArticulos = [...yaEstan, ...deGuia];
+    const { data: arts, error: errorArts } = idsArticulos.length
+      ? await admin
+          .from('biblioteca_articulos')
+          .select('id, norma_id, numero, epigrafe, texto_vigente, url, biblioteca_normas(titulo, ambito, url)')
+          .in('id', idsArticulos)
+          .order('id')
+      : { data: [], error: null };
+    if (errorArts) console.error('biblioteca_articulos', errorArts.message);
+    const articulos = (arts ?? []) as unknown as ArticuloBiblioteca[];
+    const textoArt = new Map(articulos.map((a) => [a.id, a.texto_vigente]));
+    // El enlace del artículo abre el texto oficial en su página; si no hay, el de la norma.
+    const urlArt = new Map(articulos.map((a) => [a.id, a.url]));
+    for (const a of articulos) {
+      if (yaEstan.has(a.id) || !a.texto_vigente) continue;
+      const url = a.url ?? a.biblioteca_normas?.url ?? null;
+      deBiblioteca.push({
+        tipo: 'articulo',
+        fuente_id: a.id,
+        norma_id: a.norma_id,
+        clase: 'Normativa',
+        titulo: `${a.biblioteca_normas?.titulo ?? a.norma_id}, art. ${a.numero}${a.epigrafe ? ` — ${a.epigrafe}` : ''}`,
+        organo: a.biblioteca_normas?.ambito ?? null,
+        fecha: null,
+        resumen: a.texto_vigente,
+        url,
+        enlace_publico: !!url,
+        jerarquia: a.norma_id.startsWith('cp-') ? 3 : 4,
+      });
+    }
     for (const f of deBiblioteca) {
       // El CCyC llega como Doctrina (comentario); su texto oficial se trae abajo.
       if (f.tipo === 'ccyc') continue;
       const texto =
         f.tipo === 'articulo' ? (textoArt.get(f.fuente_id) ?? f.resumen) : f.tipo === 'reglamentacion' ? f.resumen : null;
       const regla = f.tipo === 'referencia' ? f.resumen : null;
+      const url = (f.tipo === 'articulo' ? urlArt.get(f.fuente_id) : null) ?? (f.enlace_publico ? f.url : null);
       candidatas.push({
         ref: `B${candidatas.length + 1}`,
         clase: f.clase as Clase,
@@ -1217,8 +1297,8 @@ async function armarTablero(admin: SupabaseClient, claude: Anthropic, problemaId
         cita: [f.organo, f.titulo].filter(Boolean).join(', '),
         organo: f.organo,
         fecha: f.fecha,
-        url: f.enlace_publico ? f.url : null,
-        enlace_publico: !!f.enlace_publico && !!f.url,
+        url,
+        enlace_publico: !!url,
         regla,
         texto,
         ccyc_articulo: null,
@@ -1358,6 +1438,7 @@ async function armarTablero(admin: SupabaseClient, claude: Anthropic, problemaId
           role: 'user',
           content: [
             problema,
+            bloqueDeGuias(guias),
             `<reglas_de_plazos>\n${Object.entries(REGLAS_PLAZO).map(([id, t]) => `${id}: ${t}`).join('\n')}\n</reglas_de_plazos>`,
             `<escritos>\n${Object.entries(ESCRITOS_IDS).map(([id, t]) => `${id}: ${t}`).join('\n')}\n</escritos>`,
             informe ? `<informe_de_busqueda_web>\n${informe}\n</informe_de_busqueda_web>` : '',
