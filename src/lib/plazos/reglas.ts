@@ -2,7 +2,8 @@
  * Plazos de Tierra del Fuego con la norma que los funda.
  *
  * Solo se cargan plazos cuyo texto pudimos leer. Los de la Ley 147 se
- * cotejaron el 21/12/2026 con la edición digital oficial de la Legislatura.
+ * cotejaron el 21/12/2026 con la edición digital oficial de la Legislatura, y
+ * los de las Leyes 141 y 133 el 23/12/2026.
  * Cuando la fuente no es el texto oficial, `fuente.oficial` es false y la app
  * lo muestra.
  */
@@ -30,16 +31,21 @@ export type Regla = {
   desde: string;
   fuente: Fuente;
   nota?: string;
+  /**
+   * 'administracion': el plazo lo tiene la Administración para resolver, no el
+   * abogado para presentar. No hay plazo de gracia: al cumplirse sin respuesta
+   * se abre el paso siguiente, que explica `alCumplirse`.
+   */
+  obligado?: 'administracion';
+  /** Qué se puede hacer desde el día siguiente (solo con `obligado`). */
+  alCumplirse?: string;
 };
 
-const LEY_141: Omit<Fuente, 'norma'> = {
-  url: 'https://www.legistdf.gob.ar/lp/leyes/Provinciales/LEYP141.pdf',
-  oficial: true,
-};
-const LEY_133: Omit<Fuente, 'norma'> = {
-  url: 'https://legistdf.gob.ar/lp/leyes/Provinciales/LEYP133.pdf',
-  oficial: true,
-};
+/** Leyes 141 y 133 en la edición digital de la Legislatura, abierta en la página del artículo. */
+const EDICION_141_133 = 'https://www.legistdf.gob.ar/lp/leyes/Ediciones%20Digitales/Ley%20141-133-110-162.pdf';
+function ley(numero: 141 | 133, articulo: string, pagina: number): Fuente {
+  return { norma: `Ley ${numero} (TDF), ${articulo}`, url: `${EDICION_141_133}#page=${pagina}`, oficial: true };
+}
 const CPCC_OFICIAL: Omit<Fuente, 'norma'> = {
   url: 'https://www.legistdf.gob.ar/lp/leyes/Ediciones%20Digitales/147%20Final.pdf',
   oficial: true,
@@ -58,15 +64,14 @@ export const NOMBRE_TIPO_DIAS: Record<TipoDias, string> = {
 
 export const COMPUTO: Record<Fuero, ReglaComputo> = {
   administrativo: {
-    computo: { ...LEY_141, norma: 'Ley 141 (TDF), arts. 59 y 60' },
+    computo: ley(141, 'arts. 59 y 60', 12),
     gracia: {
-      ...LEY_141,
-      norma: 'Ley 141 (TDF), art. 61',
+      ...ley(141, 'art. 61', 12),
       detalle: 'dentro de las dos primeras horas del horario administrativo',
     },
   },
   contencioso: {
-    computo: { ...LEY_133, norma: 'Ley 133 (TDF), art. 15' },
+    computo: ley(133, 'art. 15', 28),
     gracia: {
       ...CPCC_OFICIAL,
       norma: 'Ley 147 (TDF), art. 139.3, aplicable por art. 16 Ley 133',
@@ -98,7 +103,7 @@ export const REGLAS: Regla[] = [
     dias: 10,
     tipoDias: 'habiles_administrativos',
     desde: 'la notificación del acto',
-    fuente: { ...LEY_141, norma: 'Ley 141 (TDF), art. 127' },
+    fuente: ley(141, 'art. 127', 18),
   },
   {
     id: 'adm-jerarquico',
@@ -107,7 +112,7 @@ export const REGLAS: Regla[] = [
     dias: 15,
     tipoDias: 'habiles_administrativos',
     desde: 'la notificación del acto',
-    fuente: { ...LEY_141, norma: 'Ley 141 (TDF), art. 134' },
+    fuente: ley(141, 'art. 134', 19),
   },
   {
     id: 'adm-aclaratoria',
@@ -116,7 +121,7 @@ export const REGLAS: Regla[] = [
     dias: 5,
     tipoDias: 'habiles_administrativos',
     desde: 'la notificación del acto definitivo',
-    fuente: { ...LEY_141, norma: 'Ley 141 (TDF), art. 147' },
+    fuente: ley(141, 'art. 147', 20),
   },
   {
     id: 'adm-alegato',
@@ -125,7 +130,7 @@ export const REGLAS: Regla[] = [
     dias: 10,
     tipoDias: 'habiles_administrativos',
     desde: 'la notificación de la vista',
-    fuente: { ...LEY_141, norma: 'Ley 141 (TDF), art. 85' },
+    fuente: ley(141, 'art. 85', 14),
   },
   {
     id: 'adm-supletorio',
@@ -134,7 +139,7 @@ export const REGLAS: Regla[] = [
     dias: 5,
     tipoDias: 'habiles_administrativos',
     desde: 'la notificación',
-    fuente: { ...LEY_141, norma: 'Ley 141 (TDF), art. 62' },
+    fuente: ley(141, 'art. 62', 12),
   },
   {
     id: 'adm-revision',
@@ -143,8 +148,99 @@ export const REGLAS: Regla[] = [
     dias: 30,
     tipoDias: 'habiles_administrativos',
     desde: 'que se recobran los documentos, cesa la fuerza mayor o se comprueban los hechos',
-    fuente: { ...LEY_141, norma: 'Ley 141 (TDF), art. 142' },
+    fuente: ley(141, 'art. 142', 20),
     nota: 'Cargá como fecha de inicio el día en que ocurrió el hecho que habilita la revisión.',
+  },
+  {
+    id: 'adm-recurso-sin-indicacion',
+    fuero: 'administrativo',
+    titulo: 'Recurso, si la notificación no indicó los recursos',
+    dias: 90,
+    tipoDias: 'habiles_administrativos',
+    desde: 'la notificación que no indicó los recursos',
+    fuente: ley(141, 'art. 54', 11),
+    nota: 'Reemplaza al plazo de 10 o 15 días solo si la notificación no indicó qué recursos había. Si lo que omitió es que el acto agotaba la vía administrativa, el plazo para demandar empieza cuando terminan estos 90 días. En procedimientos especiales con recurso judicial directo que no se indicó, el plazo empieza a los 60 días de la notificación.',
+  },
+  {
+    id: 'adm-alzada',
+    fuero: 'administrativo',
+    titulo: 'Recurso de alzada (entes autárquicos o descentralizados)',
+    dias: 15,
+    tipoDias: 'habiles_administrativos',
+    desde: 'la notificación del acto',
+    fuente: ley(141, 'arts. 134 y 140', 19),
+    nota: 'El art. 140 aplica en forma supletoria el plazo del recurso jerárquico. Solo procede por razones de legitimidad, y elegir la vía judicial hace perder la administrativa (art. 138).',
+  },
+  {
+    id: 'adm-reclamo',
+    fuero: 'administrativo',
+    titulo: 'Reclamo por hechos, omisiones, actos generales o reglamentos',
+    dias: 30,
+    tipoDias: 'habiles_administrativos',
+    desde: 'la toma de conocimiento',
+    fuente: ley(141, 'art. 149', 20),
+    nota: 'Cargá como fecha de inicio el día en que se conoció el hecho, la omisión o el acto general. La prueba se ofrece con el reclamo. El art. 152 enumera los casos en que no hace falta reclamar antes.',
+  },
+
+  // Plazos de la Administración para resolver: si se cumplen, hay silencio.
+  {
+    id: 'adm-silencio',
+    fuero: 'administrativo',
+    titulo: 'Silencio de la Administración sin plazo especial',
+    dias: 45,
+    tipoDias: 'habiles_administrativos',
+    desde: 'la presentación de la petición',
+    fuente: ley(141, 'art. 102', 16),
+    obligado: 'administracion',
+    alCumplirse: 'El silencio se interpreta como negativa. Se puede pedir pronto despacho (art. 103) o ir al amparo por mora (art. 161).',
+    nota: 'Solo si ninguna norma especial fija otro plazo. Para recursos y reclamos usá los plazos propios de cada uno.',
+  },
+  {
+    id: 'adm-silencio-pronto-despacho',
+    fuero: 'administrativo',
+    titulo: 'Silencio después del pronto despacho',
+    dias: 15,
+    tipoDias: 'habiles_administrativos',
+    desde: 'la presentación del pronto despacho',
+    fuente: ley(141, 'art. 103', 16),
+    obligado: 'administracion',
+    alCumplirse: 'Se considera que hay silencio de la Administración y se puede iniciar el amparo por mora.',
+    nota: 'El pronto despacho es optativo, pero una vez presentado no se puede iniciar el amparo por mora (art. 161) hasta que venza este plazo.',
+  },
+  {
+    id: 'adm-resolver-reconsideracion',
+    fuero: 'administrativo',
+    titulo: 'Plazo para que resuelvan la reconsideración',
+    dias: 30,
+    tipoDias: 'habiles_administrativos',
+    desde: 'la interposición del recurso',
+    fuente: ley(141, 'art. 129', 18),
+    obligado: 'administracion',
+    alCumplirse: 'El recurso se puede reputar denegado tácitamente y pedir que se eleve al superior (art. 131).',
+    nota: 'Si el recurso se recibió a prueba, corre desde la presentación del alegato o desde que venció el plazo para alegar.',
+  },
+  {
+    id: 'adm-resolver-jerarquico',
+    fuero: 'administrativo',
+    titulo: 'Plazo para que resuelvan el jerárquico',
+    dias: 30,
+    tipoDias: 'habiles_administrativos',
+    desde: 'el vencimiento de los 5 días para mejorar o ampliar el recurso (art. 132)',
+    fuente: ley(141, 'art. 135', 19),
+    obligado: 'administracion',
+    alCumplirse: 'Se puede pedir pronto despacho (art. 103) o ir al amparo por mora (art. 161).',
+    nota: 'No corre desde que se presentó el recurso: empieza cuando vencen los 5 días del art. 132, que se cuentan desde que se notifica que el superior recibió las actuaciones. Si se recibió a prueba, corre desde el alegato o el vencimiento del plazo para alegar.',
+  },
+  {
+    id: 'adm-resolver-reclamo',
+    fuero: 'administrativo',
+    titulo: 'Plazo para que resuelvan el reclamo',
+    dias: 30,
+    tipoDias: 'habiles_administrativos',
+    desde: 'la presentación del reclamo',
+    fuente: ley(141, 'art. 151', 21),
+    obligado: 'administracion',
+    alCumplirse: 'Se puede pedir pronto despacho; si pasan otros 15 días sin resolver, hay silencio de la Administración (art. 151).',
   },
 
   // Contencioso administrativo: Ley 133.
@@ -155,8 +251,8 @@ export const REGLAS: Regla[] = [
     dias: 90,
     tipoDias: 'habiles_judiciales',
     desde: 'la notificación o publicación de la decisión que agota la vía administrativa',
-    fuente: { ...LEY_133, norma: 'Ley 133 (TDF), art. 24' },
-    nota: 'Si la vía se agotó por denegatoria tácita, la demanda puede iniciarse en cualquier momento, sin perjuicio de la prescripción (art. 24, segundo párrafo).',
+    fuente: ley(133, 'art. 24', 30),
+    nota: 'Si la vía se agotó por denegatoria tácita, la demanda puede iniciarse en cualquier momento, sin perjuicio de la prescripción (art. 24, segundo párrafo). Si la notificación no indicó que el acto agotaba la vía, estos 90 días empiezan recién cuando terminan los 90 días administrativos del art. 54 de la Ley 141.',
   },
   {
     id: 'ca-lesividad',
@@ -164,8 +260,8 @@ export const REGLAS: Regla[] = [
     titulo: 'Acción de lesividad',
     dias: 90,
     tipoDias: 'habiles_judiciales',
-    desde: 'la resolución que declara lesivo el acto',
-    fuente: { ...LEY_133, norma: 'Ley 133 (TDF), art. 83' },
+    desde: 'el dictado de la resolución que declara lesivo el acto',
+    fuente: ley(133, 'art. 83', 36),
   },
   {
     id: 'ca-contestacion',
@@ -174,7 +270,7 @@ export const REGLAS: Regla[] = [
     dias: 30,
     tipoDias: 'habiles_judiciales',
     desde: 'la notificación del traslado',
-    fuente: { ...LEY_133, norma: 'Ley 133 (TDF), art. 33' },
+    fuente: ley(133, 'art. 33', 31),
   },
   {
     id: 'ca-excepciones',
@@ -183,7 +279,7 @@ export const REGLAS: Regla[] = [
     dias: 15,
     tipoDias: 'habiles_judiciales',
     desde: 'la notificación del traslado de la demanda',
-    fuente: { ...LEY_133, norma: 'Ley 133 (TDF), art. 35' },
+    fuente: ley(133, 'art. 35', 31),
     nota: 'Se oponen dentro de los primeros 15 días del plazo para contestar.',
   },
   {
@@ -193,7 +289,7 @@ export const REGLAS: Regla[] = [
     dias: 15,
     tipoDias: 'habiles_judiciales',
     desde: 'la notificación del traslado',
-    fuente: { ...LEY_133, norma: 'Ley 133 (TDF), art. 63' },
+    fuente: ley(133, 'art. 63', 34),
   },
   {
     id: 'ca-traslado',
@@ -202,7 +298,7 @@ export const REGLAS: Regla[] = [
     dias: 5,
     tipoDias: 'habiles_judiciales',
     desde: 'la notificación',
-    fuente: { ...LEY_133, norma: 'Ley 133 (TDF), art. 15' },
+    fuente: ley(133, 'art. 15', 28),
   },
 
   // Código Procesal Civil, Comercial, Laboral, Rural y Minero: Ley 147.
@@ -292,4 +388,9 @@ export function buscarRegla(id: string): Regla | undefined {
 /** Texto de norma que se guarda en el vencimiento (la base lo exige). */
 export function normaParaGuardar(regla: Pick<Regla, 'fuero' | 'fuente'>): string {
   return `${regla.fuente.norma}. Cómputo: ${COMPUTO[regla.fuero].computo.norma}`;
+}
+
+/** «Vence el» para lo que tiene que presentar el abogado; «Se cumple el» para lo que tiene que resolver la Administración. */
+export function verboPlazo(regla: Pick<Regla, 'obligado'> | null): 'Vence' | 'Se cumple' {
+  return regla?.obligado ? 'Se cumple' : 'Vence';
 }

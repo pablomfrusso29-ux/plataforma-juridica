@@ -32,6 +32,7 @@ import {
   type Fuente,
   type Fuero,
   type ResultadoPlazo,
+  verboPlazo,
 } from "@/lib/plazos";
 import { opciones } from "@/lib/tipos";
 import { useCarga } from "@/lib/useCarga";
@@ -160,13 +161,18 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
       {r ? (
         <>
           <Tarjeta urgente style={{ gap: 8, paddingVertical: 16 }}>
-            <Rotulo>Vence</Rotulo>
+            <Rotulo>{verboPlazo(regla)}</Rotulo>
             <Text
               style={{ fontSize: 22, fontWeight: "600", color: color.urgente }}
             >
               {capital(fechaLarga(r.vencimiento))}
             </Text>
-            {r.gracia ? (
+            {regla?.alCumplirse ? (
+              <TextoSuave>
+                Desde el día hábil siguiente: {regla.alCumplirse}
+              </TextoSuave>
+            ) : null}
+            {r.gracia && !regla?.obligado ? (
               <TextoSuave>
                 Plazo de gracia: {fechaLarga(r.gracia.fecha)},{" "}
                 {r.gracia.detalle} ({r.gracia.fuente.norma}).
@@ -181,13 +187,15 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
                 }
               />
               <LineaNorma
-                texto="Cómputo desde el día siguiente a la notificación, sin días inhábiles"
+                texto="Cómputo desde el día siguiente al de inicio, sin días inhábiles"
                 fuente={COMPUTO[fuero].computo}
               />
-              <LineaNorma
-                texto="Plazo de gracia"
-                fuente={COMPUTO[fuero].gracia}
-              />
+              {regla?.obligado ? null : (
+                <LineaNorma
+                  texto="Plazo de gracia"
+                  fuente={COMPUTO[fuero].gracia}
+                />
+              )}
             </View>
           </Tarjeta>
 
