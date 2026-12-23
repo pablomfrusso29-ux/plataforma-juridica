@@ -18,6 +18,13 @@
 //     y escrito sugerido. Conserva las fuentes que el abogado ya aceptó o
 //     descartó.
 //
+//   { problema_id, accion: 'redactar', tipo, lado, paso?, indicaciones? }
+//     Redacta el proyecto de un escrito (recurso, carta documento, nota,
+//     dictamen…) con los hechos del problema y las fuentes del tablero, del
+//     lado del particular o de la administración. Solo cita fuentes del
+//     tablero; lo que falta queda «[completar: …]». Se guarda en
+//     problema_escritos y responde enseguida con su id.
+//
 //   { problema_id, accion: 'fuentes' }
 //     Busca normas, fallos y dictámenes para ese problema en sitios oficiales
 //     (búsqueda web del servidor de Anthropic, limitada a esos dominios) y en
@@ -162,7 +169,7 @@ Deno.serve(async (req) => {
   const claude = new Anthropic({ apiKey: clave, maxRetries: 2, timeout: 140_000 });
   const limite = new Date(Date.now() - MINUTOS_REINTENTO * 60_000).toISOString();
 
-  if (cuerpo.accion === 'analizar' || cuerpo.accion === 'fuentes' || cuerpo.accion === 'tablero') {
+  if (cuerpo.accion === 'analizar' || cuerpo.accion === 'fuentes' || cuerpo.accion === 'tablero' || cuerpo.accion === 'redactar') {
     const agotado = await cupoAgotado(admin, userId, 'analisis');
     if (agotado) return responder(429, { error: agotado });
   }
@@ -235,6 +242,43 @@ Deno.serve(async (req) => {
       .select('id');
     if (!tomado || tomado.length === 0) return responder(409, { error: 'Ya se está armando el tablero de este problema.' });
     return enSegundoPlano(armarTablero(admin, claude, problemaId, userId), 'armando');
+  }
+
+  if (cuerpo.accion === 'redactar') {
+    if (!esUuid(cuerpo.problema_id)) return responder(400, { error: 'Falta problema_id.' });
+    const tipo = typeof cuerpo.tipo === 'string' ? REDACCIONES[cuerpo.tipo] : undefined;
+    if (!tipo) return responder(400, { error: 'Tipo de escrito desconocido.' });
+    const lado = cuerpo.lado === 'particular' || cuerpo.lado === 'administracion' ? cuerpo.lado : null;
+    if (!lado) return responder(400, { error: 'Falta indicar si el cliente es el particular o la administración.' });
+    const texto = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
+    const problemaId = cuerpo.problema_id;
+    const { data: problema } = await admin
+      .from('problemas')
+      .select('id, user_id')
+      .eq('id', problemaId)
+      .in('user_id', colegas)
+      .maybeSingle();
+    if (!problema) return responder(404, { error: 'El problema no existe o no es tuyo.' });
+    const { data: escrito, error } = await admin
+      .from('problema_escritos')
+      .insert({
+        user_id: userId,
+        problema_id: problemaId,
+        tipo: cuerpo.tipo,
+        titulo: tipo.titulo,
+        lado,
+        paso: texto(cuerpo.paso, 500),
+        indicaciones: texto(cuerpo.indicaciones, 2000),
+      })
+      .select('id')
+      .single();
+    if (error || !escrito) return responder(500, { error: 'No se pudo crear el escrito.' });
+    if (typeof EdgeRuntime !== 'undefined') {
+      EdgeRuntime.waitUntil(redactar(admin, claude, escrito.id, userId));
+      return responder(202, { estado: 'redactando', escrito_id: escrito.id });
+    }
+    await redactar(admin, claude, escrito.id, userId);
+    return responder(200, { estado: 'terminado', escrito_id: escrito.id });
   }
 
   return responder(400, { error: 'Acción desconocida.' });
@@ -888,6 +932,95 @@ const ESCRITOS_IDS: Record<string, string> = {
   'vista-actuaciones': 'Pide vista de las actuaciones (administrativo) (dentro del expediente)',
 };
 
+/**
+ * Escritos que se redactan desde el tablero (src/lib/redaccion.ts). Un test
+ * controla que los ids y los lados coincidan. «estructura» orienta las partes
+ * del escrito; no fija normas: las normas salen solo de las fuentes.
+ */
+type Lado = 'particular' | 'administracion';
+const REDACCIONES: Record<string, { titulo: string; lados: Lado[]; estructura: string }> = {
+  'carta-documento': {
+    titulo: 'Carta documento o telegrama',
+    lados: [],
+    estructura: 'Texto corrido y breve, apto para carta documento o telegrama: remitente y destinatario, hechos en una o dos oraciones, intimación concreta con plazo y apercibimiento, reserva de derechos. Sin citas largas.',
+  },
+  nota: {
+    titulo: 'Nota',
+    lados: [],
+    estructura: 'Lugar y fecha, destinatario, referencia, cuerpo en párrafos cortos (motivo, hechos, pedido), saludo y firma.',
+  },
+  'reclamo-administrativo': {
+    titulo: 'Reclamo administrativo',
+    lados: ['particular'],
+    estructura: 'Encabezado al órgano competente, presentación y domicilio, objeto, hechos, derecho (solo fuentes de la lista), prueba que se ofrece y acompaña, petitorio.',
+  },
+  descargo: {
+    titulo: 'Descargo',
+    lados: ['particular'],
+    estructura: 'Encabezado con el expediente, presentación, objeto, respuesta a cada imputación, defensas (formales y de fondo), prueba, petitorio.',
+  },
+  'recurso-reconsideracion': {
+    titulo: 'Recurso de reconsideración',
+    lados: ['particular'],
+    estructura: 'Encabezado al órgano que dictó el acto, presentación, acto que se recurre y fecha de notificación, procedencia formal y plazo, agravios uno por uno, derecho, prueba, petitorio (revocación; en subsidio, jerárquico si corresponde).',
+  },
+  'recurso-jerarquico': {
+    titulo: 'Recurso jerárquico',
+    lados: ['particular'],
+    estructura: 'Encabezado, presentación, acto recurrido y notificación, procedencia formal y plazo, agravios, derecho, prueba, petitorio.',
+  },
+  'recurso-revision': {
+    titulo: 'Recurso de revisión',
+    lados: ['particular'],
+    estructura: 'Encabezado, presentación, acto firme que se pide revisar, causal concreta de revisión y cuándo se conoció, fundamentos, prueba nueva, petitorio.',
+  },
+  impugnacion: {
+    titulo: 'Impugnación de preadjudicación o dictamen de evaluación',
+    lados: ['particular'],
+    estructura: 'Encabezado con el procedimiento de selección, presentación, acto impugnado, garantía de impugnación si la exige el pliego, agravios, derecho, petitorio.',
+  },
+  'pedido-suspension': {
+    titulo: 'Pedido de suspensión del acto',
+    lados: ['particular'],
+    estructura: 'Encabezado, presentación, acto cuya ejecución se pide suspender, verosimilitud del derecho, perjuicio grave o de difícil reparación, interés público, petitorio.',
+  },
+  'pronto-despacho': {
+    titulo: 'Pronto despacho',
+    lados: ['particular'],
+    estructura: 'Encabezado con el expediente, presentación, qué se pidió y cuándo, tiempo transcurrido sin respuesta, pedido de pronto despacho.',
+  },
+  demanda: {
+    titulo: 'Demanda',
+    lados: [],
+    estructura: 'Encabezado al juzgado, partes y domicilios, objeto, hechos, competencia y habilitación de la instancia si corresponde, derecho, prueba, petitorio.',
+  },
+  'contestacion-demanda': {
+    titulo: 'Contestación de demanda',
+    lados: [],
+    estructura: 'Encabezado con la causa, presentación, negativa general y particular, versión de los hechos, defensas y excepciones, derecho, prueba, petitorio.',
+  },
+  'dictamen-juridico': {
+    titulo: 'Dictamen jurídico',
+    lados: ['administracion'],
+    estructura: 'Destinatario, expediente, antecedentes, cuestión a dictaminar, análisis formal (competencia, plazos, procedencia), análisis de fondo, conclusión y recomendación concreta.',
+  },
+  'proyecto-resolucion': {
+    titulo: 'Proyecto de resolución o decreto',
+    lados: ['administracion'],
+    estructura: 'VISTO (expediente y presentación), CONSIDERANDO (antecedentes, dictamen, fundamentos, competencia), y artículos dispositivos numerados (ARTÍCULO 1°…), con el de forma al final.',
+  },
+  providencia: {
+    titulo: 'Providencia de trámite',
+    lados: ['administracion'],
+    estructura: 'Lugar y fecha, expediente, lo que se provee en párrafos cortos o puntos (tener por presentado, dar trámite, intimar, pedir informes, plazos), firma.',
+  },
+  'demanda-lesividad': {
+    titulo: 'Demanda de lesividad',
+    lados: ['administracion'],
+    estructura: 'Encabezado al tribunal, organismo actor y representación, demandado, acto cuya nulidad se pide, declaración previa de lesividad, hechos, vicio del acto, derecho, prueba, petitorio.',
+  },
+};
+
 const CLASES = ['Normativa', 'Precedentes', 'Fallos', 'Doctrina'] as const;
 type Clase = (typeof CLASES)[number];
 const POR_CLASE = 5;
@@ -948,10 +1081,11 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - pasaje: la frase o el párrafo corto (de 1 a 3 oraciones) que respalda el por_que, copiado letra por letra del contenido de esa candidata, sin cambiar ni agregar nada. El abogado lo ve marcado en el documento oficial. Si ningún pasaje del contenido lo respalda, cadena vacía.
    Incluí también las que juegan en contra: el abogado tiene que verlas.
 2. contraargumentos: lo que probablemente diga la otra parte y cómo responderlo (de 2 a 5).
-3. estrategia: pasos concretos y ordenados (de 3 a 6), cada uno en una línea.
+3. estrategia: pasos concretos y ordenados (de 3 a 6). Para cada uno, paso (una línea) y escrito: el id del escrito de la lista de redacciones que hay que presentar o preparar en ese paso, o "ninguno" si el paso no termina en un escrito (por ejemplo, pedir documentos al cliente).
 4. riesgos: de 1 a 4, cada uno en una línea.
 5. plazo: si alguna de las reglas de plazos de la lista aplica a lo que hay que hacer ahora, su id y la fecha de notificación si surge del relato (AAAA-MM-DD, si no, cadena vacía), y en motivo una línea que explique. Si ninguna aplica, regla_id "ninguna" y explicá en motivo qué plazo podría estar corriendo y que hay que verificarlo, sin calcular fechas.
 6. escrito: el id del escrito precargado que conviene preparar, o "ninguno".
+8. lado: "particular" si el cliente es una persona o empresa frente a otra parte o frente al Estado; "administracion" si el cliente es el organismo público (por ejemplo, una asesoría letrada que consulta).
 7. huecos: qué no se encontró, en una o dos líneas por tema, empezando por «Sin fuente encontrada:». Ejemplo: «Sin fuente encontrada: jurisprudencia del STJ sobre filtraciones desde partes comunes.»
 
 Reglas que no se negocian:
@@ -963,7 +1097,7 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
   return {
     type: 'object',
     additionalProperties: false,
-    required: ['fuentes', 'contraargumentos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'huecos'],
+    required: ['fuentes', 'contraargumentos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'huecos', 'lado'],
     properties: {
       fuentes: {
         type: 'array',
@@ -991,8 +1125,17 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
           properties: { argumento: { type: 'string' }, respuesta: { type: 'string' } },
         },
       },
-      estrategia: { type: 'array', items: { type: 'string' } },
+      estrategia: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['paso', 'escrito'],
+          properties: { paso: { type: 'string' }, escrito: { type: 'string', enum: [...Object.keys(REDACCIONES), 'ninguno'] } },
+        },
+      },
       riesgos: { type: 'array', items: { type: 'string' } },
+      lado: { type: 'string', enum: ['particular', 'administracion'] },
       plazo: {
         type: 'object',
         additionalProperties: false,
@@ -1012,11 +1155,12 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
 type SalidaTablero = {
   fuentes: { ref: string; clase: Clase; por_que: string; posicion: string; fuerza: string; cita: string; pasaje: string }[];
   contraargumentos: { argumento: string; respuesta: string }[];
-  estrategia: string[];
+  estrategia: { paso: string; escrito: string }[];
   riesgos: string[];
   plazo: { regla_id: string; notificacion: string; motivo: string };
   escrito: string;
   huecos: string;
+  lado: 'particular' | 'administracion';
 };
 
 const CLASE_DE_WEB_O_PROPIA: Record<string, Clase> = {
@@ -1360,6 +1504,7 @@ async function armarTablero(admin: SupabaseClient, claude: Anthropic, problemaId
             problema,
             `<reglas_de_plazos>\n${Object.entries(REGLAS_PLAZO).map(([id, t]) => `${id}: ${t}`).join('\n')}\n</reglas_de_plazos>`,
             `<escritos>\n${Object.entries(ESCRITOS_IDS).map(([id, t]) => `${id}: ${t}`).join('\n')}\n</escritos>`,
+            `<redacciones>\n${Object.entries(REDACCIONES).map(([id, r]) => `${id}: ${r.titulo}${r.lados.length ? ` (${r.lados.join(', ')})` : ''}`).join('\n')}\n</redacciones>`,
             informe ? `<informe_de_busqueda_web>\n${informe}\n</informe_de_busqueda_web>` : '',
             `<candidatas>\n${lista || '(ninguna)'}\n</candidatas>`,
           ]
@@ -1454,7 +1599,10 @@ async function armarTablero(admin: SupabaseClient, claude: Anthropic, problemaId
       .from('problemas')
       .update({
         contraargumentos: s2.contraargumentos.filter((x) => x.argumento.trim()),
-        estrategia: s2.estrategia.map((x) => x.trim()).filter(Boolean),
+        estrategia: s2.estrategia
+          .map((x) => ({ paso: x.paso.trim(), escrito: x.escrito in REDACCIONES ? x.escrito : null }))
+          .filter((x) => x.paso),
+        lado: s2.lado === 'administracion' ? 'administracion' : 'particular',
         riesgos: s2.riesgos.map((x) => x.trim()).filter(Boolean),
         plazo_sugerido: { regla_id: regla, notificacion, motivo: s2.plazo.motivo.trim() || null },
         escrito_sugerido: s2.escrito in ESCRITOS_IDS ? s2.escrito : null,
@@ -1470,5 +1618,181 @@ async function armarTablero(admin: SupabaseClient, claude: Anthropic, problemaId
     await registrar();
     console.error('armarTablero', detalleDeError(err), err);
     await fallar(mensajeDeError(err, 'el armado del tablero'));
+  }
+}
+
+// --- Redacción de escritos ---------------------------------------------------
+
+const INSTRUCCIONES_REDACCION = `Sos abogado de un estudio jurídico de Tierra del Fuego, Argentina, y redactás el proyecto de un escrito que el abogado del caso va a revisar y firmar. Escribís en español rioplatense jurídico, claro y sin adornos.
+
+Te paso el tipo de escrito, de qué lado está el cliente, el problema con sus hechos, el paso de la estrategia que motiva el escrito, las indicaciones del abogado y una lista de fuentes del tablero numeradas (F1, F2…), cada una con su cita, por qué aplica y el pasaje verificado.
+
+Reglas que no se negocian:
+- Usá solo los hechos que te paso. Si falta un dato necesario (nombres, domicilios, número de expediente, fechas, montos, órgano), escribí [completar: qué falta] en su lugar. Nunca inventes datos.
+- Las personas humanas van por su rol entre corchetes cuando el dato no está (por ejemplo [completar: nombre del cliente]). No pongas nombres que no estén en los hechos.
+- Citá normas, artículos, fallos, dictámenes y doctrina solo de la lista de fuentes, y solo con la marca de su número entre dobles corchetes, por ejemplo [[F2]], en el lugar donde va la cita. El servidor reemplaza la marca por la cita completa. Nunca escribas una cita, un número de artículo, de ley o de fallo que no salga de una fuente de la lista. Si hace falta una norma que no está, escribí [completar: norma que fija…].
+- Si transcribís un pasaje, usá solo el pasaje verificado de esa fuente, entre comillas, seguido de su marca.
+- Respetá el lado: si el cliente es la administración, el escrito es del organismo (dictamen, providencia, proyecto de resolución, demanda de lesividad); si es el particular, el escrito lo presenta el particular.
+- No escribas URLs.
+
+Devolvé el texto completo del escrito, listo para copiar, y en faltantes la lista de lo que quedó para completar.`;
+
+const ESQUEMA_REDACCION = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['titulo', 'texto', 'faltantes'],
+  properties: {
+    titulo: { type: 'string' },
+    texto: { type: 'string' },
+    faltantes: { type: 'array', items: { type: 'string' } },
+  },
+} as const;
+
+/** Cita para el cuerpo del escrito, armada por el servidor desde el registro. */
+function citaEnEscrito(f: { cita: string; titulo: string; pagina: number | null }): string {
+  const base = (f.cita || f.titulo).trim();
+  return f.pagina ? `${base}, p. ${f.pagina}` : base;
+}
+
+/**
+ * Reemplaza [[F3]] por la cita real y devuelve las fuentes usadas. Una marca
+ * que no corresponde a una fuente queda como dato a completar. Las URL que se
+ * hayan colado se quitan.
+ */
+function resolverCitas(
+  texto: string,
+  fuentes: { id: string; cita: string; titulo: string; pagina: number | null }[],
+): { texto: string; usadas: string[]; desconocidas: string[] } {
+  const usadas = new Set<string>();
+  const desconocidas: string[] = [];
+  const salida = texto
+    .replace(/\[\[\s*F(\d+)\s*\]\]/gi, (_m, n: string) => {
+      const f = fuentes[Number(n) - 1];
+      if (!f) {
+        desconocidas.push(`F${n}`);
+        return '[completar: cita]';
+      }
+      usadas.add(f.id);
+      return `(${citaEnEscrito(f)})`;
+    })
+    .replace(/https?:\/\/\S+/gi, '');
+  return { texto: salida, usadas: [...usadas], desconocidas };
+}
+
+async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: string, userId: string) {
+  const fallar = (mensaje: string) =>
+    admin.from('problema_escritos').update({ estado: 'error', error: mensaje }).eq('id', escritoId);
+  const usos: Uso[] = [];
+  let modelo = MODELO;
+  try {
+    const { data: e, error } = await admin
+      .from('problema_escritos')
+      .select('tipo, lado, paso, indicaciones, problema_id')
+      .eq('id', escritoId)
+      .single();
+    if (error || !e) throw error ?? new Error('escrito');
+    const tipo = REDACCIONES[e.tipo];
+    if (!tipo) throw new Error('tipo');
+    const { data: p, error: errorP } = await admin
+      .from('problemas')
+      .select('titulo, hechos, pretension, camino, por_que_camino, materia, contraparte, plazos, plazo_sugerido, consulta_id, consultas(relato, fecha, clientes(tipo))')
+      .eq('id', e.problema_id)
+      .single();
+    if (errorP || !p) throw errorP ?? new Error('problema');
+    const consulta = p.consultas as unknown as { relato: string | null; fecha: string; clientes: { tipo: string } | null } | null;
+    const [{ data: fuentes }, { data: docs }] = await Promise.all([
+      admin
+        .from('problema_fuentes')
+        .select('id, clase, cita, titulo, organo, fecha, pagina, pasaje, por_que, posicion, regla, decision')
+        .eq('problema_id', e.problema_id)
+        .order('orden'),
+      admin.from('consulta_documentos').select('nombre, texto').eq('consulta_id', p.consulta_id).eq('estado', 'listo'),
+    ]);
+    const lista = ((fuentes ?? []) as {
+      id: string;
+      clase: string;
+      cita: string;
+      titulo: string;
+      organo: string | null;
+      fecha: string | null;
+      pagina: number | null;
+      pasaje: string | null;
+      por_que: string;
+      posicion: string;
+      regla: string | null;
+      decision: string | null;
+    }[]).filter((f) => f.decision !== 'descartada');
+
+    const plazo = p.plazo_sugerido as { regla_id: string | null; notificacion: string | null; motivo: string | null } | null;
+    const contenido = [
+      `Tipo de escrito: ${tipo.titulo}. Estructura sugerida: ${tipo.estructura}`,
+      `El cliente es ${e.lado === 'administracion' ? 'la administración (el organismo público)' : `el particular (${consulta?.clientes?.tipo === 'empresa' ? 'una empresa' : 'una persona'})`}.`,
+      `Problema: ${p.titulo}`,
+      p.materia && `Materia: ${p.materia}`,
+      p.contraparte && `Contraparte: ${p.contraparte}`,
+      p.hechos && `Hechos: ${p.hechos}`,
+      p.pretension && `Lo que pide el cliente: ${p.pretension}`,
+      p.por_que_camino && `Camino: ${p.por_que_camino}`,
+      p.plazos && `Plazos mencionados: ${p.plazos}`,
+      plazo?.motivo && `Plazo según el tablero: ${plazo.motivo}`,
+      consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`,
+      e.paso && `Paso de la estrategia: ${e.paso}`,
+      e.indicaciones && `<indicaciones_del_abogado>\n${e.indicaciones}\n</indicaciones_del_abogado>`,
+      consulta?.relato?.trim() && `<relato>\n${recortar(consulta.relato, 6000)}\n</relato>`,
+      ...((docs ?? []) as { nombre: string; texto: string | null }[])
+        .filter((d) => d.texto)
+        .map((d) => `<documento nombre="${d.nombre.replace(/"/g, "'")}">\n${recortar(d.texto, 6000)}\n</documento>`),
+      `<fuentes>\n${
+        lista
+          .map(
+            (f, i) =>
+              `[F${i + 1}] (${f.clase}, ${f.posicion}) ${citaEnEscrito(f)}\nPor qué aplica: ${f.por_que}${f.pasaje ? `\nPasaje verificado: «${f.pasaje}»` : ''}${f.regla && !f.pasaje ? `\nQué dice: ${recortar(f.regla, 600)}` : ''}`,
+          )
+          .join('\n\n') || '(no hay fuentes en el tablero)'
+      }\n</fuentes>`,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const r = await claude.beta.messages.create({
+      model: MODELO,
+      max_tokens: 16000,
+      output_config: { effort: 'high', format: { type: 'json_schema', schema: ESQUEMA_REDACCION } },
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: INSTRUCCIONES_REDACCION,
+      messages: [{ role: 'user', content: contenido }],
+    });
+    usos.push(r.usage);
+    modelo = r.model;
+    if (r.stop_reason === 'refusal') {
+      await fallar('La IA no pudo redactar este escrito.');
+      return;
+    }
+    const s = salidaJson<{ titulo: string; texto: string; faltantes: string[] }>(r);
+    const { texto, usadas, desconocidas } = resolverCitas(s.texto.trim(), lista);
+    const faltantes = [
+      ...s.faltantes.map((x) => x.trim()).filter(Boolean),
+      ...desconocidas.map((x) => `La IA marcó una cita (${x}) que no está en el tablero: completala o borrala.`),
+    ];
+    const { error: errorGuardar } = await admin
+      .from('problema_escritos')
+      .update({
+        titulo: s.titulo.trim() || tipo.titulo,
+        texto,
+        faltantes,
+        fuentes_ids: usadas,
+        estado: 'listo',
+        error: null,
+        modelo,
+        redactado_at: new Date().toISOString(),
+      })
+      .eq('id', escritoId);
+    if (errorGuardar) throw errorGuardar;
+  } catch (err) {
+    console.error('redactar', detalleDeError(err), err);
+    await fallar(mensajeDeError(err, 'la redacción'));
+  } finally {
+    if (usos.length) await registrarUso(admin, userId, 'analisis', { modelo, usos });
   }
 }

@@ -293,6 +293,8 @@ psql -d pjtest -1 -f supabase/migrations/20261226000000_voces.sql
 # … el resto de las migraciones, en orden, hasta:
 psql -d pjtest -1 -f supabase/migrations/20270102000000_tablero_analisis.sql
 psql -d pjtest -f supabase/tests/99-tablero.sql
+psql -d pjtest -1 -f supabase/migrations/20270103000000_redaccion_escritos.sql
+psql -d pjtest -f supabase/tests/99b-redaccion.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.

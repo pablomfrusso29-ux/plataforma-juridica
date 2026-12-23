@@ -386,7 +386,10 @@ export type Problema = {
   tablero_iniciado_at: string | null;
   tablero_at: string | null;
   contraargumentos: { argumento: string; respuesta: string }[];
-  estrategia: string[];
+  /** Pasos con el escrito que llevan; los tableros viejos guardaban solo texto (ver pasosDeEstrategia). */
+  estrategia: (string | { paso: string; escrito: string | null })[];
+  /** Lado del cliente: el particular o la administración. */
+  lado?: 'particular' | 'administracion' | null;
   riesgos: string[];
   plazo_sugerido: PlazoSugerido | null;
   escrito_sugerido: string | null;
@@ -474,5 +477,27 @@ export type Tarea = {
   titulo: string;
   fecha: string | null;
   hecha: boolean;
+  created_at: string;
+};
+
+/** Proyecto de escrito redactado desde el tablero (tabla problema_escritos). */
+export type EscritoProblema = {
+  id: string;
+  user_id: string;
+  problema_id: string;
+  tipo: string;
+  titulo: string;
+  lado: 'particular' | 'administracion';
+  paso: string | null;
+  indicaciones: string | null;
+  estado: 'generando' | 'listo' | 'error';
+  error: string | null;
+  texto: string | null;
+  faltantes: string[];
+  fuentes_ids: string[];
+  modelo: string | null;
+  iniciado_at: string;
+  redactado_at: string | null;
+  editado_at: string | null;
   created_at: string;
 };

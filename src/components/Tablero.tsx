@@ -26,6 +26,7 @@ import {
   NOMBRE_FUERZA,
   NOMBRE_POSICION,
   type ClaseFuente,
+  type EscritoProblema,
   type FuenteProblema,
   type Problema,
   type VozDeProblema,
@@ -34,12 +35,113 @@ import {
 import { modoVisor, paginaDe, sitioDe } from '@/lib/citas';
 
 import { MARCA, MARCA_SUAVE, PasajeMarcado } from './CitaVerificable';
+import { buscarRedaccion, pasosDeEstrategia, redaccionesDelLado, type Lado } from '@/lib/redaccion';
+
 import { ElegirCaso } from './ElegirCaso';
 import { color, fuenteTitulo, radio } from './tema';
 import { Aviso, Boton, Campo, Etiqueta, TextoSuave, estilos } from './ui';
 
 const TONO_POSICION = { a_favor: 'ok', en_contra: 'urgente', neutra: 'neutro' } as const;
 const BORDE_POSICION = { a_favor: color.ok, en_contra: color.urgenteFuerte, neutra: color.bordeFuerte };
+
+/** Lo que hace falta para redactar escritos desde la estrategia. */
+export type AccionesRedaccion = {
+  escritos: EscritoProblema[];
+  /** Abre la pantalla de redacción del tipo elegido (no consume IA hasta confirmar). */
+  onRedactar: (tipo: string, paso: string | null) => void;
+  onAbrir: (e: EscritoProblema) => void;
+};
+
+const ESTADO_ESCRITO: Record<EscritoProblema['estado'], string> = {
+  generando: 'Redactando…',
+  listo: 'Listo para revisar',
+  error: 'No se pudo redactar',
+};
+
+function SeccionEstrategia({ p, redaccion }: { p: Problema; redaccion?: AccionesRedaccion }) {
+  const [verOtros, setVerOtros] = useState(false);
+  const pasos = pasosDeEstrategia(p.estrategia);
+  const lado: Lado = p.lado ?? 'particular';
+  const escritos = redaccion?.escritos ?? [];
+  const yaHecho = (tipo: string) => escritos.find((e) => e.tipo === tipo && e.estado !== 'error');
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {NOMBRE_CAMINO[p.camino] ? <Etiqueta texto={NOMBRE_CAMINO[p.camino]} tono="primario" /> : null}
+        {p.lado ? <Etiqueta texto={p.lado === 'administracion' ? 'Lado: administración' : 'Lado: particular'} /> : null}
+      </View>
+      {p.por_que_camino ? <Parrafo suave>{p.por_que_camino}</Parrafo> : null}
+      {pasos.map((x, i) => {
+        const r = x.escrito ? buscarRedaccion(x.escrito) : undefined;
+        const hecho = r ? yaHecho(r.id) : undefined;
+        return (
+          <View key={i} style={{ flexDirection: 'row', gap: 8 }}>
+            <Text style={{ fontSize: 15, lineHeight: 22, color: color.primario, fontWeight: '700', minWidth: 18 }}>{i + 1}.</Text>
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text selectable style={{ fontSize: 15, lineHeight: 22, color: color.texto }}>
+                {x.paso}
+              </Text>
+              {r && redaccion ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {hecho ? (
+                    <Boton titulo={`Ver ${r.titulo.toLowerCase()}`} variante="secundario" chico onPress={() => redaccion.onAbrir(hecho)} />
+                  ) : (
+                    <Boton titulo={r.boton} variante="secundario" chico onPress={() => redaccion.onRedactar(r.id, x.paso)} />
+                  )}
+                  {hecho ? <Boton titulo="Redactar otro" variante="texto" chico onPress={() => redaccion.onRedactar(r.id, x.paso)} /> : null}
+                </View>
+              ) : null}
+            </View>
+          </View>
+        );
+      })}
+      {p.riesgos.length ? (
+        <>
+          <Text style={{ fontSize: 14, fontWeight: '700', color: color.urgente }}>Riesgos</Text>
+          <Lista items={p.riesgos} />
+        </>
+      ) : null}
+
+      {redaccion ? (
+        <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: color.borde, paddingTop: 10 }}>
+          <Text style={{ fontSize: 14, fontWeight: '700', color: color.texto }}>Escritos</Text>
+          {escritos.length === 0 ? (
+            <TextoSuave chico>Tocá «Redactar…» en el paso que elijas. La IA escribe el proyecto con los hechos y las fuentes de este tablero.</TextoSuave>
+          ) : null}
+          {escritos.map((e) => (
+            <Pressable
+              key={e.id}
+              accessibilityRole="link"
+              onPress={() => redaccion.onAbrir(e)}
+              style={({ pressed }) => [
+                { padding: 10, borderRadius: radio.chico, borderWidth: 1, borderColor: color.borde, gap: 2 },
+                pressed && { backgroundColor: color.neutroSuave },
+              ]}>
+              <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>{e.titulo}</Text>
+              <TextoSuave chico>
+                {ESTADO_ESCRITO[e.estado]}
+                {e.editado_at ? ' · editado' : ''}
+              </TextoSuave>
+            </Pressable>
+          ))}
+          <Boton
+            titulo={verOtros ? 'Ocultar otros escritos' : 'Redactar otro escrito…'}
+            variante="texto"
+            chico
+            onPress={() => setVerOtros(!verOtros)}
+          />
+          {verOtros ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {redaccionesDelLado(lado).map((r) => (
+                <Boton key={r.id} titulo={r.titulo} variante="secundario" chico onPress={() => redaccion.onRedactar(r.id, null)} />
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 export type AccionesFuente = {
   /** Caso al que se agregan las fuentes, si ya hay uno. */
@@ -326,6 +428,7 @@ export function ColumnaProblema({
   ahora,
   acciones,
   encabezado,
+  redaccion,
 }: {
   p: Problema;
   fuentes: FuenteProblema[];
@@ -334,6 +437,7 @@ export function ColumnaProblema({
   acciones: AccionesFuente;
   /** Botones del problema (aceptar, pasar a escrito, reanalizar…). */
   encabezado?: ReactNode;
+  redaccion?: AccionesRedaccion;
 }) {
   const est = (s: IdSeccion) => estadoSeccion(p, s, ahora);
   const grupos = agruparPorClase(fuentes);
@@ -410,17 +514,9 @@ export function ColumnaProblema({
         ))}
       </Bloque>
 
-      <Bloque titulo="8. Estrategia y camino" estado={est('estrategia')}>
-        <Etiqueta texto={NOMBRE_CAMINO[p.camino]} tono="primario" />
-        {p.por_que_camino ? <Parrafo suave>{p.por_que_camino}</Parrafo> : null}
-        {p.estrategia.length ? <Lista items={p.estrategia} numerada /> : null}
-        {p.riesgos.length ? (
-          <>
-            <Text style={{ fontSize: 14, fontWeight: '700', color: color.urgente }}>Riesgos</Text>
-            <Lista items={p.riesgos} />
-          </>
-        ) : null}
-        {escrito ? <TextoSuave chico>Escrito sugerido: {escrito.titulo}</TextoSuave> : null}
+      <Bloque titulo="8. Estrategia y escritos" estado={est('estrategia')}>
+        <SeccionEstrategia p={p} redaccion={redaccion} />
+        {escrito ? <TextoSuave chico>Plantilla sugerida para «Pasar a escrito»: {escrito.titulo}</TextoSuave> : null}
       </Bloque>
 
       <Bloque titulo="9. Plazos y documentos" estado={est('plazos')}>

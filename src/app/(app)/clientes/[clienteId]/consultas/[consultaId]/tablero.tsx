@@ -64,7 +64,8 @@ export default function TableroAnalisis() {
     !!consulta.analisis_iniciado_at &&
     ahora - new Date(consulta.analisis_iniciado_at).getTime() < MINUTOS_REINTENTO * 60_000;
   const problemas = useMemo(() => datos?.problemas ?? [], [datos]);
-  const enCurso = analizando || problemas.some((p) => tableroEnCurso(p, ahora));
+  const enCurso =
+    analizando || problemas.some((p) => tableroEnCurso(p, ahora)) || (datos?.escritos ?? []).some((e) => e.estado === 'generando');
 
   // Mientras el servidor trabaja, actualizar cada 5 segundos.
   useEffect(() => {
@@ -208,6 +209,19 @@ export default function TableroAnalisis() {
         voces={datos!.voces.filter((v) => v.problema_id === p.id)}
         ahora={ahora}
         acciones={acciones(p)}
+        redaccion={{
+          escritos: datos!.escritos.filter((e) => e.problema_id === p.id),
+          onRedactar: (tipo, paso) =>
+            router.push({
+              pathname: '/clientes/[clienteId]/consultas/[consultaId]/redactar',
+              params: { clienteId, consultaId, problemaId: p.id, tipo, ...(paso ? { paso } : {}) },
+            }),
+          onAbrir: (e) =>
+            router.push({
+              pathname: '/clientes/[clienteId]/consultas/[consultaId]/redactar',
+              params: { clienteId, consultaId, problemaId: p.id, escritoId: e.id },
+            }),
+        }}
         encabezado={
           <View style={{ gap: 10 }}>
             {conTitulo ? <TituloProblema p={p} numero={i + 1} /> : null}
