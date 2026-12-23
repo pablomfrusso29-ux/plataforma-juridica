@@ -73,6 +73,8 @@ function fuente(extra: Partial<FuenteProblema> = {}): FuenteProblema {
     fuente_id: String(2000 + n),
     norma_id: null,
     clave: `k${n}`,
+    pasaje: null,
+    pagina: null,
     titulo: `CCyC, art. ${2000 + n}`,
     cita: `Código Civil y Comercial de la Nación, art. ${2000 + n}`,
     organo: null,

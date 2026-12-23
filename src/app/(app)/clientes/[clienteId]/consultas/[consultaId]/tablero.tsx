@@ -3,8 +3,10 @@
 // servidor avanza («Buscando fallos…»), sin bloquear la pantalla.
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PanelDocumento } from '@/components/CitaVerificable';
 import { ColumnaProblema, TituloProblema, type AccionesFuente } from '@/components/Tablero';
 import { color, fuenteTitulo, radio } from '@/components/tema';
 import { Aviso, Boton, Cargando, Etiqueta, TextoSuave } from '@/components/ui';
@@ -29,11 +31,13 @@ import {
   tableroEnCurso,
   type Semaforo,
 } from '@/lib/tablero';
-import type { Problema } from '@/lib/tipos';
+import type { FuenteProblema, Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
 const ANCHO_COLUMNAS = 1000;
 const ANCHO_COLUMNA = 400;
+/** Ancho del documento abierto al lado del tablero, en escritorio. */
+const ANCHO_DOCUMENTO = 640;
 
 const COLOR_SEMAFORO: Record<Semaforo, string> = {
   rojo: color.urgenteFuerte,
@@ -51,6 +55,7 @@ export default function TableroAnalisis() {
   const [abierto, setAbierto] = useState<string | null>(null);
   const [verDescartados, setVerDescartados] = useState(false);
   const [reanalizando, setReanalizando] = useState(false);
+  const [vistaId, setVistaId] = useState<string | null>(null);
   const pedidos = useRef(new Set<string>());
 
   const consulta = datos?.consulta;
@@ -115,6 +120,11 @@ export default function TableroAnalisis() {
   const luz = semaforo(problemas, hoy);
   const venc = proximoVencimiento(problemas, hoy);
   const resumen = resumenCorto(consulta.analisis_resumen);
+  // La fuente abierta se lee de los datos frescos (puede cambiar su decisión).
+  const vista: FuenteProblema | null = datos.fuentes.find((f) => f.id === vistaId) ?? null;
+  const conPanel = columnas && !!vista;
+  const anchoPanel = Math.min(ANCHO_DOCUMENTO, Math.round(width * 0.46));
+  const anchoTablero = conPanel ? width - anchoPanel : width;
 
   function acciones(p: Problema): AccionesFuente {
     return {
@@ -127,6 +137,8 @@ export default function TableroAnalisis() {
         return nuevo;
       },
       onError: setErrorAccion,
+      onVer: (f) => setVistaId(f.id),
+      vistaId,
     };
   }
 
@@ -207,9 +219,9 @@ export default function TableroAnalisis() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.fondo }}>
+    <View style={{ flex: 1, backgroundColor: color.fondo, flexDirection: 'row' }}>
       <Stack.Screen options={{ title: 'Tablero de análisis' }} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
         <View style={{ width: '100%', maxWidth: columnas ? 1400 : 760, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 16, gap: 14 }}>
           {/* Encabezado */}
           <View style={{ gap: 8 }}>
@@ -283,7 +295,12 @@ export default function TableroAnalisis() {
                 <View
                   key={p.id}
                   style={{
-                    width: activos.length === 1 ? Math.min(760, width - 40) : activos.length === 2 ? Math.max(ANCHO_COLUMNA, (Math.min(width, 1400) - 56) / 2) : ANCHO_COLUMNA,
+                    width:
+                      activos.length === 1
+                        ? Math.min(760, anchoTablero - 40)
+                        : activos.length === 2 && !conPanel
+                          ? Math.max(ANCHO_COLUMNA, (Math.min(anchoTablero, 1400) - 56) / 2)
+                          : ANCHO_COLUMNA,
                     borderWidth: 1,
                     borderColor: color.borde,
                     borderTopWidth: 4,
@@ -338,6 +355,20 @@ export default function TableroAnalisis() {
           <TextoSuave chico>{LEYENDA_IA}</TextoSuave>
         </View>
       </ScrollView>
+
+      {/* Documento de la fuente: al lado en escritorio, encima en celular. */}
+      {conPanel && vista ? (
+        <View style={{ width: anchoPanel, borderLeftWidth: 1, borderColor: color.borde }} accessibilityLiveRegion="polite">
+          <PanelDocumento key={vista.id} f={vista} onCerrar={() => setVistaId(null)} />
+        </View>
+      ) : null}
+      {!columnas ? (
+        <Modal visible={!!vista} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setVistaId(null)}>
+          <SafeAreaView style={{ flex: 1, backgroundColor: color.fondo }}>
+            {vista ? <PanelDocumento key={vista.id} f={vista} onCerrar={() => setVistaId(null)} textoCerrar="Volver a las citas" /> : null}
+          </SafeAreaView>
+        </Modal>
+      ) : null}
     </View>
   );
 }

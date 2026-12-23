@@ -91,6 +91,12 @@ create table if not exists public.problema_fuentes (
   -- Artículo del CCyC comentado, para «Ver comentario».
   ccyc_articulo integer,
   jerarquia integer,
+  -- Pasaje copiado literalmente del documento (texto vigente, sumario o
+  -- fragmento web) que respalda «por qué aplica». El servidor verifica que
+  -- esté en el texto real; si no, queda nulo. Se marca en el visor.
+  pasaje text,
+  -- Página del documento donde leerlo (del enlace #page=N), si se conoce.
+  pagina integer check (pagina is null or pagina > 0),
   por_que text not null,
   posicion text not null check (posicion in ('a_favor', 'en_contra', 'neutra')),
   fuerza text not null check (fuerza in ('vinculante', 'orientadora', 'doctrinaria')),

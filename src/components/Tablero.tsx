@@ -3,7 +3,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { formatoLargo, leerFecha } from '@/lib/fechas';
 import {
@@ -31,6 +31,9 @@ import {
   type VozDeProblema,
 } from '@/lib/tipos';
 
+import { modoVisor, paginaDe, sitioDe } from '@/lib/citas';
+
+import { MARCA, MARCA_SUAVE, PasajeMarcado } from './CitaVerificable';
 import { ElegirCaso } from './ElegirCaso';
 import { color, fuenteTitulo, radio } from './tema';
 import { Aviso, Boton, Campo, Etiqueta, TextoSuave, estilos } from './ui';
@@ -44,6 +47,10 @@ export type AccionesFuente = {
   onDecidir: (f: FuenteProblema, decision: FuenteProblema['decision']) => Promise<void>;
   onAgregarAlCaso: (f: FuenteProblema, casoId: string) => Promise<boolean>;
   onError: (e: string) => void;
+  /** Abre el documento oficial de la fuente al lado (o encima, en celular). */
+  onVer: (f: FuenteProblema) => void;
+  /** Fuente cuyo documento está abierto. */
+  vistaId: string | null;
 };
 
 /** Encabezado de sección: número, título y estado de carga propio. */
@@ -107,12 +114,15 @@ function irA(ruta: string) {
 }
 
 export function TarjetaFuente({ f, acciones }: { f: FuenteProblema; acciones: AccionesFuente }) {
-  const [verTexto, setVerTexto] = useState(false);
   const [eligiendoCaso, setEligiendoCaso] = useState(false);
   const [estado, setEstado] = useState<string | null>(null);
   const ficha = rutaFicha(f);
-  const sub = organoYFecha(f);
+  const sitio = sitioDe(f.url)?.nombre ?? null;
+  const pagina = f.pagina ?? paginaDe(f.url);
+  const sub = [organoYFecha(f), sitio !== f.organo ? sitio : null, pagina ? `p. ${pagina}` : null].filter(Boolean).join(' · ');
   const descartada = f.decision === 'descartada';
+  const vista = acciones.vistaId === f.id;
+  const conDocumento = modoVisor(f, true).tipo !== 'sin_documento';
 
   async function agregar(casoId: string) {
     const nuevo = await acciones.onAgregarAlCaso(f, casoId);
@@ -124,9 +134,9 @@ export function TarjetaFuente({ f, acciones }: { f: FuenteProblema; acciones: Ac
     <View
       style={{
         gap: 6,
-        backgroundColor: color.superficie,
-        borderWidth: 1,
-        borderColor: color.borde,
+        backgroundColor: vista ? MARCA_SUAVE : color.superficie,
+        borderWidth: vista ? 2 : 1,
+        borderColor: vista ? MARCA : color.borde,
         borderLeftWidth: 4,
         borderLeftColor: BORDE_POSICION[f.posicion],
         borderRadius: radio.chico,
@@ -143,47 +153,34 @@ export function TarjetaFuente({ f, acciones }: { f: FuenteProblema; acciones: Ac
       </View>
 
       <Pressable
-        accessibilityRole="link"
-        onPress={() => (ficha ? irA(ficha) : f.url ? Linking.openURL(f.url).catch(() => acciones.onError('No se pudo abrir el enlace.')) : null)}>
+        accessibilityRole="button"
+        accessibilityState={{ expanded: vista }}
+        accessibilityHint="Muestra el documento oficial con el pasaje marcado"
+        onPress={() => (conDocumento ? acciones.onVer(f) : ficha ? irA(ficha) : null)}
+        style={{ gap: 4 }}>
         <Text style={{ fontSize: 16, lineHeight: 21, fontWeight: '600', color: color.texto }}>{f.titulo}</Text>
+        {sub ? <TextoSuave chico>{sub}</TextoSuave> : null}
       </Pressable>
-      {sub ? <TextoSuave chico>{sub}</TextoSuave> : null}
 
       <Text selectable style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>
         <Text style={{ fontWeight: '700' }}>Por qué aplica: </Text>
         {f.por_que}
       </Text>
-      {f.regla && f.clase !== 'Normativa' ? (
+      {f.pasaje ? (
+        <Pressable accessibilityRole="button" onPress={() => conDocumento && acciones.onVer(f)}>
+          <PasajeMarcado pasaje={f.pasaje} chico />
+        </Pressable>
+      ) : f.regla && f.clase !== 'Normativa' ? (
         <Text selectable style={{ fontSize: 14, lineHeight: 20, color: color.textoSuave, fontStyle: f.origen === 'web' ? 'italic' : 'normal' }}>
           {f.origen === 'web' ? `«${f.regla}»` : `Regla: ${f.regla}`}
         </Text>
       ) : null}
 
-      {f.texto ? (
-        <View style={{ gap: 4 }}>
-          <Pressable accessibilityRole="button" onPress={() => setVerTexto(!verTexto)} style={{ paddingVertical: 4 }}>
-            <Text style={{ fontSize: 14, fontWeight: '600', color: color.primario }}>
-              {verTexto ? '▾ Ocultar texto vigente' : '▸ Ver texto vigente'}
-            </Text>
-          </Pressable>
-          {verTexto ? (
-            <Text selectable style={{ fontSize: 14, lineHeight: 21, color: color.texto, backgroundColor: color.neutroSuave, padding: 10, borderRadius: radio.chico }}>
-              {f.texto}
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
-
       <View style={[estilos.fila, { gap: 4 }]}>
-        {ficha ? <Boton titulo="Abrir ficha" variante="texto" chico onPress={() => irA(ficha)} /> : null}
-        {!ficha && f.url ? (
-          <Boton
-            titulo="Abrir fuente"
-            variante="texto"
-            chico
-            onPress={() => Linking.openURL(f.url!).catch(() => acciones.onError('No se pudo abrir el enlace.'))}
-          />
+        {conDocumento ? (
+          <Boton titulo={vista ? 'Documento abierto' : 'Ver documento'} variante={vista ? 'primario' : 'secundario'} chico onPress={() => acciones.onVer(f)} />
         ) : null}
+        {ficha ? <Boton titulo="Abrir ficha" variante="texto" chico onPress={() => irA(ficha)} /> : null}
         {f.clase === 'Doctrina' && f.ccyc_articulo ? (
           <Boton titulo="Ver comentario" variante="texto" chico onPress={() => irA(`/biblioteca/ccyc/${f.ccyc_articulo}`)} />
         ) : null}

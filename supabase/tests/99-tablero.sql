@@ -35,6 +35,16 @@ returning id as f1 \gset
 insert into problema_fuentes (user_id, problema_id, clase, origen, clave, titulo, cita, por_que, posicion, fuerza)
 values ('11111111-1111-1111-1111-111111111111', :'p1', 'Fallos', 'web', 'x', 'Fallo', 'Fallo inventado', 'x', 'neutra', 'orientadora');
 
+\echo '-- debe fallar: página cero del documento'
+insert into problema_fuentes (user_id, problema_id, clase, origen, clave, titulo, cita, url, pagina, por_que, posicion, fuerza)
+values ('11111111-1111-1111-1111-111111111111', :'p1', 'Fallos', 'web', 'z', 'Fallo', 'Fallo', 'https://juris.justierradelfuego.gov.ar/fallo/1', 0, 'x', 'neutra', 'orientadora');
+
+\echo '-- ok: fuente web con pasaje y página'
+insert into problema_fuentes (user_id, problema_id, clase, origen, clave, titulo, cita, url, pasaje, pagina, por_que, posicion, fuerza)
+values ('11111111-1111-1111-1111-111111111111', :'p1', 'Fallos', 'web', 'url:juris-1', 'Fallo', 'Fallo', 'https://juris.justierradelfuego.gov.ar/fallo/1#page=3',
+        'pasaje copiado del documento', 3, 'x', 'neutra', 'orientadora');
+delete from problema_fuentes where clave = 'url:juris-1';
+
 set role authenticated;
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 

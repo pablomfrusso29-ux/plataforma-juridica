@@ -50,6 +50,7 @@ const DOMINIOS_OFICIALES = [
   'boletinoficial.gob.ar', // Boletín Oficial de la Nación
   'csjn.gov.ar', // Corte Suprema de Justicia de la Nación
   'mpf.gob.ar', // Ministerio Público Fiscal (dictámenes de la Procuración General)
+  'ptn.gob.ar', // Procuración del Tesoro (buscador y PDF de dictámenes)
 ];
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
@@ -944,6 +945,7 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - posicion: a_favor, en_contra o neutra, respecto de lo que pide el cliente.
    - fuerza: vinculante (norma aplicable o fallo obligatorio para el tribunal que resuelve), orientadora (fallos de otros tribunales, dictámenes) o doctrinaria.
    - cita: solo para fragmentos W, la cita tal como surge del fragmento (tribunal, carátula, fecha; o norma y artículo). Para las demás, cadena vacía.
+   - pasaje: la frase o el párrafo corto (de 1 a 3 oraciones) que respalda el por_que, copiado letra por letra del contenido de esa candidata, sin cambiar ni agregar nada. El abogado lo ve marcado en el documento oficial. Si ningún pasaje del contenido lo respalda, cadena vacía.
    Incluí también las que juegan en contra: el abogado tiene que verlas.
 2. contraargumentos: lo que probablemente diga la otra parte y cómo responderlo (de 2 a 5).
 3. estrategia: pasos concretos y ordenados (de 3 a 6), cada uno en una línea.
@@ -968,7 +970,7 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['ref', 'clase', 'por_que', 'posicion', 'fuerza', 'cita'],
+          required: ['ref', 'clase', 'por_que', 'posicion', 'fuerza', 'cita', 'pasaje'],
           properties: {
             ref: { type: 'string' },
             clase: { type: 'string', enum: [...CLASES] },
@@ -976,6 +978,7 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
             posicion: { type: 'string', enum: ['a_favor', 'en_contra', 'neutra'] },
             fuerza: { type: 'string', enum: ['vinculante', 'orientadora', 'doctrinaria'] },
             cita: { type: 'string' },
+            pasaje: { type: 'string' },
           },
         },
       },
@@ -1007,7 +1010,7 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
 }
 
 type SalidaTablero = {
-  fuentes: { ref: string; clase: Clase; por_que: string; posicion: string; fuerza: string; cita: string }[];
+  fuentes: { ref: string; clase: Clase; por_que: string; posicion: string; fuerza: string; cita: string; pasaje: string }[];
   contraargumentos: { argumento: string; respuesta: string }[];
   estrategia: string[];
   riesgos: string[];
@@ -1030,6 +1033,53 @@ function fuerzaPorDefecto(c: Clase): 'vinculante' | 'orientadora' | 'doctrinaria
 function recortar(t: string | null | undefined, n: number): string {
   const s = (t ?? '').replace(/\s+/g, ' ').trim();
   return s.length > n ? s.slice(0, n) + '…' : s;
+}
+
+// Enlaces al Tribunal de Cuentas: quedan fuera de los análisis, sin borrarlos
+// de la Biblioteca. Misma expresión que src/lib/citas.ts.
+const HOSTS_TRIBUNAL_DE_CUENTAS = /(^|\.)tcptdf(-my\.sharepoint\.com|\.gob\.ar)$/i;
+
+function hostDe(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const m = /^https?:\/\/([^/?#:]+)/i.exec(url.trim());
+  return m ? m[1].toLowerCase() : null;
+}
+
+function esDelTribunalDeCuentas(url: string | null | undefined): boolean {
+  const h = hostDe(url);
+  return !!h && HOSTS_TRIBUNAL_DE_CUENTAS.test(h);
+}
+
+/** Página del documento, si el enlace la trae (#page=N). */
+function paginaDe(url: string | null | undefined): number | null {
+  const m = url ? /#(?:.*&)?page=(\d+)/i.exec(url) : null;
+  const n = m ? Number(m[1]) : NaN;
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+// El pasaje citado tiene que estar copiado literalmente de un texto real de la
+// fuente (se toleran espacios, mayúsculas y comillas). Misma regla que
+// pasajeEstaEn en src/lib/citas.ts.
+function plegar(s: string): string {
+  let plano = '';
+  for (const c of s.normalize('NFC')) {
+    if (/\s/.test(c)) {
+      if (plano.length === 0 || plano.endsWith(' ')) continue;
+      plano += ' ';
+    } else if ('«»“”"'.includes(c)) plano += '"';
+    else if ('‘’'.includes(c)) plano += "'";
+    else {
+      const m = c.toLowerCase();
+      plano += m.length === 1 ? m : c;
+    }
+  }
+  return plano.trim();
+}
+
+function pasajeEstaEn(pasaje: string | null | undefined, textos: (string | null | undefined)[]): boolean {
+  const p = plegar(pasaje ?? '');
+  if (p.length < 12) return false;
+  return textos.some((t) => !!t && plegar(t).includes(p));
 }
 
 function salidaJson<T>(r: Anthropic.Beta.BetaMessage): T {
@@ -1140,7 +1190,9 @@ async function armarTablero(admin: SupabaseClient, claude: Anthropic, problemaId
       console.error('buscar_biblioteca', errorBuscar.message);
       huecosServidor.push('La búsqueda en la Biblioteca no está disponible todavía; solo se usaron el CCyC y sitios oficiales.');
     }
-    const deBiblioteca = ((filas ?? []) as FilaBuscar[]).filter((f) => (CLASES as readonly string[]).includes(f.clase));
+    const deBiblioteca = ((filas ?? []) as FilaBuscar[]).filter(
+      (f) => (CLASES as readonly string[]).includes(f.clase) && !esDelTribunalDeCuentas(f.url),
+    );
 
     // Texto vigente de los artículos (resumen trae la regla del sumario validado o el texto).
     const idsArticulos = deBiblioteca.filter((f) => f.tipo === 'articulo').map((f) => f.fuente_id);
@@ -1231,6 +1283,7 @@ async function armarTablero(admin: SupabaseClient, claude: Anthropic, problemaId
       .order('updated_at', { ascending: false })
       .limit(30);
     for (const f of propias ?? []) {
+      if (esDelTribunalDeCuentas(f.url)) continue;
       candidatas.push({
         ref: `P${candidatas.length + 1}`,
         clase: CLASE_DE_WEB_O_PROPIA[f.tipo] ?? null,
@@ -1262,6 +1315,7 @@ async function armarTablero(admin: SupabaseClient, claude: Anthropic, problemaId
       usos.push(...web.usos);
       informe = web.informe;
       for (const f of web.fragmentos) {
+        if (esDelTribunalDeCuentas(f.url)) continue;
         candidatas.push({
           ref: f.ref,
           clase: null,
@@ -1350,6 +1404,9 @@ async function armarTablero(admin: SupabaseClient, claude: Anthropic, problemaId
         texto: final.texto,
         ccyc_articulo: final.ccyc_articulo,
         jerarquia: final.jerarquia,
+        // Solo si está copiado del texto real que se le pasó a la IA.
+        pasaje: pasajeEstaEn(f.pasaje, extra ? [final.texto, final.regla] : [final.texto, final.regla, c.contenido]) ? f.pasaje.replace(/\s+/g, ' ').trim() : null,
+        pagina: paginaDe(final.url),
         por_que: f.por_que.trim(),
         posicion: ['a_favor', 'en_contra', 'neutra'].includes(f.posicion) ? f.posicion : 'neutra',
         fuerza,

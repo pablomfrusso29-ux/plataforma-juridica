@@ -442,6 +442,10 @@ export type FuenteProblema = {
   texto: string | null;
   ccyc_articulo: number | null;
   jerarquia: number | null;
+  /** Pasaje copiado literalmente del documento, que respalda «por qué aplica». */
+  pasaje: string | null;
+  /** Página del documento donde está el pasaje, si se conoce. */
+  pagina: number | null;
   por_que: string;
   posicion: PosicionFuente;
   fuerza: FuerzaFuente;
