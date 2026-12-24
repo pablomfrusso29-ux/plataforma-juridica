@@ -30,6 +30,7 @@ export const REDACCIONES: TipoRedaccion[] = [
   { id: 'descargo', titulo: 'Descargo', boton: 'Redactar descargo', lados: ['particular'] },
   { id: 'recurso-reconsideracion', titulo: 'Recurso de reconsideración', boton: 'Redactar reconsideración', lados: ['particular'] },
   { id: 'recurso-jerarquico', titulo: 'Recurso jerárquico', boton: 'Redactar recurso jerárquico', lados: ['particular'] },
+  { id: 'apelacion-sancion', titulo: 'Apelación judicial contra una sanción administrativa', boton: 'Redactar apelación', lados: ['particular'] },
   { id: 'recurso-revision', titulo: 'Recurso de revisión', boton: 'Redactar recurso de revisión', lados: ['particular'] },
   { id: 'impugnacion', titulo: 'Impugnación de preadjudicación o dictamen de evaluación', boton: 'Redactar impugnación', lados: ['particular'] },
   { id: 'pedido-suspension', titulo: 'Pedido de suspensión del acto', boton: 'Redactar pedido de suspensión', lados: ['particular'] },
