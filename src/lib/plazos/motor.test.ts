@@ -120,7 +120,13 @@ describe('reglas', () => {
       assert.ok(texto.includes(enLetras[r.dias]), `${r.id}: el art. ${m[2]} no dice ${enLetras[r.dias]}`);
       controladas++;
     }
-    assert.equal(controladas, REGLAS.filter((r) => r.fuero !== 'civil').length);
+    assert.equal(controladas, REGLAS.filter((r) => r.fuero !== 'civil' && r.id !== 'adm-apelacion-consumo').length);
+  });
+
+  it('la multa de Defensa del Consumidor se apela en 5 días hábiles, no en 10', () => {
+    const r = buscarRegla('adm-apelacion-consumo')!;
+    const { vencimiento } = calcularPlazo({ notificacion: '2026-12-10', dias: r.dias, fuero: r.fuero, tipoDias: r.tipoDias });
+    assert.equal(vencimiento, '2026-12-17');
   });
 
   it('los plazos de la Administración para resolver se distinguen de los del abogado', () => {

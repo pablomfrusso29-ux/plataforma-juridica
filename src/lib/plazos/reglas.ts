@@ -3,7 +3,8 @@
  *
  * Solo se cargan plazos cuyo texto pudimos leer. Los de la Ley 147 se
  * cotejaron el 21/12/2026 con la edición digital oficial de la Legislatura, y
- * los de las Leyes 141 y 133 el 23/12/2026.
+ * los de las Leyes 141 y 133 el 23/12/2026. El de la Ley 962 se leyó el
+ * 24/12/2026 en el texto actualizado de SAIJ (Ministerio de Justicia).
  * Cuando la fuente no es el texto oficial, `fuente.oficial` es false y la app
  * lo muestra.
  */
@@ -180,6 +181,20 @@ export const REGLAS: Regla[] = [
     desde: 'la toma de conocimiento',
     fuente: ley(141, 'art. 149', 20),
     nota: 'Cargá como fecha de inicio el día en que se conoció el hecho, la omisión o el acto general. La prueba se ofrece con el reclamo. El art. 152 enumera los casos en que no hace falta reclamar antes.',
+  },
+  {
+    id: 'adm-apelacion-consumo',
+    fuero: 'administrativo',
+    titulo: 'Apelación contra una sanción provincial de Defensa del Consumidor',
+    dias: 5,
+    tipoDias: 'habiles_administrativos',
+    desde: 'la notificación de la resolución que sanciona',
+    fuente: {
+      norma: 'Ley 962 (TDF), arts. 12 inc. c) y 38',
+      url: 'https://www.argentina.gob.ar/normativa/provincial/ley-962-123456789-0abc-defg-164-1000vvorpyel/actualizacion',
+      oficial: true,
+    },
+    nota: 'Se presenta fundada ante la autoridad de aplicación y la resuelve el Juzgado Civil y Comercial. Si la sanción es multa, hay que depositar antes el total. En el mismo plazo se puede cerrar pagando el 50 % (art. 41). Si la notificación indicó otro plazo, no conviene confiarse: el de la ley es este. Texto de SAIJ: cotejar con el Boletín Oficial.',
   },
 
   // Plazos de la Administración para resolver: si se cumplen, hay silencio.
