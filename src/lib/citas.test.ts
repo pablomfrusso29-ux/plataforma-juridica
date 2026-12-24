@@ -9,6 +9,7 @@ import {
   modoVisor,
   nombreCorto,
   paginaDe,
+  seVeAdentro,
   partirPorPasaje,
   pasajeEstaEn,
   sitioDe,
@@ -26,6 +27,16 @@ test('cada sitio oficial según lo que permite', () => {
   // Un sitio no probado se abre aparte.
   assert.equal(sitioDe('https://ejemplo.gob.ar/doc')?.embebible, false);
   assert.equal(sitioDe(null), null);
+});
+
+test('en la ficha, el visor solo si el sitio deja mostrarse adentro', () => {
+  assert.equal(seVeAdentro('https://www.argentina.gob.ar/normativa/provincial/ley-1620/actualizacion'), false);
+  assert.equal(seVeAdentro('https://servicios.infoleg.gob.ar/infolegInternet/anexos/0-4999/638/texact.htm'), false);
+  assert.equal(seVeAdentro('https://secretariageneral.tierradelfuego.gob.ar/convenio.pdf'), false);
+  assert.equal(seVeAdentro('https://www.legistdf.gob.ar/lp/leyes/Constitucion.pdf'), true);
+  assert.equal(seVeAdentro('https://www.legistdf.gob.ar/index.php/constitucion/'), false);
+  assert.equal(seVeAdentro('https://api.ptn.gob.ar/files/1.PDF'), true);
+  assert.equal(seVeAdentro('https://ejemplo.gob.ar/doc.pdf'), true);
 });
 
 test('página del enlace y enlace en la página', () => {

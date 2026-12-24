@@ -1,10 +1,10 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { AcordeonSumario } from '@/components/AcordeonSumario';
+import { abrirAparte } from '@/components/CitaVerificable';
 import { ElegirCaso } from '@/components/ElegirCaso';
 import { InsigniaTipo } from '@/components/InsigniaTipo';
 import { VocesDeFuente } from '@/components/SelectorVoces';
@@ -12,11 +12,15 @@ import { color, noche, radio, toque } from '@/components/tema';
 import { Aviso, Boton, Cargando, Etiqueta, Pantalla, TextoSuave } from '@/components/ui';
 import { VisorDocumento } from '@/components/VisorDocumento';
 import { agregarAlCaso, citaFormal, obtenerFicha, sitioDe, type Articulo, type Ficha } from '@/lib/biblioteca';
+import { seVeAdentro } from '@/lib/citas';
 import { formatoCorto } from '@/lib/fechas';
 import { useCarga } from '@/lib/useCarga';
 
 /** Desde este ancho, en la web, el análisis y el documento van lado a lado. */
 const ANCHO_DOS_COLUMNAS = 900;
+
+/** Ancho máximo del texto cuando no hay visor al lado, para que se lea bien. */
+const ANCHO_LECTURA = 1100;
 
 export default function FichaDeFuente() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -51,6 +55,9 @@ export default function FichaDeFuente() {
     );
   }
 
+  // Sin documento también va el visor: avisa que la fuente no tiene enlace.
+  const conVisor = !f.url || seVeAdentro(f.url);
+
   return (
     <View style={{ flex: 1, backgroundColor: color.fondo }}>
       {titulo}
@@ -65,12 +72,16 @@ export default function FichaDeFuente() {
         <Encabezado f={f} />
       </View>
       <View style={{ flex: 1, flexDirection: 'row', gap: 16, minHeight: 0, padding: 16, paddingHorizontal: 24 }}>
-        <ScrollView style={{ flex: 4 }} contentContainerStyle={{ paddingBottom: 24 }}>
+        <ScrollView
+          style={{ flex: 4 }}
+          contentContainerStyle={{ paddingBottom: 24, width: '100%', maxWidth: conVisor ? undefined : ANCHO_LECTURA }}>
           <PanelAnalisis f={f} />
         </ScrollView>
-        <View style={{ flex: 6 }}>
-          <VisorDocumento key={f.url ?? 'sin-url'} url={f.url} />
-        </View>
+        {conVisor ? (
+          <View style={{ flex: 6 }}>
+            <VisorDocumento key={f.url ?? 'sin-url'} url={f.url} />
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -114,7 +125,7 @@ function Encabezado({ f }: { f: Ficha }) {
         <Boton
           titulo="Ver documento"
           deshabilitado={!f.url}
-          onPress={() => f.url && WebBrowser.openBrowserAsync(f.url)}
+          onPress={() => f.url && abrirAparte(f.url)}
         />
         <Boton
           titulo="Copiar cita"

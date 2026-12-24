@@ -30,6 +30,7 @@ const SITIOS: { host: RegExp; sitio: Sitio }[] = [
   { host: /(^|\.)saij\.gob\.ar$/i, sitio: { nombre: 'SAIJ', embebible: false, conPagina: false } },
   { host: /(^|\.)infojus\.gob\.ar$/i, sitio: { nombre: 'Infojus', embebible: false, conPagina: true } },
   { host: /(^|\.)boletinoficial\.gob\.ar$/i, sitio: { nombre: 'Boletín Oficial', embebible: false, conPagina: false } },
+  { host: /(^|\.)tierradelfuego\.gob\.ar$/i, sitio: { nombre: 'Gobierno de Tierra del Fuego', embebible: false, conPagina: true } },
   { host: /(^|\.)argentina\.gob\.ar$/i, sitio: { nombre: 'argentina.gob.ar', embebible: false, conPagina: false } },
 ];
 
@@ -54,6 +55,22 @@ export function sitioDe(url: string | null | undefined): Sitio | null {
   const h = hostDe(url);
   if (!h) return null;
   return SITIOS.find((s) => s.host.test(h))?.sitio ?? { nombre: h.replace(/^www\./, ''), embebible: false, conPagina: false };
+}
+
+/** Sus PDF se dejan mostrar adentro; en el tablero igual se prefiere el texto de la base. */
+const PDF_SE_VE_ADENTRO = /(^|\.)legistdf\.gob\.ar$/i;
+
+/**
+ * Si en la ficha vale la pena el visor al lado del texto. No, cuando el sitio
+ * prohíbe mostrarse dentro de otra página (argentina.gob.ar manda
+ * X-Frame-Options): el navegador deja un cuadro gris y no avisa del error.
+ * Un sitio que no está en la lista se intenta mostrar.
+ */
+export function seVeAdentro(url: string): boolean {
+  const h = hostDe(url);
+  if (!h) return false;
+  if (PDF_SE_VE_ADENTRO.test(h)) return /\.pdf(?=$|[?#])/i.test(url);
+  return SITIOS.find((s) => s.host.test(h))?.sitio.embebible ?? true;
 }
 
 /** Página del documento, si el enlace la trae (#page=N). */

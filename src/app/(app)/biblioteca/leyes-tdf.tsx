@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useMemo, useState } from 'react';
 import { Text } from 'react-native';
 
+import { abrirAparte } from '@/components/CitaVerificable';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Cargando, Fila, Lista, Pantalla, Selector, TextoSuave } from '@/components/ui';
 import { listarCatalogo } from '@/lib/catalogo';
@@ -62,7 +62,7 @@ export default function LeyesTdf() {
               onPress={() =>
                 n.norma_id
                   ? router.push({ pathname: '/biblioteca/[id]', params: { id: `n-${n.norma_id}` } })
-                  : WebBrowser.openBrowserAsync(n.url)
+                  : abrirAparte(n.url)
               }>
               <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>{nombreDe(n)}</Text>
               <Text style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>{n.titulo}</Text>
