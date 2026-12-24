@@ -2,8 +2,8 @@
 materia: administrativo
 titulo: Reclamos y recursos administrativos en Tierra del Fuego
 estado: vigente
-alias: administrativ, empleo publico, licitacion, contratacion publica
-articulos: cp-tdf 16, 48, 157; ley-tdf-141 1, 49, 50, 52, 53, 54, 59, 60, 61, 65, 99, 102, 103, 106, 107, 109, 110, 113, 114, 127, 129, 130, 131, 132, 133, 134, 135, 138, 140, 141, 142, 143, 148, 149, 151, 152, 161; ley-tdf-133 1, 3, 7, 8, 9, 13, 16, 19, 20, 21, 24, 61, 82, 83; cct-tdf-general 1, 2, 5, 19, 20, 24, 28, 66.2, 66.23.2.1, 71, 72; ley-nac-22140 16, 30, 32, 33, 34, 36, 38, 39, 42; dto-nac-1797-80 32, 35, 38, 42
+alias: administrativ, empleo publico, licitacion, contratacion publica, defensa del consumidor
+articulos: cp-tdf 16, 48, 157; ley-tdf-141 1, 49, 50, 52, 53, 54, 59, 60, 61, 65, 99, 102, 103, 106, 107, 109, 110, 113, 114, 127, 129, 130, 131, 132, 133, 134, 135, 138, 140, 141, 142, 143, 148, 149, 151, 152, 161; ley-tdf-962 12, 27, 28, 38, 40, 41, 45, 50; ley-nac-24240 11, 12, 13, 14, 15, 17; ley-tdf-133 1, 3, 7, 8, 9, 13, 16, 19, 20, 21, 24, 61, 82, 83; cct-tdf-general 1, 2, 5, 19, 20, 24, 28, 66.2, 66.23.2.1, 71, 72; ley-nac-22140 16, 30, 32, 33, 34, 36, 38, 39, 42; dto-nac-1797-80 32, 35, 38, 42
 ---
 
 ## Qué preguntar primero
@@ -25,6 +25,7 @@ articulos: cp-tdf 16, 48, 157; ley-tdf-141 1, 49, 50, 52, 53, 54, 59, 60, 61, 65
 4. El régimen especial. Si existe, va primero y la Ley 141 lo completa (art. 1).
    - Empleo público en la Administración Central: convenio colectivo general, homologado por la Resolución M.T. y E. 425/22. Quedan afuera los entes autárquicos, la policía, el Servicio Penitenciario y la docencia (arts. 1 y 2).
    - De forma supletoria, en beneficio del trabajador o para lo que el convenio no previó (art. 72): Ley nacional 22.140 y su Decreto 1797/80. Están derogados para la Nación, pero siguen en el compendio provincial de normas de personal.
+   - Multas y otras sanciones provinciales de Defensa del Consumidor: Ley provincial 962. Fija el procedimiento, el recurso y las multas. La Ley 141 la completa (art. 50). El art. 45 de la Ley nacional 24.240 trae otro recurso y otro plazo, que son los de la autoridad nacional, y deja que cada provincia dicte los suyos. La infracción de fondo sí sale de la Ley 24.240: si es por la garantía de un producto, arts. 11 a 17.
 5. Recién después, el Código Civil y Comercial y los dictámenes nacionales, que orientan pero no obligan en la Provincia.
 
 ## Qué plazos corren
@@ -35,6 +36,7 @@ articulos: cp-tdf 16, 48, 157; ley-tdf-141 1, 49, 50, 52, 53, 54, 59, 60, 61, 65
 | Recurso jerárquico | 15 días | Ley 141, art. 134 | `adm-jerarquico` |
 | Recurso de alzada, contra entes autárquicos o descentralizados | 15 días | Ley 141, arts. 134 y 140 | `adm-alzada` |
 | Recurso, si la notificación no indicó los recursos | 90 días | Ley 141, art. 54 | `adm-recurso-sin-indicacion` |
+| Apelar una sanción provincial de Defensa del Consumidor | 5 días | Ley 962, arts. 12 inc. c) y 38 | `adm-apelacion-consumo` |
 | Reclamo por hechos, omisiones o actos generales | 30 días desde que se conocieron | Ley 141, art. 149 | `adm-reclamo` |
 | Revisión de un acto firme | 30 días | Ley 141, art. 142 | `adm-revision` |
 | Silencio, si no hay plazo especial | 45 días | Ley 141, art. 102 | `adm-silencio` |
@@ -65,11 +67,16 @@ Si el plazo lo fija un pliego o un régimen especial, manda ese: hay que pedir e
 - Faltas por enfermedad: el convenio pide avisar al superior y presentar el certificado dentro de las 72 horas ante la Dirección de Medicina del Trabajo (art. 66.23.2.1). Si se presentó en otra oficina o más tarde, la otra parte lo va a usar: hay que preguntar fechas, lugar y sello.
 - El recurso judicial de los arts. 40 y 41 de la Ley 22.140 es ante cámaras federales: no sirve para un agente provincial.
 - Antes de citar el convenio, confirmar que siga vigente: se pactó por 48 meses desde su publicación (art. 71).
+- Sanción provincial de Defensa del Consumidor: no va reconsideración ni jerárquico como camino principal, sino apelación ante el Juzgado Civil y Comercial del distrito. Se presenta fundada ante la misma autoridad en 5 días (Ley 962, art. 38).
+- Si esa sanción es una multa, hay que depositar antes el total para que admitan la apelación (Ley 962, art. 38). En el mismo plazo se puede pagar el 50 % y cerrar el expediente (art. 41): el cliente tiene que elegir. La ley provincial no prevé la excepción por perjuicio irreparable que sí tiene la nacional.
+- Si la cédula indicó un plazo más largo que el de la ley, hay que presentar dentro del legal. Si el legal ya pasó, presentar enseguida, dentro del que indicó la cédula, y plantear que la notificación no cumplió el art. 53 de la Ley 141. El art. 54 habla de no indicar los recursos, no de indicar mal el plazo: es un argumento, no una regla.
+- Multa de Defensa del Consumidor: controlar si se resolvió sobre la prueba ofrecida (Ley 962, art. 28) y si el monto se explica con los criterios del art. 45. Si la sanción es por la garantía, controlar también si la infracción existió: plazo de la garantía, reparaciones con su constancia y si se ofreció el cambio (Ley 24.240, arts. 11, 15 y 17).
 - La demanda tiene que apoyarse en los mismos hechos que se plantearon en sede administrativa (Ley 133, art. 13).
 - La reconsideración contra un acto definitivo lleva implícito el jerárquico o la alzada (Ley 141, art. 130).
 
 ## Qué escritos se usan
 
+- Particular, contra una sanción de Defensa del Consumidor: apelación judicial, o nota para acreditar el pago del 50 %.
 - Particular: pedido de vista, reconsideración, jerárquico, alzada, reclamo, pronto despacho, amparo por mora y demanda.
 - Administración: dictamen jurídico, proyecto de resolución, nueva notificación, declaración de lesividad y demanda de lesividad.
 
@@ -84,6 +91,8 @@ Buscar siempre también lo que juega en contra, y citar con página y enlace al 
 ## Fuentes
 
 - Leyes 141 y 133, edición digital de la Legislatura: https://www.legistdf.gob.ar/lp/leyes/Ediciones%20Digitales/Ley%20141-133-110-162.pdf
+- Ley provincial 962, texto actualizado de SAIJ (cotejar con el Boletín Oficial): https://www.argentina.gob.ar/normativa/provincial/ley-962-123456789-0abc-defg-164-1000vvorpyel/actualizacion
+- Ley 24.240, texto actualizado: https://servicios.infoleg.gob.ar/infolegInternet/anexos/0-4999/638/texact.htm
 - Constitución de la Provincia: https://www.tierradelfuego.gob.ar/wp-content/uploads/2025/06/const_tdf.pdf
 - Convenio colectivo general de la Administración Pública Provincial: https://secretariageneral.tierradelfuego.gob.ar/wp-content/uploads/2023/07/CCTG-ADMINISTRACION-PUBLICA-PROVINCIAL.pdf
 - Ley 22.140, texto actualizado: https://servicios.infoleg.gob.ar/infolegInternet/anexos/15000-19999/16169/texact.htm

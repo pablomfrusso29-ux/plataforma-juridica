@@ -997,6 +997,7 @@ const REGLAS_PLAZO: Record<string, string> = {
   'adm-recurso-sin-indicacion': 'Recurso administrativo cuando la notificación no indicó qué recursos había',
   'adm-alzada': 'Recurso de alzada contra actos de entes autárquicos o descentralizados TDF',
   'adm-reclamo': 'Reclamo administrativo por hechos, omisiones, actos generales o reglamentos (desde que se conocieron)',
+  'adm-apelacion-consumo': 'Apelación judicial contra una multa u otra sanción de la autoridad provincial de Defensa del Consumidor (Ley 962), aunque la notificación indique otro plazo',
   'adm-silencio': 'Silencio de la Administración sin plazo especial (desde la petición; no vence nada del abogado)',
   'adm-silencio-pronto-despacho': 'Silencio después de un pronto despacho ya presentado (desde esa presentación)',
   'adm-resolver-reconsideracion': 'Plazo de la Administración para resolver una reconsideración ya presentada (desde la interposición)',
@@ -1076,6 +1077,11 @@ const REDACCIONES: Record<string, { titulo: string; lados: Lado[]; estructura: s
     titulo: 'Recurso jerárquico',
     lados: ['particular'],
     estructura: 'Encabezado, presentación, acto recurrido y notificación, procedencia formal y plazo, agravios, derecho, prueba, petitorio.',
+  },
+  'apelacion-sancion': {
+    titulo: 'Apelación judicial contra una sanción administrativa',
+    lados: ['particular'],
+    estructura: 'Encabezado a la autoridad que sancionó, para ante el juzgado competente; presentación y domicilio; resolución apelada y fecha de notificación; admisibilidad (vía, plazo y, si es multa, depósito previo con su comprobante); si el plazo es discutible, por qué corresponde tenerla por presentada en término; agravios fundados uno por uno, con el monto en subsidio; derecho; prueba, con la que se ofreció y no se produjo; petitorio (conceder el recurso y elevar, revocar y devolver el depósito; en subsidio, reducir).',
   },
   'recurso-revision': {
     titulo: 'Recurso de revisión',
