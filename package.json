@@ -54,6 +54,7 @@
     "lint": "expo lint",
     "test:plazos": "node --import tsx --test src/lib/plazos/*.test.ts",
     "test:honorarios": "node --import tsx --test src/lib/honorarios.test.ts",
+    "test:catalogo": "node --import tsx --test src/lib/catalogo.test.ts",
     "test:voces": "node --import tsx --test src/lib/voces.test.ts",
     "test:avisos": "node --import tsx --test src/lib/avisos/plan.test.ts",
     "test:cedula": "node --import tsx --test src/lib/cedula/*.test.ts",

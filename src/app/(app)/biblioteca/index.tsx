@@ -94,6 +94,13 @@ export default function Biblioteca() {
               </View>
               <TextoSuave chico>Texto oficial de la Ley 26.994 y el comentario de Infojus (ed. 2022), artículo por artículo.</TextoSuave>
             </Fila>
+            <Fila onPress={() => router.push('/biblioteca/leyes-tdf')}>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                <InsigniaTipo tipo="norma" chica />
+                <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>Leyes de Tierra del Fuego</Text>
+              </View>
+              <TextoSuave chico>Todas las leyes provinciales y territoriales, por número o tema, y si están vigentes.</TextoSuave>
+            </Fila>
             <Fila onPress={() => router.push('/biblioteca/fallos')}>
               <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
                 <InsigniaTipo tipo="fallo" chica />

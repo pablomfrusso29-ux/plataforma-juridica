@@ -209,6 +209,7 @@ function PanelAnalisis({ f }: { f: Ficha }) {
             {sitio ? `Fuente: ${sitio}` : 'Fuente: sin enlace público'}
             {f.consultadaEl ? ` · consultada el ${formatoCorto(f.consultadaEl)}` : ''}
           </TextoSuave>
+          {f.nota ? <TextoSuave chico>{f.nota}</TextoSuave> : null}
         </View>
       </View>
     </View>

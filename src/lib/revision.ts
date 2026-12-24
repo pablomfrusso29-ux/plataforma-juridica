@@ -2,6 +2,7 @@
 // el estado a un editor y exige que lo revisado quede firmado con su usuario
 // y la hora (política fuente_voces_revision_editor).
 
+import { todasLasNormas } from './biblioteca';
 import { supabase } from './supabase';
 import type { TipoFuenteVoz } from './voces';
 
@@ -52,7 +53,7 @@ async function textosDeFuentes(filas: Fila[]): Promise<Map<string, Texto>> {
     ids('articulo').length
       ? supabase.from('biblioteca_articulos').select('id, norma_id, orden, numero, epigrafe, texto_vigente').in('id', ids('articulo'))
       : null,
-    supabase.from('biblioteca_normas').select('id, titulo'),
+    todasLasNormas<{ id: string; titulo: string }>('id, titulo'),
     ids('ccyc').length
       ? supabase.from('ccyc_articulos').select('articulo, epigrafe, texto').in('articulo', ids('ccyc').map(Number))
       : null,
@@ -60,7 +61,7 @@ async function textosDeFuentes(filas: Fila[]): Promise<Map<string, Texto>> {
       ? supabase.from('biblioteca_sumarios').select('id, supuesto, regla').in('id', ids('sumario'))
       : null,
   ]);
-  const tituloNorma = new Map(((normas.data ?? []) as { id: string; titulo: string }[]).map((n) => [n.id, n.titulo]));
+  const tituloNorma = new Map(normas.map((n) => [n.id, n.titulo]));
   for (const r of (refs?.data ?? []) as { id: number; categoria: string; titulo: string; texto: string | null }[]) {
     m.set(`referencia:${r.id}`, { titulo: r.titulo.trim(), detalle: r.categoria, texto: r.texto });
   }
