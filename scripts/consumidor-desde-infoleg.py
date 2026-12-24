@@ -162,6 +162,30 @@ def lista(filas):
     return ',\n'.join('  (' + ', '.join(map(sql, f)) + ')' for f in filas)
 
 
+def cargas(normas, articulos, refs):
+    """Las tres sentencias de carga. Se pueden repetir sin duplicar nada."""
+    return f"""insert into public.biblioteca_normas (id, tipo, titulo, ambito, sancion, promulgacion, publicacion, nota, url, orden) values
+{lista(normas)}
+on conflict (id) do update set tipo = excluded.tipo, titulo = excluded.titulo, ambito = excluded.ambito, sancion = excluded.sancion,
+  promulgacion = excluded.promulgacion, publicacion = excluded.publicacion, nota = excluded.nota, url = excluded.url, orden = excluded.orden;
+
+insert into public.biblioteca_articulos (id, norma_id, orden, numero, epigrafe, ubicacion, texto_vigente, texto_original, derogado, vigente_segun, url) values
+{lista(articulos)}
+on conflict (id) do update set orden = excluded.orden, numero = excluded.numero, epigrafe = excluded.epigrafe, ubicacion = excluded.ubicacion,
+  texto_vigente = excluded.texto_vigente, texto_original = excluded.texto_original, derogado = excluded.derogado,
+  vigente_segun = excluded.vigente_segun, url = excluded.url;
+
+insert into public.biblioteca_referencias (norma_id, categoria, titulo, texto, url, fecha, consultada_el)
+select v.norma_id, v.categoria, v.titulo, v.texto, v.url, v.fecha::date, date '2026-12-24'
+from (values
+{lista(refs)}
+) v(norma_id, categoria, titulo, texto, url, fecha)
+where not exists (
+  select 1 from public.biblioteca_referencias r where r.norma_id = v.norma_id and r.categoria = v.categoria and r.titulo = v.titulo
+);
+"""
+
+
 NOTA_LEY = (
     'Texto actualizado de InfoLEG, con las modificaciones ya incorporadas. Es de orden público y rige en todo el país '
     '(art. 65). El procedimiento de los primeros párrafos del art. 45 es el de la autoridad nacional: su último párrafo '
@@ -230,26 +254,7 @@ def main():
 -- {URL_LEY}
 -- {URL_DECRETO}
 
-insert into public.biblioteca_normas (id, tipo, titulo, ambito, sancion, promulgacion, publicacion, nota, url, orden) values
-{lista(normas)}
-on conflict (id) do update set tipo = excluded.tipo, titulo = excluded.titulo, ambito = excluded.ambito, sancion = excluded.sancion,
-  promulgacion = excluded.promulgacion, publicacion = excluded.publicacion, nota = excluded.nota, url = excluded.url, orden = excluded.orden;
-
-insert into public.biblioteca_articulos (id, norma_id, orden, numero, epigrafe, ubicacion, texto_vigente, texto_original, derogado, vigente_segun, url) values
-{lista(f_ley + f_dec)}
-on conflict (id) do update set orden = excluded.orden, numero = excluded.numero, epigrafe = excluded.epigrafe, ubicacion = excluded.ubicacion,
-  texto_vigente = excluded.texto_vigente, texto_original = excluded.texto_original, derogado = excluded.derogado,
-  vigente_segun = excluded.vigente_segun, url = excluded.url;
-
-insert into public.biblioteca_referencias (norma_id, categoria, titulo, texto, url, fecha, consultada_el)
-select v.norma_id, v.categoria, v.titulo, v.texto, v.url, v.fecha::date, date '2026-12-24'
-from (values
-{lista(refs)}
-) v(norma_id, categoria, titulo, texto, url, fecha)
-where not exists (
-  select 1 from public.biblioteca_referencias r where r.norma_id = v.norma_id and r.categoria = v.categoria and r.titulo = v.titulo
-);
-"""
+{cargas(normas, f_ley + f_dec, refs)}"""
     DESTINO.write_text(salida, encoding='utf-8')
     print(f'Ley 24.240: {len(f_ley)} artículos. Decreto 1798/94: {len(f_dec)}. Modificatorias: {len(refs)}.')
 
