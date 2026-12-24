@@ -1,15 +1,23 @@
-// Tablero de análisis: una columna por problema en escritorio y acordeón en
-// celular, con nueve secciones fijas que se completan a medida que el
-// servidor avanza («Buscando fallos…»), sin bloquear la pantalla.
+// Tablero de análisis, estilo «Mesa de trabajo»: un apartado por vez, con el
+// menú al costado y el documento de la fuente al lado. En celular el menú es
+// una tira arriba y el documento se abre encima. Cada apartado se completa a
+// medida que el servidor avanza («Buscando fallos…»), sin bloquear la pantalla.
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PanelDocumento } from '@/components/CitaVerificable';
-import { ColumnaProblema, TituloProblema, type AccionesFuente } from '@/components/Tablero';
-import { color, fuenteTitulo, radio } from '@/components/tema';
-import { Aviso, Boton, Cargando, Etiqueta, TextoSuave } from '@/components/ui';
+import {
+  AccionesDeFuente,
+  ContenidoApartado,
+  EstadoDelArmado,
+  MenuApartados,
+  TituloProblema,
+  type AccionesFuente,
+} from '@/components/Tablero';
+import { color, mesa, radio } from '@/components/tema';
+import { Aviso, Boton, Cargando, ConAcento, TextoSuave, type Acento } from '@/components/ui';
 import {
   aceptarProblema,
   agregarFuenteAlCaso,
@@ -22,6 +30,9 @@ import {
 } from '@/lib/datos';
 import { formatoLargo, hoyISO } from '@/lib/fechas';
 import {
+  agruparPorClase,
+  APARTADOS,
+  cuentaDeApartado,
   errorDelTablero,
   LEYENDA_IA,
   MINUTOS_REINTENTO,
@@ -30,33 +41,34 @@ import {
   resumenCorto,
   semaforo,
   tableroEnCurso,
-  type Semaforo,
+  type Apartado,
 } from '@/lib/tablero';
-import type { FuenteProblema, Problema } from '@/lib/tipos';
+import { CLASES_FUENTE, type FuenteProblema, type Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
-const ANCHO_COLUMNAS = 1000;
-const ANCHO_COLUMNA = 400;
-/** Ancho del documento abierto al lado del tablero, en escritorio. */
-const ANCHO_DOCUMENTO = 640;
+/** Desde este ancho entran el menú, el contenido y el documento lado a lado. */
+const ANCHO_MESA = 1000;
+const ANCHO_MENU = 220;
 
-const COLOR_SEMAFORO: Record<Semaforo, string> = {
-  rojo: color.urgenteFuerte,
-  amarillo: '#B45309',
-  verde: color.ok,
-};
+const ACENTO: Acento = { boton: mesa.acento, enlace: mesa.acento, suave: mesa.acentoSuave };
 
 export default function TableroAnalisis() {
   const { clienteId, consultaId } = useLocalSearchParams<{ clienteId: string; consultaId: string }>();
   const { datos, error, cargando, recargar } = useCarga(() => obtenerTablero(consultaId), consultaId);
   const { width } = useWindowDimensions();
-  const columnas = width >= ANCHO_COLUMNAS;
+  const ancha = width >= ANCHO_MESA;
+  const insets = useSafeAreaInsets();
   const [ahora, setAhora] = useState(() => Date.now());
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
-  const [abierto, setAbierto] = useState<string | null>(null);
+  const [apartado, setApartado] = useState<Apartado>('hacer');
+  const [elegidoId, setElegidoId] = useState<string | null>(null);
   const [verDescartados, setVerDescartados] = useState(false);
   const [reanalizando, setReanalizando] = useState(false);
   const [vistaId, setVistaId] = useState<string | null>(null);
+  const desplazable = useRef<ScrollViewInstance>(null);
+  /** En celular: cuánto se bajó y el alto del encabezado, para volver al inicio del apartado. */
+  const bajada = useRef(0);
+  const altoEncabezado = useRef(0);
   const pedidos = useRef(new Set<string>());
   /** Problemas con un pedido de armado en camino, para no mandarlo dos veces. */
   const enCamino = useRef(new Set<string>());
@@ -134,11 +146,13 @@ export default function TableroAnalisis() {
   const luz = semaforo(problemas, hoy);
   const venc = proximoVencimiento(problemas, hoy);
   const resumen = resumenCorto(consulta.analisis_resumen);
+  const p = activos.find((x) => x.id === elegidoId) ?? activos[0] ?? null;
+  const fuentes = p ? datos.fuentes.filter((f) => f.problema_id === p.id) : [];
+  const grupos = agruparPorClase(fuentes);
   // La fuente abierta se lee de los datos frescos (puede cambiar su decisión).
-  const vista: FuenteProblema | null = datos.fuentes.find((f) => f.id === vistaId) ?? null;
-  const conPanel = columnas && !!vista;
-  const anchoPanel = Math.min(ANCHO_DOCUMENTO, Math.round(width * 0.46));
-  const anchoTablero = conPanel ? width - anchoPanel : width;
+  // En escritorio, si no se eligió ninguna, se muestra la primera de la lista.
+  const vista: FuenteProblema | null =
+    fuentes.find((f) => f.id === vistaId) ?? (ancha ? (CLASES_FUENTE.flatMap((c) => grupos[c].visibles)[0] ?? null) : null);
 
   function acciones(p: Problema): AccionesFuente {
     return {
@@ -150,9 +164,8 @@ export default function TableroAnalisis() {
         await recargar();
         return nuevo;
       },
-      onError: setErrorAccion,
       onVer: (f) => setVistaId(f.id),
-      vistaId,
+      vistaId: vista?.id ?? null,
     };
   }
 
@@ -163,6 +176,7 @@ export default function TableroAnalisis() {
         {p.estado === 'aceptado' && p.caso_id ? (
           <Boton
             titulo="Ver el caso"
+            variante="secundario"
             chico
             onPress={() => router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]', params: { clienteId, casoId: p.caso_id! } })}
           />
@@ -215,190 +229,295 @@ export default function TableroAnalisis() {
     );
   }
 
-  function columna(p: Problema, i: number, conTitulo: boolean) {
-    return (
-      <ColumnaProblema
-        p={p}
-        fuentes={datos!.fuentes.filter((f) => f.problema_id === p.id)}
-        voces={datos!.voces.filter((v) => v.problema_id === p.id)}
-        ahora={ahora}
-        acciones={acciones(p)}
-        onReintentar={() => armar(p.id)}
-        pidiendo={pidiendo.includes(p.id)}
-        redaccion={{
-          escritos: datos!.escritos.filter((e) => e.problema_id === p.id),
-          onRedactar: (tipo, paso) =>
-            router.push({
-              pathname: '/clientes/[clienteId]/consultas/[consultaId]/redactar',
-              params: { clienteId, consultaId, problemaId: p.id, tipo, ...(paso ? { paso } : {}) },
-            }),
-          onAbrir: (e) =>
-            router.push({
-              pathname: '/clientes/[clienteId]/consultas/[consultaId]/redactar',
-              params: { clienteId, consultaId, problemaId: p.id, escritoId: e.id },
-            }),
-        }}
-        encabezado={
-          <View style={{ gap: 10 }}>
-            {conTitulo ? <TituloProblema p={p} numero={i + 1} /> : null}
-            {botonesProblema(p)}
-          </View>
+  const irAConsulta = () =>
+    router.dismissTo({ pathname: '/clientes/[clienteId]/consultas/[consultaId]', params: { clienteId, consultaId } });
+
+  const paraRedactar = (params: Record<string, string>) =>
+    router.push({ pathname: '/clientes/[clienteId]/consultas/[consultaId]/redactar', params: { clienteId, consultaId, ...params } });
+
+  const reanalizarTodo = async () => {
+    setReanalizando(true);
+    pedidos.current.clear();
+    await accion(() => analizarConsulta(consultaId));
+    setReanalizando(false);
+  };
+
+  function elegirApartado(a: Apartado) {
+    setApartado(a);
+    const inicio = ancha ? 0 : altoEncabezado.current;
+    if (ancha || bajada.current > inicio) desplazable.current?.scrollTo({ y: inicio, animated: false });
+  }
+
+  const generarInforme = (
+    <Boton
+      titulo="Generar informe"
+      chico
+      deshabilitado={activos.length === 0}
+      onPress={() => router.push({ pathname: '/clientes/[clienteId]/consultas/[consultaId]/informe', params: { clienteId, consultaId } })}
+    />
+  );
+
+  const urgente = luz !== 'verde';
+  const encabezado = (
+    <View
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 12,
+        columnGap: 24,
+        paddingHorizontal: 20,
+        paddingVertical: 14,
+        paddingTop: 14 + (ancha ? insets.top : 0),
+        backgroundColor: color.superficie,
+        borderBottomWidth: 1,
+        borderBottomColor: mesa.borde,
+      }}>
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 300, gap: 2 }}>
+        {datos.cliente ? <Text style={{ fontSize: 14, color: mesa.textoSuave }}>{datos.cliente.nombre}</Text> : null}
+        <Text accessibilityRole="header" style={{ fontSize: ancha ? 24 : 21, lineHeight: ancha ? 30 : 27, fontWeight: '700', color: mesa.texto }}>
+          {consulta.titulo}
+        </Text>
+      </View>
+      <View
+        accessible
+        accessibilityLabel={
+          venc
+            ? `Urgencia: ${NOMBRE_SEMAFORO[luz]}. Vence el ${formatoLargo(venc.fecha)}, ${venc.regla.fuente.norma}`
+            : `Urgencia: ${NOMBRE_SEMAFORO[luz]}. Sin vencimiento calculado`
         }
+        style={{
+          maxWidth: '100%',
+          borderRadius: 6,
+          paddingHorizontal: 14,
+          paddingVertical: 8,
+          backgroundColor: urgente ? mesa.vence : mesa.fondo,
+        }}>
+        <Text style={{ fontSize: 14, lineHeight: 19, color: urgente ? mesa.venceTexto : mesa.texto }}>
+          {NOMBRE_SEMAFORO[luz]}
+          {venc ? ` · ${venc.regla.fuente.norma}` : ''}
+        </Text>
+        <Text style={{ fontSize: venc ? 20 : 16, lineHeight: 25, fontWeight: '700', color: urgente ? mesa.venceTexto : mesa.texto }}>
+          {venc ? `Vence el ${formatoLargo(venc.fecha).toLowerCase()}` : 'Sin vencimiento calculado'}
+        </Text>
+      </View>
+      {generarInforme}
+    </View>
+  );
+
+  // Con varios problemas se elige cuál mirar; con uno solo, el selector no aparece.
+  const selectorProblemas =
+    activos.length > 1 ? (
+      <View style={{ gap: 2 }}>
+        <Text style={{ fontSize: 14, color: mesa.menuTexto, paddingHorizontal: 14, paddingBottom: 4 }}>Problemas</Text>
+        {activos.map((x, i) => {
+          const activo = x.id === p?.id;
+          return (
+            <Pressable
+              key={x.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: activo }}
+              onPress={() => {
+                setElegidoId(x.id);
+                setVistaId(null);
+                elegirApartado(apartado);
+              }}
+              style={({ pressed }) => ({
+                minHeight: 44,
+                justifyContent: 'center',
+                paddingHorizontal: 14,
+                paddingVertical: 8,
+                borderRadius: 6,
+                backgroundColor: activo || pressed ? mesa.menuLinea : 'transparent',
+              })}>
+              <Text style={{ fontSize: 15, lineHeight: 20, fontWeight: activo ? '700' : '500', color: '#FFFFFF' }}>
+                {i + 1}. {x.titulo}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    ) : null;
+
+  const menu = p ? (
+    <MenuApartados apartado={apartado} onCambio={elegirApartado} cuenta={(a) => cuentaDeApartado(a, p, fuentes)} enTira={!ancha} />
+  ) : null;
+
+  const avisos = (
+    <>
+      {errorAccion ? <Aviso texto={errorAccion} /> : null}
+      {analizando ? <Aviso tono="primario" texto="Analizando el relato y separando los problemas jurídicos…" /> : null}
+      {consulta.analisis_estado === 'error' && consulta.analisis_error ? <Aviso texto={consulta.analisis_error} /> : null}
+      {!analizando && consulta.analisis_estado === 'listo' && activos.length === 0 ? (
+        <TextoSuave>No surgió ningún problema jurídico del relato. Sumá más datos y reanalizá.</TextoSuave>
+      ) : null}
+    </>
+  );
+
+  // En celular el título y los botones del problema van solo en el primer apartado, para no empujar el resto.
+  const conProblema = ancha || apartado === 'hacer';
+  const panel = { backgroundColor: color.superficie, borderWidth: 1, borderColor: mesa.borde, borderRadius: radio.chico, overflow: 'hidden' } as const;
+
+  const contenido = (
+    <View style={{ gap: 12, paddingBottom: ancha ? 0 : 40 }}>
+      {avisos}
+      {p ? (
+        <View style={panel}>
+          {conProblema ? (
+            <View style={{ padding: 20, gap: 12, borderBottomWidth: 1, borderBottomColor: mesa.linea }}>
+              {/* Con un solo problema, la urgencia ya está en el encabezado. */}
+              <TituloProblema p={p} conUrgencia={activos.length > 1} />
+              {botonesProblema(p)}
+            </View>
+          ) : null}
+          {tableroEnCurso(p, ahora) || errorDelTablero(p, ahora) ? (
+            <View style={{ padding: 20, paddingBottom: 4 }}>
+              <EstadoDelArmado p={p} ahora={ahora} pidiendo={pidiendo.includes(p.id)} onReintentar={() => armar(p.id)} />
+            </View>
+          ) : null}
+          <Text accessibilityRole="header" style={{ fontSize: 20, lineHeight: 26, fontWeight: '700', color: mesa.texto, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 }}>
+            {APARTADOS.find((a) => a.id === apartado)?.titulo}
+          </Text>
+          <ContenidoApartado
+            // Al cambiar de problema no quedan datos cargados del anterior.
+            key={p.id}
+            apartado={apartado}
+            p={p}
+            resumen={resumen}
+            fuentes={fuentes}
+            voces={datos.voces.filter((v) => v.problema_id === p.id)}
+            ahora={ahora}
+            acciones={acciones(p)}
+            onReintentar={() => armar(p.id)}
+            redaccion={{
+              escritos: datos.escritos.filter((e) => e.problema_id === p.id),
+              onRedactar: (tipo, paso) => paraRedactar({ problemaId: p.id, tipo, ...(paso ? { paso } : {}) }),
+              onAbrir: (e) => paraRedactar({ problemaId: p.id, escritoId: e.id }),
+            }}
+          />
+        </View>
+      ) : null}
+
+      {descartados.length > 0 ? (
+        <View style={{ alignItems: 'flex-start' }}>
+          <Boton
+            titulo={verDescartados ? 'Ocultar problemas descartados' : `Ver problemas descartados (${descartados.length})`}
+            variante="texto"
+            chico
+            onPress={() => setVerDescartados(!verDescartados)}
+          />
+        </View>
+      ) : null}
+      {verDescartados
+        ? descartados.map((x) => (
+            <View key={x.id} style={[panel, { padding: 20, gap: 8 }]}>
+              <TituloProblema p={x} />
+              {botonesProblema(x)}
+            </View>
+          ))
+        : null}
+      {!ancha ? (
+        <View style={{ gap: 4, alignItems: 'flex-start' }}>
+          <Boton titulo="Reanalizar la consulta" variante="texto" chico cargando={reanalizando} deshabilitado={analizando} onPress={reanalizarTodo} />
+          <Text style={{ paddingHorizontal: 12, fontSize: 14, lineHeight: 20, color: mesa.textoSuave }}>{LEYENDA_IA}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+
+  const documento = (cerrar?: () => void) =>
+    vista && p ? (
+      <PanelDocumento
+        key={vista.id}
+        f={vista}
+        onCerrar={cerrar}
+        textoCerrar="Volver"
+        acciones={<AccionesDeFuente f={vista} acciones={acciones(p)} />}
       />
+    ) : null;
+
+  if (!ancha) {
+    return (
+      <ConAcento value={ACENTO}>
+        <Stack.Screen
+          options={{
+            title: 'Tablero de análisis',
+            headerShown: true,
+            headerStyle: { backgroundColor: mesa.menu },
+            headerTintColor: '#FFFFFF',
+            headerTitleStyle: { color: '#FFFFFF' },
+          }}
+        />
+        <View style={{ flex: 1, backgroundColor: mesa.fondo }}>
+          <ScrollView
+            ref={desplazable}
+            stickyHeaderIndices={[1]}
+            scrollEventThrottle={32}
+            onScroll={(e) => {
+              bajada.current = e.nativeEvent.contentOffset.y;
+            }}
+            keyboardShouldPersistTaps="handled">
+            <View
+              onLayout={(e) => {
+                altoEncabezado.current = e.nativeEvent.layout.height;
+              }}>
+              {encabezado}
+            </View>
+            <View style={{ backgroundColor: mesa.menu }}>
+              {selectorProblemas ? <View style={{ padding: 8, paddingBottom: 0 }}>{selectorProblemas}</View> : null}
+              {menu}
+            </View>
+            <View style={{ padding: 12 }}>{contenido}</View>
+          </ScrollView>
+        </View>
+        <Modal visible={!!vista} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setVistaId(null)}>
+          <SafeAreaView style={{ flex: 1, backgroundColor: color.fondo }}>{documento(() => setVistaId(null))}</SafeAreaView>
+        </Modal>
+      </ConAcento>
     );
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.fondo, flexDirection: 'row' }}>
-      <Stack.Screen options={{ title: 'Tablero de análisis' }} />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
-        <View style={{ width: '100%', maxWidth: columnas ? 1400 : 760, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 16, gap: 14 }}>
-          {/* Encabezado */}
-          <View style={{ gap: 8 }}>
-            {datos.cliente ? <TextoSuave>{datos.cliente.nombre}</TextoSuave> : null}
-            <Text style={{ fontFamily: fuenteTitulo, fontSize: 28, lineHeight: 32, color: color.texto }}>{consulta.titulo}</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-              <View
-                accessibilityLabel={`Urgencia: ${NOMBRE_SEMAFORO[luz]}`}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: COLOR_SEMAFORO[luz] }}>
-                <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: COLOR_SEMAFORO[luz] }} />
-                <Text style={{ fontSize: 14, fontWeight: '700', color: COLOR_SEMAFORO[luz] }}>{NOMBRE_SEMAFORO[luz]}</Text>
-              </View>
-              {venc ? (
-                <Etiqueta texto={`Próximo vencimiento: ${formatoLargo(venc.fecha)} · ${venc.regla.fuente.norma}`} tono="urgente" />
-              ) : (
-                <TextoSuave chico>Sin vencimiento calculado</TextoSuave>
-              )}
-            </View>
-            {resumen.map((l, i) => (
-              <Text key={i} selectable style={{ fontSize: 15, lineHeight: 22, color: color.texto }}>
-                {l}
-              </Text>
-            ))}
+    <ConAcento value={ACENTO}>
+      <Stack.Screen options={{ title: 'Tablero de análisis', headerShown: false }} />
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: mesa.fondo }}>
+        <ScrollView
+          style={{ width: ANCHO_MENU, flexGrow: 0, flexShrink: 0, backgroundColor: mesa.menu }}
+          contentContainerStyle={{ flexGrow: 1, padding: 12, paddingTop: 12 + insets.top, gap: 18 }}>
+          <Pressable accessibilityRole="link" onPress={irAConsulta} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14 }}>
+            <Text style={{ fontSize: 15, fontWeight: '700', color: '#FFFFFF' }}>← Consulta</Text>
+          </Pressable>
+          {selectorProblemas}
+          {menu}
+          <View style={{ borderTopWidth: 1, borderTopColor: mesa.menuLinea, paddingTop: 12, gap: 8 }}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={analizando || reanalizando}
+              accessibilityState={{ disabled: analizando || reanalizando, busy: reanalizando }}
+              onPress={reanalizarTodo}
+              style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, opacity: pressed || analizando || reanalizando ? 0.6 : 1 })}>
+              <Text style={{ fontSize: 15, fontWeight: '600', color: '#FFFFFF' }}>{reanalizando ? 'Reanalizando…' : 'Reanalizar la consulta'}</Text>
+            </Pressable>
+            <Text style={{ paddingHorizontal: 14, fontSize: 13, lineHeight: 19, color: mesa.menuTexto }}>
+              Conserva los problemas y las fuentes que ya aceptaste o descartaste.
+            </Text>
+            <Text style={{ paddingHorizontal: 14, fontSize: 13, lineHeight: 19, color: mesa.menuTexto }}>{LEYENDA_IA}</Text>
           </View>
-
-          <View style={{ backgroundColor: color.primarioSuave, borderRadius: radio.chico, padding: 10 }}>
-            <Text style={{ fontSize: 13, color: color.primario, fontWeight: '600' }}>{LEYENDA_IA}</Text>
-          </View>
-
-          {/* Barra de acciones */}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Boton
-              titulo="Generar informe"
-              chico
-              deshabilitado={activos.length === 0}
-              onPress={() => router.push({ pathname: '/clientes/[clienteId]/consultas/[consultaId]/informe', params: { clienteId, consultaId } })}
-            />
-            <Boton
-              titulo="Reanalizar"
-              variante="secundario"
-              chico
-              cargando={reanalizando}
-              deshabilitado={analizando}
-              onPress={async () => {
-                setReanalizando(true);
-                pedidos.current.clear();
-                await accion(() => analizarConsulta(consultaId));
-                setReanalizando(false);
-              }}
-            />
-            <Boton
-              titulo="Ver la consulta"
-              variante="texto"
-              chico
-              onPress={() => router.push({ pathname: '/clientes/[clienteId]/consultas/[consultaId]', params: { clienteId, consultaId } })}
-            />
-          </View>
-          <TextoSuave chico>Reanalizar conserva los problemas y las fuentes que ya aceptaste o descartaste.</TextoSuave>
-
-          {errorAccion ? <Aviso texto={errorAccion} /> : null}
-          {analizando ? <Aviso tono="primario" texto="Analizando el relato y separando los problemas jurídicos…" /> : null}
-          {consulta.analisis_estado === 'error' && consulta.analisis_error ? <Aviso texto={consulta.analisis_error} /> : null}
-          {!analizando && consulta.analisis_estado === 'listo' && activos.length === 0 ? (
-            <TextoSuave>No surgió ningún problema jurídico del relato. Sumá más datos y reanalizá.</TextoSuave>
-          ) : null}
-
-          {/* Problemas */}
-          {columnas ? (
-            <ScrollView horizontal contentContainerStyle={{ gap: 16, paddingBottom: 8 }}>
-              {activos.map((p, i) => (
-                <View
-                  key={p.id}
-                  style={{
-                    width:
-                      activos.length === 1
-                        ? Math.min(760, anchoTablero - 40)
-                        : activos.length === 2 && !conPanel
-                          ? Math.max(ANCHO_COLUMNA, (Math.min(anchoTablero, 1400) - 56) / 2)
-                          : ANCHO_COLUMNA,
-                    borderWidth: 1,
-                    borderColor: color.borde,
-                    borderTopWidth: 4,
-                    borderTopColor: p.urgencia === 'alta' ? color.urgenteFuerte : color.primario,
-                    borderRadius: radio.medio,
-                    padding: 16,
-                  }}>
-                  {columna(p, i, true)}
-                </View>
-              ))}
+        </ScrollView>
+        <View style={{ flex: 1 }}>
+          {encabezado}
+          <View style={{ flex: 1, flexDirection: 'row', gap: 16, padding: 16 }}>
+            <ScrollView ref={desplazable} style={{ flex: 1, maxWidth: vista ? undefined : 900 }} keyboardShouldPersistTaps="handled">
+              {contenido}
             </ScrollView>
-          ) : (
-            activos.map((p, i) => {
-              const ver = abierto === p.id || (abierto === null && i === 0);
-              return (
-                <View
-                  key={p.id}
-                  style={{ borderWidth: 1, borderColor: color.borde, borderLeftWidth: 4, borderLeftColor: p.urgencia === 'alta' ? color.urgenteFuerte : color.primario, borderRadius: radio.medio }}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: ver }}
-                    onPress={() => setAbierto(ver ? '' : p.id)}
-                    style={({ pressed }) => [{ padding: 14, flexDirection: 'row', gap: 8 }, pressed && { backgroundColor: color.neutroSuave }]}>
-                    <View style={{ flex: 1 }}>
-                      <TituloProblema p={p} numero={i + 1} />
-                    </View>
-                    <Text style={{ fontSize: 20, color: color.primario }}>{ver ? '▾' : '▸'}</Text>
-                  </Pressable>
-                  {ver ? <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}>{columna(p, i, false)}</View> : null}
-                </View>
-              );
-            })
-          )}
-
-          {descartados.length > 0 ? (
-            <Boton
-              titulo={verDescartados ? 'Ocultar problemas descartados' : `Ver problemas descartados (${descartados.length})`}
-              variante="texto"
-              chico
-              onPress={() => setVerDescartados(!verDescartados)}
-            />
-          ) : null}
-          {verDescartados
-            ? descartados.map((p, i) => (
-                <View key={p.id} style={{ gap: 8, opacity: 0.8 }}>
-                  <TituloProblema p={p} numero={activos.length + i + 1} />
-                  {botonesProblema(p)}
-                </View>
-              ))
-            : null}
-
-          <TextoSuave chico>{LEYENDA_IA}</TextoSuave>
+            {vista ? (
+              <View style={[panel, { flex: 1.25 }]} accessibilityLiveRegion="polite">
+                {documento()}
+              </View>
+            ) : null}
+          </View>
         </View>
-      </ScrollView>
-
-      {/* Documento de la fuente: al lado en escritorio, encima en celular. */}
-      {conPanel && vista ? (
-        <View style={{ width: anchoPanel, borderLeftWidth: 1, borderColor: color.borde }} accessibilityLiveRegion="polite">
-          <PanelDocumento key={vista.id} f={vista} onCerrar={() => setVistaId(null)} />
-        </View>
-      ) : null}
-      {!columnas ? (
-        <Modal visible={!!vista} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setVistaId(null)}>
-          <SafeAreaView style={{ flex: 1, backgroundColor: color.fondo }}>
-            {vista ? <PanelDocumento key={vista.id} f={vista} onCerrar={() => setVistaId(null)} textoCerrar="Volver a las citas" /> : null}
-          </SafeAreaView>
-        </Modal>
-      ) : null}
-    </View>
+      </View>
+    </ConAcento>
   );
 }

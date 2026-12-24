@@ -176,6 +176,38 @@ export function estadoSeccion(
   return { tipo: 'cargando', mensaje };
 }
 
+// --- Apartados de la pantalla ---------------------------------------------------
+
+export type Apartado = 'hacer' | 'fuentes' | 'contra' | 'hechos' | 'plazos' | 'falta';
+
+/** El menú del tablero, en orden: primero qué hacer y con qué respaldo. */
+export const APARTADOS: { id: Apartado; titulo: string }[] = [
+  { id: 'hacer', titulo: 'Qué hacer' },
+  { id: 'fuentes', titulo: 'Fuentes' },
+  { id: 'contra', titulo: 'Contraargumentos' },
+  { id: 'hechos', titulo: 'Hechos' },
+  { id: 'plazos', titulo: 'Plazos y documentos' },
+  { id: 'falta', titulo: 'Lo que falta' },
+];
+
+/** Cuántos ítems tiene cada apartado, para el menú; null si no lleva número. */
+export function cuentaDeApartado(a: Apartado, p: Problema, fuentes: FuenteProblema[]): number | null {
+  let n = 0;
+  if (a === 'hacer') n = pasosDeEstrategia(p.estrategia).length;
+  else if (a === 'fuentes') n = CLASES_FUENTE.reduce((t, c) => t + agruparPorClase(fuentes)[c].visibles.length, 0);
+  else if (a === 'contra') n = p.contraargumentos.length;
+  else if (a === 'falta') n = p.tablero_estado === 'listo' ? huecosDelTablero(p).length : 0;
+  return n || null;
+}
+
+/** Los huecos, uno por renglón: el servidor los junta en un texto con «Sin fuente encontrada: …». */
+export function huecosDelTablero(p: Pick<Problema, 'tablero_huecos'>): string[] {
+  return (p.tablero_huecos ?? '')
+    .split(/\n+|(?<=\.)\s+(?=Sin fuente encontrada)/)
+    .map((x) => x.replace(/^\s*[-•*]\s*/, '').trim())
+    .filter(Boolean);
+}
+
 // --- Fuentes -------------------------------------------------------------------
 
 /** Ninguna cita sin enlace real o sin registro en la Biblioteca. */
