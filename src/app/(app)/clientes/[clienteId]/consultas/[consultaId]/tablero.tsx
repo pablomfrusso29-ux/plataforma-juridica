@@ -58,6 +58,9 @@ export default function TableroAnalisis() {
   const [reanalizando, setReanalizando] = useState(false);
   const [vistaId, setVistaId] = useState<string | null>(null);
   const pedidos = useRef(new Set<string>());
+  /** Problemas con un pedido de armado en camino, para no mandarlo dos veces. */
+  const enCamino = useRef(new Set<string>());
+  const [pidiendo, setPidiendo] = useState<string[]>([]);
 
   const consulta = datos?.consulta;
   const analizando =
@@ -99,6 +102,15 @@ export default function TableroAnalisis() {
     } finally {
       await recargar();
     }
+  }
+
+  async function armar(problemaId: string) {
+    if (enCamino.current.has(problemaId)) return;
+    enCamino.current.add(problemaId);
+    setPidiendo([...enCamino.current]);
+    await accion(() => pedirTablero(problemaId));
+    enCamino.current.delete(problemaId);
+    setPidiendo([...enCamino.current]);
   }
 
   if (cargando && !datos) {
@@ -189,7 +201,8 @@ export default function TableroAnalisis() {
             titulo="Reanalizar"
             variante="texto"
             chico
-            onPress={() => accion(() => pedirTablero(p.id))}
+            cargando={pidiendo.includes(p.id)}
+            onPress={() => armar(p.id)}
           />
         ) : null}
         {p.estado === 'propuesto' ? (
@@ -210,7 +223,8 @@ export default function TableroAnalisis() {
         voces={datos!.voces.filter((v) => v.problema_id === p.id)}
         ahora={ahora}
         acciones={acciones(p)}
-        onReintentar={() => accion(() => pedirTablero(p.id))}
+        onReintentar={() => armar(p.id)}
+        pidiendo={pidiendo.includes(p.id)}
         redaccion={{
           escritos: datos!.escritos.filter((e) => e.problema_id === p.id),
           onRedactar: (tipo, paso) =>

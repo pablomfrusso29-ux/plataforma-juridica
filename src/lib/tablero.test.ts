@@ -8,6 +8,7 @@ import {
   agruparPorClase,
   armarEscrito,
   armarInforme,
+  avanceDelTablero,
   citaParaCopiar,
   enItems,
   errorDelTablero,
@@ -16,6 +17,7 @@ import {
   tableroEnCurso,
   informeAHtml,
   LEYENDA_IA,
+  MAXIMO_POR_CLASE,
   plazoDelProblema,
   proximoVencimiento,
   resumenCorto,
@@ -124,6 +126,14 @@ test('nunca muestra una fuente sin enlace ni registro', () => {
   assert.equal(g.Normativa.visibles.length, 0);
 });
 
+test('la Normativa muestra hasta 8, igual que en el servidor', () => {
+  const g = agruparPorClase(Array.from({ length: 10 }, (_, i) => fuente({ titulo: `Art. ${i}` })));
+  assert.equal(g.Normativa.visibles.length, 8);
+  const servidor = readFileSync('supabase/functions/analizar-consulta/index.ts', 'utf8');
+  const lista = /const MAXIMO_POR_CLASE[^=]*= \{ ([^}]*) \}/.exec(servidor)?.[1];
+  assert.equal(lista, Object.entries(MAXIMO_POR_CLASE).map(([c, n]) => `${c}: ${n}`).join(', '));
+});
+
 test('recorta a 5 por clase pero no pierde las aceptadas', () => {
   const fs = Array.from({ length: 7 }, (_, i) =>
     fuente({ clase: 'Doctrina', titulo: `Obra ${i}`, decision: i === 6 ? 'aceptada' : null }),
@@ -144,6 +154,32 @@ test('estado de cada sección según la etapa del armado', () => {
   const trabado = { ...enWeb, tablero_iniciado_at: '2026-12-20T11:00:00Z' };
   assert.equal(estadoSeccion(trabado, 'Fallos', ahora).tipo, 'error');
   assert.equal(estadoSeccion({ ...enWeb, tablero_estado: null }, 'Fallos', ahora).tipo, 'pendiente');
+});
+
+test('las fuentes de la Biblioteca se ven mientras sigue la búsqueda web', () => {
+  const ahora = Date.parse('2026-12-20T12:00:00Z');
+  const enWeb = { tablero_estado: 'web' as const, tablero_error: null, tablero_iniciado_at: '2026-12-20T11:59:30Z' };
+  assert.equal(estadoSeccion(enWeb, 'Normativa', ahora, true).tipo, 'lista');
+  assert.equal(estadoSeccion(enWeb, 'Fallos', ahora, false).tipo, 'cargando');
+  // Al rearmar, lo anterior no se da por bueno hasta que se vuelve a elegir.
+  assert.equal(estadoSeccion({ ...enWeb, tablero_estado: 'voces' }, 'Normativa', ahora, true).tipo, 'cargando');
+});
+
+test('el avance dice en qué paso va, cuánto falta y avisa si se demora', () => {
+  const ahora = Date.parse('2026-12-20T12:00:00Z');
+  const hace = (seg: number) => new Date(ahora - seg * 1000).toISOString();
+  const voces = avanceDelTablero({ tablero_estado: 'voces', tablero_iniciado_at: hace(0) }, ahora);
+  assert.equal(voces?.paso, 1);
+  assert.equal(voces?.fraccion, 0);
+  assert.match(voces?.falta ?? '', /minuto y medio/);
+  const estrategia = avanceDelTablero({ tablero_estado: 'estrategia', tablero_iniciado_at: hace(5) }, ahora);
+  assert.equal(estrategia?.paso, 4);
+  assert.match(estrategia?.falta ?? '', /menos de un minuto/);
+  const demorado = avanceDelTablero({ tablero_estado: 'estrategia', tablero_iniciado_at: hace(100) }, ahora);
+  assert.match(demorado?.falta ?? '', /sigue en marcha/);
+  assert.ok((demorado?.fraccion ?? 1) < 1);
+  assert.equal(avanceDelTablero({ tablero_estado: 'listo', tablero_iniciado_at: hace(5) }, ahora), null);
+  assert.equal(avanceDelTablero({ tablero_estado: 'web', tablero_iniciado_at: hace(300) }, ahora), null);
 });
 
 test('un armado cortado muestra el error y conserva lo que ya se encontró', () => {

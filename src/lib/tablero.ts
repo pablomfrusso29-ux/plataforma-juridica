@@ -102,6 +102,43 @@ export function errorDelTablero(
   return null;
 }
 
+export type AvanceTablero = { paso: number; total: number; texto: string; falta: string; fraccion: number };
+
+/** Los cuatro pasos del servidor, con lo que suele tardar cada uno en segundos. */
+const PASOS_DEL_ARMADO: { etapas: EstadoTablero[]; texto: string; segundos: number }[] = [
+  { etapas: ['voces', 'biblioteca'], texto: 'eligiendo voces y buscando en la Biblioteca', segundos: 10 },
+  { etapas: ['web'], texto: 'eligiendo normas y buscando fallos en sitios oficiales', segundos: 45 },
+  { etapas: ['armando'], texto: 'sumando lo encontrado en sitios oficiales', segundos: 15 },
+  { etapas: ['estrategia'], texto: 'armando la estrategia y calculando plazos', segundos: 25 },
+];
+
+/** En qué paso va el armado y cuánto falta más o menos, o null si no está en curso. */
+export function avanceDelTablero(p: Pick<Problema, 'tablero_estado' | 'tablero_iniciado_at'>, ahora: number): AvanceTablero | null {
+  if (!tableroEnCurso(p, ahora)) return null;
+  const i = PASOS_DEL_ARMADO.findIndex((x) => x.etapas.includes(p.tablero_estado));
+  if (i < 0) return null;
+  const total = PASOS_DEL_ARMADO.reduce((a, x) => a + x.segundos, 0);
+  const hechos = PASOS_DEL_ARMADO.slice(0, i).reduce((a, x) => a + x.segundos, 0);
+  const paso = PASOS_DEL_ARMADO[i];
+  // La hora de inicio se renueva en cada paso.
+  const lleva = p.tablero_iniciado_at ? Math.max(0, (ahora - new Date(p.tablero_iniciado_at).getTime()) / 1000) : 0;
+  const pasado = lleva > paso.segundos * 1.5;
+  const resto = total - hechos - Math.min(lleva, paso.segundos);
+  return {
+    paso: i + 1,
+    total: PASOS_DEL_ARMADO.length,
+    texto: paso.texto,
+    falta: pasado
+      ? 'Este paso está tardando más de lo habitual, pero sigue en marcha.'
+      : resto > 75
+        ? 'Falta alrededor de un minuto y medio.'
+        : resto > 40
+          ? 'Falta alrededor de un minuto.'
+          : 'Falta menos de un minuto.',
+    fraccion: (hechos + Math.min(lleva, paso.segundos * 0.95)) / total,
+  };
+}
+
 const SECCIONES_DE_FUENTES: readonly Seccion[] = ['Normativa', 'Precedentes', 'Fallos', 'Doctrina'];
 
 /**
@@ -124,7 +161,11 @@ export function estadoSeccion(
     return guardado ? { tipo: 'lista' } : { tipo: 'error', mensaje: 'Este apartado no se completó.' };
   }
   if (seccion === 'voces' && ORDEN_ETAPA[e] > ORDEN_ETAPA.voces) return { tipo: 'lista' };
-  if (SECCIONES_DE_FUENTES.includes(seccion) && ORDEN_ETAPA[e] > ORDEN_ETAPA.armando) return { tipo: 'lista' };
+  if (SECCIONES_DE_FUENTES.includes(seccion)) {
+    if (ORDEN_ETAPA[e] > ORDEN_ETAPA.armando) return { tipo: 'lista' };
+    // Las de la Biblioteca quedan guardadas mientras sigue la búsqueda web: se muestran apenas están.
+    if (guardado && ORDEN_ETAPA[e] >= ORDEN_ETAPA.web) return { tipo: 'lista' };
+  }
   let mensaje = MENSAJE_CARGA[seccion];
   if ((seccion === 'Fallos' || seccion === 'Precedentes' || seccion === 'Normativa') && e === 'web') {
     mensaje = `${mensaje.replace('…', '')} en sitios oficiales…`;
@@ -167,8 +208,11 @@ export function ordenarFuentes(fuentes: FuenteProblema[], clase: ClaseFuente): F
 
 export type GrupoFuentes = { visibles: FuenteProblema[]; descartadas: FuenteProblema[] };
 
+/** Cuántas se muestran por clase (igual que en el servidor). */
+export const MAXIMO_POR_CLASE: Record<ClaseFuente, number> = { Normativa: 8, Precedentes: 5, Fallos: 5, Doctrina: 5 };
+
 /** Agrupa las fuentes de un problema por clase, sin las que no tienen respaldo. */
-export function agruparPorClase(fuentes: FuenteProblema[], maximo = 5): Record<ClaseFuente, GrupoFuentes> {
+export function agruparPorClase(fuentes: FuenteProblema[], maximos = MAXIMO_POR_CLASE): Record<ClaseFuente, GrupoFuentes> {
   const salida = {} as Record<ClaseFuente, GrupoFuentes>;
   for (const clase of CLASES_FUENTE) {
     const de = fuentes.filter((f) => f.clase === clase && tieneRespaldo(f));
@@ -179,7 +223,7 @@ export function agruparPorClase(fuentes: FuenteProblema[], maximo = 5): Record<C
     // Las aceptadas primero, así no se pierden al recortar.
     ordenadas.sort((a, b) => Number(b.decision === 'aceptada') - Number(a.decision === 'aceptada'));
     salida[clase] = {
-      visibles: ordenadas.slice(0, Math.max(maximo, ordenadas.filter((f) => f.decision === 'aceptada').length)),
+      visibles: ordenadas.slice(0, Math.max(maximos[clase], ordenadas.filter((f) => f.decision === 'aceptada').length)),
       descartadas: de.filter((f) => f.decision === 'descartada'),
     };
   }

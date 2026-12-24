@@ -356,7 +356,8 @@ cargas se pueden repetir) y volver a publicar `analizar-consulta`. Prueba en
 
 Supabase apaga cada corrida de una función a los 150 segundos, sin avisar. Por eso
 el Tablero se arma en cuatro pasos (voces, sitios oficiales, fuentes y estrategia),
-cada uno en su propio pedido. Lo que falta hacer queda en `tablero_borradores`: si
+cada uno en su propio pedido. Las fuentes de la Biblioteca se eligen y se muestran
+mientras sigue la búsqueda en sitios oficiales, que se corta a los 60 segundos. Lo que falta hacer queda en `tablero_borradores`: si
 un paso se corta, se repite solo una vez y, si vuelve a fallar, la app muestra el
 error con «Reintentar», que sigue desde ese paso. El cupo se descuenta recién
 cuando el tablero queda listo. Puesta en marcha: migración

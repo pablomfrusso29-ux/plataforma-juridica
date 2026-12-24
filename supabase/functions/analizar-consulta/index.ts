@@ -17,7 +17,8 @@
 //     contraargumentos, estrategia, riesgos, plazo (regla del motor de plazos)
 //     y escrito sugerido. Conserva las fuentes que el abogado ya aceptó o
 //     descartó. Va en pasos cortos (voces, web, fuentes, estrategia), cada uno
-//     en su propia corrida; si se cortó, retoma desde el paso que faltaba.
+//     en su propia corrida; si se cortó, retoma desde el paso que faltaba. Las
+//     fuentes de la Biblioteca se eligen mientras se busca en la web.
 //
 //   { problema_id, accion: 'tablero_seguir' }
 //     Hace el próximo paso del tablero. Lo pide la propia función al terminar
@@ -614,7 +615,7 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
 
 const INSTRUCCIONES_BUSQUEDA = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina. Escribís en español rioplatense.
 
-Buscá fuentes jurídicas para el problema que te paso, con la búsqueda web (limitada a sitios oficiales). Seguí este orden:
+Buscá fuentes jurídicas para el problema que te paso, con la búsqueda web (limitada a sitios oficiales). Buscá siempre antes de escribir, con consultas cortas de pocas palabras clave; no respondas de memoria. Seguí este orden:
 1. Norma aplicable: texto vigente en la fuente oficial (InfoLEG, SAIJ, Boletín Oficial, Legislatura de Tierra del Fuego). Prestá atención a modificaciones y derogaciones.
 2. Jurisprudencia del tribunal que va a resolver: para Tierra del Fuego, el Poder Judicial provincial (STJ y tribunales inferiores).
 3. Corte Suprema de Justicia de la Nación.
@@ -666,7 +667,8 @@ type Fragmento = { ref: string; url: string; titulo: string; texto: string };
 
 /**
  * Búsqueda web en sitios oficiales. Devuelve el informe y los fragmentos
- * citados (W1, W2…), cada uno con la URL real del resultado.
+ * citados (W1, W2…), cada uno con la URL real del resultado. A los
+ * SEGUNDOS_DE_WEB se corta y sigue con lo encontrado.
  */
 async function buscarEnWeb(
   claude: Anthropic,
@@ -677,6 +679,7 @@ async function buscarEnWeb(
   const vistas = new Set<string>();
   let informe = '';
   const usos: Uso[] = [];
+  const tope = AbortSignal.timeout(SEGUNDOS_DE_WEB * 1000);
   // Va guardando cada bloque apenas llega: si se acaba el tiempo, sirve lo encontrado hasta ahí.
   const anotar = (b: Anthropic.Beta.BetaContentBlock) => {
     if (b.type !== 'text') return;
@@ -690,22 +693,34 @@ async function buscarEnWeb(
     }
   };
   for (let vuelta = 0; vuelta < 3; vuelta++) {
-    const corriente = claude.beta.messages.stream({
-      model: MODELO,
-      max_tokens: 16000,
-      output_config: { effort: 'low' },
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system: INSTRUCCIONES_BUSQUEDA,
-      tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 4, allowed_domains: DOMINIOS_OFICIALES }],
-      messages: mensajes,
-    });
+    const corriente = claude.beta.messages.stream(
+      {
+        model: MODELO,
+        max_tokens: 16000,
+        output_config: { effort: 'low' },
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        system: INSTRUCCIONES_BUSQUEDA,
+        tools: [
+          {
+            type: 'web_search_20260318',
+            name: 'web_search',
+            max_uses: 4,
+            allowed_domains: DOMINIOS_OFICIALES,
+            // Búsqueda directa: la IA ve los resultados y los cita con su enlace.
+            allowed_callers: ['direct'],
+          },
+        ],
+        messages: mensajes,
+      },
+      { signal: tope },
+    );
     corriente.on('contentBlock', anotar);
     let r: Anthropic.Beta.BetaMessage;
     try {
       r = await corriente.finalMessage();
     } catch (err) {
-      if (!seAcaboElTiempo()) throw err;
+      if (!tope.aborted && !seAcaboElTiempo()) throw err;
       if (corriente.currentMessage) usos.push(corriente.currentMessage.usage);
       return { fragmentos, informe, cortada: true, usos };
     }
@@ -1114,7 +1129,12 @@ const REDACCIONES: Record<string, { titulo: string; lados: Lado[]; estructura: s
 
 const CLASES = ['Normativa', 'Precedentes', 'Fallos', 'Doctrina'] as const;
 type Clase = (typeof CLASES)[number];
+/** Cuántas trae la búsqueda de la Biblioteca por clase. */
 const POR_CLASE = 5;
+/** Cuántas se muestran por clase (igual que en src/lib/tablero.ts). */
+const MAXIMO_POR_CLASE: Record<Clase, number> = { Normativa: 8, Precedentes: 5, Fallos: 5, Doctrina: 5 };
+/** Un artículo entra completo: si se corta, se pierden incisos. */
+const LARGO_ARTICULO = 6000;
 
 type Candidata = {
   ref: string;
@@ -1181,6 +1201,7 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - cita: solo para fragmentos W, la cita tal como surge del fragmento (tribunal, carátula, fecha; o norma y artículo). Para las demás, cadena vacía.
    - pasaje: la frase o el párrafo corto (de 1 a 3 oraciones) que respalda el por_que, copiado letra por letra del contenido de esa candidata, sin cambiar ni agregar nada. El abogado lo ve marcado en el documento oficial. Si ningún pasaje del contenido lo respalda, cadena vacía.
    Incluí también las que juegan en contra: el abogado tiene que verlas.
+   Ordenalas por importancia: hasta ${MAXIMO_POR_CLASE.Normativa} de Normativa y hasta ${MAXIMO_POR_CLASE.Fallos} de cada una de las otras clases; las que pasen de ahí se pierden. No gastes lugar en artículos que digan lo mismo. Si están en la lista y aplican, no pueden faltar las normas que fijan el plazo para actuar, lo que lo suspende o interrumpe, la vía y el tribunal competente, y las medidas urgentes, además de las de fondo.
 2. contraargumentos: lo que probablemente diga la otra parte y cómo responderlo (de 2 a 5).
 3. estrategia: pasos concretos y ordenados (de 3 a 6). Para cada uno, paso (una línea) y escrito: el id del escrito de la lista de redacciones que hay que presentar o preparar en ese paso, o "ninguno" si el paso no termina en un escrito (por ejemplo, pedir documentos al cliente).
 4. riesgos: de 1 a 4, cada uno en una línea.
@@ -1336,6 +1357,11 @@ function salidaJson<T>(r: Anthropic.Beta.BetaMessage): T {
 // El armado va en pasos (ver 20270105000000_tablero_por_pasos.sql). Cada paso
 // corre en su propio pedido, guarda lo suyo y pide el siguiente.
 
+//   voces       voces del tesauro y candidatas de la Biblioteca
+//   web         a la vez: elige fuentes de la Biblioteca y busca en sitios oficiales
+//   fuentes     suma lo que sirve de la búsqueda web
+//   estrategia  contraargumentos, estrategia, riesgos, plazo, escrito y huecos
+
 const PASOS = ['voces', 'web', 'fuentes', 'estrategia'] as const;
 type Paso = (typeof PASOS)[number];
 const ETAPA_DE: Record<Paso, string> = { voces: 'voces', web: 'web', fuentes: 'armando', estrategia: 'estrategia' };
@@ -1345,6 +1371,8 @@ const SEGUNDOS_POR_PASO = 180;
 /** Si un paso se queda sin tiempo, se repite solo hasta completar estos intentos. */
 const INTENTOS_POR_PASO = 2;
 const HORAS_DEL_BORRADOR = 24;
+/** La búsqueda web se corta acá, para no estirar la espera. */
+const SEGUNDOS_DE_WEB = 60;
 
 type DatosBorrador = {
   candidatas: Candidata[];
@@ -1652,7 +1680,7 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
       texto,
       ccyc_articulo: null,
       jerarquia: f.jerarquia,
-      contenido: recortar([f.resumen, texto && texto !== f.resumen ? texto : null].filter(Boolean).join(' · '), 1500),
+      contenido: recortar([f.resumen, texto && texto !== f.resumen ? texto : null].filter(Boolean).join(' · '), f.tipo === 'articulo' ? LARGO_ARTICULO : 1500),
     });
   }
 
@@ -1697,7 +1725,7 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
         texto: a.texto,
         ccyc_articulo: comentarioDe.has(a.articulo) ? a.articulo : null,
         jerarquia: null,
-        contenido: recortar(a.texto, 1500),
+        contenido: recortar(a.texto, LARGO_ARTICULO),
       });
     }
     const faltan = lista.filter((n) => !((ccyc ?? []) as { articulo: number }[]).some((a) => a.articulo === n));
@@ -1737,45 +1765,65 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
   return { candidatas, informe: '', comentarios: Object.fromEntries(comentarioDe), huecos: huecosServidor };
 }
 
-/** Paso 2: sitios oficiales, solo para completar lo que la Biblioteca no cubre. */
+/**
+ * Paso 2: a la vez, elige las fuentes de la Biblioteca (quedan a la vista
+ * enseguida) y busca en sitios oficiales lo que la Biblioteca no cubre.
+ */
 async function pasoWeb(ctx: Contexto, datos: DatosBorrador): Promise<DatosBorrador> {
-  const candidatas = [...datos.candidatas];
-  const huecos = [...datos.huecos];
+  const { candidatas } = datos;
   const porClase = (c: Clase) => candidatas.filter((x) => x.clase === c && x.origen !== 'propia').length;
   const faltaJurisprudencia = porClase('Fallos') < 2 || porClase('Precedentes') + porClase('Fallos') < 3;
-  if (!faltaJurisprudencia && porClase('Normativa') >= 2) return datos;
+  const { problema, materia } = await leerProblema(ctx.admin, ctx.problemaId);
+  const [, web] = await Promise.all([
+    elegirFuentes(ctx, datos, problema, materia, true),
+    faltaJurisprudencia || porClase('Normativa') < 2 ? candidatasDeLaWeb(ctx, problema) : null,
+  ]);
+  // Lo elegido ya quedó en problema_fuentes: de acá en más solo falta lo de la web.
+  return {
+    candidatas: web?.candidatas ?? [],
+    informe: web?.informe ?? '',
+    comentarios: {},
+    huecos: [...datos.huecos, ...(web?.huecos ?? [])],
+  };
+}
 
-  const { problema } = await leerProblema(ctx.admin, ctx.problemaId);
-  const web = await buscarEnWeb(ctx.claude, problema);
+/** Los resultados citados de la búsqueda web. Si falla o no llega, el tablero sigue con la Biblioteca. */
+async function candidatasDeLaWeb(ctx: Contexto, problema: string): Promise<Pick<DatosBorrador, 'candidatas' | 'informe' | 'huecos'>> {
+  let web: Awaited<ReturnType<typeof buscarEnWeb>>;
+  try {
+    web = await buscarEnWeb(ctx.claude, problema);
+  } catch (err) {
+    console.error('buscarEnWeb', detalleDeError(err));
+    return { candidatas: [], informe: '', huecos: ['La búsqueda en sitios oficiales falló: conviene hacerla a mano en los portales.'] };
+  }
   await registrarUso(ctx.admin, ctx.userId, 'fuentes', { cantidad: 0, modelo: MODELO, usos: web.usos });
-  if (web.cortada) {
-    // Sin nada que mostrar, se repite; en el último intento sigue solo con la Biblioteca.
-    if (web.fragmentos.length === 0 && ctx.intento < INTENTOS_POR_PASO) throw new Error('la búsqueda web no llegó a terminar');
-    huecos.push('La búsqueda en sitios oficiales no llegó a terminar: conviene completarla a mano en los portales.');
-  }
-  for (const f of web.fragmentos) {
-    if (esDelTribunalDeCuentas(f.url)) continue;
-    candidatas.push({
-      ref: f.ref,
-      clase: null,
-      origen: 'web',
-      fuente_tipo: null,
-      fuente_id: null,
-      norma_id: null,
-      titulo: f.titulo || f.url,
-      cita: f.titulo || f.url,
-      organo: null,
-      fecha: null,
-      url: f.url,
-      enlace_publico: true,
-      regla: recortar(f.texto, 600),
-      texto: null,
-      ccyc_articulo: null,
-      jerarquia: null,
-      contenido: f.texto,
-    });
-  }
-  return { ...datos, candidatas, informe: web.informe, huecos };
+  const huecos = web.cortada
+    ? ['La búsqueda en sitios oficiales no llegó a terminar: conviene completarla a mano en los portales.']
+    : [];
+  const candidatas = web.fragmentos
+    .filter((f) => !esDelTribunalDeCuentas(f.url))
+    .map(
+      (f): Candidata => ({
+        ref: f.ref,
+        clase: null,
+        origen: 'web',
+        fuente_tipo: null,
+        fuente_id: null,
+        norma_id: null,
+        titulo: f.titulo || f.url,
+        cita: f.titulo || f.url,
+        organo: null,
+        fecha: null,
+        url: f.url,
+        enlace_publico: true,
+        regla: recortar(f.texto, 600),
+        texto: null,
+        ccyc_articulo: null,
+        jerarquia: null,
+        contenido: f.texto,
+      }),
+    );
+  return { candidatas, informe: web.informe, huecos };
 }
 
 /** Las instrucciones y el esquema son los del tablero entero; cada paso pide su parte. */
@@ -1784,6 +1832,7 @@ async function pedirParte<T>(
   partes: (keyof SalidaTablero)[],
   bloques: string[],
   siRechaza: string,
+  effort: 'low' | 'medium' = 'medium',
 ): Promise<{ salida: T; respuesta: Anthropic.Beta.BetaMessage }> {
   const esquema = esquemaTablero(Object.keys(REGLAS_PLAZO), Object.keys(ESCRITOS_IDS));
   const schema = {
@@ -1794,7 +1843,7 @@ async function pedirParte<T>(
   const respuesta = await ctx.claude.beta.messages.create({
     model: MODELO,
     max_tokens: 16000,
-    output_config: { effort: 'medium', format: { type: 'json_schema', schema } },
+    output_config: { effort, format: { type: 'json_schema', schema } },
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     system: `${INSTRUCCIONES_TABLERO}\n\nEn este paso devolvé solo estos puntos: ${partes.join(', ')}.`,
@@ -1807,34 +1856,67 @@ async function pedirParte<T>(
   return { salida: salidaJson<T>(respuesta), respuesta };
 }
 
-/** Paso 3: la IA elige entre candidatas reales; enlaces y registros los pone el servidor. */
+/** Paso 3: suma a las fuentes de la Biblioteca lo que sirve de la búsqueda web. */
 async function pasoFuentes(ctx: Contexto, datos: DatosBorrador): Promise<DatosBorrador> {
+  if (datos.candidatas.length > 0) {
+    const { problema, materia } = await leerProblema(ctx.admin, ctx.problemaId);
+    await elegirFuentes(ctx, datos, problema, materia, false);
+  }
+  return { candidatas: [], informe: '', comentarios: {}, huecos: datos.huecos };
+}
+
+/**
+ * La IA elige entre candidatas reales y se guardan en problema_fuentes; los
+ * enlaces y registros los pone el servidor. Con «reemplazar» borra lo que el
+ * abogado no decidió; si no, suma a lo ya elegido.
+ */
+async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: string, materia: string | null, reemplazar: boolean) {
   const { admin, problemaId, userId } = ctx;
   const { candidatas, informe } = datos;
   const comentarioDe = new Map(Object.entries(datos.comentarios).map(([n, url]) => [Number(n), url]));
-  const { problema, materia } = await leerProblema(admin, problemaId);
+  if (candidatas.length === 0) {
+    if (reemplazar) await admin.from('problema_fuentes').delete().eq('problema_id', problemaId).is('decision', null);
+    return;
+  }
+  const cuenta: Record<Clase, number> = { Normativa: 0, Precedentes: 0, Fallos: 0, Doctrina: 0 };
+  let elegidas: { clase: string; cita: string | null; titulo: string }[] = [];
+  if (!reemplazar) {
+    const { data, error } = await admin
+      .from('problema_fuentes')
+      .select('clase, cita, titulo')
+      .eq('problema_id', problemaId)
+      .or('decision.is.null,decision.eq.aceptada')
+      .order('orden');
+    if (error) throw error;
+    elegidas = data ?? [];
+    for (const f of elegidas) cuenta[f.clase as Clase]++;
+  }
+  const previas = elegidas.length;
   const guias = guiasDe(await guiasVigentes(admin), materia);
   const lista = candidatas
     .map((c) => `[${c.ref}]${c.clase ? ` (${c.clase})` : ''} ${c.titulo}${c.organo ? ` · ${c.organo}` : ''}${c.fecha ? ` · ${c.fecha}` : ''}\n${c.contenido}`)
     .join('\n\n');
-  const { salida: s2, respuesta } = await pedirParte<Pick<SalidaTablero, 'fuentes' | 'huecos'>>(
+  const { salida: s2, respuesta } = await pedirParte<Pick<SalidaTablero, 'fuentes'>>(
     ctx,
-    ['fuentes', 'huecos'],
+    ['fuentes'],
     [
       problema,
       bloqueDeGuias(guias),
       informe ? `<informe_de_busqueda_web>\n${informe}\n</informe_de_busqueda_web>` : '',
-      `<candidatas>\n${lista || '(ninguna)'}\n</candidatas>`,
+      previas
+        ? `Ya se eligieron estas fuentes de la Biblioteca. No las repitas: de las candidatas, elegí solo lo que agrega algo, sobre todo fallos y dictámenes.\n${elegidas.map((f) => `- ${f.cita || f.titulo}`).join('\n')}`
+        : '',
+      `<candidatas>\n${lista}\n</candidatas>`,
     ],
     'La IA no pudo elegir las fuentes de este problema.',
+    'low',
   );
   await consumo(ctx, respuesta);
 
   const porRef = new Map(candidatas.map((c) => [c.ref, c]));
-  const cuenta: Record<Clase, number> = { Normativa: 0, Precedentes: 0, Fallos: 0, Doctrina: 0 };
   const filasFuentes: Record<string, unknown>[] = [];
   const agregar = (c: Candidata, clase: Clase, f: SalidaTablero['fuentes'][number], extra?: Partial<Candidata>) => {
-    if (cuenta[clase] >= POR_CLASE) return;
+    if (cuenta[clase] >= MAXIMO_POR_CLASE[clase]) return;
     cuenta[clase]++;
     const fuerza = ['vinculante', 'orientadora', 'doctrinaria'].includes(f.fuerza) ? f.fuerza : fuerzaPorDefecto(clase);
     const final = { ...c, ...extra };
@@ -1864,7 +1946,7 @@ async function pasoFuentes(ctx: Contexto, datos: DatosBorrador): Promise<DatosBo
       por_que: f.por_que.trim(),
       posicion: ['a_favor', 'en_contra', 'neutra'].includes(f.posicion) ? f.posicion : 'neutra',
       fuerza,
-      orden: filasFuentes.length + 1,
+      orden: previas + filasFuentes.length + 1,
     });
   };
   for (const f of s2.fuentes) {
@@ -1885,21 +1967,16 @@ async function pasoFuentes(ctx: Contexto, datos: DatosBorrador): Promise<DatosBo
   }
 
   // Conservar lo que el abogado ya aceptó o descartó; reemplazar lo demás.
-  await admin.from('problema_fuentes').delete().eq('problema_id', problemaId).is('decision', null);
+  if (reemplazar) await admin.from('problema_fuentes').delete().eq('problema_id', problemaId).is('decision', null);
   if (filasFuentes.length > 0) {
     const { error: e } = await admin
       .from('problema_fuentes')
       .upsert(filasFuentes, { onConflict: 'problema_id,clave', ignoreDuplicates: true });
     if (e) throw e;
   }
-
-  const vacias = CLASES.filter((c) => cuenta[c] === 0);
-  const huecos = [...datos.huecos, s2.huecos.trim(), vacias.length ? `Sin fuente encontrada en: ${vacias.join(', ')}.` : ''].filter(Boolean);
-  // Lo elegido ya quedó en problema_fuentes: el último paso solo necesita los huecos.
-  return { candidatas: [], informe: '', comentarios: {}, huecos };
 }
 
-/** Paso 4: contraargumentos, estrategia, riesgos, plazo y escrito, sobre las fuentes elegidas. */
+/** Paso 4: contraargumentos, estrategia, riesgos, plazo, escrito y huecos, sobre las fuentes elegidas. */
 async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const { admin, problemaId } = ctx;
   const { problema, materia } = await leerProblema(admin, problemaId);
@@ -1912,11 +1989,11 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     .order('orden');
   if (error) throw error;
   const lista = (fuentes ?? [])
-    .map((f, i) => `[F${i + 1}] (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}\nPor qué aplica: ${f.por_que}\n${recortar(f.texto ?? f.regla ?? f.pasaje, 1500)}`)
+    .map((f, i) => `[F${i + 1}] (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}\nPor qué aplica: ${f.por_que}\n${recortar(f.texto ?? f.regla ?? f.pasaje, LARGO_ARTICULO)}`)
     .join('\n\n');
-  const { salida: s2, respuesta } = await pedirParte<Omit<SalidaTablero, 'fuentes' | 'huecos'>>(
+  const { salida: s2, respuesta } = await pedirParte<Omit<SalidaTablero, 'fuentes'>>(
     ctx,
-    ['contraargumentos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'lado'],
+    ['contraargumentos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'lado', 'huecos'],
     [
       problema,
       bloqueDeGuias(guias),
@@ -1928,6 +2005,8 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     'La IA no pudo armar la estrategia de este problema.',
   );
 
+  const vacias = CLASES.filter((c) => !(fuentes ?? []).some((f) => f.clase === c));
+  const huecos = [...datos.huecos, s2.huecos.trim(), vacias.length ? `Sin fuente encontrada en: ${vacias.join(', ')}.` : ''].filter(Boolean);
   const regla = s2.plazo.regla_id in REGLAS_PLAZO ? s2.plazo.regla_id : null;
   const notificacion = /^\d{4}-\d{2}-\d{2}$/.test(s2.plazo.notificacion) ? s2.plazo.notificacion : null;
   const { error: errorGuardar } = await admin
@@ -1941,7 +2020,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
       riesgos: s2.riesgos.map((x) => x.trim()).filter(Boolean),
       plazo_sugerido: { regla_id: regla, notificacion, motivo: s2.plazo.motivo.trim() || null },
       escrito_sugerido: s2.escrito in ESCRITOS_IDS ? s2.escrito : null,
-      tablero_huecos: datos.huecos.join('\n') || null,
+      tablero_huecos: huecos.join('\n') || null,
       tablero_estado: 'listo',
       tablero_error: null,
       tablero_at: new Date().toISOString(),
