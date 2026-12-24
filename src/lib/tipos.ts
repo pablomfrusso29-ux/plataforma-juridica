@@ -375,6 +375,8 @@ export type Problema = {
   estado: 'propuesto' | 'aceptado' | 'descartado';
   caso_id: string | null;
   fuentes: FuenteEncontrada[];
+  /** Preguntas ya averiguadas, por su texto. Falta si la base no tiene la migración. */
+  preguntas_averiguadas?: string[];
   fuentes_huecos: string | null;
   fuentes_estado: 'buscando' | 'listas' | 'error' | null;
   fuentes_error: string | null;

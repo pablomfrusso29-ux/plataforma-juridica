@@ -312,6 +312,8 @@ psql -d pjtest -1 -f supabase/migrations/20270105000000_tablero_por_pasos.sql
 psql -d pjtest -f supabase/tests/99d-tablero-por-pasos.sql
 psql -d pjtest -1 -f supabase/migrations/20270106000000_base_de_fallos.sql
 psql -d pjtest -f supabase/tests/99e-base-de-fallos.sql
+psql -d pjtest -1 -f supabase/migrations/20270111000000_preguntas_averiguadas.sql
+psql -d pjtest -f supabase/tests/99f-preguntas.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.

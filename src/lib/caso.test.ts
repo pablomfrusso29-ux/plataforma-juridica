@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cronologiaDelCaso, cuantoFalta, leerVista, type MovimientoDeCaso } from './caso';
+import { cronologiaDelCaso, cuantoFalta, leerVista, separarPreguntas, type MovimientoDeCaso } from './caso';
 import type { Entrevista, Nota } from './tipos';
 
 const mov = (id: string, fecha: string, created_at: string) =>
@@ -47,4 +47,18 @@ test('cuánto falta para un vencimiento', () => {
   assert.equal(cuantoFalta('2026-12-24', '2027-01-02'), 'Vence en 9 días');
   assert.equal(cuantoFalta('2026-12-24', '2026-12-23'), 'Venció ayer');
   assert.equal(cuantoFalta('2026-12-24', '2026-12-20'), 'Venció hace 4 días');
+});
+
+test('«Falta saber» se separa en renglones sin perder texto', () => {
+  assert.deepEqual(separarPreguntas(null), []);
+  assert.deepEqual(separarPreguntas('¿Hubo sanciones? ¿Cómo se notificó?'), ['¿Hubo sanciones?', '¿Cómo se notificó?']);
+  assert.deepEqual(separarPreguntas('- ¿Uno?\n2) Pedir el legajo'), ['¿Uno?', 'Pedir el legajo']);
+  assert.deepEqual(separarPreguntas('¿Uno? Revisar el nombre del organismo. Sobre el pago, ¿cuándo fue? Confirmar la fecha.'), [
+    '¿Uno?',
+    'Revisar el nombre del organismo.',
+    'Sobre el pago, ¿cuándo fue?',
+    'Confirmar la fecha.',
+  ]);
+  // Repetida, una sola vez: se tilda por su texto.
+  assert.deepEqual(separarPreguntas('¿Uno? ¿Uno?'), ['¿Uno?']);
 });
