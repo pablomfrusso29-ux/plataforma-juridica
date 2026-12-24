@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 
-import { color } from '@/components/tema';
+import { useOpcionesEncabezado } from '@/components/Navegacion';
 
 // Al abrir un caso desde Hoy, la lista de clientes queda debajo para poder volver.
 export const unstable_settings = { initialRouteName: 'index' };
@@ -9,15 +9,9 @@ const C = '[clienteId]/casos/[casoId]';
 const Q = '[clienteId]/consultas/[consultaId]';
 
 export default function ClientesLayout() {
+  const opciones = useOpcionesEncabezado();
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: color.fondo },
-        headerTintColor: color.primario,
-        headerTitleStyle: { color: color.texto },
-        headerShadowVisible: false,
-        headerBackTitle: 'Volver',
-      }}>
+    <Stack screenOptions={opciones}>
       <Stack.Screen name="index" options={{ headerShown: false, title: 'Clientes' }} />
       <Stack.Screen name="nuevo" options={{ title: 'Nuevo cliente' }} />
       <Stack.Screen name="analizar" options={{ title: 'Analizar un caso' }} />

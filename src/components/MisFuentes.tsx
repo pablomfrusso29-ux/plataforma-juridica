@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 
 import { ChipVoz } from '@/components/SelectorVoces';
 import { color } from '@/components/tema';
-import { Aviso, Boton, Campo, Cargando, Etiqueta, Selector, Tarjeta, TextoSuave, estilos } from '@/components/ui';
+import { Aviso, Boton, Campo, Cargando, Etiqueta, Fila, Lista, Selector, Tarjeta, TextoSuave, estilos } from '@/components/ui';
 import { listarFuentes, type FuenteConCasos } from '@/lib/datos';
 import { formatoCorto } from '@/lib/fechas';
 import { normalizar } from '@/lib/tesauro';
@@ -40,7 +40,7 @@ export function MisFuentes() {
             Las fuentes que guardaste, cada una con su enlace a la fuente pública. Las consultas también buscan acá.
           </TextoSuave>
         </View>
-        <Boton titulo="Nueva" onPress={() => router.push('/biblioteca/mias/nueva')} />
+        <Boton titulo="Nueva" chico onPress={() => router.push('/biblioteca/mias/nueva')} />
       </View>
 
       <Campo
@@ -99,36 +99,40 @@ export function MisFuentes() {
         </Tarjeta>
       ) : null}
 
-      {lista.map((f) => (
-        <Tarjeta key={f.id} onPress={() => router.push({ pathname: '/biblioteca/mias/[fuenteId]', params: { fuenteId: f.id } })}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            <Etiqueta texto={NOMBRE_TIPO_FUENTE[f.tipo]} />
-            {f.verificada ? <Etiqueta texto="Cotejada" tono="ok" /> : <Etiqueta texto="Sin cotejar" />}
-            {f.caso_fuentes.length > 0 ? (
-              <Etiqueta
-                texto={`En ${f.caso_fuentes.length} ${f.caso_fuentes.length === 1 ? 'caso' : 'casos'}`}
-                tono="primario"
-              />
-            ) : null}
-          </View>
-          <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>{f.titulo}</Text>
-          {f.organismo || f.fecha ? (
-            <TextoSuave chico>{[f.organismo, f.fecha && formatoCorto(f.fecha)].filter(Boolean).join(' · ')}</TextoSuave>
-          ) : null}
-          {f.sumario ? (
-            <Text numberOfLines={2} style={{ fontSize: 14, color: color.texto }}>
-              {f.sumario}
-            </Text>
-          ) : null}
-          {f.voces.length > 0 ? (
-            <View style={[estilos.fila, { marginTop: 4 }]}>
-              {f.voces.map((v) => (
-                <ChipVoz key={v} voz={v} onPress={() => setVoz(v)} />
-              ))}
-            </View>
-          ) : null}
-        </Tarjeta>
-      ))}
+      {lista.length > 0 ? (
+        <Lista>
+          {lista.map((f) => (
+            <Fila key={f.id} onPress={() => router.push({ pathname: '/biblioteca/mias/[fuenteId]', params: { fuenteId: f.id } })}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                <Etiqueta texto={NOMBRE_TIPO_FUENTE[f.tipo]} />
+                {f.verificada ? <Etiqueta texto="Cotejada" tono="ok" /> : <Etiqueta texto="Sin cotejar" />}
+                {f.caso_fuentes.length > 0 ? (
+                  <Etiqueta
+                    texto={`En ${f.caso_fuentes.length} ${f.caso_fuentes.length === 1 ? 'caso' : 'casos'}`}
+                    tono="primario"
+                  />
+                ) : null}
+              </View>
+              <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>{f.titulo}</Text>
+              {f.organismo || f.fecha ? (
+                <TextoSuave chico>{[f.organismo, f.fecha && formatoCorto(f.fecha)].filter(Boolean).join(' · ')}</TextoSuave>
+              ) : null}
+              {f.sumario ? (
+                <Text numberOfLines={2} style={{ fontSize: 14, color: color.texto }}>
+                  {f.sumario}
+                </Text>
+              ) : null}
+              {f.voces.length > 0 ? (
+                <View style={[estilos.fila, { marginTop: 4 }]}>
+                  {f.voces.map((v) => (
+                    <ChipVoz key={v} voz={v} onPress={() => setVoz(v)} />
+                  ))}
+                </View>
+              ) : null}
+            </Fila>
+          ))}
+        </Lista>
+      ) : null}
     </View>
   );
 }

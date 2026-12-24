@@ -2,7 +2,7 @@ import { Link } from 'expo-router';
 import { Text } from 'react-native';
 
 import { color } from '@/components/tema';
-import { Pantalla, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
+import { Pantalla, Tarjeta, TextoSuave } from '@/components/ui';
 
 const HERRAMIENTAS = [
   {
@@ -19,8 +19,7 @@ const HERRAMIENTAS = [
 
 export default function Herramientas() {
   return (
-    <Pantalla>
-      <Titulo>Herramientas gratuitas</Titulo>
+    <Pantalla titulo="Herramientas gratuitas">
       <TextoSuave>Para abogados de Tierra del Fuego. Se usan sin cuenta; el control final es siempre del profesional.</TextoSuave>
       {HERRAMIENTAS.map((h) => (
         <Link key={h.href} href={h.href} asChild>

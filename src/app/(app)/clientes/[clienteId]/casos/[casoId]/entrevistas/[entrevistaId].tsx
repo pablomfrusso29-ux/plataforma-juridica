@@ -2,15 +2,17 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 
-import { color, fuenteTitulo } from '@/components/tema';
+import { color } from '@/components/tema';
 import {
   Aviso,
   Boton,
   BotonBorrar,
   Campo,
   Cargando,
+  Columnas,
   Etiqueta,
   Pantalla,
+  Subtitulo,
   Tarjeta,
   TextoSuave,
 } from '@/components/ui';
@@ -100,15 +102,18 @@ export default function FichaEntrevista() {
   }
 
   return (
-    <Pantalla arriba={false}>
-      <Stack.Screen options={{ title: e.tipo_audio === 'audio_cliente' ? 'Audio del cliente' : 'Entrevista' }} />
-
-      <View style={{ gap: 8 }}>
-        <TextoSuave>
-          {formatoCorto(e.fecha_entrevista)} · {NOMBRE_TIPO_AUDIO[e.tipo_audio]}
-          {e.duracion_segundos ? ` · ${duracion(e.duracion_segundos)}` : ''}
-        </TextoSuave>
-        <Text style={{ fontFamily: fuenteTitulo, fontSize: 26, lineHeight: 30, color: color.texto }}>{e.titulo}</Text>
+    <Pantalla
+      arriba={false}
+      doble
+      titulo={e.titulo}
+      sobre={[
+        formatoCorto(e.fecha_entrevista),
+        NOMBRE_TIPO_AUDIO[e.tipo_audio],
+        e.duracion_segundos && duracion(e.duracion_segundos),
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      detalle={
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           <Etiqueta
             texto={NOMBRE_ESTADO_ENTREVISTA[e.estado]}
@@ -116,63 +121,75 @@ export default function FichaEntrevista() {
           />
           <Etiqueta texto={`Consentimiento del cliente: ${formatoCorto(e.consentimiento_fecha)}`} />
         </View>
-      </View>
-
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Boton
-          titulo="Escuchar audio"
-          variante="secundario"
-          chico
-          onPress={async () => {
-            try {
-              await Linking.openURL(await enlaceAudio(e.storage_path));
-            } catch (err) {
-              setErrorAccion(err instanceof Error ? err.message : String(err));
-            }
-          }}
-        />
-        {puedeTranscribir ? (
+      }
+      acciones={
+        <>
           <Boton
-            titulo={e.estado === 'pendiente' ? 'Transcribir' : 'Reintentar transcripción'}
+            titulo="Escuchar audio"
+            variante="secundario"
             chico
-            cargando={reintentando}
-            onPress={reintentar}
+            onPress={async () => {
+              try {
+                await Linking.openURL(await enlaceAudio(e.storage_path));
+              } catch (err) {
+                setErrorAccion(err instanceof Error ? err.message : String(err));
+              }
+            }}
           />
-        ) : null}
-      </View>
+          {puedeTranscribir ? (
+            <Boton
+              titulo={e.estado === 'pendiente' ? 'Transcribir' : 'Reintentar transcripción'}
+              chico
+              cargando={reintentando}
+              onPress={reintentar}
+            />
+          ) : null}
+        </>
+      }>
+      <Stack.Screen options={{ title: e.tipo_audio === 'audio_cliente' ? 'Audio del cliente' : 'Entrevista' }} />
 
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
       {e.estado === 'error' && e.error_mensaje ? <Aviso texto={e.error_mensaje} /> : null}
       {e.estado === 'transcribiendo' && !trabada ? (
         <Aviso tono="primario" texto="Transcribiendo el audio. Esta pantalla se actualiza sola." />
       ) : null}
-      {trabada ? (
-        <Aviso texto="La transcripción tardó demasiado y parece haberse cortado. Podés reintentarla." />
-      ) : null}
+      {trabada ? <Aviso texto="La transcripción tardó demasiado y parece haberse cortado. Podés reintentarla." /> : null}
 
-      {e.estado === 'lista' ? (
-        <Resumen entrevista={e} ahora={ahora} onError={setErrorAccion} onGuardado={recargar} />
-      ) : null}
+      <Columnas
+        proporcion={1.2}
+        izquierda={
+          <>
+            {e.estado === 'lista' || e.transcripcion ? (
+              <Transcripcion entrevista={e} onError={setErrorAccion} onGuardado={recargar} />
+            ) : null}
+          </>
+        }
+        derecha={
+          <>
+            {e.estado === 'lista' ? (
+              <Resumen entrevista={e} ahora={ahora} onError={setErrorAccion} onGuardado={recargar} />
+            ) : null}
 
-      <Apuntes entrevista={e} onError={setErrorAccion} onGuardado={recargar} />
+            <Apuntes entrevista={e} onError={setErrorAccion} onGuardado={recargar} />
 
-      {e.estado === 'lista' || e.transcripcion ? <Transcripcion entrevista={e} onError={setErrorAccion} onGuardado={recargar} /> : null}
-
-      <View style={{ marginTop: 16, gap: 6 }}>
-        <TextoSuave chico>Borrar la entrevista elimina también el audio y la transcripción.</TextoSuave>
-        <BotonBorrar
-          titulo="Borrar entrevista"
-          onConfirmar={async () => {
-            try {
-              await borrarEntrevista(e);
-              if (router.canGoBack()) router.back();
-              else router.replace({ pathname: '/clientes/[clienteId]', params: { clienteId } });
-            } catch (err) {
-              setErrorAccion(err instanceof Error ? err.message : String(err));
-            }
-          }}
-        />
-      </View>
+            <View style={{ marginTop: 16, gap: 6 }}>
+              <TextoSuave chico>Borrar la entrevista elimina también el audio y la transcripción.</TextoSuave>
+              <BotonBorrar
+                titulo="Borrar entrevista"
+                onConfirmar={async () => {
+                  try {
+                    await borrarEntrevista(e);
+                    if (router.canGoBack()) router.back();
+                    else router.replace({ pathname: '/clientes/[clienteId]', params: { clienteId } });
+                  } catch (err) {
+                    setErrorAccion(err instanceof Error ? err.message : String(err));
+                  }
+                }}
+              />
+            </View>
+          </>
+        }
+      />
     </Pantalla>
   );
 }
@@ -185,8 +202,8 @@ function Apuntes({ entrevista, onError, onGuardado }: PropsSeccion) {
   const [guardado, setGuardado] = useState(false);
   const cambio = texto.trim() !== (entrevista.apuntes ?? '').trim();
   return (
-    <Tarjeta style={{ gap: 10, paddingVertical: 16 }}>
-      <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>Apuntes</Text>
+    <Tarjeta style={{ gap: 10 }}>
+      <Subtitulo>Apuntes</Subtitulo>
       <Campo
         etiqueta="Lo importante de la entrevista"
         value={texto}
@@ -246,9 +263,9 @@ function Resumen({ entrevista: e, ahora, onError, onGuardado }: PropsSeccion & {
   }
 
   return (
-    <Tarjeta style={{ gap: 10, paddingVertical: 16 }}>
+    <Tarjeta style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>Resumen</Text>
+        <Subtitulo>Resumen</Subtitulo>
         {e.resumen && !editando && !generando ? (
           <Boton titulo="Corregir" variante="texto" chico onPress={() => setEditando(true)} />
         ) : null}
@@ -322,9 +339,9 @@ function Transcripcion({ entrevista, onError, onGuardado }: PropsSeccion) {
   const [guardando, setGuardando] = useState(false);
 
   return (
-    <Tarjeta style={{ gap: 10, paddingVertical: 16 }}>
+    <Tarjeta style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>Transcripción</Text>
+        <Subtitulo>Transcripción</Subtitulo>
         {!editando ? <Boton titulo="Corregir" variante="texto" chico onPress={() => setEditando(true)} /> : null}
       </View>
       {editando ? (
@@ -365,8 +382,8 @@ function Transcripcion({ entrevista, onError, onGuardado }: PropsSeccion) {
         </Text>
       )}
       <TextoSuave chico>
-        Transcripción automática: puede tener errores en nombres, números y términos jurídicos. Revisala antes de usarla.
-        Los hablantes se numeran en el orden en que aparecen.
+        Transcripción automática: puede tener errores en nombres, números y términos jurídicos. Revisala antes de usarla. Los
+        hablantes se numeran en el orden en que aparecen.
       </TextoSuave>
     </Tarjeta>
   );

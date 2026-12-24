@@ -6,8 +6,8 @@ import { Linking, Pressable, Text, View } from 'react-native';
 import { buscarFuentes, guardarEnBiblioteca } from '@/lib/datos';
 import { NOMBRE_CAMINO, NOMBRE_USO, type FuenteEncontrada, type Problema } from '@/lib/tipos';
 
-import { color, fuenteTitulo } from './tema';
-import { Aviso, Boton, Etiqueta, Tarjeta, TextoSuave } from './ui';
+import { color, radio } from './tema';
+import { Aviso, Boton, Etiqueta, Subtitulo, Tarjeta, TextoSuave } from './ui';
 
 /** Si quedó "buscando" más de esto, se ofrece reintentar (igual que en el servidor). */
 const MINUTOS_REINTENTO = 10;
@@ -36,9 +36,9 @@ export function TarjetaProblema({
   const buscando = p.fuentes_estado === 'buscando' && !trabada;
 
   return (
-    <Tarjeta urgente={urgente && p.estado === 'propuesto'} style={{ gap: 10, paddingVertical: 16 }}>
+    <Tarjeta urgente={urgente && p.estado === 'propuesto'} style={{ gap: 10 }}>
       <View style={{ gap: 6 }}>
-        <Text style={{ fontFamily: fuenteTitulo, fontSize: 20, lineHeight: 24, color: color.texto }}>{p.titulo}</Text>
+        <Subtitulo>{p.titulo}</Subtitulo>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           <Etiqueta texto={NOMBRE_CAMINO[p.camino]} tono="primario" />
           {urgente ? <Etiqueta texto="Urgente" tono="urgente" /> : null}
@@ -58,7 +58,7 @@ export function TarjetaProblema({
           <Bloque titulo="Documentos" texto={p.documentos} />
           <Bloque titulo="Falta saber" texto={p.preguntas} />
 
-          <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: color.borde, paddingTop: 10 }}>
+          <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 10 }}>
             <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>Normas y fallos</Text>
             {buscando ? (
               <Aviso tono="primario" texto="Buscando en sitios oficiales. Puede tardar uno o dos minutos." />
@@ -123,7 +123,7 @@ function FilaFuente({ f, onError }: { f: FuenteEncontrada; onError: (e: string) 
   const [guardada, setGuardada] = useState(f.de_biblioteca);
   const [guardando, setGuardando] = useState(false);
   return (
-    <View style={{ gap: 4, backgroundColor: color.neutroSuave, borderRadius: 10, padding: 10 }}>
+    <View style={{ gap: 4, backgroundColor: color.neutroSuave, borderRadius: radio.chico, padding: 10 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         <Etiqueta texto={f.tipo.charAt(0).toUpperCase() + f.tipo.slice(1)} />
         <Etiqueta

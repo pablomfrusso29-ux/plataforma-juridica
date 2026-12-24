@@ -4,7 +4,7 @@
 // medida que el servidor avanza («Buscando fallos…»), sin bloquear la pantalla.
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PanelDocumento } from '@/components/CitaVerificable';
@@ -16,8 +16,8 @@ import {
   TituloProblema,
   type AccionesFuente,
 } from '@/components/Tablero';
-import { color, mesa, radio } from '@/components/tema';
-import { Aviso, Boton, Cargando, ConAcento, TextoSuave, type Acento } from '@/components/ui';
+import { color, noche, radio } from '@/components/tema';
+import { Aviso, Boton, Cargando, TextoSuave, useEscritorio } from '@/components/ui';
 import {
   aceptarProblema,
   agregarFuenteAlCaso,
@@ -46,17 +46,13 @@ import {
 import { CLASES_FUENTE, type FuenteProblema, type Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
-/** Desde este ancho entran el menú, el contenido y el documento lado a lado. */
-const ANCHO_MESA = 1000;
 const ANCHO_MENU = 220;
-
-const ACENTO: Acento = { boton: mesa.acento, enlace: mesa.acento, suave: mesa.acentoSuave };
 
 export default function TableroAnalisis() {
   const { clienteId, consultaId } = useLocalSearchParams<{ clienteId: string; consultaId: string }>();
   const { datos, error, cargando, recargar } = useCarga(() => obtenerTablero(consultaId), consultaId);
-  const { width } = useWindowDimensions();
-  const ancha = width >= ANCHO_MESA;
+  /** Entran el menú, el contenido y el documento lado a lado. */
+  const ancha = useEscritorio();
   const insets = useSafeAreaInsets();
   const [ahora, setAhora] = useState(() => Date.now());
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
@@ -271,11 +267,11 @@ export default function TableroAnalisis() {
         paddingTop: 14 + (ancha ? insets.top : 0),
         backgroundColor: color.superficie,
         borderBottomWidth: 1,
-        borderBottomColor: mesa.borde,
+        borderBottomColor: color.borde,
       }}>
       <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 300, gap: 2 }}>
-        {datos.cliente ? <Text style={{ fontSize: 14, color: mesa.textoSuave }}>{datos.cliente.nombre}</Text> : null}
-        <Text accessibilityRole="header" style={{ fontSize: ancha ? 24 : 21, lineHeight: ancha ? 30 : 27, fontWeight: '700', color: mesa.texto }}>
+        {datos.cliente ? <Text style={{ fontSize: 14, color: color.textoSuave }}>{datos.cliente.nombre}</Text> : null}
+        <Text accessibilityRole="header" style={{ fontSize: ancha ? 24 : 21, lineHeight: ancha ? 30 : 27, fontWeight: '700', color: color.texto }}>
           {consulta.titulo}
         </Text>
       </View>
@@ -291,13 +287,13 @@ export default function TableroAnalisis() {
           borderRadius: 6,
           paddingHorizontal: 14,
           paddingVertical: 8,
-          backgroundColor: urgente ? mesa.vence : mesa.fondo,
+          backgroundColor: urgente ? color.urgenteSuave : color.fondo,
         }}>
-        <Text style={{ fontSize: 14, lineHeight: 19, color: urgente ? mesa.venceTexto : mesa.texto }}>
+        <Text style={{ fontSize: 14, lineHeight: 19, color: urgente ? color.urgente : color.texto }}>
           {NOMBRE_SEMAFORO[luz]}
           {venc ? ` · ${venc.regla.fuente.norma}` : ''}
         </Text>
-        <Text style={{ fontSize: venc ? 20 : 16, lineHeight: 25, fontWeight: '700', color: urgente ? mesa.venceTexto : mesa.texto }}>
+        <Text style={{ fontSize: venc ? 20 : 16, lineHeight: 25, fontWeight: '700', color: urgente ? color.urgente : color.texto }}>
           {venc ? `Vence el ${formatoLargo(venc.fecha).toLowerCase()}` : 'Sin vencimiento calculado'}
         </Text>
       </View>
@@ -309,7 +305,7 @@ export default function TableroAnalisis() {
   const selectorProblemas =
     activos.length > 1 ? (
       <View style={{ gap: 2 }}>
-        <Text style={{ fontSize: 14, color: mesa.menuTexto, paddingHorizontal: 14, paddingBottom: 4 }}>Problemas</Text>
+        <Text style={{ fontSize: 14, color: noche.texto, paddingHorizontal: 14, paddingBottom: 4 }}>Problemas</Text>
         {activos.map((x, i) => {
           const activo = x.id === p?.id;
           return (
@@ -328,7 +324,7 @@ export default function TableroAnalisis() {
                 paddingHorizontal: 14,
                 paddingVertical: 8,
                 borderRadius: 6,
-                backgroundColor: activo || pressed ? mesa.menuLinea : 'transparent',
+                backgroundColor: activo || pressed ? noche.linea : 'transparent',
               })}>
               <Text style={{ fontSize: 15, lineHeight: 20, fontWeight: activo ? '700' : '500', color: '#FFFFFF' }}>
                 {i + 1}. {x.titulo}
@@ -356,7 +352,7 @@ export default function TableroAnalisis() {
 
   // En celular el título y los botones del problema van solo en el primer apartado, para no empujar el resto.
   const conProblema = ancha || apartado === 'hacer';
-  const panel = { backgroundColor: color.superficie, borderWidth: 1, borderColor: mesa.borde, borderRadius: radio.chico, overflow: 'hidden' } as const;
+  const panel = { backgroundColor: color.superficie, borderWidth: 1, borderColor: color.borde, borderRadius: radio.chico, overflow: 'hidden' } as const;
 
   const contenido = (
     <View style={{ gap: 12, paddingBottom: ancha ? 0 : 40 }}>
@@ -364,7 +360,7 @@ export default function TableroAnalisis() {
       {p ? (
         <View style={panel}>
           {conProblema ? (
-            <View style={{ padding: 20, gap: 12, borderBottomWidth: 1, borderBottomColor: mesa.linea }}>
+            <View style={{ padding: 20, gap: 12, borderBottomWidth: 1, borderBottomColor: color.linea }}>
               {/* Con un solo problema, la urgencia ya está en el encabezado. */}
               <TituloProblema p={p} conUrgencia={activos.length > 1} />
               {botonesProblema(p)}
@@ -375,7 +371,7 @@ export default function TableroAnalisis() {
               <EstadoDelArmado p={p} ahora={ahora} pidiendo={pidiendo.includes(p.id)} onReintentar={() => armar(p.id)} />
             </View>
           ) : null}
-          <Text accessibilityRole="header" style={{ fontSize: 20, lineHeight: 26, fontWeight: '700', color: mesa.texto, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 }}>
+          <Text accessibilityRole="header" style={{ fontSize: 20, lineHeight: 26, fontWeight: '700', color: color.texto, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 }}>
             {APARTADOS.find((a) => a.id === apartado)?.titulo}
           </Text>
           <ContenidoApartado
@@ -419,7 +415,7 @@ export default function TableroAnalisis() {
       {!ancha ? (
         <View style={{ gap: 4, alignItems: 'flex-start' }}>
           <Boton titulo="Reanalizar la consulta" variante="texto" chico cargando={reanalizando} deshabilitado={analizando} onPress={reanalizarTodo} />
-          <Text style={{ paddingHorizontal: 12, fontSize: 14, lineHeight: 20, color: mesa.textoSuave }}>{LEYENDA_IA}</Text>
+          <Text style={{ paddingHorizontal: 12, fontSize: 14, lineHeight: 20, color: color.textoSuave }}>{LEYENDA_IA}</Text>
         </View>
       ) : null}
     </View>
@@ -438,17 +434,9 @@ export default function TableroAnalisis() {
 
   if (!ancha) {
     return (
-      <ConAcento value={ACENTO}>
-        <Stack.Screen
-          options={{
-            title: 'Tablero de análisis',
-            headerShown: true,
-            headerStyle: { backgroundColor: mesa.menu },
-            headerTintColor: '#FFFFFF',
-            headerTitleStyle: { color: '#FFFFFF' },
-          }}
-        />
-        <View style={{ flex: 1, backgroundColor: mesa.fondo }}>
+      <>
+        <Stack.Screen options={{ title: 'Tablero de análisis', headerShown: true }} />
+        <View style={{ flex: 1, backgroundColor: color.fondo }}>
           <ScrollView
             ref={desplazable}
             stickyHeaderIndices={[1]}
@@ -463,7 +451,7 @@ export default function TableroAnalisis() {
               }}>
               {encabezado}
             </View>
-            <View style={{ backgroundColor: mesa.menu }}>
+            <View style={{ backgroundColor: noche.fondo }}>
               {selectorProblemas ? <View style={{ padding: 8, paddingBottom: 0 }}>{selectorProblemas}</View> : null}
               {menu}
             </View>
@@ -471,25 +459,25 @@ export default function TableroAnalisis() {
           </ScrollView>
         </View>
         <Modal visible={!!vista} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setVistaId(null)}>
-          <SafeAreaView style={{ flex: 1, backgroundColor: color.fondo }}>{documento(() => setVistaId(null))}</SafeAreaView>
+          <SafeAreaView style={{ flex: 1, backgroundColor: color.superficie }}>{documento(() => setVistaId(null))}</SafeAreaView>
         </Modal>
-      </ConAcento>
+      </>
     );
   }
 
   return (
-    <ConAcento value={ACENTO}>
+    <>
       <Stack.Screen options={{ title: 'Tablero de análisis', headerShown: false }} />
-      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: mesa.fondo }}>
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: color.fondo }}>
         <ScrollView
-          style={{ width: ANCHO_MENU, flexGrow: 0, flexShrink: 0, backgroundColor: mesa.menu }}
+          style={{ width: ANCHO_MENU, flexGrow: 0, flexShrink: 0, backgroundColor: noche.fondo }}
           contentContainerStyle={{ flexGrow: 1, padding: 12, paddingTop: 12 + insets.top, gap: 18 }}>
           <Pressable accessibilityRole="link" onPress={irAConsulta} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14 }}>
             <Text style={{ fontSize: 15, fontWeight: '700', color: '#FFFFFF' }}>← Consulta</Text>
           </Pressable>
           {selectorProblemas}
           {menu}
-          <View style={{ borderTopWidth: 1, borderTopColor: mesa.menuLinea, paddingTop: 12, gap: 8 }}>
+          <View style={{ borderTopWidth: 1, borderTopColor: noche.linea, paddingTop: 12, gap: 8 }}>
             <Pressable
               accessibilityRole="button"
               disabled={analizando || reanalizando}
@@ -498,10 +486,10 @@ export default function TableroAnalisis() {
               style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, opacity: pressed || analizando || reanalizando ? 0.6 : 1 })}>
               <Text style={{ fontSize: 15, fontWeight: '600', color: '#FFFFFF' }}>{reanalizando ? 'Reanalizando…' : 'Reanalizar la consulta'}</Text>
             </Pressable>
-            <Text style={{ paddingHorizontal: 14, fontSize: 13, lineHeight: 19, color: mesa.menuTexto }}>
+            <Text style={{ paddingHorizontal: 14, fontSize: 13, lineHeight: 19, color: noche.texto }}>
               Conserva los problemas y las fuentes que ya aceptaste o descartaste.
             </Text>
-            <Text style={{ paddingHorizontal: 14, fontSize: 13, lineHeight: 19, color: mesa.menuTexto }}>{LEYENDA_IA}</Text>
+            <Text style={{ paddingHorizontal: 14, fontSize: 13, lineHeight: 19, color: noche.texto }}>{LEYENDA_IA}</Text>
           </View>
         </ScrollView>
         <View style={{ flex: 1 }}>
@@ -518,6 +506,6 @@ export default function TableroAnalisis() {
           </View>
         </View>
       </View>
-    </ConAcento>
+    </>
   );
 }

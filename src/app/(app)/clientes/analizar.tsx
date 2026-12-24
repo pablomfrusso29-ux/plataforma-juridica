@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Seccion } from '@/components/secciones';
-import { color, fuenteTitulo } from '@/components/tema';
+import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Cargando, Etiqueta, Pantalla, Selector, TextoSuave, estilos } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import {
@@ -77,9 +77,8 @@ export default function AnalizarCaso() {
     const q = normalizar(busqueda);
     const lista = (datos.clientes ?? []).filter((c) => !q || normalizar(c.nombre).includes(q)).slice(0, 12);
     return (
-      <Pantalla arriba={false}>
-        <Stack.Screen options={{ title: 'Analizar un caso' }} />
-        <Encabezado />
+      <Pantalla arriba={false} titulo="Analizar un caso" detalle={aclaracion()}>
+        <Stack.Screen options={{ title: 'Análisis' }} />
         <Seccion titulo="¿De qué cliente es?">
           <Campo etiqueta="Buscar cliente" value={busqueda} onChangeText={setBusqueda} placeholder="Nombre o razón social" />
           {lista.map((c) => (
@@ -165,9 +164,8 @@ export default function AnalizarCaso() {
   }
 
   return (
-    <Pantalla arriba={false}>
-      <Stack.Screen options={{ title: 'Analizar un caso' }} />
-      <Encabezado sobre={datos.caso?.titulo} />
+    <Pantalla arriba={false} titulo="Analizar un caso" detalle={aclaracion(datos.caso?.titulo)}>
+      <Stack.Screen options={{ title: 'Análisis' }} />
 
       {datos.consultas.length > 0 ? (
         <Selector
@@ -279,15 +277,12 @@ export default function AnalizarCaso() {
   );
 }
 
-function Encabezado({ sobre }: { sobre?: string | null }) {
+function aclaracion(sobre?: string | null) {
   return (
-    <View style={{ gap: 4 }}>
-      <Text style={{ fontFamily: fuenteTitulo, fontSize: 28, lineHeight: 32, color: color.texto }}>Analizar un caso</Text>
-      <TextoSuave>
-        {sobre
-          ? `Sobre el caso «${sobre}». Lo que aceptes se vincula a ese caso.`
-          : 'Contá el caso y la IA arma el tablero: problemas, voces, normas, fallos, estrategia y plazos.'}
-      </TextoSuave>
-    </View>
+    <TextoSuave>
+      {sobre
+        ? `Sobre el caso «${sobre}». Lo que aceptes se vincula a ese caso.`
+        : 'Contá el caso y la IA arma el tablero: problemas, voces, normas, fallos, estrategia y plazos.'}
+    </TextoSuave>
   );
 }

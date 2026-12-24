@@ -8,13 +8,13 @@ import {
   Aviso,
   Boton,
   Campo,
+  Columnas,
   Etiqueta,
   Pantalla,
   Rotulo,
   Selector,
   Tarjeta,
   TextoSuave,
-  Titulo,
 } from "@/components/ui";
 import { tomarCompartido } from "@/lib/compartido";
 import { agregarVencimientoCalculado, listarCasosAbiertos } from "@/lib/datos";
@@ -86,208 +86,248 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
       : "";
 
   return (
-    <Pantalla>
-      <Titulo>Plazos</Titulo>
-      <TextoSuave>
-        Tierra del Fuego. La app muestra el cálculo día por día y la norma de
-        cada paso; el control final del vencimiento es del profesional.
-      </TextoSuave>
+    <Pantalla
+      doble
+      titulo="Plazos"
+      detalle={
+        <TextoSuave>
+          Tierra del Fuego. El cálculo se ve día por día, con la norma de cada
+          paso; el control final del vencimiento es del profesional.
+        </TextoSuave>
+      }
+    >
+      <Columnas
+        izquierda={
+          <>
+            {publica ? null : (
+              <SubirCedula
+                inicial={compartida}
+                alLeer={(l) => {
+                  if (l.fuero) setFuero(l.fuero);
+                  setReglaId(l.regla?.id ?? null);
+                  if (l.fechaNotificacion)
+                    setNotificacion(formatoCorto(l.fechaNotificacion));
+                }}
+              />
+            )}
 
-      {publica ? null : (
-        <SubirCedula
-          inicial={compartida}
-          alLeer={(l) => {
-            if (l.fuero) setFuero(l.fuero);
-            setReglaId(l.regla?.id ?? null);
-            if (l.fechaNotificacion)
-              setNotificacion(formatoCorto(l.fechaNotificacion));
-          }}
-        />
-      )}
+            <Tarjeta style={{ gap: 16 }}>
+              <Selector
+                etiqueta="Régimen"
+                opciones={opciones(NOMBRE_FUERO)}
+                valor={fuero}
+                onCambio={(v) => {
+                  if (!v) return;
+                  setFuero(v);
+                  setReglaId(null);
+                }}
+              />
 
-      <Selector
-        etiqueta="Régimen"
-        opciones={opciones(NOMBRE_FUERO)}
-        valor={fuero}
-        onCambio={(v) => {
-          if (!v) return;
-          setFuero(v);
-          setReglaId(null);
-        }}
-      />
+              <Selector
+                etiqueta="Plazo"
+                opciones={[
+                  ...reglas.map((x) => ({
+                    valor: x.id,
+                    etiqueta: `${x.titulo} (${x.dias})`,
+                  })),
+                  { valor: OTRO, etiqueta: "Otro plazo" },
+                ]}
+                valor={reglaId}
+                onCambio={setReglaId}
+              />
 
-      <Selector
-        etiqueta="Plazo"
-        opciones={[
-          ...reglas.map((x) => ({
-            valor: x.id,
-            etiqueta: `${x.titulo} (${x.dias})`,
-          })),
-          { valor: OTRO, etiqueta: "Otro plazo" },
-        ]}
-        valor={reglaId}
-        onCambio={setReglaId}
-      />
+              {esOtro ? (
+                <View style={{ gap: 12 }}>
+                  <Campo
+                    etiqueta={`Cantidad de ${NOMBRE_TIPO_DIAS[TIPO_DIAS_FUERO[fuero]]}`}
+                    keyboardType="number-pad"
+                    value={diasOtro}
+                    onChangeText={setDiasOtro}
+                  />
+                  <Campo
+                    etiqueta="Norma que fija el plazo"
+                    ayuda="Obligatoria para agendarlo. Escribí ley y artículo."
+                    value={normaOtro}
+                    onChangeText={setNormaOtro}
+                    placeholder="Ej.: Ley 000, art. 00"
+                  />
+                </View>
+              ) : null}
 
-      {esOtro ? (
-        <View style={{ gap: 12 }}>
-          <Campo
-            etiqueta={`Cantidad de ${NOMBRE_TIPO_DIAS[TIPO_DIAS_FUERO[fuero]]}`}
-            keyboardType="number-pad"
-            value={diasOtro}
-            onChangeText={setDiasOtro}
-          />
-          <Campo
-            etiqueta="Norma que fija el plazo"
-            ayuda="Obligatoria para agendarlo. Escribí ley y artículo."
-            value={normaOtro}
-            onChangeText={setNormaOtro}
-            placeholder="Ej.: Ley 000, art. 00"
-          />
-        </View>
-      ) : null}
-
-      <Campo
-        etiqueta={regla ? `Fecha de ${regla.desde}` : "Fecha de notificación"}
-        value={notificacion}
-        onChangeText={setNotificacion}
-        placeholder="dd/mm/aaaa"
-        keyboardType="numbers-and-punctuation"
-      />
-      {regla?.nota ? <TextoSuave chico>{regla.nota}</TextoSuave> : null}
-
-      {calculo.error ? <Aviso texto={calculo.error} /> : null}
-
-      {r ? (
-        <>
-          <Tarjeta urgente style={{ gap: 8, paddingVertical: 16 }}>
-            <Rotulo>{verboPlazo(regla)}</Rotulo>
-            <Text
-              style={{ fontSize: 22, fontWeight: "600", color: color.urgente }}
-            >
-              {capital(fechaLarga(r.vencimiento))}
-            </Text>
-            {regla?.alCumplirse ? (
-              <TextoSuave>
-                Desde el día hábil siguiente: {regla.alCumplirse}
-              </TextoSuave>
-            ) : null}
-            {r.gracia && !regla?.obligado ? (
-              <TextoSuave>
-                Plazo de gracia: {fechaLarga(r.gracia.fecha)},{" "}
-                {r.gracia.detalle} ({r.gracia.fuente.norma}).
-              </TextoSuave>
-            ) : null}
-            <View style={{ gap: 6, marginTop: 4 }}>
-              <LineaNorma
-                texto={`${r.dias} ${NOMBRE_TIPO_DIAS[r.tipoDias]}${esOtro ? "" : ` desde ${regla!.desde}`}`}
-                fuente={esOtro ? null : regla!.fuente}
-                normaLibre={
-                  esOtro ? normaOtro.trim() || "Sin norma cargada" : undefined
+              <Campo
+                etiqueta={
+                  regla ? `Fecha de ${regla.desde}` : "Fecha de notificación"
                 }
+                value={notificacion}
+                onChangeText={setNotificacion}
+                placeholder="dd/mm/aaaa"
+                keyboardType="numbers-and-punctuation"
               />
-              <LineaNorma
-                texto="Cómputo desde el día siguiente al de inicio, sin días inhábiles"
-                fuente={COMPUTO[fuero].computo}
-              />
-              {regla?.obligado ? null : (
-                <LineaNorma
-                  texto="Plazo de gracia"
-                  fuente={COMPUTO[fuero].gracia}
-                />
-              )}
-            </View>
-          </Tarjeta>
+              {regla?.nota ? <TextoSuave chico>{regla.nota}</TextoSuave> : null}
 
-          {r.avisos.map((a) => (
-            <Aviso key={a} texto={a} />
-          ))}
+              {calculo.error ? <Aviso texto={calculo.error} /> : null}
+            </Tarjeta>
+          </>
+        }
+        derecha={
+          <>
+            {r ? (
+              <>
+                <Tarjeta urgente style={{ gap: 8 }}>
+                  <Rotulo>{verboPlazo(regla)}</Rotulo>
+                  <Text
+                    style={{
+                      fontSize: 22,
+                      lineHeight: 28,
+                      fontWeight: "700",
+                      color: color.urgente,
+                    }}
+                  >
+                    {capital(fechaLarga(r.vencimiento))}
+                  </Text>
+                  {regla?.alCumplirse ? (
+                    <TextoSuave>
+                      Desde el día hábil siguiente: {regla.alCumplirse}
+                    </TextoSuave>
+                  ) : null}
+                  {r.gracia && !regla?.obligado ? (
+                    <TextoSuave>
+                      Plazo de gracia: {fechaLarga(r.gracia.fecha)},{" "}
+                      {r.gracia.detalle} ({r.gracia.fuente.norma}).
+                    </TextoSuave>
+                  ) : null}
+                  <View style={{ gap: 6, marginTop: 4 }}>
+                    <LineaNorma
+                      texto={`${r.dias} ${NOMBRE_TIPO_DIAS[r.tipoDias]}${esOtro ? "" : ` desde ${regla!.desde}`}`}
+                      fuente={esOtro ? null : regla!.fuente}
+                      normaLibre={
+                        esOtro
+                          ? normaOtro.trim() || "Sin norma cargada"
+                          : undefined
+                      }
+                    />
+                    <LineaNorma
+                      texto="Cómputo desde el día siguiente al de inicio, sin días inhábiles"
+                      fuente={COMPUTO[fuero].computo}
+                    />
+                    {regla?.obligado ? null : (
+                      <LineaNorma
+                        texto="Plazo de gracia"
+                        fuente={COMPUTO[fuero].gracia}
+                      />
+                    )}
+                  </View>
+                </Tarjeta>
 
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setVerDetalle((v) => !v)}
-            style={{ paddingVertical: 6 }}
-          >
-            <Text
-              style={{ color: color.primario, fontWeight: "600", fontSize: 14 }}
-            >
-              {verDetalle
-                ? "Ocultar el cálculo día por día"
-                : "Ver el cálculo día por día"}
-            </Text>
-          </Pressable>
-          {verDetalle ? (
-            <Tarjeta style={{ gap: 0 }}>
-              {r.recorrido.map((d) => (
-                <View
-                  key={d.fecha}
-                  style={{
-                    flexDirection: "row",
-                    gap: 10,
-                    paddingVertical: 6,
-                    borderTopWidth: 1,
-                    borderTopColor: color.borde,
-                  }}
+                {r.avisos.map((a) => (
+                  <Aviso key={a} texto={a} />
+                ))}
+
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setVerDetalle((v) => !v)}
+                  style={{ paddingVertical: 6 }}
                 >
                   <Text
                     style={{
-                      width: 110,
-                      fontSize: 13,
-                      color: color.texto,
-                      fontVariant: ["tabular-nums"],
-                    }}
-                  >
-                    {fechaCorta(d.fecha)}
-                  </Text>
-                  <Text
-                    style={{
-                      width: 34,
-                      fontSize: 13,
+                      color: color.primario,
                       fontWeight: "600",
-                      color:
-                        d.numero === null
-                          ? color.textoSuave
-                          : d.dudoso
-                            ? color.urgente
-                            : color.primario,
+                      fontSize: 14,
                     }}
                   >
-                    {d.numero ?? "·"}
+                    {verDetalle
+                      ? "Ocultar el cálculo día por día"
+                      : "Ver el cálculo día por día"}
                   </Text>
-                  <Text
-                    style={{ flex: 1, fontSize: 13, color: color.textoSuave }}
-                  >
-                    {d.motivo ?? "Hábil"}
-                    {d.fuente ? ` (${d.fuente.norma})` : ""}
-                  </Text>
-                </View>
-              ))}
-            </Tarjeta>
-          ) : null}
+                </Pressable>
+                {verDetalle ? (
+                  <Tarjeta style={{ gap: 0 }}>
+                    {r.recorrido.map((d) => (
+                      <View
+                        key={d.fecha}
+                        style={{
+                          flexDirection: "row",
+                          gap: 10,
+                          paddingVertical: 6,
+                          borderTopWidth: 1,
+                          borderTopColor: color.borde,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            width: 110,
+                            fontSize: 13,
+                            color: color.texto,
+                            fontVariant: ["tabular-nums"],
+                          }}
+                        >
+                          {fechaCorta(d.fecha)}
+                        </Text>
+                        <Text
+                          style={{
+                            width: 34,
+                            fontSize: 13,
+                            fontWeight: "600",
+                            color:
+                              d.numero === null
+                                ? color.textoSuave
+                                : d.dudoso
+                                  ? color.urgente
+                                  : color.primario,
+                          }}
+                        >
+                          {d.numero ?? "·"}
+                        </Text>
+                        <Text
+                          style={{
+                            flex: 1,
+                            fontSize: 13,
+                            color: color.textoSuave,
+                          }}
+                        >
+                          {d.motivo ?? "Hábil"}
+                          {d.fuente ? ` (${d.fuente.norma})` : ""}
+                        </Text>
+                      </View>
+                    ))}
+                  </Tarjeta>
+                ) : null}
 
-          {publica ? null : (
-            <Agendar
-              key={`${reglaId}-${r.vencimiento}`}
-              casoFijo={casoParam}
-              tituloInicial={esOtro ? "" : regla!.titulo}
-              alGuardar={(caso_id, titulo) =>
-                agregarVencimientoCalculado({
-                  caso_id,
-                  // Solo si se llegó desde el expediente y se agenda en ese mismo caso.
-                  expediente_id:
-                    caso_id === casoParam ? (expedienteParam ?? null) : null,
-                  titulo,
-                  fecha: r.vencimiento,
-                  plazo_dias: r.dias,
-                  tipo_dias: r.tipoDias,
-                  norma,
-                })
-              }
-              puedeGuardar={norma.length > 0}
-            />
-          )}
-        </>
-      ) : null}
+                {publica ? null : (
+                  <Agendar
+                    key={`${reglaId}-${r.vencimiento}`}
+                    casoFijo={casoParam}
+                    tituloInicial={esOtro ? "" : regla!.titulo}
+                    alGuardar={(caso_id, titulo) =>
+                      agregarVencimientoCalculado({
+                        caso_id,
+                        // Solo si se llegó desde el expediente y se agenda en ese mismo caso.
+                        expediente_id:
+                          caso_id === casoParam
+                            ? (expedienteParam ?? null)
+                            : null,
+                        titulo,
+                        fecha: r.vencimiento,
+                        plazo_dias: r.dias,
+                        tipo_dias: r.tipoDias,
+                        norma,
+                      })
+                    }
+                    puedeGuardar={norma.length > 0}
+                  />
+                )}
+              </>
+            ) : (
+              <Tarjeta>
+                <TextoSuave>
+                  Elegí el plazo y la fecha: acá vas a ver el vencimiento, la
+                  norma de cada paso y el cálculo día por día.
+                </TextoSuave>
+              </Tarjeta>
+            )}
+          </>
+        }
+      />
     </Pantalla>
   );
 }
@@ -369,7 +409,7 @@ function Agendar({
   const guardado = casos?.find((c) => c.id === guardadoEn);
 
   return (
-    <Tarjeta style={{ gap: 10, paddingVertical: 16 }}>
+    <Tarjeta style={{ gap: 10 }}>
       <Text style={{ fontSize: 16, fontWeight: "600", color: color.texto }}>
         Agendar en un caso
       </Text>

@@ -40,10 +40,10 @@ import { nombreCorto, paginaDe } from '@/lib/citas';
 import { buscarRedaccion, pasosDeEstrategia, redaccionesDelLado, type Lado } from '@/lib/redaccion';
 
 import { ElegirCaso } from './ElegirCaso';
-import { color, mesa, radio } from './tema';
+import { color, noche, radio } from './tema';
 import { Aviso, Boton, Campo, Etiqueta, TextoSuave, estilos } from './ui';
 
-const COLOR_POSICION = { a_favor: color.ok, en_contra: color.urgente, neutra: mesa.textoSuave } as const;
+const COLOR_POSICION = { a_favor: color.ok, en_contra: color.urgente, neutra: color.textoSuave } as const;
 
 /** Lo que hace falta para redactar escritos desde la estrategia. */
 export type AccionesRedaccion = {
@@ -78,10 +78,10 @@ function SeccionEstrategia({ p, redaccion }: { p: Problema; redaccion?: Acciones
         const r = x.escrito ? buscarRedaccion(x.escrito) : undefined;
         const hecho = r ? yaHecho(r.id) : undefined;
         return (
-          <View key={i} style={{ flexDirection: 'row', gap: 12, borderTopWidth: 1, borderTopColor: mesa.linea, paddingTop: 12 }}>
-            <Text style={{ fontSize: 16, lineHeight: 23, color: mesa.textoSuave, fontWeight: '700', minWidth: 18 }}>{i + 1}</Text>
+          <View key={i} style={{ flexDirection: 'row', gap: 12, borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 12 }}>
+            <Text style={{ fontSize: 16, lineHeight: 23, color: color.textoSuave, fontWeight: '700', minWidth: 18 }}>{i + 1}</Text>
             <View style={{ flex: 1, gap: 6 }}>
-              <Text selectable style={{ fontSize: 16, lineHeight: 23, color: mesa.texto }}>
+              <Text selectable style={{ fontSize: 16, lineHeight: 23, color: color.texto }}>
                 {x.paso}
               </Text>
               {r && redaccion ? (
@@ -176,7 +176,7 @@ function Contenido({
   if (estado.tipo === 'cargando') {
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLiveRegion="polite">
-        <ActivityIndicator color={mesa.acento} size="small" />
+        <ActivityIndicator color={color.primario} size="small" />
         <TextoSuave>{estado.mensaje}</TextoSuave>
       </View>
     );
@@ -195,7 +195,7 @@ function Contenido({
 
 function Subtitulo({ children }: { children: ReactNode }) {
   return (
-    <Text accessibilityRole="header" style={{ fontSize: 16, lineHeight: 22, fontWeight: '700', color: mesa.texto, marginTop: 6 }}>
+    <Text accessibilityRole="header" style={{ fontSize: 16, lineHeight: 22, fontWeight: '700', color: color.texto, marginTop: 6 }}>
       {children}
     </Text>
   );
@@ -203,7 +203,7 @@ function Subtitulo({ children }: { children: ReactNode }) {
 
 function Parrafo({ children }: { children: ReactNode }) {
   return (
-    <Text selectable style={{ fontSize: 16, lineHeight: 24, color: mesa.texto }}>
+    <Text selectable style={{ fontSize: 16, lineHeight: 24, color: color.texto }}>
       {children}
     </Text>
   );
@@ -214,10 +214,10 @@ function Lista({ items, numerada }: { items: string[]; numerada?: boolean }) {
     <View style={{ gap: 6 }}>
       {items.map((t, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 8 }}>
-          <Text style={{ fontSize: 16, lineHeight: 24, color: mesa.textoSuave, fontWeight: '700', minWidth: 16 }}>
+          <Text style={{ fontSize: 16, lineHeight: 24, color: color.textoSuave, fontWeight: '700', minWidth: 16 }}>
             {numerada ? `${i + 1}.` : '•'}
           </Text>
-          <Text selectable style={{ flex: 1, fontSize: 16, lineHeight: 24, color: mesa.texto }}>
+          <Text selectable style={{ flex: 1, fontSize: 16, lineHeight: 24, color: color.texto }}>
             {t}
           </Text>
         </View>
@@ -259,17 +259,17 @@ function FilaFuente({ f, acciones }: { f: FuenteProblema; acciones: AccionesFuen
         paddingVertical: 14,
         paddingHorizontal: MARGEN,
         borderTopWidth: 1,
-        borderTopColor: mesa.linea,
-        backgroundColor: elegida || pressed ? mesa.acentoSuave : color.superficie,
+        borderTopColor: color.linea,
+        backgroundColor: elegida || pressed ? color.primarioSuave : color.superficie,
         opacity: f.decision === 'descartada' ? 0.65 : 1,
       })}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
-        <Text style={{ flex: 1, fontSize: 16, lineHeight: 22, fontWeight: '600', color: mesa.acento }}>{corto}</Text>
+        <Text style={{ flex: 1, fontSize: 16, lineHeight: 22, fontWeight: '600', color: color.primario }}>{corto}</Text>
         <Text style={{ fontSize: 14, lineHeight: 22, fontWeight: '600', color: COLOR_POSICION[f.posicion] }}>{NOMBRE_POSICION[f.posicion]}</Text>
       </View>
-      {resto ? <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: mesa.texto }}>{resto}</Text> : null}
-      <Text style={{ fontSize: 15, lineHeight: 21, color: mesa.texto }}>{f.por_que}</Text>
-      <Text style={{ fontSize: 13, lineHeight: 18, color: mesa.textoSuave }}>
+      {resto ? <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.texto }}>{resto}</Text> : null}
+      <Text style={{ fontSize: 15, lineHeight: 21, color: color.texto }}>{f.por_que}</Text>
+      <Text style={{ fontSize: 13, lineHeight: 18, color: color.textoSuave }}>
         {f.decision === 'aceptada' ? <Text style={{ fontWeight: '700', color: color.ok }}>Aceptada · </Text> : null}
         {sub.join(' · ')}
       </Text>
@@ -337,7 +337,7 @@ function SeccionFuentes({
   return (
     <View style={{ paddingTop: 14 }}>
       <View style={{ paddingHorizontal: MARGEN, paddingBottom: 10, gap: 6 }}>
-        <Text accessibilityRole="header" style={{ fontSize: 15, fontWeight: '700', color: mesa.textoSuave }}>
+        <Text accessibilityRole="header" style={{ fontSize: 15, fontWeight: '700', color: color.textoSuave }}>
           {titulo}
           {estado.tipo === 'lista' && fuentes.visibles.length ? ` (${fuentes.visibles.length})` : ''}
         </Text>
@@ -445,7 +445,7 @@ export function MenuApartados({
   const items = APARTADOS.map((a) => {
     const activo = a.id === apartado;
     const n = cuenta(a.id);
-    const tinta = activo ? mesa.menu : mesa.menuTexto;
+    const tinta = activo ? noche.fondo : noche.texto;
     return (
       <Pressable
         key={a.id}
@@ -462,7 +462,7 @@ export function MenuApartados({
           gap: 8,
           paddingHorizontal: 14,
           borderRadius: 6,
-          backgroundColor: activo ? '#FFFFFF' : pressed ? mesa.menuLinea : 'transparent',
+          backgroundColor: activo ? '#FFFFFF' : pressed ? noche.linea : 'transparent',
         })}>
         <Text style={{ fontSize: 15, fontWeight: '600', color: tinta }}>{a.titulo}</Text>
         {n ? <Text style={{ fontSize: 14, color: tinta }}>{n}</Text> : null}
@@ -480,7 +480,7 @@ export function MenuApartados({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={{ flexGrow: 0, backgroundColor: mesa.menu }}
+      style={{ flexGrow: 0, backgroundColor: noche.fondo }}
       contentContainerStyle={{ gap: 4, padding: 8 }}
       accessibilityRole="tablist">
       {items}
@@ -515,15 +515,15 @@ export function EstadoDelArmado({
   if (!avance) return null;
   const porciento = Math.round(avance.fraccion * 100);
   return (
-    <View style={{ gap: 6, backgroundColor: mesa.acentoSuave, borderRadius: radio.chico, padding: 12 }}>
-      <Text accessibilityLiveRegion="polite" style={{ fontSize: 15, fontWeight: '700', color: mesa.acento }}>
+    <View style={{ gap: 6, backgroundColor: color.primarioSuave, borderRadius: radio.chico, padding: 12 }}>
+      <Text accessibilityLiveRegion="polite" style={{ fontSize: 15, fontWeight: '700', color: color.primario }}>
         Paso {avance.paso} de {avance.total}: {avance.texto}
       </Text>
       <View
         accessibilityRole="progressbar"
         accessibilityValue={{ min: 0, max: 100, now: porciento }}
         style={{ height: 6, borderRadius: 3, backgroundColor: color.superficie, overflow: 'hidden' }}>
-        <View style={{ height: 6, width: `${porciento}%`, backgroundColor: mesa.acento }} />
+        <View style={{ height: 6, width: `${porciento}%`, backgroundColor: color.primario }} />
       </View>
       <TextoSuave chico>{avance.falta} Podés salir de esta pantalla: sigue solo y se guarda.</TextoSuave>
     </View>
@@ -565,7 +565,7 @@ export function ContenidoApartado({
     return (
       <View style={{ paddingBottom: 8 }}>
         {p.tablero_estado === 'listo' ? (
-          <Text style={{ paddingHorizontal: MARGEN, fontSize: 15, color: mesa.textoSuave }}>
+          <Text style={{ paddingHorizontal: MARGEN, fontSize: 15, color: color.textoSuave }}>
             {b.a_favor} a favor · {b.en_contra} en contra · {b.neutra} {b.neutra === 1 ? 'neutra' : 'neutras'}
           </Text>
         ) : null}
@@ -590,8 +590,8 @@ export function ContenidoApartado({
       <Contenido estado={est('contraargumentos')} onReintentar={onReintentar}>
         {p.contraargumentos.length === 0 ? <TextoSuave>Sin contraargumentos previstos.</TextoSuave> : null}
         {p.contraargumentos.map((c, i) => (
-          <View key={i} style={{ gap: 6, borderTopWidth: 1, borderTopColor: mesa.linea, paddingTop: 12 }}>
-            <Text selectable style={{ fontSize: 16, lineHeight: 23, fontWeight: '700', color: mesa.texto }}>
+          <View key={i} style={{ gap: 6, borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 12 }}>
+            <Text selectable style={{ fontSize: 16, lineHeight: 23, fontWeight: '700', color: color.texto }}>
               {c.argumento}
             </Text>
             <Parrafo>
@@ -653,12 +653,12 @@ export function ContenidoApartado({
                   minHeight: 44,
                   justifyContent: 'center',
                   borderWidth: 1,
-                  borderColor: mesa.borde,
+                  borderColor: color.borde,
                   borderRadius: 6,
                   paddingHorizontal: 12,
-                  backgroundColor: pressed ? mesa.acentoSuave : color.superficie,
+                  backgroundColor: pressed ? color.primarioSuave : color.superficie,
                 })}>
-                <Text style={{ fontSize: 15, fontWeight: '600', color: mesa.acento }}>{v.voces?.nombre ?? `Voz ${v.voz_id}`}</Text>
+                <Text style={{ fontSize: 15, fontWeight: '600', color: color.primario }}>{v.voces?.nombre ?? `Voz ${v.voz_id}`}</Text>
               </Pressable>
             ))}
           </View>
@@ -673,7 +673,7 @@ export function ContenidoApartado({
 export function TituloProblema({ p, conUrgencia = true }: { p: Problema; conUrgencia?: boolean }) {
   return (
     <View style={{ gap: 6 }}>
-      <Text accessibilityRole="header" style={{ fontSize: 18, lineHeight: 24, fontWeight: '700', color: mesa.texto }}>
+      <Text accessibilityRole="header" style={{ fontSize: 18, lineHeight: 24, fontWeight: '700', color: color.texto }}>
         {p.titulo}
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>

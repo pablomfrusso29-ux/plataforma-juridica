@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { color } from '@/components/tema';
-import { Aviso, Campo, Pantalla, Selector, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
+import { Aviso, Campo, Pantalla, Selector, Tarjeta, TextoSuave } from '@/components/ui';
 import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import { contarHabiles, fechaCorta, NOMBRE_TIPO_DIAS, type TipoDias } from '@/lib/plazos';
 import { opciones } from '@/lib/tipos';
@@ -25,8 +25,7 @@ export default function DiasHabiles() {
   })();
 
   return (
-    <Pantalla>
-      <Titulo>Días hábiles entre dos fechas</Titulo>
+    <Pantalla titulo="Días hábiles entre dos fechas">
       <TextoSuave>Tierra del Fuego. Se cuenta desde el día siguiente a la fecha inicial hasta la final, inclusive.</TextoSuave>
       <Selector etiqueta="Tipo de días" opciones={opciones(NOMBRE_TIPO_DIAS)} valor={tipo} onCambio={(v) => v && setTipo(v)} />
       <Campo etiqueta="Desde" value={desde} onChangeText={setDesde} placeholder="dd/mm/aaaa" keyboardType="numbers-and-punctuation" />
@@ -34,7 +33,7 @@ export default function DiasHabiles() {
       {calculo.error ? <Aviso texto={calculo.error} /> : null}
       {calculo.r ? (
         <>
-          <Tarjeta style={{ gap: 6, paddingVertical: 16 }}>
+          <Tarjeta style={{ gap: 6 }}>
             <Text style={{ fontSize: 22, fontWeight: '600', color: color.texto }}>
               {calculo.r.habiles} {NOMBRE_TIPO_DIAS[tipo]}
             </Text>

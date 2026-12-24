@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { ListaVoces } from '@/components/SelectorVoces';
 import { color } from '@/components/tema';
-import { Aviso, Boton, Campo, Cargando, Etiqueta, Pantalla, Tarjeta, TextoSuave, Titulo, estilos } from '@/components/ui';
+import { Aviso, Boton, Campo, Cargando, Etiqueta, Pantalla, Tarjeta, TextoSuave, estilos } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useEsEditor } from '@/lib/editor';
 import { cambiarVoz, descartar, tandaDeSugerencias, TANDA, validar, type Sugerencia } from '@/lib/revision';
@@ -45,8 +45,7 @@ export default function RevisarVoces() {
   const quedan = Math.max(0, (datos?.quedan ?? 0) - hechas.size);
 
   return (
-    <Pantalla arriba={false}>
-      <Titulo>Revisar voces</Titulo>
+    <Pantalla arriba={false} titulo="Revisar voces">
       <TextoSuave>
         Cada voz validada pasa a ser voz de la fuente; lo revisado queda firmado con tu usuario y la hora.
         {` Quedan ${quedan} ${quedan === 1 ? 'sugerencia' : 'sugerencias'}.`}

@@ -2,7 +2,7 @@ import { Link } from 'expo-router';
 import { Text, View } from 'react-native';
 
 import { color } from '@/components/tema';
-import { Aviso, Pantalla, Subtitulo, TextoSuave, Titulo } from '@/components/ui';
+import { Aviso, Pantalla, Subtitulo, TextoSuave } from '@/components/ui';
 
 /**
  * Política de privacidad pública (se ve sin iniciar sesión, en /privacidad).
@@ -67,8 +67,7 @@ const SECCIONES: { titulo: string; parrafos: string[] }[] = [
 
 export default function Privacidad() {
   return (
-    <Pantalla>
-      <Titulo>Política de privacidad</Titulo>
+    <Pantalla titulo="Política de privacidad">
       <Aviso tono="primario" texto="Borrador: faltan los datos del responsable antes de publicarla como versión final." />
       <TextoSuave>
         Esta política explica qué datos guarda la plataforma jurídica, para qué y cómo ejercer tus derechos según la Ley 25.326 de

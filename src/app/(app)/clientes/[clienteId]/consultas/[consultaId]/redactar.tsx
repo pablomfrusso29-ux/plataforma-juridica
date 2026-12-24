@@ -8,9 +8,11 @@ import { useEffect, useState } from 'react';
 import { Modal, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { MARCA_SUAVE, PanelDocumento } from '@/components/CitaVerificable';
-import { color, fuenteTitulo, radio } from '@/components/tema';
-import { Aviso, BotonBorrar, Boton, Campo, Cargando, Pantalla, Selector, TextoSuave, estilos } from '@/components/ui';
+import { PanelDocumento } from '@/components/CitaVerificable';
+import { Item, Seccion } from '@/components/secciones';
+import { color, radio } from '@/components/tema';
+import { Aviso, BotonBorrar, Boton, Campo, Cargando, Columnas, Pantalla, Selector, Tarjeta, TextoSuave, estilos, useEscritorio } from '@/components/ui';
+import { nombreCorto } from '@/lib/citas';
 import { borrarEscritoProblema, guardarEscritoProblema, obtenerEscritoProblema, obtenerTablero, pedirRedaccion } from '@/lib/datos';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import {
@@ -94,61 +96,79 @@ function Pedido({
   const citables = fuentesParaRedactar(fuentes);
 
   return (
-    <Pantalla arriba={false}>
+    <Pantalla arriba={false} doble sobre={problemaTitulo} titulo={elegido ? elegido.titulo : 'Elegí el escrito'}>
       <Stack.Screen options={{ title: 'Redactar escrito' }} />
-      <View style={{ gap: 4 }}>
-        <TextoSuave>{problemaTitulo}</TextoSuave>
-        <Text style={{ fontFamily: fuenteTitulo, fontSize: 26, lineHeight: 30, color: color.texto }}>
-          {elegido ? elegido.titulo : 'Elegí el escrito'}
-        </Text>
-      </View>
-      {paso ? (
-        <View style={{ backgroundColor: color.neutroSuave, borderRadius: radio.chico, padding: 12, gap: 4 }}>
-          <Text style={{ fontSize: 13, fontWeight: '700', color: color.textoSuave }}>PASO DE LA ESTRATEGIA</Text>
-          <Text style={{ fontSize: 15, lineHeight: 22, color: color.texto }}>{paso}</Text>
-        </View>
-      ) : null}
-
-      <Selector
-        etiqueta="El cliente es"
-        opciones={(['particular', 'administracion'] as const).map((l) => ({ valor: l, etiqueta: NOMBRE_LADO[l] }))}
-        valor={lado}
-        onCambio={(v) => {
-          if (!v) return;
-          setLado(v);
-          if (tipo && !redaccionesDelLado(v).some((r) => r.id === tipo)) setTipo(null);
-        }}
-      />
-      <Selector etiqueta="Escrito" opciones={opciones.map((r) => ({ valor: r.id, etiqueta: r.titulo }))} valor={tipo} onCambio={setTipo} />
-      <Campo
-        etiqueta="Indicaciones para la redacción (opcional)"
-        value={indicaciones}
-        onChangeText={setIndicaciones}
-        placeholder="Por ejemplo: pedir también la suspensión del acto; tono conciliador."
-        multiline
-      />
-      <TextoSuave chico>
-        {citables.length
-          ? `Va a citar solo las ${citables.length} fuentes del tablero que no descartaste, con su pasaje verificado.`
-          : 'El tablero no tiene fuentes: el proyecto va a dejar los fundamentos para completar.'}{' '}
-        Los datos que falten quedan marcados «[completar: …]». Usa un análisis del cupo del mes.
-      </TextoSuave>
-      {error ? <Aviso texto={error} /> : null}
-      <Boton
-        titulo={elegido ? elegido.boton.replace(/^Redactar/, 'Redactar proyecto de') : 'Elegí un escrito'}
-        deshabilitado={!elegido}
-        cargando={enviando}
-        onPress={async () => {
-          if (!elegido) return;
-          setEnviando(true);
-          setError(null);
-          try {
-            onCreado(await pedirRedaccion({ problemaId, tipo: elegido.id, lado, paso, indicaciones }));
-          } catch (e) {
-            setError(e instanceof Error ? e.message : String(e));
-            setEnviando(false);
-          }
-        }}
+      <Columnas
+        proporcion={1.6}
+        izquierda={
+          <Tarjeta style={{ gap: 18 }}>
+            <Selector
+              etiqueta="El cliente es"
+              opciones={(['particular', 'administracion'] as const).map((l) => ({ valor: l, etiqueta: NOMBRE_LADO[l] }))}
+              valor={lado}
+              onCambio={(v) => {
+                if (!v) return;
+                setLado(v);
+                if (tipo && !redaccionesDelLado(v).some((r) => r.id === tipo)) setTipo(null);
+              }}
+            />
+            <Selector
+              etiqueta="Escrito"
+              opciones={opciones.map((r) => ({ valor: r.id, etiqueta: r.titulo }))}
+              valor={tipo}
+              onCambio={setTipo}
+            />
+            <Campo
+              etiqueta="Indicaciones para la redacción (opcional)"
+              value={indicaciones}
+              onChangeText={setIndicaciones}
+              placeholder="Por ejemplo: pedir también la suspensión del acto; tono conciliador."
+              multiline
+            />
+            {error ? <Aviso texto={error} /> : null}
+            <Boton
+              titulo={elegido ? elegido.boton.replace(/^Redactar/, 'Redactar proyecto de') : 'Elegí un escrito'}
+              deshabilitado={!elegido}
+              cargando={enviando}
+              onPress={async () => {
+                if (!elegido) return;
+                setEnviando(true);
+                setError(null);
+                try {
+                  onCreado(await pedirRedaccion({ problemaId, tipo: elegido.id, lado, paso, indicaciones }));
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : String(e));
+                  setEnviando(false);
+                }
+              }}
+            />
+            <TextoSuave chico>
+              Los datos que falten quedan marcados «[completar: …]». Usa un análisis del cupo del mes.
+            </TextoSuave>
+          </Tarjeta>
+        }
+        derecha={
+          <>
+            {paso ? (
+              <Seccion titulo="Paso de la estrategia">
+                <Text style={{ fontSize: 15, lineHeight: 22, color: color.texto }}>{paso}</Text>
+              </Seccion>
+            ) : null}
+            <Seccion titulo={citables.length ? `Fuentes que va a citar (${citables.length})` : 'Fuentes que va a citar'}>
+              <TextoSuave>
+                {citables.length
+                  ? 'Solo las del tablero que no descartaste, con su pasaje verificado.'
+                  : 'El tablero no tiene fuentes: el proyecto va a dejar los fundamentos para completar.'}
+              </TextoSuave>
+              {citables.map((f) => (
+                <Item key={f.id}>
+                  <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.texto }}>{nombreCorto(f.titulo).corto}</Text>
+                  <TextoSuave chico>{NOMBRE_POSICION[f.posicion]}</TextoSuave>
+                </Item>
+              ))}
+            </Seccion>
+          </>
+        }
       />
     </Pantalla>
   );
@@ -160,8 +180,8 @@ function Proyecto({ escritoId, fuentes, problemaTitulo }: { escritoId: string; f
   const [aviso, setAviso] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [vista, setVista] = useState<FuenteProblema | null>(null);
-  const { width } = useWindowDimensions();
-  const ancho = width >= 1000;
+  const { height } = useWindowDimensions();
+  const ancho = useEscritorio();
 
   // Mientras el servidor redacta, consultar cada 4 segundos.
   useEffect(() => {
@@ -186,6 +206,9 @@ function Proyecto({ escritoId, fuentes, problemaTitulo }: { escritoId: string; f
   }
 
   const actual = texto ?? e.texto ?? '';
+  // En la web el campo no crece solo: se calcula el alto por renglones.
+  const porRenglon = !ancho ? 34 : vista ? 60 : 85;
+  const renglones = actual.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / porRenglon)), 0);
   const faltan = faltantesEnTexto(actual);
   const citadas = fuentes.filter((f) => e.fuentes_ids.includes(f.id));
 
@@ -201,14 +224,8 @@ function Proyecto({ escritoId, fuentes, problemaTitulo }: { escritoId: string; f
   }
 
   return (
-    <Pantalla arriba={false}>
+    <Pantalla arriba={false} doble sobre={`${problemaTitulo} · ${NOMBRE_LADO[e.lado]}`} titulo={e.titulo}>
       <Stack.Screen options={{ title: 'Proyecto de escrito' }} />
-      <View style={{ gap: 4 }}>
-        <TextoSuave>
-          {problemaTitulo} · {NOMBRE_LADO[e.lado]}
-        </TextoSuave>
-        <Text style={{ fontFamily: fuenteTitulo, fontSize: 26, lineHeight: 30, color: color.texto }}>{e.titulo}</Text>
-      </View>
 
       {e.estado === 'generando' ? (
         <Aviso tono="primario" texto="Redactando el proyecto con los hechos y las fuentes del tablero… Tarda alrededor de un minuto." />
@@ -216,82 +233,88 @@ function Proyecto({ escritoId, fuentes, problemaTitulo }: { escritoId: string; f
       {e.estado === 'error' ? <Aviso texto={e.error ?? 'No se pudo redactar.'} /> : null}
 
       {e.estado === 'listo' ? (
-        <>
-          <View style={{ backgroundColor: color.primarioSuave, borderRadius: radio.chico, padding: 10 }}>
-            <Text style={{ fontSize: 13, color: color.primario, fontWeight: '600' }}>{AVISO_PROYECTO}</Text>
-          </View>
-
-          {faltan.length || e.faltantes.length ? (
-            <View style={{ backgroundColor: MARCA_SUAVE, borderRadius: radio.chico, padding: 12, gap: 6, borderWidth: 1, borderColor: '#EADB8A' }}>
-              <Text style={{ fontSize: 14, fontWeight: '700', color: color.texto }}>
-                Para completar antes de presentar ({faltan.length} {faltan.length === 1 ? 'marca' : 'marcas'} en el texto)
-              </Text>
-              {(e.faltantes.length ? e.faltantes : faltan).map((x, i) => (
-                <Text key={i} style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>
-                  • {x}
-                </Text>
-              ))}
-            </View>
-          ) : null}
-
-          <View style={[estilos.fila, { gap: 6 }]}>
-            <Boton
-              titulo="Guardar cambios"
-              chico
-              deshabilitado={texto === null || texto === e.texto}
-              onPress={() =>
-                hacer(async () => {
-                  await guardarEscritoProblema(e.id, { texto: actual });
-                  await recargar();
-                  setTexto(null);
-                }, 'Guardado')
-              }
-            />
-            <Boton titulo="Word" variante="secundario" chico onPress={() => hacer(() => descargarWord(e.titulo, '', actual))} />
-            <Boton titulo="PDF" variante="secundario" chico onPress={() => hacer(() => descargarPdf(e.titulo, '', actual))} />
-            <Boton
-              titulo="Copiar"
-              variante="texto"
-              chico
-              onPress={() => hacer(() => Clipboard.setStringAsync(actual).then(() => undefined), 'Copiado')}
-            />
-          </View>
-          {aviso ? <TextoSuave chico>{aviso}</TextoSuave> : null}
-          {errorAccion ? <Aviso texto={errorAccion} /> : null}
-
-          <TextInput
-            value={actual}
-            onChangeText={setTexto}
-            multiline
-            accessibilityLabel="Texto del escrito"
-            style={{
-              minHeight: Math.max(420, Math.ceil(actual.length / (ancho ? 95 : 38)) * 24 + 40),
-              borderWidth: 1,
-              borderColor: color.bordeFuerte,
-              borderRadius: radio.chico,
-              padding: 16,
-              fontSize: 16,
-              lineHeight: 24,
-              color: color.texto,
-              backgroundColor: color.superficie,
-              textAlignVertical: 'top',
-            }}
-          />
-
-          <View style={{ gap: 8 }}>
-            <Text style={{ fontSize: 13, fontWeight: '700', letterSpacing: 0.6, color: color.primario, textTransform: 'uppercase' }}>
-              Fuentes citadas ({citadas.length})
-            </Text>
-            {citadas.length === 0 ? <TextoSuave>El proyecto no cita fuentes del tablero.</TextoSuave> : null}
-            {citadas.map((f) => (
-              <View key={f.id} style={{ borderWidth: 1, borderColor: color.borde, borderRadius: radio.chico, padding: 10, gap: 4 }}>
-                <TextoSuave chico>{NOMBRE_POSICION[f.posicion]}</TextoSuave>
-                <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>{f.cita || f.titulo}</Text>
-                <Boton titulo="Ver documento" variante="texto" chico onPress={() => setVista(f)} />
+        <Columnas
+          proporcion={vista && ancho ? 1 : 1.8}
+          izquierda={
+            <Tarjeta style={{ gap: 12 }}>
+              <View style={[estilos.fila, { gap: 6 }]}>
+                <Boton
+                  titulo="Guardar cambios"
+                  chico
+                  deshabilitado={texto === null || texto === e.texto}
+                  onPress={() =>
+                    hacer(async () => {
+                      await guardarEscritoProblema(e.id, { texto: actual });
+                      await recargar();
+                      setTexto(null);
+                    }, 'Guardado')
+                  }
+                />
+                <Boton titulo="Word" variante="secundario" chico onPress={() => hacer(() => descargarWord(e.titulo, '', actual))} />
+                <Boton titulo="PDF" variante="secundario" chico onPress={() => hacer(() => descargarPdf(e.titulo, '', actual))} />
+                <Boton
+                  titulo="Copiar"
+                  variante="secundario"
+                  chico
+                  onPress={() => hacer(() => Clipboard.setStringAsync(actual).then(() => undefined), 'Copiado')}
+                />
+                {aviso ? <TextoSuave chico>{aviso}</TextoSuave> : null}
               </View>
-            ))}
-          </View>
-        </>
+              {errorAccion ? <Aviso texto={errorAccion} /> : null}
+              <TextoSuave chico>{AVISO_PROYECTO}</TextoSuave>
+              <TextInput
+                value={actual}
+                onChangeText={setTexto}
+                multiline
+                accessibilityLabel="Texto del escrito"
+                style={{
+                  minHeight: Math.max(420, renglones * 24 + 60),
+                  borderWidth: 1,
+                  borderColor: color.bordeFuerte,
+                  borderRadius: radio.chico,
+                  padding: 16,
+                  fontSize: 16,
+                  lineHeight: 24,
+                  color: color.texto,
+                  backgroundColor: color.superficie,
+                  textAlignVertical: 'top',
+                }}
+              />
+            </Tarjeta>
+          }
+          derecha={
+            vista && ancho ? (
+              <Tarjeta style={{ padding: 0, overflow: 'hidden', height: Math.max(480, height - 190) }}>
+                <PanelDocumento key={vista.id} f={vista} onCerrar={() => setVista(null)} textoCerrar="Cerrar" />
+              </Tarjeta>
+            ) : (
+              <>
+                {faltan.length || e.faltantes.length ? (
+                  <Seccion titulo="Para completar antes de presentar">
+                    <TextoSuave chico>
+                      {faltan.length} {faltan.length === 1 ? 'marca' : 'marcas'} «[completar: …]» en el texto
+                    </TextoSuave>
+                    {(e.faltantes.length ? e.faltantes : faltan).map((x, i) => (
+                      <Item key={i}>
+                        <Text style={{ fontSize: 15, lineHeight: 21, color: color.texto }}>{x}</Text>
+                      </Item>
+                    ))}
+                  </Seccion>
+                ) : null}
+                <Seccion titulo={`Fuentes citadas (${citadas.length})`}>
+                  {citadas.length === 0 ? <TextoSuave>El proyecto no cita fuentes del tablero.</TextoSuave> : null}
+                  {citadas.map((f) => (
+                    <Item key={f.id}>
+                      <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.texto }}>{nombreCorto(f.titulo).corto}</Text>
+                      <TextoSuave chico>{NOMBRE_POSICION[f.posicion]}</TextoSuave>
+                      <Boton titulo="Ver documento" variante="texto" chico onPress={() => setVista(f)} />
+                    </Item>
+                  ))}
+                </Seccion>
+              </>
+            )
+          }
+        />
       ) : null}
 
       <View style={[estilos.fila, { gap: 6 }]}>
@@ -316,8 +339,8 @@ function Proyecto({ escritoId, fuentes, problemaTitulo }: { escritoId: string; f
         />
       </View>
 
-      <Modal visible={!!vista} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setVista(null)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: color.fondo }}>
+      <Modal visible={!!vista && !ancho} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setVista(null)}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: color.superficie }}>
           {vista ? <PanelDocumento key={vista.id} f={vista} onCerrar={() => setVista(null)} textoCerrar="Volver al escrito" /> : null}
         </SafeAreaView>
       </Modal>

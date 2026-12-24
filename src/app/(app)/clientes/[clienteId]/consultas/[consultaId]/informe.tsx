@@ -3,9 +3,9 @@
 import * as Clipboard from 'expo-clipboard';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 
-import { color, fuenteTitulo, radio } from '@/components/tema';
+import { color, radio } from '@/components/tema';
 import { Aviso, Boton, Cargando, Pantalla, TextoSuave, estilos } from '@/components/ui';
 import { guardarInforme, obtenerTablero } from '@/lib/datos';
 import { exportarPdf, exportarWord } from '@/lib/exportar';
@@ -59,16 +59,17 @@ export default function Informe() {
   }
 
   return (
-    <Pantalla arriba={false}>
-      <Stack.Screen options={{ title: 'Informe' }} />
-      <View style={{ gap: 4 }}>
-        <Text style={{ fontFamily: fuenteTitulo, fontSize: 26, lineHeight: 30, color: color.texto }}>{datos.consulta.titulo}</Text>
+    <Pantalla
+      arriba={false}
+      titulo={datos.consulta.titulo}
+      detalle={
         <TextoSuave>
           {datos.consulta.informe_at
             ? `Guardado el ${formatoCorto(datos.consulta.informe_at.slice(0, 10))}`
             : 'Borrador con todo el tablero y sus citas.'}
         </TextoSuave>
-      </View>
+      }>
+      <Stack.Screen options={{ title: 'Informe' }} />
       <Aviso tono="primario" texto={LEYENDA_IA} />
       <TextoSuave chico>
         Editalo antes de enviarlo. Las líneas con # son títulos y las que empiezan con - son ítems. Revisá que las

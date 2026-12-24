@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { color, fuenteTitulo, radio } from '@/components/tema';
-import { Aviso, Boton, Cargando, Etiqueta, Pantalla, Rotulo, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
+import { color, radio } from '@/components/tema';
+import { Aviso, Boton, Cargando, Columnas, Etiqueta, Fila, Lista, Pantalla, Subtitulo, Tarjeta, TextoSuave, useEscritorio } from '@/components/ui';
 import {
   activarAvisos,
   avisosDisponibles,
@@ -28,49 +28,48 @@ export default function Hoy() {
   const semana = lista.filter((v) => v.fecha > hoy);
 
   return (
-    <Pantalla>
-      <View>
-        <TextoSuave>{formatoLargo(hoy)}</TextoSuave>
-        <Titulo>Hoy</Titulo>
-      </View>
-
-      <Boton titulo="Analizar un caso" onPress={() => router.push('/clientes/analizar')} />
-
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Contador numero={deHoy.length + atrasados.length} texto={atrasados.length ? 'vencen hoy o atrasados' : 'vencen hoy'} urgente />
-        <Contador numero={semana.length} texto="próximos 7 días" />
-      </View>
-
+    <Pantalla
+      doble
+      sobre={formatoLargo(hoy)}
+      titulo="Hoy"
+      acciones={
+        <>
+          <Contador
+            numero={deHoy.length + atrasados.length}
+            texto={atrasados.length ? 'Vencen hoy o atrasados' : 'Vencen hoy'}
+            urgente
+          />
+          <Contador numero={semana.length} texto="Próximos 7 días" />
+          <Boton titulo="Analizar un caso" chico onPress={() => router.push('/clientes/analizar')} />
+        </>
+      }>
       {error ? <Aviso texto={`No se pudo cargar la agenda: ${error}`} /> : null}
       {cargando && !datos ? <Cargando /> : null}
 
-      {datos && lista.length === 0 ? (
-        <Tarjeta>
-          <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>Sin vencimientos esta semana</Text>
-          <TextoSuave>Los vencimientos se cargan desde cada caso.</TextoSuave>
-        </Tarjeta>
-      ) : null}
-
-      {atrasados.length > 0 ? <Rotulo>Atrasados</Rotulo> : null}
-      {atrasados.map((v) => (
-        <FilaVencimiento key={v.id} v={v} hoy={hoy} onCambio={recargar} />
-      ))}
-
-      {deHoy.length > 0 ? <Rotulo>Vencen hoy</Rotulo> : null}
-      {deHoy.map((v) => (
-        <FilaVencimiento key={v.id} v={v} hoy={hoy} onCambio={recargar} />
-      ))}
-
-      {semana.length > 0 ? <Rotulo>Esta semana</Rotulo> : null}
-      {semana.map((v) => (
-        <FilaVencimiento key={v.id} v={v} hoy={hoy} onCambio={recargar} />
-      ))}
-
-      <AvisosYCalendario agenda={datos} />
-
-      <TextoSuave chico>
-        Los vencimientos los cargás vos. El control del plazo es siempre del profesional.
-      </TextoSuave>
+      <Columnas
+        proporcion={2.4}
+        izquierda={
+          <>
+            {datos && lista.length === 0 ? (
+              <Tarjeta>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: color.texto }}>Sin vencimientos esta semana</Text>
+                <TextoSuave>Los vencimientos se cargan desde cada caso.</TextoSuave>
+              </Tarjeta>
+            ) : null}
+            <Grupo titulo="Atrasados" lista={atrasados} hoy={hoy} onCambio={recargar} />
+            <Grupo titulo="Vencen hoy" lista={deHoy} hoy={hoy} onCambio={recargar} />
+            <Grupo titulo="Esta semana" lista={semana} hoy={hoy} onCambio={recargar} />
+          </>
+        }
+        derecha={
+          <>
+            <AvisosYCalendario agenda={datos} />
+            <TextoSuave chico>
+              Los vencimientos los cargás vos. El control del plazo es siempre del profesional.
+            </TextoSuave>
+          </>
+        }
+      />
     </Pantalla>
   );
 }
@@ -103,7 +102,7 @@ function AvisosYCalendario({ agenda }: { agenda: VencimientoConCaso[] | null }) 
   if (avisosDisponibles && estado && estado !== 'activos') {
     return (
       <Tarjeta>
-        <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>Avisos de vencimientos</Text>
+        <Subtitulo>Avisos de vencimientos</Subtitulo>
         <TextoSuave>
           {estado === 'denegados'
             ? 'Los avisos están desactivados para esta app. Activalos en los ajustes del teléfono.'
@@ -133,7 +132,9 @@ function AvisosYCalendario({ agenda }: { agenda: VencimientoConCaso[] | null }) 
 
   if (calendarioDisponible) {
     return (
-      <View style={{ gap: 6 }}>
+      <Tarjeta style={{ gap: 10 }}>
+        <Subtitulo>Tu calendario</Subtitulo>
+        <TextoSuave>Llevá los vencimientos de los próximos 90 días a Google Calendar, Outlook o el teléfono.</TextoSuave>
         <View style={{ flexDirection: 'row' }}>
           <Boton
             titulo="Descargar calendario (.ics)"
@@ -160,45 +161,66 @@ function AvisosYCalendario({ agenda }: { agenda: VencimientoConCaso[] | null }) 
           />
         </View>
         {mensaje ? <TextoSuave chico>{mensaje}</TextoSuave> : null}
-      </View>
+      </Tarjeta>
     );
   }
   return null;
 }
 
+/** Dato destacado del encabezado; si hay algo que vence va en durazno, como el vencimiento del tablero. */
 function Contador({ numero, texto, urgente }: { numero: number; texto: string; urgente?: boolean }) {
-  // Si hay algo que vence, el contador urgente va en naranja lleno para que no se pase por alto.
   const alerta = urgente && numero > 0;
+  const tinta = alerta ? color.urgente : color.texto;
   return (
     <View
+      accessible
+      accessibilityLabel={`${texto}: ${numero}`}
       style={{
-        flex: 1,
-        borderRadius: radio.medio,
-        borderWidth: 1,
-        paddingVertical: 12,
+        borderRadius: radio.chico,
         paddingHorizontal: 14,
-        backgroundColor: alerta ? color.urgenteFuerte : color.superficie,
-        borderColor: alerta ? color.urgenteFuerte : color.borde,
+        paddingVertical: 8,
+        backgroundColor: alerta ? color.urgenteSuave : color.fondo,
       }}>
-      <Text style={{ fontFamily: fuenteTitulo, fontSize: 32, lineHeight: 36, color: alerta ? '#FFFFFF' : color.texto }}>
-        {numero}
-      </Text>
-      <Text style={{ fontSize: 14, color: alerta ? '#FFFFFF' : color.textoSuave }}>{texto}</Text>
+      <Text style={{ fontSize: 14, lineHeight: 19, color: tinta }}>{texto}</Text>
+      <Text style={{ fontSize: 20, lineHeight: 25, fontWeight: '700', color: tinta }}>{numero}</Text>
     </View>
   );
 }
 
+function Grupo({ titulo, lista, hoy, onCambio }: { titulo: string; lista: VencimientoConCaso[]; hoy: string; onCambio: () => void }) {
+  if (lista.length === 0) return null;
+  return (
+    <Lista titulo={titulo}>
+      {lista.map((v) => (
+        <FilaVencimiento key={v.id} v={v} hoy={hoy} onCambio={onCambio} />
+      ))}
+    </Lista>
+  );
+}
+
 function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConCaso; hoy: string; onCambio: () => void }) {
+  const escritorio = useEscritorio();
   const caso = v.casos;
   const exp = v.expedientes;
   const dif = diasEntre(hoy, v.fecha);
   const urgente = dif <= 0;
   const etiqueta = dif < 0 ? `Venció hace ${-dif} ${-dif === 1 ? 'día' : 'días'}` : dif === 0 ? 'Vence hoy' : null;
-  const diaSemana = formatoDiaSemana(v.fecha).split(' ')[0];
+  const [diaSemana] = formatoDiaSemana(v.fecha).split(' ');
+
+  const cumplir = (
+    <Boton
+      titulo="Marcar como cumplido"
+      variante={escritorio ? 'secundario' : 'texto'}
+      chico
+      onPress={async () => {
+        await marcarVencimiento(v.id, true);
+        onCambio();
+      }}
+    />
+  );
 
   return (
-    <Tarjeta
-      urgente={urgente}
+    <Fila
       onPress={
         caso
           ? () =>
@@ -213,19 +235,25 @@ function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConCaso; hoy: str
               )
           : undefined
       }>
-      <View style={{ flexDirection: 'row', gap: 14 }}>
-        {/* Columna de la fecha, como en una agenda de papel. */}
-        <View style={{ width: 44, alignItems: 'center' }}>
-          <Text style={{ fontFamily: fuenteTitulo, fontSize: 28, lineHeight: 32, color: urgente ? color.urgente : color.texto }}>
+      <View style={{ flexDirection: 'row', alignItems: escritorio ? 'center' : 'flex-start', gap: 14 }}>
+        {/* La fecha, siempre en el mismo lugar para recorrer la lista de un vistazo. */}
+        <View
+          style={{
+            width: 52,
+            alignItems: 'center',
+            paddingVertical: 6,
+            borderRadius: radio.chico,
+            backgroundColor: urgente ? color.urgenteSuave : color.fondo,
+          }}>
+          <Text style={{ fontSize: 20, lineHeight: 24, fontWeight: '700', color: urgente ? color.urgente : color.texto }}>
             {Number(v.fecha.slice(8))}
           </Text>
-          <Text style={{ fontSize: 13, color: urgente ? color.urgente : color.textoSuave }}>{diaSemana}</Text>
+          <Text style={{ fontSize: 13, lineHeight: 17, color: urgente ? color.urgente : color.textoSuave }}>{diaSemana}</Text>
         </View>
         <View style={{ flex: 1, gap: 3 }}>
-          {etiqueta ? <Etiqueta texto={etiqueta} tono="urgente" /> : null}
-          <Text style={{ fontSize: 16, fontWeight: '700', color: color.texto }}>{v.titulo}</Text>
+          <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '700', color: color.texto }}>{v.titulo}</Text>
           {caso ? (
-            <Text style={{ fontSize: 14, color: color.texto }}>
+            <Text style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>
               {caso.clientes ? `${caso.clientes.nombre} · ` : ''}
               {caso.titulo}
             </Text>
@@ -235,18 +263,24 @@ function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConCaso; hoy: str
               {[exp.organismo, exp.numero && `Exp. ${exp.numero}`].filter(Boolean).join(' · ') || exp.caratula}
             </TextoSuave>
           ) : null}
-          <Pressable
-            accessibilityRole="button"
-            onPress={async () => {
-              await marcarVencimiento(v.id, true);
-              onCambio();
-            }}
-            hitSlop={8}
-            style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
-            <Text style={{ color: color.primario, fontSize: 15, fontWeight: '600' }}>Marcar como cumplido</Text>
-          </Pressable>
+          {!escritorio ? (
+            <>
+              {etiqueta ? <Etiqueta texto={etiqueta} tono="urgente" /> : null}
+              {cumplir}
+            </>
+          ) : null}
         </View>
+        {escritorio ? (
+          <>
+            {etiqueta ? (
+              <View>
+                <Etiqueta texto={etiqueta} tono="urgente" />
+              </View>
+            ) : null}
+            {cumplir}
+          </>
+        ) : null}
       </View>
-    </Tarjeta>
+    </Fila>
   );
 }

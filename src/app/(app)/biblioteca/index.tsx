@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { InsigniaTipo } from '@/components/InsigniaTipo';
 import { MisFuentes } from '@/components/MisFuentes';
 import { color } from '@/components/tema';
-import { Aviso, Boton, Campo, Cargando, Pantalla, Selector, Tarjeta, TextoSuave, Titulo, estilos } from '@/components/ui';
+import { Aviso, Boton, Campo, Cargando, Fila, Lista, Pantalla, Selector, Tarjeta, TextoSuave, estilos } from '@/components/ui';
 import { listarBiblioteca, NOMBRE_TIPO_BIBLIOTECA, type ItemBiblioteca, type TipoBiblioteca } from '@/lib/biblioteca';
 import { formatoCorto } from '@/lib/fechas';
 import { useEsEditor } from '@/lib/editor';
@@ -70,8 +70,7 @@ export default function Biblioteca() {
   const hayFiltro = !!(q || tipo || voz);
 
   return (
-    <Pantalla>
-      <Titulo>Biblioteca</Titulo>
+    <Pantalla doble titulo="Biblioteca">
       <Selector<Vista>
         opciones={[
           { valor: 'general', etiqueta: 'Normas, fallos y dictámenes' },
@@ -85,22 +84,24 @@ export default function Biblioteca() {
         <MisFuentes />
       ) : (
         <>
-          <Tarjeta onPress={() => router.push({ pathname: '/biblioteca/ccyc/[articulo]', params: { articulo: '1' } })}>
-            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-              <InsigniaTipo tipo="norma" chica />
-              <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>
-                Código Civil y Comercial comentado
-              </Text>
-            </View>
-            <TextoSuave chico>Texto oficial de la Ley 26.994 y el comentario de Infojus (ed. 2022), artículo por artículo.</TextoSuave>
-          </Tarjeta>
-          <Tarjeta onPress={() => router.push('/biblioteca/fallos')}>
-            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-              <InsigniaTipo tipo="fallo" chica />
-              <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>Fallos de Tierra del Fuego</Text>
-            </View>
-            <TextoSuave chico>Índice propio de los fallos que publica el Poder Judicial, con sumario y enlace oficial.</TextoSuave>
-          </Tarjeta>
+          <Lista>
+            <Fila onPress={() => router.push({ pathname: '/biblioteca/ccyc/[articulo]', params: { articulo: '1' } })}>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                <InsigniaTipo tipo="norma" chica />
+                <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>
+                  Código Civil y Comercial comentado
+                </Text>
+              </View>
+              <TextoSuave chico>Texto oficial de la Ley 26.994 y el comentario de Infojus (ed. 2022), artículo por artículo.</TextoSuave>
+            </Fila>
+            <Fila onPress={() => router.push('/biblioteca/fallos')}>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                <InsigniaTipo tipo="fallo" chica />
+                <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>Fallos de Tierra del Fuego</Text>
+              </View>
+              <TextoSuave chico>Índice propio de los fallos que publica el Poder Judicial, con sumario y enlace oficial.</TextoSuave>
+            </Fila>
+          </Lista>
           {editor ? (
             <Boton titulo="Revisar voces sugeridas" variante="secundario" onPress={() => router.push('/biblioteca/revisar')} />
           ) : null}
@@ -193,24 +194,28 @@ export default function Biblioteca() {
             </Tarjeta>
           ) : null}
 
-          {lista.slice(0, mostrar).map((i) => (
-            <Tarjeta key={i.id} onPress={() => router.push({ pathname: '/biblioteca/[id]', params: { id: i.id } })}>
-              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-                <InsigniaTipo tipo={i.tipo} chica />
-                <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>{i.titulo}</Text>
-              </View>
-              <TextoSuave chico>{[i.categoria, i.fecha && formatoCorto(i.fecha)].filter(Boolean).join(' · ')}</TextoSuave>
-              {i.voces.length > 0 ? (
-                <Text numberOfLines={1} style={{ fontSize: 13, color: color.primario }}>
-                  {i.voces
-                    .slice(0, 3)
-                    .map((v) => v.nombre)
-                    .join(' · ')}
-                  {i.voces.length > 3 ? ` y ${i.voces.length - 3} más` : ''}
-                </Text>
-              ) : null}
-            </Tarjeta>
-          ))}
+          {lista.length > 0 ? (
+            <Lista>
+              {lista.slice(0, mostrar).map((i) => (
+                <Fila key={i.id} onPress={() => router.push({ pathname: '/biblioteca/[id]', params: { id: i.id } })}>
+                  <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                    <InsigniaTipo tipo={i.tipo} chica />
+                    <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>{i.titulo}</Text>
+                  </View>
+                  <TextoSuave chico>{[i.categoria, i.fecha && formatoCorto(i.fecha)].filter(Boolean).join(' · ')}</TextoSuave>
+                  {i.voces.length > 0 ? (
+                    <Text numberOfLines={1} style={{ fontSize: 13, color: color.primario }}>
+                      {i.voces
+                        .slice(0, 3)
+                        .map((v) => v.nombre)
+                        .join(' · ')}
+                      {i.voces.length > 3 ? ` y ${i.voces.length - 3} más` : ''}
+                    </Text>
+                  ) : null}
+                </Fila>
+              ))}
+            </Lista>
+          ) : null}
           {lista.length > mostrar ? (
             <Boton titulo={`Mostrar más (${lista.length - mostrar})`} variante="secundario" onPress={() => setMostrar(mostrar + POR_PAGINA)} />
           ) : null}
