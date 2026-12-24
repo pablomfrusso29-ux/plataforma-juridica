@@ -329,7 +329,7 @@ def main():
             continue
         nid = base if base not in usados else f'{base}-{saij[3:].lstrip("0")}'
         try:
-            arts, avisos = leer(archivo.read_text(encoding='utf-8'))
+            arts, avisos = leer(archivo.read_text(encoding='utf-8').replace('\xad', ''))
         except ValueError as e:
             informe[saij] = {'norma': base, 'error': str(e)}
             continue
