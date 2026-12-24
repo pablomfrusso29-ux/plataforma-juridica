@@ -319,12 +319,15 @@ test('los huecos se separan de a uno', () => {
   assert.deepEqual(huecosDelTablero({ tablero_huecos: null }), []);
 });
 
-/** Una función sin dependencias del servidor, para probarla acá. */
-function funcionDelServidor(nombre: string) {
+/** Una función del servidor, para probarla acá; `con` son las otras funciones que usa. */
+function funcionDelServidor(nombre: string, con: string[] = []) {
   const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
-  const desde = fn.indexOf(`function ${nombre}<`);
-  assert.ok(desde > 0, nombre);
-  const js = ts.transpile(fn.slice(desde, fn.indexOf('\n}\n', desde) + 2), { target: ts.ScriptTarget.ES2022 });
+  const codigo = [nombre, ...con].map((x) => {
+    const desde = fn.search(new RegExp(`function ${x}[<(]`));
+    assert.ok(desde > 0, x);
+    return fn.slice(desde, fn.indexOf('\n}\n', desde) + 2);
+  });
+  const js = ts.transpile(codigo.join('\n'), { target: ts.ScriptTarget.ES2022 });
   return new Function(`${js}; return ${nombre};`)();
 }
 
@@ -347,4 +350,50 @@ test('la IA busca fallos por cuestión y no escribe fechas relativas', () => {
   assert.match(fn, /required: \['voces', 'ccyc', 'busqueda', 'cuestiones'\]/);
   assert.match(fn, /En ningún campo escribas «hoy»/);
   assert.match(fn, /un paso para pedirla, con el escrito "pedido-suspension"/);
+});
+
+test('el informe separa lo averiguado de lo que sigue pendiente', () => {
+  const texto = armarInforme({
+    consulta: { titulo: 'Filtraciones', fecha: '2026-12-20', analisis_resumen: null },
+    problemas: [problema()],
+    fuentes: [],
+    voces: {},
+    respuestas: [
+      { id: 'r1', problema_id: 'p1', pregunta: '¿Reclamó por escrito?', respuesta: 'Sí, por mail.', origen: 'cliente', sin_dato: false, pasaje: null, ubicacion: null, usada_el: null },
+    ],
+    hoy: '2026-12-20',
+  });
+  assert.ok(texto.includes('### Datos averiguados\n\n- ¿Reclamó por escrito? Sí, por mail. (Cliente)'));
+  assert.ok(texto.includes('### Preguntas pendientes al cliente\n\n- ¿La terraza es de uso exclusivo?'));
+});
+
+test('cada cambio queda atado a una respuesta nueva', () => {
+  const cambios = funcionDelServidor('cambiosPorRespuestas');
+  const respuestas = [
+    { id: 'a', pregunta: '¿Qué día fue?', respuesta: 'El lunes.', origen: 'cliente', sin_dato: false },
+    { id: 'b', pregunta: '¿Hay garantía?', respuesta: 'Sí.', origen: 'documento', sin_dato: false },
+  ];
+  assert.deepEqual(
+    cambios(
+      [
+        { ref: 'R2', cambio: ' Hay que constituirla antes. ' },
+        { ref: 'R1', cambio: 'Ya estaba usada.' },
+        { ref: 'R9', cambio: 'No existe.' },
+        { ref: 'otra', cambio: 'Sin número.' },
+      ],
+      respuestas,
+      new Set(['b']),
+    ),
+    [{ pregunta: '¿Hay garantía?', respuesta: 'Sí.', origen: 'documento', cambio: 'Hay que constituirla antes.' }],
+  );
+});
+
+test('el minuto del pasaje se estima dentro de un tramo largo', () => {
+  const minuto = funcionDelServidor('minutoDe', ['plegar']);
+  const segmentos = [
+    { inicio: 0, fin: 60, texto: 'Hola, cómo le va.' },
+    { inicio: 60, fin: 180, texto: `${'a'.repeat(49)} La firmó el ministro. ${'b'.repeat(28)}` },
+  ];
+  assert.equal(minuto('la firmó  el ministro.', segmentos), 'min 2:00');
+  assert.equal(minuto('no se dijo nunca', segmentos), null);
 });

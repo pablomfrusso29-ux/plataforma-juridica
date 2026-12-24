@@ -4,17 +4,20 @@
 import { buscarEscrito, escritoPorCamino, type Escrito } from './escritos/catalogo';
 import { plazoCortoPorConfirmar, plazoDelProblema } from './plazo-problema';
 import { NOMBRE_TIPO_DIAS, verboPlazo, type Regla } from './plazos';
+import { estadoDeFaltaSaber } from './respuestas';
 import { fechaDelEncabezado, fechasLimite, loQueSigue, NOMBRE_CUANDO, ordenarQueHacer, pasosEnOrden } from './que-hacer';
 import {
   CLASES_FUENTE,
   NOMBRE_CAMINO,
   NOMBRE_FUERZA,
+  NOMBRE_ORIGEN,
   NOMBRE_POSICION,
   type ClaseFuente,
   type Consulta,
   type EstadoTablero,
   type FuenteProblema,
   type Problema,
+  type RespuestaProblema,
 } from './tipos';
 
 export { plazoCortoPorConfirmar, plazoDelProblema };
@@ -183,25 +186,27 @@ export function estadoSeccion(
 
 // --- Apartados de la pantalla ---------------------------------------------------
 
-export type Apartado = 'hacer' | 'fuentes' | 'argumentos' | 'contra' | 'hechos' | 'plazos' | 'falta';
+export type Apartado = 'hacer' | 'saber' | 'fuentes' | 'argumentos' | 'contra' | 'hechos' | 'plazos' | 'falta';
 
 /** El menú del tablero, en orden: primero qué hacer y con qué respaldo. */
 export const APARTADOS: { id: Apartado; titulo: string }[] = [
   { id: 'hacer', titulo: 'Qué hacer' },
+  { id: 'saber', titulo: 'Falta saber' },
   { id: 'fuentes', titulo: 'Fuentes' },
   { id: 'argumentos', titulo: 'Argumentos' },
   { id: 'contra', titulo: 'Contraargumentos' },
   { id: 'hechos', titulo: 'Hechos' },
   { id: 'plazos', titulo: 'Plazos y documentos' },
-  { id: 'falta', titulo: 'Lo que falta' },
+  { id: 'falta', titulo: 'Puntos sin fuente' },
 ];
 
 /** Cuántos ítems tiene cada apartado, para el menú; null si no lleva número. */
-export function cuentaDeApartado(a: Apartado, p: Problema, fuentes: FuenteProblema[], hoy: string, argumentos = 0): number | null {
+export function cuentaDeApartado(a: Apartado, p: Problema, fuentes: FuenteProblema[], hoy: string, argumentos = 0, pendientes = 0): number | null {
   let n = 0;
   if (a === 'hacer') n = pasosEnOrden(ordenarQueHacer(p, hoy)).length;
   else if (a === 'fuentes') n = CLASES_FUENTE.reduce((t, c) => t + agruparPorClase(fuentes)[c].visibles.length, 0);
   else if (a === 'argumentos') n = argumentos;
+  else if (a === 'saber') n = pendientes;
   else if (a === 'contra') n = p.contraargumentos.length;
   else if (a === 'falta') n = p.tablero_estado === 'listo' ? huecosDelTablero(p).length : 0;
   return n || null;
@@ -455,9 +460,10 @@ export function armarInforme(args: {
   problemas: Problema[];
   fuentes: FuenteProblema[];
   voces: Record<string, string[]>;
+  respuestas?: RespuestaProblema[] | null;
   hoy: string;
 }): string {
-  const { consulta, problemas, fuentes, voces, hoy } = args;
+  const { consulta, problemas, fuentes, voces, respuestas, hoy } = args;
   const l: string[] = [];
   l.push(`# Informe de análisis: ${consulta.titulo}`);
   l.push(`Fecha de la consulta: ${fechaDDMMAAAA(consulta.fecha)} · Informe: ${fechaDDMMAAAA(hoy)}`);
@@ -483,7 +489,13 @@ export function armarInforme(args: {
         l.push(p.hechos.trim());
       }
       if (p.pretension) l.push(`Pretensión: ${p.pretension.trim()}`);
-      const preguntas = enItems(p.preguntas);
+      const s = respuestas ? estadoDeFaltaSaber(p, respuestas) : null;
+      const averiguado = s ? [...s.respondidas.flatMap((x) => x.respuesta ?? []), ...s.sueltas].filter((r) => !r.sin_dato) : [];
+      if (averiguado.length) {
+        l.push('### Datos averiguados');
+        averiguado.forEach((r) => l.push(`- ${r.pregunta ? `${r.pregunta} ` : ''}${r.respuesta} (${NOMBRE_ORIGEN[r.origen!]})`));
+      }
+      const preguntas = s?.pendientes ?? enItems(p.preguntas);
       if (preguntas.length) {
         l.push('### Preguntas pendientes al cliente');
         preguntas.forEach((q) => l.push(`- ${q}`));
