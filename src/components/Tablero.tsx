@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { formatoLargo, leerFecha } from '@/lib/fechas';
 import {
   agruparPorClase,
+  avanceDelTablero,
   balance,
   descripcionRegla,
   enItems,
@@ -440,6 +441,7 @@ export function ColumnaProblema({
   ahora,
   acciones,
   onReintentar,
+  pidiendo = false,
   encabezado,
   redaccion,
 }: {
@@ -450,20 +452,25 @@ export function ColumnaProblema({
   acciones: AccionesFuente;
   /** Retoma el armado desde el paso que se cortó. */
   onReintentar: () => void;
+  /** Hay un pedido de armado en camino. */
+  pidiendo?: boolean;
   /** Botones del problema (aceptar, pasar a escrito, reanalizar…). */
   encabezado?: ReactNode;
   redaccion?: AccionesRedaccion;
 }) {
   const fallo = errorDelTablero(p, ahora);
+  const avance = avanceDelTablero(p, ahora);
+  const grupos = agruparPorClase(fuentes);
+  // Mientras se arma, cada clase se muestra cuando tiene algo; si se cortó, alcanza con que haya fuentes.
+  const hay = (c: ClaseFuente) => (avance ? grupos[c].visibles.length > 0 : fuentes.length > 0);
   const guardado: Partial<Record<IdSeccion, boolean>> = {
     voces: voces.length > 0,
-    Normativa: fuentes.length > 0,
-    Precedentes: fuentes.length > 0,
-    Fallos: fuentes.length > 0,
-    Doctrina: fuentes.length > 0,
+    Normativa: hay('Normativa'),
+    Precedentes: hay('Precedentes'),
+    Fallos: hay('Fallos'),
+    Doctrina: hay('Doctrina'),
   };
   const est = (s: IdSeccion) => estadoSeccion(p, s, ahora, guardado[s]);
-  const grupos = agruparPorClase(fuentes);
   const preguntas = enItems(p.preguntas);
   const b = balance(fuentes);
   const escrito = escritoDelProblema(p);
@@ -473,7 +480,21 @@ export function ColumnaProblema({
       {fallo ? (
         <View style={{ gap: 8 }}>
           <Aviso texto={`${fallo} Lo que ya se encontró queda guardado y no se descontó del cupo.`} />
-          <Boton titulo="Reintentar" chico onPress={onReintentar} />
+          <Boton titulo="Reintentar" chico cargando={pidiendo} onPress={onReintentar} />
+        </View>
+      ) : null}
+      {avance ? (
+        <View style={{ gap: 6, backgroundColor: color.primarioSuave, borderRadius: radio.chico, padding: 10 }}>
+          <Text accessibilityLiveRegion="polite" style={{ fontSize: 14, fontWeight: '700', color: color.primario }}>
+            Paso {avance.paso} de {avance.total}: {avance.texto}
+          </Text>
+          <View
+            accessibilityRole="progressbar"
+            accessibilityValue={{ min: 0, max: 100, now: Math.round(avance.fraccion * 100) }}
+            style={{ height: 6, borderRadius: 3, backgroundColor: color.superficie, overflow: 'hidden' }}>
+            <View style={{ height: 6, width: `${Math.round(avance.fraccion * 100)}%`, backgroundColor: color.primario }} />
+          </View>
+          <TextoSuave chico>{avance.falta} Podés salir de esta pantalla: sigue solo y se guarda.</TextoSuave>
         </View>
       ) : null}
       {p.tablero_estado === 'listo' ? (
