@@ -145,7 +145,7 @@ export default function FichaFuente() {
                 onPress={() =>
                   router.navigate({
                     pathname: '/clientes/[clienteId]/casos/[casoId]',
-                    params: { clienteId: cf.casos!.cliente_id, casoId: cf.casos!.id },
+                    params: { clienteId: cf.casos!.cliente_id, casoId: cf.casos!.id, vista: 'analisis' },
                   })
                 }>
                 <Text style={{ fontSize: 15, fontWeight: '600', color: color.primario }}>{cf.casos.titulo}</Text>
