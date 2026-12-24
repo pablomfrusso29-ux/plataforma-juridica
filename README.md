@@ -329,6 +329,8 @@ psql -d pjtest -1 -f supabase/migrations/20270112000000_cotejo_y_argumentos.sql
 psql -d pjtest -f supabase/tests/99g-cotejo-y-argumentos.sql
 psql -d pjtest -1 -f supabase/migrations/20270113000000_etapas_por_tipo.sql
 psql -d pjtest -f supabase/tests/99h-etapas-por-tipo.sql
+psql -d pjtest -1 -f supabase/migrations/20270114000000_decisiones_del_tablero.sql
+psql -d pjtest -f supabase/tests/99i-decisiones.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.
@@ -404,6 +406,15 @@ Estilo «Mesa de trabajo»: menú de apartados al costado (Qué hacer, Fuentes,
 Contraargumentos, Hechos, Plazos y documentos, Lo que falta), el contenido de uno
 por vez y el documento de la fuente al lado, desde 1000 px de ancho. En celular el
 menú es una tira arriba y el documento se abre encima.
+
+«Qué hacer» pone arriba lo urgente (`src/lib/que-hacer.ts`, pruebas en
+`npm run test:tablero`). El análisis indica en cada paso para cuándo es (`ya`,
+`proximos`, `despues`), cuál cumple el plazo y si es una decisión con sus opciones.
+Las fechas las calcula el motor de plazos con su norma; si la notificación indicó
+otros días, se muestra también esa fecha, por confirmar. A 5 días o menos del
+vencimiento, el paso que lo cumple va siempre en «Hacer ya». La opción elegida se
+guarda en `problemas.decisiones` (migración `20270114000000_decisiones_del_tablero.sql`).
+Los tableros armados antes se ven como lista, sin grupos, hasta que se reanalicen.
 
 ## Límite de tiempo del servidor
 

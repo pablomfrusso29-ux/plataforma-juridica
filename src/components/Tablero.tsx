@@ -41,24 +41,17 @@ import {
 
 import { nombreCorto, paginaDe } from '@/lib/citas';
 
-import { buscarRedaccion, pasosDeEstrategia, redaccionesDelLado, type Lado } from '@/lib/redaccion';
+import { redaccionesDelLado, type Lado } from '@/lib/redaccion';
 
 import { cuentaDeCotejo } from '@/lib/argumentos';
 
 import { ElegirArgumento } from './Argumentos';
 import { ElegirCaso } from './ElegirCaso';
+import { PasosQueHacer, type AccionesPasos, type AccionesRedaccion } from './QueHacer';
 import { color, noche, radio } from './tema';
 import { Aviso, Boton, Campo, Etiqueta, TextoSuave, estilos } from './ui';
 
 const COLOR_POSICION = { a_favor: color.ok, en_contra: color.urgente, neutra: color.textoSuave } as const;
-
-/** Lo que hace falta para redactar escritos desde la estrategia. */
-export type AccionesRedaccion = {
-  escritos: EscritoProblema[];
-  /** Abre la pantalla de redacción del tipo elegido (no consume IA hasta confirmar). */
-  onRedactar: (tipo: string, paso: string | null) => void;
-  onAbrir: (e: EscritoProblema) => void;
-};
 
 /** Aire a los costados dentro del panel; las filas de fuentes llegan hasta el borde. */
 const MARGEN = 20;
@@ -69,42 +62,17 @@ const ESTADO_ESCRITO: Record<EscritoProblema['estado'], string> = {
   error: 'No se pudo redactar',
 };
 
-function SeccionEstrategia({ p, redaccion }: { p: Problema; redaccion?: AccionesRedaccion }) {
+function SeccionEstrategia({ p, redaccion, pasos }: { p: Problema; redaccion?: AccionesRedaccion; pasos: AccionesPasos }) {
   const [verOtros, setVerOtros] = useState(false);
-  const pasos = pasosDeEstrategia(p.estrategia);
   const lado: Lado = p.lado ?? 'particular';
   const escritos = redaccion?.escritos ?? [];
-  const yaHecho = (tipo: string) => escritos.find((e) => e.tipo === tipo && e.estado !== 'error');
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {NOMBRE_CAMINO[p.camino] ? <Etiqueta texto={NOMBRE_CAMINO[p.camino]} tono="primario" /> : null}
         {p.lado ? <Etiqueta texto={p.lado === 'administracion' ? 'Lado: administración' : 'Lado: particular'} /> : null}
       </View>
-      {pasos.map((x, i) => {
-        const r = x.escrito ? buscarRedaccion(x.escrito) : undefined;
-        const hecho = r ? yaHecho(r.id) : undefined;
-        return (
-          <View key={i} style={{ flexDirection: 'row', gap: 12, borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 12 }}>
-            <Text style={{ fontSize: 16, lineHeight: 23, color: color.textoSuave, fontWeight: '700', minWidth: 18 }}>{i + 1}</Text>
-            <View style={{ flex: 1, gap: 6 }}>
-              <Text selectable style={{ fontSize: 16, lineHeight: 23, color: color.texto }}>
-                {x.paso}
-              </Text>
-              {r && redaccion ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                  {hecho ? (
-                    <Boton titulo={`Ver ${r.titulo.toLowerCase()}`} variante="secundario" chico onPress={() => redaccion.onAbrir(hecho)} />
-                  ) : (
-                    <Boton titulo={r.boton} variante="secundario" chico onPress={() => redaccion.onRedactar(r.id, x.paso)} />
-                  )}
-                  {hecho ? <Boton titulo="Redactar otro" variante="texto" chico onPress={() => redaccion.onRedactar(r.id, x.paso)} /> : null}
-                </View>
-              ) : null}
-            </View>
-          </View>
-        );
-      })}
+      <PasosQueHacer p={p} redaccion={redaccion} acciones={pasos} />
       {p.riesgos.length ? (
         <>
           <Subtitulo>Riesgos</Subtitulo>
@@ -603,6 +571,7 @@ export function ContenidoApartado({
   acciones,
   onReintentar,
   redaccion,
+  pasos,
 }: {
   apartado: Apartado;
   p: Problema;
@@ -614,6 +583,7 @@ export function ContenidoApartado({
   acciones: AccionesFuente;
   onReintentar: () => void;
   redaccion?: AccionesRedaccion;
+  pasos: AccionesPasos;
 }) {
   const [soloSinCotejar, setSoloSinCotejar] = useState(false);
   const armando = !!avanceDelTablero(p, ahora);
@@ -666,7 +636,7 @@ export function ContenidoApartado({
     const escrito = escritoDelProblema(p);
     cuerpo = (
       <Contenido estado={est('estrategia')} onReintentar={onReintentar}>
-        <SeccionEstrategia p={p} redaccion={redaccion} />
+        <SeccionEstrategia p={p} redaccion={redaccion} pasos={pasos} />
         {escrito ? <TextoSuave chico>Plantilla sugerida para «Pasar a escrito»: {escrito.titulo}</TextoSuave> : null}
       </Contenido>
     );

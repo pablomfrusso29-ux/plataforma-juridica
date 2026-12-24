@@ -23,6 +23,8 @@ import {
   aceptarProblema,
   agregarFuenteAlArgumento,
   agregarFuenteAlCaso,
+  agregarVencimiento,
+  agregarVencimientoCalculado,
   analizarConsulta,
   borrarArgumento,
   cambiarEstadoProblema,
@@ -30,12 +32,14 @@ import {
   crearArgumentos,
   decidirFuente,
   guardarArgumento,
+  guardarDecisiones,
   obtenerTablero,
   pedirTablero,
   quitarFuenteDelArgumento,
   vincularProblemaACaso,
 } from '@/lib/datos';
 import { formatoLargo, hoyISO } from '@/lib/fechas';
+import { fechaDelEncabezado, paraAgendar } from '@/lib/que-hacer';
 import {
   agruparPorClase,
   APARTADOS,
@@ -278,6 +282,14 @@ export default function TableroAnalisis() {
   );
 
   const urgente = luz !== 'verde';
+  // Si el plazo de la norma ya venció, el que indicó la notificación o, si no hay, el que venció.
+  const limite = venc ? null : fechaDelEncabezado(problemas, hoy);
+  const fechaVisible = venc?.fecha ?? limite?.fecha ?? null;
+  const textoVence = !fechaVisible
+    ? 'Sin vencimiento calculado'
+    : fechaVisible === hoy
+      ? `Vence hoy, ${formatoLargo(hoy).toLowerCase()}`
+      : `${fechaVisible < hoy ? 'Venció' : 'Vence'} el ${formatoLargo(fechaVisible).toLowerCase()}`;
   const encabezado = (
     <View
       style={{
@@ -303,8 +315,8 @@ export default function TableroAnalisis() {
         accessible
         accessibilityLabel={
           venc
-            ? `Urgencia: ${NOMBRE_SEMAFORO[luz]}. Vence el ${formatoLargo(venc.fecha)}, ${venc.regla.fuente.norma}. ${corto ? avisoPlazoCorto(corto, hoy) : ''}`
-            : `Urgencia: ${NOMBRE_SEMAFORO[luz]}. Sin vencimiento calculado`
+            ? `Urgencia: ${NOMBRE_SEMAFORO[luz]}. ${textoVence}, ${venc.regla.fuente.norma}. ${corto ? avisoPlazoCorto(corto, hoy) : ''}`
+            : `Urgencia: ${NOMBRE_SEMAFORO[luz]}. ${textoVence}. ${limite?.origen ?? ''}`
         }
         style={{
           maxWidth: '100%',
@@ -315,11 +327,11 @@ export default function TableroAnalisis() {
         }}>
         <Text style={{ fontSize: 14, lineHeight: 19, color: urgente ? color.urgente : color.texto }}>
           {NOMBRE_SEMAFORO[luz]}
-          {corto ? ' · Plazo por confirmar' : ''}
-          {venc ? ` · ${venc.regla.fuente.norma}` : ''}
+          {corto || limite?.porConfirmar ? ' · Plazo por confirmar' : ''}
+          {venc ? ` · ${venc.regla.fuente.norma}` : limite?.regla ? ` · ${limite.regla.norma}` : ''}
         </Text>
-        <Text style={{ fontSize: venc ? 20 : 16, lineHeight: 25, fontWeight: '700', color: urgente ? color.urgente : color.texto }}>
-          {venc ? `Vence el ${formatoLargo(venc.fecha).toLowerCase()}` : 'Sin vencimiento calculado'}
+        <Text style={{ fontSize: fechaVisible ? 20 : 16, lineHeight: 25, fontWeight: '700', color: urgente ? color.urgente : color.texto }}>
+          {textoVence}
         </Text>
         {corto ? (
           <Text style={{ maxWidth: 420, fontSize: 14, lineHeight: 19, fontWeight: '600', color: color.urgente }}>{avisoPlazoCorto(corto, hoy)}</Text>
@@ -365,7 +377,7 @@ export default function TableroAnalisis() {
 
   const menu = p ? (
     <MenuApartados apartado={apartado} onCambio={elegirApartado} apartados={APARTADOS.filter((a) => a.id !== 'argumentos' || conMatriz)}
-      cuenta={(a) => cuentaDeApartado(a, p, fuentes, argumentos.length)} enTira={!ancha} />
+      cuenta={(a) => cuentaDeApartado(a, p, fuentes, hoy, argumentos.length)} enTira={!ancha} />
   ) : null;
 
   const avisos = (
@@ -442,6 +454,23 @@ export default function TableroAnalisis() {
                 escritos: datos.escritos.filter((e) => e.problema_id === p.id),
                 onRedactar: (tipo, paso) => paraRedactar({ problemaId: p.id, tipo, ...(paso ? { paso } : {}) }),
                 onAbrir: (e) => paraRedactar({ problemaId: p.id, escritoId: e.id }),
+              }}
+              pasos={{
+                agendados: p.caso_id ? datos.agendados.filter((v) => v.caso_id === p.caso_id).map((v) => v.titulo) : null,
+                onAgendar: (x) =>
+                  accion(async () => {
+                    const { titulo, fecha, calculado } = paraAgendar(x, p, hoy);
+                    if (calculado) await agregarVencimientoCalculado({ caso_id: p.caso_id!, titulo, fecha, ...calculado });
+                    else await agregarVencimiento({ caso_id: p.caso_id!, titulo, fecha });
+                  }),
+                onElegir:
+                  p.decisiones === undefined
+                    ? null
+                    : (paso, opcion) =>
+                        accion(() => {
+                          const { [paso]: _, ...otras } = p.decisiones ?? {};
+                          return guardarDecisiones(p.id, opcion ? { ...otras, [paso]: opcion } : otras);
+                        }),
               }}
             />
           )}

@@ -5,7 +5,7 @@
 // solo con los hechos del problema y las fuentes del tablero. Lo que falta
 // queda marcado «[completar: …]». Un test controla que el servidor conozca
 // la misma lista.
-import type { FuenteProblema } from './tipos';
+import type { Cuando, FuenteProblema, OpcionDePaso } from './tipos';
 
 export type Lado = 'particular' | 'administracion';
 
@@ -52,20 +52,59 @@ export function redaccionesDelLado(lado: Lado): TipoRedaccion[] {
 }
 
 /** Un paso de la estrategia; los tableros viejos guardaban solo el texto. */
-export type PasoEstrategia = { paso: string; escrito: string | null };
+export type PasoEstrategia = {
+  paso: string;
+  escrito: string | null;
+  detalle: string | null;
+  /** Null en los tableros armados antes de que el análisis indicara la urgencia. */
+  cuando: Cuando | null;
+  vence: boolean;
+  decision: boolean;
+  opciones: OpcionDePaso[];
+  solo_con: string | null;
+};
+
+const CUANDO: readonly unknown[] = ['ya', 'proximos', 'despues'];
+
+const cadena = (x: unknown) => (typeof x === 'string' ? x.trim() : '');
+const idDeEscrito = (x: unknown) => (typeof x === 'string' && buscarRedaccion(x) ? x : null);
+
+function opcionesDe(x: unknown): OpcionDePaso[] {
+  if (!Array.isArray(x)) return [];
+  const validas = x
+    .filter((y): y is Record<string, unknown> => !!y && typeof y === 'object')
+    .map((y) => ({
+      titulo: cadena(y.titulo),
+      requiere: cadena(y.requiere),
+      a_favor: cadena(y.a_favor),
+      en_contra: cadena(y.en_contra),
+      paso: cadena(y.paso) || cadena(y.titulo),
+      detalle: cadena(y.detalle),
+      escrito: idDeEscrito(y.escrito),
+    }))
+    .filter((y) => y.titulo);
+  // Con una sola opción no hay nada que elegir.
+  return validas.length > 1 ? validas : [];
+}
 
 export function pasosDeEstrategia(estrategia: unknown): PasoEstrategia[] {
   if (!Array.isArray(estrategia)) return [];
   return estrategia
-    .map((x): PasoEstrategia | null => {
-      if (typeof x === 'string') return x.trim() ? { paso: x.trim(), escrito: null } : null;
-      if (x && typeof x === 'object' && typeof (x as { paso?: unknown }).paso === 'string') {
-        const e = (x as { escrito?: unknown }).escrito;
-        return { paso: (x as { paso: string }).paso.trim(), escrito: typeof e === 'string' && buscarRedaccion(e) ? e : null };
-      }
-      return null;
+    .map((x): PasoEstrategia => {
+      const y = (x && typeof x === 'object' ? x : { paso: x }) as Record<string, unknown>;
+      const opciones = opcionesDe(y.opciones);
+      return {
+        paso: cadena(y.paso),
+        escrito: idDeEscrito(y.escrito),
+        detalle: cadena(y.detalle) || null,
+        cuando: CUANDO.includes(y.cuando) ? (y.cuando as Cuando) : null,
+        vence: y.vence === true,
+        decision: y.decision === true || opciones.length > 0,
+        opciones,
+        solo_con: cadena(y.solo_con) || null,
+      };
     })
-    .filter((x): x is PasoEstrategia => !!x && !!x.paso);
+    .filter((x) => !!x.paso);
 }
 
 /** Marca de dato que falta en un proyecto. */

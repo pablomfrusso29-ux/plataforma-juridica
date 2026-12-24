@@ -31,6 +31,7 @@ test('cada lado ve sus escritos y los comunes', () => {
 });
 
 test('pasos de la estrategia: nuevos con escrito y viejos como texto', () => {
+  const viejo = { escrito: null, detalle: null, cuando: null, vence: false, decision: false, opciones: [], solo_con: null };
   assert.deepEqual(
     pasosDeEstrategia([
       { paso: 'Intimar a la contratista', escrito: 'carta-documento' },
@@ -41,10 +42,10 @@ test('pasos de la estrategia: nuevos con escrito y viejos como texto', () => {
       42,
     ]),
     [
-      { paso: 'Intimar a la contratista', escrito: 'carta-documento' },
-      { paso: 'Pedir documentos al cliente', escrito: null },
-      { paso: 'Algo con un escrito que no existe', escrito: null },
-      { paso: 'Paso viejo sin escrito', escrito: null },
+      { ...viejo, paso: 'Intimar a la contratista', escrito: 'carta-documento' },
+      { ...viejo, paso: 'Pedir documentos al cliente' },
+      { ...viejo, paso: 'Algo con un escrito que no existe' },
+      { ...viejo, paso: 'Paso viejo sin escrito' },
     ],
   );
   assert.deepEqual(pasosDeEstrategia(null), []);

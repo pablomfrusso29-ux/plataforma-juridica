@@ -1252,9 +1252,17 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    por_que puede tener dos oraciones en estos fallos.
    Ordenalas por importancia: hasta ${MAXIMO_POR_CLASE.Normativa} de Normativa y hasta ${MAXIMO_POR_CLASE.Fallos} de cada una de las otras clases; las que pasen de ahí se pierden. No gastes lugar en artículos que digan lo mismo. Si están en la lista y aplican, no pueden faltar las normas que fijan el plazo para actuar, lo que lo suspende o interrumpe, la vía y el tribunal competente, y las medidas urgentes, además de las de fondo.
 2. contraargumentos: lo que probablemente diga la otra parte y cómo responderlo (de 2 a 5).
-3. estrategia: pasos concretos y ordenados (de 3 a 6). Para cada uno, paso (una línea) y escrito: el id del escrito de la lista de redacciones que hay que presentar o preparar en ese paso, o "ninguno" si el paso no termina en un escrito (por ejemplo, pedir documentos al cliente).
+3. estrategia: de 3 a 6 pasos concretos, primero el más urgente: el abogado ve arriba y destacado lo que hay que hacer ya. Para cada uno:
+   - paso: qué hacer, empezando con un verbo y en menos de doce palabras. Si hay que hacer varias cosas, son varios pasos.
+   - detalle: una o dos oraciones con cómo se hace, qué requisito tiene o por qué importa, y su norma si está en las listas. No repitas el paso ni calcules fechas: las calcula la app.
+   - escrito: el id del escrito de la lista de redacciones que hay que presentar o preparar en ese paso, o "ninguno" si no termina en un escrito (por ejemplo, pedir documentos al cliente).
+   - cuando: "ya" si tiene que estar hecho antes de que venza el plazo que corre, si ese plazo puede estar vencido o si sin ese paso no se puede presentar a tiempo; "proximos" si conviene hacerlo pronto pero no vence ahora; "despues" si depende de algo que todavía no pasó (una respuesta, un rechazo, una sentencia).
+   - vence: true solo en el paso con el que se cumple el plazo del punto 5; a lo sumo uno. En los demás, false.
+   - decision: true si el paso depende de que elijan el abogado o el cliente.
+   - opciones: si hay que elegir ahora entre caminos distintos (por ejemplo, apelar o pagar con descuento), un solo paso con los caminos acá, no un paso para cada uno: de 2 a 3 opciones. titulo (de una a cuatro palabras, con verbo), requiere (qué hace falta, con el monto si surge del relato), a_favor y en_contra (una oración corta cada uno, sin prometer resultados), y paso, detalle y escrito con lo que hay que hacer si se elige esa. Si no hay nada que elegir ahora, lista vacía.
+   - solo_con: si el paso solo tiene sentido con una de esas opciones, su titulo exacto; si no, cadena vacía.
 4. riesgos: de 1 a 4, cada uno en una línea.
-5. plazo: si alguna de las reglas de plazos de la lista aplica a lo que hay que hacer ahora, su id y la fecha de notificación si surge del relato (AAAA-MM-DD, si no, cadena vacía), y en motivo una línea que explique. Si ninguna aplica, regla_id "ninguna" y explicá en motivo qué plazo podría estar corriendo y que hay que verificarlo, sin calcular fechas.
+5. plazo: si alguna de las reglas de plazos de la lista aplica a lo que hay que hacer ahora, su id y la fecha de notificación si surge del relato (AAAA-MM-DD, si no, cadena vacía), y en motivo una línea que explique. Si ninguna aplica, regla_id "ninguna" y explicá en motivo qué plazo podría estar corriendo y que hay que verificarlo, sin calcular fechas. En dias_informados, cuántos días para recurrir o contestar indicó la propia notificación o el acto, solo si el relato lo dice y no son los de la regla; si no, 0.
 6. escrito: el id del escrito precargado que conviene preparar, o "ninguno".
 8. lado: "particular" si el cliente es una persona o empresa frente a otra parte o frente al Estado; "administracion" si el cliente es el organismo público (por ejemplo, una asesoría letrada que consulta).
 7. huecos: qué no se encontró, en una o dos líneas por tema, empezando por «Sin fuente encontrada:». Ejemplo: «Sin fuente encontrada: reglamento interno del organismo sobre licencias.» No pongas acá la falta de fallos: la avisa el servidor.
@@ -1307,8 +1315,33 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['paso', 'escrito'],
-          properties: { paso: { type: 'string' }, escrito: { type: 'string', enum: [...Object.keys(REDACCIONES), 'ninguno'] } },
+          required: ['paso', 'detalle', 'escrito', 'cuando', 'vence', 'decision', 'opciones', 'solo_con'],
+          properties: {
+            paso: { type: 'string' },
+            detalle: { type: 'string' },
+            escrito: { type: 'string', enum: [...Object.keys(REDACCIONES), 'ninguno'] },
+            cuando: { type: 'string', enum: ['ya', 'proximos', 'despues'] },
+            vence: { type: 'boolean' },
+            decision: { type: 'boolean' },
+            opciones: {
+              type: 'array',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['titulo', 'requiere', 'a_favor', 'en_contra', 'paso', 'detalle', 'escrito'],
+                properties: {
+                  titulo: { type: 'string' },
+                  requiere: { type: 'string' },
+                  a_favor: { type: 'string' },
+                  en_contra: { type: 'string' },
+                  paso: { type: 'string' },
+                  detalle: { type: 'string' },
+                  escrito: { type: 'string', enum: [...Object.keys(REDACCIONES), 'ninguno'] },
+                },
+              },
+            },
+            solo_con: { type: 'string' },
+          },
         },
       },
       riesgos: { type: 'array', items: { type: 'string' } },
@@ -1316,10 +1349,11 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
       plazo: {
         type: 'object',
         additionalProperties: false,
-        required: ['regla_id', 'notificacion', 'motivo'],
+        required: ['regla_id', 'notificacion', 'dias_informados', 'motivo'],
         properties: {
           regla_id: { type: 'string', enum: [...reglas, 'ninguna'] },
           notificacion: { type: 'string' },
+          dias_informados: { type: 'integer' },
           motivo: { type: 'string' },
         },
       },
@@ -1343,12 +1377,23 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
   } as const;
 }
 
+type PasoDeSalida = {
+  paso: string;
+  detalle: string;
+  escrito: string;
+  cuando: 'ya' | 'proximos' | 'despues';
+  vence: boolean;
+  decision: boolean;
+  opciones: { titulo: string; requiere: string; a_favor: string; en_contra: string; paso: string; detalle: string; escrito: string }[];
+  solo_con: string;
+};
+
 type SalidaTablero = {
   fuentes: { ref: string; clase: Clase; por_que: string; posicion: string; fuerza: string; cita: string; pasaje: string }[];
   contraargumentos: { argumento: string; respuesta: string }[];
-  estrategia: { paso: string; escrito: string }[];
+  estrategia: PasoDeSalida[];
   riesgos: string[];
-  plazo: { regla_id: string; notificacion: string; motivo: string };
+  plazo: { regla_id: string; notificacion: string; dias_informados: number; motivo: string };
   escrito: string;
   huecos: string;
   lado: 'particular' | 'administracion';
@@ -2222,6 +2267,26 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
   }
 }
 
+/** Deja los pasos como los lee la app: un solo paso cumple el plazo y las condiciones nombran una opción que existe. */
+function ordenarEstrategia(pasos: PasoDeSalida[]) {
+  const redaccion = (id: string) => (id in REDACCIONES ? id : null);
+  const limpios = pasos
+    .map((x) => ({
+      paso: x.paso.trim(),
+      detalle: x.detalle.trim() || null,
+      escrito: redaccion(x.escrito),
+      cuando: x.cuando,
+      vence: x.vence,
+      decision: x.decision,
+      opciones: x.opciones.map((y) => ({ ...y, titulo: y.titulo.trim(), escrito: redaccion(y.escrito) })).filter((y) => y.titulo),
+      solo_con: x.solo_con.trim() || null,
+    }))
+    .filter((x) => x.paso);
+  const titulos = new Set(limpios.flatMap((x) => x.opciones.map((y) => y.titulo)));
+  const vence = limpios.findIndex((x) => x.vence);
+  return limpios.map((x, i) => ({ ...x, vence: i === vence, solo_con: x.solo_con && titulos.has(x.solo_con) ? x.solo_con : null }));
+}
+
 /** Paso 4: contraargumentos, estrategia, riesgos, plazo, escrito y huecos, sobre las fuentes elegidas. */
 async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const { admin, problemaId } = ctx;
@@ -2317,16 +2382,16 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const huecos = [sinFallos, ...datos.huecos, s2.huecos.trim(), vacias.length ? `Ninguna fuente de la Biblioteca elegida en: ${vacias.join(', ')}. Puede haber alguna que no se consideró aplicable.` : ''].filter(Boolean);
   const regla = s2.plazo.regla_id in REGLAS_PLAZO ? s2.plazo.regla_id : null;
   const notificacion = /^\d{4}-\d{2}-\d{2}$/.test(s2.plazo.notificacion) ? s2.plazo.notificacion : null;
+  const dias = s2.plazo.dias_informados;
+  const diasInformados = Number.isInteger(dias) && dias > 0 && dias <= 365 ? dias : null;
   const { error: errorGuardar } = await admin
     .from('problemas')
     .update({
       contraargumentos: s2.contraargumentos.filter((x) => x.argumento.trim()),
-      estrategia: s2.estrategia
-        .map((x) => ({ paso: x.paso.trim(), escrito: x.escrito in REDACCIONES ? x.escrito : null }))
-        .filter((x) => x.paso),
+      estrategia: ordenarEstrategia(s2.estrategia),
       lado: s2.lado === 'administracion' ? 'administracion' : 'particular',
       riesgos: s2.riesgos.map((x) => x.trim()).filter(Boolean),
-      plazo_sugerido: { regla_id: regla, notificacion, motivo: s2.plazo.motivo.trim() || null },
+      plazo_sugerido: { regla_id: regla, notificacion, motivo: s2.plazo.motivo.trim() || null, dias_informados: diasInformados },
       escrito_sugerido: s2.escrito in ESCRITOS_IDS ? s2.escrito : null,
       tablero_huecos: huecos.join('\n') || null,
       tablero_estado: 'listo',

@@ -1,9 +1,10 @@
 // Lógica del Tablero de análisis: arma lo que muestra cada sección a partir
 // de lo que guardó el servidor. Sin React ni Supabase, para poder probarla.
 
-import { pasosDeEstrategia } from './redaccion';
 import { buscarEscrito, escritoPorCamino, type Escrito } from './escritos/catalogo';
-import { calcularPlazo, NOMBRE_TIPO_DIAS, buscarRegla, verboPlazo, type Regla, type ResultadoPlazo } from './plazos';
+import { plazoCortoPorConfirmar, plazoDelProblema } from './plazo-problema';
+import { NOMBRE_TIPO_DIAS, verboPlazo, type Regla } from './plazos';
+import { fechaDelEncabezado, fechasLimite, loQueSigue, NOMBRE_CUANDO, ordenarQueHacer, pasosEnOrden } from './que-hacer';
 import {
   CLASES_FUENTE,
   NOMBRE_CAMINO,
@@ -15,6 +16,8 @@ import {
   type FuenteProblema,
   type Problema,
 } from './tipos';
+
+export { plazoCortoPorConfirmar, plazoDelProblema };
 
 export const LEYENDA_IA = 'Análisis orientativo generado con IA; verificá las fuentes antes de usarlo.';
 
@@ -194,9 +197,9 @@ export const APARTADOS: { id: Apartado; titulo: string }[] = [
 ];
 
 /** Cuántos ítems tiene cada apartado, para el menú; null si no lleva número. */
-export function cuentaDeApartado(a: Apartado, p: Problema, fuentes: FuenteProblema[], argumentos = 0): number | null {
+export function cuentaDeApartado(a: Apartado, p: Problema, fuentes: FuenteProblema[], hoy: string, argumentos = 0): number | null {
   let n = 0;
-  if (a === 'hacer') n = pasosDeEstrategia(p.estrategia).length;
+  if (a === 'hacer') n = pasosEnOrden(ordenarQueHacer(p, hoy)).length;
   else if (a === 'fuentes') n = CLASES_FUENTE.reduce((t, c) => t + agruparPorClase(fuentes)[c].visibles.length, 0);
   else if (a === 'argumentos') n = argumentos;
   else if (a === 'contra') n = p.contraargumentos.length;
@@ -328,49 +331,6 @@ export function rutaVoz(vozId: number): string {
 
 // --- Plazos y semáforo ------------------------------------------------------------
 
-export type PlazoDelProblema = {
-  regla: Regla;
-  /** null si no se sabe la fecha de notificación. */
-  resultado: ResultadoPlazo | null;
-  motivo: string | null;
-};
-
-/** Calcula el plazo sugerido con el motor de plazos, si hay regla. */
-export function plazoDelProblema(p: Pick<Problema, 'plazo_sugerido'>): PlazoDelProblema | null {
-  const s = p.plazo_sugerido;
-  if (!s?.regla_id) return null;
-  const regla = buscarRegla(s.regla_id);
-  if (!regla) return null;
-  let resultado: ResultadoPlazo | null = null;
-  if (s.notificacion) {
-    try {
-      resultado = calcularPlazo({ notificacion: s.notificacion, dias: regla.dias, fuero: regla.fuero, tipoDias: regla.tipoDias });
-    } catch {
-      resultado = null;
-    }
-  }
-  return { regla, resultado, motivo: s.motivo };
-}
-
-/**
- * El plazo de 90 días del art. 54 vale solo si la notificación no indicó los
- * recursos. Hasta cotejar la cédula hay que contar también el de 10 días de la
- * reconsideración, que es el más corto. Null si el plazo no depende de eso.
- */
-export function plazoCortoPorConfirmar(p: Pick<Problema, 'plazo_sugerido'>): { regla: Regla; vencimiento: string } | null {
-  const pl = plazoDelProblema(p);
-  if (pl?.regla.id !== 'adm-recurso-sin-indicacion' || !pl.resultado || !p.plazo_sugerido?.notificacion) return null;
-  const regla = buscarRegla('adm-reconsideracion');
-  if (!regla) return null;
-  const { vencimiento } = calcularPlazo({
-    notificacion: p.plazo_sugerido.notificacion,
-    dias: regla.dias,
-    fuero: regla.fuero,
-    tipoDias: regla.tipoDias,
-  });
-  return { regla, vencimiento };
-}
-
 /** La advertencia para mostrar al lado del vencimiento largo. */
 export function avisoPlazoCorto(c: { regla: Regla; vencimiento: string }, hoy: string): string {
   const cuando = `${c.vencimiento < hoy ? 'venció' : 'vence'} el ${fechaDDMMAAAA(c.vencimiento)}`;
@@ -407,12 +367,15 @@ function diasCorridos(desde: string, hasta: string): number {
 /**
  * Rojo: algún problema urgente o un vencimiento en 5 días o menos.
  * Amarillo: urgencia media, vencimiento en 15 días o menos, o un plazo más corto
- * por confirmar con la cédula. Verde: el resto.
+ * por confirmar con la cédula. Verde: el resto. Si el plazo de la norma ya venció,
+ * cuenta el que indicó la notificación, y si también venció, es rojo.
  */
 export function semaforo(problemas: Problema[], hoy: string): Semaforo {
   const activos = problemas.filter((p) => p.estado !== 'descartado');
   const v = proximoVencimiento(activos, hoy);
-  const dias = v ? diasCorridos(hoy, v.fecha) : null;
+  const otra = v ? null : fechaDelEncabezado(activos, hoy);
+  const fecha = v?.fecha ?? otra?.fecha;
+  const dias = fecha ? diasCorridos(hoy, fecha) : null;
   if (activos.some((p) => p.urgencia === 'alta') || (dias !== null && dias <= 5)) return 'rojo';
   if (activos.some((p) => p.urgencia === 'media' || plazoCortoPorConfirmar(p)) || (dias !== null && dias <= 15)) return 'amarillo';
   return 'verde';
@@ -546,11 +509,23 @@ export function armarInforme(args: {
         l.push('### Contraargumentos y respuesta');
         p.contraargumentos.forEach((c) => l.push(`- ${c.argumento} Respuesta: ${c.respuesta}`));
       }
-      const pasos = pasosDeEstrategia(p.estrategia);
+      const pasos = pasosEnOrden(ordenarQueHacer(p, hoy));
       if (pasos.length || p.por_que_camino) {
         l.push('### Estrategia');
         if (p.por_que_camino) l.push(p.por_que_camino.trim());
-        pasos.forEach((x, j) => l.push(`- ${j + 1}. ${x.paso}`));
+        pasos.forEach(({ paso: x, cuando }, j) => {
+          const sigue = loQueSigue(x);
+          const opciones = x.elegida ? [] : x.opciones.map((o) => `«${o.titulo}»${o.requiere ? ` (${o.requiere})` : ''}`);
+          l.push(
+            `- ${j + 1}. ${[
+              `${cuando ? `${NOMBRE_CUANDO[cuando]}: ` : ''}${sigue.paso}${sigue.detalle || opciones.length ? '.' : ''}`.replace(/\.\.$/, '.'),
+              sigue.detalle,
+              opciones.length ? `Opciones: ${opciones.join('; ')}.` : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}`,
+          );
+        });
       }
       if (p.riesgos.length) {
         l.push('### Riesgos');
@@ -562,6 +537,8 @@ export function armarInforme(args: {
         l.push(`- ${verboPlazo(pl.regla)} el ${fechaDDMMAAAA(pl.resultado.vencimiento)}: ${descripcionRegla(pl.regla)}`);
         const corto = plazoCortoPorConfirmar(p);
         if (corto) l.push(`- ${avisoPlazoCorto(corto, hoy)}`);
+        const informada = fechasLimite(p, hoy).find((f) => !f.regla);
+        if (informada) l.push(`- ${informada.vencida ? 'Venció' : 'Vence'} el ${fechaDDMMAAAA(informada.fecha)}: ${informada.origen}`);
       } else if (pl) {
         l.push(`- ${descripcionRegla(pl.regla)} Falta la fecha de notificación para calcular el vencimiento.`);
       }
