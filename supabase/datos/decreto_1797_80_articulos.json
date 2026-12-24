@@ -1,0 +1,418 @@
+[
+ {
+  "articulo": 1,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo I: Ámbito de aplicación",
+  "texto": "Sin reglamentar.",
+  "clave": "001"
+ },
+ {
+  "articulo": 2,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo I: Ámbito de aplicación",
+  "texto": "Sin reglamentar",
+  "clave": "002"
+ },
+ {
+  "articulo": 3,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo II: Del Servicio Civil de la Nación",
+  "texto": "El personal civil de la Administración Pública Nacional organizado con arreglo a los principios y características enunciados en el Régimen Jurídico Básico de la Función Pública, integra el Servicio Civil de la Nación, cuyas normas, regulaciones y técnicas, tienden al mejor y más eficiente ejercicio de la función pública.",
+  "clave": "003"
+ },
+ {
+  "articulo": 4,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo II: Del Servicio Civil de la Nación",
+  "texto": "Sin reglamentar.",
+  "clave": "004"
+ },
+ {
+  "articulo": 5,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo II: Del Servicio Civil de la Nación",
+  "texto": "El órgano al que se refiere este articulo. es la Secretaria General de la Presidencia de la Nación.",
+  "clave": "005"
+ },
+ {
+  "articulo": 6,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo II: Del Servicio Civil de la Nación",
+  "texto": "El escalafón básico para la Administración Pública Nacional constituye el ordenamiento general para el personal permanente de la misma.\nTanto este Escalafón Básico como los ordenamientos, especiales, deberán necesariamente contener.\n1. Estructura y desarrollo de una carrera administrativa basada en la idoneidad. el mérito y la antigüedad.\n2. Régimen de selección para ingreso y promoción;\n3. Sistema de calificaciones;\n4. Régimen de retribuciones;\n5. Requisitos obligatorios de capacitación.",
+  "clave": "006"
+ },
+ {
+  "articulo": 7,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo III: Ingreso",
+  "texto": "El ingreso a la Administración Pública Nacional se hará con arreglo a los requisitos establecidos por el Régimen Jurídico Básico de la Función Pública, los que habrán de acreditarse de la siguiente forma, sin perjuicio de las normas particulares que dicten las autoridades competentes, de acuerdo con la naturaleza especial de las funciones:\na) la idoneidad se acreditará mediante los regímenes de selección a los que se hace alusión en el punto 2. del artículo 6;\nb) las condiciones morales y de conducta serán verificadas mediante los procedimientos de información vigentes;\nc) la aptitud psico-física para la función o cargo será comprobada mediante los exámenes que realicen los servicios dependientes de la Secretaría de Estado de Salud Pública;\nd) la excepción será dispuesta por el Poder Ejecutivo Nacional, a pedido del respectivo organismo, el que deberá fundarlo en forma precisa y circunstanciada.\n(Modificado por Decreto N° 1840/85 B.O. 26/9/1985 )",
+  "clave": "007"
+ },
+ {
+  "articulo": 8,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo III: Ingreso",
+  "texto": "a) la autorización será dispuesta en cada caso, a requerimiento del respectivo organismo, el que deberá tener en cuenta las exigencias del cargo a cubrir, frente a la naturaleza y circunstancias de los hechos acaecidos, el tiempo transcurrido y la conducta posterior del agente. Podrá serle requerido testimonio de la sentencia correspondiente;\nb) sin reglamentar;\nc) sin reglamentar;\nd) sin reglamentar;\ne) sin reglamentar;\nf) La rehabilitación del exonerado podrá ser otorgada por la SECRETARIA DE LA FUNCION PUBLICA de la PRESIDENCIA DE LA NACION, a pedido del interesado, una vez transcurridos CINCO (5) años de notificada la sanción.\nEl sancionado con cesantía podrá reingresar, previa autorización del respectivo Ministro o del Secretario General de la Presidencia de la Nación, según corresponda, salvo en los casos del artículo 32, inciso g) del Régimen Jurídico Básico de la Función Pública, los que tramitarán conforme a lo previsto en el inciso a) del presente artículo, y los que signifiquen un impedimento para el ingreso conforme los artículos 7 y 8.\nEn ningún caso el reingreso podrá autorizarse antes de los DOS (2) años.\n(Inciso modificado por Decreto N° 993/91 B.O. 28/6/1991)\ng) sin reglamentar;\nh) sin reglamentar;\ni) sin reglamentar;\nj) sin reglamentar.\nAl iniciarse los trámites de ingreso, los postulantes deberán prestar declaración jurada sobre la inexistencia de impedimentos para el mismo, mediante la firma de un formulario que contenga, por lo menos, la transcripción textual del artículo 8 del Régimen Jurídico Básico de la Función Pública.",
+  "clave": "008"
+ },
+ {
+  "articulo": 9,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo III: Ingreso",
+  "texto": "Será competente para declarar la nulidad, la autoridad que dispuso el nombramiento, sin perjuicio del derecho de avocación de la autoridad superior.",
+  "clave": "009"
+ },
+ {
+  "articulo": 10,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo III: Ingreso",
+  "texto": "Durante el periodo en que el agente carezca de estabilidad, su designación podrá ser cancelada en cualquier momento por la autoridad que lo designó.\nEl integrante quedará confirmado automáticamente, una vez satisfechas las siguientes condiciones:\n1. Cumplir el periodo de doce (12) meses de servicio efectivo a que alude el artículo 10 del Régimen Jurídico Básico de la Función Pública, como agente permanente;\n2. Obtener la certificación definitiva de aptitud psico-física para la función o cargo, expedida por 1a Secretaria de Estado de Salud Publica;\n3. Obtener la calificación mínima que el Escalafón Básico o los ordenamientos especiales. determinen para la confirmación.\nLa calificación se efectuará al cumplirse los cuatro (4) y ocho (8) meses de servicio efectivo.\nEntiéndese por mes de servicio efectivo, aquél en el cual el agente haya cumplido con las jornadas de labor que le correspondan, de acuerdo con la naturaleza de su prestación. Se incluirá en dicho periodo la licencia anual ordinaria.",
+  "clave": "010"
+ },
+ {
+  "articulo": 11,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo III: Ingreso",
+  "texto": "Sin reglamentar.",
+  "clave": "011"
+ },
+ {
+  "articulo": 12,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo III: Ingreso",
+  "texto": "El personal de gabinete se regirá según las siguientes disposiciones:\n1. Integrará un plantel que deberá estar incluido en las respectivas estructuras;\n2. Será designado en forma directa por el Ministro, Secretario de la Presidencia de la Nación o Secretario de Estado respectivos, según corresponda, y cesará en sus funciones simultáneamente con la autoridad cuyo gabinete integre;\n3. Comprenderá a los agentes que desempeñen sus tareas en relación directa con los Ministros, Secretarios de la Presidencia de la Nación, Secretarios de Estado o Subsecretarios;\n4. Percibirá todas las remuneraciones que correspondan a su categoría de revista, en iguales condiciones que el personal permanente;\n5. No podrá ser adscripto ni trasladado.\nEl personal permanente no podrá pasar a revistar como \"de gabinete'' sin su previo y expreso consentimiento. En este caso, se le concederá licencia sin goce de haberes en el cargo permanente mientras dure su gestión en las condiciones establecidas en este articulo.",
+  "clave": "012"
+ },
+ {
+  "articulo": 13,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo III: Ingreso",
+  "texto": "En los contratos de locación de servicios se harán constar, entre otros, los siguientes datos:\n1. Remuneración o, en su caso, categoría escalafonaria, a la cual se equipara al agente, de acuerdo con lo establecido en la respectiva planta de personal temporario;\n2. Detalle de los servicios a realizar, lugar y modalidad de la prestación de los mismos;\n3. Duración del contrato;\n4. Cláusula de renovación y rescisión a favor de la Administración Pública Nacional.",
+  "clave": "013"
+ },
+ {
+  "articulo": 14,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo III: Ingreso",
+  "texto": "Los organismos que por la naturaleza de los servicios, explotaciones, obras o tareas que tengan a su cargo, y la zona geográfica donde deban realizarse, no cuenten con postulantes que satisfagan los requisitos establecidos en el art. 7°, inciso d), del Régimen Jurídico Básico de la Función Pública, podrán ser autorizados por el Poder Ejecutivo a designar personal transitorio extranjero.",
+  "clave": "014"
+ },
+ {
+  "articulo": 15,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo IV: Derechos",
+  "texto": "Sin reglamentar.",
+  "clave": "015"
+ },
+ {
+  "articulo": 16,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo IV: Derechos",
+  "texto": "La estabilidad comprende el derecho a conservar el empleo, el nivel escalafonario alcanzado y la retribución correspondiente al mismo, pero no es extensiva a la función que desempeñe el agente excepto cuando se tratare del desempeño de funciones ejecutivas según las condiciones y límites que establezca el ordenamiento escalafonario citado en el artículo 6.\nSin perjuicio de ello, la asignación de funciones se debe efectuar indefectiblemente, previendo el cumplimiento de las tareas propias del nivel escalafonario en que revistare el agente.\nLa permanencia en la zona, estará condicionada a las necesidades del servicio.\nEntiéndese por zona, a estos efectos, al territorio dentro del país determinado por un radio de CINCUENTA (50) kilómetros a partir del lugar de asiento de la dependencia en la cual el agente preste servicios.\n(Modificado por Decreto N°1669 /93 B.O.13/8/1993 )",
+  "clave": "016"
+ },
+ {
+  "articulo": 17,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo IV: Derechos",
+  "texto": "Sin reglamentar.",
+  "clave": "017"
+ },
+ {
+  "articulo": 18,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo IV: Derechos",
+  "texto": "Los procedimientos a que se refiere este articulo, serán los que se instrumenten de acuerdo a lo establecido en el artículo 6°.",
+  "clave": "018"
+ },
+ {
+  "articulo": 19,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo IV: Derechos",
+  "texto": "En materia de licencias, justificaciones y franquicias, se aplica el régimen pertinente.\nLas licencias, justificaciones y franquicias a que tiene derecho el personal caducarán automáticamente con su baja.\nLa caducidad comprende las licencias no utilizadas o las que se estuvieren utilizando al momento de producirse el referido supuesto. La licencia anual ordinaria no utilizada deberá ser abonada.",
+  "clave": "019"
+ },
+ {
+  "articulo": 20,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo IV: Derechos",
+  "texto": "En materia de compensaciones, reintegros e indemnizaciones se aplica el régimen pertinente.",
+  "clave": "020"
+ },
+ {
+  "articulo": 21,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo IV: Derechos",
+  "texto": "Sin reglamentar.",
+  "clave": "021"
+ },
+ {
+  "articulo": 22,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo IV: Derechos",
+  "texto": "La intimación a iniciar los trámites jubilatorios deberá ser efectuada por funcionarios con jerarquía no inferior a Subsecretario o, en su caso. jefe de la Casa Militar o autoridades máximas de organismos descentralizados.\nJunto con la notificación se acompañará la certificación de servicios que surja del legajo personal único.",
+  "clave": "022"
+ },
+ {
+  "articulo": 23,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo IV: Derechos",
+  "texto": "- El plazo comenzará a contarse:\n1 mediando intimación, a partir de la notificación;\n2. a solicitud del agente, desde el momento en que comunique al organismo la iniciación del trámite previsional, por medio fehaciente. No se dará carácter de comunicación al simple pedido de certificación de servicios.\nEn ambos casos, este plazo quedará prorrogado hasta que sea efectivizado el beneficio cuando no se hubiera otorgado por causas no imputables al agente. Esta prórroga procederá en los casos en los cuales el agente hubiera comenzado el trámite previsional con anterioridad a la fecha de iniciación de dicho plazo o en un lapso no mayor de treinta (30) días contados a partir de la misma. (último párrafo incorporado por Decreto N°307/88 B.O. 25/3/1988 )",
+  "clave": "023"
+ },
+ {
+  "articulo": 24,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo IV: Derechos",
+  "texto": "La renuncia deberá ser presentada por escrito ante el superior de nivel no inferior a Jefe de Departamento, o equivalente, de quien dependa el agente.\nSerá tramitada con carácter de urgente por las sucesivas instancias, jerárquicas, debiendo cada una de ellas emitir opinión fundada acerca de su aceptación o rechazo, cumplido lo cual se comunicará al servicio que corresponda, para su tramitación.\nComo medida previa a la aceptación de la renuncia de un agente, deberá acreditarse la inexistencia de sumarios o situaciones pendientes, que pudieran motivar la aplicación de sanciones disciplinarias.\nLos términos de una renuncia, cuando no se guarde la forma o el estilo, contengan alusiones capciosas o frases agraviantes, podrán dar lugar a la aplicación de lo previsto en los artículos 30 a 33 del Régimen Jurídico de la Función Pública.\nSi por hechos que puedan importar una falta disciplinaria, el agente estuviese sometido a información sumaria o a sumario antes de expirar el plazo establecido en el párrafo segundo del artículo 24 del Régimen Jurídico Básico de la Función Pública, no podrá ser considerada la renuncia hasta tanto recaiga resolución definitiva en el procedimiento respectivo.\nLa suspensión de la aceptación de la renuncia solo podrá mantenerse por el término de ciento ochenta (180) días, contados a partir de la presentación formal de la misma, vencido el cual se la considerará aceptada.\nLa renuncia puede ser retirada en tanto no sea notificada, su aceptación.",
+  "clave": "024"
+ },
+ {
+  "articulo": 25,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo IV: Derechos",
+  "texto": "La calificación del personal permanente se llevará a cabo según lo previsto en el Escalafón Básico y en los respectivos ordenamientos especiales.\nAl personal amparado por ordenamientos especiales en los que no se prevea su calificación, le será de aplicación lo que disponga en la materia de Escalafón Básico.\nLos recursos derivados de la calificación, se agotarán con resolución de Subsecretario, Jefe de la Casa Militar o autoridades máximas de organismos descentralizados, salvo cuando estos se constituyan en primera instancia calificadora, en cuyo caso finalizarán con resolución de la autoridad de nivel inmediato superior.\nEl personal no permanente podrá ser calificado cuando se considere necesaria su evaluación, por el tipo de tarea que desempeñe, a juicio de la autoridad competente.",
+  "clave": "025"
+ },
+ {
+  "articulo": 26,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo IV: Derechos",
+  "texto": "El legajo personal será único para cada agente y será llevado por los servicios que tengan específicamente encomendada la administración de personal.\nLos servicios de personal deberán verificar que en los legajos personales únicos se encuentren incorporadas todas las certificaciones de servicios prestados en la Administración Pública Nacional por el agente, así como todo otro antecedente necesario para los trámites previsionales.\nAsimismo el agente podrá verificar periódicamente el cumplimiento de tales incorporaciones.\nEn el caso que un agente pase a revistar en otra jurisdicción, el servicio de personal del nuevo destino requerirá a su similar del anterior organismo la remisión del legajo personal único. Este último servicio de personal lo remitirá con todas las certificaciones correspondientes hasta la fecha de baja del agente, conservando un resumen de dicho legajo y la constancia de tal remisión.\nEl servicio de personal que corresponda al último destino del agente deberá entregar todos los certificados de servicios agregados en su legajo personal único y el correspondiente a los prestados en su jurisdicción.\nLa Secretaría General de la Presidencia de la Nación dictará las normas referentes al contenido, diseño y tramite del legajo personal único.",
+  "clave": "026"
+ },
+ {
+  "articulo": 27,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo V: Deberes y prohibiciones",
+  "texto": "a) Sin perjuicio de lo que determinen otras normas, los siguientes son deberes emergentes del inc. a):\n1. Someterse a las pruebas de competencia que se determinen;\n2. Velar por la conservación de los útiles, objetos y demás bienes que integran el patrimonio del Estado y los de terceros, que se pongan bajo su custodia, haciendo entrega de los mismos en la oportunidad pertinente.\n3. Llevar consigo la credencial que acredite su condición de agente y devolverla al cesar en sus funciones;\n4. Usar la indumentaria de trabajo que al efecto le haya sido suministrada o la que en cada caso se establezca;\n5. Acreditar el cumplimiento de sus obligaciones cívicas y militares;\n6. Declarar la nómina de familiares a su cargo y comunicar, dentro del plazo de treinta (30) días de producido, el cambio de estado civil o variantes de carácter familiar acompañando la documentación correspondiente;\n7. Mantener permanentemente actualizada la información referente al domicilio.\nb) Sin reglamentar;\nc) Sin reglamentar;\nd) y e) La autoridad mencionada no podrá ser inferior a Subsecretario Jefe de la Casa Militar o autoridades máximas de organismos descentralizados:\nf) En materia de declaraciones juradas patrimoniales corresponde aplicar las normas pertinentes;\ng) Sin reglamentar;\nh) Sin reglamentar;\ni) El personal deberá. someterse al examen psico-físico en forma periódica, con la frecuencia que determine la Secretaria de Estado de Salud Pública, pudiendo ésta, a tal efecto, celebrar convenios con las respectivas obras sociales o entes de salud nacionales, provinciales o municipales.\nSin perjuicio de ello deberá someterse a revisación médica cuando lo dispusiera la autoridad no inferior a Director General, o equivalente, de quien dependa el agente;\nj) Sin reglamentar;\nk) En materia de excusaciones corresponde aplicar lo dispuesto por el artículo 6° de la Ley de Procedimientos Administrativos, o la norma que se dicte en su reemplazo;\n1) El personal deberá declarar bajo juramento los cargos oficiales, su condición de jubilado o retirado y las actividades privadas que desempeñe. a efectos de determinar si esta comprendido en el régimen de acumulación de cargos;\nm) El personal deberá cumplir, dentro del horario de servicios, con las actividades de capacitación que determinen las autoridades competentes.",
+  "clave": "027"
+ },
+ {
+  "articulo": 28,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo V: Deberes y prohibiciones",
+  "texto": "a) sin reglamentar;\nb) sin reglamentar;\nc) sin reglamentar;\nd) sin reglamentar;\ne) la prohibición de este inciso no obsta al ejercicio regular de la acción política que el agente efectúe de acuerdo a sus convicciones, siempre que no contravenga disposiciones establecidas en el Régimen Jurídico Básico de la Función Pública;\nAclárase por coacción de otra naturaleza, entre otros, el acoso sexual, entendiéndose por tal el accionar del funcionario que con motivo o en ejercicio de sus funciones se aprovechare de una relación jerárquica induciendo a otro a acceder a sus requerimientos sexuales, haya o no acceso carnal. Las denuncias o acciones que corresponda ejercer con motivo de la presunta configuración de la conducta antes descripta podrán ejercitarse conforme el procedimiento general vigente o, a opción del agente, ante el responsable del área recursos humanos de la jurisdicción respectiva. (incorporado segundo párrafo inc .e) por Decreto N° 2385/93 B.O. 23/11/1993)\nf) sin reglamentar.\nSin perjuicio de lo anterior, al personal le alcanzan además las siguientes prohibiciones:\n1. realizar gestiones por conducto de personas extrañas a las que jerárquicamente corresponda, en todo lo relacionado con los derechos y obligaciones establecidos en el Régimen Jurídico Básico de la Función Pública;\n2. organizar o propiciar directa o indirectamente, suscripciones, adhesiones o contribuciones del personal de la Administración Pública con propósitos políticos, de homenaje o de reverencia a funcionarios en actividad;\n3. utilizar, con fines particulares, los elementos de transporte y útiles de trabajo destinados al servicio oficial y los servicios de personal a sus órdenes;\n4. valerse de informaciones relacionadas con el servicio, de las que tenga conocimiento directo o indirecto, para fines ajenos al mismo;\n5. realizar peticiones de cualquier naturaleza en forma colectiva;\n6. efectuar entre el personal operaciones de crédito.",
+  "clave": "028"
+ },
+ {
+  "articulo": 29,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo V: Deberes y prohibiciones",
+  "texto": "En materia de acumulación de cargos corresponde aplicar el régimen pertinente.",
+  "clave": "029"
+ },
+ {
+  "articulo": 30,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VI: Régimen disciplinario",
+  "texto": "Las suspensiones se harán efectivas en días corridos, a partir del primer día siguiente al de su notificación, en que corresponda prestar servicios al agente.\nEl descuento de haberes por sanciones disciplinarias de suspensión deberá efectuarse sobre la remuneración total regular y permanente efectivamente asignada al agente al momento de cumplirse la sanción.\nLa exoneración en todos los casos, y la cesantía fundada en pérdida de la ciudadanía, indignidad moral, inobservancia de conducta decorosa y digna. Ya sea en el servicio o fuera de él, o, cualquier otra causa que implique realizar o proporcionar actos incompatibles con las normas de moral y buenas costumbres o que en general comprometan la moralidad y decoro que debe imperar en la Administración Pública Nacional, se hará extensiva a todos los empleos que desempeñe el agente en dicho ámbito.\nEn estos casos, el organismo que disponga la medida deberá, dentro de las cuarenta y ocho (48) horas de dictada, poner esa circunstancia en conocimiento de aquellos en que el agente desempeñe otros empleos, según, surja de la correspondiente declaración jurada de acumulación de cargos.\nDicha comunicación deberá ir acompañada de copia autenticada del acto administrativo que dispuso la sanción.",
+  "clave": "030"
+ },
+ {
+  "articulo": 31,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VI: Régimen disciplinario",
+  "texto": "Con relación a sus incisos se establece:\na) El personal que sin causa justificada por su superior, incurriera en incumplimiento del horario fijado se hará pasible de las siguientes sanciones:\n1° a 5° incumplimiento: Sin sanción.\n6° incumplimiento: 1er. apercibimiento.\n7° incumplimiento: 2do. apercibimiento.\n8° incumplimiento: 3er. apercibimiento.\n9° incumplimiento: 1 día de suspensión.\n10 incumplimiento: 2 días de suspensión.\nCuando se excedan los límites fijados, en los Doce (12) meses inmediatos anteriores, deberán elevarse los antecedentes respectivos a la superioridad a fin de que imponga en mérito a los mismos, la sanción disciplinaria que estime corresponder;\nb) El personal que sin causa justificada por autoridad competente incurra en inasistencias, se hará pasible de las siguientes sanciones:\n1a. inasistencia; Apercibimiento.\n2a. inasistencia: 1 día de suspensión\n3a. inasistencia: 1 día de suspensión.\n4a. inasistencia: 2 días de suspensión.\n5a. inasistencia: 2 días de suspensión.\n6a. inasistencia: 3 días de suspensión.\n7a. inasistencia: 4 días de suspensión.\n8a. inasistencia: 5 días de suspensión.\n9a. inasistencia: 6 días de suspensión.\n10a. inasistencia: 6 días de suspensión.\nEl cómputo de las sanciones se hará por cada transgresión, en forma independiente y acumulativa, pudiendo ser aplicadas en un solo acto.\nLas suspensiones son sin perjuicio del descuento de haberes correspondientes a las inasistencias incurridas;\nc) Sin reglamentar;\nd) Sin reglamentar;\ne) Sin reglamentar:",
+  "clave": "031"
+ },
+ {
+  "articulo": 32,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VI: Régimen disciplinario",
+  "texto": "a) Sin reglamentar;\nb) Respecto de la comprobación del abandono de servicio, una vez cumplidas Dos (2) inasistencias consecutivas sin aviso o justificación, se intimará al agente a la presentación a sus tareas.\nDicha intimación se hará mediante telegrama colacionado dirigido al último domicilio registrado en el legajo personal único, por disposición del servicio de personal correspondiente o por requerimiento de autoridad no inferior a director general, o equivalente, de quien dependa el agente.\nCumplido el plazo de cinco (5) días continuos de inasistencias sin que medie presentación quedara comprendido en los alcances del presente inciso.\nToda comunicación del agente, por si o a través de terceros que acredite la imposibilidad de presentarse. extenderá por única vez y por un lapso de hasta cinco (5) días hábiles, a contar de dicha comunicación, el plazo establecido en el párrafo anterior.\nDurante dicho término el agente, por si o a través de terceros, deberá presentar los elementos de juicio pertinentes para poder encuadrar su caso en alguna de las situaciones contempladas en las normas vigentes.\nTal encuadramiento podrá ser retroactivo al día de la primera ausencia.\nc) Sin reglamentar;\nd) Sin reglamentar;\ne) Sin reglamentar;\nf) Sin reglamentar;\ng) Sin reglamentar;\nh) Sin reglamentar;\ni) La calificación deficiente será la determinada en el Escalafón Básico o en los respectivos ordenamientos especiales.",
+  "clave": "032"
+ },
+ {
+  "articulo": 33,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VI: Régimen disciplinario",
+  "texto": "Sin reglamentar.",
+  "clave": "033"
+ },
+ {
+  "articulo": 34,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VI: Régimen disciplinario",
+  "texto": "Sin reglamentar.",
+  "clave": "034"
+ },
+ {
+  "articulo": 35,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VI: Régimen disciplinario",
+  "texto": "Las sanciones previstas en el artículo 30 del Régimen Jurídico Básico de la Función Pública. serán aplicadas por las autoridades que en cada caso se mencionan:\n1. Apercibimiento: Por la autoridad de nivel no inferior a jefe de departamento, o equivalente de quien dependa el agente;\n2. Suspensión de hasta diez (10) días; por la autoridad de nivel no inferior a Director General, o equivalente, de quien dependa el agente, hasta acumular un máximo de treinta (30) días en los Doce (12) meses anteriores;\n3. Suspensión mayor de diez (10) días: por autoridad no inferior a Subsecretario o, en su caso. autoridad máxima de organismos descentralizados:\n4. Cesantía y exoneración: por el Poder Ejecutivo o la autoridad facultada para ello.\nEl procedimiento sumarial será conforme lo establecido en el Reglamento de Investigaciones para la Administración Pública Nacional.\nAutorízase a los Ministros, Secretarios de Estado y Secretarios de la Presidencia de la Nación, Jefe de la Casa Militar y autoridades superiores de entes jurídicamente descentralizados, a delegar en los funcionarios de jerarquía inferior a las previstas en los puntos 1 y 2 y que sean directamente responsables de organismos que por su ubicación geográfica o por razones de descentralización operativa así lo hicieran conveniente, la facultad de aplicar las sanciones de apercibimiento y suspensión de hasta CINCO (5) días, pudiendo imponer, en este último supuesto, hasta VEINTE (20) días como máximo acumulable, en el lapso de los DOCE (12) meses inmediatos anteriores.(último párrafo incorporado por Decreto N°2761/81 B.O. 13/01/1981)",
+  "clave": "035"
+ },
+ {
+  "articulo": 36,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VI: Régimen disciplinario",
+  "texto": "Corresponde aplicar el Reglamento de Investigaciones para la Administración Pública Nacional.",
+  "clave": "036"
+ },
+ {
+  "articulo": 37,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VI: Régimen disciplinario",
+  "texto": "Sin reglamentar.",
+  "clave": "037"
+ },
+ {
+  "articulo": 38,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VI: Régimen disciplinario",
+  "texto": "La prescripción se suspenderá:\n1. Cuando se hubiere iniciado la información sumaria o el sumario, hasta la resolución de éstos:\n2. Cuando la falta haya implicado procesamiento por la posible comisión de un delito. En este caso el período de suspensión se extenderá hasta la resolución de la causa:\n3. Cuando se trate de actos o hechos que lesionen el patrimonio del Estado: por el termino de prescripción que fije la Ley de Contabilidad para cada caso.",
+  "clave": "038"
+ },
+ {
+  "articulo": 39,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VI: Régimen disciplinario",
+  "texto": "Sin reglamentar.",
+  "clave": "039"
+ },
+ {
+  "articulo": 40,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VII: Recurso Judicial",
+  "texto": "Sin reglamentar.",
+  "clave": "040"
+ },
+ {
+  "articulo": 41,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VII: Recurso Judicial",
+  "texto": "Sin reglamentar.",
+  "clave": "041"
+ },
+ {
+  "articulo": 42,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VII: Recurso Judicial",
+  "texto": "La reincorporación deberá efectuarse en una vacante financiada de igual nivel escalafonario, existente en la jurisdicción en que revistaba el agente. te.\nCuando no existiera vacante financiada para la reincorporación, se deberá habilitar una en forma transitoria hasta el cese o la promoción del agente.",
+  "clave": "042"
+ },
+ {
+  "articulo": 43,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VIII: Situaciones de revista",
+  "texto": "Las situaciones de excepción previstos en este artículo se ajustarán a las prescripciones establecidas para cada caso en los regímenes respectivos.",
+  "clave": "043"
+ },
+ {
+  "articulo": 44,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VIII: Situaciones de revista",
+  "texto": "En materia de reemplazos corresponde aplicar el régimen pertinente.",
+  "clave": "044"
+ },
+ {
+  "articulo": 45,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VIII: Situaciones de revista",
+  "texto": "Sin reglamentar.",
+  "clave": "045"
+ },
+ {
+  "articulo": 46,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VIII: Situaciones de revista",
+  "texto": "En materia de adscripciones corresponde aplicar el régimen pertinente.",
+  "clave": "046"
+ },
+ {
+  "articulo": 47,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VIII: Situaciones de revista",
+  "texto": "En materia de disponibilidad corresponde aplicar el régimen pertinente.",
+  "clave": "047"
+ },
+ {
+  "articulo": 48,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo VIII: Situaciones de revista",
+  "texto": "Los traslados estarán condicionados a la existencia de vacante financiada de igual nivel escalafonario a la del agente y responderán a necesidades del servicio. Podrán realizarse a solicitud del agente, cuando existan motivaciones atendibles a juicio de la autoridad competente.\nLos traslados darán lugar al pago de los conceptos que determine el régimen de viáticos pertinentes. aun cuando se concretaren a solicitud del agente.\nLas permutas únicamente podrán realizarse entre agentes de igual situación escalafonaria. a su pedido. y siempre que no afecten las necesidades del servicio.\nLos traslados que de ellas se originaren no darán lugar al pago de asignación alguna por tal concepto.",
+  "clave": "048"
+ },
+ {
+  "articulo": 49,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo IX: Egreso",
+  "texto": "Los egresos y sus causas deberán comunicarse a la Secretaría General de la Presidencia de la Nación - Dirección General del Registro Automático de Datos y a la Secretaría de Estado de Salud Pública de la Nación.\n-Cuando se deje sin efecto la jubilación por invalidez como consecuencia de haber desaparecido las causas de un otorgamiento, el ex agente dispondrá de un plazo de noventa (90) días corridos a partir de la fecha de la correspondiente notificación; para solicitar su reincorporación al organismo de origen. Dentro de los treinta (30) días corridos de formulada la petición, deberá procederse a dicha reincorporación, en una categoría igual a la que ocupaba el ex agente al momento de la baja y en funciones acordes con su aptitud laboral.\n-De no contarse con la vacante necesaria, se abonarán las remuneraciones correspondientes con cargo al disponible del inc. 11) -Persona-, hasta tanto se habilite una con carácter transitorio la que será suprimida en la oportunidad en que el agente deje de ocuparla cualquiera sea la causa.\n-El diligenciamiento de estas reincorporaciones estará eximido del cumplimiento de las normas vigentes en materia de disponibilidad y congelamiento de vacantes.\n-Si el ex agente hubiera gozado de estabilidad al momento de otorgársele el beneficio jubilatorio, la readquirirá en forma automática al producirse su reincorporación.\n-Estas disposiciones no serán de aplicación cuando la suspensión del beneficio se fundamente en la negativa injustificada del interesado a someterse a las revisaciones o tratamientos médicos que contemplan las normas previsonales.\n(Agregados los últimos cinco párrafos por Decreto 872/1982 B.O. 18/10/1982 )",
+  "clave": "049"
+ },
+ {
+  "articulo": 50,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo X: Reingreso",
+  "texto": "Constituye reingreso la incorporación de un agente que anteriormente haya prestado servicios en la Administración Pública Nacional, con independencia del régimen estatutario al que se encontraba sometido.\nEl plazo de cinco (5) años se computará en todos los casos. a partir de la techa de la notificación fehaciente del acto que dispuso el egreso del agente, o de la aceptación de su renuncia, o de la última prestación de servicios si esta fuera posterior.",
+  "clave": "050"
+ },
+ {
+  "articulo": 51,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo X: Reingreso",
+  "texto": "El personal reingresante deberá presentar una declaración jurada en la que consten sus destinos anteriores, la causal de su egreso y la percepción o no de indemnización originada en el mismo. El falseamiento de la referida declaración, será considerada falta grave en los términos del inciso a) del artículo 33 del Régimen Jurídico Básico de la Función Pública. Si en oportunidad de su reingreso, el agente optare por reintegrar total o parcialmente la indemnización percibida con motivo de su egreso, deberá incluirse en el cómputo para el calculo de otra eventual indemnización, el lapso correspondiente al monto reintegrado. La suma a reintegrar deberá actualizarse en forma proporcional a la variación del índice del nivel general de precios mayoristas, producida entre el mes anterior al de la percepción de la indemnización y el anterior al del reingreso.",
+  "clave": "051"
+ },
+ {
+  "articulo": 52,
+  "pagina": null,
+  "epigrafe": null,
+  "ubicacion": "Capítulo XI: Disposiciones Generales",
+  "texto": "-Sin reglamentar.\n(Nota Infoleg: por Decreto N°2179/86 B.O. 20/4/1987se aclara que, conforme las previsiones del art. 3° del presente decreto y del art. 7 del Decreto N°101/85, la Secretaría de la Función Pública de la Presidencia de la Nación es el órgano encargado de dictar las normas aclaratorias e interpretativas de todos aquellos regímenes a los cuales el régimen aprobado por el presente Decreto remite con el objeto de reglamentar el Régimen Básico de la Función Pública Ley N°22.140, aún cuando no contemplen dicha facultad en sus respectivos textos)\n(Nota Infoleg: por art. 3 del Decreto N°1596/99 del 9/12/99 se derogó el presente Decreto en cuanto se opusiera al Reglamento aprobado por el mismo. Por art. 2 del Decreto N° 69/2000 se derogó el Decreto N°. 1596/99 B.O. 24/1/2000, manteniéndose en vigencia las disposiciones derogadas por su art. 3)",
+  "clave": "052"
+ }
+]
