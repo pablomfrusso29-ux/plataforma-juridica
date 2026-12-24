@@ -30,14 +30,16 @@ EPIGRAFE = re.compile(r'^([A-ZÁÉÍÓÚÑ ]{5,60})\.-? (?=\S)')
 
 DISP_3 = ('La Disposición 3/2026 (B.O. 6/2/2026) aclara este artículo: el consumidor debe cumplir los pasos de verificación '
           'de identidad y seguridad del proveedor, si son razonables, por medios habituales y solo para ese fin')
+DISP_753 = 'Atención: la Resolución 9/2004 que menciona la nota fue derogada por la Disposición 753/2025 (B.O. 7/7/2025)'
 
 NORMAS = [
     dict(id='res-nac-53-03', pagina='resolucion-53-2003-84410.actualizacion', tipo='Resolución',
          titulo='Resolución 53/2003 — Cláusulas abusivas en contratos de consumo', sancion='21/04/2003', publicacion='24/04/2003',
          url=f'{ANEXOS}/80000-84999/84410/texact.htm', orden=22, articulos=['1', '2', '3', '4'], control='377/ 2026',
          nota='Lista enunciativa de cláusulas abusivas (art. 37 de la Ley 24.240). El Anexo es el que puso la Disposición 377/2026, '
-              'desde el 11/03/2026. Para medicina prepaga, telefonía móvil y servicios financieros hay que mirar además la '
-              'Resolución 9/2004, que no está cargada.', propias={}),
+              'desde el 11/03/2026. La Resolución 9/2004, que tenía reglas propias para medicina prepaga, telefonía móvil y '
+              'servicios financieros, está derogada desde el 07/07/2025 (Disposición 753/2025).',
+         propias={'1': DISP_753, '2': DISP_753}),
     dict(id='dis-nac-137-24', pagina='disposicion-137-2024-399989.texto', tipo='Disposición',
          titulo='Disposición 137/2024 — Consumidor en situación vulnerable', sancion='28/05/2024', publicacion='30/05/2024',
          url=f'{ANEXOS}/395000-399999/399989/norma.htm', orden=23, articulos=[str(n) for n in range(1, 8)], control='VENTANILLA ÚNICA',
@@ -60,6 +62,7 @@ NORMAS = [
 MODIFICATORIAS = [
     ('res-nac-53-03', 'Resolución 26/2003', 'Sustituyó el Anexo y prorrogó el plazo del art. 2. Hoy rige el Anexo de la Disposición 377/2026.', 87667, '2003-08-14'),
     ('res-nac-53-03', 'Resolución 994/2021', 'Incorporó incisos al Anexo. Hoy rige el Anexo de la Disposición 377/2026.', 354809, '2021-10-01'),
+    ('res-nac-53-03', 'Disposición 753/2025', 'Derogó la Resolución 9/2004, que complementaba esta norma para medicina prepaga, telefonía móvil y servicios financieros.', 414863, '2025-07-07'),
     ('res-nac-53-03', 'Disposición 377/2026', 'Sustituyó el Anexo: es la lista vigente de cláusulas abusivas.', 423801, '2026-03-11'),
     ('dis-nac-954-25', 'Disposición 3/2026', 'Aclara los arts. 1 y 4: verificación de identidad y seguridad al pedir el arrepentimiento o la baja.', 423007, '2026-02-06'),
     ('res-nac-446-25', 'Resolución 271/2026', 'Sustituyó el Anexo de juegos y apuestas e incorporó el art. 8 bis.', 428649, '2026-08-06'),
