@@ -173,6 +173,18 @@ Pública en `/privacidad` (se ve sin iniciar sesión y está enlazada desde Ingr
 
 `/herramientas` se usa sin cuenta: la calculadora de plazos (la misma de la app, sin subir cédulas ni agendar) y el contador de días hábiles entre dos fechas (`src/lib/plazos/contador.ts`, probado contra el motor de plazos). Están enlazadas desde Ingresar.
 
+## Base propia de fallos
+
+El tablero cita fallos de esta base (migración `20270106000000_base_de_fallos.sql`, prueba `supabase/tests/99e-base-de-fallos.sql`), no de la web.
+
+- `fallos`: la ficha con el enlace oficial. Sin `controlado_el` no se cita; sin `publicado` los usuarios no lo ven (falta resolver el permiso para mostrarlos en un servicio pago).
+- `fallo_paginas`: el texto por página, solo para el servidor.
+- `fallo_pasajes`: el pasaje literal con su página, qué decide y a quién ayuda. La base rechaza un pasaje verificado que no esté copiado de esa página. En los escaneados una persona puede controlarlo contra el PDF, y queda su firma.
+- `fuente_voces` con `fuente_tipo = 'fallo'`: las voces del tesauro.
+- `buscar_fallos(q, voces, limite)`: solo para el servidor. Una fila por página, hasta 2 por fallo. Si no devuelve nada, la base no tiene fallos sobre el tema.
+
+Para preparar una carga: poné los PDF bajados del sitio oficial y `fichas.csv` en una carpeta fuera del repositorio y corré `python3 scripts/cargar-fallos.py CARPETA > carga.sql` (necesita `poppler-utils`, `tesseract-ocr` y `tesseract-ocr-spa`). El script controla que cada PDF sea el fallo de su ficha, no descarga nada y no se conecta a ninguna base.
+
 ## Índice de fallos de Tierra del Fuego
 
 Tabla `fallos_tdf` (migración `20261231000000_fallos_tdf.sql`, prueba `supabase/tests/97-fallos.sql`): por cada fallo publicado en el sitio oficial del Poder Judicial se guardan la cita, el enlace oficial, un sumario propio y voces del tesauro; el texto completo no se copia. Los usuarios con cuenta ven solo los indexados y buscan en Biblioteca → Fallos de Tierra del Fuego (búsqueda en español sobre carátula, tribunal, materia y sumario).
@@ -297,6 +309,8 @@ psql -d pjtest -1 -f supabase/migrations/20270103000000_redaccion_escritos.sql
 psql -d pjtest -f supabase/tests/99b-redaccion.sql
 psql -d pjtest -1 -f supabase/migrations/20270105000000_tablero_por_pasos.sql
 psql -d pjtest -f supabase/tests/99d-tablero-por-pasos.sql
+psql -d pjtest -1 -f supabase/migrations/20270106000000_base_de_fallos.sql
+psql -d pjtest -f supabase/tests/99e-base-de-fallos.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.
