@@ -1235,7 +1235,7 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - fuerza: vinculante (norma aplicable o fallo obligatorio para el tribunal que resuelve), orientadora (fallos de otros tribunales, dictámenes) o doctrinaria.
    - cita: solo para fragmentos W, la cita tal como surge del fragmento (tribunal, carátula, fecha; o norma y artículo). Para las demás, cadena vacía.
    - pasaje: la frase o el párrafo corto (de 1 a 3 oraciones) que respalda el por_que, copiado letra por letra del contenido de esa candidata, sin cambiar ni agregar nada. El abogado lo ve marcado en el documento oficial. Si ningún pasaje del contenido lo respalda, cadena vacía.
-   Incluí también las que juegan en contra: el abogado tiene que verlas.
+   Incluí también las que juegan en contra: el abogado tiene que verlas. Si un dictamen de la lista trata el mismo supuesto (por ejemplo, cesantía por abandono de servicio), va aunque un fallo o una norma local lo superen: la otra parte lo puede citar. Decí en por_que qué lo supera.
    En los fallos J, además:
    - Fijate cómo terminó y qué hechos tenía. Si la doctrina ayuda pero el que estaba en el lugar del cliente perdió, decilo en por_que con el motivo (por ejemplo "exige sumario previo, aunque el agente perdió porque ahí sí hubo sumario"). La otra parte lo va a señalar. Si no surge cómo terminó, no lo afirmes.
    - Si trae ficha, compará los hechos que lo distinguen con los del cliente: por_que dice en qué se parecen o en qué se diferencian, y la posicion sale de esa comparación. Un hecho que el relato no cuenta queda como algo a confirmar.
@@ -2301,7 +2301,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
 
   const vacias = CLASES.filter((c) => c !== 'Fallos' && (c !== 'Normativa' || citadas.length === 0)).filter((c) => !fuentes.some((f) => f.clase === c));
   const sinFallos = fuentes.some((f) => f.clase === 'Fallos') ? '' : 'Fallos: la base propia todavía no tiene ninguno que aplique a este problema.';
-  const huecos = [sinFallos, ...datos.huecos, s2.huecos.trim(), vacias.length ? `Sin fuente encontrada en: ${vacias.join(', ')}.` : ''].filter(Boolean);
+  const huecos = [sinFallos, ...datos.huecos, s2.huecos.trim(), vacias.length ? `Ninguna fuente de la Biblioteca elegida en: ${vacias.join(', ')}. Puede haber alguna que no se consideró aplicable.` : ''].filter(Boolean);
   const regla = s2.plazo.regla_id in REGLAS_PLAZO ? s2.plazo.regla_id : null;
   const notificacion = /^\d{4}-\d{2}-\d{2}$/.test(s2.plazo.notificacion) ? s2.plazo.notificacion : null;
   const { error: errorGuardar } = await admin
