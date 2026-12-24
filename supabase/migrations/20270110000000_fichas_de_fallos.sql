@@ -13,12 +13,12 @@ create table public.fallo_fichas (
   -- [{ hecho, pagina, pasaje }]: lo que permite distinguirlo de otro caso.
   hechos jsonb not null default '[]' check (jsonb_typeof(hechos) = 'array'),
   -- [{ regla, lado, decisiva, pagina, pasaje, origen, de_quien }]. origen: mayoria,
-  -- disidencia, cita_de_otro_fallo o alegato_de_parte. Un alegato
-  -- no se cita nunca.
+  -- voto_concurrente (lo sostienen algunos jueces, no la mayoría), disidencia,
+  -- cita_de_otro_fallo o alegato_de_parte. Un alegato no se cita nunca.
   doctrina jsonb not null default '[]' check (jsonb_typeof(doctrina) = 'array'),
   -- [{ cita, tribunal, uso, pagina }]. uso: sigue, distingue, se_aparta o menciona.
   precedentes jsonb not null default '[]' check (jsonb_typeof(precedentes) = 'array'),
-  -- Lo que objetó el segundo control y tiene que mirar una persona.
+  -- [{ campo, problema, correccion, aplicada }]: lo que objetó el segundo control.
   dudas jsonb not null default '[]' check (jsonb_typeof(dudas) = 'array'),
   modelo text,
   estado text not null default 'no_revisada' check (estado in ('no_revisada', 'revisada')),

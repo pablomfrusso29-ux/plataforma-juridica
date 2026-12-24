@@ -185,6 +185,14 @@ El tablero cita fallos de esta base (migración `20270106000000_base_de_fallos.s
 
 Para preparar una carga: poné los PDF bajados del sitio oficial y `fichas.csv` en una carpeta fuera del repositorio y corré `python3 scripts/cargar-fallos.py CARPETA > carga.sql` (necesita `poppler-utils`, `tesseract-ocr` y `tesseract-ocr-spa`). El script controla que cada PDF sea el fallo de su ficha, no descarga nada y no se conecta a ninguna base.
 
+### Ficha de cada fallo
+
+`fallo_fichas` (migración `20270110000000_fichas_de_fallos.sql`, prueba `supabase/tests/99f-fichas-de-fallos.sql`) guarda, una sola vez por fallo, quién ganó y por qué, los hechos que lo distinguen, la doctrina con su pasaje y de quién es, y los precedentes. La base rechaza un pasaje que no esté copiado de su página. Nace como `no_revisada`; un abogado la pasa a `revisada`.
+
+La arma la función `leer-fallos`, que no hace nada sin una orden en `fallo_ordenes`. El id de la orden es la clave: sirve una vez y vence a los 15 minutos. Los pasos son `extraer`, `recoger`, `controlar` (segunda lectura completa, que busca errores en la ficha) y `recoger`. Las respuestas y su costo quedan en `fallo_lecturas`. Una persona resuelve las objeciones del control y recién ahí se carga la ficha. Entre lecturas, en el servidor queda publicada una versión que no hace nada.
+
+La primera lectura, de 72 fallos, costó US$7,18 con las dos pasadas. El tope de US$15 cuenta todo lo gastado desde el principio.
+
 ## Índice de fallos de Tierra del Fuego
 
 Tabla `fallos_tdf` (migración `20261231000000_fallos_tdf.sql`, prueba `supabase/tests/97-fallos.sql`): por cada fallo publicado en el sitio oficial del Poder Judicial se guardan la cita, el enlace oficial, un sumario propio y voces del tesauro; el texto completo no se copia. Los usuarios con cuenta ven solo los indexados y buscan en Biblioteca → Fallos de Tierra del Fuego (búsqueda en español sobre carátula, tribunal, materia y sumario).
