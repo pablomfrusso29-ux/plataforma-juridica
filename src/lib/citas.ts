@@ -70,6 +70,15 @@ export function urlEnPagina(url: string, pagina: number | null, sitio: Sitio | n
   return `${base}#page=${pagina}`;
 }
 
+/**
+ * El PDF para el visor del navegador: sin la columna de miniaturas y ajustado
+ * al ancho, para que se lea. Los visores que no conocen estas opciones las ignoran.
+ */
+export function urlParaVisor(url: string): string {
+  if (!/\.pdf(?=$|[?#])/i.test(url)) return url;
+  return `${url}${url.includes('#') ? '&' : '#'}navpanes=0&view=FitH`;
+}
+
 export type ModoVisor =
   /** El texto oficial está en nuestra base (artículo, CCyC, sumario validado). */
   | { tipo: 'texto'; texto: string }
@@ -162,4 +171,13 @@ export function dondeLeer(f: Pick<FuenteProblema, 'url' | 'pagina' | 'organo'>):
   const sitio = sitioDe(f.url);
   const pagina = f.pagina ?? paginaDe(f.url);
   return [f.organo || sitio?.nombre, pagina ? `p. ${pagina}` : null].filter(Boolean).join(' · ');
+}
+
+/**
+ * Nombre corto de una norma para la lista de fuentes: «Ley 141, art. 26» y,
+ * aparte, el resto del título. Si el título no tiene esa forma, queda entero.
+ */
+export function nombreCorto(titulo: string): { corto: string; resto: string | null } {
+  const m = /^(Ley|Decreto)\b(?:\s+(?:provincial|nacional|territorial))?\s+(?:N\.?\s?[º°]\s*)?(\d[\d./]*)\s+[—–-]\s+(.+),\s+(arts?\.\s.+)$/i.exec(titulo.trim());
+  return m ? { corto: `${m[1]} ${m[2]}, ${m[4]}`, resto: m[3] } : { corto: titulo, resto: null };
 }

@@ -22,6 +22,25 @@ export const color = {
   okSuave: '#E8F5EC',
 };
 
+/**
+ * Tablero de análisis, estilo «Mesa de trabajo»: menú azul noche, paneles
+ * blancos sobre gris y azul para las acciones. Solo se usa en esa pantalla.
+ */
+export const mesa = {
+  fondo: '#EEF0F3',
+  menu: '#14233A',
+  menuTexto: '#DBE3EE',
+  menuLinea: '#34445E',
+  borde: '#D5DAE0',
+  linea: '#DFE3E8',
+  texto: '#14202E',
+  textoSuave: '#4F5B69',
+  acento: '#1B4F8F',
+  acentoSuave: '#E4EDF8',
+  vence: '#FFE7D1',
+  venceTexto: '#7A2E06',
+};
+
 /** Títulos con serifa (se cargan en el layout raíz; si no cargó, se usa la letra del sistema). */
 export const fuenteTitulo = 'Newsreader_600SemiBold';
 
