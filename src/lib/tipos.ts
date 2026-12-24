@@ -396,7 +396,9 @@ export type Problema = {
   tablero_at: string | null;
   contraargumentos: { argumento: string; respuesta: string }[];
   /** Pasos con el escrito que llevan; los tableros viejos guardaban solo texto (ver pasosDeEstrategia). */
-  estrategia: (string | { paso: string; escrito: string | null })[];
+  estrategia: (string | PasoGuardado)[];
+  /** Qué opción eligió el abogado en cada paso que era una decisión (paso → opción). Falta si la base no tiene la migración. */
+  decisiones?: Record<string, string>;
   /** Lado del cliente: el particular o la administración. */
   lado?: 'particular' | 'administracion' | null;
   riesgos: string[];
@@ -408,12 +410,45 @@ export type Problema = {
 /** Etapa del armado del tablero de un problema. */
 export type EstadoTablero = 'voces' | 'biblioteca' | 'web' | 'armando' | 'estrategia' | 'listo' | 'error' | null;
 
+/** Para cuándo es un paso de «Qué hacer». */
+export type Cuando = 'ya' | 'proximos' | 'despues';
+
+/** Uno de los caminos entre los que hay que elegir. */
+export type OpcionDePaso = {
+  titulo: string;
+  /** Lo que hace falta para tomarlo (por ejemplo, un depósito). */
+  requiere: string;
+  a_favor: string;
+  en_contra: string;
+  /** El paso concreto si se elige este camino. */
+  paso: string;
+  detalle: string;
+  escrito: string | null;
+};
+
+/** Un paso de la estrategia como lo guarda el servidor; los viejos solo traen paso y escrito. */
+export type PasoGuardado = {
+  paso: string;
+  escrito: string | null;
+  detalle?: string | null;
+  cuando?: Cuando;
+  /** Es el paso que cumple con el plazo de `plazo_sugerido`. */
+  vence?: boolean;
+  /** Depende de que elijan el abogado o el cliente. */
+  decision?: boolean;
+  opciones?: OpcionDePaso[];
+  /** Título de la opción de otro paso de la que depende este. */
+  solo_con?: string | null;
+};
+
 export type PlazoSugerido = {
   /** Id de una regla de src/lib/plazos/reglas.ts, o null si ninguna aplica. */
   regla_id: string | null;
   /** Fecha de notificación si surge del relato (AAAA-MM-DD). */
   notificacion: string | null;
   motivo: string | null;
+  /** Días que indicó la propia notificación, si no son los de la norma. */
+  dias_informados?: number | null;
 };
 
 export type ClaseFuente = 'Normativa' | 'Precedentes' | 'Fallos' | 'Doctrina';

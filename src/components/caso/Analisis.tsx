@@ -7,7 +7,8 @@ import { Bloque, BusquedaGuardada, EtiquetasProblema, FaltaSaber, hayBusquedaGua
 import { color } from '@/components/tema';
 import { Boton, Columnas, Etiqueta, TextoSuave } from '@/components/ui';
 import { estadoDelArgumento } from '@/lib/argumentos';
-import { pasosDeEstrategia } from '@/lib/redaccion';
+import { hoyISO } from '@/lib/fechas';
+import { loQueSigue, NOMBRE_CUANDO, ordenarQueHacer, pasosEnOrden } from '@/lib/que-hacer';
 import { NOMBRE_TIPO_FUENTE } from '@/lib/tipos';
 
 import type { DatosFicha } from './tipos';
@@ -24,7 +25,7 @@ export function Analisis({
   const { caso, problema } = datos;
   const clienteId = caso.cliente_id;
   const consultaId = caso.consulta_id ?? problema?.consulta_id;
-  const pasos = pasosDeEstrategia(problema?.estrategia);
+  const pasos = problema ? pasosEnOrden(ordenarQueHacer(problema, hoyISO())) : [];
   const analizar = () => router.push({ pathname: '/clientes/analizar', params: { clienteId, casoId: caso.id } });
 
   return (
@@ -85,10 +86,18 @@ export function Analisis({
                 {pasos.length > 0 ? (
                   <View>
                     <Text style={{ fontSize: 13, fontWeight: '600', color: color.textoSuave, paddingBottom: 6 }}>Pasos</Text>
-                    {pasos.map((x, i) => (
-                      <Text key={i} selectable style={{ fontSize: 14, lineHeight: 20, color: color.texto, paddingVertical: 4 }}>
-                        {i + 1}. {x.paso}
-                      </Text>
+                    {pasos.map(({ paso, cuando }, i) => (
+                      <View key={i} style={{ paddingVertical: 4, gap: 4, alignItems: 'flex-start' }}>
+                        {cuando === 'ya' || paso.decision ? (
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                            {cuando === 'ya' ? <Etiqueta texto={NOMBRE_CUANDO.ya} tono="urgente" /> : null}
+                            {paso.decision && !paso.elegida ? <Etiqueta texto="Decisión" tono="primario" /> : null}
+                          </View>
+                        ) : null}
+                        <Text selectable style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>
+                          {i + 1}. {loQueSigue(paso).paso}
+                        </Text>
+                      </View>
                     ))}
                   </View>
                 ) : null}

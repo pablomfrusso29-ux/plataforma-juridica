@@ -363,6 +363,11 @@ export async function guardarAveriguadas(problemaId: string, preguntas: string[]
   o(await supabase.from('problemas').update({ preguntas_averiguadas: preguntas }).eq('id', problemaId).select('id'));
 }
 
+/** Guarda qué opción eligió el abogado en los pasos que eran una decisión. */
+export async function guardarDecisiones(problemaId: string, decisiones: Record<string, string>) {
+  o(await supabase.from('problemas').update({ decisiones }).eq('id', problemaId).select('id'));
+}
+
 /** Acepta el problema: crea el caso con su etapa y su primera tarea. Devuelve el id del caso. */
 export async function aceptarProblema(problemaId: string): Promise<string> {
   const { data, error } = await supabase.rpc('aceptar_problema', { p_problema_id: problemaId });
@@ -401,6 +406,8 @@ export type DatosTablero = {
   escritos: EscritoProblema[];
   /** Matriz de argumentos; null si la base todavía no tiene la migración. */
   argumentos: Argumento[] | null;
+  /** Vencimientos ya agendados en los casos de estos problemas. */
+  agendados: { caso_id: string; titulo: string }[];
 };
 
 export async function obtenerTablero(consultaId: string): Promise<DatosTablero | null> {
@@ -410,12 +417,14 @@ export async function obtenerTablero(consultaId: string): Promise<DatosTablero |
   if (!consulta) return null;
   const problemas = await listarProblemas(consultaId);
   const ids = problemas.map((p) => p.id);
-  if (ids.length === 0) return { consulta, cliente: consulta.clientes, problemas, fuentes: [], voces: [], escritos: [], argumentos: null };
-  const [fuentes, voces, escritos, argumentos] = await Promise.all([
+  if (ids.length === 0) return { consulta, cliente: consulta.clientes, problemas, fuentes: [], voces: [], escritos: [], argumentos: null, agendados: [] };
+  const casoIds = [...new Set(problemas.flatMap((p) => (p.caso_id ? [p.caso_id] : [])))];
+  const [fuentes, voces, escritos, argumentos, agendados] = await Promise.all([
     supabase.from('problema_fuentes').select('*').in('problema_id', ids).order('orden'),
     supabase.from('problema_voces').select('problema_id, voz_id, origen, voces(id, nombre)').in('problema_id', ids),
     listarProyectos(ids),
     listarArgumentos(ids),
+    casoIds.length ? supabase.from('vencimientos').select('caso_id, titulo').in('caso_id', casoIds) : null,
   ]);
   return {
     consulta,
@@ -426,6 +435,7 @@ export async function obtenerTablero(consultaId: string): Promise<DatosTablero |
     voces: voces.error ? [] : (voces.data as unknown as VozDeProblema[]),
     escritos,
     argumentos,
+    agendados: agendados ? o(agendados) : [],
   };
 }
 
