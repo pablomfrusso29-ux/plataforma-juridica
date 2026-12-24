@@ -64,10 +64,27 @@ CON_DANO = 'caracteres dañados'
 
 
 def reparar(t):
-    """Repone las letras que se pueden reconocer. La «á» se perdió en la página
-    (quedó un espacio), así que la norma lleva un aviso."""
+    """Repone las letras que se pueden reconocer. En algunas páginas la «á» se
+    perdió (quedó un espacio común), así que la norma lleva un aviso."""
     t = re.sub(r'(?<=[a-zA-Z])[¡¢£¤]|[¡¢£¤](?=[a-z])|(?<=\d)§', lambda m: DOS[m[0]], t)
     return re.sub(r"(?<=[a-zA-Z])'(?=[a-z])", 'é', t)
+
+
+# Párrafos de Windows leídos con la tabla de DOS («ArtÝculo», «serß»): el cambio es
+# letra por letra, así que se reponen sin perder nada.
+WINDOWS = {'ß': 'á', 'Ú': 'é', 'Ý': 'í', '¾': 'ó', '·': 'ú', '±': 'ñ', '³': 'ü', '¦': '°'}
+CRUZADO = re.compile(r'[a-z][Ý¾±](?=[a-z])|[a-z]ß|[a-z]·[a-z]|CAP-TULO')
+
+
+def descruzar(t):
+    if not CRUZADO.search(t):
+        return t
+    t = t.replace('CAP-TULO', 'CAPÍTULO').replace('C-MARA', 'CÁMARA')
+    return re.sub(r'[ßÝ¾±³]|(?<=N)¦|(?<=[a-zA-Z])·(?=[a-z])|(?<![A-Z])Ú(?=[a-z])', lambda m: WINDOWS[m[0]], t)
+
+
+# La «á» perdida en un futuro plural: «deber n» solo puede ser «deberán».
+SIN_A = re.compile(r'(?<=[a-z]r) n\b(?![).°º])')
 
 
 def limpio(t):
@@ -107,8 +124,12 @@ def nota(avisos):
             faltan += [str(k) for k in range(int(m[1]) + 1, int(m[2]))]
     if faltan:
         t += f" En la publicación de SAIJ no figura{'n' if len(faltan) > 1 else ''} como artículo aparte: {', '.join(faltan)}."
+    for a in avisos:
+        m = re.match(r'el art\. (\d+) figura como (\d+)', a)
+        if m:
+            t += f' El artículo {m[1]} figura con el número {m[2]} en la publicación de SAIJ.'
     if CON_DANO in avisos:
-        t += ' La página de SAIJ tiene letras dañadas: se repusieron las reconocibles, pero faltan otras.'
+        t += ' La página de SAIJ tiene letras dañadas: se repusieron las reconocibles, pero pueden faltar otras.'
     if SIN_ARTICULADO in avisos:
         t += ' Tiene un anexo sin artículos numerados, que se lee en la página oficial.'
     if any('nota de derogación suelta' in a for a in avisos):
@@ -166,11 +187,24 @@ def leer(pagina):
     a = a[: a.find('</article>')]
     if not a:
         raise ValueError('la página no trae la norma')
+    if len(DANADO.findall(limpio(a))) >= 3:
+        # En estas páginas la «á» quedó como espacio duro.
+        a = re.sub(r'(?<=[a-zA-Z])\xa0(?=[a-z ,.;:<])|(?<= )\xa0(?=[a-z])', 'á', a)
     parrafos = [(m[1] or '', limpio(m[2])) for m in re.finditer(r"<p(?: class='([^']*)')?>(.*?)</p>", a, re.S)]
     parrafos = [(c, t) for c, t in parrafos if t and 'firmantes' not in c]
+    parrafos = [(c, descruzar(t)) for c, t in parrafos]
+    parrafos = [('titulo-particion' if c == 'texto-articulo' and re.match(r'CAPÍTULO [IVX]+ [A-ZÁ ]+$', t) else c, t) for c, t in parrafos]
+    # «ARTICULO.- …»: al primer artículo le falta el número.
+    primero = next((i for i, (c, t) in enumerate(parrafos) if c == 'texto-articulo'), None)
+    if primero is not None:
+        c, t = parrafos[primero]
+        parrafos[primero] = (c, re.sub(r'^ART[IÍ]CULO\s*\.\s*-', 'ARTICULO 1.-', t))
     danado = sum(len(DANADO.findall(t)) for _, t in parrafos) >= 3
     if danado:
         parrafos = [(c, reparar(t)) for c, t in parrafos]
+    if any(SIN_A.search(t) for _, t in parrafos):
+        danado = True
+        parrafos = [(c, SIN_A.sub('án', t)) for c, t in parrafos]
     # Los primeros párrafos sin clase son el encabezado de la ficha. Más abajo
     # SAIJ repite títulos, sueltos o pegados al artículo que sigue.
     cuerpo, titulo = [], None
@@ -238,6 +272,11 @@ def leer(pagina):
             elif n == 1 and anexo_nuevo and arts:
                 nserie += 1
                 serie, toma = nombre_de_serie(anexo_nuevo, donde.get(0) == anexo_nuevo), True
+            elif n > ultimo + 1 and not comillas[i] and arts and [q[0] for j, q in cands.items() if j > i][:1] == [ultimo + 2] \
+                    and not any(q[0] == ultimo + 1 for j, q in cands.items() if j > i):
+                # Número mal escrito en la fuente: 58, 69, 60.
+                avisos.append(f'el art. {ultimo + 1} figura como {n} en la fuente')
+                n, toma = ultimo + 1, True
             elif n > ultimo + 1:
                 sigue = any(q[0] == ultimo + 1 for j, q in cands.items() if j > i)
                 if not sigue and n - ultimo <= 10:
