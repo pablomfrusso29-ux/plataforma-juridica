@@ -1146,6 +1146,8 @@ const MAXIMO_CITADAS = 8;
 /** Páginas de fallos de la base propia que lee la IA, y cuánto de cada una. */
 const PAGINAS_DE_FALLOS = 12;
 const LARGO_PAGINA_FALLO = 5000;
+/** Fallos distintos entre los que elige la IA, sumando todas las búsquedas. */
+const MAXIMO_FALLOS_CANDIDATOS = 15;
 /** La resolución está al final: se lee de estas últimas páginas. */
 const PAGINAS_DEL_FINAL = 3;
 const LARGO_DESENLACE = 1200;
@@ -1228,7 +1230,8 @@ const INSTRUCCIONES_VOCES = `Sos asistente de un estudio jurídico de Tierra del
 Te paso un problema jurídico y la lista cerrada de voces del tesauro del estudio (id y nombre). Elegí:
 - voces: de 2 a 5 ids de la lista que mejor describan el problema. Solo ids que estén en la lista; nunca inventes voces.
 - ccyc: números de artículos del Código Civil y Comercial de la Nación que probablemente apliquen (hasta 10). El servidor trae el texto oficial de cada uno y después se decide si aplica; si la materia no es civil o comercial, devolvé la lista vacía.
-- busqueda: de 3 a 8 palabras clave para buscar en la biblioteca.`;
+- busqueda: de 3 a 8 palabras clave para buscar en la biblioteca.
+- cuestiones: de 2 a 5 búsquedas para encontrar fallos, una por cada cuestión jurídica que tendría que resolver un tribunal. Cada una, de 3 a 7 palabras, con los términos que usaría una sentencia y sin los hechos del caso: un fallo útil puede venir de un caso con otros hechos. Por ejemplo, si a un comercio lo clausuraron sin recibirle la prueba: «debido proceso falta de producción de prueba», «motivación del acto administrativo», «proporcionalidad de la sanción». Incluí lo que probablemente oponga la otra parte y, si hay un plazo para recurrir o demandar, qué pasa si venció (por ejemplo, «acto firme y consentido plazo vencido»).`;
 
 const INSTRUCCIONES_TABLERO = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina. Escribís en español rioplatense, claro, corto y concreto: el abogado lee esto en un tablero, no en un informe.
 
@@ -1254,13 +1257,14 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
 2. contraargumentos: lo que probablemente diga la otra parte y cómo responderlo (de 2 a 5).
 3. estrategia: de 3 a 6 pasos concretos, primero el más urgente: el abogado ve arriba y destacado lo que hay que hacer ya. Para cada uno:
    - paso: qué hacer, empezando con un verbo y en menos de doce palabras. Si hay que hacer varias cosas, son varios pasos.
-   - detalle: una o dos oraciones con cómo se hace, qué requisito tiene o por qué importa, y su norma si está en las listas. No repitas el paso ni calcules fechas: las calcula la app.
+   - detalle: una o dos oraciones con cómo se hace, qué requisito tiene o por qué importa, y su norma si está en las listas. No repitas el paso ni calcules fechas: las calcula la app. En ningún campo escribas «hoy», «mañana» ni «esta semana»: el abogado puede leerlo otro día. La urgencia va en cuando.
    - escrito: el id del escrito de la lista de redacciones que hay que presentar o preparar en ese paso, o "ninguno" si no termina en un escrito (por ejemplo, pedir documentos al cliente).
    - cuando: "ya" si tiene que estar hecho antes de que venza el plazo que corre, si ese plazo puede estar vencido o si sin ese paso no se puede presentar a tiempo; "proximos" si conviene hacerlo pronto pero no vence ahora; "despues" si depende de algo que todavía no pasó (una respuesta, un rechazo, una sentencia).
    - vence: true solo en el paso con el que se cumple el plazo del punto 5; a lo sumo uno. En los demás, false.
    - decision: true si el paso depende de que elijan el abogado o el cliente.
    - opciones: si hay que elegir ahora entre caminos distintos (por ejemplo, apelar o pagar con descuento), un solo paso con los caminos acá, no un paso para cada uno: de 2 a 3 opciones. titulo (de una a cuatro palabras, con verbo), requiere (qué hace falta, con el monto si surge del relato), a_favor y en_contra (una oración corta cada uno, sin prometer resultados), y paso, detalle y escrito con lo que hay que hacer si se elige esa. Si no hay nada que elegir ahora, lista vacía.
    - solo_con: si el paso solo tiene sentido con una de esas opciones, su titulo exacto; si no, cadena vacía.
+   Si el recurso no suspende por sí solo lo que decidió el acto (una multa, una clausura, una cesantía) y las normas de las listas permiten pedir la suspensión, no alcanza con avisarlo en riesgos: va un paso para pedirla, con el escrito "pedido-suspension" si está en la lista. Si solo tiene sentido con una de las opciones, poné su titulo en solo_con. Si el camino elegido ya cumple con el acto (por ejemplo, pagar), no hace falta.
 4. riesgos: de 1 a 4, cada uno en una línea.
 5. plazo: si alguna de las reglas de plazos de la lista aplica a lo que hay que hacer ahora, su id y la fecha de notificación si surge del relato (AAAA-MM-DD, si no, cadena vacía), y en motivo una línea que explique. Si ninguna aplica, regla_id "ninguna" y explicá en motivo qué plazo podría estar corriendo y que hay que verificarlo, sin calcular fechas. En dias_informados, cuántos días para recurrir o contestar indicó la propia notificación o el acto, solo si el relato lo dice y no son los de la regla; si no, 0.
 6. escrito: el id del escrito precargado que conviene preparar, o "ninguno".
@@ -1690,11 +1694,12 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
         schema: {
           type: 'object',
           additionalProperties: false,
-          required: ['voces', 'ccyc', 'busqueda'],
+          required: ['voces', 'ccyc', 'busqueda', 'cuestiones'],
           properties: {
             voces: { type: 'array', items: { type: 'integer' } },
             ccyc: { type: 'array', items: { type: 'integer' } },
             busqueda: { type: 'string' },
+            cuestiones: { type: 'array', items: { type: 'string' } },
           },
         },
       },
@@ -1711,7 +1716,7 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
   });
   await consumo(ctx, r1);
   if (r1.stop_reason === 'refusal') throw new Rechazo('La IA no pudo analizar este problema.');
-  const s1 = salidaJson<{ voces: number[]; ccyc: number[]; busqueda: string }>(r1);
+  const s1 = salidaJson<{ voces: number[]; ccyc: number[]; busqueda: string; cuestiones: string[] }>(r1);
   const validas = new Set(listaVoces.map((v) => v.id));
   const vozIds = [...new Set(s1.voces.filter((id) => validas.has(id)))].slice(0, 5);
   await admin.from('problema_voces').delete().eq('problema_id', problemaId).eq('origen', 'ia');
@@ -1855,7 +1860,10 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
     if (faltan.length) console.warn('ccyc sin texto', faltan.join(','));
   }
 
-  candidatas.push(...(await candidatasDeFallos(admin, q, vozIds)));
+  // Una búsqueda por cuestión: en una sola, las palabras de los hechos (el objeto,
+  // el rubro) no están en ningún fallo y bajan el parecido de todos.
+  const cuestiones = s1.cuestiones.map((c) => c.trim()).filter(Boolean).slice(0, 5);
+  candidatas.push(...(await candidatasDeFallos(admin, [...cuestiones, q], vozIds, await fallosYaElegidos(admin, problemaId))));
 
   // Biblioteca personal del abogado (con enlace).
   const { data: propias } = await admin
@@ -1890,14 +1898,66 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
   return { candidatas, informe: '', comentarios: Object.fromEntries(comentarioDe), huecos: huecosServidor };
 }
 
-/** Fallos de la base propia, con el enlace a la página justa. Si no hay, el tablero lo dice. */
-async function candidatasDeFallos(admin: SupabaseClient, q: string, voces: number[]): Promise<Candidata[]> {
-  const { data, error } = await admin.rpc('buscar_fallos', { q, voces: voces.length ? voces : null, limite: PAGINAS_DE_FALLOS });
-  if (error) {
-    console.error('buscar_fallos', error.message);
-    return [];
+/**
+ * Los fallos que el problema ya tenía de un análisis anterior, sin los que el
+ * abogado descartó. Se vuelven a evaluar aunque la búsqueda nueva no los traiga.
+ */
+async function fallosYaElegidos(admin: SupabaseClient, problemaId: string): Promise<FilaFallo[]> {
+  const { data: previos, error } = await admin
+    .from('problema_fuentes')
+    .select('fuente_id, cita, pagina')
+    .eq('problema_id', problemaId)
+    .eq('fuente_tipo', 'fallo')
+    .or('decision.is.null,decision.eq.aceptada')
+    .order('orden');
+  if (error) console.error('fallos ya elegidos', error.message);
+  const ids = ((previos ?? []) as { fuente_id: string }[]).map((f) => f.fuente_id);
+  if (ids.length === 0) return [];
+  const [{ data: fallos, error: errorFallos }, { data: paginas, error: errorPaginas }] = await Promise.all([
+    admin.from('fallos').select('id, tribunal, fecha, caratula, url, texto_calidad').in('id', ids).not('controlado_el', 'is', null),
+    admin.from('fallo_paginas').select('fallo_id, pagina, texto').in('fallo_id', ids).in('pagina', previos!.map((f) => f.pagina ?? 1)),
+  ]);
+  if (errorFallos || errorPaginas) console.error('fallos ya elegidos', errorFallos?.message, errorPaginas?.message);
+  return (previos as { fuente_id: string; cita: string | null; pagina: number | null }[]).flatMap((p) => {
+    const f = fallos?.find((x) => x.id === p.fuente_id);
+    if (!f) return [];
+    const pagina = p.pagina ?? 1;
+    const texto = paginas?.find((x) => x.fallo_id === f.id && x.pagina === pagina)?.texto ?? null;
+    return [{ fallo_id: f.id, tribunal: f.tribunal, fecha: f.fecha, caratula: f.caratula, cita: p.cita, url: f.url, pagina, texto, pasaje: null, regla: null, lado: null, verificado: false, texto_calidad: f.texto_calidad }];
+  });
+}
+
+/**
+ * Junta las búsquedas en una sola lista de fallos distintos: suma más el que
+ * aparece arriba y en varias cuestiones. Los previos van siempre, y primero.
+ */
+function juntarFallos<F extends { fallo_id: string }>(previos: F[], busquedas: F[][], maximo: number): F[] {
+  const elegidos = new Map(previos.map((f) => [f.fallo_id, [f]]));
+  const puntos = new Map<string, number>();
+  const filasDe = new Map<string, F[]>();
+  for (const filas of busquedas) {
+    [...new Set(filas.map((f) => f.fallo_id))].forEach((id, puesto) => {
+      puntos.set(id, (puntos.get(id) ?? 0) + 1 / (puesto + 2));
+      if (!filasDe.has(id)) filasDe.set(id, filas.filter((f) => f.fallo_id === id));
+    });
   }
-  const filas = ((data ?? []) as FilaFallo[]).filter((f) => f.url && !esDelTribunalDeCuentas(f.url));
+  for (const [id] of [...puntos].sort((a, b) => b[1] - a[1])) {
+    if (elegidos.size >= maximo) break;
+    if (!elegidos.has(id)) elegidos.set(id, filasDe.get(id)!);
+  }
+  return [...elegidos.values()].flat();
+}
+
+/** Fallos de la base propia, con el enlace a la página justa. Si no hay, el tablero lo dice. */
+async function candidatasDeFallos(admin: SupabaseClient, consultas: string[], voces: number[], previos: FilaFallo[]): Promise<Candidata[]> {
+  const busquedas = await Promise.all(
+    consultas.map(async (q) => {
+      const { data, error } = await admin.rpc('buscar_fallos', { q, voces: voces.length ? voces : null, limite: PAGINAS_DE_FALLOS });
+      if (error) console.error('buscar_fallos', error.message);
+      return ((data ?? []) as FilaFallo[]).filter((f) => f.url && !esDelTribunalDeCuentas(f.url));
+    }),
+  );
+  const filas = juntarFallos(previos, busquedas, MAXIMO_FALLOS_CANDIDATOS);
   const ids = [...new Set(filas.map((f) => f.fallo_id))];
   const fichas = await fichasDe(admin, ids);
   const desenlaces = await desenlacesDe(admin, ids.filter((id) => !fichas.has(id)));
@@ -2378,7 +2438,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   }
 
   const vacias = CLASES.filter((c) => c !== 'Fallos' && (c !== 'Normativa' || citadas.length === 0)).filter((c) => !fuentes.some((f) => f.clase === c));
-  const sinFallos = fuentes.some((f) => f.clase === 'Fallos') ? '' : 'Fallos: la base propia todavía no tiene ninguno que aplique a este problema.';
+  const sinFallos = fuentes.some((f) => f.clase === 'Fallos') ? '' : 'Fallos: la búsqueda en la base propia no encontró ninguno que aplique a este problema. Eso no quiere decir que no existan.';
   const huecos = [sinFallos, ...datos.huecos, s2.huecos.trim(), vacias.length ? `Ninguna fuente de la Biblioteca elegida en: ${vacias.join(', ')}. Puede haber alguna que no se consideró aplicable.` : ''].filter(Boolean);
   const regla = s2.plazo.regla_id in REGLAS_PLAZO ? s2.plazo.regla_id : null;
   const notificacion = /^\d{4}-\d{2}-\d{2}$/.test(s2.plazo.notificacion) ? s2.plazo.notificacion : null;

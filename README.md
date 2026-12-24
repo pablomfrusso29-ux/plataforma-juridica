@@ -187,7 +187,7 @@ El tablero cita fallos de esta base (migración `20270106000000_base_de_fallos.s
 - `fallo_paginas`: el texto por página, solo para el servidor.
 - `fallo_pasajes`: el pasaje literal con su página, qué decide y a quién ayuda. La base rechaza un pasaje verificado que no esté copiado de esa página. En los escaneados una persona puede controlarlo contra el PDF, y queda su firma.
 - `fuente_voces` con `fuente_tipo = 'fallo'`: las voces del tesauro.
-- `buscar_fallos(q, voces, limite)`: solo para el servidor. Una fila por página, hasta 2 por fallo. Si no devuelve nada, la base no tiene fallos sobre el tema.
+- `buscar_fallos(q, voces, limite)`: solo para el servidor. Una fila por página, hasta 2 por fallo. El análisis la llama una vez por cuestión jurídica (sin los hechos del caso, que no están en los fallos y bajan el parecido) y junta los resultados: hasta 15 fallos entre los que elige la IA. Al reanalizar, los fallos que el problema ya tenía vuelven a ser candidatos.
 
 Para preparar una carga: poné los PDF bajados del sitio oficial y `fichas.csv` en una carpeta fuera del repositorio y corré `python3 scripts/cargar-fallos.py CARPETA > carga.sql` (necesita `poppler-utils`, `tesseract-ocr` y `tesseract-ocr-spa`). El script controla que cada PDF sea el fallo de su ficha, no descarga nada y no se conecta a ninguna base.
 

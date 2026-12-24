@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import ts from 'typescript';
+
 import { ESCRITOS } from './escritos/catalogo';
 import { REGLAS } from './plazos';
 import {
@@ -315,4 +317,34 @@ test('los huecos se separan de a uno', () => {
     'Sin fuente encontrada en: Fallos.',
   ]);
   assert.deepEqual(huecosDelTablero({ tablero_huecos: null }), []);
+});
+
+/** Una función sin dependencias del servidor, para probarla acá. */
+function funcionDelServidor(nombre: string) {
+  const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
+  const desde = fn.indexOf(`function ${nombre}<`);
+  assert.ok(desde > 0, nombre);
+  const js = ts.transpile(fn.slice(desde, fn.indexOf('\n}\n', desde) + 2), { target: ts.ScriptTarget.ES2022 });
+  return new Function(`${js}; return ${nombre};`)();
+}
+
+test('los fallos de todas las cuestiones se juntan sin perder los que ya estaban', () => {
+  const juntar = funcionDelServidor('juntarFallos');
+  const f = (fallo_id: string, pagina = 1) => ({ fallo_id, pagina });
+  const ids = (filas: { fallo_id: string }[]) => filas.map((x) => x.fallo_id);
+  // «c» está segundo en dos búsquedas: pasa a los que aparecen primeros en una sola.
+  assert.deepEqual(ids(juntar([], [[f('a'), f('c')], [f('b'), f('c')]], 3)), ['c', 'a', 'b']);
+  // El fallo previo entra una sola vez, primero y aunque la búsqueda no lo traiga.
+  assert.deepEqual(ids(juntar([f('x')], [[f('a'), f('b')]], 2)), ['x', 'a']);
+  assert.deepEqual(ids(juntar([f('a')], [[f('a'), f('b')]], 5)), ['a', 'b']);
+  // Se conservan las dos páginas de un mismo fallo.
+  assert.deepEqual(juntar([], [[f('a', 3), f('a', 7)]], 5), [f('a', 3), f('a', 7)]);
+  assert.deepEqual(juntar([], [[]], 5), []);
+});
+
+test('la IA busca fallos por cuestión y no escribe fechas relativas', () => {
+  const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
+  assert.match(fn, /required: \['voces', 'ccyc', 'busqueda', 'cuestiones'\]/);
+  assert.match(fn, /En ningún campo escribas «hoy»/);
+  assert.match(fn, /un paso para pedirla, con el escrito "pedido-suspension"/);
 });
