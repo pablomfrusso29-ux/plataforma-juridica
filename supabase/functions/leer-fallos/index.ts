@@ -56,7 +56,7 @@ const ESQUEMAS = {
       decisiva: { type: 'boolean' },
       pagina,
       pasaje: texto,
-      origen: { type: 'string', enum: ['mayoria', 'disidencia', 'cita_de_otro_fallo', 'alegato_de_parte'] },
+      origen: { type: 'string', enum: ['mayoria', 'voto_concurrente', 'disidencia', 'cita_de_otro_fallo', 'alegato_de_parte'] },
       de_quien: texto,
     }),
     precedentes: lista({
@@ -84,8 +84,8 @@ const REGLAS = `Usá solo lo que dice el documento. No completes con lo que sepa
 Definiciones:
 - «particular» es la persona o empresa que litiga contra el Estado (agente, contratista, vecino); «administracion» es el Estado, un ente público o un municipio.
 - resultado: quién ganó al final, con todo lo que resolvió este fallo. Fijate en la parte resolutiva y en quién había apelado: rechazar el recurso de la administración es una victoria del particular. Si una parte ganó solo en algunos puntos, es «parcial». Si el fallo no define el conflicto (por ejemplo, ordena sustanciar, reenvía o resuelve solo la competencia), es «otro».
-- origen de cada doctrina: «mayoria» si la afirma este tribunal con sus palabras en el voto que ganó; «cita_de_otro_fallo» si el pasaje es la transcripción de otro fallo; «disidencia» si es de un voto que perdió; «alegato_de_parte» si es lo que dijo una parte, el dictamen fiscal o la sentencia apelada. Cuidado con los párrafos entre comillas o introducidos por fórmulas como «este Superior Tribunal sostuvo en…».
-- de_quien: si es una cita, el tribunal, el nombre y la fecha del fallo citado, como figuran en el documento; si es disidencia, de qué voto; si es un alegato, de quién. Si es de la mayoría, vacío.
+- origen de cada doctrina: «mayoria» si la afirma este tribunal con sus palabras y la comparten los votos necesarios para formar mayoría; «voto_concurrente» si la dicen solo uno o algunos jueces que votaron la solución ganadora, sin que los demás la compartan; «cita_de_otro_fallo» si el pasaje es la transcripción de otro fallo; «disidencia» si es de un voto que perdió; «alegato_de_parte» si es lo que dijo una parte, el dictamen fiscal o la sentencia apelada. Cuidado con los párrafos entre comillas o introducidos por fórmulas como «este Superior Tribunal sostuvo en…».
+- de_quien: si es una cita, el tribunal, el nombre y la fecha del fallo citado, como figuran en el documento; si es voto concurrente o disidencia, de qué juez; si es un alegato, de quién. Si es de la mayoría, vacío.
 - decisiva: verdadero si esa regla sostiene lo resuelto; falso si el tribunal la dice de paso o a mayor abundamiento.
 - Los números de página son los de las marcas <pagina n="…">, no los que aparezcan impresos.`;
 
@@ -102,7 +102,7 @@ Campos:
 - doctrina: de dos a seis reglas, las que un abogado citaría, ordenadas por importancia. regla: una oración en palabras propias. lado: a quién ayuda esa regla, aunque ese lado haya perdido el juicio. No incluyas alegatos de parte, salvo que haga falta para que nadie los confunda con lo que dijo el tribunal.
 - precedentes: los fallos que el tribunal usa para decidir, hasta ocho. cita: nombre, número y fecha como figuran en el documento, sin completar nada.
 - En resultado_texto, por_que, instancia_revisada, hechos y reglas usá roles (el agente, el municipio), nunca nombres de personas.
-- pasaje: entre 15 y 60 palabras seguidas, copiadas letra por letra de una sola página, incluidos los errores del original. No unas fragmentos separados, no uses puntos suspensivos propios ni corrijas la ortografía. Elegí el pasaje donde el tribunal afirma la regla, no donde la anuncia.
+- pasaje: entre 15 y 60 palabras seguidas, copiadas letra por letra de una sola página, incluidos los errores del original. No unas fragmentos separados, no uses puntos suspensivos propios ni corrijas la ortografía. Elegí el pasaje donde el tribunal afirma la regla, no donde la anuncia, y no lo cortes después de una negación.
 
 Escribí en español rioplatense, en oraciones simples.`,
   controlar: `Sos el segundo control de una base de fallos. Otra persona leyó el fallo y armó una ficha. Tu tarea es leer el fallo completo por tu cuenta y buscar errores en la ficha, porque un abogado va a citarla.
@@ -111,7 +111,7 @@ ${REGLAS}
 
 Revisá, en este orden:
 1. resultado: decidí vos quién ganó antes de mirar el de la ficha, y poné tu respuesta en «resultado». resultado_correcto indica si coincide.
-2. De quién es cada doctrina: si es del tribunal, de un precedente citado, de un voto en disidencia, de una parte o de la sentencia apelada. Este es el error más grave.
+2. De quién es cada doctrina: si es del tribunal, de algunos jueces, de un precedente citado, de un voto en disidencia, de una parte o de la sentencia apelada. Este es el error más grave.
 3. Si la regla dice lo mismo que el pasaje y a quién ayuda.
 4. Si los hechos son ciertos y están en esa página.
 
