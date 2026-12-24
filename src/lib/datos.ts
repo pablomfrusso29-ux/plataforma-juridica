@@ -318,9 +318,9 @@ export async function analizarConsulta(consultaId: string) {
   await llamarServidor({ consulta_id: consultaId, accion: 'analizar' }, 'analizar-consulta');
 }
 
-/** Pide al servidor que busque normas y fallos para un problema. */
-export async function buscarFuentes(problemaId: string) {
-  await llamarServidor({ problema_id: problemaId, accion: 'fuentes' }, 'analizar-consulta');
+/** Guarda qué preguntas de «Falta saber» ya se averiguaron. */
+export async function guardarAveriguadas(problemaId: string, preguntas: string[]) {
+  o(await supabase.from('problemas').update({ preguntas_averiguadas: preguntas }).eq('id', problemaId).select('id'));
 }
 
 /** Acepta el problema: crea el caso con su etapa y su primera tarea. Devuelve el id del caso. */

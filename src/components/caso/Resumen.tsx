@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { Cronometro } from '@/components/Honorarios';
 import { Enlace, Item, Seccion } from '@/components/secciones';
+import { FaltaSaber } from '@/components/TarjetaProblema';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Campo, Columnas, Etiqueta, Selector, TextoSuave } from '@/components/ui';
 import { cuantoFalta, type VistaCaso } from '@/lib/caso';
@@ -122,7 +123,8 @@ export function Resumen({
           <EstadoDelAnalisis datos={datos} irA={irA} />
           {problema?.preguntas ? (
             <Seccion titulo="Falta saber">
-              <Parrafo texto={problema.preguntas} />
+              <FaltaSaber p={problema} maximo={3} onCambio={recargar} onError={onError} />
+              <Enlace texto="Ver la lista completa" onPress={() => irA('analisis')} />
             </Seccion>
           ) : null}
         </>

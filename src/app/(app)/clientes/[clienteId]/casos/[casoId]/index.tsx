@@ -1,5 +1,5 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Actuaciones } from '@/components/caso/Actuaciones';
@@ -31,16 +31,6 @@ export default function FichaCaso() {
     return { caso, ...detalle, cronometro, fuentes };
   }, casoId);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
-  const [ahora, setAhora] = useState(0);
-  const buscando = datos?.problema?.fuentes_estado === 'buscando';
-  useEffect(() => {
-    if (!buscando) return;
-    const t = setInterval(() => {
-      setAhora(Date.now());
-      recargar();
-    }, 5000);
-    return () => clearInterval(t);
-  }, [buscando, recargar]);
 
   async function accion(f: () => Promise<unknown>) {
     setErrorAccion(null);
@@ -82,7 +72,7 @@ export default function FichaCaso() {
 
   const contenido: Record<VistaCaso, React.ReactNode> = {
     resumen: <Resumen datos={ficha} accion={accion} recargar={recargar} irA={irA} onError={setErrorAccion} />,
-    analisis: <Analisis datos={ficha} ahora={ahora} recargar={recargar} onError={setErrorAccion} />,
+    analisis: <Analisis datos={ficha} recargar={recargar} onError={setErrorAccion} />,
     actuaciones: <Actuaciones datos={ficha} accion={accion} recargar={recargar} onError={setErrorAccion} />,
     documentos: <Documentos datos={ficha} accion={accion} irA={irA} onError={setErrorAccion} />,
     plazos: <TareasYPlazos datos={ficha} accion={accion} />,

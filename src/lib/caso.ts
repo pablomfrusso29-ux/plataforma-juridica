@@ -70,3 +70,38 @@ export function cuantoFalta(hoy: string, fecha: string): string {
   if (dif === -1) return 'Venció ayer';
   return dif > 0 ? `Vence en ${dif} días` : `Venció hace ${-dif} días`;
 }
+
+/**
+ * Separa «Falta saber» en renglones para tildar, sin perder texto: lo que no es
+ * pregunta queda como renglón propio, y una introducción («Sobre el pago, ¿…?»)
+ * va con su pregunta.
+ */
+export function separarPreguntas(texto: string | null): string[] {
+  const lineas = (texto ?? '')
+    .split(/\n+/)
+    .map((l) => l.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, '').trim())
+    .filter(Boolean);
+  const items: string[] = [];
+  for (const linea of lineas) {
+    let intro = '';
+    for (const [parte] of linea.matchAll(/¿[^?]*\??|[^¿]+/g)) {
+      if (parte.startsWith('¿')) {
+        items.push((intro + parte).trim());
+        intro = '';
+        continue;
+      }
+      // Restos sin letras (un paréntesis o un punto que cierra) van con lo anterior.
+      if (!/[\p{L}\d]/u.test(parte) && items.length > 0 && !parte.includes('(')) {
+        items[items.length - 1] += parte.trimEnd();
+        continue;
+      }
+      const corte = Math.max(...['. ', '! ', '; '].map((x) => parte.lastIndexOf(x))) + 1;
+      const cerrada = /[.!;]\s*$/.test(parte);
+      const suelto = (cerrada ? parte : parte.slice(0, corte)).trim();
+      if (suelto) items.push(suelto);
+      intro = cerrada ? '' : parte.slice(corte);
+    }
+    if (intro.trim()) items.push(intro.trim());
+  }
+  return [...new Set(items)];
+}

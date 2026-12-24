@@ -40,8 +40,7 @@ export default function FichaConsulta() {
   // Mientras algo se procesa en el servidor, consultar cada 5 segundos.
   const ocupado =
     datos?.consulta?.analisis_estado === 'generando' ||
-    (datos?.audios ?? []).some((a) => a.estado === 'transcribiendo' || a.resumen_estado === 'generando') ||
-    (datos?.problemas ?? []).some((p) => p.fuentes_estado === 'buscando');
+    (datos?.audios ?? []).some((a) => a.estado === 'transcribiendo' || a.resumen_estado === 'generando');
   useEffect(() => {
     if (!ocupado) return;
     const t = setInterval(() => {
@@ -101,7 +100,7 @@ export default function FichaConsulta() {
       acciones={
         datos.problemas.length > 0 ? (
           <Boton
-            titulo="Abrir el tablero de análisis"
+            titulo="Abrir el análisis"
             chico
             onPress={() =>
               router.push({ pathname: '/clientes/[clienteId]/consultas/[consultaId]/tablero', params: { clienteId, consultaId } })
@@ -214,7 +213,6 @@ export default function FichaConsulta() {
               <TarjetaProblema
                 key={p.id}
                 p={p}
-                ahora={ahora}
                 onCambio={recargar}
                 onError={setErrorAccion}
                 acciones={
@@ -265,8 +263,7 @@ export default function FichaConsulta() {
                   <TarjetaProblema
                     key={p.id}
                     p={p}
-                    ahora={ahora}
-                    onCambio={recargar}
+                        onCambio={recargar}
                     onError={setErrorAccion}
                     acciones={
                       <Boton
