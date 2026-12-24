@@ -44,9 +44,12 @@ LEY_1070 = '1070'
 PROVINCIA_DESDE = '1992-01-01'
 
 ARTICULO = re.compile(
-    r'^\s*(\*?)\s*["“”«]?\s*(?:art[íi]{0,2}(?:culo)?s?|a[rtiíucl]{4,8}o|rt[íi]culo)\.?\s*(\d+)\s*(?:[°ºª]|[oO](?=[\s.\-]))?\s*(bis|ter|qu[aá]ter|quinquies|sexies)?\s*[°º]?\s*[.:\-–]+\s*(.*)$',
+    r'^\s*\(?(\*?)\)?\s*["“”«]?\s*(?:art[íi]{0,2}(?:culo)?s?|a[rtiíucl]{4,8}o|rt[íi]culo)\.?\s*(\d+|la(?=\.-))\s*(?:[°ºª]|[oO](?=[\s.\-]))?\s*(bis|ter|qu[aá]ter|quinquies|sexies)?\s*[°º]?'
+    r'(?:\s*[.:,;\-–][\s.:\-–]*|\s+(?!(?:de|del|de la|inc\w*|in|y|e|a|al|que|se)\b))(.*)$',
     re.I | re.S,
 )
+# «Objeto Artículo 1°.- …»: el epígrafe pegado al artículo.
+CON_EPIGRAFE = re.compile(r'^([^.:;]{3,90}?)\s+(A(?:rt[íi]culo|RT[ÍI]CULO)\s+\d+\s*[°º]?\s*\.\s*-.*)$', re.S)
 UBICACION = re.compile(r'^\W*(libro|parte|t[íi]tulo|cap[íi]tulo|secci[óo]n|anexo|primera parte|segunda parte)\b', re.I)
 NIVELES = ['anexo', 'libro', 'parte', 'titulo', 'capitulo', 'seccion']
 SIN_ARTICULADO = 'anexo sin articulado'
@@ -178,13 +181,17 @@ def leer(pagina):
             t = t[len(titulo):].strip()
         if not t:
             continue
+        m = CON_EPIGRAFE.match(t) if c == 'texto-articulo' and not ARTICULO.match(t) else None
+        if m:
+            cuerpo.append(('titulo-articulo', m[1]))
+            t = m[2]
         cuerpo.append((c or 'texto-articulo', t))
         titulo = t if c.startswith('titulo') else None
 
     def candidato(i):
         c, t = cuerpo[i]
         m = ARTICULO.match(t) if c == 'texto-articulo' else None
-        return (int(m[2]), sin_acentos(m[3] or ''), m) if m else None
+        return (int(m[2]) if m[2].isdigit() else 1, sin_acentos(m[3] or ''), m) if m else None
 
     cands = {i: k for i in range(len(cuerpo)) if (k := candidato(i))}
     arts, avisos, donde, epigrafe = [], [CON_DANO] if danado else [], {}, None
@@ -266,7 +273,11 @@ def leer(pagina):
             arts[-1]['partes'].append(t)
         else:
             suelto.append(t)
+    if arts and suelto:
+        avisos.append(f"texto antes del primer artículo: {' '.join(suelto)[:80]}")
     arts = separar_derogados(arts, avisos)
+    if arts and suelto:
+        arts.insert(0, {'clave': 'previo', 'numero': 'texto previo', 'epigrafe': None, 'ubicacion': None, 'modificado': False, 'partes': suelto})
     if not arts:
         if not suelto:
             suelto = [t for c, t in parrafos if not c][5:]
