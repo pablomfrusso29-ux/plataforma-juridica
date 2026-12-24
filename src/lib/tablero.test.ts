@@ -127,9 +127,9 @@ test('nunca muestra una fuente sin enlace ni registro', () => {
   assert.equal(g.Normativa.visibles.length, 0);
 });
 
-test('la Normativa muestra hasta 8, igual que en el servidor', () => {
-  const g = agruparPorClase(Array.from({ length: 10 }, (_, i) => fuente({ titulo: `Art. ${i}` })));
-  assert.equal(g.Normativa.visibles.length, 8);
+test('la Normativa muestra hasta 12, igual que en el servidor', () => {
+  const g = agruparPorClase(Array.from({ length: 14 }, (_, i) => fuente({ titulo: `Art. ${i}` })));
+  assert.equal(g.Normativa.visibles.length, 12);
   const servidor = readFileSync('supabase/functions/analizar-consulta/index.ts', 'utf8');
   const lista = /const MAXIMO_POR_CLASE[^=]*= \{ ([^}]*) \}/.exec(servidor)?.[1];
   assert.equal(lista, Object.entries(MAXIMO_POR_CLASE).map(([c, n]) => `${c}: ${n}`).join(', '));
