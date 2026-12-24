@@ -1133,6 +1133,8 @@ type Clase = (typeof CLASES)[number];
 const POR_CLASE = 5;
 /** Cuántas se muestran por clase (igual que en src/lib/tablero.ts). */
 const MAXIMO_POR_CLASE: Record<Clase, number> = { Normativa: 12, Precedentes: 5, Fallos: 5, Doctrina: 5 };
+/** Normas de la guía que la estrategia puede sumar a las fuentes, porque las nombra. */
+const MAXIMO_CITADAS = 8;
 /** Un artículo entra completo: si se corta, se pierden incisos. */
 const LARGO_ARTICULO = 6000;
 
@@ -1209,11 +1211,12 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
 6. escrito: el id del escrito precargado que conviene preparar, o "ninguno".
 8. lado: "particular" si el cliente es una persona o empresa frente a otra parte o frente al Estado; "administracion" si el cliente es el organismo público (por ejemplo, una asesoría letrada que consulta).
 7. huecos: qué no se encontró, en una o dos líneas por tema, empezando por «Sin fuente encontrada:». Ejemplo: «Sin fuente encontrada: jurisprudencia del STJ sobre filtraciones desde partes comunes.»
+9. normas_citadas: cada norma de <normas_cargadas> que nombraste en los otros puntos (hasta ${MAXIMO_CITADAS}, las más importantes), con su ref (por ejemplo "N3"), por_que, posicion y pasaje, con las mismas reglas que en fuentes. El abogado las ve con su enlace: no nombres una norma de esa lista sin ponerla acá.
 
-Si te paso una guía del estudio para la materia, seguila: orden de las normas, plazos, trampas y escritos de cada lado. Orienta el análisis, pero no es una fuente: lo que cites tiene que estar en la lista de candidatas.
+Si te paso una guía del estudio para la materia, seguila: orden de las normas, plazos, trampas y escritos de cada lado. Orienta el análisis, pero no es una fuente: lo que cites tiene que estar en la lista de candidatas o en <normas_cargadas>.
 
 Reglas que no se negocian:
-- Nunca menciones una norma, artículo, fallo, dictamen ni doctrina que no esté en la lista de candidatas. Si hace falta y no está, va en huecos, salvo que figure en <normas_cargadas>: esas ya están en la Biblioteca y no son un hueco.
+- Nunca menciones una norma, artículo, fallo, dictamen ni doctrina que no esté en la lista de candidatas. La excepción son las de <normas_cargadas>, que están en la Biblioteca con su texto. Si hace falta una norma y no está en ninguna de las dos listas, va en huecos.
 - No des por ocurrido, ni por no ocurrido, un hecho que el relato no cuenta. Si el planteo depende de ese hecho, decilo como algo a confirmar.
 - Las personas, siempre por su rol, nunca por su nombre.
 - No escribas URLs.`;
@@ -1222,7 +1225,7 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
   return {
     type: 'object',
     additionalProperties: false,
-    required: ['fuentes', 'contraargumentos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'huecos', 'lado'],
+    required: ['fuentes', 'contraargumentos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'huecos', 'lado', 'normas_citadas'],
     properties: {
       fuentes: {
         type: 'array',
@@ -1273,6 +1276,20 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
       },
       escrito: { type: 'string', enum: [...escritos, 'ninguno'] },
       huecos: { type: 'string' },
+      normas_citadas: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['ref', 'por_que', 'posicion', 'pasaje'],
+          properties: {
+            ref: { type: 'string' },
+            por_que: { type: 'string' },
+            posicion: { type: 'string', enum: ['a_favor', 'en_contra', 'neutra'] },
+            pasaje: { type: 'string' },
+          },
+        },
+      },
     },
   } as const;
 }
@@ -1286,6 +1303,7 @@ type SalidaTablero = {
   escrito: string;
   huecos: string;
   lado: 'particular' | 'administracion';
+  normas_citadas: { ref: string; por_que: string; posicion: string; pasaje: string }[];
 };
 
 const CLASE_DE_WEB_O_PROPIA: Record<string, Clase> = {
@@ -1317,6 +1335,15 @@ function hostDe(url: string | null | undefined): string | null {
 function esDelTribunalDeCuentas(url: string | null | undefined): boolean {
   const h = hostDe(url);
   return !!h && HOSTS_TRIBUNAL_DE_CUENTAS.test(h);
+}
+
+function tituloArticulo(a: ArticuloBiblioteca): string {
+  return `${a.biblioteca_normas?.titulo ?? a.norma_id}, art. ${a.numero}${a.epigrafe ? ` — ${a.epigrafe}` : ''}`;
+}
+
+/** 3 = Constitución provincial, 4 = leyes y demás normas. */
+function jerarquiaArticulo(normaId: string): number {
+  return normaId.startsWith('cp-') ? 3 : 4;
 }
 
 /** Página del documento, si el enlace la trae (#page=N). */
@@ -1648,13 +1675,13 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
       fuente_id: a.id,
       norma_id: a.norma_id,
       clase: 'Normativa',
-      titulo: `${a.biblioteca_normas?.titulo ?? a.norma_id}, art. ${a.numero}${a.epigrafe ? ` — ${a.epigrafe}` : ''}`,
+      titulo: tituloArticulo(a),
       organo: a.biblioteca_normas?.ambito ?? null,
       fecha: null,
       resumen: a.texto_vigente,
       url,
       enlace_publico: !!url,
-      jerarquia: a.norma_id.startsWith('cp-') ? 3 : 4,
+      jerarquia: jerarquiaArticulo(a.norma_id),
     });
   }
   for (const f of deBiblioteca) {
@@ -1982,29 +2009,33 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const { admin, problemaId } = ctx;
   const { problema, materia } = await leerProblema(admin, problemaId);
   const guias = guiasDe(await guiasVigentes(admin), materia);
-  const { data: fuentes, error } = await admin
+  const { data: todas, error } = await admin
     .from('problema_fuentes')
-    .select('clase, fuente_id, titulo, cita, posicion, por_que, pasaje, regla, texto')
+    .select('clase, fuente_id, titulo, cita, posicion, por_que, pasaje, regla, texto, decision, orden')
     .eq('problema_id', problemaId)
-    .or('decision.is.null,decision.eq.aceptada')
     .order('orden');
   if (error) throw error;
-  // Lo que la guía pide y no entró entre las fuentes: está cargado, no es un hueco.
-  const elegidas = new Set((fuentes ?? []).map((f) => f.fuente_id));
-  const deGuia = [...new Set(guias.flatMap((g) => g.articulos))].filter((id) => !elegidas.has(id));
+  const fuentes = (todas ?? []).filter((f) => f.decision !== 'descartada');
+  // Lo que la guía pide y no entró entre las fuentes ni descartó el abogado: se puede citar.
+  const vistas = new Set((todas ?? []).map((f) => f.fuente_id));
+  const deGuia = [...new Set(guias.flatMap((g) => g.articulos))].filter((id) => !vistas.has(id));
   const { data: arts, error: errorArts } = deGuia.length
-    ? await admin.from('biblioteca_articulos').select('id, numero, biblioteca_normas(titulo)').in('id', deGuia).order('id')
+    ? await admin
+        .from('biblioteca_articulos')
+        .select('id, norma_id, numero, epigrafe, texto_vigente, url, biblioteca_normas(titulo, ambito, url)')
+        .in('id', deGuia)
+        .order('id')
     : { data: [], error: null };
   if (errorArts) console.error('biblioteca_articulos', errorArts.message);
-  const cargadas = ((arts ?? []) as unknown as { numero: string; biblioteca_normas: { titulo: string } | null }[])
-    .map((a) => `- ${a.biblioteca_normas?.titulo ?? 'Norma'}, art. ${a.numero}`)
-    .join('\n');
-  const lista = (fuentes ?? [])
+  const cargadas = ((arts ?? []) as unknown as ArticuloBiblioteca[])
+    .filter((a) => a.texto_vigente)
+    .map((a, i) => ({ ...a, ref: `N${i + 1}`, titulo: tituloArticulo(a) }));
+  const lista = fuentes
     .map((f, i) => `[F${i + 1}] (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}\nPor qué aplica: ${f.por_que}\n${recortar(f.texto ?? f.regla ?? f.pasaje, LARGO_ARTICULO)}`)
     .join('\n\n');
   const { salida: s2, respuesta } = await pedirParte<Omit<SalidaTablero, 'fuentes'>>(
     ctx,
-    ['contraargumentos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'lado', 'huecos'],
+    ['contraargumentos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'lado', 'huecos', 'normas_citadas'],
     [
       problema,
       bloqueDeGuias(guias),
@@ -2012,12 +2043,53 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
       `<escritos>\n${Object.entries(ESCRITOS_IDS).map(([id, t]) => `${id}: ${t}`).join('\n')}\n</escritos>`,
       `<redacciones>\n${Object.entries(REDACCIONES).map(([id, r]) => `${id}: ${r.titulo}${r.lados.length ? ` (${r.lados.join(', ')})` : ''}`).join('\n')}\n</redacciones>`,
       `Fuentes ya elegidas para este problema. Al mencionarlas, usá su cita y no el número entre corchetes.\n<candidatas>\n${lista || '(ninguna)'}\n</candidatas>`,
-      cargadas ? `<normas_cargadas>\n${cargadas}\n</normas_cargadas>` : '',
+      cargadas.length
+        ? `<normas_cargadas>\n${cargadas.map((a) => `[${a.ref}] ${a.titulo}\n${recortar(a.texto_vigente, LARGO_ARTICULO)}`).join('\n\n')}\n</normas_cargadas>`
+        : '',
     ],
     'La IA no pudo armar la estrategia de este problema.',
   );
 
-  const vacias = CLASES.filter((c) => !(fuentes ?? []).some((f) => f.clase === c));
+  // Las normas que nombró van también a las fuentes, con el enlace que pone el servidor.
+  const porRef = new Map(cargadas.map((a) => [a.ref, a]));
+  const ultima = Math.max(0, ...(todas ?? []).map((f) => f.orden ?? 0));
+  const citadas = s2.normas_citadas
+    .filter((c, i, xs) => c.por_que.trim() && porRef.has(c.ref.trim()) && xs.findIndex((x) => x.ref.trim() === c.ref.trim()) === i)
+    .slice(0, MAXIMO_CITADAS)
+    .map((c, i) => {
+      const a = porRef.get(c.ref.trim())!;
+      const url = a.url ?? a.biblioteca_normas?.url ?? null;
+      const organo = a.biblioteca_normas?.ambito ?? null;
+      return {
+        user_id: ctx.userId,
+        problema_id: problemaId,
+        clase: 'Normativa',
+        origen: 'biblioteca',
+        fuente_tipo: 'articulo',
+        fuente_id: a.id,
+        norma_id: a.norma_id,
+        clave: `articulo:${a.id}`,
+        titulo: a.titulo,
+        cita: [organo, a.titulo].filter(Boolean).join(', '),
+        organo,
+        url,
+        enlace_publico: !!url,
+        texto: a.texto_vigente,
+        jerarquia: jerarquiaArticulo(a.norma_id),
+        pasaje: pasajeEstaEn(c.pasaje, [a.texto_vigente]) ? c.pasaje.replace(/\s+/g, ' ').trim() : null,
+        pagina: paginaDe(url),
+        por_que: c.por_que.trim(),
+        posicion: ['a_favor', 'en_contra', 'neutra'].includes(c.posicion) ? c.posicion : 'neutra',
+        fuerza: fuerzaPorDefecto('Normativa'),
+        orden: ultima + i + 1,
+      };
+    });
+  if (citadas.length) {
+    const { error: e } = await admin.from('problema_fuentes').upsert(citadas, { onConflict: 'problema_id,clave', ignoreDuplicates: true });
+    if (e) throw e;
+  }
+
+  const vacias = CLASES.filter((c) => c !== 'Normativa' || citadas.length === 0).filter((c) => !fuentes.some((f) => f.clase === c));
   const huecos = [...datos.huecos, s2.huecos.trim(), vacias.length ? `Sin fuente encontrada en: ${vacias.join(', ')}.` : ''].filter(Boolean);
   const regla = s2.plazo.regla_id in REGLAS_PLAZO ? s2.plazo.regla_id : null;
   const notificacion = /^\d{4}-\d{2}-\d{2}$/.test(s2.plazo.notificacion) ? s2.plazo.notificacion : null;
