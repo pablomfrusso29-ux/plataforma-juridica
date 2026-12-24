@@ -107,7 +107,7 @@ export type AvanceTablero = { paso: number; total: number; texto: string; falta:
 /** Los cuatro pasos del servidor, con lo que suele tardar cada uno en segundos. */
 const PASOS_DEL_ARMADO: { etapas: EstadoTablero[]; texto: string; segundos: number }[] = [
   { etapas: ['voces', 'biblioteca'], texto: 'eligiendo voces y buscando en la Biblioteca', segundos: 10 },
-  { etapas: ['web'], texto: 'eligiendo normas y buscando fallos en sitios oficiales', segundos: 45 },
+  { etapas: ['web'], texto: 'eligiendo normas, dictámenes y fallos', segundos: 35 },
   { etapas: ['armando'], texto: 'sumando lo encontrado en sitios oficiales', segundos: 15 },
   { etapas: ['estrategia'], texto: 'armando la estrategia y calculando plazos', segundos: 25 },
 ];
@@ -167,8 +167,10 @@ export function estadoSeccion(
     if (guardado && ORDEN_ETAPA[e] >= ORDEN_ETAPA.web) return { tipo: 'lista' };
   }
   let mensaje = MENSAJE_CARGA[seccion];
-  if ((seccion === 'Fallos' || seccion === 'Precedentes' || seccion === 'Normativa') && e === 'web') {
-    mensaje = `${mensaje.replace('…', '')} en sitios oficiales…`;
+  // Los fallos salen solo de la base propia: nunca de la web.
+  if (seccion === 'Fallos') mensaje = `${mensaje.replace('…', '')} en la base propia…`;
+  if ((seccion === 'Precedentes' || seccion === 'Normativa') && e === 'web') {
+    mensaje = `${mensaje.replace('…', '')} en la Biblioteca y en sitios oficiales…`;
   }
   if ((seccion === 'Normativa' || seccion === 'Doctrina') && e === 'biblioteca') {
     mensaje = `${mensaje.replace('…', '')} en la Biblioteca…`;
