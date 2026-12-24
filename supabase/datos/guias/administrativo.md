@@ -3,7 +3,7 @@ materia: administrativo
 titulo: Reclamos y recursos administrativos en Tierra del Fuego
 estado: vigente
 alias: administrativ, empleo publico, licitacion, contratacion publica, defensa del consumidor
-articulos: cp-tdf 16, 48, 157; ley-tdf-141 1, 49, 50, 52, 53, 54, 59, 60, 61, 65, 99, 102, 103, 106, 107, 109, 110, 113, 114, 127, 129, 130, 131, 132, 133, 134, 135, 138, 140, 141, 142, 143, 148, 149, 151, 152, 161; ley-tdf-962 12, 27, 28, 38, 40, 41, 45, 50; ley-nac-24240 11, 12, 13, 14, 15, 17; ley-tdf-133 1, 3, 7, 8, 9, 13, 16, 19, 20, 21, 24, 61, 82, 83; cct-tdf-general 1, 2, 5, 19, 20, 24, 28, 66.2, 66.23.2.1, 71, 72; ley-nac-22140 16, 30, 32, 33, 34, 36, 38, 39, 42; dto-nac-1797-80 32, 35, 38, 42
+articulos: cp-tdf 16, 48, 157; ley-tdf-141 1, 49, 50, 52, 53, 54, 59, 60, 61, 65, 99, 102, 103, 106, 107, 109, 110, 113, 114, 127, 129, 130, 131, 132, 133, 134, 135, 138, 140, 141, 142, 143, 148, 149, 151, 152, 161; ley-tdf-962 12, 27, 28, 38, 40, 41, 45, 50; ley-nac-24240 11, 12, 13, 14, 15, 17; ley-tdf-1015 1, 3, 4, 5, 7, 12, 25, 27, 28, 29, 30, 31, 32, 72; ley-tdf-133 1, 3, 7, 8, 9, 13, 16, 19, 20, 21, 24, 61, 82, 83; cct-tdf-general 1, 2, 5, 19, 20, 24, 28, 66.2, 66.23.2.1, 71, 72; ley-nac-22140 16, 30, 32, 33, 34, 36, 38, 39, 42; dto-nac-1797-80 32, 35, 38, 42
 ---
 
 ## Qué preguntar primero
@@ -16,6 +16,7 @@ articulos: cp-tdf 16, 48, 157; ley-tdf-141 1, 49, 50, 52, 53, 54, 59, 60, 61, 65
 6. ¿El acto ya se está ejecutando? ¿Qué daño causa mientras tanto?
 7. ¿Hay un régimen especial: empleo público, contrataciones, previsional, tributario o municipal?
 8. Si es empleo público: ¿es de planta permanente, y desde cuándo? ¿Trabaja en la Administración Central o en un ente autárquico? ¿Hubo sumario? Si le imputan abandono, ¿lo intimaron por telegrama a volver?
+9. Si es una licitación o una compra: ¿está el pliego completo? ¿Qué día se publicó la preadjudicación, y dónde? ¿Se la impugnó? ¿Ya se firmó el contrato o se emitió la orden de compra?
 
 ## Qué normas mirar primero
 
@@ -26,6 +27,7 @@ articulos: cp-tdf 16, 48, 157; ley-tdf-141 1, 49, 50, 52, 53, 54, 59, 60, 61, 65
    - Empleo público en la Administración Central: convenio colectivo general, homologado por la Resolución M.T. y E. 425/22. Quedan afuera los entes autárquicos, la policía, el Servicio Penitenciario y la docencia (arts. 1 y 2).
    - De forma supletoria, en beneficio del trabajador o para lo que el convenio no previó (art. 72): Ley nacional 22.140 y su Decreto 1797/80. Están derogados para la Nación, pero siguen en el compendio provincial de normas de personal.
    - Multas y otras sanciones provinciales de Defensa del Consumidor: Ley provincial 962. Fija el procedimiento, el recurso y las multas. La Ley 141 la completa (art. 50). El art. 45 de la Ley nacional 24.240 trae otro recurso y otro plazo, que son los de la autoridad nacional, y deja que cada provincia dicte los suyos. La infracción de fondo sí sale de la Ley 24.240: si es por la garantía de un producto, arts. 11 a 17.
+   - Licitaciones y compras de la Provincia: Ley provincial 1015. Alcanza a los tres poderes, los entes autárquicos y las empresas del Estado (art. 1); para obras públicas va solo por analogía (art. 5). No alcanza a los municipios, que tienen sus propias normas. Después van la reglamentación, el pliego y el contrato (art. 7). Hasta que se dicte su reglamento rige el Decreto provincial 674/11 en lo que no se oponga (art. 72): no está en la Biblioteca, hay que pedirlo junto con el pliego.
 5. Recién después, el Código Civil y Comercial y los dictámenes nacionales, que orientan pero no obligan en la Provincia.
 
 ## Qué plazos corren
@@ -37,6 +39,7 @@ articulos: cp-tdf 16, 48, 157; ley-tdf-141 1, 49, 50, 52, 53, 54, 59, 60, 61, 65
 | Recurso de alzada, contra entes autárquicos o descentralizados | 15 días | Ley 141, arts. 134 y 140 | `adm-alzada` |
 | Recurso, si la notificación no indicó los recursos | 90 días | Ley 141, art. 54 | `adm-recurso-sin-indicacion` |
 | Apelar una sanción provincial de Defensa del Consumidor | 5 días | Ley 962, arts. 12 inc. c) y 38 | `adm-apelacion-consumo` |
+| Impugnar una preadjudicación provincial | El que fijen la reglamentación y el pliego; en los pliegos provinciales consultados, 2 días desde que se publica | Ley 1015, arts. 28 y 29 | sin regla: hay que leer el pliego del caso |
 | Reclamo por hechos, omisiones o actos generales | 30 días desde que se conocieron | Ley 141, art. 149 | `adm-reclamo` |
 | Revisión de un acto firme | 30 días | Ley 141, art. 142 | `adm-revision` |
 | Silencio, si no hay plazo especial | 45 días | Ley 141, art. 102 | `adm-silencio` |
@@ -71,6 +74,12 @@ Si el plazo lo fija un pliego o un régimen especial, manda ese: hay que pedir e
 - Si esa sanción es una multa, hay que depositar antes el total para que admitan la apelación (Ley 962, art. 38). En el mismo plazo se puede pagar el 50 % y cerrar el expediente (art. 41): el cliente tiene que elegir. La ley provincial no prevé la excepción por perjuicio irreparable que sí tiene la nacional.
 - Si la cédula indicó un plazo más largo que el de la ley, hay que presentar dentro del legal. Si el legal ya pasó, presentar enseguida, dentro del que indicó la cédula, y plantear que la notificación no cumplió el art. 53 de la Ley 141. El art. 54 habla de no indicar los recursos, no de indicar mal el plazo: es un argumento, no una regla.
 - Multa de Defensa del Consumidor: controlar si se resolvió sobre la prueba ofrecida (Ley 962, art. 28) y si el monto se explica con los criterios del art. 45. Si la sanción es por la garantía, controlar también si la infracción existió: plazo de la garantía, reparaciones con su constancia y si se ofreció el cambio (Ley 24.240, arts. 11, 15 y 17).
+- Oferta descartada por un papel que faltaba o estaba vencido: la Ley 1015 no deja excluir por omisiones intrascendentes o subsanables, y manda pedir las aclaraciones y dar la oportunidad de corregir los defectos que no son sustanciales (art. 4). Es la primera norma a invocar. La otra parte va a decir que el defecto era sustancial: hay que leer qué dice el pliego. Si a otro oferente sí le dejaron corregir, sumar la igualdad (art. 3 inc. b).
+- Oferta más barata: en un servicio estandarizado o de uso común, la más conveniente es en principio la de menor precio (Ley 1015, art. 12). Sirve para pedir la adjudicación, pero no obliga: también pesan la calidad y las demás condiciones.
+- Impugnar la preadjudicación no es lo mismo que recurrir la adjudicación. La impugnación tiene un plazo muy corto, que puede correr desde la publicación en internet y no desde un aviso al oferente. Si ya pasó, queda el recurso de la Ley 141 contra el acto que adjudica (Ley 1015, art. 32 inc. e), y hay que anticipar que van a decir que se consintió.
+- Una impugnación presentada fuera de lo que prevé la reglamentación no tiene efecto suspensivo (Ley 1015, art. 29). La suspensión se pide aparte (Ley 141, art. 107).
+- Correo electrónico: en contrataciones la notificación por ese medio vale, según lo establezca la reglamentación (Ley 1015, art. 27). No conviene apoyar el caso en que fue por correo, sino en lo que le faltó al contenido (Ley 141, arts. 52 y 53).
+- Antes de que el contrato se perfeccione, la administración puede dejar sin efecto la licitación con fundamento y sin indemnizar (Ley 1015, art. 31). Hay que avisarle al cliente que ganar la impugnación no asegura la adjudicación.
 - La demanda tiene que apoyarse en los mismos hechos que se plantearon en sede administrativa (Ley 133, art. 13).
 - La reconsideración contra un acto definitivo lleva implícito el jerárquico o la alzada (Ley 141, art. 130).
 
@@ -92,6 +101,9 @@ Buscar siempre también lo que juega en contra, y citar con página y enlace al 
 
 - Leyes 141 y 133, edición digital de la Legislatura: https://www.legistdf.gob.ar/lp/leyes/Ediciones%20Digitales/Ley%20141-133-110-162.pdf
 - Ley provincial 962, texto actualizado de SAIJ (cotejar con el Boletín Oficial): https://www.argentina.gob.ar/normativa/provincial/ley-962-123456789-0abc-defg-164-1000vvorpyel/actualizacion
+- Ley provincial 1015, edición digital de la Legislatura: https://legistdf.gob.ar/lp/leyes/Provinciales/LEYP1015.pdf
+- Normas de la Oficina Provincial de Contrataciones, con el Decreto 674/11 y el pliego único: https://compras.tierradelfuego.gob.ar/?page_id=11
+- Pliegos provinciales consultados por el plazo de 2 días para impugnar la preadjudicación: https://compras.tierradelfuego.gob.ar/wp-content/uploads/2026/09/res.-lic-priv-05-2026.pdf (art. 34) y https://compras.tierradelfuego.gob.ar/wp-content/uploads/2025/07/disposicion-ddgam-n-120-25-llamado-licitacion-privada-n-02-25-y-pliego.pdf (art. 31)
 - Ley 24.240, texto actualizado: https://servicios.infoleg.gob.ar/infolegInternet/anexos/0-4999/638/texact.htm
 - Constitución de la Provincia: https://www.tierradelfuego.gob.ar/wp-content/uploads/2025/06/const_tdf.pdf
 - Convenio colectivo general de la Administración Pública Provincial: https://secretariageneral.tierradelfuego.gob.ar/wp-content/uploads/2023/07/CCTG-ADMINISTRACION-PUBLICA-PROVINCIAL.pdf
