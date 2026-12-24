@@ -997,6 +997,7 @@ const REGLAS_PLAZO: Record<string, string> = {
   'adm-recurso-sin-indicacion': 'Recurso administrativo cuando la notificación no indicó qué recursos había',
   'adm-alzada': 'Recurso de alzada contra actos de entes autárquicos o descentralizados TDF',
   'adm-reclamo': 'Reclamo administrativo por hechos, omisiones, actos generales o reglamentos (desde que se conocieron)',
+  'adm-apelacion-consumo': 'Apelación judicial contra una multa u otra sanción de la autoridad provincial de Defensa del Consumidor (Ley 962), aunque la notificación indique otro plazo',
   'adm-silencio': 'Silencio de la Administración sin plazo especial (desde la petición; no vence nada del abogado)',
   'adm-silencio-pronto-despacho': 'Silencio después de un pronto despacho ya presentado (desde esa presentación)',
   'adm-resolver-reconsideracion': 'Plazo de la Administración para resolver una reconsideración ya presentada (desde la interposición)',
