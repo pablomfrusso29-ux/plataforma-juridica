@@ -1132,7 +1132,7 @@ type Clase = (typeof CLASES)[number];
 /** Cuántas trae la búsqueda de la Biblioteca por clase. */
 const POR_CLASE = 5;
 /** Cuántas se muestran por clase (igual que en src/lib/tablero.ts). */
-const MAXIMO_POR_CLASE: Record<Clase, number> = { Normativa: 8, Precedentes: 5, Fallos: 5, Doctrina: 5 };
+const MAXIMO_POR_CLASE: Record<Clase, number> = { Normativa: 12, Precedentes: 5, Fallos: 5, Doctrina: 5 };
 /** Un artículo entra completo: si se corta, se pierden incisos. */
 const LARGO_ARTICULO = 6000;
 
@@ -1213,7 +1213,8 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
 Si te paso una guía del estudio para la materia, seguila: orden de las normas, plazos, trampas y escritos de cada lado. Orienta el análisis, pero no es una fuente: lo que cites tiene que estar en la lista de candidatas.
 
 Reglas que no se negocian:
-- Nunca menciones una norma, artículo, fallo, dictamen ni doctrina que no esté en la lista de candidatas. Si hace falta y no está, va en huecos.
+- Nunca menciones una norma, artículo, fallo, dictamen ni doctrina que no esté en la lista de candidatas. Si hace falta y no está, va en huecos, salvo que figure en <normas_cargadas>: esas ya están en la Biblioteca y no son un hueco.
+- No des por ocurrido, ni por no ocurrido, un hecho que el relato no cuenta. Si el planteo depende de ese hecho, decilo como algo a confirmar.
 - Las personas, siempre por su rol, nunca por su nombre.
 - No escribas URLs.`;
 
@@ -1983,11 +1984,21 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const guias = guiasDe(await guiasVigentes(admin), materia);
   const { data: fuentes, error } = await admin
     .from('problema_fuentes')
-    .select('clase, titulo, cita, posicion, por_que, pasaje, regla, texto')
+    .select('clase, fuente_id, titulo, cita, posicion, por_que, pasaje, regla, texto')
     .eq('problema_id', problemaId)
     .or('decision.is.null,decision.eq.aceptada')
     .order('orden');
   if (error) throw error;
+  // Lo que la guía pide y no entró entre las fuentes: está cargado, no es un hueco.
+  const elegidas = new Set((fuentes ?? []).map((f) => f.fuente_id));
+  const deGuia = [...new Set(guias.flatMap((g) => g.articulos))].filter((id) => !elegidas.has(id));
+  const { data: arts, error: errorArts } = deGuia.length
+    ? await admin.from('biblioteca_articulos').select('id, numero, biblioteca_normas(titulo)').in('id', deGuia).order('id')
+    : { data: [], error: null };
+  if (errorArts) console.error('biblioteca_articulos', errorArts.message);
+  const cargadas = ((arts ?? []) as unknown as { numero: string; biblioteca_normas: { titulo: string } | null }[])
+    .map((a) => `- ${a.biblioteca_normas?.titulo ?? 'Norma'}, art. ${a.numero}`)
+    .join('\n');
   const lista = (fuentes ?? [])
     .map((f, i) => `[F${i + 1}] (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}\nPor qué aplica: ${f.por_que}\n${recortar(f.texto ?? f.regla ?? f.pasaje, LARGO_ARTICULO)}`)
     .join('\n\n');
@@ -2001,6 +2012,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
       `<escritos>\n${Object.entries(ESCRITOS_IDS).map(([id, t]) => `${id}: ${t}`).join('\n')}\n</escritos>`,
       `<redacciones>\n${Object.entries(REDACCIONES).map(([id, r]) => `${id}: ${r.titulo}${r.lados.length ? ` (${r.lados.join(', ')})` : ''}`).join('\n')}\n</redacciones>`,
       `Fuentes ya elegidas para este problema. Al mencionarlas, usá su cita y no el número entre corchetes.\n<candidatas>\n${lista || '(ninguna)'}\n</candidatas>`,
+      cargadas ? `<normas_cargadas>\n${cargadas}\n</normas_cargadas>` : '',
     ],
     'La IA no pudo armar la estrategia de este problema.',
   );

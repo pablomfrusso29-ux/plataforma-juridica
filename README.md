@@ -339,6 +339,11 @@ npm run test:plazos
   `ley_133_articulos.json`) y la carga (`supabase/datos/leyes_141_133.sql`). Cada
   artículo guarda el enlace a su página (`biblioteca_articulos.url`). Si falta o
   se repite un artículo, el script no escribe nada.
+- **Empleo público**: `scripts/empleo-publico-tdf.py` arma la Ley 22.140 y el
+  Decreto 1797/80 (InfoLEG) y el convenio colectivo general de la Provincia
+  (PDF escaneado), y la carga (`supabase/datos/empleo_publico.sql`). El convenio
+  se lee dos veces, con el texto del PDF y con tesseract: si las dos lecturas
+  difieren en algo que nadie revisó, el script frena.
 - **Guías** (`supabase/datos/guias/<materia>.md`): lo que la app lee antes de
   analizar un caso de esa materia (qué preguntar, normas, plazos, trampas y
   escritos). El encabezado dice qué materias abarca y qué artículos se ofrecen
@@ -348,7 +353,7 @@ npm run test:plazos
   controlan que cada plazo de la guía exista en el motor con la misma norma.
 
 Puesta en marcha: migración `20270104000000_guias_y_enlace_por_articulo.sql`,
-después `supabase/datos/leyes_141_133.sql` y `supabase/datos/guias.sql` (las dos
+después `supabase/datos/leyes_141_133.sql`, `supabase/datos/empleo_publico.sql` y `supabase/datos/guias.sql` (las tres
 cargas se pueden repetir) y volver a publicar `analizar-consulta`. Prueba en
 `supabase/tests/99c-guias.sql`.
 

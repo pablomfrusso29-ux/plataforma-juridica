@@ -241,7 +241,7 @@ export function ordenarFuentes(fuentes: FuenteProblema[], clase: ClaseFuente): F
 export type GrupoFuentes = { visibles: FuenteProblema[]; descartadas: FuenteProblema[] };
 
 /** Cuántas se muestran por clase (igual que en el servidor). */
-export const MAXIMO_POR_CLASE: Record<ClaseFuente, number> = { Normativa: 8, Precedentes: 5, Fallos: 5, Doctrina: 5 };
+export const MAXIMO_POR_CLASE: Record<ClaseFuente, number> = { Normativa: 12, Precedentes: 5, Fallos: 5, Doctrina: 5 };
 
 /** Agrupa las fuentes de un problema por clase, sin las que no tienen respaldo. */
 export function agruparPorClase(fuentes: FuenteProblema[], maximos = MAXIMO_POR_CLASE): Record<ClaseFuente, GrupoFuentes> {
