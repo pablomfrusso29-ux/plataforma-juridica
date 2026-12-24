@@ -6,7 +6,7 @@ import { agruparClientes, casosPorUrgencia, coincideCliente, proximoDelCaso, typ
 const HOY = '2026-12-24';
 
 const caso = (d: Partial<CasoDeLista> = {}): CasoDeLista => ({
-  id: 'k', titulo: 'Caso', etapa: 'tramite', fecha_inicio: '2026-12-01', materia: null, contraparte: null, resultado: null, fecha_cierre: null,
+  id: 'k', titulo: 'Caso', etapa: 'tramite', tipo: null, paso: null, pasos_hechos: [], fecha_inicio: '2026-12-01', materia: null, contraparte: null, resultado: null, fecha_cierre: null,
   expedientes: [], vencimientos: [], tareas: [], notas: [], entrevistas: [], ...d,
 });
 const vence = (titulo: string, fecha: string) => ({ titulo, fecha, norma: null });

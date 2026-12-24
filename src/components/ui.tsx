@@ -210,6 +210,7 @@ export function Boton({
   cargando,
   deshabilitado,
   chico,
+  accesible,
 }: {
   titulo: string;
   onPress: () => void;
@@ -217,6 +218,8 @@ export function Boton({
   cargando?: boolean;
   deshabilitado?: boolean;
   chico?: boolean;
+  /** Para el lector de pantalla, cuando el título solo no alcanza. */
+  accesible?: string;
 }) {
   const inactivo = deshabilitado || cargando;
   const fondo: Record<Variante, ViewStyle> = {
@@ -236,6 +239,7 @@ export function Boton({
       onPress={onPress}
       disabled={inactivo}
       accessibilityRole="button"
+      accessibilityLabel={accesible}
       accessibilityState={{ disabled: !!inactivo, busy: !!cargando }}
       style={({ pressed }) => [
         estilos.boton,

@@ -33,6 +33,7 @@ src/app/                 pantallas (cada archivo es una ruta)
   (app)/cuenta.tsx       datos de la cuenta y cierre de sesión
 src/components/          piezas de interfaz y paleta (tomada de la maqueta)
 src/lib/                 cliente de Supabase, sesión, consultas, fechas y tipos
+src/lib/etapas.ts        etapas de cada tipo de caso y qué hacer en cada una (guía, sin plazos)
 src/lib/plazos/          motor de plazos: reglas con su norma, calendario y pruebas
 supabase/migrations/     esquema de la base, seguridad por filas y buckets de archivos
 supabase/functions/      funciones del servidor (transcripción de entrevistas)
@@ -318,6 +319,8 @@ psql -d pjtest -1 -f supabase/migrations/20270111000000_preguntas_averiguadas.sq
 psql -d pjtest -f supabase/tests/99f-preguntas.sql
 psql -d pjtest -1 -f supabase/migrations/20270112000000_cotejo_y_argumentos.sql
 psql -d pjtest -f supabase/tests/99g-cotejo-y-argumentos.sql
+psql -d pjtest -1 -f supabase/migrations/20270113000000_etapas_por_tipo.sql
+psql -d pjtest -f supabase/tests/99h-etapas-por-tipo.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.
