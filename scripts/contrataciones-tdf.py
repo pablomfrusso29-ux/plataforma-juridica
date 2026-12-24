@@ -40,8 +40,10 @@ NORMAS = [
          nota='Reglamentó la Ley territorial 6, hoy derogada. El art. 72 de la Ley provincial 1015 lo mantiene hasta que se '
               'dicte su reglamento, en lo que no se oponga a ella, junto con sus modificatorios. Los llamados provinciales lo '
               'siguen citando (por ejemplo, la Res. I.P.V. y H. 1448/2026, del 28/09/2026). Los arts. 25 a 34 son del Anexo I; '
-              'el art. 34 está dividido en 105 puntos y cada uno se cita como 34.1, 34.2, etc. Antes de citarlo conviene '
-              'confirmar si hubo modificaciones: no se encontró un texto ordenado. ' + LECTURA),
+              'el art. 34 está dividido en 105 puntos y cada uno se cita como 34.1, 34.2, etc. La vigencia se confirmó '
+              'el 24/12/2026 con el abogado a cargo. El texto cargado es el original de 2011: la Resolución O.P.C. '
+              '24/2025 cita un modificatorio, el Decreto 788/2013, y transcribe el punto 34.5, c), viii con el inciso (d), que '
+              'acá no figura. Falta cotejar los modificatorios con el Boletín Oficial. ' + LECTURA),
     dict(id='res-tdf-opc-18-21', archivo='pliego_unico_tdf.txt', tipo='Resolución', orden=14, sancion='2021',
          titulo='Resolución O.P.C. 18/21 — Pliego Único de Bases y Condiciones Generales',
          url=f'{WEB}/resolucion-opc-n-18-21-pliego-unico-de-bases-2_compressed.pdf', numeros=[str(n) for n in range(1, 52)],
