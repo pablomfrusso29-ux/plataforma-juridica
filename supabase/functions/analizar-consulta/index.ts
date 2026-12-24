@@ -1143,7 +1143,7 @@ const LARGO_PAGINA_FALLO = 5000;
 const PAGINAS_DEL_FINAL = 3;
 const LARGO_DESENLACE = 1200;
 /** Doctrinas de la ficha de un fallo que se ofrecen para citar. */
-const DOCTRINAS_POR_FALLO = 4;
+const DOCTRINAS_POR_FALLO = 7;
 /** Con menos dictámenes que esto en la Biblioteca, se buscan más en sitios oficiales. */
 const MINIMO_DICTAMENES = 3;
 /** Un artículo entra completo: si se corta, se pierden incisos. */
@@ -1241,6 +1241,7 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - Si trae ficha, compará los hechos que lo distinguen con los del cliente: por_que dice en qué se parecen o en qué se diferencian, y la posicion sale de esa comparación. Un hecho que el relato no cuenta queda como algo a confirmar.
    - Si el pasaje es una cita de otro tribunal, decilo en por_que con el nombre de ese tribunal y del precedente: su peso es el de quien lo dijo. No lo presentes como criterio propio del fallo que lo cita.
    - No tomes como criterio del tribunal lo que la página atribuye a una de las partes o a la sentencia apelada.
+   - Si el tribunal lo dijo de paso, no lo presentes como lo que decidió. Entre varios pasajes del mismo fallo, elegí uno solo: el que más pesa para este caso, a favor o en contra.
    por_que puede tener dos oraciones en estos fallos.
    Ordenalas por importancia: hasta ${MAXIMO_POR_CLASE.Normativa} de Normativa y hasta ${MAXIMO_POR_CLASE.Fallos} de cada una de las otras clases; las que pasen de ahí se pierden. No gastes lugar en artículos que digan lo mismo. Si están en la lista y aplican, no pueden faltar las normas que fijan el plazo para actuar, lo que lo suspende o interrumpe, la vía y el tribunal competente, y las medidas urgentes, además de las de fondo.
 2. contraargumentos: lo que probablemente diga la otra parte y cómo responderlo (de 2 a 5).
@@ -1881,7 +1882,7 @@ async function candidatasDeFallos(admin: SupabaseClient, q: string, voces: numbe
         agregar(
           paginas[0],
           d.pagina,
-          [`Página ${d.pagina}.`, d.origen === 'cita_de_otro_fallo' && `Cita de ${d.de_quien || 'otro tribunal'}.`, `Regla: ${d.regla}`, `Pasaje: ${d.pasaje}`]
+          [`Página ${d.pagina}.`, d.origen === 'cita_de_otro_fallo' && `Cita de ${d.de_quien || 'otro tribunal'}.`, d.decisiva === false && 'El tribunal lo dice de paso: no fue lo que decidió el caso.', `Regla: ${d.regla}`, `Pasaje: ${d.pasaje}`]
             .filter(Boolean)
             .join('\n'),
           i === 0 ? `\n${bloqueDeFicha(ficha)}` : undefined,
@@ -1917,7 +1918,7 @@ type FichaFallo = {
   resultado_texto: string | null;
   por_que: string | null;
   hechos: { hecho: string; pagina: number }[] | null;
-  doctrina: { regla: string; pagina: number; pasaje: string; origen: string; de_quien: string | null }[] | null;
+  doctrina: { regla: string; pagina: number; pasaje: string; origen: string; de_quien: string | null; decisiva?: boolean }[] | null;
   estado: string;
 };
 
@@ -1945,13 +1946,17 @@ const QUIEN_GANO: Record<string, string> = {
   parcial: 'ganó cada parte en algo',
 };
 
-/** Lo que la IA necesita para comparar el fallo con el caso. No es para citar. */
-function bloqueDeFicha(f: FichaFallo): string {
+/** Lo que la IA necesita para comparar el fallo con el caso. No es para copiar pasajes. */
+function bloqueDeFicha(f: FichaFallo, conReglas = false): string {
   return [
     'Ficha del fallo (para comparar con el caso; no copies el pasaje de acá):',
     `Resultado: ${QUIEN_GANO[f.resultado] ?? 'sin un ganador claro'}. ${f.resultado_texto ?? ''}`.trim(),
     f.por_que && `Razón decisiva: ${f.por_que}`,
     f.hechos?.length && `Hechos que lo distinguen: ${f.hechos.map((h) => `${h.hecho} (p. ${h.pagina})`).join('; ')}`,
+    conReglas &&
+      `Otras reglas del mismo fallo: ${doctrinasCitables(f)
+        .map((d) => `${d.regla} (p. ${d.pagina}${d.origen === 'cita_de_otro_fallo' ? `, cita de ${d.de_quien || 'otro tribunal'}` : ''}${d.decisiva === false ? ', de paso' : ''})`)
+        .join('; ')}`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -2233,7 +2238,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const fichas = await fichasDe(admin, [...new Set(fuentes.flatMap((f) => (f.fuente_tipo === 'fallo' && f.fuente_id ? [f.fuente_id as string] : [])))]);
   const fichaDe = (f: { fuente_tipo: string | null; fuente_id: string | null }) => {
     const ficha = f.fuente_tipo === 'fallo' && f.fuente_id ? fichas.get(f.fuente_id) : undefined;
-    return ficha ? `\n${bloqueDeFicha(ficha)}` : '';
+    return ficha ? `\n${bloqueDeFicha(ficha, true)}` : '';
   };
   const lista = fuentes
     .map((f, i) => `[F${i + 1}] (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}\nPor qué aplica: ${f.por_que}\n${recortar(f.texto ?? f.regla ?? f.pasaje, LARGO_ARTICULO)}${fichaDe(f)}`)
