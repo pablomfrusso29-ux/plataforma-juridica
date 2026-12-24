@@ -43,11 +43,12 @@ LEY_1070 = '1070'
 PROVINCIA_DESDE = '1992-01-01'
 
 ARTICULO = re.compile(
-    r'^\s*(\*?)\s*(?:art[íi]{0,2}(?:culo)?s?|a[rt][íi]culo)\.?\s*(\d+)\s*(?:[°ºª]|[oO](?=[\s.\-]))?\s*(bis|ter|qu[aá]ter|quinquies|sexies)?\s*[°º]?\s*[.:\-–]+\s*(.*)$',
+    r'^\s*(\*?)\s*(?:art[íi]{0,2}(?:culo)?s?|a[rtiíucl]{4,8}o)\.?\s*(\d+)\s*(?:[°ºª]|[oO](?=[\s.\-]))?\s*(bis|ter|qu[aá]ter|quinquies|sexies)?\s*[°º]?\s*[.:\-–]+\s*(.*)$',
     re.I | re.S,
 )
 UBICACION = re.compile(r'^\W*(libro|parte|t[íi]tulo|cap[íi]tulo|secci[óo]n|anexo|primera parte|segunda parte)\b', re.I)
 NIVELES = ['anexo', 'libro', 'parte', 'titulo', 'capitulo', 'seccion']
+SIN_ARTICULADO = 'anexo sin articulado'
 NOTA_DEROGADO = re.compile(r'^nota de redacci[óo]n\W*derogad[oa]\b', re.I)
 DEROGADO = re.compile(r'^\W*(nota de redacci[óo]n\W*)?\(?\s*derogad[oa]\b', re.I)
 
@@ -89,6 +90,8 @@ def nota(avisos):
             faltan += [str(k) for k in range(int(m[1]) + 1, int(m[2]))]
     if faltan:
         t += f" En la publicación de SAIJ no figura{'n' if len(faltan) > 1 else ''} como artículo aparte: {', '.join(faltan)}."
+    if SIN_ARTICULADO in avisos:
+        t += ' Tiene un anexo sin artículos numerados, que se lee en la página oficial.'
     if any('nota de derogación suelta' in a for a in avisos):
         t += ' Hay notas de derogación sin número de artículo: revisar la página oficial.'
     return t
@@ -100,12 +103,13 @@ def paginas_oficiales(saij, numero):
     return base % (numero, d[-3:][::-1], d[:4][::-1]) + '/actualizacion'
 
 
-def nombre_de_serie(titulo):
+def nombre_de_serie(titulo, es_anexo):
     """«ANEXO II Código de Ética…» → «Anexo II»; si no, las primeras palabras."""
     m = re.match(r'\W*anexo\s+([ivxlc]+|\d+|[a-z]|[úu]nico)\b', titulo, re.I)
     if m:
         return 'Anexo ' + (m[1].lower() if 'nico' in m[1].lower() else m[1].upper())
-    return ' '.join(oracion(re.split(r'[.:–]', titulo)[0]).split()[:4])
+    nombre = ' '.join(oracion(re.split(r'[.:–]', titulo)[0]).split()[:4])
+    return f'Anexo «{nombre}…»' if es_anexo else nombre
 
 
 def separar_derogados(arts, avisos):
@@ -145,8 +149,18 @@ def leer(pagina):
         raise ValueError('la página no trae la norma')
     parrafos = [(m[1] or '', limpio(m[2])) for m in re.finditer(r"<p(?: class='([^']*)')?>(.*?)</p>", a, re.S)]
     parrafos = [(c, t) for c, t in parrafos if t and 'firmantes' not in c]
-    # Los primeros párrafos sin clase son el encabezado de la ficha.
-    cuerpo = [(c, t) for c, t in parrafos if c]
+    # Los primeros párrafos sin clase son el encabezado de la ficha. Más abajo
+    # SAIJ repite títulos, sueltos o pegados al artículo que sigue.
+    cuerpo, titulo = [], None
+    for c, t in parrafos:
+        if not c and not cuerpo:
+            continue
+        if titulo and not c.startswith('titulo') and t.startswith(titulo):
+            t = t[len(titulo):].strip()
+        if not t:
+            continue
+        cuerpo.append((c or 'texto-articulo', t))
+        titulo = t if c.startswith('titulo') else None
 
     def candidato(i):
         c, t = cuerpo[i]
@@ -156,9 +170,11 @@ def leer(pagina):
     cands = {i: k for i in range(len(cuerpo)) if (k := candidato(i))}
     arts, avisos, donde, epigrafe = [], [], {}, None
     ultimo, serie, anexo_nuevo, nserie = 0, '', None, 0
-    suelto = []
+    suelto, en_anexo = [], False
     for i, (c, t) in enumerate(cuerpo):
-        if c.startswith('titulo'):
+        if c == 'titulo-anexo':
+            donde, anexo_nuevo, epigrafe, en_anexo = {0: t}, t, None, True
+        elif c.startswith('titulo'):
             if UBICACION.match(t):
                 p = sin_acentos(re.search(r'[A-Za-zÁÉÍÓÚáéíóú]+', t)[0])
                 nivel = NIVELES.index(p) if p in NIVELES else NIVELES.index('parte')
@@ -175,6 +191,7 @@ def leer(pagina):
                 if re.match(r'\W*(convenio|acta|contrato|estatuto|reglamento)\b', t, re.I) and arts:
                     anexo_nuevo = t
                 epigrafe = None
+        if c.startswith('titulo'):
             continue
         k = cands.get(i)
         toma = False
@@ -184,7 +201,7 @@ def leer(pagina):
                 toma = True
             elif n == 1 and anexo_nuevo and arts:
                 nserie += 1
-                serie, toma = nombre_de_serie(anexo_nuevo), True
+                serie, toma = nombre_de_serie(anexo_nuevo, donde.get(0) == anexo_nuevo), True
             elif n > ultimo + 1:
                 sigue = any(q[0] == ultimo + 1 for j, q in cands.items() if j > i)
                 if not sigue and n - ultimo <= 10:
@@ -195,7 +212,7 @@ def leer(pagina):
             else:
                 avisos.append(f'«Artículo {n}» quedó dentro del art. {ultimo}')
         if toma:
-            ultimo, anexo_nuevo = n, None
+            ultimo, anexo_nuevo, en_anexo = n, None, False
             texto = m[4].strip()
             numero = str(n) + (f' {suf}' if suf else '')
             arts.append({
@@ -207,6 +224,11 @@ def leer(pagina):
                 'partes': [texto] if texto else [],
             })
             epigrafe = None
+        elif arts and en_anexo:
+            # Planillas, padrones y listados: no son articulado y algunos traen
+            # datos de particulares. Se leen en la página oficial.
+            if SIN_ARTICULADO not in avisos:
+                avisos.append(SIN_ARTICULADO)
         elif arts:
             if epigrafe:
                 arts[-1]['partes'].append(epigrafe)
