@@ -1,52 +1,48 @@
-// Estilo "Despacho sobrio": fondo blanco, tinta casi negra, bordó para acciones
-// y un naranja fuerte reservado para lo urgente, así los vencimientos no se pierden.
+// Estilo «Mesa de trabajo», el mismo en toda la app: navegación azul noche,
+// paneles blancos sobre gris, azul para las acciones y durazno para lo que vence.
 export const color = {
-  fondo: '#FFFFFF',
+  /** Gris de atrás; lo que se lee o se completa va en paneles de `superficie`. */
+  fondo: '#EEF0F3',
   superficie: '#FFFFFF',
-  borde: '#E6E2DC',
-  bordeFuerte: '#CFCAC2',
-  texto: '#1A1A1A',
-  textoSuave: '#5F5F5F',
-  /** Bordó: enlaces, pestaña activa y acentos. */
-  primario: '#7D1D2C',
-  primarioSuave: '#F7ECEE',
-  /** Tinta: botón principal. */
-  tinta: '#1A1A1A',
-  urgente: '#9A3412',
+  borde: '#D5DAE0',
+  /** Líneas dentro de un panel. */
+  linea: '#DFE3E8',
+  /** Borde de campos, opciones y botones. */
+  bordeFuerte: '#A9B3BF',
+  texto: '#14202E',
+  textoSuave: '#4F5B69',
+  textoAyuda: '#6B7683',
+  /** Azul: botón principal, enlaces y lo que está elegido. */
+  primario: '#1B4F8F',
+  primarioSuave: '#E4EDF8',
+  primarioBorde: '#B9CFEA',
+  urgente: '#7A2E06',
   urgenteFuerte: '#C2410C',
-  urgenteSuave: '#FFF1E8',
+  urgenteSuave: '#FFE7D1',
   urgenteBorde: '#F0B48E',
-  neutroSuave: '#F0EEEA',
-  neutroTexto: '#3F3F3F',
+  neutroSuave: '#EEF0F3',
+  neutroTexto: '#3A4654',
   ok: '#166534',
   okSuave: '#E8F5EC',
 };
 
-/**
- * Tablero de análisis, estilo «Mesa de trabajo»: menú azul noche, paneles
- * blancos sobre gris y azul para las acciones. Solo se usa en esa pantalla.
- */
-export const mesa = {
-  fondo: '#EEF0F3',
-  menu: '#14233A',
-  menuTexto: '#DBE3EE',
-  menuLinea: '#34445E',
-  borde: '#D5DAE0',
-  linea: '#DFE3E8',
-  texto: '#14202E',
-  textoSuave: '#4F5B69',
-  acento: '#1B4F8F',
-  acentoSuave: '#E4EDF8',
-  vence: '#FFE7D1',
-  venceTexto: '#7A2E06',
+/** Barras azul noche: navegación, encabezados del celular y menú del tablero. */
+export const noche = {
+  /** Navegación principal, un tono más oscura que el menú del tablero. */
+  barra: '#0D1A2C',
+  fondo: '#14233A',
+  texto: '#DBE3EE',
+  linea: '#34445E',
 };
 
-/** Títulos con serifa (se cargan en el layout raíz; si no cargó, se usa la letra del sistema). */
-export const fuenteTitulo = 'Newsreader_600SemiBold';
-
-export const radio = { chico: 8, medio: 10 };
+export const radio = { chico: 6, medio: 8 };
 
 /** Alto mínimo de todo lo que se toca con el dedo. */
 export const toque = 48;
 
+/** Ancho máximo del contenido de una sola columna y de dos. */
 export const anchoMaximo = 960;
+export const anchoMaximoDoble = 1480;
+
+/** Desde este ancho de ventana la navegación va al costado y entran dos columnas. */
+export const anchoEscritorio = 1000;

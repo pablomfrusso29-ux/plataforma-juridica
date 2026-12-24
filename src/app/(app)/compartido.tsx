@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { color } from '@/components/tema';
-import { Aviso, Boton, Campo, Cargando, Pantalla, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
+import { Aviso, Boton, Campo, Cargando, Pantalla, Tarjeta, TextoSuave } from '@/components/ui';
 import { mimeDeCedula } from '@/lib/cedula/lectura';
 import { guardarCompartido } from '@/lib/compartido';
 import { listarCasosAbiertos, mimeDeAudio } from '@/lib/datos';
@@ -34,16 +34,14 @@ export default function Compartido() {
 
   if (isResolving) {
     return (
-      <Pantalla>
-        <Titulo>Archivo compartido</Titulo>
+      <Pantalla titulo="Archivo compartido">
         <Cargando />
       </Pantalla>
     );
   }
 
   return (
-    <Pantalla>
-      <Titulo>Archivo compartido</Titulo>
+    <Pantalla titulo="Archivo compartido">
       {error ? <Aviso texto={`No se pudo leer lo compartido: ${error.message}`} /> : null}
       {archivos.length === 0 ? (
         <Tarjeta>

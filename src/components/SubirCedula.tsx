@@ -64,8 +64,8 @@ export function SubirCedula({
   }
 
   return (
-    <Tarjeta style={{ gap: 10, paddingVertical: 16 }}>
-      <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>Subí la cédula</Text>
+    <Tarjeta style={{ gap: 10 }}>
+      <Text style={{ fontSize: 18, lineHeight: 24, fontWeight: '700', color: color.texto }}>Subí la cédula</Text>
       <TextoSuave chico>
         PDF o foto. La IA lee la fecha, el expediente y qué se notifica, y propone el plazo. El archivo no se guarda.
       </TextoSuave>

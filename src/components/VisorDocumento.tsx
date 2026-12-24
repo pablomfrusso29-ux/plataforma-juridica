@@ -84,7 +84,7 @@ function Tarjetita({ titulo, texto, children }: { titulo: string; texto: string;
         padding: 20,
         gap: 10,
         alignItems: 'flex-start',
-        backgroundColor: color.neutroSuave,
+        backgroundColor: color.superficie,
       }}>
       <Text style={{ fontSize: 17, fontWeight: '600', color: color.texto }}>{titulo}</Text>
       <TextoSuave>{texto}</TextoSuave>

@@ -5,8 +5,8 @@ import { Pressable, Switch, Text, View } from 'react-native';
 import { diasEntre, formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import type { Nota, Vencimiento } from '@/lib/tipos';
 
-import { color, fuenteTitulo } from './tema';
-import { Aviso, Boton, BotonBorrar, Campo, Tarjeta, TextoSuave } from './ui';
+import { color, radio } from './tema';
+import { Aviso, Boton, BotonBorrar, Campo, Subtitulo, Tarjeta, TextoSuave } from './ui';
 
 export function Seccion({
   titulo,
@@ -18,15 +18,15 @@ export function Seccion({
   urgente?: boolean;
 }) {
   return (
-    <Tarjeta urgente={urgente} style={{ gap: 10, paddingVertical: 16 }}>
-      <Text style={{ fontFamily: fuenteTitulo, fontSize: 20, lineHeight: 24, color: color.texto }}>{titulo}</Text>
+    <Tarjeta urgente={urgente} style={{ gap: 10 }}>
+      <Subtitulo>{titulo}</Subtitulo>
       {children}
     </Tarjeta>
   );
 }
 
 export function Item({ children }: { children: ReactNode }) {
-  return <View style={{ borderTopWidth: 1, borderTopColor: color.borde, paddingTop: 10, gap: 4 }}>{children}</View>;
+  return <View style={{ borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 10, gap: 4 }}>{children}</View>;
 }
 
 export function Enlace({ texto, onPress }: { texto: string; onPress: () => void }) {
@@ -41,7 +41,7 @@ export function Desplegable({ titulo, children }: { titulo: string; children: (c
   const [abierto, setAbierto] = useState(false);
   if (!abierto) return <Enlace texto={`+ ${titulo}`} onPress={() => setAbierto(true)} />;
   return (
-    <View style={{ gap: 10, backgroundColor: color.neutroSuave, borderRadius: 10, padding: 12 }}>
+    <View style={{ gap: 10, backgroundColor: color.neutroSuave, borderRadius: radio.chico, padding: 12 }}>
       {children(() => setAbierto(false))}
     </View>
   );

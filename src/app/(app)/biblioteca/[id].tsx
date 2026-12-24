@@ -8,7 +8,7 @@ import { AcordeonSumario } from '@/components/AcordeonSumario';
 import { ElegirCaso } from '@/components/ElegirCaso';
 import { InsigniaTipo } from '@/components/InsigniaTipo';
 import { VocesDeFuente } from '@/components/SelectorVoces';
-import { color, fuenteTitulo, radio, toque } from '@/components/tema';
+import { color, noche, radio, toque } from '@/components/tema';
 import { Aviso, Boton, Cargando, Etiqueta, Pantalla, TextoSuave } from '@/components/ui';
 import { VisorDocumento } from '@/components/VisorDocumento';
 import { agregarAlCaso, citaFormal, obtenerFicha, sitioDe, type Articulo, type Ficha } from '@/lib/biblioteca';
@@ -52,10 +52,19 @@ export default function FichaDeFuente() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.fondo, paddingHorizontal: 28, paddingTop: 20, paddingBottom: 20, gap: 16 }}>
+    <View style={{ flex: 1, backgroundColor: color.fondo }}>
       {titulo}
-      <Encabezado f={f} />
-      <View style={{ flex: 1, flexDirection: 'row', gap: 20, minHeight: 0 }}>
+      <View
+        style={{
+          paddingHorizontal: 24,
+          paddingBottom: 14,
+          backgroundColor: color.superficie,
+          borderBottomWidth: 1,
+          borderBottomColor: color.borde,
+        }}>
+        <Encabezado f={f} />
+      </View>
+      <View style={{ flex: 1, flexDirection: 'row', gap: 16, minHeight: 0, padding: 16, paddingHorizontal: 24 }}>
         <ScrollView style={{ flex: 4 }} contentContainerStyle={{ paddingBottom: 24 }}>
           <PanelAnalisis f={f} />
         </ScrollView>
@@ -87,7 +96,7 @@ function Encabezado({ f }: { f: Ficha }) {
         <View style={{ paddingTop: 6 }}>
           <InsigniaTipo tipo={f.tipo} />
         </View>
-        <Text selectable style={{ flex: 1, fontFamily: fuenteTitulo, fontSize: 26, lineHeight: 31, color: color.texto }}>
+        <Text selectable style={{ flex: 1, fontSize: 24, lineHeight: 30, fontWeight: '700', color: color.texto }}>
           {f.titulo}
         </Text>
       </View>
@@ -156,7 +165,7 @@ function PanelAnalisis({ f }: { f: Ficha }) {
 
   return (
     <View style={{ borderWidth: 1, borderColor: color.borde, borderRadius: radio.medio, overflow: 'hidden' }}>
-      <View style={{ backgroundColor: color.tinta, paddingHorizontal: 16, paddingVertical: 12 }}>
+      <View style={{ backgroundColor: noche.fondo, paddingHorizontal: 16, paddingVertical: 12 }}>
         <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '700' }}>{esNorma ? 'Articulado' : 'Análisis'}</Text>
       </View>
       <View style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 14, gap: 10, backgroundColor: color.superficie }}>

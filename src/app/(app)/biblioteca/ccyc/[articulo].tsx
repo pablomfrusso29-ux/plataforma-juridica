@@ -5,7 +5,7 @@ import { Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, 
 
 import { InsigniaTipo } from '@/components/InsigniaTipo';
 import { VocesDeFuente } from '@/components/SelectorVoces';
-import { color, fuenteTitulo, radio, toque } from '@/components/tema';
+import { color, noche, radio, toque } from '@/components/tema';
 import { Aviso, Boton, Cargando, Etiqueta, Pantalla, TextoSuave, estilos } from '@/components/ui';
 import { VisorDocumento } from '@/components/VisorDocumento';
 import {
@@ -66,10 +66,10 @@ export default function ArticuloCcyc() {
 
   const urlComentario = datos.comentario ? enlaceComentario(datos.comentario) : null;
   return (
-    <View style={{ flex: 1, backgroundColor: color.fondo, paddingHorizontal: 28, paddingTop: 16, paddingBottom: 20, gap: 14 }}>
+    <View style={{ flex: 1, backgroundColor: color.fondo, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 16, gap: 14 }}>
       {encabezado}
       {barra}
-      <View style={{ flex: 1, flexDirection: 'row', gap: 20, minHeight: 0 }}>
+      <View style={{ flex: 1, flexDirection: 'row', gap: 16, minHeight: 0 }}>
         <ScrollView style={{ flex: 4 }} contentContainerStyle={{ paddingBottom: 24, gap: 12 }}>
           <ColumnaArticulo v={datos} />
         </ScrollView>
@@ -109,7 +109,7 @@ function BarraNavegacion({ numero }: { numero: number | null }) {
         onChangeText={setTexto}
         onSubmitEditing={irAlEscrito}
         placeholder="Ir al artículo"
-        placeholderTextColor="#8A8A8A"
+        placeholderTextColor={color.textoAyuda}
         keyboardType="number-pad"
         returnKeyType="go"
         accessibilityLabel="Ir al artículo"
@@ -167,9 +167,9 @@ function ColumnaArticulo({ v, conBotonComentario }: { v: VistaArticulo; conBoton
   return (
     <View style={{ gap: 12 }}>
       <View style={{ gap: 6 }}>
-        <Text style={{ fontFamily: fuenteTitulo, fontSize: 30, lineHeight: 34, color: color.texto }}>
+        <Text style={{ fontSize: 24, lineHeight: 30, fontWeight: '700', color: color.texto }}>
           Artículo {v.numero}
-          {a?.epigrafe ? <Text style={{ fontSize: 22 }}>{`. ${a.epigrafe}`}</Text> : null}
+          {a?.epigrafe ? `. ${a.epigrafe}` : null}
         </Text>
         {ubicacion.map((u) => (
           <TextoSuave key={u}>{u}</TextoSuave>
@@ -186,8 +186,15 @@ function ColumnaArticulo({ v, conBotonComentario }: { v: VistaArticulo; conBoton
         )
       ) : null}
 
-      <View style={{ borderWidth: 1, borderColor: color.borde, borderRadius: radio.medio, overflow: 'hidden' }}>
-        <View style={{ backgroundColor: color.tinta, paddingHorizontal: 16, paddingVertical: 12 }}>
+      <View
+        style={{
+          borderWidth: 1,
+          borderColor: color.borde,
+          borderRadius: radio.medio,
+          overflow: 'hidden',
+          backgroundColor: color.superficie,
+        }}>
+        <View style={{ backgroundColor: noche.fondo, paddingHorizontal: 16, paddingVertical: 12 }}>
           <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '700' }}>Texto vigente</Text>
         </View>
         <View style={{ padding: 16, gap: 10 }}>
@@ -245,7 +252,7 @@ function ColumnaArticulo({ v, conBotonComentario }: { v: VistaArticulo; conBoton
 
 function SinComentario() {
   return (
-    <View style={{ borderWidth: 1, borderColor: color.borde, borderRadius: radio.medio, padding: 16, backgroundColor: color.neutroSuave, gap: 6 }}>
+    <View style={{ borderWidth: 1, borderColor: color.borde, borderRadius: radio.medio, padding: 16, backgroundColor: color.superficie, gap: 6 }}>
       <Etiqueta texto="Sin comentario en esta edición" />
       <TextoSuave>El Código Civil y Comercial Comentado de Infojus (ed. 2022) llega hasta el artículo 2276.</TextoSuave>
     </View>

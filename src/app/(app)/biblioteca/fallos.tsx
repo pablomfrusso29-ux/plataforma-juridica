@@ -28,11 +28,16 @@ export default function Fallos() {
   }
 
   return (
-    <Pantalla arriba={false}>
-      <TextoSuave>
-        Fallos publicados por el Poder Judicial de Tierra del Fuego. Cada ficha tiene un sumario propio y el enlace al texto
-        oficial: leé siempre el fallo completo antes de citarlo.
-      </TextoSuave>
+    <Pantalla
+      arriba={false}
+      doble
+      titulo="Fallos de Tierra del Fuego"
+      detalle={
+        <TextoSuave>
+          Fallos publicados por el Poder Judicial de Tierra del Fuego. Cada ficha tiene un sumario propio y el enlace al texto
+          oficial: leé siempre el fallo completo antes de citarlo.
+        </TextoSuave>
+      }>
       {total === 0 ? <Aviso tono="primario" texto="El índice todavía se está cargando." /> : null}
       {total ? <TextoSuave chico>{total} fallos indexados.</TextoSuave> : null}
       <Campo

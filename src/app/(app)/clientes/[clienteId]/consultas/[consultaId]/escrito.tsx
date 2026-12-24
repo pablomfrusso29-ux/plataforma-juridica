@@ -3,9 +3,9 @@
 import * as Clipboard from 'expo-clipboard';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 
-import { color, fuenteTitulo, radio } from '@/components/tema';
+import { color, radio } from '@/components/tema';
 import { Aviso, Boton, Cargando, Pantalla, Selector, TextoSuave, estilos } from '@/components/ui';
 import { obtenerTablero } from '@/lib/datos';
 import { ESCRITOS, buscarEscrito } from '@/lib/escritos/catalogo';
@@ -58,10 +58,10 @@ export default function PasarAEscrito() {
   }
 
   return (
-    <Pantalla arriba={false}>
-      <Stack.Screen options={{ title: 'Escrito' }} />
-      <View style={{ gap: 4 }}>
-        <Text style={{ fontFamily: fuenteTitulo, fontSize: 26, lineHeight: 30, color: color.texto }}>{p.titulo}</Text>
+    <Pantalla
+      arriba={false}
+      titulo={p.titulo}
+      detalle={
         <TextoSuave>
           {usadas.length
             ? `Se volcaron los hechos y ${usadas.length} ${usadas.length === 1 ? 'cita' : 'citas'} ${
@@ -69,7 +69,8 @@ export default function PasarAEscrito() {
               } del tablero.`
             : 'No hay citas con fuente para volcar: completá los fundamentos a mano.'}
         </TextoSuave>
-      </View>
+      }>
+      <Stack.Screen options={{ title: 'Escrito' }} />
 
       <Selector
         etiqueta="Escrito precargado"
@@ -113,7 +114,6 @@ export default function PasarAEscrito() {
           color: color.texto,
           textAlignVertical: 'top',
           backgroundColor: color.superficie,
-          fontFamily: fuenteTitulo,
         }}
       />
     </Pantalla>

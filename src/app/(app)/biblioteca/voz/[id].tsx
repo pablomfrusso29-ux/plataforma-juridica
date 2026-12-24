@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 
 import { InsigniaTipo } from '@/components/InsigniaTipo';
 import { ChipVoz } from '@/components/SelectorVoces';
-import { color, fuenteTitulo } from '@/components/tema';
+import { color } from '@/components/tema';
 import { Aviso, Cargando, Etiqueta, Pantalla, Selector, Tarjeta, TextoSuave, estilos } from '@/components/ui';
 import {
   fuentesDeVoz,
@@ -80,7 +80,7 @@ function Encabezado({ voz }: { voz: Voz }) {
   const superior = voz.padre_id ? voces.find((v) => v.id === voz.padre_id) : null;
   return (
     <View style={{ gap: 8 }}>
-      <Text style={{ fontFamily: fuenteTitulo, fontSize: 24, fontWeight: '600', color: color.texto }}>{voz.nombre}</Text>
+      <Text style={{ fontSize: 24, lineHeight: 30, fontWeight: '700', color: color.texto }}>{voz.nombre}</Text>
       <TextoSuave chico>{[voz.codigo, voz.materia].filter(Boolean).join(' · ')}</TextoSuave>
       {voz.nota_alcance ? (
         <Text style={{ fontSize: 15, lineHeight: 22, color: color.texto }}>{voz.nota_alcance}</Text>

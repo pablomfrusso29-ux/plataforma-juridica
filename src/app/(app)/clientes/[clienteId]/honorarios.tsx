@@ -77,9 +77,8 @@ export default function HonorariosCliente() {
   };
 
   return (
-    <Pantalla arriba={false}>
+    <Pantalla arriba={false} titulo={datos.cliente.nombre}>
       <Stack.Screen options={{ title: 'Honorarios y tiempo' }} />
-      <TextoSuave>{datos.cliente.nombre}</TextoSuave>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Boton titulo="‹ Anterior" variante="texto" chico onPress={() => setMes(sumarMeses(mes, -1))} />

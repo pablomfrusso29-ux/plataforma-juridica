@@ -357,14 +357,21 @@ después `supabase/datos/leyes_141_133.sql`, `supabase/datos/empleo_publico.sql`
 cargas se pueden repetir) y volver a publicar `analizar-consulta`. Prueba en
 `supabase/tests/99c-guias.sql`.
 
+## Estilo de la app
+
+Toda la app usa «Mesa de trabajo»: paneles blancos sobre gris, azul para las
+acciones, durazno solo para lo que vence y letra del sistema. Los colores están en
+`src/components/tema.ts` y las piezas en `src/components/ui.tsx`: `Pantalla` arma la
+franja del título con sus acciones, `Columnas` parte el contenido en dos desde
+1000 px y `Lista` con `Fila` son los paneles con renglones. La navegación
+(`src/components/Navegacion.tsx`) va al costado en escritorio y abajo en el celular.
+
 ## Pantalla del Tablero de análisis
 
 Estilo «Mesa de trabajo»: menú de apartados al costado (Qué hacer, Fuentes,
 Contraargumentos, Hechos, Plazos y documentos, Lo que falta), el contenido de uno
 por vez y el documento de la fuente al lado, desde 1000 px de ancho. En celular el
-menú es una tira arriba y el documento se abre encima. Los colores están en `mesa`
-(`src/components/tema.ts`) y el azul de los botones llega con `ConAcento`; el resto
-de la app sigue con «Despacho sobrio».
+menú es una tira arriba y el documento se abre encima.
 
 ## Límite de tiempo del servidor
 

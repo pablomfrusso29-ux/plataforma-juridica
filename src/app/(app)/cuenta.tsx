@@ -6,7 +6,7 @@ import { SeccionCupo } from '@/components/Cupo';
 import { SeccionEstudio } from '@/components/Estudio';
 import { Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
-import { Aviso, Boton, Campo, Pantalla, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
+import { Aviso, Boton, Campo, Pantalla, Tarjeta, TextoSuave } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { guardarMinutosEstimados, minutosEstimados } from '@/lib/datos';
 import { supabase } from '@/lib/supabase';
@@ -17,8 +17,7 @@ export default function Cuenta() {
   const nombre = sesion?.user.user_metadata?.nombre as string | undefined;
 
   return (
-    <Pantalla>
-      <Titulo>Cuenta</Titulo>
+    <Pantalla titulo="Cuenta">
       <Tarjeta>
         {nombre ? <TextoSuave>{nombre}</TextoSuave> : null}
         <TextoSuave>{sesion?.user.email}</TextoSuave>

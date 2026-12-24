@@ -4,7 +4,7 @@ import { Linking, Pressable, Switch, Text, View } from 'react-native';
 
 import { Desplegable, Enlace, Item, Seccion } from '@/components/secciones';
 import { ChipVoz } from '@/components/SelectorVoces';
-import { color, fuenteTitulo } from '@/components/tema';
+import { color } from '@/components/tema';
 import { Aviso, BotonBorrar, Cargando, Etiqueta, Pantalla, TextoSuave, estilos } from '@/components/ui';
 import {
   actualizarFuente,
@@ -62,7 +62,7 @@ export default function FichaFuente() {
           <Etiqueta texto={NOMBRE_TIPO_FUENTE[f.tipo]} />
           {f.verificada ? <Etiqueta texto="Cotejada" tono="ok" /> : <Etiqueta texto="Sin cotejar" />}
         </View>
-        <Text selectable style={{ fontFamily: fuenteTitulo, fontSize: 24, lineHeight: 29, color: color.texto }}>
+        <Text selectable style={{ fontSize: 24, lineHeight: 30, fontWeight: '700', color: color.texto }}>
           {f.titulo}
         </Text>
         <Pressable

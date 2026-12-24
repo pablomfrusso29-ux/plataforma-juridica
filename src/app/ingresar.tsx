@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 
 import { color } from '@/components/tema';
-import { Aviso, Boton, Campo, Pantalla, Selector, TextoSuave, Titulo } from '@/components/ui';
+import { Aviso, Boton, Campo, Pantalla, Selector, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
 import { faltaConfiguracion, supabase } from '@/lib/supabase';
 
 type Modo = 'ingresar' | 'registrarse';
@@ -60,40 +60,48 @@ export default function Ingresar() {
             <Aviso texto="Falta configurar Supabase: copiá .env.example como .env y completá la URL y la clave publicable." />
           ) : null}
 
-          <Selector
-            opciones={[
-              { valor: 'ingresar', etiqueta: 'Ingresar' },
-              { valor: 'registrarse', etiqueta: 'Crear cuenta' },
-            ]}
-            valor={modo}
-            onCambio={(v) => v && setModo(v)}
-          />
+          <Tarjeta style={{ gap: 16 }}>
+            <Selector
+              opciones={[
+                { valor: 'ingresar', etiqueta: 'Ingresar' },
+                { valor: 'registrarse', etiqueta: 'Crear cuenta' },
+              ]}
+              valor={modo}
+              onCambio={(v) => v && setModo(v)}
+            />
 
-          {modo === 'registrarse' ? (
-            <Campo etiqueta="Nombre" value={nombre} onChangeText={setNombre} autoComplete="name" placeholder="Cómo querés que te llamemos" />
-          ) : null}
-          <Campo
-            etiqueta="Correo electrónico"
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            inputMode="email"
-          />
-          <Campo
-            etiqueta="Contraseña"
-            value={clave}
-            onChangeText={setClave}
-            secureTextEntry
-            autoComplete={modo === 'ingresar' ? 'current-password' : 'new-password'}
-            onSubmitEditing={enviar}
-          />
+            {modo === 'registrarse' ? (
+              <Campo
+                etiqueta="Nombre"
+                value={nombre}
+                onChangeText={setNombre}
+                autoComplete="name"
+                placeholder="Cómo querés que te llamemos"
+              />
+            ) : null}
+            <Campo
+              etiqueta="Correo electrónico"
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+              inputMode="email"
+            />
+            <Campo
+              etiqueta="Contraseña"
+              value={clave}
+              onChangeText={setClave}
+              secureTextEntry
+              autoComplete={modo === 'ingresar' ? 'current-password' : 'new-password'}
+              onSubmitEditing={enviar}
+            />
 
-          {error ? <Aviso texto={error} /> : null}
-          {mensaje ? <Aviso texto={mensaje} tono="primario" /> : null}
+            {error ? <Aviso texto={error} /> : null}
+            {mensaje ? <Aviso texto={mensaje} tono="primario" /> : null}
 
-          <Boton titulo={modo === 'ingresar' ? 'Ingresar' : 'Crear cuenta'} onPress={enviar} cargando={cargando} />
+            <Boton titulo={modo === 'ingresar' ? 'Ingresar' : 'Crear cuenta'} onPress={enviar} cargando={cargando} />
+          </Tarjeta>
 
           <Text style={{ fontSize: 12, color: color.textoSuave, lineHeight: 18 }}>
             Tus expedientes son privados: solo los ven tu cuenta y, si armás un estudio, tus colegas.{' '}
