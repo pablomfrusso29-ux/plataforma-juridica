@@ -1,24 +1,29 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { NOMBRE_TIPO_CASO } from '@/lib/etapas';
 import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
-import type { Cliente, DatosCaso } from '@/lib/tipos';
+import { opciones, type Cliente, type DatosCaso, type TipoCaso } from '@/lib/tipos';
 
 import { Aviso, Boton, Campo, Selector } from './ui';
 
 export function FormularioCaso({
   inicial,
   clientes,
+  elegirTipo,
   textoBoton,
   onGuardar,
 }: {
   inicial: Partial<DatosCaso> & { cliente_id: string };
   /** Si se pasa, permite mover el caso a otro cliente. */
   clientes?: Pick<Cliente, 'id' | 'nombre'>[];
+  /** En el alta se puede elegir el tipo; después se cambia desde la ficha del caso. */
+  elegirTipo?: boolean;
   textoBoton: string;
-  onGuardar: (datos: DatosCaso) => Promise<void>;
+  onGuardar: (datos: DatosCaso, tipo: TipoCaso | null) => Promise<void>;
 }) {
   const [clienteId, setClienteId] = useState(inicial.cliente_id);
+  const [tipo, setTipo] = useState<TipoCaso | null>(null);
   const [titulo, setTitulo] = useState(inicial.titulo ?? '');
   const [materia, setMateria] = useState(inicial.materia ?? '');
   const [contraparte, setContraparte] = useState(inicial.contraparte ?? '');
@@ -41,7 +46,7 @@ export function FormularioCaso({
         contraparte: contraparte.trim() || null,
         descripcion: descripcion.trim() || null,
         fecha_inicio: iso,
-      });
+      }, tipo);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -65,6 +70,15 @@ export function FormularioCaso({
         onChangeText={setTitulo}
         placeholder="Ej.: Despido sin causa, reclamo a proveedor…"
       />
+      {elegirTipo ? (
+        <Selector
+          etiqueta="Tipo de caso (opcional: define sus etapas)"
+          opciones={opciones(NOMBRE_TIPO_CASO)}
+          valor={tipo}
+          onCambio={setTipo}
+          permitirVacio
+        />
+      ) : null}
       <Campo etiqueta="Materia" value={materia} onChangeText={setMateria} placeholder="Ej.: Laboral" />
       <Campo
         etiqueta="Contraparte"

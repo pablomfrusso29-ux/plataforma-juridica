@@ -4,6 +4,7 @@ import type { VencimientoParaAviso } from './avisos/plan';
 import { aBase64, interpretarLectura, MAX_BYTES_CEDULA, mimeDeCedula, reglasParaLeer, type LecturaIA } from './cedula/lectura';
 import type { MovimientoDeCaso } from './caso';
 import type { ClienteDeLista } from './clientes';
+import { etapaDelPaso, type Guia } from './etapas';
 import { hoyISO, sumarDias } from './fechas';
 import { interpretarMovimiento, type MovimientoIA, type MovimientoPropuesto } from './kayen/movimiento';
 import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
@@ -100,7 +101,7 @@ function consultaClientesConPendientes() {
   return supabase
     .from('clientes')
     .select(
-      '*, casos(id, titulo, etapa, fecha_inicio, materia, contraparte, resultado, fecha_cierre, ' +
+      '*, casos(id, titulo, etapa, tipo, paso, pasos_hechos, fecha_inicio, materia, contraparte, resultado, fecha_cierre, ' +
         'expedientes(id, numero, caratula, movimientos(fecha, titulo)), vencimientos(titulo, fecha, norma), ' +
         'tareas(titulo, fecha, created_at), notas(created_at), entrevistas(titulo, fecha_entrevista)), ' +
         'consultas(id, titulo, fecha, analisis_estado, problemas(id, estado))',
@@ -168,7 +169,7 @@ export async function obtenerCaso(id: string): Promise<CasoConCliente | null> {
   return o(await supabase.from('casos').select('*, clientes(id, nombre, tipo)').eq('id', id).maybeSingle()) as unknown as CasoConCliente | null;
 }
 
-export async function crearCaso(datos: DatosCaso & { etapa?: EtapaCaso }): Promise<Caso> {
+export async function crearCaso(datos: DatosCaso & { etapa?: EtapaCaso } & Partial<Guia>): Promise<Caso> {
   return o(await supabase.from('casos').insert(datos).select().single());
 }
 
@@ -176,18 +177,27 @@ export async function actualizarCaso(id: string, datos: Partial<DatosCaso>): Pro
   o(await supabase.from('casos').update(datos).eq('id', id).select('id'));
 }
 
+/** Pasa el caso a otro paso o a otro tipo; la etapa general lo acompaña. Si estaba cerrado, lo reabre. */
+export async function guardarGuia(id: string, guia: Guia): Promise<void> {
+  await cambiarEtapa(id, etapaDelPaso(guia.paso), undefined, guia);
+}
+
 /** Cambia la etapa. Al cerrar se guarda el resultado; al reabrir se borra. */
 export async function cambiarEtapa(
   id: string,
   etapa: EtapaCaso,
   cierre?: { resultado: ResultadoCaso; detalle: string | null; fecha: string },
+  guia?: Guia,
 ): Promise<void> {
-  const datos =
+  const estabaCerrado = o<{ etapa: EtapaCaso }>(await supabase.from('casos').select('etapa').eq('id', id).single()).etapa === 'cerrado';
+  const datos: Partial<Caso> =
     etapa === 'cerrado'
       ? { etapa, resultado: cierre?.resultado ?? null, resultado_detalle: cierre?.detalle ?? null, fecha_cierre: cierre?.fecha ?? hoyISO() }
       : { etapa, resultado: null, resultado_detalle: null, fecha_cierre: null };
-  o(await supabase.from('casos').update(datos).eq('id', id).select('id'));
-  // Archivar o reactivar los expedientes acompaña el cierre del caso.
+  o(await supabase.from('casos').update({ ...datos, ...guia }).eq('id', id).select('id'));
+  // Los expedientes se archivan al cerrar y se reactivan al reabrir. Entre etapas
+  // abiertas no se tocan: el abogado pudo haber archivado uno a mano.
+  if (etapa !== 'cerrado' && !estabaCerrado) return;
   o(
     await supabase
       .from('expedientes')
@@ -778,8 +788,9 @@ export async function obtenerExpediente(id: string): Promise<Expediente | null> 
 
 export async function crearExpediente(casoId: string, datos: DatosExpediente): Promise<Expediente> {
   const exp = o<Expediente>(await supabase.from('expedientes').insert({ ...datos, caso_id: casoId }).select().single());
-  // Si el caso estaba en consulta, negociación o mediación, pasa a juicio o trámite.
-  await supabase.from('casos').update({ etapa: 'tramite' }).eq('id', casoId).in('etapa', ['consulta', 'intimacion', 'negociacion', 'mediacion']);
+  // Un caso sin tipo que estaba en consulta, negociación o mediación pasa a juicio o trámite.
+  // Con tipo, el paso lo mueve el abogado.
+  await supabase.from('casos').update({ etapa: 'tramite' }).eq('id', casoId).is('tipo', null).in('etapa', ['consulta', 'intimacion', 'negociacion', 'mediacion']);
   return exp;
 }
 

@@ -17,6 +17,8 @@ export type TipoMovimiento =
 
 export type TipoCliente = 'persona' | 'empresa';
 export type EtapaCaso = 'consulta' | 'intimacion' | 'negociacion' | 'mediacion' | 'tramite' | 'cerrado';
+/** De él dependen las etapas del caso (ver src/lib/etapas.ts). */
+export type TipoCaso = 'consulta' | 'reclamo_pago' | 'sumario' | 'mixto' | 'juicio';
 export type ResultadoCaso =
   | 'acuerdo'
   | 'acuerdo_mediacion'
@@ -55,7 +57,12 @@ export type Caso = {
   materia: string | null;
   contraparte: string | null;
   descripcion: string | null;
+  /** Etapa general; con tipo, la acompaña el paso. */
   etapa: EtapaCaso;
+  tipo: TipoCaso | null;
+  /** El paso actual dentro del tipo; nulo si no tiene tipo. */
+  paso: string | null;
+  pasos_hechos: string[];
   resultado: ResultadoCaso | null;
   resultado_detalle: string | null;
   fecha_inicio: string;

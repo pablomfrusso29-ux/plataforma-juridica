@@ -1,7 +1,7 @@
 // Pestaña «Resumen» del caso: en qué está, qué vence y qué falta.
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Cronometro } from '@/components/Honorarios';
 import { Enlace, Item, Seccion } from '@/components/secciones';
@@ -10,13 +10,13 @@ import { color, radio } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Campo, Columnas, Etiqueta, Selector, TextoSuave } from '@/components/ui';
 import { cuentaDeCotejo, estadoDelArgumento } from '@/lib/argumentos';
 import { cuantoFalta, type VistaCaso } from '@/lib/caso';
-import { borrarCaso, cambiarEtapa } from '@/lib/datos';
+import { borrarCaso, cambiarEtapa, guardarGuia } from '@/lib/datos';
+import { guiaDelCaso } from '@/lib/etapas';
 import { formatoCorto, formatoLargo, hoyISO, leerFecha } from '@/lib/fechas';
-import { NOMBRE_CAMINO, NOMBRE_ETAPA, NOMBRE_RESULTADO, opciones, type EtapaCaso, type ResultadoCaso } from '@/lib/tipos';
+import { NOMBRE_CAMINO, NOMBRE_RESULTADO, opciones, type ResultadoCaso } from '@/lib/tipos';
 
+import { AccionesDeEtapa, Etapas, ExpedientesDelMixto } from './Etapas';
 import type { Accion, DatosFicha } from './tipos';
-
-const ETAPAS = Object.keys(NOMBRE_ETAPA) as EtapaCaso[];
 
 export function Resumen({
   datos,
@@ -35,6 +35,7 @@ export function Resumen({
   const { caso, problema } = datos;
   const casoId = caso.id;
   const clienteId = caso.cliente_id;
+  const guia = guiaDelCaso(caso);
 
   return (
     <Columnas
@@ -44,15 +45,17 @@ export function Resumen({
         <>
           <Seccion titulo="Etapa">
             <Etapas
-              actual={caso.etapa}
-              onElegir={(e) => {
-                if (e === caso.etapa) return;
-                if (e === 'cerrado') setCerrando(true);
-                else {
-                  setCerrando(false);
-                  accion(() => cambiarEtapa(casoId, e));
-                }
+              etapa={caso.etapa}
+              guia={guia}
+              onEtapa={(e) => {
+                setCerrando(false);
+                accion(() => cambiarEtapa(casoId, e));
               }}
+              onGuia={(g) => {
+                setCerrando(false);
+                accion(() => guardarGuia(casoId, g));
+              }}
+              onCerrar={() => setCerrando(true)}
             />
             {caso.etapa === 'cerrado' && caso.fecha_cierre ? (
               <TextoSuave chico>Cerrado el {formatoCorto(caso.fecha_cierre)}. Tocá otra etapa para reabrirlo.</TextoSuave>
@@ -67,6 +70,9 @@ export function Resumen({
               />
             ) : null}
           </Seccion>
+
+          {guia && caso.etapa !== 'cerrado' ? <AccionesDeEtapa datos={datos} guia={guia} irA={irA} /> : null}
+          {guia?.tipo === 'mixto' ? <ExpedientesDelMixto datos={datos} /> : null}
 
           <Seccion titulo="Situación">
             {caso.descripcion ? <Parrafo texto={caso.descripcion} /> : null}
@@ -221,44 +227,6 @@ function Parrafo({ titulo, texto }: { titulo?: string; texto: string }) {
       <Text selectable style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>
         {texto}
       </Text>
-    </View>
-  );
-}
-
-/** Etapas en fila: las anteriores a la actual se ven como recorridas. */
-function Etapas({ actual, onElegir }: { actual: EtapaCaso; onElegir: (e: EtapaCaso) => void }) {
-  const iActual = ETAPAS.indexOf(actual);
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-      {ETAPAS.map((e, i) => {
-        const activa = e === actual;
-        const pasada = i < iActual && actual !== 'cerrado';
-        return (
-          <Pressable
-            key={e}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: activa }}
-            onPress={() => onElegir(e)}
-            style={{
-              borderRadius: radio.chico,
-              borderWidth: 1,
-              paddingHorizontal: 12,
-              paddingVertical: 7,
-              borderColor: activa ? color.primario : color.bordeFuerte,
-              backgroundColor: activa ? color.primario : pasada ? color.primarioSuave : color.superficie,
-            }}>
-            <Text
-              style={{
-                fontSize: 13,
-                fontWeight: activa ? '700' : '500',
-                color: activa ? '#FFFFFF' : pasada ? color.primario : color.texto,
-              }}>
-              {pasada ? '✓ ' : ''}
-              {NOMBRE_ETAPA[e]}
-            </Text>
-          </Pressable>
-        );
-      })}
     </View>
   );
 }

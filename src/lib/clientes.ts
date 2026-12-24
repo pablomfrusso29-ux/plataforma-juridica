@@ -4,7 +4,7 @@ import { diasEntre, fechaDeInstante, formatoLargo } from './fechas';
 import type { Caso, Cliente, Consulta, EtapaCaso, Expediente, Movimiento, Problema, Tarea, Vencimiento } from './tipos';
 
 /** Un caso con lo justo para saber qué sigue y cuándo se movió por última vez. */
-export type CasoDeLista = Pick<Caso, 'id' | 'titulo' | 'etapa' | 'fecha_inicio' | 'materia' | 'contraparte' | 'resultado' | 'fecha_cierre'> & {
+export type CasoDeLista = Pick<Caso, 'id' | 'titulo' | 'etapa' | 'tipo' | 'paso' | 'pasos_hechos' | 'fecha_inicio' | 'materia' | 'contraparte' | 'resultado' | 'fecha_cierre'> & {
   expedientes: (Pick<Expediente, 'id' | 'numero' | 'caratula'> & { movimientos: Pick<Movimiento, 'fecha' | 'titulo'>[] })[];
   /** Solo los que no están cumplidos. */
   vencimientos: Pick<Vencimiento, 'titulo' | 'fecha' | 'norma'>[];

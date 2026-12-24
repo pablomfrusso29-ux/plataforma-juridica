@@ -54,7 +54,7 @@
     "lint": "expo lint",
     "test:plazos": "node --import tsx --test src/lib/plazos/*.test.ts",
     "test:caso": "node --import tsx --test src/lib/caso.test.ts src/lib/argumentos.test.ts",
-    "test:clientes": "node --import tsx --test src/lib/clientes.test.ts",
+    "test:clientes": "node --import tsx --test src/lib/clientes.test.ts src/lib/etapas.test.ts",
     "test:honorarios": "node --import tsx --test src/lib/honorarios.test.ts",
     "test:voces": "node --import tsx --test src/lib/voces.test.ts",
     "test:avisos": "node --import tsx --test src/lib/avisos/plan.test.ts",

@@ -10,9 +10,10 @@ import { color } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Cargando, Etiqueta, Fila, Lista, Pantalla, TextoSuave } from '@/components/ui';
 import { casosPorUrgencia, sucesosDelCaso, type CasoConProximo, type CasoDeLista, type ConsultaDeLista } from '@/lib/clientes';
 import { borrarCliente, clienteConPendientes, honorariosDeCliente } from '@/lib/datos';
+import { nombreDeEtapa } from '@/lib/etapas';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
 import { mesDe, nombreMes, resumenDelMes } from '@/lib/honorarios';
-import { NOMBRE_ETAPA, NOMBRE_RESULTADO, NOMBRE_TIPO_CLIENTE, type Cliente } from '@/lib/tipos';
+import { NOMBRE_RESULTADO, NOMBRE_TIPO_CLIENTE, type Cliente } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
 import { CajaFecha } from './CajaFecha';
@@ -198,7 +199,7 @@ function FilaCaso({ x, clienteId }: { x: CasoConProximo; clienteId: string }) {
             </Text>
             <Text style={{ fontSize: 17, lineHeight: 23, fontWeight: '700', color: color.texto }}>{proximo.titulo}</Text>
             <Text style={{ fontSize: 15, lineHeight: 21, color: color.texto }}>
-              {caso.titulo} <Text style={{ color: color.textoSuave }}>({NOMBRE_ETAPA[caso.etapa]})</Text>
+              {caso.titulo} <Text style={{ color: color.textoSuave }}>({nombreDeEtapa(caso)})</Text>
             </Text>
             <TextoSuave>
               Último movimiento: {ultimo.titulo}, {formatoCorto(ultimo.fecha)}
