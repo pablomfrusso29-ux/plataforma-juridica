@@ -127,12 +127,14 @@ test('nunca muestra una fuente sin enlace ni registro', () => {
   assert.equal(g.Normativa.visibles.length, 0);
 });
 
-test('la Normativa muestra hasta 12, igual que en el servidor', () => {
-  const g = agruparPorClase(Array.from({ length: 14 }, (_, i) => fuente({ titulo: `Art. ${i}` })));
-  assert.equal(g.Normativa.visibles.length, 12);
+test('la Normativa muestra hasta 20: las 12 que elige el servidor y las 8 que suma la estrategia', () => {
+  const g = agruparPorClase(Array.from({ length: 22 }, (_, i) => fuente({ titulo: `Art. ${i}` })));
+  assert.equal(g.Normativa.visibles.length, 20);
   const servidor = readFileSync('supabase/functions/analizar-consulta/index.ts', 'utf8');
   const lista = /const MAXIMO_POR_CLASE[^=]*= \{ ([^}]*) \}/.exec(servidor)?.[1];
-  assert.equal(lista, Object.entries(MAXIMO_POR_CLASE).map(([c, n]) => `${c}: ${n}`).join(', '));
+  const citadas = Number(/const MAXIMO_CITADAS = (\d+)/.exec(servidor)?.[1]);
+  const elegidas = { ...MAXIMO_POR_CLASE, Normativa: MAXIMO_POR_CLASE.Normativa - citadas };
+  assert.equal(lista, Object.entries(elegidas).map(([c, n]) => `${c}: ${n}`).join(', '));
 });
 
 test('recorta a 5 por clase pero no pierde las aceptadas', () => {

@@ -32,11 +32,13 @@ def leer(ruta):
 
 
 def ids(texto):
-    """«ley-tdf-141 127, 134; cp-tdf 48» → ['ley-tdf-141-127', …]"""
+    """«ley-tdf-141 127, 134; cp-tdf 48» → ['ley-tdf-141-127', …]; «66.2» → '…-066-02'"""
     salida = []
     for grupo in filter(None, (g.strip() for g in texto.split(';'))):
         norma, numeros = grupo.split(' ', 1)
-        salida += [f'{norma}-{int(n):03d}' for n in numeros.split(',')]
+        for n in numeros.split(','):
+            articulo, *incisos = n.strip().split('.')
+            salida.append(f'{norma}-{int(articulo):03d}' + ''.join(f'-{int(i):02d}' for i in incisos))
     return salida
 
 

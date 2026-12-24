@@ -98,7 +98,6 @@
   "workspace": {
     "packageJson": {
       "dependencies": [
-        "npm:@expo-google-fonts/newsreader@~0.4.1",
         "npm:@expo/ui@58.2",
         "npm:@react-native-async-storage/async-storage@2.2.0",
         "npm:@supabase/supabase-js@^2.120.1",
