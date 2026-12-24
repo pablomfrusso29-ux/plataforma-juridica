@@ -1,6 +1,7 @@
 // Lógica del Tablero de análisis: arma lo que muestra cada sección a partir
 // de lo que guardó el servidor. Sin React ni Supabase, para poder probarla.
 
+import { pasosDeEstrategia } from './redaccion';
 import { buscarEscrito, escritoPorCamino, type Escrito } from './escritos/catalogo';
 import { calcularPlazo, NOMBRE_TIPO_DIAS, buscarRegla, verboPlazo, type Regla, type ResultadoPlazo } from './plazos';
 import {
@@ -40,7 +41,7 @@ export const SECCIONES: { id: Seccion; titulo: string }[] = [
   { id: 'Fallos', titulo: '5. Fallos' },
   { id: 'Doctrina', titulo: '6. Doctrina' },
   { id: 'contraargumentos', titulo: '7. Contraargumentos y respuesta' },
-  { id: 'estrategia', titulo: '8. Estrategia y camino' },
+  { id: 'estrategia', titulo: '8. Estrategia y escritos' },
   { id: 'plazos', titulo: '9. Plazos y documentos a pedir' },
 ];
 
@@ -428,10 +429,11 @@ export function armarInforme(args: {
         l.push('### Contraargumentos y respuesta');
         p.contraargumentos.forEach((c) => l.push(`- ${c.argumento} Respuesta: ${c.respuesta}`));
       }
-      if (p.estrategia.length || p.por_que_camino) {
+      const pasos = pasosDeEstrategia(p.estrategia);
+      if (pasos.length || p.por_que_camino) {
         l.push('### Estrategia');
         if (p.por_que_camino) l.push(p.por_que_camino.trim());
-        p.estrategia.forEach((x, j) => l.push(`- ${j + 1}. ${x}`));
+        pasos.forEach((x, j) => l.push(`- ${j + 1}. ${x.paso}`));
       }
       if (p.riesgos.length) {
         l.push('### Riesgos');

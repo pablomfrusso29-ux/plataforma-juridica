@@ -18,6 +18,7 @@ import type {
   ResultadoCaso,
   Consulta,
   DocumentoConsulta,
+  EscritoProblema,
   FuenteProblema,
   VozDeProblema,
   DatosFuente,
@@ -327,6 +328,8 @@ export type DatosTablero = {
   problemas: Problema[];
   fuentes: FuenteProblema[];
   voces: VozDeProblema[];
+  /** Proyectos de escritos redactados desde el tablero (sin el texto). */
+  escritos: EscritoProblema[];
 };
 
 export async function obtenerTablero(consultaId: string): Promise<DatosTablero | null> {
@@ -336,10 +339,15 @@ export async function obtenerTablero(consultaId: string): Promise<DatosTablero |
   if (!consulta) return null;
   const problemas = await listarProblemas(consultaId);
   const ids = problemas.map((p) => p.id);
-  if (ids.length === 0) return { consulta, cliente: consulta.clientes, problemas, fuentes: [], voces: [] };
-  const [fuentes, voces] = await Promise.all([
+  if (ids.length === 0) return { consulta, cliente: consulta.clientes, problemas, fuentes: [], voces: [], escritos: [] };
+  const [fuentes, voces, escritos] = await Promise.all([
     supabase.from('problema_fuentes').select('*').in('problema_id', ids).order('orden'),
     supabase.from('problema_voces').select('problema_id, voz_id, origen, voces(id, nombre)').in('problema_id', ids),
+    supabase
+      .from('problema_escritos')
+      .select('id, user_id, problema_id, tipo, titulo, lado, paso, estado, error, iniciado_at, redactado_at, editado_at, created_at')
+      .in('problema_id', ids)
+      .order('created_at', { ascending: false }),
   ]);
   return {
     consulta,
@@ -348,7 +356,64 @@ export async function obtenerTablero(consultaId: string): Promise<DatosTablero |
     fuentes: o(fuentes) as FuenteProblema[],
     // Si la tabla de voces todavía no está, el tablero sigue sin voces.
     voces: voces.error ? [] : (voces.data as unknown as VozDeProblema[]),
+    // Sin la migración de redacción, el tablero sigue sin escritos.
+    escritos: escritos.error ? [] : (escritos.data as unknown as EscritoProblema[]),
   };
+}
+
+/**
+ * Pide al servidor que redacte el proyecto de un escrito (consume IA).
+ * Devuelve el id del escrito; el texto llega cuando el servidor termina.
+ */
+export async function pedirRedaccion(datos: {
+  problemaId: string;
+  tipo: string;
+  lado: 'particular' | 'administracion';
+  paso?: string | null;
+  indicaciones?: string | null;
+}): Promise<string> {
+  const { data, error } = await supabase.functions.invoke('analizar-consulta', {
+    body: {
+      accion: 'redactar',
+      problema_id: datos.problemaId,
+      tipo: datos.tipo,
+      lado: datos.lado,
+      paso: datos.paso ?? null,
+      indicaciones: datos.indicaciones ?? null,
+    },
+  });
+  if (error) {
+    if (error instanceof FunctionsHttpError) {
+      try {
+        const cuerpo = await error.context.json();
+        if (cuerpo?.error) throw new Error(cuerpo.error);
+      } catch (e) {
+        if (e instanceof Error && e.message) throw e;
+      }
+    }
+    throw new Error('No se pudo comunicar con el servidor. Revisá la conexión y probá de nuevo.');
+  }
+  const id = (data as { escrito_id?: string } | null)?.escrito_id;
+  if (!id) throw new Error('El servidor no devolvió el escrito.');
+  return id;
+}
+
+export async function obtenerEscritoProblema(id: string): Promise<EscritoProblema | null> {
+  return o(await supabase.from('problema_escritos').select('*').eq('id', id).maybeSingle()) as EscritoProblema | null;
+}
+
+export async function guardarEscritoProblema(id: string, datos: { titulo?: string; texto: string }) {
+  o(
+    await supabase
+      .from('problema_escritos')
+      .update({ ...datos, editado_at: new Date().toISOString() })
+      .eq('id', id)
+      .select('id'),
+  );
+}
+
+export async function borrarEscritoProblema(id: string) {
+  o(await supabase.from('problema_escritos').delete().eq('id', id).select('id'));
 }
 
 /** Pide al servidor que arme (o rearme) el tablero de un problema. */
