@@ -391,7 +391,7 @@ npm run test:plazos
   controlan que cada plazo de la guía exista en el motor con la misma norma.
 
 Puesta en marcha: migración `20270104000000_guias_y_enlace_por_articulo.sql`,
-después `supabase/datos/leyes_141_133.sql`, `supabase/datos/empleo_publico.sql` y `supabase/datos/guias.sql` (las tres
+después `supabase/datos/leyes_141_133.sql`, `supabase/datos/empleo_publico.sql`, `supabase/datos/contrataciones_tdf.sql` y `supabase/datos/guias.sql` (las cuatro
 cargas se pueden repetir) y volver a publicar `analizar-consulta`. Prueba en
 `supabase/tests/99c-guias.sql`.
 
