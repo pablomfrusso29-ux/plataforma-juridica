@@ -1078,6 +1078,11 @@ const REDACCIONES: Record<string, { titulo: string; lados: Lado[]; estructura: s
     lados: ['particular'],
     estructura: 'Encabezado, presentación, acto recurrido y notificación, procedencia formal y plazo, agravios, derecho, prueba, petitorio.',
   },
+  'apelacion-sancion': {
+    titulo: 'Apelación judicial contra una sanción administrativa',
+    lados: ['particular'],
+    estructura: 'Encabezado a la autoridad que sancionó, para ante el juzgado competente; presentación y domicilio; resolución apelada y fecha de notificación; admisibilidad (vía, plazo y, si es multa, depósito previo con su comprobante); si el plazo es discutible, por qué corresponde tenerla por presentada en término; agravios fundados uno por uno, con el monto en subsidio; derecho; prueba, con la que se ofreció y no se produjo; petitorio (conceder el recurso y elevar, revocar y devolver el depósito; en subsidio, reducir).',
+  },
   'recurso-revision': {
     titulo: 'Recurso de revisión',
     lados: ['particular'],
