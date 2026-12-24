@@ -3,6 +3,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import type { VencimientoParaAviso } from './avisos/plan';
 import { aBase64, interpretarLectura, MAX_BYTES_CEDULA, mimeDeCedula, reglasParaLeer, type LecturaIA } from './cedula/lectura';
 import type { MovimientoDeCaso } from './caso';
+import type { ClienteDeLista } from './clientes';
 import { hoyISO, sumarDias } from './fechas';
 import { interpretarMovimiento, type MovimientoIA, type MovimientoPropuesto } from './kayen/movimiento';
 import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
@@ -92,6 +93,29 @@ export async function listarClientes(): Promise<ClienteConCasos[]> {
       .select('*, casos(id, titulo, etapa, expedientes(numero, caratula))')
       .order('nombre'),
   ) as unknown as ClienteConCasos[];
+}
+
+/** Cada cliente con lo pendiente y lo último de sus casos, para ordenarlos por urgencia. */
+function consultaClientesConPendientes() {
+  return supabase
+    .from('clientes')
+    .select(
+      '*, casos(id, titulo, etapa, fecha_inicio, materia, contraparte, resultado, fecha_cierre, ' +
+        'expedientes(id, numero, caratula, movimientos(fecha, titulo)), vencimientos(titulo, fecha, norma), ' +
+        'tareas(titulo, fecha, created_at), notas(created_at), entrevistas(titulo, fecha_entrevista)), ' +
+        'consultas(id, titulo, fecha, analisis_estado, problemas(id, estado))',
+    )
+    .eq('casos.vencimientos.cumplido', false)
+    .eq('casos.tareas.hecha', false)
+    .order('fecha', { referencedTable: 'consultas', ascending: false });
+}
+
+export async function clientesConPendientes(): Promise<ClienteDeLista[]> {
+  return o(await consultaClientesConPendientes().order('nombre')) as unknown as ClienteDeLista[];
+}
+
+export async function clienteConPendientes(id: string): Promise<ClienteDeLista | null> {
+  return o(await consultaClientesConPendientes().eq('id', id).maybeSingle()) as unknown as ClienteDeLista | null;
 }
 
 export async function obtenerCliente(id: string): Promise<Cliente | null> {
@@ -296,19 +320,6 @@ export async function borrarTarea(id: string) {
 }
 
 // --- Consultas ----------------------------------------------------------------
-
-export type ConsultaConResumen = Consulta & { problemas: Pick<Problema, 'id' | 'estado'>[] };
-
-export async function listarConsultasDeCliente(clienteId: string): Promise<ConsultaConResumen[]> {
-  return o(
-    await supabase
-      .from('consultas')
-      .select('*, problemas(id, estado)')
-      .eq('cliente_id', clienteId)
-      .order('fecha', { ascending: false })
-      .order('created_at', { ascending: false }),
-  ) as unknown as ConsultaConResumen[];
-}
 
 export async function obtenerConsulta(id: string): Promise<Consulta | null> {
   return o(await supabase.from('consultas').select('*').eq('id', id).maybeSingle());
