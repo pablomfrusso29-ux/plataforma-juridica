@@ -1,6 +1,5 @@
 import { createElement, useEffect, useState } from 'react';
-import { Platform, Text, View } from 'react-native';
-import * as WebBrowser from 'expo-web-browser';
+import { Linking, Platform, Text, View } from 'react-native';
 
 import { color, radio } from './tema';
 import { Boton, TextoSuave } from './ui';
@@ -39,7 +38,7 @@ export function VisorDocumento({
     );
   }
 
-  const abrir = () => WebBrowser.openBrowserAsync(url);
+  const abrir = () => Linking.openURL(url);
 
   if (estado === 'bloqueado') {
     return (
