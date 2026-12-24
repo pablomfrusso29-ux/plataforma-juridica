@@ -66,6 +66,7 @@ Al cargarle un expediente, pasa solo a «Juicio o trámite».
 | `clientes` | Persona o empresa: nombre o razón social, DNI/CUIT, teléfono, correo, domicilio, contacto |
 | `consultas` | Cada consulta del cliente: título, fecha, relato escrito y el estado y resumen del análisis |
 | `problemas` | Problemas jurídicos propuestos por el análisis: hechos, pretensión, camino, urgencia, plazos, documentos, preguntas, estado (propuesto, aceptado, descartado), caso que abrió y normas y fallos encontrados con su enlace |
+| `problema_argumentos` y `argumento_fuentes` | Matriz de argumentos del tablero: argumento, fundamento, objeción y respuesta, con las fuentes que lo sostienen o juegan en contra. El cotejo de cada cita está en `problema_fuentes.cotejada_el`. «Reanalizar» conserva las citas decididas, cotejadas o usadas en un argumento |
 | `tareas` | Próximos pasos de cada caso |
 | `casos` | Cada asunto del cliente: título, materia, contraparte, etapa, resultado y fechas |
 | `expedientes` | Del caso. Carátula, número, tipo (judicial o administrativo), organismo, fuero, rol del cliente, estado, enlace en Kayen |
@@ -314,6 +315,8 @@ psql -d pjtest -1 -f supabase/migrations/20270106000000_base_de_fallos.sql
 psql -d pjtest -f supabase/tests/99e-base-de-fallos.sql
 psql -d pjtest -1 -f supabase/migrations/20270111000000_preguntas_averiguadas.sql
 psql -d pjtest -f supabase/tests/99f-preguntas.sql
+psql -d pjtest -1 -f supabase/migrations/20270112000000_cotejo_y_argumentos.sql
+psql -d pjtest -f supabase/tests/99g-cotejo-y-argumentos.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.

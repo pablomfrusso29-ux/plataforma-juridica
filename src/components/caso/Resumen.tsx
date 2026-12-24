@@ -8,6 +8,7 @@ import { Enlace, Item, Seccion } from '@/components/secciones';
 import { FaltaSaber } from '@/components/TarjetaProblema';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Campo, Columnas, Etiqueta, Selector, TextoSuave } from '@/components/ui';
+import { cuentaDeCotejo, estadoDelArgumento } from '@/lib/argumentos';
 import { cuantoFalta, type VistaCaso } from '@/lib/caso';
 import { borrarCaso, cambiarEtapa } from '@/lib/datos';
 import { formatoCorto, formatoLargo, hoyISO, leerFecha } from '@/lib/fechas';
@@ -179,17 +180,23 @@ function ProximosPasos({ datos, irA }: { datos: DatosFicha; irA: (v: VistaCaso) 
 }
 
 function EstadoDelAnalisis({ datos, irA }: { datos: DatosFicha; irA: (v: VistaCaso) => void }) {
-  const fuentes = datos.fuentes.filter((f) => f.fuentes);
-  const cotejadas = fuentes.filter((f) => f.fuentes?.verificada).length;
+  // Las citas del tablero; si todavía no se armó, las normas y fallos que se vincularon a mano.
+  const delTablero = cuentaDeCotejo(datos.citas);
+  const vinculadas = datos.fuentes.filter((f) => f.fuentes);
+  const { total, cotejadas } =
+    delTablero.total > 0
+      ? delTablero
+      : { total: vinculadas.length, cotejadas: vinculadas.filter((f) => f.fuentes?.verificada).length };
+  const listos = datos.argumentos.filter((a) => estadoDelArgumento(a, datos.citas).listo).length;
   return (
     <Seccion titulo="Análisis">
-      {fuentes.length > 0 ? (
+      {total > 0 ? (
         <>
           <Text style={{ fontSize: 14, color: color.texto }}>
-            {cotejadas} de {fuentes.length} {fuentes.length === 1 ? 'fuente cotejada' : 'fuentes cotejadas'}
+            {cotejadas} de {total} {total === 1 ? 'cita cotejada' : 'citas cotejadas'}
           </Text>
           <View style={{ height: 6, borderRadius: 3, backgroundColor: color.linea, overflow: 'hidden' }}>
-            <View style={{ height: 6, width: `${(cotejadas / fuentes.length) * 100}%`, backgroundColor: color.ok }} />
+            <View style={{ height: 6, width: `${(cotejadas / total) * 100}%`, backgroundColor: color.ok }} />
           </View>
         </>
       ) : (
@@ -197,6 +204,11 @@ function EstadoDelAnalisis({ datos, irA }: { datos: DatosFicha; irA: (v: VistaCa
           {datos.problema ? 'Todavía no agregaste normas ni fallos al caso.' : 'Este caso todavía no tiene un análisis.'}
         </TextoSuave>
       )}
+      {datos.argumentos.length > 0 ? (
+        <TextoSuave>
+          {listos} de {datos.argumentos.length} {datos.argumentos.length === 1 ? 'argumento listo' : 'argumentos listos'}
+        </TextoSuave>
+      ) : null}
       <Enlace texto="Ir al análisis" onPress={() => irA('analisis')} />
     </Seccion>
   );

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MatrizArgumentos } from '@/components/Argumentos';
 import { PanelDocumento } from '@/components/CitaVerificable';
 import {
   AccionesDeFuente,
@@ -20,23 +21,31 @@ import { color, noche, radio } from '@/components/tema';
 import { Aviso, Boton, Cargando, TextoSuave, useEscritorio } from '@/components/ui';
 import {
   aceptarProblema,
+  agregarFuenteAlArgumento,
   agregarFuenteAlCaso,
   analizarConsulta,
+  borrarArgumento,
   cambiarEstadoProblema,
+  cotejarFuente,
+  crearArgumentos,
   decidirFuente,
+  guardarArgumento,
   obtenerTablero,
   pedirTablero,
+  quitarFuenteDelArgumento,
   vincularProblemaACaso,
 } from '@/lib/datos';
 import { formatoLargo, hoyISO } from '@/lib/fechas';
 import {
   agruparPorClase,
   APARTADOS,
+  avisoPlazoCorto,
   cuentaDeApartado,
   errorDelTablero,
   LEYENDA_IA,
   MINUTOS_REINTENTO,
   NOMBRE_SEMAFORO,
+  plazoCortoPorConfirmar,
   proximoVencimiento,
   resumenCorto,
   semaforo,
@@ -49,14 +58,14 @@ import { useCarga } from '@/lib/useCarga';
 const ANCHO_MENU = 220;
 
 export default function TableroAnalisis() {
-  const { clienteId, consultaId } = useLocalSearchParams<{ clienteId: string; consultaId: string }>();
+  const { clienteId, consultaId, apartado: pedido } = useLocalSearchParams<{ clienteId: string; consultaId: string; apartado?: string }>();
   const { datos, error, cargando, recargar } = useCarga(() => obtenerTablero(consultaId), consultaId);
   /** Entran el menú, el contenido y el documento lado a lado. */
   const ancha = useEscritorio();
   const insets = useSafeAreaInsets();
   const [ahora, setAhora] = useState(() => Date.now());
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
-  const [apartado, setApartado] = useState<Apartado>('hacer');
+  const [apartado, setApartado] = useState<Apartado>(() => APARTADOS.find((a) => a.id === pedido)?.id ?? 'hacer');
   const [elegidoId, setElegidoId] = useState<string | null>(null);
   const [verDescartados, setVerDescartados] = useState(false);
   const [reanalizando, setReanalizando] = useState(false);
@@ -147,21 +156,36 @@ export default function TableroAnalisis() {
   const grupos = agruparPorClase(fuentes);
   // La fuente abierta se lee de los datos frescos (puede cambiar su decisión).
   // En escritorio, si no se eligió ninguna, se muestra la primera de la lista.
+  // La matriz de argumentos usa todo el ancho.
   const vista: FuenteProblema | null =
-    fuentes.find((f) => f.id === vistaId) ?? (ancha ? (CLASES_FUENTE.flatMap((c) => grupos[c].visibles)[0] ?? null) : null);
+    ancha && apartado === 'argumentos'
+      ? null
+      : (fuentes.find((f) => f.id === vistaId) ?? (ancha ? (CLASES_FUENTE.flatMap((c) => grupos[c].visibles)[0] ?? null) : null));
+  const conMatriz = datos.argumentos !== null;
+  const argumentos = p ? (datos.argumentos ?? []).filter((a) => a.problema_id === p.id) : [];
+  const siguienteOrden = Math.max(0, ...argumentos.map((a) => a.orden)) + 1;
+  const corto = venc ? plazoCortoPorConfirmar(problemas.find((x) => x.id === venc.problemaId)!) : null;
 
   function acciones(p: Problema): AccionesFuente {
     return {
       casoId: p.caso_id ?? consulta?.caso_id ?? null,
-      onDecidir: (f, decision) => accion(() => decidirFuente(f.id, decision)),
+      onDecidir: (f, decision) => accion(() => decidirFuente(f, decision)),
       onAgregarAlCaso: async (f, casoId) => {
         const nuevo = await agregarFuenteAlCaso(f, casoId);
-        await decidirFuente(f.id, 'aceptada');
+        await decidirFuente(f, 'aceptada');
         await recargar();
         return nuevo;
       },
       onVer: (f) => setVistaId(f.id),
       vistaId: vista?.id ?? null,
+      argumentos: conMatriz ? argumentos : null,
+      onCotejar: (f, cotejada) => accion(() => cotejarFuente(f, cotejada)),
+      onAgregarAlArgumento: (f, argumentoId, papel, titulo) =>
+        accion(async () => {
+          const id = argumentoId ?? (await crearArgumentos(p.id, [{ titulo }], siguienteOrden))[0];
+          await agregarFuenteAlArgumento(id, f.id, papel);
+        }),
+      onQuitarDelArgumento: (f, argumentoId) => accion(() => quitarFuenteDelArgumento(argumentoId, f.id)),
     };
   }
 
@@ -279,7 +303,7 @@ export default function TableroAnalisis() {
         accessible
         accessibilityLabel={
           venc
-            ? `Urgencia: ${NOMBRE_SEMAFORO[luz]}. Vence el ${formatoLargo(venc.fecha)}, ${venc.regla.fuente.norma}`
+            ? `Urgencia: ${NOMBRE_SEMAFORO[luz]}. Vence el ${formatoLargo(venc.fecha)}, ${venc.regla.fuente.norma}. ${corto ? avisoPlazoCorto(corto, hoy) : ''}`
             : `Urgencia: ${NOMBRE_SEMAFORO[luz]}. Sin vencimiento calculado`
         }
         style={{
@@ -291,11 +315,15 @@ export default function TableroAnalisis() {
         }}>
         <Text style={{ fontSize: 14, lineHeight: 19, color: urgente ? color.urgente : color.texto }}>
           {NOMBRE_SEMAFORO[luz]}
+          {corto ? ' · Plazo por confirmar' : ''}
           {venc ? ` · ${venc.regla.fuente.norma}` : ''}
         </Text>
         <Text style={{ fontSize: venc ? 20 : 16, lineHeight: 25, fontWeight: '700', color: urgente ? color.urgente : color.texto }}>
           {venc ? `Vence el ${formatoLargo(venc.fecha).toLowerCase()}` : 'Sin vencimiento calculado'}
         </Text>
+        {corto ? (
+          <Text style={{ maxWidth: 420, fontSize: 14, lineHeight: 19, fontWeight: '600', color: color.urgente }}>{avisoPlazoCorto(corto, hoy)}</Text>
+        ) : null}
       </View>
       {generarInforme}
     </View>
@@ -336,7 +364,8 @@ export default function TableroAnalisis() {
     ) : null;
 
   const menu = p ? (
-    <MenuApartados apartado={apartado} onCambio={elegirApartado} cuenta={(a) => cuentaDeApartado(a, p, fuentes)} enTira={!ancha} />
+    <MenuApartados apartado={apartado} onCambio={elegirApartado} apartados={APARTADOS.filter((a) => a.id !== 'argumentos' || conMatriz)}
+      cuenta={(a) => cuentaDeApartado(a, p, fuentes, argumentos.length)} enTira={!ancha} />
   ) : null;
 
   const avisos = (
@@ -374,23 +403,48 @@ export default function TableroAnalisis() {
           <Text accessibilityRole="header" style={{ fontSize: 20, lineHeight: 26, fontWeight: '700', color: color.texto, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 }}>
             {APARTADOS.find((a) => a.id === apartado)?.titulo}
           </Text>
-          <ContenidoApartado
-            // Al cambiar de problema no quedan datos cargados del anterior.
-            key={p.id}
-            apartado={apartado}
-            p={p}
-            resumen={resumen}
-            fuentes={fuentes}
-            voces={datos.voces.filter((v) => v.problema_id === p.id)}
-            ahora={ahora}
-            acciones={acciones(p)}
-            onReintentar={() => armar(p.id)}
-            redaccion={{
-              escritos: datos.escritos.filter((e) => e.problema_id === p.id),
-              onRedactar: (tipo, paso) => paraRedactar({ problemaId: p.id, tipo, ...(paso ? { paso } : {}) }),
-              onAbrir: (e) => paraRedactar({ problemaId: p.id, escritoId: e.id }),
-            }}
-          />
+          {/* La matriz queda armada aunque se mire otro apartado: así no se pierde lo que se está escribiendo. */}
+          {conMatriz ? (
+            <View key={`matriz-${p.id}`} style={{ display: apartado === 'argumentos' ? 'flex' : 'none' }}>
+              <MatrizArgumentos
+                p={p}
+                argumentos={argumentos}
+                fuentes={fuentes}
+                acciones={{
+                  onCrear: (textos) => accion(async () => void (await crearArgumentos(p.id, textos, siguienteOrden))),
+                  onGuardar: async (id, cambios) => {
+                    await guardarArgumento(id, cambios);
+                    await recargar();
+                  },
+                  onBorrar: (id) => accion(() => borrarArgumento(id)),
+                  onVer: (f) => {
+                    if (ancha) elegirApartado('fuentes');
+                    setVistaId(f.id);
+                  },
+                  onBuscarFuente: () => elegirApartado('fuentes'),
+                }}
+              />
+            </View>
+          ) : null}
+          {apartado === 'argumentos' ? null : (
+            <ContenidoApartado
+              // Al cambiar de problema no quedan datos cargados del anterior.
+              key={p.id}
+              apartado={apartado}
+              p={p}
+              resumen={resumen}
+              fuentes={fuentes}
+              voces={datos.voces.filter((v) => v.problema_id === p.id)}
+              ahora={ahora}
+              acciones={acciones(p)}
+              onReintentar={() => armar(p.id)}
+              redaccion={{
+                escritos: datos.escritos.filter((e) => e.problema_id === p.id),
+                onRedactar: (tipo, paso) => paraRedactar({ problemaId: p.id, tipo, ...(paso ? { paso } : {}) }),
+                onAbrir: (e) => paraRedactar({ problemaId: p.id, escritoId: e.id }),
+              }}
+            />
+          )}
         </View>
       ) : null}
 
@@ -487,7 +541,7 @@ export default function TableroAnalisis() {
               <Text style={{ fontSize: 15, fontWeight: '600', color: '#FFFFFF' }}>{reanalizando ? 'Reanalizando…' : 'Reanalizar la consulta'}</Text>
             </Pressable>
             <Text style={{ paddingHorizontal: 14, fontSize: 13, lineHeight: 19, color: noche.texto }}>
-              Conserva los problemas y las fuentes que ya aceptaste o descartaste.
+              Conserva los problemas y las fuentes que ya decidiste, las citas cotejadas y tus argumentos.
             </Text>
             <Text style={{ paddingHorizontal: 14, fontSize: 13, lineHeight: 19, color: noche.texto }}>{LEYENDA_IA}</Text>
           </View>
@@ -495,7 +549,7 @@ export default function TableroAnalisis() {
         <View style={{ flex: 1 }}>
           {encabezado}
           <View style={{ flex: 1, flexDirection: 'row', gap: 16, padding: 16 }}>
-            <ScrollView ref={desplazable} style={{ flex: 1, maxWidth: vista ? undefined : 900 }} keyboardShouldPersistTaps="handled">
+            <ScrollView ref={desplazable} style={{ flex: 1, maxWidth: vista || apartado === 'argumentos' ? undefined : 900 }} keyboardShouldPersistTaps="handled">
               {contenido}
             </ScrollView>
             {vista ? (

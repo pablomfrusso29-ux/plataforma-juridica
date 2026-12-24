@@ -6,6 +6,7 @@ import { Enlace, Item, Seccion } from '@/components/secciones';
 import { Bloque, BusquedaGuardada, EtiquetasProblema, FaltaSaber, hayBusquedaGuardada } from '@/components/TarjetaProblema';
 import { color } from '@/components/tema';
 import { Boton, Columnas, Etiqueta, TextoSuave } from '@/components/ui';
+import { estadoDelArgumento } from '@/lib/argumentos';
 import { pasosDeEstrategia } from '@/lib/redaccion';
 import { NOMBRE_TIPO_FUENTE } from '@/lib/tipos';
 
@@ -92,6 +93,30 @@ export function Analisis({
                   </View>
                 ) : null}
               </Seccion>
+              {datos.argumentos.length > 0 && consultaId ? (
+                <Seccion titulo="Argumentos">
+                  {datos.argumentos.map((a, i) => {
+                    const estado = estadoDelArgumento(a, datos.citas);
+                    return (
+                      <Item key={a.id}>
+                        <Text selectable style={{ fontSize: 14, lineHeight: 20, fontWeight: '600', color: color.texto }}>
+                          {a.titulo.trim() || `Argumento ${i + 1} (sin título)`}
+                        </Text>
+                        <Etiqueta texto={estado.texto} tono={estado.listo ? 'ok' : 'urgente'} />
+                      </Item>
+                    );
+                  })}
+                  <Enlace
+                    texto="Abrir la matriz de argumentos"
+                    onPress={() =>
+                      router.push({
+                        pathname: '/clientes/[clienteId]/consultas/[consultaId]/tablero',
+                        params: { clienteId, consultaId, apartado: 'argumentos' },
+                      })
+                    }
+                  />
+                </Seccion>
+              ) : null}
             </>
           ) : null}
         </>

@@ -204,7 +204,7 @@ export default function FichaConsulta() {
               ) : null}
               <TextoSuave chico>
                 Análisis hecho con IA a partir de lo que contó el cliente: es una propuesta para que decidas vos. Volver a
-                analizar reemplaza los problemas que todavía no aceptaste ni descartaste.
+                analizar reemplaza los problemas que todavía no decidiste ni empezaste a trabajar.
               </TextoSuave>
             </Seccion>
 
