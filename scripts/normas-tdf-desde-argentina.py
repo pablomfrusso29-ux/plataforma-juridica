@@ -68,6 +68,7 @@ def fecha(iso):
 def oracion(t):
     """Los títulos en mayúsculas sostenidas se pasan a minúscula, con la primera en mayúscula."""
     t = re.sub(r'\s+', ' ', t).strip(' .')
+    t = re.sub(r'^poder\s+ejecutivo(\s+provincial)?\s*:\s*', '', t, flags=re.I) or t
     if t and sum(c.isupper() for c in t) > 0.6 * sum(c.isalpha() for c in t):
         t = t.lower()
     return t[:1].upper() + t[1:]
@@ -97,6 +98,14 @@ def paginas_oficiales(saij, numero):
     d = saij[3:]
     base = 'https://www.argentina.gob.ar/normativa/provincial/ley-%s-123456789-0abc-defg-%s-%svvorpyel'
     return base % (numero, d[-3:][::-1], d[:4][::-1]) + '/actualizacion'
+
+
+def nombre_de_serie(titulo):
+    """«ANEXO II Código de Ética…» → «Anexo II»; si no, las primeras palabras."""
+    m = re.match(r'\W*anexo\s+([ivxlc]+|\d+|[a-z]|[úu]nico)\b', titulo, re.I)
+    if m:
+        return 'Anexo ' + (m[1].lower() if 'nico' in m[1].lower() else m[1].upper())
+    return ' '.join(oracion(re.split(r'[.:–]', titulo)[0]).split()[:4])
 
 
 def separar_derogados(arts, avisos):
@@ -175,7 +184,7 @@ def leer(pagina):
                 toma = True
             elif n == 1 and anexo_nuevo and arts:
                 nserie += 1
-                serie, toma = re.split(r'[.:\-–]', anexo_nuevo)[0].strip()[:40], True
+                serie, toma = nombre_de_serie(anexo_nuevo), True
             elif n > ultimo + 1:
                 sigue = any(q[0] == ultimo + 1 for j, q in cands.items() if j > i)
                 if not sigue and n - ultimo <= 10:
