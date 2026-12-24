@@ -1142,6 +1142,8 @@ const LARGO_PAGINA_FALLO = 5000;
 /** La resolución está al final: se lee de estas últimas páginas. */
 const PAGINAS_DEL_FINAL = 3;
 const LARGO_DESENLACE = 1200;
+/** Doctrinas de la ficha de un fallo que se ofrecen para citar. */
+const DOCTRINAS_POR_FALLO = 7;
 /** Con menos dictámenes que esto en la Biblioteca, se buscan más en sitios oficiales. */
 const MINIMO_DICTAMENES = 3;
 /** Un artículo entra completo: si se corta, se pierden incisos. */
@@ -1236,8 +1238,10 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    Incluí también las que juegan en contra: el abogado tiene que verlas.
    En los fallos J, además:
    - Fijate cómo terminó y qué hechos tenía. Si la doctrina ayuda pero el que estaba en el lugar del cliente perdió, decilo en por_que con el motivo (por ejemplo "exige sumario previo, aunque el agente perdió porque ahí sí hubo sumario"). La otra parte lo va a señalar. Si no surge cómo terminó, no lo afirmes.
+   - Si trae ficha, compará los hechos que lo distinguen con los del cliente: por_que dice en qué se parecen o en qué se diferencian, y la posicion sale de esa comparación. Un hecho que el relato no cuenta queda como algo a confirmar.
    - Si el pasaje es una cita de otro tribunal, decilo en por_que con el nombre de ese tribunal y del precedente: su peso es el de quien lo dijo. No lo presentes como criterio propio del fallo que lo cita.
    - No tomes como criterio del tribunal lo que la página atribuye a una de las partes o a la sentencia apelada.
+   - Si el tribunal lo dijo de paso, no lo presentes como lo que decidió. Entre varios pasajes del mismo fallo, elegí uno solo: el que más pesa para este caso, a favor o en contra.
    por_que puede tener dos oraciones en estos fallos.
    Ordenalas por importancia: hasta ${MAXIMO_POR_CLASE.Normativa} de Normativa y hasta ${MAXIMO_POR_CLASE.Fallos} de cada una de las otras clases; las que pasen de ahí se pierden. No gastes lugar en artículos que digan lo mismo. Si están en la lista y aplican, no pueden faltar las normas que fijan el plazo para actuar, lo que lo suspende o interrumpe, la vía y el tribunal competente, y las medidas urgentes, además de las de fondo.
 2. contraargumentos: lo que probablemente diga la otra parte y cómo responderlo (de 2 a 5).
@@ -1253,6 +1257,7 @@ Si te paso una guía del estudio para la materia, seguila: orden de las normas, 
 
 Reglas que no se negocian:
 - Nunca menciones una norma, artículo, fallo, dictamen ni doctrina que no esté en la lista de candidatas. La excepción son las de <normas_cargadas>, que están en la Biblioteca con su texto. Si hace falta una norma y no está en ninguna de las dos listas, va en huecos.
+- Si un fallo trae ficha y la otra parte puede usar sus hechos o su resultado contra el cliente, ponelo en contraargumentos con la diferencia que lo responde.
 - Al usar un fallo en la estrategia o en los contraargumentos, respetá lo que dice su por qué aplica: cómo terminó y de qué tribunal es la doctrina.
 - No des por ocurrido, ni por no ocurrido, un hecho que el relato no cuenta. Si el planteo depende de ese hecho, decilo como algo a confirmar.
 - Las personas, siempre por su rol, nunca por su nombre.
@@ -1841,16 +1846,13 @@ async function candidatasDeFallos(admin: SupabaseClient, q: string, voces: numbe
     return [];
   }
   const filas = ((data ?? []) as FilaFallo[]).filter((f) => f.url && !esDelTribunalDeCuentas(f.url));
-  const desenlaces = await desenlacesDe(admin, [...new Set(filas.map((f) => f.fallo_id))]);
-  const conDesenlace = new Set<string>();
-  return filas.map((f, i): Candidata => {
-    const verificado = !!f.verificado;
-    const escaneado = f.texto_calidad === 'ocr';
-    // Alcanza con ponerlo en la primera página de cada fallo.
-    const desenlace = conDesenlace.has(f.fallo_id) ? undefined : desenlaces.get(f.fallo_id);
-    conDesenlace.add(f.fallo_id);
-    return {
-      ref: `J${i + 1}`,
+  const ids = [...new Set(filas.map((f) => f.fallo_id))];
+  const fichas = await fichasDe(admin, ids);
+  const desenlaces = await desenlacesDe(admin, ids.filter((id) => !fichas.has(id)));
+  const salida: Candidata[] = [];
+  const agregar = (f: FilaFallo, pagina: number | null, contenido: string, desenlace: string | undefined) =>
+    salida.push({
+      ref: `J${salida.length + 1}`,
       clase: 'Fallos',
       origen: 'biblioteca',
       fuente_tipo: 'fallo',
@@ -1860,24 +1862,104 @@ async function candidatasDeFallos(admin: SupabaseClient, q: string, voces: numbe
       cita: f.cita?.trim() || [f.tribunal, f.caratula, f.fecha].filter(Boolean).join(', '),
       organo: f.tribunal,
       fecha: f.fecha,
-      url: f.pagina ? `${f.url!.replace(/#.*$/, '')}#page=${f.pagina}` : f.url,
+      url: pagina ? `${f.url!.replace(/#.*$/, '')}#page=${pagina}` : f.url,
       enlace_publico: true,
-      regla: verificado ? f.regla : null,
+      regla: null,
       texto: null,
       ccyc_articulo: null,
       jerarquia: null,
-      contenido: [
-        f.pagina && `Página ${f.pagina}.`,
-        verificado && f.regla && `Regla: ${f.regla}`,
-        verificado && f.pasaje && `Pasaje: ${f.pasaje}`,
-        recortar(f.texto, LARGO_PAGINA_FALLO),
-      ]
-        .filter(Boolean)
-        .join('\n'),
-      aviso: escaneado ? 'El texto sale de un PDF escaneado: controlá el pasaje contra el documento.' : undefined,
+      contenido,
+      aviso: f.texto_calidad === 'ocr' ? 'El texto sale de un PDF escaneado: controlá el pasaje contra el documento.' : undefined,
       desenlace,
-    };
-  });
+    });
+  for (const id of ids) {
+    const paginas = filas.filter((f) => f.fallo_id === id);
+    const ficha = fichas.get(id);
+    const doctrinas = ficha ? doctrinasCitables(ficha) : [];
+    if (ficha && doctrinas.length > 0) {
+      // Con ficha, se cita la doctrina ya leída del fallo completo, en su página.
+      doctrinas.forEach((d, i) =>
+        agregar(
+          paginas[0],
+          d.pagina,
+          [`Página ${d.pagina}.`, d.origen === 'cita_de_otro_fallo' && `Cita de ${d.de_quien || 'otro tribunal'}.`, d.decisiva === false && 'El tribunal lo dice de paso: no fue lo que decidió el caso.', `Regla: ${d.regla}`, `Pasaje: ${d.pasaje}`]
+            .filter(Boolean)
+            .join('\n'),
+          i === 0 ? `\n${bloqueDeFicha(ficha)}` : undefined,
+        ),
+      );
+      continue;
+    }
+    paginas.forEach((f, i) => {
+      const fin = desenlaces.get(id);
+      agregar(
+        f,
+        f.pagina,
+        [
+          f.pagina && `Página ${f.pagina}.`,
+          f.verificado && f.regla && `Regla: ${f.regla}`,
+          f.verificado && f.pasaje && `Pasaje: ${f.pasaje}`,
+          recortar(f.texto, LARGO_PAGINA_FALLO),
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        // Alcanza con ponerlo en la primera página de cada fallo.
+        i > 0 ? undefined : ficha ? `\n${bloqueDeFicha(ficha)}` : fin && `\nCómo terminó el fallo (de sus últimas páginas; no copies el pasaje de acá): ${fin}`,
+      );
+    });
+  }
+  return salida;
+}
+
+/** Ficha fija de un fallo (tabla fallo_fichas): se leyó una vez, del fallo completo. */
+type FichaFallo = {
+  fallo_id: string;
+  resultado: string;
+  resultado_texto: string | null;
+  por_que: string | null;
+  hechos: { hecho: string; pagina: number }[] | null;
+  doctrina: { regla: string; pagina: number; pasaje: string; origen: string; de_quien: string | null; decisiva?: boolean }[] | null;
+  estado: string;
+};
+
+/** Las fichas que haya. Si falta alguna, ese fallo sigue con sus páginas. */
+async function fichasDe(admin: SupabaseClient, ids: string[]): Promise<Map<string, FichaFallo>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await admin
+    .from('fallo_fichas')
+    .select('fallo_id, resultado, resultado_texto, por_que, hechos, doctrina, estado')
+    .in('fallo_id', ids);
+  if (error) console.error('fallo_fichas', error.message);
+  return new Map(((data ?? []) as FichaFallo[]).map((f) => [f.fallo_id, f]));
+}
+
+/** Ni disidencias ni lo que alegó una parte: solo lo que decidió el tribunal o la doctrina ajena que hizo suya. */
+function doctrinasCitables(f: FichaFallo) {
+  return (f.doctrina ?? [])
+    .filter((d) => (d.origen === 'mayoria' || d.origen === 'cita_de_otro_fallo') && d.pasaje?.trim() && d.pagina)
+    .slice(0, DOCTRINAS_POR_FALLO);
+}
+
+const QUIEN_GANO: Record<string, string> = {
+  particular: 'ganó el particular',
+  administracion: 'ganó la administración',
+  parcial: 'ganó cada parte en algo',
+};
+
+/** Lo que la IA necesita para comparar el fallo con el caso. No es para copiar pasajes. */
+function bloqueDeFicha(f: FichaFallo, conReglas = false): string {
+  return [
+    'Ficha del fallo (para comparar con el caso; no copies el pasaje de acá):',
+    `Resultado: ${QUIEN_GANO[f.resultado] ?? 'sin un ganador claro'}. ${f.resultado_texto ?? ''}`.trim(),
+    f.por_que && `Razón decisiva: ${f.por_que}`,
+    f.hechos?.length && `Hechos que lo distinguen: ${f.hechos.map((h) => `${h.hecho} (p. ${h.pagina})`).join('; ')}`,
+    conReglas &&
+      `Otras reglas del mismo fallo: ${doctrinasCitables(f)
+        .map((d) => `${d.regla} (p. ${d.pagina}${d.origen === 'cita_de_otro_fallo' ? `, cita de ${d.de_quien || 'otro tribunal'}` : ''}${d.decisiva === false ? ', de paso' : ''})`)
+        .join('; ')}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 /**
@@ -2041,7 +2123,7 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
   const previas = elegidas.length;
   const guias = guiasDe(await guiasVigentes(admin), materia);
   const lista = candidatas
-    .map((c) => `[${c.ref}]${c.clase ? ` (${c.clase})` : ''} ${c.titulo}${c.organo ? ` · ${c.organo}` : ''}${c.fecha ? ` · ${c.fecha}` : ''}\n${c.contenido}${c.desenlace ? `\nCómo terminó el fallo (de sus últimas páginas; no copies el pasaje de acá): ${c.desenlace}` : ''}`)
+    .map((c) => `[${c.ref}]${c.clase ? ` (${c.clase})` : ''} ${c.titulo}${c.organo ? ` · ${c.organo}` : ''}${c.fecha ? ` · ${c.fecha}` : ''}\n${c.contenido}${c.desenlace ?? ''}`)
     .join('\n\n');
   const { salida: s2, respuesta } = await pedirParte<Pick<SalidaTablero, 'fuentes'>>(
     ctx,
@@ -2134,7 +2216,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const guias = guiasDe(await guiasVigentes(admin), materia);
   const { data: todas, error } = await admin
     .from('problema_fuentes')
-    .select('clase, fuente_id, titulo, cita, posicion, por_que, pasaje, regla, texto, decision, orden')
+    .select('clase, fuente_tipo, fuente_id, titulo, cita, posicion, por_que, pasaje, regla, texto, decision, orden')
     .eq('problema_id', problemaId)
     .order('orden');
   if (error) throw error;
@@ -2153,8 +2235,13 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const cargadas = ((arts ?? []) as unknown as ArticuloBiblioteca[])
     .filter((a) => a.texto_vigente)
     .map((a, i) => ({ ...a, ref: `N${i + 1}`, titulo: tituloArticulo(a) }));
+  const fichas = await fichasDe(admin, [...new Set(fuentes.flatMap((f) => (f.fuente_tipo === 'fallo' && f.fuente_id ? [f.fuente_id as string] : [])))]);
+  const fichaDe = (f: { fuente_tipo: string | null; fuente_id: string | null }) => {
+    const ficha = f.fuente_tipo === 'fallo' && f.fuente_id ? fichas.get(f.fuente_id) : undefined;
+    return ficha ? `\n${bloqueDeFicha(ficha, true)}` : '';
+  };
   const lista = fuentes
-    .map((f, i) => `[F${i + 1}] (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}\nPor qué aplica: ${f.por_que}\n${recortar(f.texto ?? f.regla ?? f.pasaje, LARGO_ARTICULO)}`)
+    .map((f, i) => `[F${i + 1}] (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}\nPor qué aplica: ${f.por_que}\n${recortar(f.texto ?? f.regla ?? f.pasaje, LARGO_ARTICULO)}${fichaDe(f)}`)
     .join('\n\n');
   const { salida: s2, respuesta } = await pedirParte<Omit<SalidaTablero, 'fuentes'>>(
     ctx,
