@@ -84,6 +84,8 @@ export type Ficha = ItemBiblioteca & {
   texto: string | null;
   consultadaEl: string | null;
   sumarios: Sumario[];
+  /** Solo en las normas: de dónde sale el texto y qué controlar antes de citarla. */
+  nota: string | null;
   /** Solo en las normas. */
   articulos: Articulo[];
   /** Norma de la que cuelga la referencia. */
@@ -109,6 +111,7 @@ type FilaNorma = {
   sancion: string | null;
   promulgacion: string | null;
   publicacion: string | null;
+  nota: string | null;
   url: string | null;
 };
 
@@ -190,10 +193,29 @@ function itemDeNorma(n: FilaNorma, voces: VozDeFuente[]): ItemBiblioteca {
   };
 }
 
+const COLUMNAS_NORMA = 'id, tipo, titulo, ambito, sancion, promulgacion, publicacion, nota, url';
+
+/** Todas las normas, por páginas: el servidor devuelve hasta 1000 filas por pedido. */
+export async function todasLasNormas<T>(columnas: string): Promise<T[]> {
+  const filas: T[] = [];
+  const pagina = 1000;
+  for (let desde = 0; ; desde += pagina) {
+    const r = await supabase
+      .from('biblioteca_normas')
+      .select(columnas)
+      .order('orden')
+      .order('id')
+      .range(desde, desde + pagina - 1);
+    if (r.error) throw new Error(r.error.message);
+    const lote = r.data as unknown as T[];
+    filas.push(...lote);
+    if (lote.length < pagina) return filas;
+  }
+}
+
 /** Todo lo que se puede listar: normas primero, después las referencias. */
 export async function listarBiblioteca(): Promise<ItemBiblioteca[]> {
-  const normas = await supabase.from('biblioteca_normas').select('*').order('orden');
-  if (normas.error) throw new Error(normas.error.message);
+  const normas = await todasLasNormas<FilaNorma>(COLUMNAS_NORMA);
 
   // El servidor devuelve hasta 1000 filas por pedido: se pide por páginas.
   const referencias: FilaReferencia[] = [];
@@ -210,7 +232,7 @@ export async function listarBiblioteca(): Promise<ItemBiblioteca[]> {
   }
   const [vocesNormas, vocesReferencias] = await Promise.all([vocesDeFuentes('norma'), vocesDeFuentes('referencia')]);
   return [
-    ...(normas.data as FilaNorma[]).map((n) => itemDeNorma(n, vocesNormas.get(n.id) ?? [])),
+    ...normas.map((n) => itemDeNorma(n, vocesNormas.get(n.id) ?? [])),
     ...referencias.map((r) => itemDeReferencia(r, vocesReferencias.get(String(r.id)) ?? [])),
   ];
 }
@@ -276,6 +298,7 @@ async function fichaDeReferencia(refId: number): Promise<Ficha | null> {
     texto: fila.texto?.trim() || null,
     consultadaEl: fila.consultada_el ?? null,
     sumarios,
+    nota: null,
     articulos: [],
     norma: (norma.data as { id: string; titulo: string } | null) ?? null,
   };
@@ -297,7 +320,7 @@ async function sumariosValidados(refId: number): Promise<Sumario[]> {
 }
 
 async function fichaDeNorma(normaId: string): Promise<Ficha | null> {
-  const n = await supabase.from('biblioteca_normas').select('*').eq('id', normaId).maybeSingle();
+  const n = await supabase.from('biblioteca_normas').select(COLUMNAS_NORMA).eq('id', normaId).maybeSingle();
   if (n.error) throw new Error(n.error.message);
   const fila = n.data as FilaNorma | null;
   if (!fila) return null;
@@ -321,6 +344,7 @@ async function fichaDeNorma(normaId: string): Promise<Ficha | null> {
     texto: null,
     consultadaEl: null,
     sumarios: [],
+    nota: fila.nota,
     articulos: a.data as Articulo[],
     norma: null,
   };
@@ -458,12 +482,12 @@ export async function fuentesDeVoz(vozId: number): Promise<FuenteDeVoz[]> {
     ids.articulo.length
       ? supabase.from('biblioteca_articulos').select('id, norma_id, orden, numero, epigrafe, texto_vigente').in('id', ids.articulo)
       : Promise.resolve({ data: [], error: null }),
-    supabase.from('biblioteca_normas').select('id, titulo, tipo, orden, ambito'),
+    todasLasNormas<{ id: string; titulo: string; tipo: string; orden: number | null; ambito: string | null }>(
+      'id, titulo, tipo, orden, ambito',
+    ),
   ]);
-  for (const r of [refs, arts, normas]) if (r.error) throw new Error(r.error.message);
-  const normaPorId = new Map(
-    (normas.data as { id: string; titulo: string; tipo: string; orden: number | null; ambito: string | null }[]).map((n) => [n.id, n]),
-  );
+  for (const r of [refs, arts]) if (r.error) throw new Error(r.error.message);
+  const normaPorId = new Map(normas.map((n) => [n.id, n]));
 
   const filasRef = refs.data as unknown as FilaReferencia[];
   const reglas = await primerasReglas(filasRef.map((r) => r.id));
