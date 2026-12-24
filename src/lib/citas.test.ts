@@ -7,11 +7,13 @@ import {
   esDelTribunalDeCuentas,
   HOSTS_TRIBUNAL_DE_CUENTAS,
   modoVisor,
+  nombreCorto,
   paginaDe,
   partirPorPasaje,
   pasajeEstaEn,
   sitioDe,
   urlEnPagina,
+  urlParaVisor,
 } from './citas';
 
 const servidor = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
@@ -79,4 +81,19 @@ test('marca el pasaje dentro del texto', () => {
 test('dónde leer', () => {
   assert.equal(dondeLeer({ url: 'https://juris.justierradelfuego.gov.ar/fallo/1#page=8', pagina: null, organo: 'STJ' }), 'STJ · p. 8');
   assert.equal(dondeLeer({ url: 'https://api.ptn.gob.ar/files/1.PDF', pagina: 16, organo: null }), 'Procuración del Tesoro · p. 16');
+});
+
+test('nombre corto de las normas', () => {
+  assert.deepEqual(nombreCorto('Ley provincial N.º 141 — Procedimiento Administrativo, art. 26'), {
+    corto: 'Ley 141, art. 26',
+    resto: 'Procedimiento Administrativo',
+  });
+  const dictamen = 'Dictámenes 330:288 — Instituto Nacional de Tecnología Agropecuaria';
+  assert.deepEqual(nombreCorto(dictamen), { corto: dictamen, resto: null });
+});
+
+test('el visor abre el PDF ajustado al ancho y conserva la página', () => {
+  assert.equal(urlParaVisor('https://x.gob.ar/1.PDF#page=7'), 'https://x.gob.ar/1.PDF#page=7&navpanes=0&view=FitH');
+  assert.equal(urlParaVisor('https://x.gob.ar/1.pdf'), 'https://x.gob.ar/1.pdf#navpanes=0&view=FitH');
+  assert.equal(urlParaVisor('https://x.gob.ar/ver?id=1'), 'https://x.gob.ar/ver?id=1');
 });

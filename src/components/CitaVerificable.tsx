@@ -7,7 +7,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 
-import { dondeLeer, modoVisor, paginaDe, partirPorPasaje } from '@/lib/citas';
+import { dondeLeer, modoVisor, nombreCorto, paginaDe, partirPorPasaje, urlParaVisor } from '@/lib/citas';
 import { citaParaCopiar, rutaFicha } from '@/lib/tablero';
 import { NOMBRE_POSICION, type FuenteProblema } from '@/lib/tipos';
 
@@ -71,10 +71,13 @@ export function PanelDocumento({
   f,
   onCerrar,
   textoCerrar = 'Cerrar',
+  acciones,
 }: {
   f: FuenteProblema;
   onCerrar?: () => void;
   textoCerrar?: string;
+  /** Más botones para esta fuente (agregar al caso, descartar…). */
+  acciones?: React.ReactNode;
 }) {
   const [aviso, setAviso] = useState<string | null>(null);
   const web = Platform.OS === 'web';
@@ -89,14 +92,14 @@ export function PanelDocumento({
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.neutroSuave }}>
+    <ScrollView style={{ flex: 1, backgroundColor: color.neutroSuave }} contentContainerStyle={{ flexGrow: 1 }}>
       {/* Barra: quién, dónde y cómo abrir el original */}
       <View style={{ backgroundColor: color.superficie, borderBottomWidth: 1, borderColor: color.borde, padding: 14, gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
           <View style={{ flex: 1, gap: 2 }}>
             {donde ? <TextoSuave chico>{donde}</TextoSuave> : null}
             <Text selectable style={{ fontSize: 16, lineHeight: 21, fontWeight: '700', color: color.texto }}>
-              {f.cita || f.titulo}
+              {nombreCorto(f.titulo).resto ? nombreCorto(f.titulo).corto : f.cita || f.titulo}
             </Text>
           </View>
           {onCerrar ? <Boton titulo={textoCerrar} variante="secundario" chico onPress={onCerrar} /> : null}
@@ -105,14 +108,15 @@ export function PanelDocumento({
           {urlOriginal ? (
             <Boton
               titulo={pagina && (modo.tipo === 'embebido' || modo.tipo === 'externo') && modo.sitio.conPagina ? `Abrir el original en la p. ${pagina}` : 'Abrir el original'}
+              variante="secundario"
               chico
               onPress={() => abrir(urlOriginal)}
             />
           ) : null}
           {ficha ? (
             <Boton
-              titulo="Ficha en la Biblioteca"
-              variante="secundario"
+              titulo="Ver ficha"
+              variante="texto"
               chico
               onPress={() => {
                 onCerrar?.();
@@ -129,6 +133,7 @@ export function PanelDocumento({
               setAviso('Cita copiada');
             }}
           />
+          {acciones}
         </View>
         {aviso ? <TextoSuave chico>{aviso}</TextoSuave> : null}
       </View>
@@ -154,16 +159,16 @@ export function PanelDocumento({
 
       {/* El documento */}
       {modo.tipo === 'texto' ? (
-        <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>
+        <View style={{ padding: 14, gap: 8 }}>
           <TextoConMarca texto={modo.texto} pasaje={f.pasaje} />
           <TextoSuave chico>
             {f.origen === 'ccyc' ? 'Texto oficial del artículo.' : 'Texto de la Biblioteca.'}
             {f.pasaje ? ' El resaltado amarillo es agregado.' : ''}
           </TextoSuave>
-        </ScrollView>
+        </View>
       ) : modo.tipo === 'embebido' && web ? (
-        <View style={{ flex: 1, padding: 14, gap: 8, minHeight: 420 }}>
-          <VisorDocumento key={modo.url} url={modo.url} textoAbrir="Abrir en pestaña nueva" />
+        <View style={{ flex: 1, padding: 14, gap: 8, minHeight: 560 }}>
+          <VisorDocumento key={modo.url} url={urlParaVisor(modo.url)} textoAbrir="Abrir en pestaña nueva" />
           <TextoSuave chico>
             Documento oficial ({modo.sitio.nombre})
             {pagina && modo.sitio.conPagina ? `, abierto en la p. ${pagina}` : ''}. El sitio no deja marcar el pasaje adentro: arriba está copiado
@@ -190,6 +195,6 @@ export function PanelDocumento({
           />
         </View>
       )}
-    </View>
+    </ScrollView>
   );
 }

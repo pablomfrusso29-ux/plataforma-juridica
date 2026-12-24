@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -13,6 +13,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { anchoMaximo, color, fuenteTitulo, radio, toque } from './tema';
+
+/** Color de las acciones. Una pantalla puede cambiarlo para todo lo que tiene adentro. */
+export type Acento = { boton: string; enlace: string; suave: string };
+const ContextoAcento = createContext<Acento>({ boton: color.tinta, enlace: color.primario, suave: color.primarioSuave });
+export const ConAcento = ContextoAcento.Provider;
 
 export function Pantalla({
   children,
@@ -95,9 +100,10 @@ export function Boton({
   deshabilitado?: boolean;
   chico?: boolean;
 }) {
+  const acento = useContext(ContextoAcento);
   const inactivo = deshabilitado || cargando;
   const fondo: Record<Variante, ViewStyle> = {
-    primario: { backgroundColor: color.tinta, borderColor: color.tinta },
+    primario: { backgroundColor: acento.boton, borderColor: acento.boton },
     secundario: { backgroundColor: color.superficie, borderColor: color.bordeFuerte },
     peligro: { backgroundColor: color.superficie, borderColor: color.urgenteFuerte },
     texto: { backgroundColor: 'transparent', borderColor: 'transparent' },
@@ -106,7 +112,7 @@ export function Boton({
     primario: '#FFFFFF',
     secundario: color.texto,
     peligro: color.urgente,
-    texto: color.primario,
+    texto: acento.enlace,
   };
   return (
     <Pressable
@@ -193,9 +199,10 @@ export function Etiqueta({
   texto: string;
   tono?: 'neutro' | 'primario' | 'urgente' | 'ok';
 }) {
+  const acento = useContext(ContextoAcento);
   const t = {
     neutro: { bg: color.neutroSuave, fg: color.neutroTexto },
-    primario: { bg: color.primarioSuave, fg: color.primario },
+    primario: { bg: acento.suave, fg: acento.enlace },
     // Lo urgente va en bloque de color lleno para que salte a la vista.
     urgente: { bg: color.urgenteFuerte, fg: '#FFFFFF' },
     ok: { bg: color.okSuave, fg: color.ok },

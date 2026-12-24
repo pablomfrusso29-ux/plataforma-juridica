@@ -9,6 +9,7 @@ import {
   armarEscrito,
   armarInforme,
   avanceDelTablero,
+  huecosDelTablero,
   citaParaCopiar,
   enItems,
   errorDelTablero,
@@ -303,4 +304,13 @@ test('el servidor conoce las mismas reglas de plazos y escritos que la app', () 
   };
   assert.deepEqual(bloque('REGLAS_PLAZO'), REGLAS.map((r) => r.id).sort());
   assert.deepEqual(bloque('ESCRITOS_IDS'), ESCRITOS.map((e) => e.id).sort());
+});
+
+test('los huecos se separan de a uno', () => {
+  assert.deepEqual(huecosDelTablero({ tablero_huecos: 'Sin fuente encontrada: estatuto provincial (art. 5). Sin fuente encontrada: salarios caídos.\nSin fuente encontrada en: Fallos.' }), [
+    'Sin fuente encontrada: estatuto provincial (art. 5).',
+    'Sin fuente encontrada: salarios caídos.',
+    'Sin fuente encontrada en: Fallos.',
+  ]);
+  assert.deepEqual(huecosDelTablero({ tablero_huecos: null }), []);
 });
