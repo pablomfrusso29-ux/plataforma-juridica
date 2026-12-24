@@ -2,6 +2,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 
 import type { VencimientoParaAviso } from './avisos/plan';
 import { aBase64, interpretarLectura, MAX_BYTES_CEDULA, mimeDeCedula, reglasParaLeer, type LecturaIA } from './cedula/lectura';
+import type { MovimientoDeCaso } from './caso';
 import { hoyISO, sumarDias } from './fechas';
 import { interpretarMovimiento, type MovimientoIA, type MovimientoPropuesto } from './kayen/movimiento';
 import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
@@ -177,27 +178,55 @@ export type DetalleCaso = {
   /** El problema de la consulta del que nació el caso, con su análisis y fuentes. */
   problema: Problema | null;
   entrevistas: Entrevista[];
+  /** Movimientos de todos sus expedientes, con los archivos adjuntos. */
+  movimientos: MovimientoDeCaso[];
+  /** PDF y fotos cargados para el análisis. */
+  documentos: DocumentoConsulta[];
+  /** Proyectos redactados desde el tablero (sin el texto). */
+  proyectos: EscritoProblema[];
+  /** Escritos armados con los modelos desde un expediente (sin el cuerpo). */
+  escritos: Pick<Escrito, 'id' | 'expediente_id' | 'titulo' | 'updated_at'>[];
 };
 
 export async function detalleCaso(id: string): Promise<DetalleCaso> {
-  const [expedientes, notas, vencimientos, tareas, problema] = await Promise.all([
+  const [expedientes, notas, vencimientos, tareas, problemas, movimientos, escritos] = await Promise.all([
     supabase.from('expedientes').select('*').eq('caso_id', id).order('created_at'),
     supabase.from('notas').select('*').eq('caso_id', id).order('created_at', { ascending: false }),
     supabase.from('vencimientos').select('*').eq('caso_id', id).order('cumplido').order('fecha'),
     supabase.from('tareas').select('*').eq('caso_id', id).order('hecha').order('created_at'),
     supabase.from('problemas').select('*').eq('caso_id', id).limit(1),
+    supabase
+      .from('movimientos')
+      .select('*, adjuntos(*), expedientes!inner(caso_id)')
+      .eq('expedientes.caso_id', id)
+      .order('fecha', { ascending: false }),
+    supabase
+      .from('escritos')
+      .select('id, expediente_id, titulo, updated_at')
+      .eq('caso_id', id)
+      .order('updated_at', { ascending: false }),
   ]);
   const caso = o<{ consulta_id: string | null } | null>(
     await supabase.from('casos').select('consulta_id').eq('id', id).maybeSingle(),
   );
-  const entrevistas = await listarEntrevistas({ casoId: id, consultaId: caso?.consulta_id });
+  const problema = (o(problemas) as Problema[])[0] ?? null;
+  const consultaId = caso?.consulta_id ?? problema?.consulta_id;
+  const [entrevistas, documentos, proyectos] = await Promise.all([
+    listarEntrevistas({ casoId: id, consultaId: caso?.consulta_id }),
+    consultaId ? listarDocumentos(consultaId) : [],
+    problema ? listarProyectos([problema.id]) : [],
+  ]);
   return {
     expedientes: o(expedientes),
     notas: o(notas),
     vencimientos: o(vencimientos),
     tareas: o(tareas),
-    problema: (o(problema) as Problema[])[0] ?? null,
+    problema,
     entrevistas,
+    movimientos: o(movimientos) as unknown as MovimientoDeCaso[],
+    documentos,
+    proyectos,
+    escritos: o(escritos),
   };
 }
 
@@ -343,11 +372,7 @@ export async function obtenerTablero(consultaId: string): Promise<DatosTablero |
   const [fuentes, voces, escritos] = await Promise.all([
     supabase.from('problema_fuentes').select('*').in('problema_id', ids).order('orden'),
     supabase.from('problema_voces').select('problema_id, voz_id, origen, voces(id, nombre)').in('problema_id', ids),
-    supabase
-      .from('problema_escritos')
-      .select('id, user_id, problema_id, tipo, titulo, lado, paso, estado, error, iniciado_at, redactado_at, editado_at, created_at')
-      .in('problema_id', ids)
-      .order('created_at', { ascending: false }),
+    listarProyectos(ids),
   ]);
   return {
     consulta,
@@ -356,9 +381,19 @@ export async function obtenerTablero(consultaId: string): Promise<DatosTablero |
     fuentes: o(fuentes) as FuenteProblema[],
     // Si la tabla de voces todavía no está, el tablero sigue sin voces.
     voces: voces.error ? [] : (voces.data as unknown as VozDeProblema[]),
-    // Sin la migración de redacción, el tablero sigue sin escritos.
-    escritos: escritos.error ? [] : (escritos.data as unknown as EscritoProblema[]),
+    escritos,
   };
+}
+
+/** Proyectos de escritos redactados desde el tablero, sin el texto. */
+async function listarProyectos(problemaIds: string[]): Promise<EscritoProblema[]> {
+  const r = await supabase
+    .from('problema_escritos')
+    .select('id, user_id, problema_id, tipo, titulo, lado, paso, estado, error, iniciado_at, redactado_at, editado_at, created_at')
+    .in('problema_id', problemaIds)
+    .order('created_at', { ascending: false });
+  // Sin la migración de redacción, todo sigue sin escritos.
+  return r.error ? [] : (r.data as unknown as EscritoProblema[]);
 }
 
 /**
@@ -491,6 +526,7 @@ export async function entrevistasDeCliente(clienteId: string): Promise<Entrevist
 }
 
 export const MAX_BYTES_DOCUMENTO = 20 * 1024 * 1024;
+export const MIMES_DOCUMENTO = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 export async function listarDocumentos(consultaId: string): Promise<DocumentoConsulta[]> {
   return o(
@@ -517,6 +553,13 @@ export async function subirDocumento(args: { userId: string; consultaId: string;
     await supabase.storage.from('documentos').remove([ruta]);
     throw new Error(r.error.message);
   }
+}
+
+/** Enlace temporal (10 minutos) para abrir un documento privado. */
+export async function enlaceDocumento(ruta: string): Promise<string> {
+  const r = await supabase.storage.from('documentos').createSignedUrl(ruta, 600);
+  if (r.error) throw new Error(r.error.message);
+  return r.data.signedUrl;
 }
 
 export async function borrarDocumento(d: Pick<DocumentoConsulta, 'id' | 'storage_path'>) {

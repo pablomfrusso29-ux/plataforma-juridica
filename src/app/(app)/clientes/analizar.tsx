@@ -13,6 +13,7 @@ import { Aviso, Boton, Campo, Cargando, Etiqueta, Pantalla, Selector, TextoSuave
 import { useAuth } from '@/lib/auth';
 import {
   MAX_BYTES_DOCUMENTO,
+  MIMES_DOCUMENTO,
   actualizarConsulta,
   analizarConsulta,
   consultasParaAnalizar,
@@ -29,7 +30,6 @@ import { useCarga } from '@/lib/useCarga';
 
 type Forma = 'escribir' | 'dictar' | 'entrevista';
 
-const MIMES_DOCUMENTO = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 export default function AnalizarCaso() {
   const params = useLocalSearchParams<{ clienteId?: string; casoId?: string }>();

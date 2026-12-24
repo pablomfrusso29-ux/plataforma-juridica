@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -8,6 +8,7 @@ import {
   TextInput,
   useWindowDimensions,
   View,
+  type ScrollViewInstance,
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
@@ -32,6 +33,8 @@ export function Pantalla({
   sobre,
   detalle,
   acciones,
+  pestanas,
+  vista,
   doble,
 }: {
   children: ReactNode;
@@ -44,12 +47,20 @@ export function Pantalla({
   detalle?: ReactNode;
   /** Botones y datos destacados, a la derecha del título. */
   acciones?: ReactNode;
+  /** Pestañas (`Pestanas`), pegadas debajo de la franja del título. */
+  pestanas?: ReactNode;
+  /** Qué pestaña se ve: al cambiar, la pantalla vuelve arriba. */
+  vista?: string;
   /** El contenido va en dos columnas (`Columnas`) y usa más ancho. */
   doble?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const escritorio = useEscritorio();
   const enAzul = arriba && !escritorio;
+  const rollo = useRef<ScrollViewInstance>(null);
+  useEffect(() => {
+    rollo.current?.scrollTo({ y: 0, animated: false });
+  }, [vista]);
   const margen = { paddingHorizontal: escritorio ? 24 : 16 };
   const cabeza = titulo ? (
     <View style={{ gap: 2 }}>
@@ -65,12 +76,12 @@ export function Pantalla({
   ) : null;
 
   return (
-    <ScrollView style={estilos.pantalla} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={rollo} style={estilos.pantalla} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       {enAzul && cabeza ? (
         <View style={[margen, { backgroundColor: noche.fondo, paddingTop: insets.top + 14, paddingBottom: 14 }]}>{cabeza}</View>
       ) : null}
       {cabeza && (!enAzul || detalle || acciones) ? (
-        <View style={[estilos.franja, margen, { paddingTop: 14 + (arriba && !enAzul ? insets.top : 0) }]}>
+        <View style={[estilos.franja, margen, { paddingTop: 14 + (arriba && !enAzul ? insets.top : 0) }, !!pestanas && { borderBottomWidth: 0, paddingBottom: 6 }]}>
           {enAzul && !detalle ? null : (
             <View style={{ flexShrink: 1, flexGrow: 1, flexBasis: escritorio ? 320 : '100%', gap: 8 }}>
               {enAzul ? null : cabeza}
@@ -80,6 +91,7 @@ export function Pantalla({
           {acciones ? <View style={estilos.acciones}>{acciones}</View> : null}
         </View>
       ) : null}
+      {pestanas}
       <View
         style={[
           estilos.contenido,
@@ -95,13 +107,24 @@ export function Pantalla({
 }
 
 /** Dos columnas en escritorio; en el celular, una debajo de la otra. */
-export function Columnas({ izquierda, derecha, proporcion = 1 }: { izquierda: ReactNode; derecha: ReactNode; proporcion?: number }) {
+export function Columnas({
+  izquierda,
+  derecha,
+  proporcion = 1,
+  derechaPrimero,
+}: {
+  izquierda: ReactNode;
+  derecha: ReactNode;
+  proporcion?: number;
+  /** En el celular, lo de la derecha va arriba (p. ej. el próximo vencimiento). */
+  derechaPrimero?: boolean;
+}) {
   const escritorio = useEscritorio();
   if (!escritorio) {
     return (
       <>
-        {izquierda}
-        {derecha}
+        {derechaPrimero ? derecha : izquierda}
+        {derechaPrimero ? izquierda : derecha}
       </>
     );
   }

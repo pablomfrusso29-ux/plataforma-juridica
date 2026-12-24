@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { cronologiaDelCaso, cuantoFalta, leerVista, type MovimientoDeCaso } from './caso';
+import type { Entrevista, Nota } from './tipos';
+
+const mov = (id: string, fecha: string, created_at: string) =>
+  ({ id, fecha, created_at, expediente_id: 'x', tipo: 'cedula', titulo: id, descripcion: null }) as MovimientoDeCaso;
+const nota = (id: string, created_at: string) => ({ id, caso_id: 'c', expediente_id: null, texto: id, created_at }) as Nota;
+const audio = (id: string, fecha_entrevista: string, created_at: string) => ({ id, fecha_entrevista, created_at }) as Entrevista;
+
+test('una pestaña desconocida o ausente abre el resumen', () => {
+  assert.equal(leerVista(undefined), 'resumen');
+  assert.equal(leerVista('cualquiera'), 'resumen');
+  assert.equal(leerVista('plazos'), 'plazos');
+  assert.equal(leerVista(['documentos', 'plazos']), 'documentos');
+});
+
+test('la cronología va de lo más nuevo a lo más viejo, por la fecha del hecho', () => {
+  const r = cronologiaDelCaso({
+    caso: { fecha_inicio: '2026-12-01', fecha_cierre: null, etapa: 'tramite' },
+    // Se cargó último, pero pasó antes.
+    movimientos: [mov('viejo', '2026-12-02', '2026-12-20T15:00:00Z'), mov('nuevo', '2026-12-10', '2026-12-10T15:00:00Z')],
+    entrevistas: [audio('charla', '2026-12-05', '2026-12-05T15:00:00Z')],
+    notas: [nota('apunte', '2026-12-07T15:00:00Z')],
+  });
+  assert.deepEqual(r.map((h) => h.clave), ['m-nuevo', 'n-apunte', 'e-charla', 'm-viejo', 'inicio']);
+});
+
+test('en el mismo día, el cierre va arriba, el inicio abajo y lo último cargado primero', () => {
+  const dia = '2026-12-10';
+  const datos = {
+    movimientos: [mov('a', dia, '2026-12-10T13:00:00Z'), mov('b', dia, '2026-12-10T16:00:00Z')],
+    entrevistas: [],
+    notas: [],
+  };
+  const cerrado = cronologiaDelCaso({ caso: { fecha_inicio: dia, fecha_cierre: dia, etapa: 'cerrado' }, ...datos });
+  assert.deepEqual(cerrado.map((h) => h.clave), ['cierre', 'm-b', 'm-a', 'inicio']);
+  // Un caso reabierto puede conservar la fecha de cierre: no se muestra.
+  const reabierto = cronologiaDelCaso({ caso: { fecha_inicio: dia, fecha_cierre: dia, etapa: 'tramite' }, ...datos });
+  assert.ok(!reabierto.some((h) => h.clase === 'cierre'));
+});
+
+test('cuánto falta para un vencimiento', () => {
+  assert.equal(cuantoFalta('2026-12-24', '2026-12-24'), 'Vence hoy');
+  assert.equal(cuantoFalta('2026-12-24', '2026-12-25'), 'Vence mañana');
+  assert.equal(cuantoFalta('2026-12-24', '2027-01-02'), 'Vence en 9 días');
+  assert.equal(cuantoFalta('2026-12-24', '2026-12-23'), 'Venció ayer');
+  assert.equal(cuantoFalta('2026-12-24', '2026-12-20'), 'Venció hace 4 días');
+});

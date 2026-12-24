@@ -1,0 +1,72 @@
+// Lo que necesita la ficha del caso: sus pestañas y la cronología de actuaciones.
+import { diasEntre, fechaDeInstante } from './fechas';
+import type { Caso, Entrevista, Movimiento, Nota } from './tipos';
+
+export type VistaCaso = 'resumen' | 'analisis' | 'actuaciones' | 'documentos' | 'plazos';
+
+export const VISTAS_CASO: { id: VistaCaso; titulo: string }[] = [
+  { id: 'resumen', titulo: 'Resumen' },
+  { id: 'analisis', titulo: 'Análisis' },
+  { id: 'actuaciones', titulo: 'Actuaciones' },
+  { id: 'documentos', titulo: 'Documentos' },
+  { id: 'plazos', titulo: 'Tareas y plazos' },
+];
+
+/** La pestaña que pide la dirección; si no dice o no existe, el resumen. */
+export function leerVista(v: string | string[] | undefined): VistaCaso {
+  const pedida = Array.isArray(v) ? v[0] : v;
+  return VISTAS_CASO.find((x) => x.id === pedida)?.id ?? 'resumen';
+}
+
+export type MovimientoDeCaso = Movimiento & { created_at: string };
+
+export type Hecho =
+  | { clase: 'inicio' | 'cierre'; clave: string; fecha: string }
+  | { clase: 'movimiento'; clave: string; fecha: string; movimiento: MovimientoDeCaso }
+  | { clase: 'entrevista'; clave: string; fecha: string; entrevista: Entrevista }
+  | { clase: 'nota'; clave: string; fecha: string; nota: Nota };
+
+/**
+ * Todo lo que pasó en el caso, de lo más nuevo a lo más viejo. En un mismo día
+ * va primero lo último que se cargó; el inicio queda al final y el cierre, arriba.
+ */
+export function cronologiaDelCaso(d: {
+  caso: Pick<Caso, 'fecha_inicio' | 'fecha_cierre' | 'etapa'>;
+  movimientos: MovimientoDeCaso[];
+  entrevistas: Entrevista[];
+  notas: Nota[];
+}): Hecho[] {
+  const filas: { hecho: Hecho; rango: number; instante: number }[] = [
+    { hecho: { clase: 'inicio', clave: 'inicio', fecha: d.caso.fecha_inicio }, rango: 0, instante: 0 },
+    ...d.movimientos.map((m) => ({
+      hecho: { clase: 'movimiento' as const, clave: `m-${m.id}`, fecha: m.fecha, movimiento: m },
+      rango: 1,
+      instante: Date.parse(m.created_at),
+    })),
+    ...d.entrevistas.map((e) => ({
+      hecho: { clase: 'entrevista' as const, clave: `e-${e.id}`, fecha: e.fecha_entrevista, entrevista: e },
+      rango: 1,
+      instante: Date.parse(e.created_at),
+    })),
+    ...d.notas.map((n) => ({
+      hecho: { clase: 'nota' as const, clave: `n-${n.id}`, fecha: fechaDeInstante(n.created_at), nota: n },
+      rango: 1,
+      instante: Date.parse(n.created_at),
+    })),
+  ];
+  if (d.caso.etapa === 'cerrado' && d.caso.fecha_cierre) {
+    filas.push({ hecho: { clase: 'cierre', clave: 'cierre', fecha: d.caso.fecha_cierre }, rango: 2, instante: 0 });
+  }
+  return filas
+    .sort((a, b) => b.hecho.fecha.localeCompare(a.hecho.fecha) || b.rango - a.rango || b.instante - a.instante)
+    .map((f) => f.hecho);
+}
+
+/** "Vence hoy", "Vence mañana", "Vence en 5 días", "Venció ayer", "Venció hace 3 días". Días corridos. */
+export function cuantoFalta(hoy: string, fecha: string): string {
+  const dif = diasEntre(hoy, fecha);
+  if (dif === 0) return 'Vence hoy';
+  if (dif === 1) return 'Vence mañana';
+  if (dif === -1) return 'Venció ayer';
+  return dif > 0 ? `Vence en ${dif} días` : `Venció hace ${-dif} días`;
+}
