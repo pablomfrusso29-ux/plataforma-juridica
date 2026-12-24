@@ -11,7 +11,8 @@ Uso:
   (CC BY 4.0). El script no descarga nada.
 - En «salida» escribe catalogo.json, normas.json, articulos.json e informe.json.
 
-El texto sale tal como está publicado: solo se juntan los espacios repetidos.
+El texto sale tal como está publicado: se juntan los espacios repetidos y, en
+las páginas con letras dañadas, se reponen las que se pueden reconocer.
 La numeración se controla: un «Artículo N» que no sigue al anterior queda como
 parte del texto (suele ser el artículo de otra ley que se modifica) y lo que no
 se puede ordenar va al informe, no se corrige a mano.
@@ -43,7 +44,7 @@ LEY_1070 = '1070'
 PROVINCIA_DESDE = '1992-01-01'
 
 ARTICULO = re.compile(
-    r'^\s*(\*?)\s*(?:art[íi]{0,2}(?:culo)?s?|a[rtiíucl]{4,8}o)\.?\s*(\d+)\s*(?:[°ºª]|[oO](?=[\s.\-]))?\s*(bis|ter|qu[aá]ter|quinquies|sexies)?\s*[°º]?\s*[.:\-–]+\s*(.*)$',
+    r'^\s*(\*?)\s*["“”«]?\s*(?:art[íi]{0,2}(?:culo)?s?|a[rtiíucl]{4,8}o|rt[íi]culo)\.?\s*(\d+)\s*(?:[°ºª]|[oO](?=[\s.\-]))?\s*(bis|ter|qu[aá]ter|quinquies|sexies)?\s*[°º]?\s*[.:\-–]+\s*(.*)$',
     re.I | re.S,
 )
 UBICACION = re.compile(r'^\W*(libro|parte|t[íi]tulo|cap[íi]tulo|secci[óo]n|anexo|primera parte|segunda parte)\b', re.I)
@@ -51,6 +52,19 @@ NIVELES = ['anexo', 'libro', 'parte', 'titulo', 'capitulo', 'seccion']
 SIN_ARTICULADO = 'anexo sin articulado'
 NOTA_DEROGADO = re.compile(r'^nota de redacci[óo]n\W*derogad[oa]\b', re.I)
 DEROGADO = re.compile(r'^\W*(nota de redacci[óo]n\W*)?\(?\s*derogad[oa]\b', re.I)
+
+
+# Páginas pasadas desde DOS con la tabla de caracteres equivocada.
+DANADO = re.compile(r'[a-z][¡¢£¤][a-z]|[a-z][¡¢]\W', re.I)
+DOS = {'¡': 'í', '¢': 'ó', '£': 'ú', '¤': 'ñ', '§': 'º'}
+CON_DANO = 'caracteres dañados'
+
+
+def reparar(t):
+    """Repone las letras que se pueden reconocer. La «á» se perdió en la página
+    (quedó un espacio), así que la norma lleva un aviso."""
+    t = re.sub(r'(?<=[a-zA-Z])[¡¢£¤]|[¡¢£¤](?=[a-z])|(?<=\d)§', lambda m: DOS[m[0]], t)
+    return re.sub(r"(?<=[a-zA-Z])'(?=[a-z])", 'é', t)
 
 
 def limpio(t):
@@ -90,6 +104,8 @@ def nota(avisos):
             faltan += [str(k) for k in range(int(m[1]) + 1, int(m[2]))]
     if faltan:
         t += f" En la publicación de SAIJ no figura{'n' if len(faltan) > 1 else ''} como artículo aparte: {', '.join(faltan)}."
+    if CON_DANO in avisos:
+        t += ' La página de SAIJ tiene letras dañadas: se repusieron las reconocibles, pero faltan otras.'
     if SIN_ARTICULADO in avisos:
         t += ' Tiene un anexo sin artículos numerados, que se lee en la página oficial.'
     if any('nota de derogación suelta' in a for a in avisos):
@@ -149,6 +165,9 @@ def leer(pagina):
         raise ValueError('la página no trae la norma')
     parrafos = [(m[1] or '', limpio(m[2])) for m in re.finditer(r"<p(?: class='([^']*)')?>(.*?)</p>", a, re.S)]
     parrafos = [(c, t) for c, t in parrafos if t and 'firmantes' not in c]
+    danado = sum(len(DANADO.findall(t)) for _, t in parrafos) >= 3
+    if danado:
+        parrafos = [(c, reparar(t)) for c, t in parrafos]
     # Los primeros párrafos sin clase son el encabezado de la ficha. Más abajo
     # SAIJ repite títulos, sueltos o pegados al artículo que sigue.
     cuerpo, titulo = [], None
@@ -168,7 +187,11 @@ def leer(pagina):
         return (int(m[2]), sin_acentos(m[3] or ''), m) if m else None
 
     cands = {i: k for i in range(len(cuerpo)) if (k := candidato(i))}
-    arts, avisos, donde, epigrafe = [], [], {}, None
+    arts, avisos, donde, epigrafe = [], [CON_DANO] if danado else [], {}, None
+    comillas = {i: bool(re.match(r'\W*["“”«]', cuerpo[i][1])) for i in cands}
+    # Último número de un articulado ajeno (un convenio, la ley que se modifica)
+    # transcripto dentro de un artículo.
+    ajeno = None
     ultimo, serie, anexo_nuevo, nserie = 0, '', None, 0
     suelto, en_anexo = [], False
     for i, (c, t) in enumerate(cuerpo):
@@ -197,7 +220,13 @@ def leer(pagina):
         toma = False
         if k:
             n, suf, m = k
-            if n == ultimo + 1 or (suf and n == ultimo):
+            despues = [j for j, q in cands.items() if j > i and q[:2] == k[:2]]
+            if comillas[i] and any(not comillas[j] for j in despues):
+                avisos.append(f'«Artículo {n}» quedó dentro del art. {ultimo}')
+            elif ajeno is not None and n == ajeno + 1 and despues:
+                ajeno = n
+                avisos.append(f'«Artículo {n}» quedó dentro del art. {ultimo}')
+            elif n == ultimo + 1 or (suf and n == ultimo):
                 toma = True
             elif n == 1 and anexo_nuevo and arts:
                 nserie += 1
@@ -210,9 +239,10 @@ def leer(pagina):
                 else:
                     avisos.append(f'«Artículo {n}» quedó dentro del art. {ultimo}')
             else:
+                ajeno = n
                 avisos.append(f'«Artículo {n}» quedó dentro del art. {ultimo}')
         if toma:
-            ultimo, anexo_nuevo, en_anexo = n, None, False
+            ultimo, anexo_nuevo, en_anexo, ajeno = n, None, False, None
             texto = m[4].strip()
             numero = str(n) + (f' {suf}' if suf else '')
             arts.append({
