@@ -571,8 +571,9 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
     const texto = respuesta.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
     const salida = JSON.parse(texto) as { resumen: string; problemas: ProblemaIA[] };
 
-    // Reemplazar los problemas todavía propuestos; los aceptados y descartados quedan.
-    await admin.from('problemas').delete().eq('consulta_id', consultaId).eq('estado', 'propuesto');
+    // Reemplazar los problemas propuestos; quedan los decididos y los que el abogado ya trabajó.
+    const { error: errorLimpiar } = await admin.rpc('limpiar_problemas_propuestos', { p_consulta_id: consultaId });
+    if (errorLimpiar) throw errorLimpiar;
     if (salida.problemas.length > 0) {
       const { error: errorInsert } = await admin.from('problemas').insert(
         salida.problemas.map((p, i) => ({
@@ -2094,17 +2095,23 @@ async function pasoFuentes(ctx: Contexto, datos: DatosBorrador): Promise<DatosBo
   return { candidatas: [], informe: '', comentarios: {}, huecos: datos.huecos };
 }
 
+/** Borra las fuentes sin trabajo del abogado, para reemplazarlas al reanalizar. */
+async function limpiarFuentes(admin: SupabaseClient, problemaId: string) {
+  const { error } = await admin.rpc('limpiar_fuentes_del_problema', { p_problema_id: problemaId });
+  if (error) throw error;
+}
+
 /**
  * La IA elige entre candidatas reales y se guardan en problema_fuentes; los
  * enlaces y registros los pone el servidor. Con «reemplazar» borra lo que el
- * abogado no decidió; si no, suma a lo ya elegido.
+ * abogado no decidió, cotejó ni usó en un argumento; si no, suma a lo ya elegido.
  */
 async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: string, materia: string | null, reemplazar: boolean) {
   const { admin, problemaId, userId } = ctx;
   const { candidatas, informe } = datos;
   const comentarioDe = new Map(Object.entries(datos.comentarios).map(([n, url]) => [Number(n), url]));
   if (candidatas.length === 0) {
-    if (reemplazar) await admin.from('problema_fuentes').delete().eq('problema_id', problemaId).is('decision', null);
+    if (reemplazar) await limpiarFuentes(admin, problemaId);
     return;
   }
   const cuenta: Record<Clase, number> = { Normativa: 0, Precedentes: 0, Fallos: 0, Doctrina: 0 };
@@ -2199,8 +2206,8 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
     }
   }
 
-  // Conservar lo que el abogado ya aceptó o descartó; reemplazar lo demás.
-  if (reemplazar) await admin.from('problema_fuentes').delete().eq('problema_id', problemaId).is('decision', null);
+  // Conservar lo que el abogado ya decidió, cotejó o usó en un argumento; reemplazar lo demás.
+  if (reemplazar) await limpiarFuentes(admin, problemaId);
   if (filasFuentes.length > 0) {
     const { error: e } = await admin
       .from('problema_fuentes')

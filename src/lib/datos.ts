@@ -20,7 +20,10 @@ import type {
   Consulta,
   DocumentoConsulta,
   EscritoProblema,
+  Argumento,
   FuenteProblema,
+  PapelFuente,
+  TextosArgumento,
   VozDeProblema,
   DatosFuente,
   Fuente,
@@ -184,6 +187,9 @@ export type DetalleCaso = {
   documentos: DocumentoConsulta[];
   /** Proyectos redactados desde el tablero (sin el texto). */
   proyectos: EscritoProblema[];
+  /** Fuentes y argumentos del tablero, para el avance del análisis (las fuentes, sin sus textos). */
+  citas: FuenteProblema[];
+  argumentos: Argumento[];
   /** Escritos armados con los modelos desde un expediente (sin el cuerpo). */
   escritos: Pick<Escrito, 'id' | 'expediente_id' | 'titulo' | 'updated_at'>[];
 };
@@ -211,10 +217,12 @@ export async function detalleCaso(id: string): Promise<DetalleCaso> {
   );
   const problema = (o(problemas) as Problema[])[0] ?? null;
   const consultaId = caso?.consulta_id ?? problema?.consulta_id;
-  const [entrevistas, documentos, proyectos] = await Promise.all([
+  const [entrevistas, documentos, proyectos, citas, argumentos] = await Promise.all([
     listarEntrevistas({ casoId: id, consultaId: caso?.consulta_id }),
     consultaId ? listarDocumentos(consultaId) : [],
     problema ? listarProyectos([problema.id]) : [],
+    problema ? listarCitas(problema.id) : [],
+    problema ? listarArgumentos([problema.id]) : [],
   ]);
   return {
     expedientes: o(expedientes),
@@ -226,8 +234,19 @@ export async function detalleCaso(id: string): Promise<DetalleCaso> {
     movimientos: o(movimientos) as unknown as MovimientoDeCaso[],
     documentos,
     proyectos,
+    citas: conArgumentos(citas, argumentos),
+    argumentos: argumentos ?? [],
     escritos: o(escritos),
   };
+}
+
+async function listarCitas(problemaId: string): Promise<FuenteProblema[]> {
+  const r = await supabase
+    .from('problema_fuentes')
+    .select('id, problema_id, clase, titulo, fecha, url, fuente_id, jerarquia, orden, posicion, decision, cotejada_el')
+    .eq('problema_id', problemaId);
+  // Sin la migración del cotejo no hay avance para mostrar.
+  return r.error ? [] : (r.data as unknown as FuenteProblema[]);
 }
 
 /** Borra el caso con sus expedientes, entrevistas y archivos. */
@@ -359,6 +378,8 @@ export type DatosTablero = {
   voces: VozDeProblema[];
   /** Proyectos de escritos redactados desde el tablero (sin el texto). */
   escritos: EscritoProblema[];
+  /** Matriz de argumentos; null si la base todavía no tiene la migración. */
+  argumentos: Argumento[] | null;
 };
 
 export async function obtenerTablero(consultaId: string): Promise<DatosTablero | null> {
@@ -368,20 +389,22 @@ export async function obtenerTablero(consultaId: string): Promise<DatosTablero |
   if (!consulta) return null;
   const problemas = await listarProblemas(consultaId);
   const ids = problemas.map((p) => p.id);
-  if (ids.length === 0) return { consulta, cliente: consulta.clientes, problemas, fuentes: [], voces: [], escritos: [] };
-  const [fuentes, voces, escritos] = await Promise.all([
+  if (ids.length === 0) return { consulta, cliente: consulta.clientes, problemas, fuentes: [], voces: [], escritos: [], argumentos: null };
+  const [fuentes, voces, escritos, argumentos] = await Promise.all([
     supabase.from('problema_fuentes').select('*').in('problema_id', ids).order('orden'),
     supabase.from('problema_voces').select('problema_id, voz_id, origen, voces(id, nombre)').in('problema_id', ids),
     listarProyectos(ids),
+    listarArgumentos(ids),
   ]);
   return {
     consulta,
     cliente: consulta.clientes,
     problemas,
-    fuentes: o(fuentes) as FuenteProblema[],
+    fuentes: conArgumentos(o(fuentes) as FuenteProblema[], argumentos),
     // Si la tabla de voces todavía no está, el tablero sigue sin voces.
     voces: voces.error ? [] : (voces.data as unknown as VozDeProblema[]),
     escritos,
+    argumentos,
   };
 }
 
@@ -456,8 +479,68 @@ export async function pedirTablero(problemaId: string) {
   await llamarServidor({ problema_id: problemaId, accion: 'tablero' }, 'analizar-consulta');
 }
 
-export async function decidirFuente(id: string, decision: FuenteProblema['decision']) {
-  o(await supabase.from('problema_fuentes').update({ decision }).eq('id', id).select('id'));
+async function listarArgumentos(problemaIds: string[]): Promise<Argumento[] | null> {
+  const r = await supabase
+    .from('problema_argumentos')
+    .select('id, problema_id, orden, titulo, fundamento, objecion, respuesta, argumento_fuentes(fuente_id, papel)')
+    .in('problema_id', problemaIds)
+    .order('orden')
+    .order('created_at');
+  return r.error ? null : (r.data as unknown as Argumento[]);
+}
+
+function conArgumentos(fuentes: FuenteProblema[], argumentos: Argumento[] | null): FuenteProblema[] {
+  const usadas = new Set((argumentos ?? []).flatMap((a) => a.argumento_fuentes.map((x) => x.fuente_id)));
+  return fuentes.map((f) => (usadas.has(f.id) ? { ...f, en_argumento: true } : f));
+}
+
+/** Al descartar una fuente, también sale de los argumentos. */
+export async function decidirFuente(f: Pick<FuenteProblema, 'id' | 'en_argumento'>, decision: FuenteProblema['decision']) {
+  if (decision === 'descartada' && f.en_argumento) {
+    o(await supabase.from('argumento_fuentes').delete().eq('fuente_id', f.id).select('fuente_id'));
+  }
+  o(await supabase.from('problema_fuentes').update({ decision }).eq('id', f.id).select('id'));
+}
+
+/**
+ * Marca o desmarca una cita cotejada (la fecha y quién la pone la base). Si la
+ * fuente ya está en la biblioteca personal, también queda cotejada ahí.
+ */
+export async function cotejarFuente(f: Pick<FuenteProblema, 'id' | 'url'>, cotejada: boolean) {
+  const cotejada_el = cotejada ? new Date().toISOString() : null;
+  o(await supabase.from('problema_fuentes').update({ cotejada_el }).eq('id', f.id).select('id'));
+  if (cotejada && f.url) o(await supabase.from('fuentes').update({ verificada: true }).eq('url', f.url).select('id'));
+}
+
+/** Agrega argumentos al final de la matriz y devuelve sus ids. */
+export async function crearArgumentos(problemaId: string, textos: Partial<TextosArgumento>[], desde: number): Promise<string[]> {
+  // Todas las columnas en cada fila: PostgREST pone null, y no el valor por defecto, en las que falten.
+  const filas = textos.map((t, i) => ({
+    problema_id: problemaId,
+    orden: desde + i,
+    titulo: t.titulo ?? '',
+    fundamento: t.fundamento ?? '',
+    objecion: t.objecion ?? '',
+    respuesta: t.respuesta ?? '',
+  }));
+  return (o(await supabase.from('problema_argumentos').insert(filas).select('id')) as { id: string }[]).map((x) => x.id);
+}
+
+export async function guardarArgumento(id: string, cambios: Partial<TextosArgumento>) {
+  const r = o(await supabase.from('problema_argumentos').update(cambios).eq('id', id).select('id')) as { id: string }[];
+  if (r.length === 0) throw new Error('El argumento ya no existe.');
+}
+
+export async function borrarArgumento(id: string) {
+  o(await supabase.from('problema_argumentos').delete().eq('id', id).select('id'));
+}
+
+export async function agregarFuenteAlArgumento(argumentoId: string, fuenteId: string, papel: PapelFuente) {
+  o(await supabase.from('argumento_fuentes').insert({ argumento_id: argumentoId, fuente_id: fuenteId, papel }).select('fuente_id'));
+}
+
+export async function quitarFuenteDelArgumento(argumentoId: string, fuenteId: string) {
+  o(await supabase.from('argumento_fuentes').delete().eq('argumento_id', argumentoId).eq('fuente_id', fuenteId).select('fuente_id'));
 }
 
 /** Acepta el problema vinculándolo a un caso que ya existe. */
@@ -585,7 +668,16 @@ export async function agregarFuenteAlCaso(f: FuenteProblema, casoId: string): Pr
       const nueva = o(
         await supabase
           .from('fuentes')
-          .insert({ tipo, titulo: f.cita, organismo: f.organo, fecha: f.fecha, url: f.url, sumario: f.regla, voces: [] })
+          .insert({
+            tipo,
+            titulo: f.cita,
+            organismo: f.organo,
+            fecha: f.fecha,
+            url: f.url,
+            sumario: f.regla,
+            voces: [],
+            verificada: !!f.cotejada_el,
+          })
           .select('id')
           .single(),
       ) as { id: string };

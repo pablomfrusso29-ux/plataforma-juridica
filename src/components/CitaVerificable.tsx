@@ -167,8 +167,8 @@ export function PanelDocumento({
               setAviso('Cita copiada');
             }}
           />
-          {acciones}
         </View>
+        {acciones}
         {aviso ? <TextoSuave chico>{aviso}</TextoSuave> : null}
       </View>
 

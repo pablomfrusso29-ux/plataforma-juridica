@@ -458,6 +458,22 @@ export type FuenteProblema = {
   fuerza: FuerzaFuente;
   orden: number;
   decision: 'aceptada' | 'descartada' | null;
+  /** Cuándo comprobó el abogado que el documento dice lo que se cita. Falta si la base no tiene la migración. */
+  cotejada_el?: string | null;
+  /** Está en algún argumento de la matriz (lo completa la app). */
+  en_argumento?: boolean;
+};
+
+export type PapelFuente = 'fundamento' | 'objecion';
+
+export type TextosArgumento = { titulo: string; fundamento: string; objecion: string; respuesta: string };
+
+/** Un renglón de la matriz de argumentos (tabla problema_argumentos), con sus fuentes. */
+export type Argumento = TextosArgumento & {
+  id: string;
+  problema_id: string;
+  orden: number;
+  argumento_fuentes: { fuente_id: string; papel: PapelFuente }[];
 };
 
 export type VozDeProblema = { problema_id: string; voz_id: number; origen: 'ia' | 'manual'; voces: { id: number; nombre: string } | null };
