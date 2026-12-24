@@ -4,11 +4,12 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 
 import { dondeLeer, modoVisor, nombreCorto, paginaDe, partirPorPasaje, urlParaVisor } from '@/lib/citas';
 import { citaParaCopiar, rutaFicha } from '@/lib/tablero';
+import { supabase } from '@/lib/supabase';
 import { NOMBRE_POSICION, type FuenteProblema } from '@/lib/tipos';
 
 import { color, radio } from './tema';
@@ -64,6 +65,38 @@ function Tarjetita({ titulo, texto, children }: { titulo: string; texto: string;
 }
 
 /**
+ * La copia propia del PDF de un fallo, para leerlo al lado en la página citada.
+ * Solo en la web y solo para quien tiene permiso (tabla fallos_lectores); si
+ * no, queda en null y se ofrece el enlace oficial, como siempre.
+ */
+function useCopiaDelFallo(f: FuenteProblema): { cargando: boolean; url: string | null } {
+  const id = Platform.OS === 'web' && f.fuente_tipo === 'fallo' ? f.fuente_id : null;
+  const [copia, setCopia] = useState<{ id: string; url: string | null } | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    let vigente = true;
+    let url: string | null = null;
+    supabase.storage
+      .from('fallos')
+      .download(`${id}.pdf`)
+      .then(({ data }) => {
+        if (!vigente) return;
+        url = data ? URL.createObjectURL(data) : null;
+        setCopia({ id, url });
+      })
+      .catch(() => {
+        if (vigente) setCopia({ id, url: null });
+      });
+    return () => {
+      vigente = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [id]);
+  const lista = copia && copia.id === id ? copia : null;
+  return { cargando: !!id && !lista, url: lista?.url ?? null };
+}
+
+/**
  * El documento de una fuente con su pasaje marcado. `onCerrar` muestra el
  * botón para volver a las citas.
  */
@@ -83,6 +116,7 @@ export function PanelDocumento({
   const web = Platform.OS === 'web';
   const modo = modoVisor(f, web);
   const pagina = f.pagina ?? paginaDe(f.url);
+  const copia = useCopiaDelFallo(f);
   const ficha = rutaFicha(f);
   const donde = dondeLeer(f);
   const urlOriginal = modo.tipo === 'embebido' || modo.tipo === 'externo' ? modo.url : f.url;
@@ -158,7 +192,19 @@ export function PanelDocumento({
       </View>
 
       {/* El documento */}
-      {modo.tipo === 'texto' ? (
+      {copia.cargando ? (
+        <View style={{ padding: 14 }}>
+          <TextoSuave>Abriendo el fallo…</TextoSuave>
+        </View>
+      ) : copia.url ? (
+        <View style={{ flex: 1, padding: 14, gap: 8, minHeight: 560 }}>
+          <VisorDocumento key={copia.url} url={`${copia.url}#${pagina ? `page=${pagina}&` : ''}navpanes=0&view=FitH`} />
+          <TextoSuave chico>
+            Copia del fallo publicado en Juris{pagina ? `, abierta en la p. ${pagina}` : ''}. El pasaje citado está copiado arriba. Para
+            cotejar con la fuente oficial, tocá «Abrir el original».
+          </TextoSuave>
+        </View>
+      ) : modo.tipo === 'texto' ? (
         <View style={{ padding: 14, gap: 8 }}>
           <TextoConMarca texto={modo.texto} pasaje={f.pasaje} />
           <TextoSuave chico>
