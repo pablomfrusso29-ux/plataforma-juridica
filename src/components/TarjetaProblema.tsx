@@ -59,7 +59,7 @@ export function TarjetaProblema({
           <Bloque titulo="Falta saber" texto={p.preguntas} />
 
           <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 10 }}>
-            <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>Normas y fallos</Text>
+            <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>Normas y dictámenes</Text>
             {buscando ? (
               <Aviso tono="primario" texto="Buscando en sitios oficiales. Puede tardar uno o dos minutos." />
             ) : null}
@@ -75,7 +75,7 @@ export function TarjetaProblema({
             {!buscando ? (
               <View style={{ flexDirection: 'row' }}>
                 <Boton
-                  titulo={p.fuentes_estado ? 'Buscar de nuevo' : 'Buscar normas y fallos'}
+                  titulo={p.fuentes_estado ? 'Buscar de nuevo' : 'Buscar normas y dictámenes'}
                   variante="secundario"
                   chico
                   cargando={pidiendo}
@@ -94,9 +94,9 @@ export function TarjetaProblema({
               </View>
             ) : null}
             <TextoSuave chico>
-              Se busca en sitios oficiales (Poder Judicial y Legislatura de Tierra del Fuego, InfoLEG, SAIJ, Boletín
-              Oficial, CSJN, Procuración del Tesoro) y en tu biblioteca. Solo se muestran fuentes con su enlace: abrilo
-              y cotejá el texto antes de citarlo.
+              Se busca en sitios oficiales (Legislatura de Tierra del Fuego, InfoLEG, SAIJ, Boletín Oficial, Procuración
+              del Tesoro) y en tu biblioteca. Los fallos salen de la base propia y se ven en el tablero. Solo se muestran
+              fuentes con su enlace: abrilo y cotejá el texto antes de citarlo.
             </TextoSuave>
           </View>
         </>

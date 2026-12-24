@@ -151,7 +151,7 @@ test('estado de cada sección según la etapa del armado', () => {
   const enWeb = { tablero_estado: 'web' as const, tablero_error: null, tablero_iniciado_at: '2026-12-20T11:58:00Z' };
   assert.deepEqual(estadoSeccion(enWeb, 'hechos', ahora), { tipo: 'lista' });
   assert.deepEqual(estadoSeccion(enWeb, 'voces', ahora), { tipo: 'lista' });
-  assert.deepEqual(estadoSeccion(enWeb, 'Fallos', ahora), { tipo: 'cargando', mensaje: 'Buscando fallos en sitios oficiales…' });
+  assert.deepEqual(estadoSeccion(enWeb, 'Fallos', ahora), { tipo: 'cargando', mensaje: 'Buscando fallos en la base propia…' });
   const enVoces = { ...enWeb, tablero_estado: 'voces' as const };
   assert.equal(estadoSeccion(enVoces, 'voces', ahora).tipo, 'cargando');
   const trabado = { ...enWeb, tablero_iniciado_at: '2026-12-20T11:00:00Z' };

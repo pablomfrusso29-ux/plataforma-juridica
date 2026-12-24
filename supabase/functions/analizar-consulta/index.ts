@@ -12,7 +12,8 @@
 //   { problema_id, accion: 'tablero' }
 //     Arma el Tablero de análisis de un problema: voces del tesauro (solo de
 //     la tabla voces), fuentes de la Biblioteca primero (buscar_biblioteca y
-//     artículos del CCyC con su texto), sitios oficiales para completar, y
+//     artículos del CCyC con su texto), fallos solo de la base propia
+//     (buscar_fallos), sitios oficiales para completar normas y dictámenes, y
 //     por cada fuente «por qué aplica», posición y fuerza. Además
 //     contraargumentos, estrategia, riesgos, plazo (regla del motor de plazos)
 //     y escrito sugerido. Conserva las fuentes que el abogado ya aceptó o
@@ -32,7 +33,7 @@
 //     problema_escritos y responde enseguida con su id.
 //
 //   { problema_id, accion: 'fuentes' }
-//     Busca normas, fallos y dictámenes para ese problema en sitios oficiales
+//     Busca normas y dictámenes para ese problema en sitios oficiales
 //     (búsqueda web del servidor de Anthropic, limitada a esos dominios) y en
 //     la biblioteca del abogado. Solo se guardan citas cuyo enlace salió de
 //     un resultado real de búsqueda o de la biblioteca: la IA elige entre
@@ -68,17 +69,16 @@ const fetchConLimite: typeof fetch = (entrada, opciones) => {
 };
 
 /**
- * Sitios oficiales donde se buscan fuentes (método de búsqueda de Pablo:
- * norma en fuente oficial, tribunal que resuelve, CSJN, PTN).
+ * Sitios oficiales donde se buscan normas y dictámenes. Los fallos no se
+ * buscan en la web: salen solo de la base propia (decisión de Pablo del
+ * 24/12/2026), así que acá no van los sitios de los tribunales.
  */
 const DOMINIOS_OFICIALES = [
-  'justierradelfuego.gov.ar', // Poder Judicial de Tierra del Fuego (STJ, acordadas, jurisprudencia)
   'legistdf.gob.ar', // Legislatura de Tierra del Fuego (leyes provinciales)
   'argentina.gob.ar', // Normativa nacional y Procuración del Tesoro
   'infoleg.gob.ar', // InfoLEG
   'saij.gob.ar', // SAIJ
   'boletinoficial.gob.ar', // Boletín Oficial de la Nación
-  'csjn.gov.ar', // Corte Suprema de Justicia de la Nación
   'mpf.gob.ar', // Ministerio Público Fiscal (dictámenes de la Procuración General)
   'ptn.gob.ar', // Procuración del Tesoro (buscador y PDF de dictámenes)
 ];
@@ -617,9 +617,8 @@ const INSTRUCCIONES_BUSQUEDA = `Sos asistente de un estudio jurídico de Tierra 
 
 Buscá fuentes jurídicas para el problema que te paso, con la búsqueda web (limitada a sitios oficiales). Buscá siempre antes de escribir, con consultas cortas de pocas palabras clave; no respondas de memoria. Seguí este orden:
 1. Norma aplicable: texto vigente en la fuente oficial (InfoLEG, SAIJ, Boletín Oficial, Legislatura de Tierra del Fuego). Prestá atención a modificaciones y derogaciones.
-2. Jurisprudencia del tribunal que va a resolver: para Tierra del Fuego, el Poder Judicial provincial (STJ y tribunales inferiores).
-3. Corte Suprema de Justicia de la Nación.
-4. Dictámenes de la Procuración del Tesoro, si la cuestión es de derecho administrativo.
+2. Dictámenes de la Procuración del Tesoro, si la cuestión es de derecho administrativo.
+No busques ni cites fallos: salen de la base propia del estudio, no de la web.
 Buscá a favor y en contra de la posición del cliente.
 
 Después escribí un informe breve: qué fuentes encontraste, qué dice cada una (con cita a los resultados) y qué no encontraste. Nunca menciones una norma, fallo o dictamen que no aparezca en los resultados de búsqueda. Si no encontrás algo, decilo.`;
@@ -853,6 +852,8 @@ async function buscarFuentes(admin: SupabaseClient, claude: Anthropic, problemaI
     const porRef = new Map(todos.map((f) => [f.ref, f]));
     const fuentes = salida.fuentes
       .filter((f) => porRef.has(f.ref.trim()))
+      // Los fallos no salen de la web.
+      .filter((f) => !(f.tipo === 'fallo' && f.ref.trim().startsWith('W')))
       .map((f) => {
         const origen = porRef.get(f.ref.trim())!;
         return {
@@ -1135,6 +1136,11 @@ const POR_CLASE = 5;
 const MAXIMO_POR_CLASE: Record<Clase, number> = { Normativa: 12, Precedentes: 5, Fallos: 5, Doctrina: 5 };
 /** Normas de la guía que la estrategia puede sumar a las fuentes, porque las nombra. */
 const MAXIMO_CITADAS = 8;
+/** Páginas de fallos de la base propia que lee la IA, y cuánto de cada una. */
+const PAGINAS_DE_FALLOS = 12;
+const LARGO_PAGINA_FALLO = 5000;
+/** Con menos dictámenes que esto en la Biblioteca, se buscan más en sitios oficiales. */
+const MINIMO_DICTAMENES = 3;
 /** Un artículo entra completo: si se corta, se pierden incisos. */
 const LARGO_ARTICULO = 6000;
 
@@ -1157,6 +1163,26 @@ type Candidata = {
   jerarquia: number | null;
   /** Lo que lee la IA para decidir si aplica. */
   contenido: string;
+  /** Lo que el abogado tiene que saber al usarla; va al final de «por qué aplica». */
+  aviso?: string;
+};
+
+/** Lo que devuelve buscar_fallos: una fila por página del fallo. */
+type FilaFallo = {
+  fallo_id: string;
+  tribunal: string | null;
+  fecha: string | null;
+  caratula: string;
+  cita: string | null;
+  url: string | null;
+  pagina: number | null;
+  /** Texto de esa página. */
+  texto: string | null;
+  pasaje: string | null;
+  regla: string | null;
+  lado: string | null;
+  verificado: boolean | null;
+  texto_calidad: string | null;
 };
 
 type FilaBuscar = {
@@ -1192,7 +1218,7 @@ Te paso un problema jurídico y la lista cerrada de voces del tesauro del estudi
 
 const INSTRUCCIONES_TABLERO = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina. Escribís en español rioplatense, claro, corto y concreto: el abogado lee esto en un tablero, no en un informe.
 
-Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la Biblioteca del estudio (B…), artículos del Código Civil y Comercial con su texto oficial (C…), la biblioteca personal del abogado (P…) y fragmentos de búsqueda web en sitios oficiales (W…). Tu tarea:
+Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la Biblioteca del estudio (B…), artículos del Código Civil y Comercial con su texto oficial (C…), páginas de fallos de la base propia (J…), la biblioteca personal del abogado (P…) y fragmentos de búsqueda web en sitios oficiales (W…). Los fallos salen solo de la Biblioteca, de la base propia o de la biblioteca del abogado: un fragmento W nunca es un fallo. Tu tarea:
 
 1. fuentes: elegí solo las que de verdad aplican al problema, después de leer su contenido. Para cada una:
    - ref: el número de la lista (por ejemplo "C2" o "W5"). Solo números de la lista.
@@ -1210,7 +1236,7 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
 5. plazo: si alguna de las reglas de plazos de la lista aplica a lo que hay que hacer ahora, su id y la fecha de notificación si surge del relato (AAAA-MM-DD, si no, cadena vacía), y en motivo una línea que explique. Si ninguna aplica, regla_id "ninguna" y explicá en motivo qué plazo podría estar corriendo y que hay que verificarlo, sin calcular fechas.
 6. escrito: el id del escrito precargado que conviene preparar, o "ninguno".
 8. lado: "particular" si el cliente es una persona o empresa frente a otra parte o frente al Estado; "administracion" si el cliente es el organismo público (por ejemplo, una asesoría letrada que consulta).
-7. huecos: qué no se encontró, en una o dos líneas por tema, empezando por «Sin fuente encontrada:». Ejemplo: «Sin fuente encontrada: jurisprudencia del STJ sobre filtraciones desde partes comunes.»
+7. huecos: qué no se encontró, en una o dos líneas por tema, empezando por «Sin fuente encontrada:». Ejemplo: «Sin fuente encontrada: reglamento interno del organismo sobre licencias.» No pongas acá la falta de fallos: la avisa el servidor.
 9. normas_citadas: cada norma de <normas_cargadas> que nombraste en los otros puntos (hasta ${MAXIMO_CITADAS}, las más importantes), con su ref (por ejemplo "N3"), por_que, posicion y pasaje, con las mismas reglas que en fuentes. El abogado las ve con su enlace: no nombres una norma de esa lista sin ponerla acá.
 
 Si te paso una guía del estudio para la materia, seguila: orden de las normas, plazos, trampas y escritos de cada lado. Orienta el análisis, pero no es una fuente: lo que cites tiene que estar en la lista de candidatas o en <normas_cargadas>.
@@ -1386,7 +1412,7 @@ function salidaJson<T>(r: Anthropic.Beta.BetaMessage): T {
 // corre en su propio pedido, guarda lo suyo y pide el siguiente.
 
 //   voces       voces del tesauro y candidatas de la Biblioteca
-//   web         a la vez: elige fuentes de la Biblioteca y busca en sitios oficiales
+//   web         elige fuentes de la Biblioteca y, si faltan normas o dictámenes, los busca en sitios oficiales
 //   fuentes     suma lo que sirve de la búsqueda web
 //   estrategia  contraargumentos, estrategia, riesgos, plazo, escrito y huecos
 
@@ -1527,7 +1553,8 @@ async function avanzarTablero(admin: SupabaseClient, claude: Anthropic, problema
     }
     const nuevos = paso === 'voces' ? await pasoVoces(ctx) : paso === 'web' ? await pasoWeb(ctx, datos) : await pasoFuentes(ctx, datos);
     const { error: errorGuardar } = await guardar({
-      paso: PASOS[PASOS.indexOf(paso) + 1],
+      // Sin resultados de la web, no hay nada que sumar: directo a la estrategia.
+      paso: paso === 'web' && nuevos.candidatas.length === 0 ? 'estrategia' : PASOS[PASOS.indexOf(paso) + 1],
       intento: 0,
       tomado_at: null,
       datos: nuevos,
@@ -1760,6 +1787,8 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
     if (faltan.length) console.warn('ccyc sin texto', faltan.join(','));
   }
 
+  candidatas.push(...(await candidatasDeFallos(admin, q, vozIds)));
+
   // Biblioteca personal del abogado (con enlace).
   const { data: propias } = await admin
     .from('fuentes')
@@ -1793,18 +1822,61 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
   return { candidatas, informe: '', comentarios: Object.fromEntries(comentarioDe), huecos: huecosServidor };
 }
 
+/** Fallos de la base propia, con el enlace a la página justa. Si no hay, el tablero lo dice. */
+async function candidatasDeFallos(admin: SupabaseClient, q: string, voces: number[]): Promise<Candidata[]> {
+  const { data, error } = await admin.rpc('buscar_fallos', { q, voces: voces.length ? voces : null, limite: PAGINAS_DE_FALLOS });
+  if (error) {
+    console.error('buscar_fallos', error.message);
+    return [];
+  }
+  return ((data ?? []) as FilaFallo[])
+    .filter((f) => f.url && !esDelTribunalDeCuentas(f.url))
+    .map((f, i): Candidata => {
+      const verificado = !!f.verificado;
+      const escaneado = f.texto_calidad === 'ocr';
+      return {
+        ref: `J${i + 1}`,
+        clase: 'Fallos',
+        origen: 'biblioteca',
+        fuente_tipo: 'fallo',
+        fuente_id: f.fallo_id,
+        norma_id: null,
+        titulo: f.caratula,
+        cita: f.cita?.trim() || [f.tribunal, f.caratula, f.fecha].filter(Boolean).join(', '),
+        organo: f.tribunal,
+        fecha: f.fecha,
+        url: f.pagina ? `${f.url!.replace(/#.*$/, '')}#page=${f.pagina}` : f.url,
+        enlace_publico: true,
+        regla: verificado ? f.regla : null,
+        texto: null,
+        ccyc_articulo: null,
+        jerarquia: null,
+        contenido: [
+          f.pagina && `Página ${f.pagina}.`,
+          verificado && f.regla && `Regla: ${f.regla}`,
+          verificado && f.pasaje && `Pasaje: ${f.pasaje}`,
+          recortar(f.texto, LARGO_PAGINA_FALLO),
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        aviso: escaneado ? 'El texto sale de un PDF escaneado: controlá el pasaje contra el documento.' : undefined,
+      };
+    });
+}
+
 /**
- * Paso 2: a la vez, elige las fuentes de la Biblioteca (quedan a la vista
- * enseguida) y busca en sitios oficiales lo que la Biblioteca no cubre.
+ * Paso 2: elige las fuentes de la Biblioteca (quedan a la vista enseguida) y,
+ * solo si faltan normas o dictámenes, a la vez los busca en sitios oficiales.
  */
 async function pasoWeb(ctx: Contexto, datos: DatosBorrador): Promise<DatosBorrador> {
   const { candidatas } = datos;
   const porClase = (c: Clase) => candidatas.filter((x) => x.clase === c && x.origen !== 'propia').length;
-  const faltaJurisprudencia = porClase('Fallos') < 2 || porClase('Precedentes') + porClase('Fallos') < 3;
   const { problema, materia } = await leerProblema(ctx.admin, ctx.problemaId);
+  // Los dictámenes son fuente de derecho administrativo; en otras materias no se buscan.
+  const faltanDictamenes = /administrativ/i.test(materia ?? '') && porClase('Precedentes') < MINIMO_DICTAMENES;
   const [, web] = await Promise.all([
     elegirFuentes(ctx, datos, problema, materia, true),
-    faltaJurisprudencia || porClase('Normativa') < 2 ? candidatasDeLaWeb(ctx, problema) : null,
+    faltanDictamenes || porClase('Normativa') < 2 ? candidatasDeLaWeb(ctx, problema) : null,
   ]);
   // Lo elegido ya quedó en problema_fuentes: de acá en más solo falta lo de la web.
   return {
@@ -1932,7 +2004,7 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
       bloqueDeGuias(guias),
       informe ? `<informe_de_busqueda_web>\n${informe}\n</informe_de_busqueda_web>` : '',
       previas
-        ? `Ya se eligieron estas fuentes de la Biblioteca. No las repitas: de las candidatas, elegí solo lo que agrega algo, sobre todo fallos y dictámenes.\n${elegidas.map((f) => `- ${f.cita || f.titulo}`).join('\n')}`
+        ? `Ya se eligieron estas fuentes de la Biblioteca. No las repitas: de las candidatas, elegí solo lo que agrega algo, sobre todo dictámenes.\n${elegidas.map((f) => `- ${f.cita || f.titulo}`).join('\n')}`
         : '',
       `<candidatas>\n${lista}\n</candidatas>`,
     ],
@@ -1971,7 +2043,7 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
       // Solo si está copiado del texto real que se le pasó a la IA.
       pasaje: pasajeEstaEn(f.pasaje, extra ? [final.texto, final.regla] : [final.texto, final.regla, c.contenido]) ? f.pasaje.replace(/\s+/g, ' ').trim() : null,
       pagina: paginaDe(final.url),
-      por_que: f.por_que.trim(),
+      por_que: [f.por_que.trim(), final.aviso].filter(Boolean).join(' '),
       posicion: ['a_favor', 'en_contra', 'neutra'].includes(f.posicion) ? f.posicion : 'neutra',
       fuerza,
       orden: previas + filasFuentes.length + 1,
@@ -1980,6 +2052,10 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
   for (const f of s2.fuentes) {
     const c = porRef.get(f.ref.trim());
     if (!c || !f.por_que?.trim()) continue;
+    // Los fallos no salen de la web.
+    if (c.origen === 'web' && f.clase === 'Fallos') continue;
+    // Dos páginas del mismo fallo: queda la primera que eligió la IA.
+    if (c.fuente_tipo === 'fallo' && filasFuentes.some((x) => x.fuente_tipo === 'fallo' && x.fuente_id === c.fuente_id)) continue;
     // La clase de la Biblioteca y del CCyC la fija el registro, no la IA.
     const clase: Clase = c.clase && c.origen !== 'web' ? c.clase : (CLASES as readonly string[]).includes(f.clase) ? f.clase : 'Normativa';
     agregar(c, clase, f);
@@ -2089,8 +2165,9 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     if (e) throw e;
   }
 
-  const vacias = CLASES.filter((c) => c !== 'Normativa' || citadas.length === 0).filter((c) => !fuentes.some((f) => f.clase === c));
-  const huecos = [...datos.huecos, s2.huecos.trim(), vacias.length ? `Sin fuente encontrada en: ${vacias.join(', ')}.` : ''].filter(Boolean);
+  const vacias = CLASES.filter((c) => c !== 'Fallos' && (c !== 'Normativa' || citadas.length === 0)).filter((c) => !fuentes.some((f) => f.clase === c));
+  const sinFallos = fuentes.some((f) => f.clase === 'Fallos') ? '' : 'Fallos: la base propia todavía no tiene ninguno que aplique a este problema.';
+  const huecos = [sinFallos, ...datos.huecos, s2.huecos.trim(), vacias.length ? `Sin fuente encontrada en: ${vacias.join(', ')}.` : ''].filter(Boolean);
   const regla = s2.plazo.regla_id in REGLAS_PLAZO ? s2.plazo.regla_id : null;
   const notificacion = /^\d{4}-\d{2}-\d{2}$/.test(s2.plazo.notificacion) ? s2.plazo.notificacion : null;
   const { error: errorGuardar } = await admin
