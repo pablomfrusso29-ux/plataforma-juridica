@@ -10,7 +10,6 @@ import {
   APARTADOS,
   avanceDelTablero,
   avisoPlazoCorto,
-  balance,
   descripcionRegla,
   enItems,
   plazoCortoPorConfirmar,
@@ -44,9 +43,11 @@ import { nombreCorto, paginaDe } from '@/lib/citas';
 import { redaccionesDelLado, type Lado } from '@/lib/redaccion';
 
 import { cuentaDeCotejo } from '@/lib/argumentos';
+import { filtrarGrupos, filtroVigente, fuentesVisibles, SIN_FILTRO, TIPOS_FUENTE, type FiltroFuentes } from '@/lib/filtroFuentes';
 
 import { ElegirArgumento } from './Argumentos';
 import { ElegirCaso } from './ElegirCaso';
+import { BotonesFiltroFuentes } from './FiltroFuentes';
 import { PasosQueHacer, type AccionesPasos, type AccionesRedaccion } from './QueHacer';
 import { color, noche, radio } from './tema';
 import { Aviso, Boton, Campo, Etiqueta, TextoSuave, estilos } from './ui';
@@ -570,6 +571,8 @@ export function ContenidoApartado({
   ahora,
   acciones,
   onReintentar,
+  filtro,
+  onFiltro,
   redaccion,
   pasos,
 }: {
@@ -582,10 +585,12 @@ export function ContenidoApartado({
   ahora: number;
   acciones: AccionesFuente;
   onReintentar: () => void;
+  /** Filtro de las fuentes. Lo guarda la pantalla, para no perderlo al ir a otro apartado. */
+  filtro: FiltroFuentes;
+  onFiltro: (f: FiltroFuentes) => void;
   redaccion?: AccionesRedaccion;
   pasos: AccionesPasos;
 }) {
-  const [soloSinCotejar, setSoloSinCotejar] = useState(false);
   const armando = !!avanceDelTablero(p, ahora);
   const grupos = agruparPorClase(fuentes);
   // Mientras se arma, cada clase se muestra cuando tiene algo; si se cortó, alcanza con que haya fuentes.
@@ -594,34 +599,34 @@ export function ContenidoApartado({
     estadoSeccion(p, s, ahora, s === 'voces' ? voces.length > 0 : CLASES_FUENTE.includes(s as ClaseFuente) && hay(s as ClaseFuente));
 
   if (apartado === 'fuentes') {
-    const b = balance(fuentes);
-    const cotejo = cuentaDeCotejo(fuentes);
-    const seCoteja = fuentes.some((f) => f.cotejada_el !== undefined);
-    const filtra = soloSinCotejar && cotejo.cotejadas < cotejo.total;
-    const sinCotejar = (c: ClaseFuente) => grupos[c].visibles.filter((f) => !f.cotejada_el);
+    const visibles = fuentesVisibles(fuentes);
+    const vigente = filtroVigente(filtro, visibles);
+    const filtrados = filtrarGrupos(grupos, vigente);
+    const { total, cotejadas } = cuentaDeCotejo(fuentes);
+    const tipo = TIPOS_FUENTE.find((t) => t.id === vigente.tipo);
+    const recorta = !!vigente.posicion || vigente.sinCotejar;
+    const vacio = recorta && CLASES_FUENTE.every((c) => filtrados[c].visibles.length === 0);
+    // Sin filtro se ven todas las clases, también las que no tienen nada.
+    const clases = CLASES_FUENTE.filter((c) => (tipo ? c === tipo.clase : true) && (!recorta || filtrados[c].visibles.length > 0));
     return (
       <View style={{ paddingBottom: 8 }}>
-        {p.tablero_estado === 'listo' ? (
+        {cotejadas > 0 ? (
           <Text style={{ paddingHorizontal: MARGEN, fontSize: 15, color: color.textoSuave }}>
-            {b.a_favor} a favor · {b.en_contra} en contra · {b.neutra} {b.neutra === 1 ? 'neutra' : 'neutras'}
-            {seCoteja ? ` · ${cotejo.cotejadas} de ${cotejo.total} cotejadas` : ''}
+            {cotejadas} de {total} cotejadas
           </Text>
         ) : null}
-        {seCoteja && cotejo.cotejadas < cotejo.total ? (
-          <View style={{ paddingHorizontal: MARGEN - 4, alignItems: 'flex-start' }}>
-            <Boton
-              titulo={soloSinCotejar ? 'Ver todas' : `Ver solo las que falta cotejar (${cotejo.total - cotejo.cotejadas})`}
-              variante="texto"
-              chico
-              onPress={() => setSoloSinCotejar(!soloSinCotejar)}
-            />
+        {visibles.length > 0 ? <BotonesFiltroFuentes visibles={visibles} filtro={vigente} onCambio={onFiltro} margen={MARGEN} /> : null}
+        {vacio ? (
+          <View style={{ paddingHorizontal: MARGEN, paddingTop: 14, gap: 6, alignItems: 'flex-start' }}>
+            <TextoSuave>No hay fuentes con ese filtro.</TextoSuave>
+            <Boton titulo="Ver todas" variante="secundario" chico onPress={() => onFiltro(SIN_FILTRO)} />
           </View>
         ) : null}
-        {CLASES_FUENTE.filter((c) => !filtra || sinCotejar(c).length > 0).map((c) => (
+        {clases.map((c) => (
           <SeccionFuentes
             key={c}
-            titulo={c}
-            fuentes={filtra ? { visibles: sinCotejar(c), descartadas: [] } : grupos[c]}
+            titulo={tipo?.titulo ?? c}
+            fuentes={filtrados[c]}
             estado={est(c)}
             acciones={acciones}
             onReintentar={onReintentar}
