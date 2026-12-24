@@ -1139,6 +1139,9 @@ const MAXIMO_CITADAS = 8;
 /** Páginas de fallos de la base propia que lee la IA, y cuánto de cada una. */
 const PAGINAS_DE_FALLOS = 12;
 const LARGO_PAGINA_FALLO = 5000;
+/** La resolución está al final: se lee de estas últimas páginas. */
+const PAGINAS_DEL_FINAL = 3;
+const LARGO_DESENLACE = 1200;
 /** Con menos dictámenes que esto en la Biblioteca, se buscan más en sitios oficiales. */
 const MINIMO_DICTAMENES = 3;
 /** Un artículo entra completo: si se corta, se pierden incisos. */
@@ -1165,6 +1168,8 @@ type Candidata = {
   contenido: string;
   /** Lo que el abogado tiene que saber al usarla; va al final de «por qué aplica». */
   aviso?: string;
+  /** Cómo terminó el fallo. Va aparte de «contenido»: es de otra página y no se cita de acá. */
+  desenlace?: string;
 };
 
 /** Lo que devuelve buscar_fallos: una fila por página del fallo. */
@@ -1229,6 +1234,11 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - cita: solo para fragmentos W, la cita tal como surge del fragmento (tribunal, carátula, fecha; o norma y artículo). Para las demás, cadena vacía.
    - pasaje: la frase o el párrafo corto (de 1 a 3 oraciones) que respalda el por_que, copiado letra por letra del contenido de esa candidata, sin cambiar ni agregar nada. El abogado lo ve marcado en el documento oficial. Si ningún pasaje del contenido lo respalda, cadena vacía.
    Incluí también las que juegan en contra: el abogado tiene que verlas.
+   En los fallos J, además:
+   - Fijate cómo terminó y qué hechos tenía. Si la doctrina ayuda pero el que estaba en el lugar del cliente perdió, decilo en por_que con el motivo (por ejemplo "exige sumario previo, aunque el agente perdió porque ahí sí hubo sumario"). La otra parte lo va a señalar. Si no surge cómo terminó, no lo afirmes.
+   - Si el pasaje es una cita de otro tribunal, decilo en por_que con el nombre de ese tribunal y del precedente: su peso es el de quien lo dijo. No lo presentes como criterio propio del fallo que lo cita.
+   - No tomes como criterio del tribunal lo que la página atribuye a una de las partes o a la sentencia apelada.
+   por_que puede tener dos oraciones en estos fallos.
    Ordenalas por importancia: hasta ${MAXIMO_POR_CLASE.Normativa} de Normativa y hasta ${MAXIMO_POR_CLASE.Fallos} de cada una de las otras clases; las que pasen de ahí se pierden. No gastes lugar en artículos que digan lo mismo. Si están en la lista y aplican, no pueden faltar las normas que fijan el plazo para actuar, lo que lo suspende o interrumpe, la vía y el tribunal competente, y las medidas urgentes, además de las de fondo.
 2. contraargumentos: lo que probablemente diga la otra parte y cómo responderlo (de 2 a 5).
 3. estrategia: pasos concretos y ordenados (de 3 a 6). Para cada uno, paso (una línea) y escrito: el id del escrito de la lista de redacciones que hay que presentar o preparar en ese paso, o "ninguno" si el paso no termina en un escrito (por ejemplo, pedir documentos al cliente).
@@ -1243,6 +1253,7 @@ Si te paso una guía del estudio para la materia, seguila: orden de las normas, 
 
 Reglas que no se negocian:
 - Nunca menciones una norma, artículo, fallo, dictamen ni doctrina que no esté en la lista de candidatas. La excepción son las de <normas_cargadas>, que están en la Biblioteca con su texto. Si hace falta una norma y no está en ninguna de las dos listas, va en huecos.
+- Al usar un fallo en la estrategia o en los contraargumentos, respetá lo que dice su por qué aplica: cómo terminó y de qué tribunal es la doctrina.
 - No des por ocurrido, ni por no ocurrido, un hecho que el relato no cuenta. Si el planteo depende de ese hecho, decilo como algo a confirmar.
 - Las personas, siempre por su rol, nunca por su nombre.
 - No escribas URLs.`;
@@ -1829,39 +1840,75 @@ async function candidatasDeFallos(admin: SupabaseClient, q: string, voces: numbe
     console.error('buscar_fallos', error.message);
     return [];
   }
-  return ((data ?? []) as FilaFallo[])
-    .filter((f) => f.url && !esDelTribunalDeCuentas(f.url))
-    .map((f, i): Candidata => {
-      const verificado = !!f.verificado;
-      const escaneado = f.texto_calidad === 'ocr';
-      return {
-        ref: `J${i + 1}`,
-        clase: 'Fallos',
-        origen: 'biblioteca',
-        fuente_tipo: 'fallo',
-        fuente_id: f.fallo_id,
-        norma_id: null,
-        titulo: f.caratula,
-        cita: f.cita?.trim() || [f.tribunal, f.caratula, f.fecha].filter(Boolean).join(', '),
-        organo: f.tribunal,
-        fecha: f.fecha,
-        url: f.pagina ? `${f.url!.replace(/#.*$/, '')}#page=${f.pagina}` : f.url,
-        enlace_publico: true,
-        regla: verificado ? f.regla : null,
-        texto: null,
-        ccyc_articulo: null,
-        jerarquia: null,
-        contenido: [
-          f.pagina && `Página ${f.pagina}.`,
-          verificado && f.regla && `Regla: ${f.regla}`,
-          verificado && f.pasaje && `Pasaje: ${f.pasaje}`,
-          recortar(f.texto, LARGO_PAGINA_FALLO),
-        ]
-          .filter(Boolean)
-          .join('\n'),
-        aviso: escaneado ? 'El texto sale de un PDF escaneado: controlá el pasaje contra el documento.' : undefined,
-      };
-    });
+  const filas = ((data ?? []) as FilaFallo[]).filter((f) => f.url && !esDelTribunalDeCuentas(f.url));
+  const desenlaces = await desenlacesDe(admin, [...new Set(filas.map((f) => f.fallo_id))]);
+  const conDesenlace = new Set<string>();
+  return filas.map((f, i): Candidata => {
+    const verificado = !!f.verificado;
+    const escaneado = f.texto_calidad === 'ocr';
+    // Alcanza con ponerlo en la primera página de cada fallo.
+    const desenlace = conDesenlace.has(f.fallo_id) ? undefined : desenlaces.get(f.fallo_id);
+    conDesenlace.add(f.fallo_id);
+    return {
+      ref: `J${i + 1}`,
+      clase: 'Fallos',
+      origen: 'biblioteca',
+      fuente_tipo: 'fallo',
+      fuente_id: f.fallo_id,
+      norma_id: null,
+      titulo: f.caratula,
+      cita: f.cita?.trim() || [f.tribunal, f.caratula, f.fecha].filter(Boolean).join(', '),
+      organo: f.tribunal,
+      fecha: f.fecha,
+      url: f.pagina ? `${f.url!.replace(/#.*$/, '')}#page=${f.pagina}` : f.url,
+      enlace_publico: true,
+      regla: verificado ? f.regla : null,
+      texto: null,
+      ccyc_articulo: null,
+      jerarquia: null,
+      contenido: [
+        f.pagina && `Página ${f.pagina}.`,
+        verificado && f.regla && `Regla: ${f.regla}`,
+        verificado && f.pasaje && `Pasaje: ${f.pasaje}`,
+        recortar(f.texto, LARGO_PAGINA_FALLO),
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      aviso: escaneado ? 'El texto sale de un PDF escaneado: controlá el pasaje contra el documento.' : undefined,
+      desenlace,
+    };
+  });
+}
+
+/**
+ * Lo que resolvió cada fallo, de sus últimas páginas: desde el último
+ * «RESUELVE» o, si no está, el final del texto. Sin esto, la IA lee una página
+ * suelta y no sabe si el agente ganó o perdió.
+ */
+async function desenlacesDe(admin: SupabaseClient, ids: string[]): Promise<Map<string, string>> {
+  const salida = new Map<string, string>();
+  if (ids.length === 0) return salida;
+  const { data: fallos, error } = await admin.from('fallos').select('id, paginas').in('id', ids);
+  if (error || !fallos?.length) {
+    if (error) console.error('fallos', error.message);
+    return salida;
+  }
+  const { data: finales, error: errorFinales } = await admin
+    .from('fallo_paginas')
+    .select('fallo_id, pagina, texto')
+    .or(fallos.map((f) => `and(fallo_id.eq.${f.id},pagina.gt.${f.paginas - PAGINAS_DEL_FINAL})`).join(','))
+    .order('pagina');
+  if (errorFinales) console.error('fallo_paginas', errorFinales.message);
+  for (const { id } of fallos) {
+    const texto = (finales ?? [])
+      .filter((x) => x.fallo_id === id)
+      .map((x) => x.texto)
+      .join('\n');
+    const desde = texto.lastIndexOf('RESUELVE');
+    const parte = desde >= 0 ? texto.slice(desde, desde + LARGO_DESENLACE) : texto.slice(-LARGO_DESENLACE);
+    if (parte.trim()) salida.set(id, parte.replace(/\s+/g, ' ').trim());
+  }
+  return salida;
 }
 
 /**
@@ -1994,7 +2041,7 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
   const previas = elegidas.length;
   const guias = guiasDe(await guiasVigentes(admin), materia);
   const lista = candidatas
-    .map((c) => `[${c.ref}]${c.clase ? ` (${c.clase})` : ''} ${c.titulo}${c.organo ? ` · ${c.organo}` : ''}${c.fecha ? ` · ${c.fecha}` : ''}\n${c.contenido}`)
+    .map((c) => `[${c.ref}]${c.clase ? ` (${c.clase})` : ''} ${c.titulo}${c.organo ? ` · ${c.organo}` : ''}${c.fecha ? ` · ${c.fecha}` : ''}\n${c.contenido}${c.desenlace ? `\nCómo terminó el fallo (de sus últimas páginas; no copies el pasaje de acá): ${c.desenlace}` : ''}`)
     .join('\n\n');
   const { salida: s2, respuesta } = await pedirParte<Pick<SalidaTablero, 'fuentes'>>(
     ctx,

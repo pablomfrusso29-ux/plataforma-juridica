@@ -3,7 +3,7 @@ materia: administrativo
 titulo: Reclamos y recursos administrativos en Tierra del Fuego
 estado: vigente
 alias: administrativ, empleo publico, licitacion, contratacion publica
-articulos: cp-tdf 16, 48, 157; ley-tdf-141 1, 49, 50, 52, 53, 54, 59, 60, 61, 65, 99, 102, 103, 106, 107, 109, 110, 113, 114, 127, 129, 130, 131, 132, 133, 134, 135, 138, 140, 141, 142, 143, 148, 149, 151, 152, 161; ley-tdf-133 1, 3, 7, 8, 9, 13, 16, 19, 20, 21, 24, 61, 82, 83; cct-tdf-general 1, 2, 5, 19, 20, 24, 28, 66.2, 66.23.2.1, 72; ley-nac-22140 16, 30, 32, 33, 34, 36, 38, 39, 42; dto-nac-1797-80 32, 35, 38, 42
+articulos: cp-tdf 16, 48, 157; ley-tdf-141 1, 49, 50, 52, 53, 54, 59, 60, 61, 65, 99, 102, 103, 106, 107, 109, 110, 113, 114, 127, 129, 130, 131, 132, 133, 134, 135, 138, 140, 141, 142, 143, 148, 149, 151, 152, 161; ley-tdf-133 1, 3, 7, 8, 9, 13, 16, 19, 20, 21, 24, 61, 82, 83; cct-tdf-general 1, 2, 5, 19, 20, 24, 28, 66.2, 66.23.2.1, 71, 72; ley-nac-22140 16, 30, 32, 33, 34, 36, 38, 39, 42; dto-nac-1797-80 32, 35, 38, 42
 ---
 
 ## Qué preguntar primero
