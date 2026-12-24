@@ -1,104 +1,55 @@
 // Un problema jurídico propuesto por el análisis de la consulta, con su
-// camino sugerido y las fuentes encontradas.
+// camino sugerido y lo que falta averiguar.
 import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
-import { buscarFuentes, guardarEnBiblioteca } from '@/lib/datos';
+import { separarPreguntas } from '@/lib/caso';
+import { guardarAveriguadas, guardarEnBiblioteca } from '@/lib/datos';
 import { NOMBRE_CAMINO, NOMBRE_USO, type FuenteEncontrada, type Problema } from '@/lib/tipos';
 
 import { color, radio } from './tema';
-import { Aviso, Boton, Etiqueta, Subtitulo, Tarjeta, TextoSuave } from './ui';
-
-/** Si quedó "buscando" más de esto, se ofrece reintentar (igual que en el servidor). */
-const MINUTOS_REINTENTO = 10;
+import { Boton, Etiqueta, Subtitulo, Tarjeta, TextoSuave } from './ui';
 
 export function TarjetaProblema({
   p,
-  ahora,
   acciones,
   onCambio,
   onError,
 }: {
   p: Problema;
-  /** Hora de la última consulta, para detectar búsquedas trabadas. */
-  ahora: number;
   /** Botones de aceptar, descartar o ver el caso. */
   acciones?: ReactNode;
   onCambio: () => Promise<void> | void;
   onError: (e: string) => void;
 }) {
-  const [pidiendo, setPidiendo] = useState(false);
   const urgente = p.urgencia === 'alta';
-  const trabada =
-    p.fuentes_estado === 'buscando' &&
-    !!p.fuentes_iniciado_at &&
-    ahora - new Date(p.fuentes_iniciado_at).getTime() > MINUTOS_REINTENTO * 60_000;
-  const buscando = p.fuentes_estado === 'buscando' && !trabada;
-
   return (
     <Tarjeta urgente={urgente && p.estado === 'propuesto'} style={{ gap: 10 }}>
       <View style={{ gap: 6 }}>
         <Subtitulo>{p.titulo}</Subtitulo>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          <Etiqueta texto={NOMBRE_CAMINO[p.camino]} tono="primario" />
-          {urgente ? <Etiqueta texto="Urgente" tono="urgente" /> : null}
-          {p.materia ? <Etiqueta texto={p.materia} /> : null}
-          {p.estado === 'aceptado' ? <Etiqueta texto="Caso abierto" tono="ok" /> : null}
-          {p.estado === 'descartado' ? <Etiqueta texto="Descartado" /> : null}
-        </View>
+        <EtiquetasProblema p={p} />
       </View>
 
       {p.estado !== 'descartado' ? (
         <>
           <Bloque titulo="Qué pasó" texto={p.hechos} />
           <Bloque titulo="Qué quiere el cliente" texto={p.pretension} />
-          {p.contraparte ? <Bloque titulo="Contraparte" texto={p.contraparte} /> : null}
+          <Bloque titulo="Contraparte" texto={p.contraparte} />
           <Bloque titulo="Por qué este camino" texto={p.por_que_camino} />
           <Bloque titulo="Plazos" texto={p.plazos} urgente={urgente} />
           <Bloque titulo="Documentos" texto={p.documentos} />
-          <Bloque titulo="Falta saber" texto={p.preguntas} />
-
-          <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 10 }}>
-            <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>Normas y fallos</Text>
-            {buscando ? (
-              <Aviso tono="primario" texto="Buscando en sitios oficiales. Puede tardar uno o dos minutos." />
-            ) : null}
-            {p.fuentes_estado === 'error' && p.fuentes_error ? <Aviso texto={p.fuentes_error} /> : null}
-            {trabada ? <Aviso texto="La búsqueda tardó demasiado y parece haberse cortado. Podés pedirla de nuevo." /> : null}
-            {p.fuentes_estado === 'listas' && p.fuentes.length === 0 ? (
-              <TextoSuave>No se encontraron fuentes con enlace verificable.</TextoSuave>
-            ) : null}
-            {p.fuentes.map((f, i) => (
-              <FilaFuente key={`${f.url}-${i}`} f={f} onError={onError} />
-            ))}
-            {p.fuentes_huecos ? <TextoSuave>Lo que falta: {p.fuentes_huecos}</TextoSuave> : null}
-            {!buscando ? (
-              <View style={{ flexDirection: 'row' }}>
-                <Boton
-                  titulo={p.fuentes_estado ? 'Buscar de nuevo' : 'Buscar normas y fallos'}
-                  variante="secundario"
-                  chico
-                  cargando={pidiendo}
-                  onPress={async () => {
-                    setPidiendo(true);
-                    try {
-                      await buscarFuentes(p.id);
-                    } catch (e) {
-                      onError(e instanceof Error ? e.message : String(e));
-                    } finally {
-                      setPidiendo(false);
-                      await onCambio();
-                    }
-                  }}
-                />
-              </View>
-            ) : null}
-            <TextoSuave chico>
-              Se busca en sitios oficiales (Poder Judicial y Legislatura de Tierra del Fuego, InfoLEG, SAIJ, Boletín
-              Oficial, CSJN, Procuración del Tesoro) y en tu biblioteca. Solo se muestran fuentes con su enlace: abrilo
-              y cotejá el texto antes de citarlo.
-            </TextoSuave>
-          </View>
+          {p.preguntas?.trim() ? (
+            <View style={{ gap: 2 }}>
+              <Text style={{ fontSize: 13, fontWeight: '600', color: color.textoSuave }}>Falta saber</Text>
+              <FaltaSaber p={p} onCambio={onCambio} onError={onError} />
+            </View>
+          ) : null}
+          {hayBusquedaGuardada(p) ? (
+            <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 10 }}>
+              <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>Normas y dictámenes ya buscados</Text>
+              <BusquedaGuardada p={p} onError={onError} />
+            </View>
+          ) : null}
         </>
       ) : null}
 
@@ -107,11 +58,127 @@ export function TarjetaProblema({
   );
 }
 
-function Bloque({ titulo, texto, urgente }: { titulo: string; texto: string | null; urgente?: boolean }) {
+export function EtiquetasProblema({ p }: { p: Problema }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      <Etiqueta texto={NOMBRE_CAMINO[p.camino]} tono="primario" />
+      {p.urgencia === 'alta' ? <Etiqueta texto="Urgente" tono="urgente" /> : null}
+      {p.materia ? <Etiqueta texto={p.materia} /> : null}
+      {p.estado === 'aceptado' ? <Etiqueta texto="Caso abierto" tono="ok" /> : null}
+      {p.estado === 'descartado' ? <Etiqueta texto="Descartado" /> : null}
+    </View>
+  );
+}
+
+/** Lo que falta averiguar, para ir tildando. */
+export function FaltaSaber({
+  p,
+  maximo,
+  onCambio,
+  onError,
+}: {
+  p: Problema;
+  /** Muestra solo las primeras que siguen pendientes. */
+  maximo?: number;
+  onCambio: () => Promise<void> | void;
+  onError: (e: string) => void;
+}) {
+  const [guardando, setGuardando] = useState(false);
+  const todas = separarPreguntas(p.preguntas);
+  // Sin la migración no hay dónde guardar: la lista se lee, pero no se tilda.
+  const seTilda = p.preguntas_averiguadas !== undefined;
+  const hechas = new Set(p.preguntas_averiguadas ?? []);
+  const averiguadas = todas.filter((q) => hechas.has(q)).length;
+  const visibles = maximo ? todas.filter((q) => !hechas.has(q)).slice(0, maximo) : todas;
+
+  async function tildar(q: string) {
+    if (guardando) return;
+    setGuardando(true);
+    try {
+      // Solo se guardan las que siguen en la lista.
+      await guardarAveriguadas(p.id, todas.filter((x) => (x === q ? !hechas.has(x) : hechas.has(x))));
+      await onCambio();
+    } catch (e) {
+      onError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <View>
+      {seTilda ? (
+        <TextoSuave chico>
+          {averiguadas === todas.length ? 'Ya averiguaste todo.' : `Averiguaste ${averiguadas} de ${todas.length}.`}
+        </TextoSuave>
+      ) : null}
+      {visibles.map((q) => {
+        const hecha = hechas.has(q);
+        return (
+          <Pressable
+            key={q}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: hecha, disabled: !seTilda || guardando }}
+            aria-checked={hecha}
+            accessibilityLabel={q}
+            disabled={!seTilda || guardando}
+            onPress={() => tildar(q)}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              gap: 10,
+              minHeight: 44,
+              paddingVertical: 10,
+              borderTopWidth: 1,
+              borderTopColor: color.linea,
+              opacity: pressed ? 0.6 : 1,
+            })}>
+            {seTilda ? (
+              <View
+                style={{
+                  width: 20,
+                  height: 20,
+                  borderRadius: 4,
+                  borderWidth: 1.5,
+                  borderColor: hecha ? color.primario : color.bordeFuerte,
+                  backgroundColor: hecha ? color.primario : color.superficie,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                {hecha ? <Text style={{ fontSize: 13, lineHeight: 16, fontWeight: '700', color: '#FFFFFF' }}>✓</Text> : null}
+              </View>
+            ) : null}
+            <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: hecha ? color.textoSuave : color.texto }}>{q}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function hayBusquedaGuardada(p: Problema): boolean {
+  return p.fuentes.length > 0 || !!p.fuentes_huecos;
+}
+
+/** Lo que se buscó antes de que existiera el tablero: se sigue viendo, pero ya no se busca desde acá. */
+export function BusquedaGuardada({ p, onError }: { p: Problema; onError: (e: string) => void }) {
+  return (
+    <>
+      {p.fuentes.map((f, i) => (
+        <FilaFuente key={`${f.url}-${i}`} f={f} onError={onError} />
+      ))}
+      {p.fuentes_huecos ? <TextoSuave>Lo que falta: {p.fuentes_huecos}</TextoSuave> : null}
+      <TextoSuave chico>Abrí cada enlace y cotejá el texto antes de citarlo.</TextoSuave>
+    </>
+  );
+}
+
+export function Bloque({ titulo, texto, urgente }: { titulo?: string; texto: string | null; urgente?: boolean }) {
   if (!texto?.trim()) return null;
   return (
     <View style={{ gap: 2 }}>
-      <Text style={{ fontSize: 13, fontWeight: '600', color: urgente ? color.urgente : color.textoSuave }}>{titulo}</Text>
+      {titulo ? (
+        <Text style={{ fontSize: 13, fontWeight: '600', color: urgente ? color.urgente : color.textoSuave }}>{titulo}</Text>
+      ) : null}
       <Text selectable style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>
         {texto}
       </Text>

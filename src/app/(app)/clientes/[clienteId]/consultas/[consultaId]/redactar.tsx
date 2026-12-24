@@ -94,6 +94,7 @@ function Pedido({
   const opciones = redaccionesDelLado(lado);
   const elegido = buscarRedaccion(tipo);
   const citables = fuentesParaRedactar(fuentes);
+  const sinCotejar = citables.filter((f) => f.cotejada_el === null).length;
 
   return (
     <Pantalla arriba={false} doble sobre={problemaTitulo} titulo={elegido ? elegido.titulo : 'Elegí el escrito'}>
@@ -160,10 +161,16 @@ function Pedido({
                   ? 'Solo las del tablero que no descartaste, con su pasaje verificado.'
                   : 'El tablero no tiene fuentes: el proyecto va a dejar los fundamentos para completar.'}
               </TextoSuave>
+              {sinCotejar > 0 ? (
+                <Aviso texto={`Falta cotejar ${sinCotejar} de ${citables.length}. Conviene hacerlo en el análisis antes de presentar el escrito.`} />
+              ) : null}
               {citables.map((f) => (
                 <Item key={f.id}>
                   <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.texto }}>{nombreCorto(f.titulo).corto}</Text>
-                  <TextoSuave chico>{NOMBRE_POSICION[f.posicion]}</TextoSuave>
+                  <TextoSuave chico>
+                    {NOMBRE_POSICION[f.posicion]}
+                    {f.cotejada_el === undefined ? '' : f.cotejada_el ? ' · Cotejada' : ' · Sin cotejar'}
+                  </TextoSuave>
                 </Item>
               ))}
             </Seccion>

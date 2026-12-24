@@ -1,9 +1,9 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Platform, Pressable, Switch, Text, View } from 'react-native';
+import { Switch, Text, View } from 'react-native';
 
 import { AbrirKayen } from '@/components/AbrirKayen';
-import { FormMovimiento, SubirDocumento, type NuevoMovimiento } from '@/components/Movimientos';
+import { FilaMovimiento, FormMovimiento, SubirDocumento, type NuevoMovimiento } from '@/components/Movimientos';
 import { Desplegable, FilaVencimiento, FormVencimiento, Item, Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
 import {
@@ -18,7 +18,6 @@ import {
   Selector,
   TextoSuave,
 } from '@/components/ui';
-import { VisorDocumento } from '@/components/VisorDocumento';
 import { useAuth } from '@/lib/auth';
 import {
   actualizarExpediente,
@@ -30,7 +29,6 @@ import {
   borrarParte,
   borrarVencimiento,
   detalleExpediente,
-  enlaceAdjunto,
   marcarVencimiento,
   obtenerExpediente,
   type ArchivoAdjunto,
@@ -39,10 +37,7 @@ import { formatoCorto, hoyISO } from '@/lib/fechas';
 import {
   NOMBRE_ROL,
   NOMBRE_TIPO_EXPEDIENTE,
-  NOMBRE_TIPO_MOVIMIENTO,
   opciones,
-  type Adjunto,
-  type Movimiento,
   type RolParte,
 } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
@@ -254,80 +249,6 @@ export default function DetalleExpediente() {
 }
 
 // --- Piezas -----------------------------------------------------------------
-
-function FilaMovimiento({
-  m,
-  onBorrar,
-  onError,
-}: {
-  m: Movimiento;
-  onBorrar: () => Promise<void>;
-  onError: (e: string) => void;
-}) {
-  return (
-    <Item>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <View
-          style={{
-            width: 10,
-            height: 10,
-            borderRadius: 5,
-            marginTop: 5,
-            backgroundColor: m.tipo === 'cedula' ? color.urgenteFuerte : color.bordeFuerte,
-          }}
-        />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ fontSize: 14, fontWeight: '500', color: color.texto }}>
-            {NOMBRE_TIPO_MOVIMIENTO[m.tipo]}: {m.titulo}
-          </Text>
-          <TextoSuave chico>{formatoCorto(m.fecha)}</TextoSuave>
-          {m.descripcion ? <Text style={{ fontSize: 13, color: color.texto }}>{m.descripcion}</Text> : null}
-          {(m.adjuntos ?? []).map((a) => (
-            <FilaAdjunto key={a.id} a={a} onError={onError} />
-          ))}
-        </View>
-        <BotonBorrar onConfirmar={onBorrar} />
-      </View>
-    </Item>
-  );
-}
-
-/** El PDF se puede ver en la misma pantalla en la web; en el celular se abre aparte. */
-function FilaAdjunto({ a, onError }: { a: Adjunto; onError: (e: string) => void }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const seVeAca = Platform.OS === 'web' && a.mime === 'application/pdf';
-
-  async function conEnlace(f: (url: string) => unknown) {
-    try {
-      await f(await enlaceAdjunto(a.storage_path));
-    } catch (e) {
-      onError(e instanceof Error ? e.message : String(e));
-    }
-  }
-
-  return (
-    <View style={{ gap: 6 }}>
-      <Pressable accessibilityRole="link" onPress={() => conEnlace((u) => Linking.openURL(u))}>
-        <Text style={{ color: color.primario, fontSize: 13, textDecorationLine: 'underline' }}>📎 {a.nombre}</Text>
-      </Pressable>
-      {seVeAca ? (
-        <View style={{ flexDirection: 'row' }}>
-          <Boton
-            titulo={url ? 'Ocultar el PDF' : 'Ver el PDF acá'}
-            variante="secundario"
-            chico
-            onPress={() => (url ? setUrl(null) : conEnlace(setUrl))}
-          />
-        </View>
-      ) : null}
-      {url ? (
-        <View style={{ height: 520 }}>
-          <VisorDocumento key={url} url={url} />
-        </View>
-      ) : null}
-    </View>
-  );
-}
 
 function FormParte({
   onAgregar,

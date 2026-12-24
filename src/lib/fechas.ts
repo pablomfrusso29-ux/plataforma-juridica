@@ -26,6 +26,11 @@ export function hoyISO(): string {
   return aISO(new Date());
 }
 
+/** Día local de un instante guardado con hora (p. ej. `created_at`). */
+export function fechaDeInstante(instante: string): string {
+  return aISO(new Date(instante));
+}
+
 export function sumarDias(iso: string, dias: number): string {
   const d = desdeISO(iso);
   d.setDate(d.getDate() + dias);

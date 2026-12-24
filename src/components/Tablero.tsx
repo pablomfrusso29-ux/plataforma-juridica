@@ -4,14 +4,16 @@ import { router, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
-import { formatoLargo, leerFecha } from '@/lib/fechas';
+import { formatoLargo, hoyISO, leerFecha } from '@/lib/fechas';
 import {
   agruparPorClase,
   APARTADOS,
   avanceDelTablero,
+  avisoPlazoCorto,
   balance,
   descripcionRegla,
   enItems,
+  plazoCortoPorConfirmar,
   escritoDelProblema,
   errorDelTablero,
   huecosDelTablero,
@@ -28,9 +30,11 @@ import {
   NOMBRE_CAMINO,
   NOMBRE_FUERZA,
   NOMBRE_POSICION,
+  type Argumento,
   type ClaseFuente,
   type EscritoProblema,
   type FuenteProblema,
+  type PapelFuente,
   type Problema,
   type VozDeProblema,
 } from '@/lib/tipos';
@@ -39,6 +43,9 @@ import { nombreCorto, paginaDe } from '@/lib/citas';
 
 import { buscarRedaccion, pasosDeEstrategia, redaccionesDelLado, type Lado } from '@/lib/redaccion';
 
+import { cuentaDeCotejo } from '@/lib/argumentos';
+
+import { ElegirArgumento } from './Argumentos';
 import { ElegirCaso } from './ElegirCaso';
 import { color, noche, radio } from './tema';
 import { Aviso, Boton, Campo, Etiqueta, TextoSuave, estilos } from './ui';
@@ -161,6 +168,12 @@ export type AccionesFuente = {
   onVer: (f: FuenteProblema) => void;
   /** Fuente cuyo documento está abierto. */
   vistaId: string | null;
+  /** Null si la base no tiene la migración de argumentos: se ocultan esos botones. */
+  argumentos: Argumento[] | null;
+  onCotejar: (f: FuenteProblema, cotejada: boolean) => Promise<void>;
+  /** Con `argumentoId` null crea uno nuevo con ese título. */
+  onAgregarAlArgumento: (f: FuenteProblema, argumentoId: string | null, papel: PapelFuente, titulo: string) => Promise<void>;
+  onQuitarDelArgumento: (f: FuenteProblema, argumentoId: string) => Promise<void>;
 };
 
 /** Muestra el contenido de un apartado o, mientras se arma, su estado. */
@@ -270,6 +283,9 @@ function FilaFuente({ f, acciones }: { f: FuenteProblema; acciones: AccionesFuen
       {resto ? <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.texto }}>{resto}</Text> : null}
       <Text style={{ fontSize: 15, lineHeight: 21, color: color.texto }}>{f.por_que}</Text>
       <Text style={{ fontSize: 13, lineHeight: 18, color: color.textoSuave }}>
+        {f.cotejada_el !== undefined && f.decision !== 'descartada' ? (
+          <Text style={{ fontWeight: '700', color: f.cotejada_el ? color.ok : color.urgente }}>{f.cotejada_el ? '✓ Cotejada' : 'Sin cotejar'} · </Text>
+        ) : null}
         {f.decision === 'aceptada' ? <Text style={{ fontWeight: '700', color: color.ok }}>Aceptada · </Text> : null}
         {sub.join(' · ')}
       </Text>
@@ -280,6 +296,8 @@ function FilaFuente({ f, acciones }: { f: FuenteProblema; acciones: AccionesFuen
 /** Lo que se puede hacer con la fuente abierta; va en la barra del documento. */
 export function AccionesDeFuente({ f, acciones }: { f: FuenteProblema; acciones: AccionesFuente }) {
   const [eligiendoCaso, setEligiendoCaso] = useState(false);
+  const [eligiendoArgumento, setEligiendoArgumento] = useState(false);
+  const [cotejando, setCotejando] = useState(false);
   const [estado, setEstado] = useState<string | null>(null);
   const descartada = f.decision === 'descartada';
 
@@ -295,7 +313,31 @@ export function AccionesDeFuente({ f, acciones }: { f: FuenteProblema; acciones:
 
   return (
     <View style={{ gap: 6 }}>
-      <View style={[estilos.fila, { gap: 4 }]}>
+      <View style={[estilos.fila, { gap: 6 }]}>
+        {!descartada && f.cotejada_el !== undefined ? (
+          <Boton
+            titulo={f.cotejada_el ? '✓ Cita cotejada. Desmarcar' : 'Marcar cita cotejada'}
+            variante={f.cotejada_el ? 'secundario' : 'primario'}
+            chico
+            cargando={cotejando}
+            onPress={async () => {
+              setCotejando(true);
+              await acciones.onCotejar(f, !f.cotejada_el);
+              setCotejando(false);
+            }}
+          />
+        ) : null}
+        {!descartada && acciones.argumentos ? (
+          <Boton
+            titulo="Agregar al argumento"
+            variante="secundario"
+            chico
+            onPress={() => {
+              setEligiendoCaso(false);
+              setEligiendoArgumento(!eligiendoArgumento);
+            }}
+          />
+        ) : null}
         {!descartada ? (
           <Boton
             titulo="Agregar al caso"
@@ -308,13 +350,27 @@ export function AccionesDeFuente({ f, acciones }: { f: FuenteProblema; acciones:
           titulo={descartada ? 'Restaurar' : 'Descartar'}
           variante="texto"
           chico
-          onPress={() => acciones.onDecidir(f, descartada ? null : 'descartada')}
+          onPress={() => {
+            setEligiendoArgumento(false);
+            if (!descartada && f.en_argumento) setEstado('Descartada. También salió de los argumentos donde estaba.');
+            else setEstado(null);
+            acciones.onDecidir(f, descartada ? null : 'descartada');
+          }}
         />
         {f.clase === 'Doctrina' && f.ccyc_articulo ? (
           <Boton titulo="Ver comentario" variante="texto" chico onPress={() => irA(`/biblioteca/ccyc/${f.ccyc_articulo}`)} />
         ) : null}
       </View>
       {estado ? <TextoSuave chico>{estado}</TextoSuave> : null}
+      {eligiendoArgumento && acciones.argumentos ? (
+        <ElegirArgumento
+          f={f}
+          argumentos={acciones.argumentos}
+          onAgregar={(id, papel, titulo) => acciones.onAgregarAlArgumento(f, id, papel, titulo)}
+          onQuitar={(id) => acciones.onQuitarDelArgumento(f, id)}
+          onCerrar={() => setEligiendoArgumento(false)}
+        />
+      ) : null}
       {eligiendoCaso ? <ElegirCaso yaVinculados={[]} onVincular={agregar} onCancelar={() => setEligiendoCaso(false)} /> : null}
     </View>
   );
@@ -368,6 +424,7 @@ function SeccionPlazos({ p }: { p: Problema }) {
   const notificacion = s?.notificacion ?? leerFecha(fechaTexto);
   let vencimiento: string | null = null;
   let avisos: string[] = [];
+  const corto = plazoCortoPorConfirmar({ plazo_sugerido: s ? { ...s, notificacion } : null });
   if (regla && notificacion) {
     try {
       const r = calcularPlazo({ notificacion, dias: regla.dias, fuero: regla.fuero, tipoDias: regla.tipoDias });
@@ -392,6 +449,9 @@ function SeccionPlazos({ p }: { p: Problema }) {
           }}>
           {vencimiento ? (
             <Text style={{ fontSize: 17, fontWeight: '700', color: color.urgente }}>{verboPlazo(regla)} el {formatoLargo(vencimiento).toLowerCase()}</Text>
+          ) : null}
+          {corto ? (
+            <Text selectable style={{ fontSize: 15, lineHeight: 21, fontWeight: '700', color: color.urgente }}>{avisoPlazoCorto(corto, hoyISO())}</Text>
           ) : null}
           <Text selectable style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>
             {descripcionRegla(regla)}
@@ -433,16 +493,18 @@ function SeccionPlazos({ p }: { p: Problema }) {
 /** El menú de apartados: en columna al costado, o en tira arriba en el celular. */
 export function MenuApartados({
   apartado,
+  apartados = APARTADOS,
   onCambio,
   cuenta,
   enTira,
 }: {
   apartado: Apartado;
+  apartados?: typeof APARTADOS;
   onCambio: (a: Apartado) => void;
   cuenta: (a: Apartado) => number | null;
   enTira?: boolean;
 }) {
-  const items = APARTADOS.map((a) => {
+  const items = apartados.map((a) => {
     const activo = a.id === apartado;
     const n = cuenta(a.id);
     const tinta = activo ? noche.fondo : noche.texto;
@@ -553,6 +615,7 @@ export function ContenidoApartado({
   onReintentar: () => void;
   redaccion?: AccionesRedaccion;
 }) {
+  const [soloSinCotejar, setSoloSinCotejar] = useState(false);
   const armando = !!avanceDelTablero(p, ahora);
   const grupos = agruparPorClase(fuentes);
   // Mientras se arma, cada clase se muestra cuando tiene algo; si se cortó, alcanza con que haya fuentes.
@@ -562,15 +625,37 @@ export function ContenidoApartado({
 
   if (apartado === 'fuentes') {
     const b = balance(fuentes);
+    const cotejo = cuentaDeCotejo(fuentes);
+    const seCoteja = fuentes.some((f) => f.cotejada_el !== undefined);
+    const filtra = soloSinCotejar && cotejo.cotejadas < cotejo.total;
+    const sinCotejar = (c: ClaseFuente) => grupos[c].visibles.filter((f) => !f.cotejada_el);
     return (
       <View style={{ paddingBottom: 8 }}>
         {p.tablero_estado === 'listo' ? (
           <Text style={{ paddingHorizontal: MARGEN, fontSize: 15, color: color.textoSuave }}>
             {b.a_favor} a favor · {b.en_contra} en contra · {b.neutra} {b.neutra === 1 ? 'neutra' : 'neutras'}
+            {seCoteja ? ` · ${cotejo.cotejadas} de ${cotejo.total} cotejadas` : ''}
           </Text>
         ) : null}
-        {CLASES_FUENTE.map((c) => (
-          <SeccionFuentes key={c} titulo={c} fuentes={grupos[c]} estado={est(c)} acciones={acciones} onReintentar={onReintentar} />
+        {seCoteja && cotejo.cotejadas < cotejo.total ? (
+          <View style={{ paddingHorizontal: MARGEN - 4, alignItems: 'flex-start' }}>
+            <Boton
+              titulo={soloSinCotejar ? 'Ver todas' : `Ver solo las que falta cotejar (${cotejo.total - cotejo.cotejadas})`}
+              variante="texto"
+              chico
+              onPress={() => setSoloSinCotejar(!soloSinCotejar)}
+            />
+          </View>
+        ) : null}
+        {CLASES_FUENTE.filter((c) => !filtra || sinCotejar(c).length > 0).map((c) => (
+          <SeccionFuentes
+            key={c}
+            titulo={c}
+            fuentes={filtra ? { visibles: sinCotejar(c), descartadas: [] } : grupos[c]}
+            estado={est(c)}
+            acciones={acciones}
+            onReintentar={onReintentar}
+          />
         ))}
       </View>
     );

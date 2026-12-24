@@ -1,15 +1,16 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { createElement, useState } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, Text, View } from 'react-native';
 
 import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
-import { leerMovimiento, type ArchivoAdjunto } from '@/lib/datos';
+import { enlaceAdjunto, leerMovimiento, type ArchivoAdjunto } from '@/lib/datos';
 import type { MovimientoPropuesto } from '@/lib/kayen/movimiento';
-import { NOMBRE_TIPO_MOVIMIENTO, opciones, type TipoMovimiento } from '@/lib/tipos';
+import { NOMBRE_TIPO_MOVIMIENTO, opciones, type Adjunto, type Movimiento, type TipoMovimiento } from '@/lib/tipos';
 
-import { Desplegable } from './secciones';
+import { Desplegable, Item } from './secciones';
 import { color, radio } from './tema';
-import { Aviso, Boton, Campo, Rotulo, Selector, TextoSuave } from './ui';
+import { Aviso, Boton, BotonBorrar, Campo, Rotulo, Selector, TextoSuave } from './ui';
+import { VisorDocumento } from './VisorDocumento';
 
 export type NuevoMovimiento = { fecha: string; tipo: TipoMovimiento; titulo: string; descripcion: string | null };
 /** Guarda el movimiento con su archivo; si algo falla, lanza el error y no queda nada a medias. */
@@ -196,5 +197,82 @@ function CamposMovimiento({
         <Boton titulo="Cancelar" variante="texto" chico onPress={onCancelar} />
       </View>
     </>
+  );
+}
+
+export function FilaMovimiento({
+  m,
+  origen,
+  onBorrar,
+  onError,
+}: {
+  m: Movimiento;
+  /** De qué expediente es, cuando se ven varios juntos. */
+  origen?: string | null;
+  onBorrar: () => Promise<void>;
+  onError: (e: string) => void;
+}) {
+  return (
+    <Item>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View
+          style={{
+            width: 10,
+            height: 10,
+            borderRadius: 5,
+            marginTop: 5,
+            backgroundColor: m.tipo === 'cedula' ? color.urgenteFuerte : color.bordeFuerte,
+          }}
+        />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontSize: 14, fontWeight: '500', color: color.texto }}>
+            {NOMBRE_TIPO_MOVIMIENTO[m.tipo]}: {m.titulo}
+          </Text>
+          <TextoSuave chico>{[formatoCorto(m.fecha), origen].filter(Boolean).join(' · ')}</TextoSuave>
+          {m.descripcion ? <Text style={{ fontSize: 13, color: color.texto }}>{m.descripcion}</Text> : null}
+          {(m.adjuntos ?? []).map((a) => (
+            <FilaAdjunto key={a.id} a={a} onError={onError} />
+          ))}
+        </View>
+        <BotonBorrar onConfirmar={onBorrar} />
+      </View>
+    </Item>
+  );
+}
+
+/** El PDF se puede ver en la misma pantalla en la web; en el celular se abre aparte. */
+export function FilaAdjunto({ a, onError }: { a: Adjunto; onError: (e: string) => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const seVeAca = Platform.OS === 'web' && a.mime === 'application/pdf';
+
+  async function conEnlace(f: (url: string) => unknown) {
+    try {
+      await f(await enlaceAdjunto(a.storage_path));
+    } catch (e) {
+      onError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  return (
+    <View style={{ gap: 6 }}>
+      <Pressable accessibilityRole="link" onPress={() => conEnlace((u) => Linking.openURL(u))}>
+        <Text style={{ color: color.primario, fontSize: 13, textDecorationLine: 'underline' }}>📎 {a.nombre}</Text>
+      </Pressable>
+      {seVeAca ? (
+        <View style={{ flexDirection: 'row' }}>
+          <Boton
+            titulo={url ? 'Ocultar el PDF' : 'Ver el PDF acá'}
+            variante="secundario"
+            chico
+            onPress={() => (url ? setUrl(null) : conEnlace(setUrl))}
+          />
+        </View>
+      ) : null}
+      {url ? (
+        <View style={{ height: 520 }}>
+          <VisorDocumento key={url} url={url} />
+        </View>
+      ) : null}
+    </View>
   );
 }

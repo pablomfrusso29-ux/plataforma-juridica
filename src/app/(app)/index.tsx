@@ -230,7 +230,10 @@ function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConCaso; hoy: str
                       pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]',
                       params: { clienteId: caso.cliente_id, casoId: caso.id, id: exp.id },
                     }
-                  : { pathname: '/clientes/[clienteId]/casos/[casoId]', params: { clienteId: caso.cliente_id, casoId: caso.id } },
+                  : {
+                      pathname: '/clientes/[clienteId]/casos/[casoId]',
+                      params: { clienteId: caso.cliente_id, casoId: caso.id, vista: 'plazos' },
+                    },
                 { withAnchor: true },
               )
           : undefined

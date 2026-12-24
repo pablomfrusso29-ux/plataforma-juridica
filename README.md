@@ -22,8 +22,10 @@ expediente.
 src/app/                 pantallas (cada archivo es una ruta)
   ingresar.tsx           ingreso y alta de cuenta
   (app)/index.tsx        Hoy: vencimientos atrasados, de hoy y de la semana
-  (app)/clientes/        lista, alta y ficha del cliente (persona o empresa)
-    [clienteId]/casos/   alta y ficha del caso: etapa, vencimientos, notas
+  (app)/clientes/        lista por urgencia con la ficha del cliente al lado (en el
+                         celular, una pantalla para cada una) y alta
+    [clienteId]/casos/   alta y ficha del caso, con pestañas: Resumen, Análisis,
+                         Actuaciones, Documentos, Tareas y plazos
       [casoId]/audio     subir audio del cliente (WhatsApp) o de una entrevista
       [casoId]/entrevistas/  ver la transcripción y el resumen
       [casoId]/expedientes/  alta, ficha y edición del expediente (opcional)
@@ -31,6 +33,7 @@ src/app/                 pantallas (cada archivo es una ruta)
   (app)/cuenta.tsx       datos de la cuenta y cierre de sesión
 src/components/          piezas de interfaz y paleta (tomada de la maqueta)
 src/lib/                 cliente de Supabase, sesión, consultas, fechas y tipos
+src/lib/etapas.ts        etapas de cada tipo de caso y qué hacer en cada una (guía, sin plazos)
 src/lib/plazos/          motor de plazos: reglas con su norma, calendario y pruebas
 supabase/migrations/     esquema de la base, seguridad por filas y buckets de archivos
 supabase/functions/      funciones del servidor (transcripción de entrevistas)
@@ -65,6 +68,7 @@ Al cargarle un expediente, pasa solo a «Juicio o trámite».
 | `clientes` | Persona o empresa: nombre o razón social, DNI/CUIT, teléfono, correo, domicilio, contacto |
 | `consultas` | Cada consulta del cliente: título, fecha, relato escrito y el estado y resumen del análisis |
 | `problemas` | Problemas jurídicos propuestos por el análisis: hechos, pretensión, camino, urgencia, plazos, documentos, preguntas, estado (propuesto, aceptado, descartado), caso que abrió y normas y fallos encontrados con su enlace |
+| `problema_argumentos` y `argumento_fuentes` | Matriz de argumentos del tablero: argumento, fundamento, objeción y respuesta, con las fuentes que lo sostienen o juegan en contra. El cotejo de cada cita está en `problema_fuentes.cotejada_el`. «Reanalizar» conserva las citas decididas, cotejadas o usadas en un argumento |
 | `tareas` | Próximos pasos de cada caso |
 | `casos` | Cada asunto del cliente: título, materia, contraparte, etapa, resultado y fechas |
 | `expedientes` | Del caso. Carátula, número, tipo (judicial o administrativo), organismo, fuero, rol del cliente, estado, enlace en Kayen |
@@ -174,6 +178,18 @@ Pública en `/privacidad` (se ve sin iniciar sesión y está enlazada desde Ingr
 ## Herramientas públicas
 
 `/herramientas` se usa sin cuenta: la calculadora de plazos (la misma de la app, sin subir cédulas ni agendar) y el contador de días hábiles entre dos fechas (`src/lib/plazos/contador.ts`, probado contra el motor de plazos). Están enlazadas desde Ingresar.
+
+## Base propia de fallos
+
+El tablero cita fallos de esta base (migración `20270106000000_base_de_fallos.sql`, prueba `supabase/tests/99e-base-de-fallos.sql`), no de la web.
+
+- `fallos`: la ficha con el enlace oficial. Sin `controlado_el` no se cita; sin `publicado` los usuarios no lo ven (falta resolver el permiso para mostrarlos en un servicio pago).
+- `fallo_paginas`: el texto por página, solo para el servidor.
+- `fallo_pasajes`: el pasaje literal con su página, qué decide y a quién ayuda. La base rechaza un pasaje verificado que no esté copiado de esa página. En los escaneados una persona puede controlarlo contra el PDF, y queda su firma.
+- `fuente_voces` con `fuente_tipo = 'fallo'`: las voces del tesauro.
+- `buscar_fallos(q, voces, limite)`: solo para el servidor. Una fila por página, hasta 2 por fallo. Si no devuelve nada, la base no tiene fallos sobre el tema.
+
+Para preparar una carga: poné los PDF bajados del sitio oficial y `fichas.csv` en una carpeta fuera del repositorio y corré `python3 scripts/cargar-fallos.py CARPETA > carga.sql` (necesita `poppler-utils`, `tesseract-ocr` y `tesseract-ocr-spa`). El script controla que cada PDF sea el fallo de su ficha, no descarga nada y no se conecta a ninguna base.
 
 ## Índice de fallos de Tierra del Fuego
 
@@ -299,6 +315,14 @@ psql -d pjtest -1 -f supabase/migrations/20270103000000_redaccion_escritos.sql
 psql -d pjtest -f supabase/tests/99b-redaccion.sql
 psql -d pjtest -1 -f supabase/migrations/20270105000000_tablero_por_pasos.sql
 psql -d pjtest -f supabase/tests/99d-tablero-por-pasos.sql
+psql -d pjtest -1 -f supabase/migrations/20270106000000_base_de_fallos.sql
+psql -d pjtest -f supabase/tests/99e-base-de-fallos.sql
+psql -d pjtest -1 -f supabase/migrations/20270111000000_preguntas_averiguadas.sql
+psql -d pjtest -f supabase/tests/99f-preguntas.sql
+psql -d pjtest -1 -f supabase/migrations/20270112000000_cotejo_y_argumentos.sql
+psql -d pjtest -f supabase/tests/99g-cotejo-y-argumentos.sql
+psql -d pjtest -1 -f supabase/migrations/20270113000000_etapas_por_tipo.sql
+psql -d pjtest -f supabase/tests/99h-etapas-por-tipo.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.

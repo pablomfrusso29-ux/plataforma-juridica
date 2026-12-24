@@ -12,7 +12,8 @@
 //   { problema_id, accion: 'tablero' }
 //     Arma el Tablero de análisis de un problema: voces del tesauro (solo de
 //     la tabla voces), fuentes de la Biblioteca primero (buscar_biblioteca y
-//     artículos del CCyC con su texto), sitios oficiales para completar, y
+//     artículos del CCyC con su texto), fallos solo de la base propia
+//     (buscar_fallos), sitios oficiales para completar normas y dictámenes, y
 //     por cada fuente «por qué aplica», posición y fuerza. Además
 //     contraargumentos, estrategia, riesgos, plazo (regla del motor de plazos)
 //     y escrito sugerido. Conserva las fuentes que el abogado ya aceptó o
@@ -32,7 +33,7 @@
 //     problema_escritos y responde enseguida con su id.
 //
 //   { problema_id, accion: 'fuentes' }
-//     Busca normas, fallos y dictámenes para ese problema en sitios oficiales
+//     Busca normas y dictámenes para ese problema en sitios oficiales
 //     (búsqueda web del servidor de Anthropic, limitada a esos dominios) y en
 //     la biblioteca del abogado. Solo se guardan citas cuyo enlace salió de
 //     un resultado real de búsqueda o de la biblioteca: la IA elige entre
@@ -68,17 +69,16 @@ const fetchConLimite: typeof fetch = (entrada, opciones) => {
 };
 
 /**
- * Sitios oficiales donde se buscan fuentes (método de búsqueda de Pablo:
- * norma en fuente oficial, tribunal que resuelve, CSJN, PTN).
+ * Sitios oficiales donde se buscan normas y dictámenes. Los fallos no se
+ * buscan en la web: salen solo de la base propia (decisión de Pablo del
+ * 24/12/2026), así que acá no van los sitios de los tribunales.
  */
 const DOMINIOS_OFICIALES = [
-  'justierradelfuego.gov.ar', // Poder Judicial de Tierra del Fuego (STJ, acordadas, jurisprudencia)
   'legistdf.gob.ar', // Legislatura de Tierra del Fuego (leyes provinciales)
   'argentina.gob.ar', // Normativa nacional y Procuración del Tesoro
   'infoleg.gob.ar', // InfoLEG
   'saij.gob.ar', // SAIJ
   'boletinoficial.gob.ar', // Boletín Oficial de la Nación
-  'csjn.gov.ar', // Corte Suprema de Justicia de la Nación
   'mpf.gob.ar', // Ministerio Público Fiscal (dictámenes de la Procuración General)
   'ptn.gob.ar', // Procuración del Tesoro (buscador y PDF de dictámenes)
 ];
@@ -571,8 +571,9 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
     const texto = respuesta.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
     const salida = JSON.parse(texto) as { resumen: string; problemas: ProblemaIA[] };
 
-    // Reemplazar los problemas todavía propuestos; los aceptados y descartados quedan.
-    await admin.from('problemas').delete().eq('consulta_id', consultaId).eq('estado', 'propuesto');
+    // Reemplazar los problemas propuestos; quedan los decididos y los que el abogado ya trabajó.
+    const { error: errorLimpiar } = await admin.rpc('limpiar_problemas_propuestos', { p_consulta_id: consultaId });
+    if (errorLimpiar) throw errorLimpiar;
     if (salida.problemas.length > 0) {
       const { error: errorInsert } = await admin.from('problemas').insert(
         salida.problemas.map((p, i) => ({
@@ -617,9 +618,8 @@ const INSTRUCCIONES_BUSQUEDA = `Sos asistente de un estudio jurídico de Tierra 
 
 Buscá fuentes jurídicas para el problema que te paso, con la búsqueda web (limitada a sitios oficiales). Buscá siempre antes de escribir, con consultas cortas de pocas palabras clave; no respondas de memoria. Seguí este orden:
 1. Norma aplicable: texto vigente en la fuente oficial (InfoLEG, SAIJ, Boletín Oficial, Legislatura de Tierra del Fuego). Prestá atención a modificaciones y derogaciones.
-2. Jurisprudencia del tribunal que va a resolver: para Tierra del Fuego, el Poder Judicial provincial (STJ y tribunales inferiores).
-3. Corte Suprema de Justicia de la Nación.
-4. Dictámenes de la Procuración del Tesoro, si la cuestión es de derecho administrativo.
+2. Dictámenes de la Procuración del Tesoro, si la cuestión es de derecho administrativo.
+No busques ni cites fallos: salen de la base propia del estudio, no de la web.
 Buscá a favor y en contra de la posición del cliente.
 
 Después escribí un informe breve: qué fuentes encontraste, qué dice cada una (con cita a los resultados) y qué no encontraste. Nunca menciones una norma, fallo o dictamen que no aparezca en los resultados de búsqueda. Si no encontrás algo, decilo.`;
@@ -853,6 +853,8 @@ async function buscarFuentes(admin: SupabaseClient, claude: Anthropic, problemaI
     const porRef = new Map(todos.map((f) => [f.ref, f]));
     const fuentes = salida.fuentes
       .filter((f) => porRef.has(f.ref.trim()))
+      // Los fallos no salen de la web.
+      .filter((f) => !(f.tipo === 'fallo' && f.ref.trim().startsWith('W')))
       .map((f) => {
         const origen = porRef.get(f.ref.trim())!;
         return {
@@ -1135,6 +1137,16 @@ const POR_CLASE = 5;
 const MAXIMO_POR_CLASE: Record<Clase, number> = { Normativa: 12, Precedentes: 5, Fallos: 5, Doctrina: 5 };
 /** Normas de la guía que la estrategia puede sumar a las fuentes, porque las nombra. */
 const MAXIMO_CITADAS = 8;
+/** Páginas de fallos de la base propia que lee la IA, y cuánto de cada una. */
+const PAGINAS_DE_FALLOS = 12;
+const LARGO_PAGINA_FALLO = 5000;
+/** La resolución está al final: se lee de estas últimas páginas. */
+const PAGINAS_DEL_FINAL = 3;
+const LARGO_DESENLACE = 1200;
+/** Doctrinas de la ficha de un fallo que se ofrecen para citar. */
+const DOCTRINAS_POR_FALLO = 7;
+/** Con menos dictámenes que esto en la Biblioteca, se buscan más en sitios oficiales. */
+const MINIMO_DICTAMENES = 3;
 /** Un artículo entra completo: si se corta, se pierden incisos. */
 const LARGO_ARTICULO = 6000;
 
@@ -1157,6 +1169,28 @@ type Candidata = {
   jerarquia: number | null;
   /** Lo que lee la IA para decidir si aplica. */
   contenido: string;
+  /** Lo que el abogado tiene que saber al usarla; va al final de «por qué aplica». */
+  aviso?: string;
+  /** Cómo terminó el fallo. Va aparte de «contenido»: es de otra página y no se cita de acá. */
+  desenlace?: string;
+};
+
+/** Lo que devuelve buscar_fallos: una fila por página del fallo. */
+type FilaFallo = {
+  fallo_id: string;
+  tribunal: string | null;
+  fecha: string | null;
+  caratula: string;
+  cita: string | null;
+  url: string | null;
+  pagina: number | null;
+  /** Texto de esa página. */
+  texto: string | null;
+  pasaje: string | null;
+  regla: string | null;
+  lado: string | null;
+  verificado: boolean | null;
+  texto_calidad: string | null;
 };
 
 type FilaBuscar = {
@@ -1192,7 +1226,7 @@ Te paso un problema jurídico y la lista cerrada de voces del tesauro del estudi
 
 const INSTRUCCIONES_TABLERO = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina. Escribís en español rioplatense, claro, corto y concreto: el abogado lee esto en un tablero, no en un informe.
 
-Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la Biblioteca del estudio (B…), artículos del Código Civil y Comercial con su texto oficial (C…), la biblioteca personal del abogado (P…) y fragmentos de búsqueda web en sitios oficiales (W…). Tu tarea:
+Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la Biblioteca del estudio (B…), artículos del Código Civil y Comercial con su texto oficial (C…), páginas de fallos de la base propia (J…), la biblioteca personal del abogado (P…) y fragmentos de búsqueda web en sitios oficiales (W…). Los fallos salen solo de la Biblioteca, de la base propia o de la biblioteca del abogado: un fragmento W nunca es un fallo. Tu tarea:
 
 1. fuentes: elegí solo las que de verdad aplican al problema, después de leer su contenido. Para cada una:
    - ref: el número de la lista (por ejemplo "C2" o "W5"). Solo números de la lista.
@@ -1202,7 +1236,14 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - fuerza: vinculante (norma aplicable o fallo obligatorio para el tribunal que resuelve), orientadora (fallos de otros tribunales, dictámenes) o doctrinaria.
    - cita: solo para fragmentos W, la cita tal como surge del fragmento (tribunal, carátula, fecha; o norma y artículo). Para las demás, cadena vacía.
    - pasaje: la frase o el párrafo corto (de 1 a 3 oraciones) que respalda el por_que, copiado letra por letra del contenido de esa candidata, sin cambiar ni agregar nada. El abogado lo ve marcado en el documento oficial. Si ningún pasaje del contenido lo respalda, cadena vacía.
-   Incluí también las que juegan en contra: el abogado tiene que verlas.
+   Incluí también las que juegan en contra: el abogado tiene que verlas. Si un dictamen de la lista trata el mismo supuesto (por ejemplo, cesantía por abandono de servicio), va aunque un fallo o una norma local lo superen: la otra parte lo puede citar. Decí en por_que qué lo supera.
+   En los fallos J, además:
+   - Fijate cómo terminó y qué hechos tenía. Si la doctrina ayuda pero el que estaba en el lugar del cliente perdió, decilo en por_que con el motivo (por ejemplo "exige sumario previo, aunque el agente perdió porque ahí sí hubo sumario"). La otra parte lo va a señalar. Si no surge cómo terminó, no lo afirmes.
+   - Si trae ficha, compará los hechos que lo distinguen con los del cliente: por_que dice en qué se parecen o en qué se diferencian, y la posicion sale de esa comparación. Un hecho que el relato no cuenta queda como algo a confirmar.
+   - Si el pasaje es una cita de otro tribunal, decilo en por_que con el nombre de ese tribunal y del precedente: su peso es el de quien lo dijo. No lo presentes como criterio propio del fallo que lo cita.
+   - No tomes como criterio del tribunal lo que la página atribuye a una de las partes o a la sentencia apelada.
+   - Si el tribunal lo dijo de paso, no lo presentes como lo que decidió. Entre varios pasajes del mismo fallo, elegí uno solo: el que más pesa para este caso, a favor o en contra.
+   por_que puede tener dos oraciones en estos fallos.
    Ordenalas por importancia: hasta ${MAXIMO_POR_CLASE.Normativa} de Normativa y hasta ${MAXIMO_POR_CLASE.Fallos} de cada una de las otras clases; las que pasen de ahí se pierden. No gastes lugar en artículos que digan lo mismo. Si están en la lista y aplican, no pueden faltar las normas que fijan el plazo para actuar, lo que lo suspende o interrumpe, la vía y el tribunal competente, y las medidas urgentes, además de las de fondo.
 2. contraargumentos: lo que probablemente diga la otra parte y cómo responderlo (de 2 a 5).
 3. estrategia: pasos concretos y ordenados (de 3 a 6). Para cada uno, paso (una línea) y escrito: el id del escrito de la lista de redacciones que hay que presentar o preparar en ese paso, o "ninguno" si el paso no termina en un escrito (por ejemplo, pedir documentos al cliente).
@@ -1210,13 +1251,15 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
 5. plazo: si alguna de las reglas de plazos de la lista aplica a lo que hay que hacer ahora, su id y la fecha de notificación si surge del relato (AAAA-MM-DD, si no, cadena vacía), y en motivo una línea que explique. Si ninguna aplica, regla_id "ninguna" y explicá en motivo qué plazo podría estar corriendo y que hay que verificarlo, sin calcular fechas.
 6. escrito: el id del escrito precargado que conviene preparar, o "ninguno".
 8. lado: "particular" si el cliente es una persona o empresa frente a otra parte o frente al Estado; "administracion" si el cliente es el organismo público (por ejemplo, una asesoría letrada que consulta).
-7. huecos: qué no se encontró, en una o dos líneas por tema, empezando por «Sin fuente encontrada:». Ejemplo: «Sin fuente encontrada: jurisprudencia del STJ sobre filtraciones desde partes comunes.»
+7. huecos: qué no se encontró, en una o dos líneas por tema, empezando por «Sin fuente encontrada:». Ejemplo: «Sin fuente encontrada: reglamento interno del organismo sobre licencias.» No pongas acá la falta de fallos: la avisa el servidor.
 9. normas_citadas: cada norma de <normas_cargadas> que nombraste en los otros puntos (hasta ${MAXIMO_CITADAS}, las más importantes), con su ref (por ejemplo "N3"), por_que, posicion y pasaje, con las mismas reglas que en fuentes. El abogado las ve con su enlace: no nombres una norma de esa lista sin ponerla acá.
 
 Si te paso una guía del estudio para la materia, seguila: orden de las normas, plazos, trampas y escritos de cada lado. Orienta el análisis, pero no es una fuente: lo que cites tiene que estar en la lista de candidatas o en <normas_cargadas>.
 
 Reglas que no se negocian:
 - Nunca menciones una norma, artículo, fallo, dictamen ni doctrina que no esté en la lista de candidatas. La excepción son las de <normas_cargadas>, que están en la Biblioteca con su texto. Si hace falta una norma y no está en ninguna de las dos listas, va en huecos.
+- Si un fallo trae ficha y la otra parte puede usar sus hechos o su resultado contra el cliente, ponelo en contraargumentos con la diferencia que lo responde.
+- Al usar un fallo en la estrategia o en los contraargumentos, respetá lo que dice su por qué aplica: cómo terminó y de qué tribunal es la doctrina.
 - No des por ocurrido, ni por no ocurrido, un hecho que el relato no cuenta. Si el planteo depende de ese hecho, decilo como algo a confirmar.
 - Las personas, siempre por su rol, nunca por su nombre.
 - No escribas URLs.`;
@@ -1386,7 +1429,7 @@ function salidaJson<T>(r: Anthropic.Beta.BetaMessage): T {
 // corre en su propio pedido, guarda lo suyo y pide el siguiente.
 
 //   voces       voces del tesauro y candidatas de la Biblioteca
-//   web         a la vez: elige fuentes de la Biblioteca y busca en sitios oficiales
+//   web         elige fuentes de la Biblioteca y, si faltan normas o dictámenes, los busca en sitios oficiales
 //   fuentes     suma lo que sirve de la búsqueda web
 //   estrategia  contraargumentos, estrategia, riesgos, plazo, escrito y huecos
 
@@ -1527,7 +1570,8 @@ async function avanzarTablero(admin: SupabaseClient, claude: Anthropic, problema
     }
     const nuevos = paso === 'voces' ? await pasoVoces(ctx) : paso === 'web' ? await pasoWeb(ctx, datos) : await pasoFuentes(ctx, datos);
     const { error: errorGuardar } = await guardar({
-      paso: PASOS[PASOS.indexOf(paso) + 1],
+      // Sin resultados de la web, no hay nada que sumar: directo a la estrategia.
+      paso: paso === 'web' && nuevos.candidatas.length === 0 ? 'estrategia' : PASOS[PASOS.indexOf(paso) + 1],
       intento: 0,
       tomado_at: null,
       datos: nuevos,
@@ -1760,6 +1804,8 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
     if (faltan.length) console.warn('ccyc sin texto', faltan.join(','));
   }
 
+  candidatas.push(...(await candidatasDeFallos(admin, q, vozIds)));
+
   // Biblioteca personal del abogado (con enlace).
   const { data: propias } = await admin
     .from('fuentes')
@@ -1793,18 +1839,174 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
   return { candidatas, informe: '', comentarios: Object.fromEntries(comentarioDe), huecos: huecosServidor };
 }
 
+/** Fallos de la base propia, con el enlace a la página justa. Si no hay, el tablero lo dice. */
+async function candidatasDeFallos(admin: SupabaseClient, q: string, voces: number[]): Promise<Candidata[]> {
+  const { data, error } = await admin.rpc('buscar_fallos', { q, voces: voces.length ? voces : null, limite: PAGINAS_DE_FALLOS });
+  if (error) {
+    console.error('buscar_fallos', error.message);
+    return [];
+  }
+  const filas = ((data ?? []) as FilaFallo[]).filter((f) => f.url && !esDelTribunalDeCuentas(f.url));
+  const ids = [...new Set(filas.map((f) => f.fallo_id))];
+  const fichas = await fichasDe(admin, ids);
+  const desenlaces = await desenlacesDe(admin, ids.filter((id) => !fichas.has(id)));
+  const salida: Candidata[] = [];
+  const agregar = (f: FilaFallo, pagina: number | null, contenido: string, desenlace: string | undefined) =>
+    salida.push({
+      ref: `J${salida.length + 1}`,
+      clase: 'Fallos',
+      origen: 'biblioteca',
+      fuente_tipo: 'fallo',
+      fuente_id: f.fallo_id,
+      norma_id: null,
+      titulo: f.caratula,
+      cita: f.cita?.trim() || [f.tribunal, f.caratula, f.fecha].filter(Boolean).join(', '),
+      organo: f.tribunal,
+      fecha: f.fecha,
+      url: pagina ? `${f.url!.replace(/#.*$/, '')}#page=${pagina}` : f.url,
+      enlace_publico: true,
+      regla: null,
+      texto: null,
+      ccyc_articulo: null,
+      jerarquia: null,
+      contenido,
+      aviso: f.texto_calidad === 'ocr' ? 'El texto sale de un PDF escaneado: controlá el pasaje contra el documento.' : undefined,
+      desenlace,
+    });
+  for (const id of ids) {
+    const paginas = filas.filter((f) => f.fallo_id === id);
+    const ficha = fichas.get(id);
+    const doctrinas = ficha ? doctrinasCitables(ficha) : [];
+    if (ficha && doctrinas.length > 0) {
+      // Con ficha, se cita la doctrina ya leída del fallo completo, en su página.
+      doctrinas.forEach((d, i) =>
+        agregar(
+          paginas[0],
+          d.pagina,
+          [`Página ${d.pagina}.`, d.origen === 'cita_de_otro_fallo' && `Cita de ${d.de_quien || 'otro tribunal'}.`, d.decisiva === false && 'El tribunal lo dice de paso: no fue lo que decidió el caso.', `Regla: ${d.regla}`, `Pasaje: ${d.pasaje}`]
+            .filter(Boolean)
+            .join('\n'),
+          i === 0 ? `\n${bloqueDeFicha(ficha)}` : undefined,
+        ),
+      );
+      continue;
+    }
+    paginas.forEach((f, i) => {
+      const fin = desenlaces.get(id);
+      agregar(
+        f,
+        f.pagina,
+        [
+          f.pagina && `Página ${f.pagina}.`,
+          f.verificado && f.regla && `Regla: ${f.regla}`,
+          f.verificado && f.pasaje && `Pasaje: ${f.pasaje}`,
+          recortar(f.texto, LARGO_PAGINA_FALLO),
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        // Alcanza con ponerlo en la primera página de cada fallo.
+        i > 0 ? undefined : ficha ? `\n${bloqueDeFicha(ficha)}` : fin && `\nCómo terminó el fallo (de sus últimas páginas; no copies el pasaje de acá): ${fin}`,
+      );
+    });
+  }
+  return salida;
+}
+
+/** Ficha fija de un fallo (tabla fallo_fichas): se leyó una vez, del fallo completo. */
+type FichaFallo = {
+  fallo_id: string;
+  resultado: string;
+  resultado_texto: string | null;
+  por_que: string | null;
+  hechos: { hecho: string; pagina: number }[] | null;
+  doctrina: { regla: string; pagina: number; pasaje: string; origen: string; de_quien: string | null; decisiva?: boolean }[] | null;
+  estado: string;
+};
+
+/** Las fichas que haya. Si falta alguna, ese fallo sigue con sus páginas. */
+async function fichasDe(admin: SupabaseClient, ids: string[]): Promise<Map<string, FichaFallo>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await admin
+    .from('fallo_fichas')
+    .select('fallo_id, resultado, resultado_texto, por_que, hechos, doctrina, estado')
+    .in('fallo_id', ids);
+  if (error) console.error('fallo_fichas', error.message);
+  return new Map(((data ?? []) as FichaFallo[]).map((f) => [f.fallo_id, f]));
+}
+
+/** Ni disidencias ni lo que alegó una parte: solo lo que decidió el tribunal o la doctrina ajena que hizo suya. */
+function doctrinasCitables(f: FichaFallo) {
+  return (f.doctrina ?? [])
+    .filter((d) => (d.origen === 'mayoria' || d.origen === 'cita_de_otro_fallo') && d.pasaje?.trim() && d.pagina)
+    .slice(0, DOCTRINAS_POR_FALLO);
+}
+
+const QUIEN_GANO: Record<string, string> = {
+  particular: 'ganó el particular',
+  administracion: 'ganó la administración',
+  parcial: 'ganó cada parte en algo',
+};
+
+/** Lo que la IA necesita para comparar el fallo con el caso. No es para copiar pasajes. */
+function bloqueDeFicha(f: FichaFallo, conReglas = false): string {
+  return [
+    'Ficha del fallo (para comparar con el caso; no copies el pasaje de acá):',
+    `Resultado: ${QUIEN_GANO[f.resultado] ?? 'sin un ganador claro'}. ${f.resultado_texto ?? ''}`.trim(),
+    f.por_que && `Razón decisiva: ${f.por_que}`,
+    f.hechos?.length && `Hechos que lo distinguen: ${f.hechos.map((h) => `${h.hecho} (p. ${h.pagina})`).join('; ')}`,
+    conReglas &&
+      `Otras reglas del mismo fallo: ${doctrinasCitables(f)
+        .map((d) => `${d.regla} (p. ${d.pagina}${d.origen === 'cita_de_otro_fallo' ? `, cita de ${d.de_quien || 'otro tribunal'}` : ''}${d.decisiva === false ? ', de paso' : ''})`)
+        .join('; ')}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 /**
- * Paso 2: a la vez, elige las fuentes de la Biblioteca (quedan a la vista
- * enseguida) y busca en sitios oficiales lo que la Biblioteca no cubre.
+ * Lo que resolvió cada fallo, de sus últimas páginas: desde el último
+ * «RESUELVE» o, si no está, el final del texto. Sin esto, la IA lee una página
+ * suelta y no sabe si el agente ganó o perdió.
+ */
+async function desenlacesDe(admin: SupabaseClient, ids: string[]): Promise<Map<string, string>> {
+  const salida = new Map<string, string>();
+  if (ids.length === 0) return salida;
+  const { data: fallos, error } = await admin.from('fallos').select('id, paginas').in('id', ids);
+  if (error || !fallos?.length) {
+    if (error) console.error('fallos', error.message);
+    return salida;
+  }
+  const { data: finales, error: errorFinales } = await admin
+    .from('fallo_paginas')
+    .select('fallo_id, pagina, texto')
+    .or(fallos.map((f) => `and(fallo_id.eq.${f.id},pagina.gt.${f.paginas - PAGINAS_DEL_FINAL})`).join(','))
+    .order('pagina');
+  if (errorFinales) console.error('fallo_paginas', errorFinales.message);
+  for (const { id } of fallos) {
+    const texto = (finales ?? [])
+      .filter((x) => x.fallo_id === id)
+      .map((x) => x.texto)
+      .join('\n');
+    const desde = texto.lastIndexOf('RESUELVE');
+    const parte = desde >= 0 ? texto.slice(desde, desde + LARGO_DESENLACE) : texto.slice(-LARGO_DESENLACE);
+    if (parte.trim()) salida.set(id, parte.replace(/\s+/g, ' ').trim());
+  }
+  return salida;
+}
+
+/**
+ * Paso 2: elige las fuentes de la Biblioteca (quedan a la vista enseguida) y,
+ * solo si faltan normas o dictámenes, a la vez los busca en sitios oficiales.
  */
 async function pasoWeb(ctx: Contexto, datos: DatosBorrador): Promise<DatosBorrador> {
   const { candidatas } = datos;
   const porClase = (c: Clase) => candidatas.filter((x) => x.clase === c && x.origen !== 'propia').length;
-  const faltaJurisprudencia = porClase('Fallos') < 2 || porClase('Precedentes') + porClase('Fallos') < 3;
   const { problema, materia } = await leerProblema(ctx.admin, ctx.problemaId);
+  // Los dictámenes son fuente de derecho administrativo; en otras materias no se buscan.
+  const faltanDictamenes = /administrativ/i.test(materia ?? '') && porClase('Precedentes') < MINIMO_DICTAMENES;
   const [, web] = await Promise.all([
     elegirFuentes(ctx, datos, problema, materia, true),
-    faltaJurisprudencia || porClase('Normativa') < 2 ? candidatasDeLaWeb(ctx, problema) : null,
+    faltanDictamenes || porClase('Normativa') < 2 ? candidatasDeLaWeb(ctx, problema) : null,
   ]);
   // Lo elegido ya quedó en problema_fuentes: de acá en más solo falta lo de la web.
   return {
@@ -1893,17 +2095,23 @@ async function pasoFuentes(ctx: Contexto, datos: DatosBorrador): Promise<DatosBo
   return { candidatas: [], informe: '', comentarios: {}, huecos: datos.huecos };
 }
 
+/** Borra las fuentes sin trabajo del abogado, para reemplazarlas al reanalizar. */
+async function limpiarFuentes(admin: SupabaseClient, problemaId: string) {
+  const { error } = await admin.rpc('limpiar_fuentes_del_problema', { p_problema_id: problemaId });
+  if (error) throw error;
+}
+
 /**
  * La IA elige entre candidatas reales y se guardan en problema_fuentes; los
  * enlaces y registros los pone el servidor. Con «reemplazar» borra lo que el
- * abogado no decidió; si no, suma a lo ya elegido.
+ * abogado no decidió, cotejó ni usó en un argumento; si no, suma a lo ya elegido.
  */
 async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: string, materia: string | null, reemplazar: boolean) {
   const { admin, problemaId, userId } = ctx;
   const { candidatas, informe } = datos;
   const comentarioDe = new Map(Object.entries(datos.comentarios).map(([n, url]) => [Number(n), url]));
   if (candidatas.length === 0) {
-    if (reemplazar) await admin.from('problema_fuentes').delete().eq('problema_id', problemaId).is('decision', null);
+    if (reemplazar) await limpiarFuentes(admin, problemaId);
     return;
   }
   const cuenta: Record<Clase, number> = { Normativa: 0, Precedentes: 0, Fallos: 0, Doctrina: 0 };
@@ -1922,7 +2130,7 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
   const previas = elegidas.length;
   const guias = guiasDe(await guiasVigentes(admin), materia);
   const lista = candidatas
-    .map((c) => `[${c.ref}]${c.clase ? ` (${c.clase})` : ''} ${c.titulo}${c.organo ? ` · ${c.organo}` : ''}${c.fecha ? ` · ${c.fecha}` : ''}\n${c.contenido}`)
+    .map((c) => `[${c.ref}]${c.clase ? ` (${c.clase})` : ''} ${c.titulo}${c.organo ? ` · ${c.organo}` : ''}${c.fecha ? ` · ${c.fecha}` : ''}\n${c.contenido}${c.desenlace ?? ''}`)
     .join('\n\n');
   const { salida: s2, respuesta } = await pedirParte<Pick<SalidaTablero, 'fuentes'>>(
     ctx,
@@ -1932,7 +2140,7 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
       bloqueDeGuias(guias),
       informe ? `<informe_de_busqueda_web>\n${informe}\n</informe_de_busqueda_web>` : '',
       previas
-        ? `Ya se eligieron estas fuentes de la Biblioteca. No las repitas: de las candidatas, elegí solo lo que agrega algo, sobre todo fallos y dictámenes.\n${elegidas.map((f) => `- ${f.cita || f.titulo}`).join('\n')}`
+        ? `Ya se eligieron estas fuentes de la Biblioteca. No las repitas: de las candidatas, elegí solo lo que agrega algo, sobre todo dictámenes.\n${elegidas.map((f) => `- ${f.cita || f.titulo}`).join('\n')}`
         : '',
       `<candidatas>\n${lista}\n</candidatas>`,
     ],
@@ -1971,7 +2179,7 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
       // Solo si está copiado del texto real que se le pasó a la IA.
       pasaje: pasajeEstaEn(f.pasaje, extra ? [final.texto, final.regla] : [final.texto, final.regla, c.contenido]) ? f.pasaje.replace(/\s+/g, ' ').trim() : null,
       pagina: paginaDe(final.url),
-      por_que: f.por_que.trim(),
+      por_que: [f.por_que.trim(), final.aviso].filter(Boolean).join(' '),
       posicion: ['a_favor', 'en_contra', 'neutra'].includes(f.posicion) ? f.posicion : 'neutra',
       fuerza,
       orden: previas + filasFuentes.length + 1,
@@ -1980,6 +2188,10 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
   for (const f of s2.fuentes) {
     const c = porRef.get(f.ref.trim());
     if (!c || !f.por_que?.trim()) continue;
+    // Los fallos no salen de la web.
+    if (c.origen === 'web' && f.clase === 'Fallos') continue;
+    // Dos páginas del mismo fallo: queda la primera que eligió la IA.
+    if (c.fuente_tipo === 'fallo' && filasFuentes.some((x) => x.fuente_tipo === 'fallo' && x.fuente_id === c.fuente_id)) continue;
     // La clase de la Biblioteca y del CCyC la fija el registro, no la IA.
     const clase: Clase = c.clase && c.origen !== 'web' ? c.clase : (CLASES as readonly string[]).includes(f.clase) ? f.clase : 'Normativa';
     agregar(c, clase, f);
@@ -1994,8 +2206,8 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
     }
   }
 
-  // Conservar lo que el abogado ya aceptó o descartó; reemplazar lo demás.
-  if (reemplazar) await admin.from('problema_fuentes').delete().eq('problema_id', problemaId).is('decision', null);
+  // Conservar lo que el abogado ya decidió, cotejó o usó en un argumento; reemplazar lo demás.
+  if (reemplazar) await limpiarFuentes(admin, problemaId);
   if (filasFuentes.length > 0) {
     const { error: e } = await admin
       .from('problema_fuentes')
@@ -2011,7 +2223,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const guias = guiasDe(await guiasVigentes(admin), materia);
   const { data: todas, error } = await admin
     .from('problema_fuentes')
-    .select('clase, fuente_id, titulo, cita, posicion, por_que, pasaje, regla, texto, decision, orden')
+    .select('clase, fuente_tipo, fuente_id, titulo, cita, posicion, por_que, pasaje, regla, texto, decision, orden')
     .eq('problema_id', problemaId)
     .order('orden');
   if (error) throw error;
@@ -2030,8 +2242,13 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const cargadas = ((arts ?? []) as unknown as ArticuloBiblioteca[])
     .filter((a) => a.texto_vigente)
     .map((a, i) => ({ ...a, ref: `N${i + 1}`, titulo: tituloArticulo(a) }));
+  const fichas = await fichasDe(admin, [...new Set(fuentes.flatMap((f) => (f.fuente_tipo === 'fallo' && f.fuente_id ? [f.fuente_id as string] : [])))]);
+  const fichaDe = (f: { fuente_tipo: string | null; fuente_id: string | null }) => {
+    const ficha = f.fuente_tipo === 'fallo' && f.fuente_id ? fichas.get(f.fuente_id) : undefined;
+    return ficha ? `\n${bloqueDeFicha(ficha, true)}` : '';
+  };
   const lista = fuentes
-    .map((f, i) => `[F${i + 1}] (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}\nPor qué aplica: ${f.por_que}\n${recortar(f.texto ?? f.regla ?? f.pasaje, LARGO_ARTICULO)}`)
+    .map((f, i) => `[F${i + 1}] (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}\nPor qué aplica: ${f.por_que}\n${recortar(f.texto ?? f.regla ?? f.pasaje, LARGO_ARTICULO)}${fichaDe(f)}`)
     .join('\n\n');
   const { salida: s2, respuesta } = await pedirParte<Omit<SalidaTablero, 'fuentes'>>(
     ctx,
@@ -2089,8 +2306,9 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     if (e) throw e;
   }
 
-  const vacias = CLASES.filter((c) => c !== 'Normativa' || citadas.length === 0).filter((c) => !fuentes.some((f) => f.clase === c));
-  const huecos = [...datos.huecos, s2.huecos.trim(), vacias.length ? `Sin fuente encontrada en: ${vacias.join(', ')}.` : ''].filter(Boolean);
+  const vacias = CLASES.filter((c) => c !== 'Fallos' && (c !== 'Normativa' || citadas.length === 0)).filter((c) => !fuentes.some((f) => f.clase === c));
+  const sinFallos = fuentes.some((f) => f.clase === 'Fallos') ? '' : 'Fallos: la base propia todavía no tiene ninguno que aplique a este problema.';
+  const huecos = [sinFallos, ...datos.huecos, s2.huecos.trim(), vacias.length ? `Ninguna fuente de la Biblioteca elegida en: ${vacias.join(', ')}. Puede haber alguna que no se consideró aplicable.` : ''].filter(Boolean);
   const regla = s2.plazo.regla_id in REGLAS_PLAZO ? s2.plazo.regla_id : null;
   const notificacion = /^\d{4}-\d{2}-\d{2}$/.test(s2.plazo.notificacion) ? s2.plazo.notificacion : null;
   const { error: errorGuardar } = await admin
