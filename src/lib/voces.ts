@@ -81,3 +81,22 @@ export async function obtenerVoz(id: number): Promise<Voz | null> {
   if (r.error) throw new Error(r.error.message);
   return r.data as Voz | null;
 }
+
+/** Cuántas fuentes tiene cada voz (validadas o sugeridas). */
+export async function cantidadPorVoz(): Promise<Map<number, number>> {
+  const m = new Map<number, number>();
+  const pagina = 1000;
+  for (let desde = 0; ; desde += pagina) {
+    const r = await supabase
+      .from('fuente_voces')
+      .select('voz_id')
+      .in('estado', ['validada', 'sugerida'])
+      .order('id')
+      .range(desde, desde + pagina - 1);
+    if (r.error) throw new Error(r.error.message);
+    const lote = r.data as { voz_id: number }[];
+    for (const f of lote) m.set(f.voz_id, (m.get(f.voz_id) ?? 0) + 1);
+    if (lote.length < pagina) break;
+  }
+  return m;
+}

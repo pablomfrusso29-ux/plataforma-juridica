@@ -479,6 +479,9 @@
     },
     "indexar-fallos": {
       "verify_jwt": false
+    },
+    "sugerir-voces": {
+      "verify_jwt": false
     }
   },
 

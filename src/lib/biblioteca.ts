@@ -412,7 +412,9 @@ export type FuenteDeVoz = {
   /** Esta voz está sugerida y sin revisar para esa fuente. */
   sugerida: boolean;
   /** Ficha a la que lleva la tarjeta. */
-  destino: { pathname: '/biblioteca/[id]'; params: { id: string } } | { pathname: '/biblioteca/ccyc/[articulo]'; params: { articulo: string } };
+  destino: ReturnType<typeof destinoDeResultado>;
+  /** Si está, la tarjeta abre este enlace oficial en vez de una ficha. */
+  enlace?: string;
   /** Para ordenar la normativa: orden de la norma y del artículo. */
   jerarquia: [number, number];
 };
@@ -420,7 +422,7 @@ export type FuenteDeVoz = {
 type FilaArticuloVoz = { id: string; norma_id: string; orden: number; numero: string; epigrafe: string | null; texto_vigente: string | null };
 
 /** Tipos de fuente_voces que la pantalla de voz sabe mostrar. */
-const TIPOS_CON_FICHA = ['referencia', 'articulo', 'norma', 'ccyc'] as const;
+const TIPOS_CON_FICHA = ['referencia', 'articulo', 'norma', 'ccyc', 'sumario'] as const;
 
 /**
  * Todo lo que tiene una voz, separado por clase. Cuenta la voz validada de
@@ -435,13 +437,26 @@ export async function fuentesDeVoz(vozId: number): Promise<FuenteDeVoz[]> {
     .in('fuente_tipo', TIPOS_CON_FICHA as unknown as string[])
     .range(0, 4999);
   if (fv.error) throw new Error(fv.error.message);
-  const ids: Record<(typeof TIPOS_CON_FICHA)[number], string[]> = { referencia: [], articulo: [], norma: [], ccyc: [] };
+  const ids: Record<(typeof TIPOS_CON_FICHA)[number], string[]> = { referencia: [], articulo: [], norma: [], ccyc: [], sumario: [] };
   for (const f of fv.data as { fuente_tipo: (typeof TIPOS_CON_FICHA)[number]; fuente_id: string }[]) ids[f.fuente_tipo].push(f.fuente_id);
 
   const vacio = new Map<string, VozDeFuente[]>();
-  const [vRef, vArt, vNorma, vCcyc] = await Promise.all(
+  const [vRef, vArt, vNorma, vCcyc, vSum] = await Promise.all(
     TIPOS_CON_FICHA.map((t) => (ids[t].length ? vocesDeFuentes(t, ids[t]) : Promise.resolve(vacio))),
   );
+
+  // Un sumario con la voz trae a su fallo o dictamen, con la regla de ese sumario.
+  const sumarios = ids.sumario.length
+    ? await supabase.from('biblioteca_sumarios').select('id, referencia_id, orden, regla, estado').in('id', ids.sumario).order('orden')
+    : { data: [], error: null };
+  if (sumarios.error) throw new Error(sumarios.error.message);
+  const sumarioPorRef = new Map<number, { id: string; regla: string | null }>();
+  for (const x of sumarios.data as { id: string; referencia_id: number; regla: string | null; estado: string }[]) {
+    if (sumarioPorRef.has(x.referencia_id)) continue;
+    // La regla solo se muestra si el sumario está validado.
+    sumarioPorRef.set(x.referencia_id, { id: x.id, regla: x.estado === 'validado' ? x.regla : null });
+    if (!ids.referencia.includes(String(x.referencia_id))) ids.referencia.push(String(x.referencia_id));
+  }
 
   /** Las voces de la fuente, si según la regla esta voz cuenta para ella. */
   const cuenta = (mapa: Map<string, VozDeFuente[]>, id: string) => {
@@ -468,7 +483,8 @@ export async function fuentesDeVoz(vozId: number): Promise<FuenteDeVoz[]> {
   const filasRef = refs.data as unknown as FilaReferencia[];
   const reglas = await primerasReglas(filasRef.map((r) => r.id));
   for (const r of filasRef) {
-    const c = cuenta(vRef, String(r.id));
+    const sumario = sumarioPorRef.get(r.id);
+    const c = cuenta(vRef, String(r.id)) ?? (sumario ? cuenta(vSum, sumario.id) : null);
     if (!c) continue;
     const tipo = tipoDeCategoria(r.categoria);
     const norma = r.norma_id ? normaPorId.get(r.norma_id) : undefined;
@@ -479,10 +495,10 @@ export async function fuentesDeVoz(vozId: number): Promise<FuenteDeVoz[]> {
       titulo: tituloLimpio(r) || r.titulo.trim(),
       organo: organoDe(r),
       fecha: r.fecha,
-      regla: reglas.get(r.id) ?? null,
+      regla: (sumario?.regla ? recortar(sumario.regla, 280) : null) ?? reglas.get(r.id) ?? null,
       otrasVoces: c.otras,
       sugerida: c.sugerida,
-      destino: { pathname: '/biblioteca/[id]', params: { id: `r-${r.id}` } },
+      destino: destinoDeResultado({ tipo: 'referencia', fuente_id: String(r.id), norma_id: r.norma_id }),
       jerarquia: [norma?.orden ?? 999, 0],
     });
   }
@@ -502,7 +518,7 @@ export async function fuentesDeVoz(vozId: number): Promise<FuenteDeVoz[]> {
       regla: a.texto_vigente ? recortar(a.texto_vigente, 180) : null,
       otrasVoces: c.otras,
       sugerida: c.sugerida,
-      destino: { pathname: '/biblioteca/[id]', params: { id: `n-${a.norma_id}` } },
+      destino: destinoDeResultado({ tipo: 'articulo', fuente_id: a.id, norma_id: a.norma_id }),
       jerarquia: [norma?.orden ?? 999, a.orden],
     });
   }
@@ -521,8 +537,48 @@ export async function fuentesDeVoz(vozId: number): Promise<FuenteDeVoz[]> {
       regla: null,
       otrasVoces: c.otras,
       sugerida: c.sugerida,
-      destino: { pathname: '/biblioteca/[id]', params: { id: `n-${id}` } },
+      destino: destinoDeResultado({ tipo: 'norma', fuente_id: id, norma_id: id }),
       jerarquia: [n.orden ?? 999, -1],
+    });
+  }
+
+  // Fallos del índice propio de Tierra del Fuego: sus voces las puso la IA y
+  // nadie las revisó todavía, así que van como sugeridas.
+  const fallos = await supabase
+    .from('fallos_tdf')
+    .select('id, url, tribunal, fecha, caratula, numero, sumario, voz_ids')
+    .contains('voz_ids', [vozId])
+    .order('fecha', { ascending: false, nullsFirst: false })
+    .limit(200);
+  if (fallos.error) throw new Error(fallos.error.message);
+  const nombres = await nombresDeVoces(
+    (fallos.data as { voz_ids: number[] }[]).flatMap((f) => f.voz_ids).filter((id) => id !== vozId),
+  );
+  for (const f of fallos.data as {
+    id: number;
+    url: string;
+    tribunal: string | null;
+    fecha: string | null;
+    caratula: string | null;
+    numero: string | null;
+    sumario: string | null;
+    voz_ids: number[];
+  }[]) {
+    res.push({
+      clave: `f-${f.id}`,
+      clase: 'fallos',
+      tipo: 'fallo',
+      titulo: [f.caratula?.trim() || 'Fallo sin carátula', f.numero?.trim()].filter(Boolean).join(' — '),
+      organo: f.tribunal,
+      fecha: f.fecha,
+      regla: f.sumario ? recortar(f.sumario, 280) : null,
+      otrasVoces: f.voz_ids
+        .filter((id) => id !== vozId && nombres.has(id))
+        .map((id) => ({ id, nombre: nombres.get(id)!, sugerida: true })),
+      sugerida: true,
+      destino: destinoDeResultado({ tipo: 'fallo_tdf', fuente_id: String(f.id), norma_id: null }),
+      enlace: f.url,
+      jerarquia: [999, 0],
     });
   }
 
@@ -540,12 +596,21 @@ export async function fuentesDeVoz(vozId: number): Promise<FuenteDeVoz[]> {
       regla: null,
       otrasVoces: c.otras,
       sugerida: c.sugerida,
-      destino: { pathname: '/biblioteca/ccyc/[articulo]', params: { articulo: id } },
+      destino: destinoDeResultado({ tipo: 'ccyc', fuente_id: id, norma_id: null }),
       jerarquia: [999, Number(id)],
     });
   }
 
   return ordenarFuentesDeVoz(res);
+}
+
+/** Nombres de voces activas por id. */
+async function nombresDeVoces(ids: number[]): Promise<Map<number, string>> {
+  const unicos = [...new Set(ids)];
+  if (unicos.length === 0) return new Map();
+  const r = await supabase.from('voces').select('id, nombre').in('id', unicos).eq('activa', true);
+  if (r.error) return new Map();
+  return new Map((r.data as { id: number; nombre: string }[]).map((v) => [v.id, v.nombre]));
 }
 
 /** Normativa por jerarquía; precedentes y fallos, lo más reciente arriba; doctrina por obra. */
@@ -576,4 +641,136 @@ async function primerasReglas(refIds: number[]): Promise<Map<number, string>> {
 function recortar(t: string, n: number) {
   const limpio = t.replace(/\s+/g, ' ').trim();
   return limpio.length > n ? `${limpio.slice(0, n).replace(/\s+\S*$/, '')}…` : limpio;
+}
+
+// ── Búsqueda unificada (RPC buscar_biblioteca) ──────────────────────────────
+
+export type NombreClase = 'Normativa' | 'Precedentes' | 'Fallos' | 'Doctrina';
+export const CLASES: NombreClase[] = ['Normativa', 'Precedentes', 'Fallos', 'Doctrina'];
+
+export type Resultado = {
+  tipo: 'norma' | 'articulo' | 'reglamentacion' | 'referencia' | 'ccyc' | 'fallo_tdf';
+  fuente_id: string;
+  subtipo: TipoBiblioteca;
+  clase: NombreClase;
+  titulo: string;
+  organo: string | null;
+  fecha: string | null;
+  resumen: string | null;
+  url: string | null;
+  enlace_publico: boolean;
+  jerarquia: number | null;
+  rank: number;
+  norma_id: string | null;
+};
+
+/** Busca en toda la biblioteca: hasta `limite` resultados por clase. */
+export async function buscarBiblioteca(q: string, voces: number[] = [], limite = 60): Promise<Resultado[]> {
+  const r = await supabase.rpc('buscar_biblioteca', {
+    q: q.trim() || null,
+    voces: voces.length ? voces : null,
+    limite,
+  });
+  if (r.error) throw new Error(r.error.message);
+  return r.data as Resultado[];
+}
+
+/** Adónde lleva cada resultado. */
+export function destinoDeResultado(r: Pick<Resultado, 'tipo' | 'fuente_id' | 'norma_id'>) {
+  // Los fallos del índice propio se abren en el sitio oficial (ver abrirResultado); acá, el índice.
+  if (r.tipo === 'fallo_tdf') return { pathname: '/biblioteca/fallos' as const, params: {} };
+  if (r.tipo === 'referencia') return { pathname: '/biblioteca/[tipo]/[id]' as const, params: { tipo: 'referencia', id: r.fuente_id } };
+  if (r.tipo === 'ccyc') return { pathname: '/biblioteca/ccyc/[articulo]' as const, params: { articulo: r.fuente_id } };
+  if (r.tipo === 'norma') return { pathname: '/biblioteca/norma/[id]' as const, params: { id: r.fuente_id } };
+  return {
+    pathname: '/biblioteca/norma/[id]' as const,
+    params: { id: r.norma_id ?? '', ...(r.tipo === 'articulo' ? { articulo: r.fuente_id } : {}) },
+  };
+}
+
+// ── Norma con sus artículos, versiones, reglamentación y referencias ───────
+
+export type ArticuloDeNorma = Articulo & { vigente_segun: string | null };
+export type Version = { id: number; articulo_id: string; desde: string | null; hasta: string | null; fuente: string | null; texto: string | null };
+export type Modificacion = {
+  id: number;
+  articulo_id: string;
+  norma_modificatoria: string | null;
+  articulo_mod: string | null;
+  fecha: string | null;
+  fecha_texto: string | null;
+  tipo: string | null;
+  texto_anterior: string | null;
+  nota: string | null;
+};
+export type Reglamentacion = { id: number; articulo_id: string; norma: string | null; articulo: string | null; alcance: string | null; texto: string | null };
+export type ReferenciaDeArticulo = { id: number; articulo_id: string | null; tipo: TipoBiblioteca; titulo: string; fecha: string | null; enlacePublico: boolean };
+
+export type Norma = {
+  id: string;
+  tipo: string;
+  titulo: string;
+  ambito: string | null;
+  sancion: string | null;
+  promulgacion: string | null;
+  publicacion: string | null;
+  nota: string | null;
+  url: string | null;
+  articulos: ArticuloDeNorma[];
+  reglamentacion: Reglamentacion[];
+  referencias: ReferenciaDeArticulo[];
+};
+
+export async function obtenerNorma(id: string): Promise<Norma | null> {
+  const n = await supabase.from('biblioteca_normas').select('*').eq('id', id).maybeSingle();
+  if (n.error) throw new Error(n.error.message);
+  if (!n.data) return null;
+  const [a, refs] = await Promise.all([
+    supabase
+      .from('biblioteca_articulos')
+      .select('id, orden, numero, epigrafe, ubicacion, texto_vigente, derogado, vigente_segun')
+      .eq('norma_id', id)
+      .order('orden')
+      .range(0, 1999),
+    supabase
+      .from('biblioteca_referencias')
+      .select('id, articulo_id, categoria, titulo, fecha, url, enlace_interno')
+      .eq('norma_id', id)
+      .eq('requiere_revision', false)
+      .order('fecha', { ascending: false, nullsFirst: false })
+      .range(0, 1999),
+  ]);
+  if (a.error) throw new Error(a.error.message);
+  if (refs.error) throw new Error(refs.error.message);
+  const articulos = a.data as ArticuloDeNorma[];
+  const ids = articulos.map((x) => x.id);
+  const reg = ids.length
+    ? await supabase.from('biblioteca_reglamentacion').select('*').in('articulo_id', ids).order('id')
+    : { data: [], error: null };
+  if (reg.error) throw new Error(reg.error.message);
+  type FilaRef = { id: number; articulo_id: string | null; categoria: string; titulo: string; fecha: string | null; url: string | null; enlace_interno: boolean };
+  return {
+    ...(n.data as Omit<Norma, 'articulos' | 'reglamentacion' | 'referencias'>),
+    articulos,
+    reglamentacion: reg.data as Reglamentacion[],
+    referencias: (refs.data as FilaRef[]).map((r) => ({
+      id: r.id,
+      articulo_id: r.articulo_id,
+      tipo: tipoDeCategoria(r.categoria),
+      titulo: r.titulo.trim(),
+      fecha: r.fecha,
+      enlacePublico: !r.enlace_interno && !!enlacePublico(r.url),
+    })),
+  };
+}
+
+/** Línea de tiempo de un artículo: sus versiones por fecha y las modificaciones. */
+export async function historiaDeArticulo(articuloId: string): Promise<{ versiones: Version[]; modificaciones: Modificacion[] }> {
+  const [v, m] = await Promise.all([
+    supabase.from('biblioteca_versiones').select('*').eq('articulo_id', articuloId).order('desde', { ascending: false, nullsFirst: false }),
+    supabase.from('biblioteca_modificaciones').select('*').eq('articulo_id', articuloId).order('fecha', { ascending: false, nullsFirst: false }),
+  ]);
+  if (v.error) throw new Error(v.error.message);
+  if (m.error) throw new Error(m.error.message);
+  return { versiones: v.data as Version[], modificaciones: m.data as Modificacion[] };
 }

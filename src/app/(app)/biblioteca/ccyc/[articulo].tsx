@@ -221,7 +221,7 @@ function ColumnaArticulo({ v, conBotonComentario }: { v: VistaArticulo; conBoton
           <Pressable
             key={r.id}
             accessibilityRole="link"
-            onPress={() => router.push({ pathname: '/biblioteca/[id]', params: { id: r.id } })}
+            onPress={() => router.push({ pathname: '/biblioteca/[tipo]/[id]', params: { tipo: 'referencia', id: r.id.replace(/^r-/, '') } })}
             style={({ pressed }) => [
               { flexDirection: 'row', gap: 8, paddingVertical: 10, borderTopWidth: 1, borderTopColor: color.borde },
               pressed && { opacity: 0.6 },
