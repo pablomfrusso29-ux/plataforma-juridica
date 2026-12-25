@@ -1,0 +1,45 @@
+# Publica la versión web en EAS Hosting cada vez que se suma un cambio a main.
+# Corre en GitHub y no en los flujos de Expo, que tienen 60 minutos gratis por mes.
+# Necesita el secreto EXPO_TOKEN (Settings > Secrets and variables > Actions).
+name: Publicar web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Si entran dos cambios seguidos, se publican en orden.
+concurrency:
+  group: publicar-web
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Publicar web
+    # A mano también se publica solo lo que está en main.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Usa las variables públicas de .env.production.
+      - run: npx expo export --platform web
+      - name: Publicar en EAS Hosting
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Falta el secreto EXPO_TOKEN en la configuración del repositorio."
+            exit 1
+          fi
+          npx --yes eas-cli@28.5.0 deploy --prod --non-interactive

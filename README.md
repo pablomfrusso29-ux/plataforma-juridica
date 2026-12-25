@@ -343,7 +343,7 @@ Migración `20270121000000_buscar_por_voces.sql` y prueba `supabase/tests/99o-bu
 
 ## Publicación web
 
-La versión web se publica sola en Expo (EAS Hosting) cada vez que se suma un cambio a `main`. Lo hace el flujo `.eas/workflows/deploy.yml`, que usa las variables públicas de `.env.production`. El proyecto de Expo es `plataforma-juridica`, de la organización `plataforma-juridica`, y está conectado a este repositorio. El historial de publicaciones se ve en la pestaña Workflows del proyecto en expo.dev.
+La versión web se publica sola en Expo (EAS Hosting) cada vez que se suma un cambio a `main`. Lo hace GitHub Actions con `.github/workflows/publicar-web.yml`, que usa las variables públicas de `.env.production` y el secreto `EXPO_TOKEN` del repositorio (una clave de acceso de Expo; si vence o se borra, hay que cargar otra). El proyecto de Expo es `plataforma-juridica`, de la organización `plataforma-juridica`. El historial se ve en la pestaña Actions del repositorio, y desde ahí también se puede publicar a mano. Los flujos de Expo no se usan porque su plan gratuito tiene 60 minutos por mes.
 
 ## Probar la seguridad de la base
 
