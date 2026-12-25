@@ -527,6 +527,7 @@ function Mensaje({
   antes?: () => Promise<void>;
   onAnotado: (texto: string) => Promise<void>;
 }) {
+  const escritorio = useEscritorio();
   const envio = envioPara(caso, base);
   /** El texto corregido a mano, y el que había propuesto la app en ese momento. */
   const [propio, setPropio] = useState<{ texto: string; de: string } | null>(null);
@@ -581,7 +582,7 @@ function Mensaje({
         }}
         multiline
         maxLength={8000}
-        style={{ minHeight: envio.modo === 'whatsapp' && envio.texto.length < 60 ? 60 : 230 }}
+        style={{ minHeight: envio.modo === 'whatsapp' && envio.texto.length < 60 ? 60 : escritorio ? 230 : 290 }}
       />
       {origen && medioDelCaso(caso) !== 'otro' ? <TextoSuave>{origen}</TextoSuave> : null}
       {texto.includes(FALTA) ? <TextoSuave>Completá lo que falta para poder mandarlo.</TextoSuave> : null}
