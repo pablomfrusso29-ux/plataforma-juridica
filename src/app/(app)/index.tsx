@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Switch, Text, View } from 'react-native';
 
 import { AlertasDeHoy, JuiciosSinControl } from '@/components/Caducidad';
 import { color, radio } from '@/components/tema';
@@ -15,8 +15,8 @@ import {
   sincronizarAvisos,
   type EstadoAvisos,
 } from '@/lib/avisos';
-import { agendaPendiente, caducidades, caducidadesParaAvisos, marcarVencimiento, vencimientosParaAvisos, type JuicioConCaducidad } from '@/lib/datos';
-import { diasEntre, formatoDiaSemana, formatoLargo, hoyISO } from '@/lib/fechas';
+import { agendaPendiente, caducidades, caducidadesParaAvisos, marcarTarea, marcarVencimiento, tareasPendientes, vencimientosParaAvisos, type JuicioConCaducidad } from '@/lib/datos';
+import { diasEntre, formatoCorto, formatoDiaSemana, formatoLargo, hoyISO } from '@/lib/fechas';
 import type { VencimientoConCaso } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
@@ -58,13 +58,14 @@ export default function Hoy() {
             {datos && lista.length === 0 ? (
               <Tarjeta>
                 <Text style={{ fontSize: 16, fontWeight: '700', color: color.texto }}>Sin vencimientos esta semana</Text>
-                <TextoSuave>Los vencimientos se cargan desde cada caso.</TextoSuave>
+                <TextoSuave>Al abrir un caso desde el análisis, su plazo se agenda solo. Los demás se cargan desde cada caso.</TextoSuave>
               </Tarjeta>
             ) : null}
             <Grupo titulo="Atrasados" lista={atrasados} hoy={hoy} onCambio={recargar} />
             <Grupo titulo="Vencen hoy" lista={deHoy} hoy={hoy} onCambio={recargar} />
             <AlertasDeHoy lista={juicios.datos ?? []} />
             <Grupo titulo="Esta semana" lista={semana} hoy={hoy} onCambio={recargar} />
+            <TareasDeHoy />
           </>
         }
         derecha={
@@ -72,7 +73,7 @@ export default function Hoy() {
             <JuiciosSinControl lista={juicios.datos ?? []} />
             <AvisosYCalendario agenda={datos} juicios={juicios.datos} />
             <TextoSuave chico>
-              Los vencimientos los cargás vos. El control del plazo es siempre del profesional.
+              La app propone fechas con su norma; confirmalas siempre. El control del plazo es siempre del profesional.
             </TextoSuave>
           </>
         }
@@ -173,6 +174,67 @@ function AvisosYCalendario({ agenda, juicios }: { agenda: VencimientoConCaso[] |
     );
   }
   return null;
+}
+
+/** Cuántas tareas se ven antes de pedir el resto. */
+const TAREAS_A_LA_VISTA = 5;
+
+/** «Para hacer»: las tareas pendientes de todos los casos abiertos. */
+function TareasDeHoy() {
+  const { datos, error, recargar } = useCarga(tareasPendientes);
+  const [todas, setTodas] = useState(false);
+  const [errorAccion, setErrorAccion] = useState<string | null>(null);
+  if (error) return <Aviso texto={`No se pudieron cargar las tareas: ${error}`} />;
+  if (!datos || datos.length === 0) return null;
+  const visibles = todas ? datos : datos.slice(0, TAREAS_A_LA_VISTA);
+  return (
+    <Lista titulo={`Para hacer (${datos.length})`}>
+      {errorAccion ? <Aviso texto={errorAccion} /> : null}
+      {visibles.map((t) => (
+        <Fila key={t.id}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Switch
+              value={false}
+              accessibilityLabel={`Marcar como hecha: ${t.titulo}`}
+              onValueChange={async () => {
+                setErrorAccion(null);
+                try {
+                  await marcarTarea(t.id, true);
+                } catch (e) {
+                  setErrorAccion(e instanceof Error ? e.message : String(e));
+                }
+                await recargar();
+              }}
+            />
+            <Pressable
+              accessibilityRole="link"
+              disabled={!t.casos}
+              style={({ pressed }) => [{ flex: 1, gap: 2 }, pressed && { opacity: 0.6 }]}
+              onPress={() =>
+                t.casos &&
+                router.push(
+                  {
+                    pathname: '/clientes/[clienteId]/casos/[casoId]',
+                    params: { clienteId: t.casos.cliente_id, casoId: t.casos.id, vista: 'plazos' },
+                  },
+                  { withAnchor: true },
+                )
+              }>
+              <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '600', color: color.texto }}>{t.titulo}</Text>
+              <TextoSuave chico>
+                {[t.casos?.clientes?.nombre, t.casos?.titulo, t.fecha && `para el ${formatoCorto(t.fecha)}`].filter(Boolean).join(' · ')}
+              </TextoSuave>
+            </Pressable>
+          </View>
+        </Fila>
+      ))}
+      {datos.length > TAREAS_A_LA_VISTA ? (
+        <View style={{ padding: 8, alignItems: 'flex-start' }}>
+          <Boton titulo={todas ? 'Ver menos' : `Ver las ${datos.length}`} variante="texto" chico onPress={() => setTodas(!todas)} />
+        </View>
+      ) : null}
+    </Lista>
+  );
 }
 
 /** Dato destacado del encabezado; si hay algo que vence va en durazno, como el vencimiento del tablero. */

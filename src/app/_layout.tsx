@@ -25,6 +25,7 @@ function Navegacion() {
         <Stack.Screen name="ingresar" />
       </Stack.Protected>
       {/* Pública, con o sin sesión. */}
+      <Stack.Screen name="nueva-clave" />
       <Stack.Screen name="privacidad" />
       <Stack.Screen name="herramientas" />
     </Stack>

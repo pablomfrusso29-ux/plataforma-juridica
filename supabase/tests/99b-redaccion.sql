@@ -25,12 +25,19 @@ select count(*) from problema_escritos;
 update problema_escritos set texto = 'Intimo a la contratista…', editado_at = now() where id = :'e1';
 \echo '-- debe fallar: A cambia el estado (lo maneja el servidor)'
 update problema_escritos set estado = 'generando' where id = :'e1';
-\echo '-- debe fallar: A inserta un proyecto a mano (lo redacta el servidor)'
+\echo '-- debe fallar: A inserta un proyecto sin terminar (lo redacta el servidor)'
 insert into problema_escritos (problema_id, tipo, titulo, lado) values (:'p1', 'nota', 'Nota', 'particular');
+\echo '-- debe fallar: A lo hace pasar por redactado con IA'
+insert into problema_escritos (problema_id, tipo, titulo, lado, estado, texto, modelo) values (:'p1', 'nota', 'Nota', 'particular', 'listo', 'x', 'm');
+\echo '-- ok: A crea uno desde una plantilla (20270120000000_datos_y_plantillas.sql) y lo borra'
+insert into problema_escritos (problema_id, tipo, titulo, lado, estado, texto) values (:'p1', 'reposicion', 'Recurso', 'particular', 'listo', 'x') returning id as e2 \gset
+delete from problema_escritos where id = :'e2';
 
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 \echo '-- B no ve el proyecto de A (0)'
 select count(*) from problema_escritos;
+\echo '-- debe fallar: B crea una plantilla en el problema de A'
+insert into problema_escritos (problema_id, tipo, titulo, lado, estado, texto) values (:'p1', 'nota', 'Nota', 'particular', 'listo', 'x');
 \echo '-- B no puede borrarlo (DELETE 0)'
 delete from problema_escritos where id = :'e1';
 

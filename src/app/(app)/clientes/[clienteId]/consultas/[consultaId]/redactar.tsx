@@ -5,26 +5,38 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Modal, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PanelDocumento } from '@/components/CitaVerificable';
 import { Presentar } from '@/components/Presentar';
-import { Item, Seccion } from '@/components/secciones';
+import { Desplegable, Enlace, Item, Seccion } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Aviso, BotonBorrar, Boton, Campo, Cargando, Columnas, Pantalla, Selector, Tarjeta, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { nombreCorto } from '@/lib/citas';
-import { borrarEscritoProblema, guardarEscritoProblema, obtenerEscritoProblema, obtenerTablero, pedirRedaccion } from '@/lib/datos';
+import { useAuth } from '@/lib/auth';
+import {
+  borrarEscritoProblema,
+  crearDesdePlantilla,
+  datosParaCompletar,
+  guardarEscritoProblema,
+  obtenerEscritoProblema,
+  obtenerTablero,
+  pedirRedaccion,
+} from '@/lib/datos';
+import { ESCRITOS, type Escrito } from '@/lib/escritos/catalogo';
+import { completarDatos, conMarcas, DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto, type DatoDelEscrito } from '@/lib/escritos/completar';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import {
   AVISO_PROYECTO,
   buscarRedaccion,
-  faltantesEnTexto,
   fuentesParaRedactar,
   NOMBRE_LADO,
   redaccionesDelLado,
   type Lado,
 } from '@/lib/redaccion';
+import { hoyISO } from '@/lib/fechas';
+import { armarEscrito, escritoDelProblema } from '@/lib/tablero';
 import { NOMBRE_POSICION, type FuenteProblema, type Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
@@ -54,8 +66,7 @@ export default function Redactar() {
     <Proyecto key={escritoId} escritoId={escritoId} fuentes={fuentes} problema={p} clienteId={clienteId} />
   ) : (
     <Pedido
-      problemaId={problemaId}
-      problemaTitulo={p.titulo}
+      problema={p}
       ladoInicial={p.lado ?? 'particular'}
       tipoInicial={tipoParam ?? null}
       paso={paso ?? null}
@@ -71,16 +82,14 @@ export default function Redactar() {
 }
 
 function Pedido({
-  problemaId,
-  problemaTitulo,
+  problema,
   ladoInicial,
   tipoInicial,
   paso,
   fuentes,
   onCreado,
 }: {
-  problemaId: string;
-  problemaTitulo: string;
+  problema: Problema;
   ladoInicial: Lado;
   tipoInicial: string | null;
   paso: string | null;
@@ -96,9 +105,23 @@ function Pedido({
   const elegido = buscarRedaccion(tipo);
   const citables = fuentesParaRedactar(fuentes);
   const sinCotejar = citables.filter((f) => f.cotejada_el === null).length;
+  const sugerida = escritoDelProblema(problema);
+  const plantillas = sugerida ? [sugerida, ...ESCRITOS.filter((x) => x !== sugerida)] : ESCRITOS;
+
+  async function usarPlantilla(x: Escrito) {
+    setEnviando(true);
+    setError(null);
+    try {
+      const texto = conMarcas(armarEscrito(x, problema, fuentes, hoyISO()));
+      onCreado(await crearDesdePlantilla({ problema_id: problema.id, tipo: x.id, titulo: x.titulo, lado, paso, texto }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setEnviando(false);
+    }
+  }
 
   return (
-    <Pantalla arriba={false} doble sobre={problemaTitulo} titulo={elegido ? elegido.titulo : 'Elegí el escrito'}>
+    <Pantalla arriba={false} doble sobre={problema.titulo} titulo={elegido ? elegido.titulo : 'Elegí el escrito'}>
       <Stack.Screen options={{ title: 'Redactar escrito' }} />
       <Columnas
         proporcion={1.6}
@@ -137,7 +160,7 @@ function Pedido({
                 setEnviando(true);
                 setError(null);
                 try {
-                  onCreado(await pedirRedaccion({ problemaId, tipo: elegido.id, lado, paso, indicaciones }));
+                  onCreado(await pedirRedaccion({ problemaId: problema.id, tipo: elegido.id, lado, paso, indicaciones }));
                 } catch (e) {
                   setError(e instanceof Error ? e.message : String(e));
                   setEnviando(false);
@@ -151,6 +174,31 @@ function Pedido({
         }
         derecha={
           <>
+            <Seccion titulo="Sin IA">
+              <TextoSuave>
+                Empezá desde una plantilla con los hechos y las citas del análisis. No usa el cupo.
+              </TextoSuave>
+              <Desplegable titulo="Elegir una plantilla">
+                {(cerrar) => (
+                  <>
+                    {plantillas.map((x) => (
+                      <Pressable
+                        key={x.id}
+                        accessibilityRole="button"
+                        disabled={enviando}
+                        onPress={() => usarPlantilla(x)}
+                        style={({ pressed }) => [{ minHeight: 44, justifyContent: 'center' }, pressed && { opacity: 0.6 }]}>
+                        <Text style={{ fontSize: 15, lineHeight: 21, color: color.primario }}>
+                          {x.titulo}
+                          {x === sugerida ? ' (sugerida)' : ''}
+                        </Text>
+                      </Pressable>
+                    ))}
+                    <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
+                  </>
+                )}
+              </Desplegable>
+            </Seccion>
             {paso ? (
               <Seccion titulo="Paso de la estrategia">
                 <Text style={{ fontSize: 15, lineHeight: 22, color: color.texto }}>{paso}</Text>
@@ -193,7 +241,13 @@ function Proyecto({
   problema: Problema;
   clienteId: string;
 }) {
+  const { sesion } = useAuth();
   const { datos: e, error, cargando, recargar } = useCarga(() => obtenerEscritoProblema(escritoId), escritoId);
+  // Lo ya cargado se completa acá, sin pasar por la IA. Si no se puede leer, quedan las marcas.
+  const { datos: cargados, recargar: releerCargados } = useCarga(
+    async () => (sesion ? datosParaCompletar(clienteId, problema.caso_id, sesion.user.id) : null),
+    `${clienteId}-${problema.caso_id}`,
+  );
   const [texto, setTexto] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
@@ -223,18 +277,24 @@ function Proyecto({
     );
   }
 
-  const actual = texto ?? e.texto ?? '';
+  // Lo presentado se muestra tal como se presentó.
+  const completado = completarDatos(texto ?? e.texto ?? '', (!e.presentado_el && cargados) || {});
+  // Mientras se escribe no se toca el texto: cambiaría debajo del cursor.
+  const actual = texto ?? completado.texto;
   // En la web el campo no crece solo: se calcula el alto por renglones.
   const porRenglon = !ancho ? 34 : vista ? 60 : 85;
   const renglones = actual.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / porRenglon)), 0);
-  const faltan = faltantesEnTexto(actual);
+  const faltan = pendientesDelTexto(actual);
+  const sinCargar = e.presentado_el ? [] : completado.sinCargar;
+  // El servidor avisa aparte las citas que no pudo verificar.
+  const avisosDeCitas = e.faltantes.filter((x) => x.startsWith('La IA marcó una cita'));
   const citadas = fuentes.filter((f) => e.fuentes_ids.includes(f.id));
 
-  const conCambios = texto !== null && texto !== e.texto;
+  const conCambios = actual !== (e.texto ?? '');
 
   async function guardar() {
     await guardarEscritoProblema(escritoId, { texto: actual });
-    await recargar();
+    await Promise.all([recargar(), releerCargados()]);
     setTexto(null);
   }
 
@@ -291,7 +351,13 @@ function Proyecto({
                 }}
                 onCambio={recargar}
               />
-              {e.presentado_el ? null : <TextoSuave chico>{AVISO_PROYECTO}</TextoSuave>}
+              {e.presentado_el || !e.modelo ? null : <TextoSuave chico>{AVISO_PROYECTO}</TextoSuave>}
+              {texto === null && completado.completadas > 0 ? (
+                <Aviso
+                  tono="primario"
+                  texto={`${completado.completadas === 1 ? 'Se completó 1 dato' : `Se completaron ${completado.completadas} datos`} con lo que ya tenías cargado. Revisalos antes de presentar.`}
+                />
+              ) : null}
               <TextInput
                 value={actual}
                 onChangeText={setTexto}
@@ -320,20 +386,19 @@ function Proyecto({
               </Tarjeta>
             ) : (
               <>
-                {!e.presentado_el && (faltan.length || e.faltantes.length) ? (
+                {!e.presentado_el && (faltan.length > 0 || avisosDeCitas.length > 0) ? (
                   <Seccion titulo="Para completar antes de presentar">
-                    <TextoSuave chico>
-                      {faltan.length} {faltan.length === 1 ? 'marca' : 'marcas'} «[completar: …]» en el texto
-                    </TextoSuave>
-                    {(e.faltantes.length ? e.faltantes : faltan).map((x, i) => (
+                    <TextoSuave chico>Están marcados «[completar: …]» en el texto.</TextoSuave>
+                    {[...faltan, ...avisosDeCitas].map((x, i) => (
                       <Item key={i}>
                         <Text style={{ fontSize: 15, lineHeight: 21, color: color.texto }}>{x}</Text>
                       </Item>
                     ))}
                   </Seccion>
                 ) : null}
+                {sinCargar.length > 0 ? <CargarUnaVez faltan={sinCargar} clienteId={clienteId} casoId={problema.caso_id} /> : null}
                 <Seccion titulo={`Fuentes citadas (${citadas.length})`}>
-                  {citadas.length === 0 ? <TextoSuave>El proyecto no cita fuentes del tablero.</TextoSuave> : null}
+                  {citadas.length === 0 ? <TextoSuave>{e.modelo ? 'El proyecto no cita fuentes del tablero.' : 'En una plantilla, las citas van dentro del texto.'}</TextoSuave> : null}
                   {citadas.map((f) => (
                     <Item key={f.id}>
                       <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.texto }}>{nombreCorto(f.titulo).corto}</Text>
@@ -349,7 +414,7 @@ function Proyecto({
       ) : null}
 
       <View style={[estilos.fila, { gap: 6 }]}>
-        {e.estado !== 'generando' ? (
+        {e.estado !== 'generando' && (e.modelo || e.estado === 'error') ? (
           <Boton
             titulo="Volver a redactar"
             variante="secundario"
@@ -376,5 +441,42 @@ function Proyecto({
         </SafeAreaView>
       </Modal>
     </Pantalla>
+  );
+}
+
+/** Lo que, si se carga, se completa solo en este y en los próximos escritos. */
+function CargarUnaVez({ faltan, clienteId, casoId }: { faltan: DatoDelEscrito[]; clienteId: string; casoId: string | null }) {
+  const de = (donde: 'cliente' | 'expediente' | 'cuenta') => faltan.filter((d) => DONDE_SE_CARGA[d] === donde).map((d) => NOMBRE_DATO[d]);
+  const cuenta = de('cuenta');
+  const cliente = de('cliente');
+  const expediente = casoId ? de('expediente') : [];
+  if (cuenta.length + cliente.length + expediente.length === 0) return null;
+  return (
+    <Seccion titulo="Cargalos una vez">
+      <TextoSuave>Se completan solos en todos los escritos.</TextoSuave>
+      {cuenta.length > 0 ? (
+        <Item>
+          <TextoSuave>{cuenta.join(', ')}</TextoSuave>
+          <Enlace texto="Ir a Cuenta" onPress={() => router.push('/cuenta')} />
+        </Item>
+      ) : null}
+      {cliente.length > 0 ? (
+        <Item>
+          <TextoSuave>{cliente.join(', ')}</TextoSuave>
+          <Enlace texto="Editar el cliente" onPress={() => router.push({ pathname: '/clientes/[clienteId]/editar', params: { clienteId } })} />
+        </Item>
+      ) : null}
+      {casoId && expediente.length > 0 ? (
+        <Item>
+          <TextoSuave>{expediente.join(', ')}</TextoSuave>
+          <Enlace
+            texto="Ver los expedientes del caso"
+            onPress={() =>
+              router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]', params: { clienteId, casoId, vista: 'actuaciones' } })
+            }
+          />
+        </Item>
+      ) : null}
+    </Seccion>
   );
 }

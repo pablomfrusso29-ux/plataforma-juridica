@@ -261,7 +261,7 @@ function Botones({ x, agendable, principal, redaccion, acciones }: { x: PasoAMos
         )
       ) : null}
       {!agendable ? null : acciones.agendados === null ? (
-        principal ? <TextoSuave chico>Aceptá el problema para poder pasarlo a «Tareas y plazos».</TextoSuave> : null
+        principal ? <TextoSuave chico>Abrí el caso para poder pasarlo a «Tareas y plazos».</TextoSuave> : null
       ) : agendado ? (
         <Text style={{ fontSize: 15, lineHeight: 22, fontWeight: '600', color: color.ok }}>✓ En «Tareas y plazos»</Text>
       ) : (

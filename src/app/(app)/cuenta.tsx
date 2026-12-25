@@ -8,7 +8,7 @@ import { Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Pantalla, Tarjeta, TextoSuave } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { guardarMinutosEstimados, minutosEstimados } from '@/lib/datos';
+import { guardarMinutosEstimados, guardarMisDatos, minutosEstimados, misDatos, type MisDatos } from '@/lib/datos';
 import { supabase } from '@/lib/supabase';
 
 export default function Cuenta() {
@@ -24,6 +24,7 @@ export default function Cuenta() {
         <TextoSuave chico>Jurisdicción: Tierra del Fuego</TextoSuave>
       </Tarjeta>
       {sesion ? <SeccionEstudio userId={sesion.user.id} /> : null}
+      {sesion ? <DatosParaEscritos userId={sesion.user.id} /> : null}
       <SeccionCupo />
       {sesion ? <MinutosEstimados userId={sesion.user.id} /> : null}
       <Boton
@@ -40,6 +41,72 @@ export default function Cuenta() {
         Política de privacidad
       </Link>
     </Pantalla>
+  );
+}
+
+const CAMPOS_PROPIOS: { clave: keyof MisDatos; etiqueta: string }[] = [
+  { clave: 'nombre', etiqueta: 'Nombre y apellido' },
+  { clave: 'matricula', etiqueta: 'Matrícula' },
+  { clave: 'domicilio_constituido', etiqueta: 'Domicilio constituido' },
+  { clave: 'domicilio_electronico', etiqueta: 'Domicilio electrónico' },
+];
+
+/** Se cargan una vez y se completan solos en cada escrito. */
+function DatosParaEscritos({ userId }: { userId: string }) {
+  const [datos, setDatos] = useState<MisDatos | null>(null);
+  const [mensaje, setMensaje] = useState<{ texto: string; tono: 'urgente' | 'primario' } | null>(null);
+  const [guardando, setGuardando] = useState(false);
+
+  useEffect(() => {
+    misDatos(userId)
+      .then(setDatos)
+      .catch((e) => setMensaje({ texto: e instanceof Error ? e.message : String(e), tono: 'urgente' }));
+  }, [userId]);
+
+  return (
+    <Seccion titulo="Tus datos para los escritos">
+      <TextoSuave chico>Cargalos una vez: se completan solos en cada escrito. No se mandan a la IA.</TextoSuave>
+      {datos
+        ? CAMPOS_PROPIOS.map((c) => (
+            <Campo
+              key={c.clave}
+              etiqueta={c.etiqueta}
+              value={datos[c.clave] ?? ''}
+              onChangeText={(t) => {
+                setMensaje(null);
+                setDatos({ ...datos, [c.clave]: t });
+              }}
+            />
+          ))
+        : null}
+      {mensaje ? <Aviso texto={mensaje.texto} tono={mensaje.tono} /> : null}
+      <View style={{ flexDirection: 'row' }}>
+        <Boton
+          titulo="Guardar mis datos"
+          chico
+          cargando={guardando}
+          deshabilitado={!datos}
+          onPress={async () => {
+            if (!datos) return;
+            setGuardando(true);
+            try {
+              const t = (x: string | null) => x?.trim() || null;
+              await guardarMisDatos(userId, {
+                nombre: t(datos.nombre),
+                matricula: t(datos.matricula),
+                domicilio_constituido: t(datos.domicilio_constituido),
+                domicilio_electronico: t(datos.domicilio_electronico),
+              });
+              setMensaje({ texto: 'Guardado.', tono: 'primario' });
+            } catch (e) {
+              setMensaje({ texto: e instanceof Error ? e.message : String(e), tono: 'urgente' });
+            } finally {
+              setGuardando(false);
+            }
+          }}
+        />
+      </View>
+    </Seccion>
   );
 }
 

@@ -16,10 +16,13 @@ import { Aviso, Boton, Campo, Selector, TextoSuave } from './ui';
 
 export function FormularioExpediente({
   inicial,
+  sugerir,
   textoBoton,
   onGuardar,
 }: {
   inicial?: Partial<DatosExpediente>;
+  /** En el alta: lo que se propone para cada tipo con los datos del caso. */
+  sugerir?: (tipo: TipoExpediente) => Partial<DatosExpediente>;
   textoBoton: string;
   onGuardar: (datos: DatosExpediente) => Promise<void>;
 }) {
@@ -33,6 +36,17 @@ export function FormularioExpediente({
   const [enlace, setEnlace] = useState(inicial?.enlace_kayen ?? '');
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+
+  function cambiarTipo(nuevo: TipoExpediente) {
+    const antes = sugerir?.(tipo);
+    const ahora = sugerir?.(nuevo);
+    setTipo(nuevo);
+    if (!antes || !ahora) return;
+    // Solo cambia lo propuesto que el abogado no tocó.
+    if (caratula === (antes.caratula ?? '')) setCaratula(ahora.caratula ?? '');
+    if (organismo === (antes.organismo ?? '')) setOrganismo(ahora.organismo ?? '');
+    if (rol === (antes.rol_cliente ?? null)) setRol(ahora.rol_cliente ?? null);
+  }
 
   async function guardar() {
     setError(null);
@@ -84,7 +98,7 @@ export function FormularioExpediente({
         etiqueta="Tipo"
         opciones={opciones(NOMBRE_TIPO_EXPEDIENTE)}
         valor={tipo}
-        onCambio={(v) => v && setTipo(v)}
+        onCambio={(v) => v && cambiarTipo(v)}
       />
       <Campo etiqueta="Número" value={numero} onChangeText={setNumero} placeholder="Ej.: 1234/2026" />
       <Campo

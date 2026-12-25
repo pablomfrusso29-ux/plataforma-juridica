@@ -41,7 +41,6 @@ export function Etapas({
 }) {
   const [eligiendo, setEligiendo] = useState(false);
   const cerrado = etapa === 'cerrado';
-  const iGeneral = GENERALES.indexOf(etapa);
 
   return (
     <>
@@ -57,11 +56,12 @@ export function Etapas({
                 }}
               />
             ))
-          : GENERALES.map((e, i) => (
+          : GENERALES.map((e) => (
               <Ficha
                 key={e}
                 nombre={NOMBRE_ETAPA[e]}
-                estado={e === etapa ? 'actual' : i < iGeneral ? 'hecho' : 'falta'}
+                // Sin tipo de caso no se sabe por cuáles pasó: no se tilda ninguna.
+                estado={e === etapa ? 'actual' : 'falta'}
                 onPress={() => {
                   if (e !== etapa) onEtapa(e);
                 }}
