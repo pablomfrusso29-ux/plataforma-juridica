@@ -405,6 +405,55 @@ export type Problema = {
   plazo_sugerido: PlazoSugerido | null;
   escrito_sugerido: string | null;
   tablero_huecos: string | null;
+  /** Qué cambió en el último análisis por las respuestas nuevas. Falta si la base no tiene la migración. */
+  cambios?: CambioPorRespuesta[];
+};
+
+/** De dónde salió una respuesta de «Falta saber». */
+export type OrigenRespuesta = 'cliente' | 'documento' | 'organismo' | 'otra_persona';
+
+export const NOMBRE_ORIGEN: Record<OrigenRespuesta, string> = {
+  cliente: 'Cliente',
+  documento: 'Documento',
+  organismo: 'Organismo',
+  otra_persona: 'Otra persona',
+};
+
+export type CambioPorRespuesta = { pregunta: string | null; respuesta: string; origen: OrigenRespuesta | null; cambio: string };
+
+export type RespuestaProblema = {
+  id: string;
+  problema_id: string;
+  /** Texto de la pregunta de «Falta saber»; null si es un dato que nadie había preguntado. */
+  pregunta: string | null;
+  respuesta: string;
+  origen: OrigenRespuesta | null;
+  /** Se intentó averiguar y no se pudo. */
+  sin_dato: boolean;
+  /** Lo que se dijo, copiado del audio o del texto, y en qué minuto. */
+  pasaje: string | null;
+  ubicacion: string | null;
+  /** Cuándo la tomó el análisis; null si todavía no la usó. */
+  usada_el: string | null;
+};
+
+/** Un dato que el servidor encontró en un texto o un audio, antes de que lo confirme el abogado. */
+export type ItemDeCarga = Pick<RespuestaProblema, 'pregunta' | 'respuesta' | 'pasaje' | 'ubicacion'> & {
+  origen: OrigenRespuesta;
+  /** Por qué conviene revisarlo; null si está claro. */
+  duda: string | null;
+};
+
+/** Un texto o un audio que el servidor reparte entre las preguntas. */
+export type CargaRespuestas = {
+  id: string;
+  problema_id: string;
+  entrevista_id: string | null;
+  estado: 'pendiente' | 'repartiendo' | 'lista' | 'error' | 'revisada';
+  error: string | null;
+  items: ItemDeCarga[];
+  iniciado_at: string | null;
+  entrevistas: Pick<Entrevista, 'estado' | 'error_mensaje'> | null;
 };
 
 /** Etapa del armado del tablero de un problema. */

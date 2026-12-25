@@ -333,6 +333,8 @@ psql -d pjtest -1 -f supabase/migrations/20270113000000_etapas_por_tipo.sql
 psql -d pjtest -f supabase/tests/99h-etapas-por-tipo.sql
 psql -d pjtest -1 -f supabase/migrations/20270114000000_decisiones_del_tablero.sql
 psql -d pjtest -f supabase/tests/99i-decisiones.sql
+psql -d pjtest -1 -f supabase/migrations/20270115000000_respuestas_falta_saber.sql
+psql -d pjtest -f supabase/tests/99j-respuestas.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.

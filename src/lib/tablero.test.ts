@@ -319,12 +319,15 @@ test('los huecos se separan de a uno', () => {
   assert.deepEqual(huecosDelTablero({ tablero_huecos: null }), []);
 });
 
-/** Una función sin dependencias del servidor, para probarla acá. */
-function funcionDelServidor(nombre: string) {
+/** Una función del servidor, para probarla acá; `con` son las otras funciones que usa. */
+function funcionDelServidor(nombre: string, con: string[] = []) {
   const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
-  const desde = fn.indexOf(`function ${nombre}<`);
-  assert.ok(desde > 0, nombre);
-  const js = ts.transpile(fn.slice(desde, fn.indexOf('\n}\n', desde) + 2), { target: ts.ScriptTarget.ES2022 });
+  const codigo = [nombre, ...con].map((x) => {
+    const desde = fn.search(new RegExp(`^function ${x}[<(]`, 'm'));
+    assert.ok(desde > 0, x);
+    return fn.slice(desde, fn.indexOf('\n}\n', desde) + 2);
+  });
+  const js = ts.transpile(codigo.join('\n'), { target: ts.ScriptTarget.ES2022 });
   return new Function(`${js}; return ${nombre};`)();
 }
 
@@ -347,4 +350,77 @@ test('la IA busca fallos por cuestión y no escribe fechas relativas', () => {
   assert.match(fn, /required: \['voces', 'ccyc', 'busqueda', 'cuestiones'\]/);
   assert.match(fn, /En ningún campo escribas «hoy»/);
   assert.match(fn, /un paso para pedirla, con el escrito "pedido-suspension"/);
+});
+
+test('el informe separa lo averiguado de lo que sigue pendiente', () => {
+  const texto = armarInforme({
+    consulta: { titulo: 'Filtraciones', fecha: '2026-12-20', analisis_resumen: null },
+    problemas: [problema()],
+    fuentes: [],
+    voces: {},
+    respuestas: [
+      { id: 'r1', problema_id: 'p1', pregunta: '¿Reclamó por escrito?', respuesta: 'Sí, por mail.', origen: 'cliente', sin_dato: false, pasaje: null, ubicacion: null, usada_el: null },
+    ],
+    hoy: '2026-12-20',
+  });
+  assert.ok(texto.includes('### Datos averiguados\n\n- ¿Reclamó por escrito? Sí, por mail. (Cliente)'));
+  assert.ok(texto.includes('### Preguntas pendientes al cliente\n\n- ¿La terraza es de uso exclusivo?'));
+});
+
+test('cada cambio queda atado a una respuesta nueva', () => {
+  const cambios = funcionDelServidor('cambiosPorRespuestas');
+  const respuestas = [
+    { id: 'a', pregunta: '¿Qué día fue?', respuesta: 'El lunes.', origen: 'cliente', sin_dato: false },
+    { id: 'b', pregunta: '¿Hay garantía?', respuesta: 'Sí.', origen: 'documento', sin_dato: false },
+  ];
+  assert.deepEqual(
+    cambios(
+      [
+        { ref: 'R2', cambio: ' Hay que constituirla antes. ' },
+        { ref: 'R1', cambio: 'Ya estaba usada.' },
+        { ref: 'R9', cambio: 'No existe.' },
+        { ref: 'otra', cambio: 'Sin número.' },
+      ],
+      respuestas,
+      new Set(['b']),
+    ),
+    [{ pregunta: '¿Hay garantía?', respuesta: 'Sí.', origen: 'documento', cambio: 'Hay que constituirla antes.' }],
+  );
+});
+
+test('el minuto del pasaje se estima dentro de un tramo largo', () => {
+  const minuto = funcionDelServidor('minutoDe', ['plegar']);
+  const segmentos = [
+    { inicio: 0, fin: 60, texto: 'Hola, cómo le va.' },
+    { inicio: 60, fin: 180, texto: `${'a'.repeat(49)} La firmó el ministro. ${'b'.repeat(28)}` },
+  ];
+  assert.equal(minuto('la firmó  el ministro.', segmentos), 'min 2:00');
+  assert.equal(minuto('no se dijo nunca', segmentos), null);
+});
+
+test('la opción elegida pasa al análisis nuevo aunque el paso cambie de nombre', () => {
+  const elegidas = funcionDelServidor('opcionesElegidas');
+  const llevar = funcionDelServidor('llevarDecisiones');
+  const opcion = (titulo: string, escrito: string | null) => ({ titulo, escrito });
+  const vieja = [
+    { paso: 'Elegir hoy entre apelar o pagar', opciones: [opcion('Apelar con depósito', 'apelacion-sancion'), opcion('Pagar el 50 %', 'nota')] },
+    { paso: 'Reunir los correos', opciones: [] },
+  ];
+  const pasar = (titulo: string, opciones: ReturnType<typeof opcion>[]) => {
+    const d = { [vieja[0].paso]: titulo };
+    return llevar(elegidas(vieja, d), d, [{ paso: 'Elegir entre apelar o pagar', opciones }]);
+  };
+  // Mismo escrito, otro título: el caso real de la multa.
+  assert.deepEqual(pasar('Apelar con depósito', [opcion('Apelar la multa', 'apelacion-sancion'), opcion('Pagar el 50 %', 'nota')]), { 'Elegir entre apelar o pagar': 'Apelar la multa' });
+  // Mismo título.
+  assert.deepEqual(pasar('Pagar el 50 %', [opcion('Apelar la multa', 'apelacion-sancion'), opcion('Pagar el 50 %', 'nota')]), { 'Elegir entre apelar o pagar': 'Pagar el 50 %' });
+  // Con dudas no se marca nada: una nota puede ser otra cosa y dos apelaciones no son la misma.
+  assert.deepEqual(Object.keys(pasar('Pagar el 50 %', [opcion('Pedir vista', 'nota')])), [vieja[0].paso]);
+  assert.deepEqual(Object.keys(pasar('Apelar con depósito', [opcion('Apelar todo', 'apelacion-sancion'), opcion('Apelar el monto', 'apelacion-sancion')])), [vieja[0].paso]);
+  // Si el abogado cambió la elección mientras corría el análisis, no se pisa.
+  const otra = { [vieja[0].paso]: 'Pagar el 50 %' };
+  assert.deepEqual(llevar(elegidas(vieja, { [vieja[0].paso]: 'Apelar con depósito' }), otra, [{ paso: 'Nuevo', opciones: [opcion('Apelar con depósito', 'apelacion-sancion')] }]), otra);
+  // Tableros viejos: pasos como texto, sin opciones.
+  assert.deepEqual(elegidas(['Presentar el recurso'], {}), []);
+  assert.deepEqual(elegidas(null, {}), []);
 });

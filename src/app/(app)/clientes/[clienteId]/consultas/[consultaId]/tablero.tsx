@@ -9,6 +9,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { MatrizArgumentos } from '@/components/Argumentos';
 import { PanelDocumento } from '@/components/CitaVerificable';
+import { SeccionFaltaSaber, useCargasDeRespuestas } from '@/components/Respuestas';
 import {
   AccionesDeFuente,
   ContenidoApartado,
@@ -41,7 +42,6 @@ import {
 import { formatoLargo, hoyISO } from '@/lib/fechas';
 import { fechaDelEncabezado, paraAgendar } from '@/lib/que-hacer';
 import {
-  agruparPorClase,
   APARTADOS,
   avisoPlazoCorto,
   cuentaDeApartado,
@@ -56,13 +56,20 @@ import {
   tableroEnCurso,
   type Apartado,
 } from '@/lib/tablero';
-import { CLASES_FUENTE, type FuenteProblema, type Problema } from '@/lib/tipos';
+import { filtroVigente, fuentesVisibles, pasaElFiltro, SIN_FILTRO, type FiltroFuentes } from '@/lib/filtroFuentes';
+import { estadoDeFaltaSaber } from '@/lib/respuestas';
+import { type FuenteProblema, type Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
 const ANCHO_MENU = 220;
 
 export default function TableroAnalisis() {
-  const { clienteId, consultaId, apartado: pedido } = useLocalSearchParams<{ clienteId: string; consultaId: string; apartado?: string }>();
+  const { clienteId, consultaId, apartado: pedido, problemaId: problemaPedido } = useLocalSearchParams<{
+    clienteId: string;
+    consultaId: string;
+    apartado?: string;
+    problemaId?: string;
+  }>();
   const { datos, error, cargando, recargar } = useCarga(() => obtenerTablero(consultaId), consultaId);
   /** Entran el menú, el contenido y el documento lado a lado. */
   const ancha = useEscritorio();
@@ -70,10 +77,11 @@ export default function TableroAnalisis() {
   const [ahora, setAhora] = useState(() => Date.now());
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [apartado, setApartado] = useState<Apartado>(() => APARTADOS.find((a) => a.id === pedido)?.id ?? 'hacer');
-  const [elegidoId, setElegidoId] = useState<string | null>(null);
+  const [elegidoId, setElegidoId] = useState<string | null>(problemaPedido ?? null);
   const [verDescartados, setVerDescartados] = useState(false);
   const [reanalizando, setReanalizando] = useState(false);
   const [vistaId, setVistaId] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<FiltroFuentes>(SIN_FILTRO);
   const desplazable = useRef<ScrollViewInstance>(null);
   /** En celular: cuánto se bajó y el alto del encabezado, para volver al inicio del apartado. */
   const bajada = useRef(0);
@@ -89,7 +97,9 @@ export default function TableroAnalisis() {
     !!consulta.analisis_iniciado_at &&
     ahora - new Date(consulta.analisis_iniciado_at).getTime() < MINUTOS_REINTENTO * 60_000;
   const problemas = useMemo(() => datos?.problemas ?? [], [datos]);
+  const cargas = useCargasDeRespuestas(datos?.cargas, ahora, recargar);
   const enCurso =
+    cargas.enCurso ||
     analizando || problemas.some((p) => tableroEnCurso(p, ahora)) || (datos?.escritos ?? []).some((e) => e.estado === 'generando');
 
   // Mientras el servidor trabaja, actualizar cada 5 segundos.
@@ -157,16 +167,19 @@ export default function TableroAnalisis() {
   const resumen = resumenCorto(consulta.analisis_resumen);
   const p = activos.find((x) => x.id === elegidoId) ?? activos[0] ?? null;
   const fuentes = p ? datos.fuentes.filter((f) => f.problema_id === p.id) : [];
-  const grupos = agruparPorClase(fuentes);
+  const visibles = fuentesVisibles(fuentes);
   // La fuente abierta se lee de los datos frescos (puede cambiar su decisión).
   // En escritorio, si no se eligió ninguna, se muestra la primera de la lista.
   // La matriz de argumentos usa todo el ancho.
   const vista: FuenteProblema | null =
     ancha && apartado === 'argumentos'
       ? null
-      : (fuentes.find((f) => f.id === vistaId) ?? (ancha ? (CLASES_FUENTE.flatMap((c) => grupos[c].visibles)[0] ?? null) : null));
+      : (fuentes.find((f) => f.id === vistaId) ?? (ancha ? (visibles.find((f) => pasaElFiltro(f, filtroVigente(filtro, visibles))) ?? visibles[0] ?? null) : null));
   const conMatriz = datos.argumentos !== null;
   const argumentos = p ? (datos.argumentos ?? []).filter((a) => a.problema_id === p.id) : [];
+  const saber = p && datos.respuestas ? estadoDeFaltaSaber(p, datos.respuestas) : null;
+  // Se muestra también sin preguntas: siempre se puede sumar un dato.
+  const visible = (a: Apartado) => (a === 'argumentos' ? conMatriz : a === 'saber' ? !!saber : true);
   const siguienteOrden = Math.max(0, ...argumentos.map((a) => a.orden)) + 1;
   const corto = venc ? plazoCortoPorConfirmar(problemas.find((x) => x.id === venc.problemaId)!) : null;
 
@@ -356,6 +369,7 @@ export default function TableroAnalisis() {
               onPress={() => {
                 setElegidoId(x.id);
                 setVistaId(null);
+                setFiltro(SIN_FILTRO);
                 elegirApartado(apartado);
               }}
               style={({ pressed }) => ({
@@ -376,8 +390,8 @@ export default function TableroAnalisis() {
     ) : null;
 
   const menu = p ? (
-    <MenuApartados apartado={apartado} onCambio={elegirApartado} apartados={APARTADOS.filter((a) => a.id !== 'argumentos' || conMatriz)}
-      cuenta={(a) => cuentaDeApartado(a, p, fuentes, hoy, argumentos.length)} enTira={!ancha} />
+    <MenuApartados apartado={apartado} onCambio={elegirApartado} apartados={APARTADOS.filter((a) => visible(a.id))}
+      cuenta={(a) => cuentaDeApartado(a, p, fuentes, hoy, argumentos.length, saber?.pendientes.length)} enTira={!ancha} />
   ) : null;
 
   const avisos = (
@@ -430,7 +444,11 @@ export default function TableroAnalisis() {
                   },
                   onBorrar: (id) => accion(() => borrarArgumento(id)),
                   onVer: (f) => {
-                    if (ancha) elegirApartado('fuentes');
+                    if (ancha) {
+                      // Sin filtro, así la fuente se ve en la lista.
+                      setFiltro(SIN_FILTRO);
+                      elegirApartado('fuentes');
+                    }
                     setVistaId(f.id);
                   },
                   onBuscarFuente: () => elegirApartado('fuentes'),
@@ -438,7 +456,25 @@ export default function TableroAnalisis() {
               />
             </View>
           ) : null}
-          {apartado === 'argumentos' ? null : (
+          {/* También queda montado, para no perder una respuesta a medio escribir. */}
+          {saber ? (
+            <View key={`saber-${p.id}`} style={{ display: apartado === 'saber' ? 'flex' : 'none' }}>
+              <SeccionFaltaSaber
+                p={p}
+                estado={saber}
+                respuestas={(datos.respuestas ?? []).filter((r) => r.problema_id === p.id)}
+                cargas={cargas.lista.filter((c) => c.carga.problema_id === p.id)}
+                onReintentarCarga={cargas.reintentar}
+                recargar={recargar}
+                armando={tableroEnCurso(p, ahora) || pidiendo.includes(p.id)}
+                onReanalizar={async () => {
+                  elegirApartado('hacer');
+                  await armar(p.id);
+                }}
+              />
+            </View>
+          ) : null}
+          {apartado === 'argumentos' || apartado === 'saber' ? null : (
             <ContenidoApartado
               // Al cambiar de problema no quedan datos cargados del anterior.
               key={p.id}
@@ -449,7 +485,14 @@ export default function TableroAnalisis() {
               voces={datos.voces.filter((v) => v.problema_id === p.id)}
               ahora={ahora}
               acciones={acciones(p)}
+              datosSueltos={saber?.sueltas ?? null}
               onReintentar={() => armar(p.id)}
+              filtro={filtro}
+              onFiltro={(f) => {
+                setFiltro(f);
+                // El documento de al lado acompaña al filtro si el que estaba abierto quedó afuera.
+                if (vista && !pasaElFiltro(vista, f)) setVistaId(null);
+              }}
               redaccion={{
                 escritos: datos.escritos.filter((e) => e.problema_id === p.id),
                 onRedactar: (tipo, paso) => paraRedactar({ problemaId: p.id, tipo, ...(paso ? { paso } : {}) }),
@@ -570,7 +613,7 @@ export default function TableroAnalisis() {
               <Text style={{ fontSize: 15, fontWeight: '600', color: '#FFFFFF' }}>{reanalizando ? 'Reanalizando…' : 'Reanalizar la consulta'}</Text>
             </Pressable>
             <Text style={{ paddingHorizontal: 14, fontSize: 13, lineHeight: 19, color: noche.texto }}>
-              Conserva los problemas y las fuentes que ya decidiste, las citas cotejadas y tus argumentos.
+              Conserva los problemas y las fuentes que ya decidiste, las citas cotejadas, tus argumentos y tus respuestas.
             </Text>
             <Text style={{ paddingHorizontal: 14, fontSize: 13, lineHeight: 19, color: noche.texto }}>{LEYENDA_IA}</Text>
           </View>
