@@ -53,7 +53,7 @@ export default function AnalizarCaso() {
   const [consultaId, setConsultaId] = useState<string>('nueva');
   const [documentos, setDocumentos] = useState<DocumentPicker.DocumentPickerAsset[]>([]);
   const [busqueda, setBusqueda] = useState('');
-  const [enviando, setEnviando] = useState(false);
+  const [enviando, setEnviando] = useState<'ia' | 'sin' | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [usadas, setUsadas] = useState<string[]>([]);
 
@@ -123,9 +123,10 @@ export default function AnalizarCaso() {
     setDocumentos((d) => [...d, ...validos]);
   }
 
-  async function analizar() {
+  /** Guarda la consulta y abre el tablero; con IA, además pide el análisis. */
+  async function seguir(conIA: boolean) {
     if (!sesion || !clienteId) return;
-    setEnviando(true);
+    setEnviando(conIA ? 'ia' : 'sin');
     setErrorAccion(null);
     try {
       let id: string;
@@ -154,12 +155,12 @@ export default function AnalizarCaso() {
           mime: d.mimeType ?? 'application/pdf',
         });
       }
-      await analizarConsulta(id);
+      if (conIA) await analizarConsulta(id);
       router.replace({ pathname: '/clientes/[clienteId]/consultas/[consultaId]/tablero', params: { clienteId, consultaId: id } });
     } catch (e) {
       setErrorAccion(e instanceof Error ? e.message : String(e));
     } finally {
-      setEnviando(false);
+      setEnviando(null);
     }
   }
 
@@ -269,9 +270,19 @@ export default function AnalizarCaso() {
       </Seccion>
 
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
-      <Boton titulo="Analizar" onPress={analizar} cargando={enviando} deshabilitado={!hayMaterial} />
+      <View style={[estilos.fila, { gap: 8 }]}>
+        <Boton titulo="Analizar con IA" onPress={() => seguir(true)} cargando={enviando === 'ia'} deshabilitado={!hayMaterial || !!enviando} />
+        <Boton
+          titulo="Seguir sin IA"
+          variante="secundario"
+          onPress={() => seguir(false)}
+          cargando={enviando === 'sin'}
+          deshabilitado={!hayMaterial || !!enviando}
+        />
+      </View>
       <TextoSuave chico>
-        El análisis lo hace la IA en el servidor y tarda uno o dos minutos. El tablero se va completando por secciones.
+        La IA lee el relato y separa los problemas jurídicos. Sin IA, el problema lo definís vos y las fuentes se buscan por
+        voces.
       </TextoSuave>
     </Pantalla>
   );
@@ -282,7 +293,7 @@ function aclaracion(sobre?: string | null) {
     <TextoSuave>
       {sobre
         ? `Sobre el caso «${sobre}». Lo que aceptes se vincula a ese caso.`
-        : 'Contá el caso y la IA arma el tablero: problemas, voces, normas, fallos, estrategia y plazos.'}
+        : 'Contá el caso y seguí en el tablero: el problema, sus voces y las normas, dictámenes y fallos relacionados.'}
     </TextoSuave>
   );
 }

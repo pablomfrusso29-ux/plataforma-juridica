@@ -187,9 +187,9 @@ export default function FichaConsulta() {
                 <TextoSuave>Subí un audio o escribí lo que contó el cliente para poder analizar la consulta.</TextoSuave>
               ) : null}
               {!analizando ? (
-                <View style={{ flexDirection: 'row' }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   <Boton
-                    titulo={c.analisis_estado ? 'Volver a analizar' : 'Analizar la consulta'}
+                    titulo={c.analisis_estado ? 'Volver a analizar' : 'Analizar con IA'}
                     variante={c.analisis_estado ? 'secundario' : 'primario'}
                     chico
                     cargando={pidiendo}
@@ -200,6 +200,16 @@ export default function FichaConsulta() {
                       setPidiendo(false);
                     }}
                   />
+                  {activos.length === 0 ? (
+                    <Boton
+                      titulo="Seguir sin IA"
+                      variante="secundario"
+                      chico
+                      onPress={() =>
+                        router.push({ pathname: '/clientes/[clienteId]/consultas/[consultaId]/tablero', params: { clienteId, consultaId } })
+                      }
+                    />
+                  ) : null}
                 </View>
               ) : null}
               <TextoSuave chico>

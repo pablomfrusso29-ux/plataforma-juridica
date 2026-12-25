@@ -38,7 +38,7 @@ const SITIOS: { host: RegExp; sitio: Sitio }[] = [
  * Enlaces al Tribunal de Cuentas: quedan fuera de los análisis (no se borran
  * de la Biblioteca). La Edge Function usa la misma expresión.
  */
-export const HOSTS_TRIBUNAL_DE_CUENTAS = /(^|\.)tcptdf(-my\.sharepoint\.com|\.gob\.ar)$/i;
+export const HOSTS_TRIBUNAL_DE_CUENTAS = /(^|\.)tcptdf((-my)?\.sharepoint\.com|\.gob\.ar)$/i;
 
 function hostDe(url: string | null | undefined): string | null {
   if (!url) return null;

@@ -307,17 +307,29 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (!problema) return responder(404, { error: 'El problema no existe o no es tuyo.' });
 
+    // «Analizar con IA»: la IA lee solo lo que eligió el abogado, sin buscar nada.
+    const soloElegidas = typeof cuerpo.solo_elegidas === 'boolean' ? cuerpo.solo_elegidas : undefined;
+    if (soloElegidas) {
+      const { count, error } = await admin
+        .from('problema_fuentes')
+        .select('id', { count: 'exact', head: true })
+        .eq('problema_id', problemaId)
+        .eq('decision', 'aceptada');
+      if (error) return responder(500, { error: 'No se pudieron leer las fuentes elegidas. Probá de nuevo.' });
+      if (!count) return responder(400, { error: 'Marcá al menos una fuente a favor o en contra antes de analizar.' });
+    }
+
     const limitePaso = new Date(Date.now() - SEGUNDOS_POR_PASO * 1000).toISOString();
     const { data: tomado } = await admin
       .from('problemas')
-      .update({ tablero_estado: 'voces', tablero_error: null, tablero_iniciado_at: new Date().toISOString() })
+      .update({ tablero_estado: soloElegidas ? 'estrategia' : 'voces', tablero_error: null, tablero_iniciado_at: new Date().toISOString() })
       .eq('id', problemaId)
       .or(
         `tablero_estado.is.null,tablero_estado.in.(listo,error),and(tablero_estado.in.(voces,biblioteca,web,armando,estrategia),tablero_iniciado_at.lt.${limitePaso})`,
       )
       .select('id');
     if (!tomado || tomado.length === 0) return responder(409, { error: 'Ya se está armando el tablero de este problema.' });
-    const errorBorrador = await prepararBorrador(admin, problemaId);
+    const errorBorrador = await prepararBorrador(admin, problemaId, soloElegidas);
     if (errorBorrador) {
       await admin.from('problemas').update({ tablero_estado: 'error', tablero_error: errorBorrador }).eq('id', problemaId);
       return responder(500, { error: errorBorrador });
@@ -1787,7 +1799,7 @@ function recortar(t: string | null | undefined, n: number): string {
 
 // Enlaces al Tribunal de Cuentas: quedan fuera de los análisis, sin borrarlos
 // de la Biblioteca. Misma expresión que src/lib/citas.ts.
-const HOSTS_TRIBUNAL_DE_CUENTAS = /(^|\.)tcptdf(-my\.sharepoint\.com|\.gob\.ar)$/i;
+const HOSTS_TRIBUNAL_DE_CUENTAS = /(^|\.)tcptdf((-my)?\.sharepoint\.com|\.gob\.ar)$/i;
 
 function hostDe(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -1873,6 +1885,8 @@ type DatosBorrador = {
   huecos: string[];
   /** Hora en que empezó el armado: las respuestas cargadas después quedan sin usar. */
   respuestas_hasta?: string;
+  /** El abogado eligió las fuentes: se saltea la búsqueda y la estrategia usa solo esas. */
+  solo_elegidas?: boolean;
 };
 
 type Contexto = {
@@ -1891,17 +1905,23 @@ class Rechazo extends Error {}
 const consumo = (ctx: Contexto, r: { model: string; usage: Uso }, cantidad = 0) =>
   registrarUso(ctx.admin, ctx.userId, 'fuentes', { cantidad, modelo: r.model, usos: [r.usage] });
 
-/** Empieza de cero o, si el armado anterior quedó a medias, lo deja listo para retomar. */
-async function prepararBorrador(admin: SupabaseClient, problemaId: string): Promise<string | null> {
+/**
+ * Empieza de cero o, si el armado anterior quedó a medias, lo deja listo para
+ * retomar. Con soloElegidas arranca siempre en la estrategia; en false, no
+ * retoma un armado que era solo con lo elegido; sin indicar, retoma cualquiera.
+ */
+async function prepararBorrador(admin: SupabaseClient, problemaId: string, soloElegidas?: boolean): Promise<string | null> {
   const reciente = new Date(Date.now() - HORAS_DEL_BORRADOR * 3_600_000).toISOString();
   const libre = { intento: 0, tomado_at: null, updated_at: new Date().toISOString() };
   const [{ data: borrador }, { data: ultima }] = await Promise.all([
     admin.from('tablero_borradores').select('datos').eq('problema_id', problemaId).maybeSingle(),
     admin.from('problema_respuestas').select('updated_at').eq('problema_id', problemaId).order('updated_at', { ascending: false }).limit(1).maybeSingle(),
   ]);
+  const eraSoloElegidas = !!(borrador?.datos as Partial<DatosBorrador> | undefined)?.solo_elegidas;
+  const nuevoSolo = soloElegidas ?? eraSoloElegidas;
   // Con respuestas posteriores al borrador, retomarlo las dejaría afuera.
   const hasta = (borrador?.datos as Partial<DatosBorrador> | undefined)?.respuestas_hasta;
-  if (!ultima || (hasta && new Date(ultima.updated_at) <= new Date(hasta))) {
+  if (!soloElegidas && nuevoSolo === eraSoloElegidas && (!ultima || (hasta && new Date(ultima.updated_at) <= new Date(hasta)))) {
     const { data: retomado, error } = await admin
       .from('tablero_borradores')
       .update(libre)
@@ -1910,9 +1930,12 @@ async function prepararBorrador(admin: SupabaseClient, problemaId: string): Prom
       .select('problema_id');
     if (!error && retomado.length > 0) return null;
   }
+  const datosSolo: DatosBorrador = {
+    candidatas: [], informe: '', comentarios: {}, huecos: [], respuestas_hasta: new Date().toISOString(), solo_elegidas: true,
+  };
   const { error: errorNuevo } = await admin
     .from('tablero_borradores')
-    .upsert({ problema_id: problemaId, paso: 'voces', datos: {}, ...libre });
+    .upsert({ problema_id: problemaId, paso: nuevoSolo ? 'estrategia' : 'voces', datos: nuevoSolo ? datosSolo : {}, ...libre });
   if (!errorNuevo) return null;
   console.error('prepararBorrador', errorNuevo.message);
   return 'No se pudo empezar el tablero. Probá de nuevo en unos minutos.';
@@ -2825,10 +2848,10 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     .eq('problema_id', problemaId)
     .order('orden');
   if (error) throw error;
-  const fuentes = (todas ?? []).filter((f) => f.decision !== 'descartada');
+  const fuentes = (todas ?? []).filter((f) => (datos.solo_elegidas ? f.decision === 'aceptada' : f.decision !== 'descartada'));
   // Lo que la guía pide y no entró entre las fuentes ni descartó el abogado: se puede citar.
   const vistas = new Set((todas ?? []).map((f) => f.fuente_id));
-  const deGuia = [...new Set(guias.flatMap((g) => g.articulos))].filter((id) => !vistas.has(id));
+  const deGuia = datos.solo_elegidas ? [] : [...new Set(guias.flatMap((g) => g.articulos))].filter((id) => !vistas.has(id));
   const { data: arts, error: errorArts } = deGuia.length
     ? await admin
         .from('biblioteca_articulos')
@@ -2914,8 +2937,11 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   }
 
   const vacias = CLASES.filter((c) => c !== 'Fallos' && (c !== 'Normativa' || citadas.length === 0)).filter((c) => !fuentes.some((f) => f.clase === c));
-  const sinFallos = fuentes.some((f) => f.clase === 'Fallos') ? '' : 'Fallos: la búsqueda en la base propia no encontró ninguno que aplique a este problema. Eso no quiere decir que no existan.';
-  const huecos = [sinFallos, ...datos.huecos, s2.huecos.trim(), vacias.length ? `Ninguna fuente de la Biblioteca elegida en: ${vacias.join(', ')}. Puede haber alguna que no se consideró aplicable.` : ''].filter(Boolean);
+  const sinFallos = datos.solo_elegidas || fuentes.some((f) => f.clase === 'Fallos') ? '' : 'Fallos: la búsqueda en la base propia no encontró ninguno que aplique a este problema. Eso no quiere decir que no existan.';
+  const soloLeidas = datos.solo_elegidas
+    ? `La IA leyó solo ${fuentes.length === 1 ? 'la fuente que elegiste' : `las ${fuentes.length} fuentes que elegiste`}, sin buscar otras.${fuentes.some((f) => f.clase === 'Fallos') ? '' : ' No elegiste ningún fallo.'}`
+    : '';
+  const huecos = [soloLeidas, sinFallos, ...datos.huecos, s2.huecos.trim(), !datos.solo_elegidas && vacias.length ? `Ninguna fuente de la Biblioteca elegida en: ${vacias.join(', ')}. Puede haber alguna que no se consideró aplicable.` : ''].filter(Boolean);
   const regla = s2.plazo.regla_id in REGLAS_PLAZO ? s2.plazo.regla_id : null;
   const notificacion = /^\d{4}-\d{2}-\d{2}$/.test(s2.plazo.notificacion) ? s2.plazo.notificacion : null;
   const dias = s2.plazo.dias_informados;
