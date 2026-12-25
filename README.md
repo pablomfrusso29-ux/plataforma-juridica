@@ -317,7 +317,7 @@ El apartado «Fuentes» del tablero trae normas, dictámenes y fallos por las vo
 - **Elegir:** `marcar_fuente_por_voces` guarda «A favor», «En contra» o «Descartar» en `problema_fuentes` (`por_voces`).
 - **«Analizar con IA»** es aparte y opcional (`src/components/AnalizarConIA.tsx`): pide `tablero` con `solo_elegidas: true` y la IA lee solo lo aceptado. Con `false` busca todo, como antes. Sin ese dato, retoma lo que quedó a medias.
 
-Migración `20270121000000_buscar_por_voces.sql` y prueba `supabase/tests/99o-buscar-por-voces.sql`. La migración también copia a las voces vigentes los vínculos del tesauro anterior con igual nombre o sinónimo, revisados de a uno; los anteriores no se tocan. **La migración y la función `analizar-consulta` van antes que la app.**
+Migración `20270121000000_buscar_por_voces.sql` y prueba `supabase/tests/99o-buscar-por-voces.sql`. La migración también copia a las voces vigentes los vínculos del tesauro anterior con igual nombre o sinónimo, revisados de a uno; los anteriores no se tocan. **La migración va antes que la app, y la función `analizar-consulta` se publica apenas se fusiona:** hasta entonces «Analizar con IA» busca todo, como antes.
 
 ## Publicación web
 
