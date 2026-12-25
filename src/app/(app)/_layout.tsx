@@ -68,6 +68,8 @@ export default function AppLayout() {
         />
         {/* Lo que llega con «Compartir» desde otra app; no va en la barra. */}
         <Tabs.Screen name="compartido" options={{ href: null }} />
+        {/* «Llegó una cédula»: se abre desde Hoy o desde el expediente. */}
+        <Tabs.Screen name="cedula" options={{ href: null }} />
       </Tabs>
     </>
   );

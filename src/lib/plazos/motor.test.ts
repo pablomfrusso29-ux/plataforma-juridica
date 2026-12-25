@@ -117,6 +117,23 @@ describe('reglas', () => {
     assert.match(buscarRegla('civ-apelacion-definitiva')!.nota!, /laboral.*art\. 646/);
   });
 
+  it('los plazos de la Ley 147 leídos el 25/12/2026 tienen los días, el artículo y la página cotejados', () => {
+    const cotejados: [string, number, string, number][] = [
+      ['civ-contestacion-ordinario', 20, '352.1', 51], ['civ-contestacion-estado', 30, '352.2', 51],
+      ['civ-contestacion-sumario', 10, '431.1', 61], ['civ-contestacion-sumarisimo', 5, '433.2', 61],
+      ['civ-sumarisimo', 3, '433.2', 61], ['civ-apelacion-sumarisimo', 5, '433.2', 61],
+      ['civ-traslado-excepciones', 10, '362', 52], ['civ-contestacion-reconvencion', 20, '367', 52],
+      ['civ-traslado-liquidacion', 5, '438.2', 62], ['civ-pericia', 5, '419', 59], ['civ-casacion', 15, '288', 42],
+      ['eje-excepciones', 5, '478.2', 67], ['eje-traslado-excepciones', 5, '483.2', 68], ['lab-ofrecer-prueba', 3, '642.3', 85],
+    ];
+    for (const [id, dias, articulo, pagina] of cotejados) {
+      const r = buscarRegla(id)!;
+      assert.equal(r.dias, dias, id);
+      assert.equal(r.fuente.norma, `Ley 147 (TDF), art. ${articulo}`);
+      assert.ok(r.fuente.url.endsWith(`#page=${pagina}`), id);
+    }
+  });
+
   it('cada regla de las Leyes 141 y 133 abre la página de su artículo, y el artículo dice esos días', () => {
     const enLetras: Record<number, string> = {
       5: 'cinco (5)', 10: 'diez (10)', 15: 'quince (15)', 30: 'treinta (30)', 45: 'cuarenta y cinco (45)', 90: 'noventa (90)',

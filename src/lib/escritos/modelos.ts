@@ -318,8 +318,321 @@ Que solicito se me conceda vista de las actuaciones {{motivo}}, con copia de lo 
 
 Saludo atentamente.`,
   },
+  // Los que propone «Llegó una cédula» (src/lib/cedula/flujo.ts). El plazo depende del
+  // trámite: la norma que se cita es la del plazo que se eligió ahí.
+  {
+    id: 'contesta-demanda',
+    titulo: 'Contesta demanda',
+    fuero: 'civil',
+    reglaId: 'civ-contestacion-ordinario',
+    soloExpediente: true,
+    campos: [
+      { clave: 'actora', etiqueta: 'Quién demanda' },
+      { clave: 'negativas', etiqueta: 'Negativas', ayuda: 'Negativa general y de cada hecho', largo: true },
+      { clave: 'hechos', etiqueta: 'Los hechos según tu cliente', largo: true },
+      { clave: 'derecho', etiqueta: 'Derecho', largo: true },
+      { clave: 'prueba', etiqueta: 'Prueba que se ofrece', largo: true },
+    ],
+    sumilla: 'CONTESTA DEMANDA. OFRECE PRUEBA.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Que en tiempo y forma ({{norma}}) vengo a contestar la demanda promovida por {{actora}}, solicitando su rechazo, con costas.
+
+II. NEGATIVAS
+{{negativas}}
+
+III. HECHOS
+{{hechos}}
+
+IV. DERECHO
+{{derecho}}
+
+V. PRUEBA
+{{prueba}}
+
+VI. PETITORIO
+Solicito:
+1. Se tenga por contestada la demanda y por ofrecida la prueba.
+2. Se rechace la demanda, con costas.
+
+${PETITORIO}`,
+  },
+  {
+    id: 'apelacion-definitiva',
+    titulo: 'Apela sentencia definitiva',
+    fuero: 'civil',
+    reglaId: 'civ-apelacion-definitiva',
+    soloExpediente: true,
+    campos: [
+      { clave: 'resolucion', etiqueta: 'Sentencia', ayuda: 'Fecha y contenido' },
+      { clave: 'agravios', etiqueta: 'Agravios', largo: true },
+    ],
+    sumilla: 'INTERPONE RECURSO DE APELACIÓN. EXPRESA AGRAVIOS.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Que en tiempo y forma ({{norma}}) vengo a interponer recurso de apelación contra la sentencia {{resolucion}}.
+
+II. AGRAVIOS
+{{agravios}}
+
+III. PETITORIO
+Solicito se conceda el recurso y, en su oportunidad, se revoque la sentencia apelada.
+
+${PETITORIO}`,
+  },
+  {
+    id: 'casacion',
+    titulo: 'Recurso de casación',
+    fuero: 'civil',
+    reglaId: 'civ-casacion',
+    soloExpediente: true,
+    campos: [
+      { clave: 'resolucion', etiqueta: 'Sentencia', ayuda: 'Fecha y contenido' },
+      { clave: 'procedencia', etiqueta: 'Por qué procede el recurso', ayuda: 'Sentencia recurrible, monto y motivo de casación', largo: true },
+      { clave: 'agravios', etiqueta: 'Agravios', largo: true },
+    ],
+    sumilla: 'INTERPONE RECURSO DE CASACIÓN.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Que en tiempo y forma ({{norma}}) vengo a interponer recurso de casación contra la sentencia {{resolucion}}.
+
+II. PROCEDENCIA
+{{procedencia}}
+
+III. FUNDAMENTOS
+{{agravios}}
+
+IV. PETITORIO
+Solicito se conceda el recurso y, en su oportunidad, se case la sentencia recurrida.
+
+${PETITORIO}`,
+  },
+  {
+    id: 'excepciones-ejecutivo',
+    titulo: 'Opone excepciones (ejecutivo)',
+    fuero: 'civil',
+    reglaId: 'eje-excepciones',
+    soloExpediente: true,
+    campos: [
+      { clave: 'excepciones', etiqueta: 'Excepciones y fundamentos', ayuda: 'Todas en este escrito', largo: true },
+      { clave: 'prueba', etiqueta: 'Prueba que se ofrece', largo: true },
+    ],
+    sumilla: 'OPONE EXCEPCIONES. CONSTITUYE DOMICILIO. OFRECE PRUEBA.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Que en tiempo y forma ({{norma}}) vengo a constituir domicilio en el indicado y a oponer excepciones contra la ejecución promovida.
+
+II. EXCEPCIONES
+{{excepciones}}
+
+III. PRUEBA
+{{prueba}}
+
+IV. PETITORIO
+Solicito:
+1. Se me tenga por presentado/a, por parte y por constituido el domicilio.
+2. Se tengan por opuestas las excepciones y por ofrecida la prueba.
+3. Se haga lugar a las excepciones y se rechace la ejecución, con costas.
+
+${PETITORIO}`,
+  },
+  {
+    id: 'impugna-pericia',
+    titulo: 'Pide aclaraciones o impugna la pericia',
+    fuero: 'civil',
+    reglaId: 'civ-pericia',
+    soloExpediente: true,
+    campos: [
+      { clave: 'dictamen', etiqueta: 'Dictamen', ayuda: 'Perito/a y fecha' },
+      { clave: 'observaciones', etiqueta: 'Aclaraciones que se piden o puntos que se impugnan', largo: true },
+    ],
+    sumilla: 'FORMULA OBSERVACIONES AL DICTAMEN PERICIAL.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Que en tiempo y forma ({{norma}}) vengo a formular observaciones al dictamen pericial {{dictamen}}.
+
+II. OBSERVACIONES
+{{observaciones}}
+
+III. PETITORIO
+Solicito se tengan por formuladas las observaciones y se dé intervención al perito para que las conteste.
+
+${PETITORIO}`,
+  },
+  {
+    id: 'demanda-contenciosa',
+    titulo: 'Demanda contencioso administrativa',
+    fuero: 'contencioso',
+    reglaId: 'ca-demanda',
+    soloExpediente: true,
+    campos: [
+      { clave: 'demandada', etiqueta: 'A quién se demanda' },
+      { clave: 'acto', etiqueta: 'Acto impugnado', ayuda: 'Número, fecha y fecha de notificación' },
+      { clave: 'via', etiqueta: 'Cómo se agotó la vía administrativa', largo: true },
+      { clave: 'hechos', etiqueta: 'Hechos', largo: true },
+      { clave: 'derecho', etiqueta: 'Derecho', largo: true },
+      { clave: 'prueba', etiqueta: 'Prueba que se ofrece', largo: true },
+    ],
+    sumilla: 'PROMUEVE DEMANDA CONTENCIOSO ADMINISTRATIVA.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Que en tiempo y forma ({{norma}}) vengo a promover demanda contencioso administrativa contra {{demandada}}, para que se anule {{acto}}.
+
+II. AGOTAMIENTO DE LA VÍA ADMINISTRATIVA
+{{via}}
+
+III. HECHOS
+{{hechos}}
+
+IV. DERECHO
+{{derecho}}
+
+V. PRUEBA
+{{prueba}}
+
+VI. PETITORIO
+Solicito se tenga por promovida la demanda, se dé traslado de ella y, oportunamente, se anule el acto impugnado, con costas.
+
+${PETITORIO}`,
+  },
+  {
+    id: 'alzada',
+    titulo: 'Recurso de alzada (administrativo)',
+    fuero: 'administrativo',
+    reglaId: 'adm-alzada',
+    soloExpediente: true,
+    campos: [
+      { clave: 'acto', etiqueta: 'Acto recurrido', ayuda: 'Número, fecha y fecha de notificación' },
+      { clave: 'agravios', etiqueta: 'Fundamentos', ayuda: 'Solo razones de legitimidad', largo: true },
+    ],
+    sumilla: 'INTERPONE RECURSO DE ALZADA.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Que en tiempo y forma ({{norma}}) vengo a interponer recurso de alzada contra {{acto}}, por razones de legitimidad, solicitando se lo revoque.
+
+II. FUNDAMENTOS
+{{agravios}}
+
+III. PETITORIO
+Solicito se eleven las actuaciones, se haga lugar al recurso y se revoque el acto recurrido.
+
+Saludo atentamente.`,
+  },
+  {
+    id: 'alegato-administrativo',
+    titulo: 'Alegato (administrativo)',
+    fuero: 'administrativo',
+    reglaId: 'adm-alegato',
+    soloExpediente: true,
+    campos: [
+      { clave: 'prueba', etiqueta: 'Qué quedó probado', largo: true },
+      { clave: 'conclusion', etiqueta: 'Conclusión', largo: true },
+    ],
+    sumilla: 'PRESENTA ALEGATO.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Que en tiempo y forma ({{norma}}) vengo a alegar sobre la prueba producida.
+
+II. LA PRUEBA
+{{prueba}}
+
+III. CONCLUSIÓN
+{{conclusion}}
+
+IV. PETITORIO
+Solicito se tenga por presentado el alegato y se resuelva conforme a lo pedido.
+
+Saludo atentamente.`,
+  },
+  {
+    id: 'mejora-fundamentos',
+    titulo: 'Mejora los fundamentos del recurso (administrativo)',
+    fuero: 'administrativo',
+    reglaId: 'adm-mejorar-recurso',
+    soloExpediente: true,
+    campos: [
+      { clave: 'recurso', etiqueta: 'Recurso', ayuda: 'Cuál y contra qué acto' },
+      { clave: 'agravios', etiqueta: 'Fundamentos que se agregan', largo: true },
+    ],
+    sumilla: 'MEJORA FUNDAMENTOS DEL RECURSO.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Que en tiempo y forma ({{norma}}) vengo a mejorar y ampliar los fundamentos del recurso {{recurso}}.
+
+II. FUNDAMENTOS
+{{agravios}}
+
+III. PETITORIO
+Solicito se tengan por ampliados los fundamentos y se haga lugar al recurso.
+
+Saludo atentamente.`,
+  },
+  {
+    id: 'contesta-vista-administrativa',
+    titulo: 'Contesta vista, traslado o intimación (administrativo)',
+    fuero: 'administrativo',
+    reglaId: 'adm-supletorio',
+    soloExpediente: true,
+    campos: [
+      { clave: 'que_se_contesta', etiqueta: 'Qué se contesta', ayuda: 'Vista, traslado o intimación, con su fecha' },
+      { clave: 'contestacion', etiqueta: 'Contestación', largo: true },
+      { clave: 'prueba', etiqueta: 'Prueba que se ofrece', largo: true },
+    ],
+    sumilla: 'CONTESTA. OFRECE PRUEBA.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Que en tiempo y forma ({{norma}}) vengo a contestar {{que_se_contesta}}.
+
+II. CONTESTACIÓN
+{{contestacion}}
+
+III. PRUEBA
+{{prueba}}
+
+IV. PETITORIO
+Solicito se tenga por contestado y por ofrecida la prueba, y se resuelva conforme a lo expuesto.
+
+Saludo atentamente.`,
+  },
 ];
 
-export function reglaDelModelo(m: Modelo): Regla | null {
-  return m.reglaId ? (REGLAS.find((r) => r.id === m.reglaId) ?? null) : null;
+/**
+ * Regla en la que se funda el escrito. El mismo modelo sirve para plazos
+ * distintos (una sentencia se apela en 15, 6 o 5 días): si se eligió uno,
+ * `valores.regla_id` lo guarda y pisa el del modelo.
+ */
+export function reglaDelModelo(m: Modelo, valores: Record<string, string> = {}): Regla | null {
+  const id = valores.regla_id || m.reglaId;
+  return id ? (REGLAS.find((r) => r.id === id) ?? null) : null;
+}
+
+/** Lo que va en {{norma}} cuando el plazo no sale de una regla del motor (valor de `regla_id`). */
+export const NORMA_SIN_REGLA: Record<string, string> = {
+  cedula: 'plazo fijado en la cédula',
+  'lab-audiencia': 'Ley 147 (TDF), art. 642.2',
+  'a-mano': '[completar: norma del plazo]',
+};
+
+/** Modelos y campos que pueden arrancar con la fecha de notificación. */
+const CAMPO_NOTIFICADO: [clave: string, texto: string][] = [
+  ['acto', '[completar: número y fecha del acto], según notificación del'],
+  ['resolucion', '[completar: fecha y contenido], notificada el'],
+  ['providencia', '[completar: fecha y contenido], notificada el'],
+  ['dictamen', '[completar: perito/a y fecha], notificado el'],
+];
+
+/** Lo que ya se sabe por la cédula, para no volver a pedirlo en el escrito. */
+export function valoresDesdeCedula(modelo: Modelo, fecha: string, reglaId: string): Record<string, string> {
+  const campo = CAMPO_NOTIFICADO.find(([clave]) => modelo.campos.some((c) => c.clave === clave));
+  return { ...(reglaId ? { regla_id: reglaId } : {}), ...(campo && fecha ? { [campo[0]]: `${campo[1]} ${fecha}` } : {}) };
 }

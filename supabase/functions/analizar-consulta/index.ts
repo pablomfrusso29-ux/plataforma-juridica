@@ -1376,6 +1376,21 @@ const REGLAS_PLAZO: Record<string, string> = {
   'civ-contestacion-apelacion-interlocutoria': 'Contestación del traslado de la apelación de una interlocutoria',
   'civ-traslado': 'Vistas y traslados civiles sin plazo fijado',
   'civ-traslado-reposicion': 'Traslado del recurso de reposición',
+  'adm-mejorar-recurso': 'Mejorar o ampliar los fundamentos del recurso (desde el aviso de que el superior recibió las actuaciones)',
+  'civ-contestacion-ordinario': 'Contestación de demanda (ordinario)',
+  'civ-contestacion-estado': 'Contestación de demanda contra la Provincia, una municipalidad o una comuna (ordinario)',
+  'civ-contestacion-sumario': 'Contestación de demanda (sumario)',
+  'civ-contestacion-sumarisimo': 'Contestación de demanda (sumarísimo)',
+  'civ-traslado-excepciones': 'Contestación de las excepciones previas',
+  'civ-contestacion-reconvencion': 'Contestación de la reconvención',
+  'civ-traslado-liquidacion': 'Contestación de la liquidación',
+  'civ-pericia': 'Pedir aclaraciones o impugnar la pericia',
+  'civ-sumarisimo': 'Traslados y demás plazos del juicio sumarísimo, salvo contestar la demanda y apelar',
+  'civ-apelacion-sumarisimo': 'Apelación en el sumarísimo (recurso fundado)',
+  'civ-casacion': 'Recurso de casación contra sentencia de Cámara',
+  'eje-excepciones': 'Excepciones en el juicio ejecutivo',
+  'eje-traslado-excepciones': 'Contestación de las excepciones del ejecutivo',
+  'lab-ofrecer-prueba': 'Ofrecer la prueba en el juicio laboral (desde la audiencia)',
 };
 
 /** Escritos precargados (src/lib/escritos/catalogo.ts). Un test controla que coincidan. */

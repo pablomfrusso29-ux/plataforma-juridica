@@ -1,6 +1,8 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
 import type { CaducidadParaAviso, VencimientoParaAviso } from './avisos/plan';
+import { leerCaratula } from './cedula/expediente';
+import type { VencimientoPropuesto } from './cedula/flujo';
 import { aBase64, interpretarLectura, MAX_BYTES_CEDULA, mimeDeCedula, reglasParaLeer, type LecturaIA } from './cedula/lectura';
 import type { MovimientoDeCaso } from './caso';
 import type { ClienteDeLista } from './clientes';
@@ -10,7 +12,7 @@ import type { DatosDelEscrito } from './escritos/completar';
 import type { ParaAgendar } from './que-hacer';
 import { interpretarMovimiento, type MovimientoIA, type MovimientoPropuesto } from './kayen/movimiento';
 import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
-import { calcularCaducidad, valoresParaEscrito, type EstadoCaducidad } from './plazos/caducidad';
+import { calcularCaducidad, valoresParaEscrito, type EstadoCaducidad, type TipoProceso } from './plazos/caducidad';
 import { supabase } from './supabase';
 import { NOMBRE_ROL } from './tipos';
 import type {
@@ -1204,12 +1206,15 @@ export async function agregarVencimientoCalculado(v: VencimientoCalculado & { ca
 /** Todo lo cargado, para ubicar a qué expediente, caso y cliente corresponde una cédula. */
 export async function expedientesYCasos() {
   const [expedientes, casos, clientes] = await Promise.all([
-    supabase.from('expedientes').select('id, caso_id, caratula, numero, estado').order('updated_at', { ascending: false }),
+    supabase.from('expedientes').select('id, caso_id, caratula, numero, estado, tipo, tipo_proceso, fuero, organismo').order('updated_at', { ascending: false }),
     supabase.from('casos').select('id, cliente_id, titulo, etapa').order('updated_at', { ascending: false }),
     supabase.from('clientes').select('id, nombre').order('nombre'),
   ]);
   return {
-    expedientes: o(expedientes) as Pick<Expediente, 'id' | 'caso_id' | 'caratula' | 'numero' | 'estado'>[],
+    expedientes: o(expedientes) as Pick<
+      Expediente,
+      'id' | 'caso_id' | 'caratula' | 'numero' | 'estado' | 'tipo' | 'tipo_proceso' | 'fuero' | 'organismo'
+    >[],
     casos: o(casos) as Pick<Caso, 'id' | 'cliente_id' | 'titulo' | 'etapa'>[],
     clientes: o(clientes) as Pick<Cliente, 'id' | 'nombre'>[],
   };
@@ -1221,29 +1226,65 @@ type CasoDeCedula = Pick<Caso, 'titulo' | 'contraparte'> & {
   cliente: string | Pick<Cliente, 'nombre' | 'tipo'>;
 };
 
+/** Id del expediente, o los datos de uno nuevo con su caso (id o datos). */
+export type DestinoDeCedula = string | { expediente: ExpedienteDeCedula; caso: string | CasoDeCedula };
+export type CedulaCargada = { cliente_id: string; caso_id: string; expediente_id: string };
+
+function parametrosDeDestino(destino: DestinoDeCedula) {
+  if (typeof destino === 'string') return { p_expediente: destino };
+  const { expediente, caso } = destino;
+  if (typeof caso === 'string') return { p_expediente_nuevo: expediente, p_caso: caso };
+  const { cliente, ...p_caso_nuevo } = caso;
+  return {
+    p_expediente_nuevo: expediente,
+    p_caso_nuevo,
+    ...(typeof cliente === 'string' ? { p_cliente: cliente } : { p_cliente_nuevo: cliente }),
+  };
+}
+
 /** Anota la cédula y su vencimiento en un expediente que ya está o en uno nuevo. Todo o nada. */
 export async function cargarCedula(c: {
   fecha: string;
   titulo: string;
   descripcion: string | null;
   vencimiento: VencimientoCalculado | null;
-  /** Id del expediente, o los datos de uno nuevo con su caso (id o datos). */
-  destino: string | { expediente: ExpedienteDeCedula; caso: string | CasoDeCedula };
-}): Promise<{ cliente_id: string; caso_id: string; expediente_id: string }> {
-  const nuevo = typeof c.destino === 'string' ? null : c.destino;
-  const caso = nuevo && typeof nuevo.caso !== 'string' ? nuevo.caso : null;
+  destino: DestinoDeCedula;
+}): Promise<CedulaCargada> {
   return o(
     await supabase.rpc('cargar_cedula', {
       p_fecha: c.fecha,
       p_titulo: c.titulo,
       p_descripcion: c.descripcion,
       p_vencimiento: c.vencimiento,
-      ...(nuevo ? { p_expediente_nuevo: nuevo.expediente } : { p_expediente: c.destino }),
-      ...(nuevo && typeof nuevo.caso === 'string' ? { p_caso: nuevo.caso } : {}),
-      ...(caso ? { p_caso_nuevo: { titulo: caso.titulo, contraparte: caso.contraparte } } : {}),
-      ...(caso ? (typeof caso.cliente === 'string' ? { p_cliente: caso.cliente } : { p_cliente_nuevo: caso.cliente }) : {}),
+      ...parametrosDeDestino(c.destino),
     }),
-  ) as { cliente_id: string; caso_id: string; expediente_id: string };
+  ) as CedulaCargada;
+}
+
+/** «Llegó una cédula»: la notificación, sus vencimientos y las tareas, de una vez. Todo o nada. */
+export async function agendarCedula(c: {
+  fecha: string;
+  titulo: string;
+  descripcion: string | null;
+  vencimientos: VencimientoPropuesto[];
+  tareas: { titulo: string; fecha: string }[];
+  /** Completan el expediente si no los tenía. */
+  fuero: string | null;
+  tipo_proceso: TipoProceso | null;
+  destino: DestinoDeCedula;
+}): Promise<CedulaCargada> {
+  return o(
+    await supabase.rpc('agendar_cedula', {
+      p_fecha: c.fecha,
+      p_titulo: c.titulo,
+      p_descripcion: c.descripcion,
+      p_vencimientos: c.vencimientos,
+      p_tareas: c.tareas,
+      p_fuero: c.fuero,
+      p_tipo_proceso: c.tipo_proceso,
+      ...parametrosDeDestino(c.destino),
+    }),
+  ) as CedulaCargada;
 }
 
 /** Agenda el plazo del problema en su caso, una sola vez; con null deja anotado que ya estaba. */
@@ -1809,7 +1850,10 @@ export async function datosParaEscrito(expedienteId: string, userId: string): Pr
   const cliente = (caso.data?.clientes as unknown as { nombre: string } | null)?.nombre ?? '';
   const parteCliente = (partes.data ?? []).find((p) => p.es_cliente);
   const rol = (parteCliente?.rol ?? exp.rol_cliente) as RolParte | null;
+  // La otra parte, según la carátula: es quien demanda (o reconviene, si el cliente es la actora).
+  const contraria = leerCaratula(exp.caratula).partes.find((p) => p.rol === (rol === 'actora' ? 'demandada' : 'actora'));
   return {
+    actora: contraria?.nombre ?? '',
     organismo: exp.organismo ?? '',
     caratula: exp.caratula ?? '',
     numero: exp.numero ?? '',
