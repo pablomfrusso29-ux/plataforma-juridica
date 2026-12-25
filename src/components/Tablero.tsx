@@ -28,6 +28,7 @@ import {
   CLASES_FUENTE,
   NOMBRE_CAMINO,
   NOMBRE_FUERZA,
+  NOMBRE_ORIGEN,
   NOMBRE_POSICION,
   type Argumento,
   type ClaseFuente,
@@ -35,6 +36,7 @@ import {
   type FuenteProblema,
   type PapelFuente,
   type Problema,
+  type RespuestaProblema,
   type VozDeProblema,
 } from '@/lib/tipos';
 
@@ -74,6 +76,21 @@ function SeccionEstrategia({ p, redaccion, pasos }: { p: Problema; redaccion?: A
         {p.lado ? <Etiqueta texto={p.lado === 'administracion' ? 'Lado: administración' : 'Lado: particular'} /> : null}
       </View>
       <PasosQueHacer p={p} redaccion={redaccion} acciones={pasos} />
+      {p.cambios?.length ? (
+        <>
+          <Subtitulo>Qué cambió con tus respuestas</Subtitulo>
+          {p.cambios.map((c, i) => (
+            <View key={i} style={{ gap: 4, borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 10 }}>
+              <Parrafo>{c.cambio}</Parrafo>
+              <TextoSuave>
+                {c.pregunta ? `${c.pregunta} ` : ''}
+                {c.respuesta || 'No se pudo saber.'}
+                {c.origen ? ` (${NOMBRE_ORIGEN[c.origen]})` : ''}
+              </TextoSuave>
+            </View>
+          ))}
+        </>
+      ) : null}
       {p.riesgos.length ? (
         <>
           <Subtitulo>Riesgos</Subtitulo>
@@ -575,6 +592,7 @@ export function ContenidoApartado({
   onFiltro,
   redaccion,
   pasos,
+  datosSueltos,
 }: {
   apartado: Apartado;
   p: Problema;
@@ -590,6 +608,8 @@ export function ContenidoApartado({
   onFiltro: (f: FiltroFuentes) => void;
   redaccion?: AccionesRedaccion;
   pasos: AccionesPasos;
+  /** Datos que sumó el abogado sin que estuvieran preguntados; null si las preguntas todavía se muestran acá. */
+  datosSueltos: RespuestaProblema[] | null;
 }) {
   const armando = !!avanceDelTablero(p, ahora);
   const grupos = agruparPorClase(fuentes);
@@ -682,7 +702,8 @@ export function ContenidoApartado({
         <TextoSuave>No quedaron puntos sin fuente.</TextoSuave>
       );
   } else {
-    const preguntas = enItems(p.preguntas);
+    // Con «Falta saber», las preguntas tienen su propio apartado.
+    const preguntas = datosSueltos ? [] : enItems(p.preguntas);
     cuerpo = (
       <>
         {resumen.length ? <Parrafo>{resumen.join(' ')}</Parrafo> : null}
@@ -694,6 +715,12 @@ export function ContenidoApartado({
         ) : null}
         <Subtitulo>Relato</Subtitulo>
         {p.hechos ? <Parrafo>{p.hechos}</Parrafo> : <TextoSuave>Sin hechos cargados.</TextoSuave>}
+        {datosSueltos?.length ? (
+          <>
+            <Subtitulo>Datos que sumaste</Subtitulo>
+            <Lista items={datosSueltos.map((r) => `${r.pregunta ? `${r.pregunta} ` : ''}${r.sin_dato ? 'No se pudo saber.' : `${r.respuesta} (${NOMBRE_ORIGEN[r.origen!]})`}`)} />
+          </>
+        ) : null}
         {preguntas.length ? (
           <>
             <Subtitulo>Preguntas pendientes al cliente</Subtitulo>

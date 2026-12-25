@@ -7,6 +7,9 @@
 //    enlace temporal al audio, guarda la transcripción por hablante y la
 //    marca "lista" (o "error", con un mensaje para el abogado).
 //
+// Con { entrevista_id, resumir: false } solo transcribe, sin el resumen (lo usa
+// «Falta saber», que reparte lo que se dijo entre las preguntas).
+//
 // Con { entrevista_id, accion: 'resumir' } (re)genera solo el resumen.
 // Si está cargada la clave de Anthropic, al terminar de transcribir también
 // arma el resumen con Claude.
@@ -216,10 +219,12 @@ Deno.serve(async (req) => {
 
   let entrevistaId: string | undefined;
   let accion: string | undefined;
+  let conResumen = true;
   try {
     const cuerpo = await req.json();
     entrevistaId = cuerpo?.entrevista_id;
     accion = cuerpo?.accion;
+    conResumen = cuerpo?.resumir !== false;
   } catch {
     // cuerpo vacío o inválido
   }
@@ -276,7 +281,7 @@ Deno.serve(async (req) => {
   if (!tomada || tomada.length === 0) return responder(409, { error: 'La entrevista ya se está transcribiendo.' });
 
   // 3. Transcribir (y resumir) en segundo plano.
-  return enSegundoPlano(transcribir(admin, entrevistaId, entrevista.storage_path, claveDeepgram, userId), 'transcribiendo');
+  return enSegundoPlano(transcribir(admin, entrevistaId, entrevista.storage_path, claveDeepgram, userId, conResumen), 'transcribiendo');
 });
 
 /** Responde enseguida y deja el trabajo corriendo en el servidor. */
@@ -295,6 +300,7 @@ async function transcribir(
   storagePath: string,
   claveDeepgram: string,
   userId: string,
+  conResumen: boolean,
 ) {
   const fallar = (mensaje: string) =>
     admin.from('entrevistas').update({ estado: 'error', error_mensaje: mensaje }).eq('id', entrevistaId);
@@ -348,7 +354,7 @@ async function transcribir(
 
   // Si está la clave de Anthropic, armar también el resumen.
   const claveAnthropic = Deno.env.get('ANTHROPIC_API_KEY');
-  if (claveAnthropic && (await tomarResumen(admin, entrevistaId))) {
+  if (conResumen && claveAnthropic && (await tomarResumen(admin, entrevistaId))) {
     await resumir(admin, entrevistaId, claveAnthropic, userId);
   }
 }

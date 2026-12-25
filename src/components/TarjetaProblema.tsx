@@ -1,11 +1,15 @@
 // Un problema jurídico propuesto por el análisis de la consulta, con su
 // camino sugerido y lo que falta averiguar.
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
 import { separarPreguntas } from '@/lib/caso';
-import { guardarAveriguadas, guardarEnBiblioteca } from '@/lib/datos';
+import { guardarAveriguadas, guardarEnBiblioteca, listarRespuestas } from '@/lib/datos';
+import { estadoDeFaltaSaber } from '@/lib/respuestas';
 import { NOMBRE_CAMINO, NOMBRE_USO, type FuenteEncontrada, type Problema } from '@/lib/tipos';
+
+import { useCarga } from '@/lib/useCarga';
 
 import { color, radio } from './tema';
 import { Boton, Etiqueta, Subtitulo, Tarjeta, TextoSuave } from './ui';
@@ -70,7 +74,7 @@ export function EtiquetasProblema({ p }: { p: Problema }) {
   );
 }
 
-/** Lo que falta averiguar, para ir tildando. */
+/** Lo que falta averiguar, para ir tildando. Las respuestas se cargan en el tablero. */
 export function FaltaSaber({
   p,
   maximo,
@@ -83,13 +87,16 @@ export function FaltaSaber({
   onCambio: () => Promise<void> | void;
   onError: (e: string) => void;
 }) {
+  const { clienteId } = useLocalSearchParams<{ clienteId: string }>();
   const [guardando, setGuardando] = useState(false);
+  const { datos: respuestas } = useCarga(() => listarRespuestas([p.id]), p.id);
+  const respuestaDe = new Map(estadoDeFaltaSaber(p, respuestas ?? []).respondidas.map((x) => [x.pregunta, x.respuesta]));
   const todas = separarPreguntas(p.preguntas);
   // Sin la migración no hay dónde guardar: la lista se lee, pero no se tilda.
   const seTilda = p.preguntas_averiguadas !== undefined;
   const hechas = new Set(p.preguntas_averiguadas ?? []);
-  const averiguadas = todas.filter((q) => hechas.has(q)).length;
-  const visibles = maximo ? todas.filter((q) => !hechas.has(q)).slice(0, maximo) : todas;
+  const averiguadas = respuestaDe.size;
+  const visibles = maximo ? todas.filter((q) => !respuestaDe.has(q)).slice(0, maximo) : todas;
 
   async function tildar(q: string) {
     if (guardando) return;
@@ -113,15 +120,18 @@ export function FaltaSaber({
         </TextoSuave>
       ) : null}
       {visibles.map((q) => {
-        const hecha = hechas.has(q);
+        const hecha = respuestaDe.has(q);
+        const respuesta = respuestaDe.get(q);
+        // La que tiene respuesta se cambia en el tablero.
+        const fija = !seTilda || guardando || !!respuesta;
         return (
           <Pressable
             key={q}
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: hecha, disabled: !seTilda || guardando }}
+            accessibilityState={{ checked: hecha, disabled: fija }}
             aria-checked={hecha}
-            accessibilityLabel={q}
-            disabled={!seTilda || guardando}
+            accessibilityLabel={respuesta ? `${q} ${respuesta.sin_dato ? 'No se pudo saber.' : respuesta.respuesta}` : q}
+            disabled={fija}
             onPress={() => tildar(q)}
             style={({ pressed }) => ({
               flexDirection: 'row',
@@ -147,10 +157,30 @@ export function FaltaSaber({
                 {hecha ? <Text style={{ fontSize: 13, lineHeight: 16, fontWeight: '700', color: '#FFFFFF' }}>✓</Text> : null}
               </View>
             ) : null}
-            <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: hecha ? color.textoSuave : color.texto }}>{q}</Text>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontSize: 14, lineHeight: 20, color: hecha ? color.textoSuave : color.texto }}>{q}</Text>
+              {respuesta ? (
+                <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '600', color: color.texto }}>
+                  {respuesta.sin_dato ? 'No se pudo saber.' : respuesta.respuesta}
+                </Text>
+              ) : null}
+            </View>
           </Pressable>
         );
       })}
+      {respuestas && clienteId ? (
+        <Boton
+          titulo="Cargar respuestas"
+          variante="secundario"
+          chico
+          onPress={() =>
+            router.push({
+              pathname: '/clientes/[clienteId]/consultas/[consultaId]/tablero',
+              params: { clienteId, consultaId: p.consulta_id, apartado: 'saber', problemaId: p.id },
+            })
+          }
+        />
+      ) : null}
     </View>
   );
 }

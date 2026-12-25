@@ -25,7 +25,14 @@ export default function Informe() {
     if (!datos) return '';
     const voces: Record<string, string[]> = {};
     for (const v of datos.voces) (voces[v.problema_id] ??= []).push(v.voces?.nombre ?? `Voz ${v.voz_id}`);
-    return armarInforme({ consulta: datos.consulta, problemas: datos.problemas, fuentes: datos.fuentes, voces, hoy: hoyISO() });
+    return armarInforme({
+      consulta: datos.consulta,
+      problemas: datos.problemas,
+      fuentes: datos.fuentes,
+      voces,
+      respuestas: datos.respuestas,
+      hoy: hoyISO(),
+    });
   }
 
   if (cargando && !datos) {

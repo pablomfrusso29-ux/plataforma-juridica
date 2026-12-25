@@ -23,6 +23,7 @@ import type {
   DocumentoConsulta,
   EscritoProblema,
   Argumento,
+  CargaRespuestas,
   FuenteProblema,
   PapelFuente,
   TextosArgumento,
@@ -30,7 +31,9 @@ import type {
   DatosFuente,
   Fuente,
   FuenteEncontrada,
+  OrigenRespuesta,
   Problema,
+  RespuestaProblema,
   Tarea,
   Entrevista,
   Expediente,
@@ -406,6 +409,10 @@ export type DatosTablero = {
   escritos: EscritoProblema[];
   /** Matriz de argumentos; null si la base todavía no tiene la migración. */
   argumentos: Argumento[] | null;
+  /** Respuestas a «Falta saber»; null si la base todavía no tiene la migración. */
+  respuestas: RespuestaProblema[] | null;
+  /** Textos y audios con respuestas que falta repartir o revisar. */
+  cargas: CargaRespuestas[];
   /** Vencimientos ya agendados en los casos de estos problemas. */
   agendados: { caso_id: string; titulo: string }[];
 };
@@ -417,13 +424,15 @@ export async function obtenerTablero(consultaId: string): Promise<DatosTablero |
   if (!consulta) return null;
   const problemas = await listarProblemas(consultaId);
   const ids = problemas.map((p) => p.id);
-  if (ids.length === 0) return { consulta, cliente: consulta.clientes, problemas, fuentes: [], voces: [], escritos: [], argumentos: null, agendados: [] };
+  if (ids.length === 0) return { consulta, cliente: consulta.clientes, problemas, fuentes: [], voces: [], escritos: [], argumentos: null, respuestas: null, cargas: [], agendados: [] };
   const casoIds = [...new Set(problemas.flatMap((p) => (p.caso_id ? [p.caso_id] : [])))];
-  const [fuentes, voces, escritos, argumentos, agendados] = await Promise.all([
+  const [fuentes, voces, escritos, argumentos, respuestas, cargas, agendados] = await Promise.all([
     supabase.from('problema_fuentes').select('*').in('problema_id', ids).order('orden'),
     supabase.from('problema_voces').select('problema_id, voz_id, origen, voces(id, nombre)').in('problema_id', ids),
     listarProyectos(ids),
     listarArgumentos(ids),
+    listarRespuestas(ids),
+    listarCargas(ids),
     casoIds.length ? supabase.from('vencimientos').select('caso_id, titulo').in('caso_id', casoIds) : null,
   ]);
   return {
@@ -435,8 +444,76 @@ export async function obtenerTablero(consultaId: string): Promise<DatosTablero |
     voces: voces.error ? [] : (voces.data as unknown as VozDeProblema[]),
     escritos,
     argumentos,
+    respuestas,
+    cargas,
     agendados: agendados ? o(agendados) : [],
   };
+}
+
+// --- Respuestas a «Falta saber» -------------------------------------------------
+
+/** Null si la base todavía no tiene la migración. */
+export async function listarRespuestas(problemaIds: string[]): Promise<RespuestaProblema[] | null> {
+  const r = await supabase
+    .from('problema_respuestas')
+    .select('id, problema_id, pregunta, respuesta, origen, sin_dato, pasaje, ubicacion, usada_el')
+    .in('problema_id', problemaIds)
+    .order('created_at');
+  return r.error ? null : (r.data as unknown as RespuestaProblema[]);
+}
+
+async function listarCargas(problemaIds: string[]): Promise<CargaRespuestas[]> {
+  const r = await supabase
+    .from('problema_cargas')
+    .select('id, problema_id, entrevista_id, estado, error, items, iniciado_at, entrevistas(estado, error_mensaje)')
+    .in('problema_id', problemaIds)
+    .neq('estado', 'revisada')
+    .order('created_at');
+  return r.error ? [] : (r.data as unknown as CargaRespuestas[]);
+}
+
+export type RespuestaNueva = Pick<RespuestaProblema, 'pregunta' | 'respuesta' | 'origen'> &
+  Partial<Pick<RespuestaProblema, 'sin_dato' | 'pasaje' | 'ubicacion'>>;
+
+/** Guarda las respuestas (reemplaza la que ya hubiera) y, si salieron de una carga, la da por revisada. */
+export async function guardarRespuestas(problemaId: string, respuestas: RespuestaNueva[], cargaId?: string) {
+  const { error } = await supabase.rpc('guardar_respuestas', {
+    p_problema_id: problemaId,
+    p_respuestas: respuestas,
+    p_carga_id: cargaId ?? null,
+  });
+  if (error) throw new Error(error.message);
+}
+
+/** Corrige un dato suelto; el pasaje ya no respalda el texto nuevo. */
+export async function corregirRespuesta(id: string, datos: Pick<RespuestaProblema, 'respuesta' | 'origen'>) {
+  o(await supabase.from('problema_respuestas').update({ ...datos, pasaje: null, ubicacion: null }).eq('id', id).select('id'));
+}
+
+export async function borrarRespuesta(id: string) {
+  o(await supabase.from('problema_respuestas').delete().eq('id', id).select('id'));
+}
+
+/** Deja un texto o un audio para repartir entre las preguntas. Devuelve su id. */
+export async function crearCarga(datos: {
+  problema_id: string;
+  origen: Exclude<OrigenRespuesta, 'documento'>;
+  preguntas: string[];
+  texto?: string;
+  entrevista_id?: string;
+}): Promise<string> {
+  return o<{ id: string }>(await supabase.from('problema_cargas').insert(datos).select('id').single()).id;
+}
+
+/** Hace el próximo paso de una carga: transcribir el audio o repartir lo que dice. */
+export async function impulsarCarga(c: Pick<CargaRespuestas, 'id' | 'problema_id' | 'entrevista_id' | 'entrevistas'>) {
+  if (c.entrevista_id && c.entrevistas?.estado !== 'lista') await transcribirEntrevista(c.entrevista_id, false);
+  else await llamarServidor({ problema_id: c.problema_id, carga_id: c.id, accion: 'repartir' }, 'analizar-consulta');
+}
+
+/** Descarta lo que se encontró en una carga. El audio, si había, queda en la consulta. */
+export async function descartarCarga(id: string) {
+  o(await supabase.from('problema_cargas').update({ estado: 'revisada' }).eq('id', id).select('id'));
 }
 
 /** Proyectos de escritos redactados desde el tablero, sin el texto. */
@@ -1065,6 +1142,8 @@ export async function subirEntrevista(args: {
   fechaEntrevista: string;
   tipoAudio: TipoAudioEntrevista;
   consentimientoFecha: string;
+  /** False para no gastar en el resumen cuando el audio se usa para otra cosa. */
+  conResumen?: boolean;
 }): Promise<{ id: string; errorTranscripcion: string | null }> {
   const carpeta = args.casoId ?? args.consultaId;
   if (!carpeta) throw new Error('Falta el caso o la consulta.');
@@ -1098,7 +1177,7 @@ export async function subirEntrevista(args: {
   }
   let errorTranscripcion: string | null = null;
   try {
-    await transcribirEntrevista(r.data.id);
+    await transcribirEntrevista(r.data.id, args.conResumen);
   } catch (e) {
     errorTranscripcion = e instanceof Error ? e.message : String(e);
   }
@@ -1106,8 +1185,8 @@ export async function subirEntrevista(args: {
 }
 
 /** Pide al servidor que transcriba (o reintente) una entrevista. */
-export async function transcribirEntrevista(id: string): Promise<void> {
-  await llamarServidor({ entrevista_id: id });
+export async function transcribirEntrevista(id: string, conResumen = true): Promise<void> {
+  await llamarServidor({ entrevista_id: id, resumir: conResumen });
 }
 
 /** Pide al servidor que (re)genere el resumen con IA de una entrevista ya transcripta. */
@@ -1115,7 +1194,7 @@ export async function resumirEntrevista(id: string): Promise<void> {
   await llamarServidor({ entrevista_id: id, accion: 'resumir' });
 }
 
-async function llamarServidor(body: Record<string, string>, funcion = 'transcribir-entrevista'): Promise<void> {
+async function llamarServidor(body: Record<string, string | boolean>, funcion = 'transcribir-entrevista'): Promise<void> {
   const { error } = await supabase.functions.invoke(funcion, { body });
   if (!error) return;
   if (error instanceof FunctionsHttpError) {
