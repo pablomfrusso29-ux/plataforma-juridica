@@ -430,30 +430,32 @@ export type RespuestaProblema = {
   origen: OrigenRespuesta | null;
   /** Se intentó averiguar y no se pudo. */
   sin_dato: boolean;
-  /** Lo que se dijo, copiado del audio o del texto, y en qué minuto. */
+  /** Lo que se dijo, copiado del audio, el texto o el documento, y en qué minuto o página. */
   pasaje: string | null;
   ubicacion: string | null;
+  /** Lo que la respuesta no aclara: el análisis no lo da por hecho. */
+  duda: string | null;
   /** Cuándo la tomó el análisis; null si todavía no la usó. */
   usada_el: string | null;
 };
 
-/** Un dato que el servidor encontró en un texto o un audio, antes de que lo confirme el abogado. */
-export type ItemDeCarga = Pick<RespuestaProblema, 'pregunta' | 'respuesta' | 'pasaje' | 'ubicacion'> & {
+/** Un dato que el servidor encontró en un texto, un audio o un documento, antes de que lo confirme el abogado. */
+export type ItemDeCarga = Pick<RespuestaProblema, 'pregunta' | 'respuesta' | 'pasaje' | 'ubicacion' | 'duda'> & {
   origen: OrigenRespuesta;
-  /** Por qué conviene revisarlo; null si está claro. */
-  duda: string | null;
 };
 
-/** Un texto o un audio que el servidor reparte entre las preguntas. */
+/** Un texto, un audio o un documento que el servidor reparte entre las preguntas. */
 export type CargaRespuestas = {
   id: string;
   problema_id: string;
   entrevista_id: string | null;
+  documento_id: string | null;
   estado: 'pendiente' | 'repartiendo' | 'lista' | 'error' | 'revisada';
   error: string | null;
   items: ItemDeCarga[];
   iniciado_at: string | null;
   entrevistas: Pick<Entrevista, 'estado' | 'error_mensaje'> | null;
+  consulta_documentos: Pick<DocumentoConsulta, 'nombre' | 'estado' | 'paginas_total' | 'por_leer' | 'sin_leer'> | null;
 };
 
 /** Etapa del armado del tablero de un problema. */
@@ -577,6 +579,12 @@ export type DocumentoConsulta = {
   storage_path: string;
   estado: 'pendiente' | 'listo' | 'error';
   error: string | null;
+  /** Null hasta que se empieza a leer. */
+  paginas_total: number | null;
+  /** Páginas escaneadas que todavía no leyó la IA. */
+  por_leer: number[];
+  /** Páginas que no se pudieron leer. */
+  sin_leer: number[];
   created_at: string;
 };
 

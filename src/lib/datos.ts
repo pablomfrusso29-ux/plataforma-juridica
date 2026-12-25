@@ -456,7 +456,7 @@ export async function obtenerTablero(consultaId: string): Promise<DatosTablero |
 export async function listarRespuestas(problemaIds: string[]): Promise<RespuestaProblema[] | null> {
   const r = await supabase
     .from('problema_respuestas')
-    .select('id, problema_id, pregunta, respuesta, origen, sin_dato, pasaje, ubicacion, usada_el')
+    .select('id, problema_id, pregunta, respuesta, origen, sin_dato, pasaje, ubicacion, duda, usada_el')
     .in('problema_id', problemaIds)
     .order('created_at');
   return r.error ? null : (r.data as unknown as RespuestaProblema[]);
@@ -465,7 +465,10 @@ export async function listarRespuestas(problemaIds: string[]): Promise<Respuesta
 async function listarCargas(problemaIds: string[]): Promise<CargaRespuestas[]> {
   const r = await supabase
     .from('problema_cargas')
-    .select('id, problema_id, entrevista_id, estado, error, items, iniciado_at, entrevistas(estado, error_mensaje)')
+    .select(
+      'id, problema_id, entrevista_id, documento_id, estado, error, items, iniciado_at, entrevistas(estado, error_mensaje), ' +
+        'consulta_documentos(nombre, estado, paginas_total, por_leer, sin_leer)',
+    )
     .in('problema_id', problemaIds)
     .neq('estado', 'revisada')
     .order('created_at');
@@ -473,7 +476,7 @@ async function listarCargas(problemaIds: string[]): Promise<CargaRespuestas[]> {
 }
 
 export type RespuestaNueva = Pick<RespuestaProblema, 'pregunta' | 'respuesta' | 'origen'> &
-  Partial<Pick<RespuestaProblema, 'sin_dato' | 'pasaje' | 'ubicacion'>>;
+  Partial<Pick<RespuestaProblema, 'sin_dato' | 'pasaje' | 'ubicacion' | 'duda'>>;
 
 /** Guarda las respuestas (reemplaza la que ya hubiera) y, si salieron de una carga, la da por revisada. */
 export async function guardarRespuestas(problemaId: string, respuestas: RespuestaNueva[], cargaId?: string) {
@@ -485,22 +488,23 @@ export async function guardarRespuestas(problemaId: string, respuestas: Respuest
   if (error) throw new Error(error.message);
 }
 
-/** Corrige un dato suelto; el pasaje ya no respalda el texto nuevo. */
+/** Corrige un dato suelto; el pasaje y la duda eran del texto anterior. */
 export async function corregirRespuesta(id: string, datos: Pick<RespuestaProblema, 'respuesta' | 'origen'>) {
-  o(await supabase.from('problema_respuestas').update({ ...datos, pasaje: null, ubicacion: null }).eq('id', id).select('id'));
+  o(await supabase.from('problema_respuestas').update({ ...datos, pasaje: null, ubicacion: null, duda: null }).eq('id', id).select('id'));
 }
 
 export async function borrarRespuesta(id: string) {
   o(await supabase.from('problema_respuestas').delete().eq('id', id).select('id'));
 }
 
-/** Deja un texto o un audio para repartir entre las preguntas. Devuelve su id. */
+/** Deja un texto, un audio o un documento para repartir entre las preguntas. Devuelve su id. */
 export async function crearCarga(datos: {
   problema_id: string;
-  origen: Exclude<OrigenRespuesta, 'documento'>;
+  origen: OrigenRespuesta;
   preguntas: string[];
   texto?: string;
   entrevista_id?: string;
+  documento_id?: string;
 }): Promise<string> {
   return o<{ id: string }>(await supabase.from('problema_cargas').insert(datos).select('id').single()).id;
 }
@@ -511,7 +515,7 @@ export async function impulsarCarga(c: Pick<CargaRespuestas, 'id' | 'problema_id
   else await llamarServidor({ problema_id: c.problema_id, carga_id: c.id, accion: 'repartir' }, 'analizar-consulta');
 }
 
-/** Descarta lo que se encontró en una carga. El audio, si había, queda en la consulta. */
+/** Descarta lo que se encontró en una carga. El audio o el documento, si había, queda en la consulta. */
 export async function descartarCarga(id: string) {
   o(await supabase.from('problema_cargas').update({ estado: 'revisada' }).eq('id', id).select('id'));
 }
@@ -723,14 +727,14 @@ export async function listarDocumentos(consultaId: string): Promise<DocumentoCon
   return o(
     await supabase
       .from('consulta_documentos')
-      .select('id, consulta_id, nombre, mime, storage_path, estado, error, created_at')
+      .select('id, consulta_id, nombre, mime, storage_path, estado, error, paginas_total, por_leer, sin_leer, created_at')
       .eq('consulta_id', consultaId)
       .order('created_at'),
   );
 }
 
-/** Sube un PDF o una foto a la consulta; el texto lo extrae el servidor al analizar. */
-export async function subirDocumento(args: { userId: string; consultaId: string; uri: string; nombre: string; mime: string }) {
+/** Sube un PDF o una foto a la consulta; el texto lo extrae el servidor al analizar. Devuelve su id. */
+export async function subirDocumento(args: { userId: string; consultaId: string; uri: string; nombre: string; mime: string }): Promise<string> {
   const cuerpo = await (await fetch(args.uri)).arrayBuffer();
   if (cuerpo.byteLength > MAX_BYTES_DOCUMENTO) throw new Error('El documento pesa más de 20 MB.');
   const ruta = `${args.userId}/${args.consultaId}/${Date.now()}-${nombreSeguro(args.nombre)}`;
@@ -739,11 +743,13 @@ export async function subirDocumento(args: { userId: string; consultaId: string;
   const r = await supabase
     .from('consulta_documentos')
     .insert({ consulta_id: args.consultaId, nombre: args.nombre, mime: args.mime, storage_path: ruta })
-    .select('id');
+    .select('id')
+    .single();
   if (r.error) {
     await supabase.storage.from('documentos').remove([ruta]);
     throw new Error(r.error.message);
   }
+  return r.data.id;
 }
 
 /** Enlace temporal (10 minutos) para abrir un documento privado. */

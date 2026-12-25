@@ -359,7 +359,7 @@ test('el informe separa lo averiguado de lo que sigue pendiente', () => {
     fuentes: [],
     voces: {},
     respuestas: [
-      { id: 'r1', problema_id: 'p1', pregunta: '¿Reclamó por escrito?', respuesta: 'Sí, por mail.', origen: 'cliente', sin_dato: false, pasaje: null, ubicacion: null, usada_el: null },
+      { id: 'r1', problema_id: 'p1', pregunta: '¿Reclamó por escrito?', respuesta: 'Sí, por mail.', origen: 'cliente', sin_dato: false, pasaje: null, ubicacion: null, duda: null, usada_el: null },
     ],
     hoy: '2026-12-20',
   });

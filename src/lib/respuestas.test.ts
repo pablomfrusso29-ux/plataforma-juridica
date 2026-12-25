@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { choque, contar, estadoDeFaltaSaber, pasoDeCarga } from './respuestas';
+import { avisoSinLeer, choque, contar, estadoDeFaltaSaber, pasoDeCarga, sinRespuestaEnCarga } from './respuestas';
 import type { CargaRespuestas, RespuestaProblema } from './tipos';
 
 // Datos inventados.
@@ -15,13 +15,14 @@ function respuesta(extra: Partial<RespuestaProblema> = {}): RespuestaProblema {
     sin_dato: false,
     pasaje: null,
     ubicacion: null,
+    duda: null,
     usada_el: null,
     ...extra,
   };
 }
 
 function carga(extra: Partial<CargaRespuestas> = {}): CargaRespuestas {
-  return { id: 'c1', problema_id: 'p1', entrevista_id: null, estado: 'pendiente', error: null, items: [], iniciado_at: null, entrevistas: null, ...extra };
+  return { id: 'c1', problema_id: 'p1', entrevista_id: null, documento_id: null, estado: 'pendiente', error: null, items: [], iniciado_at: null, entrevistas: null, consulta_documentos: null, ...extra };
 }
 
 const p = { id: 'p1', preguntas: '¿Quién firmó?\n¿Qué día fue?\n¿Hay garantía?', preguntas_averiguadas: ['¿Qué día fue?'] };
@@ -69,4 +70,24 @@ test('avisa cuando lo nuevo no coincide con lo que ya estaba', () => {
 test('cuenta en singular y en plural', () => {
   assert.equal(contar(1, 'dato', 'datos'), '1 dato');
   assert.equal(contar(2, 'dato', 'datos'), '2 datos');
+});
+
+test('mientras lee un documento dice cuánto falta', () => {
+  const doc = { nombre: 'Pliego.pdf', estado: 'pendiente' as const, paginas_total: null, por_leer: [], sin_leer: [] };
+  const leyendo = (d: object) =>
+    pasoDeCarga(carga({ documento_id: 'd1', estado: 'repartiendo', iniciado_at: new Date(0).toISOString(), consulta_documentos: { ...doc, ...d } }), 1000);
+  assert.deepEqual(leyendo({}), { tipo: 'trabajando', mensaje: 'Leyendo el documento…' });
+  assert.deepEqual(leyendo({ paginas_total: 45, por_leer: [2, 3] }), { tipo: 'trabajando', mensaje: 'Leyendo páginas escaneadas: faltan 2 de 45…' });
+  assert.deepEqual(leyendo({ paginas_total: 45, estado: 'listo' }), { tipo: 'trabajando', mensaje: 'Ubicando cada dato en su pregunta…' });
+});
+
+test('avisa las páginas que no se pudieron leer', () => {
+  assert.equal(avisoSinLeer({ nombre: 'Pliego.pdf', sin_leer: [] }), null);
+  assert.equal(avisoSinLeer({ nombre: 'Pliego.pdf', sin_leer: [7] }), 'No se pudo leer la página 7 de Pliego.pdf.');
+  assert.equal(avisoSinLeer({ nombre: 'Pliego.pdf', sin_leer: [7, 9, 12] }), 'No se pudieron leer las páginas 7, 9 y 12 de Pliego.pdf.');
+});
+
+test('dice qué preguntas no responde el documento', () => {
+  const item = { pregunta: '¿Hay garantía?', respuesta: 'Sí', origen: 'documento' as const, pasaje: null, ubicacion: null, duda: null };
+  assert.deepEqual(sinRespuestaEnCarga({ items: [item] }, ['¿Quién firmó?', '¿Hay garantía?']), ['¿Quién firmó?']);
 });

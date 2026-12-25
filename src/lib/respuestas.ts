@@ -1,7 +1,7 @@
 // Respuestas a «Falta saber»: qué queda pendiente, qué no usó todavía el
 // análisis y en qué anda cada texto o audio que se está repartiendo.
 import { separarPreguntas } from './caso';
-import type { CargaRespuestas, ItemDeCarga, Problema, RespuestaProblema } from './tipos';
+import type { CargaRespuestas, DocumentoConsulta, ItemDeCarga, Problema, RespuestaProblema } from './tipos';
 
 export type EstadoFaltaSaber = {
   /** Sin responder ni tildar. */
@@ -43,6 +43,13 @@ export type PasoDeCarga =
   | { tipo: 'error'; mensaje: string }
   | { tipo: 'revisar'; cantidad: number };
 
+/** Las digitales se leen todas juntas; las escaneadas, de a tandas. */
+function avanceDeLectura(d: Pick<DocumentoConsulta, 'paginas_total' | 'por_leer'>): string {
+  if (!d.paginas_total) return 'Leyendo el documento…';
+  if (!d.por_leer.length) return `Leyendo el documento: ${d.paginas_total} ${d.paginas_total === 1 ? 'página' : 'páginas'}…`;
+  return `Leyendo páginas escaneadas: ${d.por_leer.length === 1 ? 'falta 1' : `faltan ${d.por_leer.length}`} de ${d.paginas_total}…`;
+}
+
 export function pasoDeCarga(c: CargaRespuestas, ahora: number): PasoDeCarga {
   if (c.estado === 'lista' || c.estado === 'revisada') return { tipo: 'revisar', cantidad: c.items.length };
   if (c.estado === 'error') return { tipo: 'error', mensaje: c.error ?? 'No se pudieron repartir las respuestas.' };
@@ -51,11 +58,27 @@ export function pasoDeCarga(c: CargaRespuestas, ahora: number): PasoDeCarga {
   if (audio && audio !== 'lista') {
     return { tipo: audio === 'pendiente' ? 'pendiente' : 'trabajando', mensaje: 'Pasando el audio a texto…' };
   }
+  const leyendo = c.consulta_documentos?.estado === 'pendiente' ? avanceDeLectura(c.consulta_documentos) : null;
+  if (leyendo && c.estado === 'pendiente') return { tipo: 'pendiente', mensaje: leyendo };
   if (c.estado === 'pendiente') return { tipo: 'pendiente', mensaje: 'Ubicando cada dato en su pregunta…' };
   if (c.iniciado_at && ahora - Date.parse(c.iniciado_at) > SEGUNDOS_DEL_REPARTO * 1000) {
     return { tipo: 'error', mensaje: 'Se cortó el reparto de las respuestas.' };
   }
-  return { tipo: 'trabajando', mensaje: 'Ubicando cada dato en su pregunta…' };
+  return { tipo: 'trabajando', mensaje: leyendo ?? 'Ubicando cada dato en su pregunta…' };
+}
+
+/** «No se pudo leer la página 7 de Pliego.pdf.»; null si se leyó entero. */
+export function avisoSinLeer(d: Pick<DocumentoConsulta, 'nombre' | 'sin_leer'> | null): string | null {
+  const n = d?.sin_leer?.length ?? 0;
+  if (!d || !n) return null;
+  if (n === 1) return `No se pudo leer la página ${d.sin_leer[0]} de ${d.nombre}.`;
+  return `No se pudieron leer las páginas ${d.sin_leer.slice(0, -1).join(', ')} y ${d.sin_leer[n - 1]} de ${d.nombre}.`;
+}
+
+/** Las preguntas que el documento no respondió y siguen pendientes. */
+export function sinRespuestaEnCarga(c: Pick<CargaRespuestas, 'items'>, pendientes: string[]): string[] {
+  const encontradas = new Set(c.items.map((x) => x.pregunta));
+  return pendientes.filter((q) => !encontradas.has(q));
 }
 
 /** La respuesta ya cargada que no coincide con lo que se encontró, si hay. */

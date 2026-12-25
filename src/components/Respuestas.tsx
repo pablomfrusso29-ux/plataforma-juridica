@@ -1,5 +1,6 @@
 // «Falta saber» del tablero: responder una pregunta, contar todo junto (texto o
-// audio) para que el servidor lo reparta, revisar lo que encontró y reanalizar.
+// audio) o subir un documento para que el servidor ubique las respuestas, revisar
+// lo que encontró y reanalizar.
 import * as DocumentPicker from 'expo-document-picker';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -14,15 +15,20 @@ import {
   guardarRespuestas,
   impulsarCarga,
   MAX_BYTES_AUDIO,
+  listarDocumentos,
+  MAX_BYTES_DOCUMENTO,
   mimeDeAudio,
+  MIMES_DOCUMENTO,
+  subirDocumento,
   subirEntrevista,
 } from '@/lib/datos';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
-import { choque, contar, pasoDeCarga, type EstadoFaltaSaber, type PasoDeCarga } from '@/lib/respuestas';
+import { avisoSinLeer, choque, contar, pasoDeCarga, sinRespuestaEnCarga, type EstadoFaltaSaber, type PasoDeCarga } from '@/lib/respuestas';
 import {
   NOMBRE_ORIGEN,
   opciones,
   type CargaRespuestas,
+  type DocumentoConsulta,
   type OrigenRespuesta,
   type Problema,
   type RespuestaProblema,
@@ -86,7 +92,7 @@ export function useCargasDeRespuestas(cargas: CargaRespuestas[] | undefined, aho
   };
 }
 
-type Hoja = { tipo: 'cargar' } | { tipo: 'carga'; id: string } | { tipo: 'reanalizar' };
+type Hoja = { tipo: 'cargar' } | { tipo: 'contar' } | { tipo: 'documento' } | { tipo: 'carga'; id: string } | { tipo: 'reanalizar' };
 
 export function SeccionFaltaSaber({
   p,
@@ -172,7 +178,9 @@ export function SeccionFaltaSaber({
                   ? contar(paso.cantidad, 'dato para revisar', 'datos para revisar')
                   : 'No se encontraron respuestas nuevas'
                 : paso.tipo === 'error'
-                  ? 'No se pudieron repartir las respuestas'
+                  ? carga.documento_id
+                    ? 'No se pudo leer el documento'
+                    : 'No se pudieron repartir las respuestas'
                   : paso.mensaje
             }
             texto={
@@ -330,7 +338,8 @@ function Renglon({
                 {respuesta.origen ? <Etiqueta texto={NOMBRE_ORIGEN[respuesta.origen]} tono={respuesta.origen === 'documento' ? 'ok' : 'neutro'} /> : null}
                 <Etiqueta texto={respuesta.usada_el ? 'Usada en el análisis' : 'Sin usar'} tono={respuesta.usada_el ? 'neutro' : 'primario'} />
               </View>
-              <Pasaje pasaje={respuesta.pasaje} ubicacion={respuesta.ubicacion} />
+              <Pasaje {...respuesta} />
+              {respuesta.duda ? <Duda titulo="Sin aclarar">{respuesta.duda}</Duda> : null}
             </>
           ) : hecha ? (
             <TextoSuave>La tildaste como averiguada, sin escribir la respuesta. Para que el análisis la use, escribila.</TextoSuave>
@@ -343,11 +352,20 @@ function Renglon({
   );
 }
 
-function Pasaje({ pasaje, ubicacion }: { pasaje: string | null; ubicacion: string | null }) {
+function Duda({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <Text style={{ fontSize: 15, lineHeight: 21, color: color.urgente }}>
+      <Text style={{ fontWeight: '700' }}>{titulo}: </Text>
+      {children}
+    </Text>
+  );
+}
+
+function Pasaje({ pasaje, ubicacion, origen }: Pick<RespuestaProblema, 'pasaje' | 'ubicacion' | 'origen'>) {
   if (!pasaje) return null;
   return (
     <TextoSuave>
-      «{pasaje}»{ubicacion ? ` · Audio, ${ubicacion}` : ''}
+      «{pasaje}»{ubicacion ? ` · ${origen === 'documento' ? '' : 'Audio, '}${ubicacion}` : ''}
     </TextoSuave>
   );
 }
@@ -429,22 +447,24 @@ function HojaRespuestas({
   const cerrar = () => onCambio(null);
   const actual = hoja.tipo === 'carga' ? cargas.find((c) => c.carga.id === hoja.id) : undefined;
 
-  let titulo = 'Contar todo de una vez';
+  const verCarga = async (id: string) => {
+    await recargar();
+    onCambio({ tipo: 'carga', id });
+  };
+
+  let titulo = 'Cargar respuestas';
   let cuerpo: ReactNode;
   if (hoja.tipo === 'reanalizar') {
     titulo = 'Reanalizar';
     cuerpo = <ConfirmarReanalisis estado={estado} onCargarMas={() => onCambio({ tipo: 'cargar' })} onReanalizar={onReanalizar} />;
   } else if (hoja.tipo === 'cargar') {
-    cuerpo = (
-      <ContarTodo
-        p={p}
-        estado={estado}
-        onLista={async (id) => {
-          await recargar();
-          onCambio({ tipo: 'carga', id });
-        }}
-      />
-    );
+    cuerpo = <ElegirCarga onElegir={(tipo) => onCambio({ tipo })} />;
+  } else if (hoja.tipo === 'contar') {
+    titulo = 'Contar todo de una vez';
+    cuerpo = <ContarTodo p={p} estado={estado} onLista={verCarga} />;
+  } else if (hoja.tipo === 'documento') {
+    titulo = 'Subir un documento';
+    cuerpo = <DesdeDocumento p={p} estado={estado} onLista={verCarga} />;
   } else if (actual?.paso.tipo === 'revisar') {
     titulo = 'Revisar respuestas';
     cuerpo = (
@@ -452,6 +472,7 @@ function HojaRespuestas({
         key={actual.carga.id}
         carga={actual.carga}
         respuestas={respuestas}
+        pendientes={estado.pendientes}
         onTermino={async () => {
           await recargar();
           cerrar();
@@ -459,10 +480,10 @@ function HojaRespuestas({
       />
     );
   } else if (actual?.paso.tipo === 'error') {
-    titulo = 'No se pudo repartir';
+    titulo = actual.carga.documento_id ? 'No se pudo leer' : 'No se pudo repartir';
     cuerpo = <CargaConError carga={actual.carga} mensaje={actual.paso.mensaje} onReintentar={onReintentarCarga} onDescartada={async () => { await recargar(); cerrar(); }} />;
   } else {
-    titulo = 'Repartiendo las respuestas';
+    titulo = actual?.carga.documento_id ? 'Leyendo el documento' : 'Repartiendo las respuestas';
     cuerpo = (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 32 }} accessibilityLiveRegion="polite">
         <ActivityIndicator color={color.primario} size="large" />
@@ -472,6 +493,7 @@ function HojaRespuestas({
     );
   }
 
+  const conVolver = hoja.tipo === 'contar' || hoja.tipo === 'documento';
   const panel = (
     <>
       <View
@@ -480,12 +502,21 @@ function HojaRespuestas({
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 12,
-          paddingLeft: MARGEN,
+          paddingLeft: conVolver ? 8 : MARGEN,
           paddingRight: 8,
           paddingVertical: 8,
           borderBottomWidth: 1,
           borderBottomColor: color.borde,
         }}>
+        {conVolver ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Volver"
+            onPress={() => onCambio({ tipo: 'cargar' })}
+            style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 24, lineHeight: 30, color: color.texto }}>←</Text>
+          </Pressable>
+        ) : null}
         <Text accessibilityRole="header" style={[estilos.subtitulo, { flex: 1 }]}>
           {titulo}
         </Text>
@@ -672,6 +703,126 @@ function ContarTodo({ p, estado, onLista }: { p: Problema; estado: EstadoFaltaSa
   );
 }
 
+function ElegirCarga({ onElegir }: { onElegir: (tipo: 'contar' | 'documento') => void }) {
+  const camino = (tipo: 'contar' | 'documento', titulo: string, texto: string) => (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => onElegir(tipo)}
+      style={({ pressed }) => ({
+        gap: 4,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: color.borde,
+        borderRadius: radio.medio,
+        backgroundColor: pressed ? color.primarioSuave : color.superficie,
+      })}>
+      <Text style={{ fontSize: 17, lineHeight: 24, fontWeight: '700', color: color.primario }}>{titulo}</Text>
+      <Text style={{ fontSize: 15, lineHeight: 21, color: color.neutroTexto }}>{texto}</Text>
+    </Pressable>
+  );
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: MARGEN, gap: 14 }}>
+      <TextoSuave>Elegí lo que tengas a mano. La app ubica cada dato en su pregunta y vos lo confirmás.</TextoSuave>
+      {camino('contar', 'Contar todo de una vez', 'Grabá, escribí o subí un audio. No hace falta seguir el orden.')}
+      {camino('documento', 'Subir un documento', 'Un pliego, una resolución, una foto. Responde lo que encuentre, con la página.')}
+      <TextoSuave>Si es un dato suelto, tocá «Responder» al lado de la pregunta.</TextoSuave>
+    </ScrollView>
+  );
+}
+
+type ArchivoElegido = { uri: string; nombre: string; mime: string };
+
+function DesdeDocumento({ p, estado, onLista }: { p: Problema; estado: EstadoFaltaSaber; onLista: (cargaId: string) => Promise<void> }) {
+  const { sesion } = useAuth();
+  /** Los que ya están en la consulta; null mientras se buscan. */
+  const [cargados, setCargados] = useState<DocumentoConsulta[] | null>(null);
+  const [archivo, setArchivo] = useState<ArchivoElegido | null>(null);
+  /** Id de uno ya cargado. */
+  const [elegido, setElegido] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const faltan = estado.pendientes.length;
+
+  useEffect(() => {
+    let sigue = true;
+    listarDocumentos(p.consulta_id)
+      .then((d) => sigue && setCargados(d))
+      .catch((e) => sigue && setError(mensajeDe(e)));
+    return () => {
+      sigue = false;
+    };
+  }, [p.consulta_id]);
+
+  async function elegirArchivo() {
+    const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], copyToCacheDirectory: true, multiple: false });
+    const a = r.canceled ? null : r.assets[0];
+    if (!a) return;
+    if (!MIMES_DOCUMENTO.includes(a.mimeType ?? '')) return setError('Subí un PDF o una foto en JPG o PNG.');
+    if ((a.size ?? 0) > MAX_BYTES_DOCUMENTO) return setError('El documento pesa más de 20 MB.');
+    setError(null);
+    setElegido(null);
+    setArchivo({ uri: a.uri, nombre: a.name, mime: a.mimeType! });
+  }
+
+  async function leer() {
+    if (!sesion) return;
+    setError(null);
+    setEnviando(true);
+    try {
+      let documento_id = elegido;
+      if (archivo) {
+        documento_id = await subirDocumento({ userId: sesion.user.id, consultaId: p.consulta_id, ...archivo });
+        // Ya quedó en la consulta: si falla lo que sigue, no se sube otra vez.
+        setArchivo(null);
+        setElegido(documento_id);
+        setCargados(await listarDocumentos(p.consulta_id));
+      }
+      if (!documento_id) return;
+      const id = await crearCarga({
+        problema_id: p.id,
+        origen: 'documento',
+        // También las respondidas, para avisar si el documento dice otra cosa.
+        preguntas: [...estado.pendientes, ...estado.respondidas.map((x) => x.pregunta)],
+        documento_id,
+      });
+      await onLista(id);
+    } catch (e) {
+      setError(mensajeDe(e));
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <CuerpoYPie pie={<Boton titulo="Leer y responder" cargando={enviando} deshabilitado={!archivo && !elegido} onPress={leer} />}>
+      <View style={{ gap: 6, alignItems: 'flex-start' }}>
+        <Boton titulo={archivo ? 'Elegir otro archivo' : 'Elegir archivo'} variante="secundario" deshabilitado={enviando} onPress={elegirArchivo} />
+        <TextoSuave>{archivo ? archivo.nombre : 'PDF o foto, hasta 20 MB'}</TextoSuave>
+      </View>
+      {cargados?.length ? (
+        <Selector
+          etiqueta="O uno que ya está en la consulta"
+          opciones={cargados.map((d) => ({ valor: d.id, etiqueta: d.nombre }))}
+          valor={elegido}
+          onCambio={(id) => {
+            setElegido(id);
+            if (id) setArchivo(null);
+          }}
+        />
+      ) : null}
+      <View style={{ gap: 6 }}>
+        <Text style={estilos.subtitulo}>Qué va a hacer</Text>
+        <Text style={{ fontSize: 16, lineHeight: 24, color: color.texto }}>
+          {faltan
+            ? `Lee el documento entero y busca ${faltan === 1 ? 'la pregunta pendiente' : `las ${faltan} preguntas pendientes`}. También avisa si dice algo distinto de lo que ya respondiste.`
+            : 'Lee el documento entero y avisa si dice algo distinto de lo que ya respondiste o suma un dato útil.'}
+        </Text>
+        <TextoSuave>El archivo queda en la consulta. Si es escaneado, tarda más.</TextoSuave>
+      </View>
+      {error ? <Aviso texto={error} /> : null}
+    </CuerpoYPie>
+  );
+}
+
 function Casilla({ marcada, onCambio, texto }: { marcada: boolean; onCambio: (v: boolean) => void; texto: string }) {
   return (
     <Pressable
@@ -736,18 +887,30 @@ function CargaConError({
         </>
       }>
       <Aviso texto={mensaje} />
-      <TextoSuave>Lo que contaste quedó guardado: podés reintentar sin cargarlo de nuevo.</TextoSuave>
+      <TextoSuave>{carga.documento_id ? 'El archivo' : 'Lo que contaste'} quedó guardado: podés reintentar sin cargarlo de nuevo.</TextoSuave>
       {error ? <Aviso texto={error} /> : null}
     </CuerpoYPie>
   );
 }
 
-function RevisarCarga({ carga, respuestas, onTermino }: { carga: CargaRespuestas; respuestas: RespuestaProblema[]; onTermino: () => Promise<void> }) {
+function RevisarCarga({
+  carga,
+  respuestas,
+  pendientes,
+  onTermino,
+}: {
+  carga: CargaRespuestas;
+  respuestas: RespuestaProblema[];
+  pendientes: string[];
+  onTermino: () => Promise<void>;
+}) {
   const [textos, setTextos] = useState(() => carga.items.map((x) => x.respuesta));
   const [decisiones, setDecisiones] = useState<('si' | 'no' | null)[]>(() => carga.items.map(() => null));
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const decidir = (i: number, d: 'si' | 'no' | null) => setDecisiones(decisiones.map((x, j) => (j === i ? d : x)));
+  const sinLeer = avisoSinLeer(carga.consulta_documentos);
+  const quedan = carga.documento_id ? sinRespuestaEnCarga(carga, pendientes).length : 0;
   const clara = (i: number) => decisiones[i] === null && !carga.items[i].duda && !!textos[i].trim() && !choque(carga.items[i], respuestas);
   const claras = carga.items.filter((_, i) => clara(i)).length;
   const si = decisiones.filter((d) => d === 'si').length;
@@ -759,7 +922,9 @@ function RevisarCarga({ carga, respuestas, onTermino }: { carga: CargaRespuestas
     try {
       const elegidas = carga.items.flatMap((x, i) =>
         decisiones[i] === 'si'
-          ? [{ pregunta: x.pregunta, respuesta: textos[i].trim(), origen: x.origen, pasaje: x.pasaje, ubicacion: x.ubicacion }]
+          ? [{ pregunta: x.pregunta, respuesta: textos[i].trim(), origen: x.origen, pasaje: x.pasaje, ubicacion: x.ubicacion,
+              // Si el abogado corrigió el texto, ya la resolvió.
+              duda: textos[i].trim() === x.respuesta ? x.duda : null }]
           : [],
       );
       if (elegidas.length) await guardarRespuestas(carga.problema_id, elegidas, carga.id);
@@ -775,8 +940,9 @@ function RevisarCarga({ carga, respuestas, onTermino }: { carga: CargaRespuestas
     return (
       <CuerpoYPie pie={<Boton titulo="Entendido" cargando={guardando} onPress={guardar} />}>
         <Text style={{ fontSize: 16, lineHeight: 24, color: color.texto }}>
-          No encontré respuestas nuevas en lo que contaste. Si falta algo, usá «Responder» al lado de la pregunta.
+          No encontré respuestas nuevas en {carga.documento_id ? 'el documento' : 'lo que contaste'}. Si falta algo, usá «Responder» al lado de la pregunta.
         </Text>
+        {sinLeer ? <Aviso tono="urgente" texto={sinLeer} /> : null}
         {error ? <Aviso texto={error} /> : null}
       </CuerpoYPie>
     );
@@ -807,6 +973,7 @@ function RevisarCarga({ carga, respuestas, onTermino }: { carga: CargaRespuestas
         <Text style={estilos.subtitulo}>{contar(carga.items.length, 'dato encontrado', 'datos encontrados')}</Text>
         <TextoSuave>Nada se guarda sin tu confirmación. Podés corregir el texto.</TextoSuave>
       </View>
+      {sinLeer ? <Aviso tono="urgente" texto={`${sinLeer} Puede haber respuestas ahí.`} /> : null}
       {error ? <Aviso texto={error} /> : null}
       {carga.items.map((x, i) => {
         const anterior = choque(x, respuestas);
@@ -835,9 +1002,10 @@ function RevisarCarga({ carga, respuestas, onTermino }: { carga: CargaRespuestas
                 style={[estilos.campo, { minHeight: 72, textAlignVertical: 'top' }]}
               />
             )}
-            <Pasaje pasaje={x.pasaje} ubicacion={x.ubicacion} />
+            <Pasaje {...x} />
             <Etiqueta texto={NOMBRE_ORIGEN[x.origen]} />
-            {x.duda && !d ? <Text style={{ fontSize: 15, lineHeight: 21, color: color.urgente }}><Text style={{ fontWeight: '700' }}>Dudosa: </Text>{x.duda}</Text> : null}
+            {x.duda && !d ? <Duda titulo="Dudosa">{x.duda}</Duda> : null}
+            {x.duda && d === 'si' && textos[i].trim() === x.respuesta ? <TextoSuave>El análisis no va a dar por hecho lo que falta aclarar.</TextoSuave> : null}
             {anterior && !d ? (
               <Text style={{ fontSize: 15, lineHeight: 21, color: color.urgente }}>
                 <Text style={{ fontWeight: '700' }}>No coincide con lo que ya tenías: </Text>
@@ -860,6 +1028,11 @@ function RevisarCarga({ carga, respuestas, onTermino }: { carga: CargaRespuestas
           </View>
         );
       })}
+      {quedan ? (
+        <TextoSuave>
+          {quedan === 1 ? 'Queda 1 pregunta que este documento no responde.' : `Quedan ${quedan} preguntas que este documento no responde.`}
+        </TextoSuave>
+      ) : null}
     </CuerpoYPie>
   );
 }
