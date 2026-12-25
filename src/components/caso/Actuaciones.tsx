@@ -3,13 +3,14 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { AvisosDelCaso } from '@/components/AvisarCliente';
 import { FilaMovimiento, FormMovimiento, SubirDocumento, type NuevoMovimiento } from '@/components/Movimientos';
 import { Enlace, FilaNota, FormNota, Item, Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
-import { Boton, Columnas, Selector, TextoSuave } from '@/components/ui';
+import { Boton, BotonBorrar, Columnas, Selector, TextoSuave } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { cronologiaDelCaso, type Hecho } from '@/lib/caso';
-import { agregarMovimientoConArchivo, agregarNota, borrarMovimiento, borrarNota, marcarImpulso, type ArchivoAdjunto } from '@/lib/datos';
+import { agregarMovimientoConArchivo, agregarNota, borrarAviso, borrarMovimiento, borrarNota, marcarImpulso, type ArchivoAdjunto } from '@/lib/datos';
 import { formatoCorto } from '@/lib/fechas';
 import { NOMBRE_RESULTADO, NOMBRE_TIPO_EXPEDIENTE, type Expediente, type TipoAudioEntrevista } from '@/lib/tipos';
 
@@ -55,6 +56,19 @@ export function Actuaciones({
         );
       case 'entrevista':
         return <FilaEntrevista key={h.clave} en={h.entrevista} clienteId={clienteId} casoId={casoId} />;
+      case 'aviso':
+        return (
+          <Item key={h.clave}>
+            <Text style={{ fontSize: 14, fontWeight: '500', color: color.texto }}>Aviso al cliente</Text>
+            <Text selectable style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>
+              {h.aviso.texto}
+            </Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <TextoSuave chico>{formatoCorto(h.fecha)}</TextoSuave>
+              <BotonBorrar onConfirmar={() => accion(() => borrarAviso(h.aviso.id))} />
+            </View>
+          </Item>
+        );
       case 'nota':
         return <FilaNota key={h.clave} n={h.nota} onBorrar={() => accion(() => borrarNota(h.nota.id))} />;
       case 'presentacion':
@@ -95,37 +109,40 @@ export function Actuaciones({
         </>
       }
       derecha={
-        <Seccion titulo="Expedientes">
-          {datos.expedientes.length === 0 ? (
-            <TextoSuave>Todavía no hay expediente. Se agrega cuando el caso va a juicio o a un trámite administrativo.</TextoSuave>
-          ) : null}
-          {datos.expedientes.map((e) => (
-            <Item key={e.id}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() =>
-                  router.push({
-                    pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]',
-                    params: { clienteId, casoId, id: e.id },
-                  })
-                }
-                style={({ pressed }) => [{ gap: 4 }, pressed && { opacity: 0.6 }]}>
-                <Text style={{ fontSize: 14, fontWeight: '500', color: color.texto }}>📁 {e.caratula}</Text>
-                <TextoSuave chico>
-                  {[NOMBRE_TIPO_EXPEDIENTE[e.tipo], e.organismo, e.numero && `Exp. ${e.numero}`, e.estado === 'archivado' && 'Archivado']
-                    .filter(Boolean)
-                    .join(' · ')}
-                </TextoSuave>
-              </Pressable>
-            </Item>
-          ))}
-          <Enlace
-            texto="+ Agregar expediente"
-            onPress={() =>
-              router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/nuevo', params: { clienteId, casoId } })
-            }
-          />
-        </Seccion>
+        <>
+          {datos.avisos && caso.etapa !== 'cerrado' ? <AvisosDelCaso caso={caso} problema={datos.problema} avisos={datos.avisos} accion={accion} /> : null}
+          <Seccion titulo="Expedientes">
+            {datos.expedientes.length === 0 ? (
+              <TextoSuave>Todavía no hay expediente. Se agrega cuando el caso va a juicio o a un trámite administrativo.</TextoSuave>
+            ) : null}
+            {datos.expedientes.map((e) => (
+              <Item key={e.id}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]',
+                      params: { clienteId, casoId, id: e.id },
+                    })
+                  }
+                  style={({ pressed }) => [{ gap: 4 }, pressed && { opacity: 0.6 }]}>
+                  <Text style={{ fontSize: 14, fontWeight: '500', color: color.texto }}>📁 {e.caratula}</Text>
+                  <TextoSuave chico>
+                    {[NOMBRE_TIPO_EXPEDIENTE[e.tipo], e.organismo, e.numero && `Exp. ${e.numero}`, e.estado === 'archivado' && 'Archivado']
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </TextoSuave>
+                </Pressable>
+              </Item>
+            ))}
+            <Enlace
+              texto="+ Agregar expediente"
+              onPress={() =>
+                router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/nuevo', params: { clienteId, casoId } })
+              }
+            />
+          </Seccion>
+        </>
       }
     />
   );

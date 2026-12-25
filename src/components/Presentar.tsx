@@ -73,6 +73,7 @@ export function Presentar({
           El texto queda como lo presentaste. Si quitás la marca, {escrito.presentado_en ? 'se borra ese movimiento con su constancia y ' : ''}
           podés volver a editarlo; lo que quedó cumplido se cambia en «Tareas y plazos».
         </TextoSuave>
+        {casoId ? <Enlace texto="Avisarle al cliente" onPress={() => router.push({ pathname: '/avisar', params: { caso: casoId } })} /> : null}
         {error ? <Aviso texto={error} /> : null}
         <BotonBorrar
           titulo="Quitar la marca"

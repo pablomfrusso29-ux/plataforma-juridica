@@ -1,5 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
+import type { CasoParaAvisar } from './avisosCliente';
 import type { CaducidadParaAviso, VencimientoParaAviso } from './avisos/plan';
 import { leerCaratula } from './cedula/expediente';
 import type { VencimientoPropuesto } from './cedula/flujo';
@@ -16,6 +17,7 @@ import { calcularCaducidad, valoresParaEscrito, type EstadoCaducidad, type TipoP
 import { supabase } from './supabase';
 import { NOMBRE_ROL } from './tipos';
 import type {
+  AvisoCliente,
   Caso,
   Cliente,
   ClienteConCasos,
@@ -39,6 +41,7 @@ import type {
   DatosFuente,
   Fuente,
   FuenteEncontrada,
+  MedioAviso,
   OrigenRespuesta,
   ModeloAnalisis,
   Problema,
@@ -114,6 +117,66 @@ export async function tareasPendientes(): Promise<TareaConCaso[]> {
       .order('fecha', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: true }),
   );
+}
+
+// --- Avisar al cliente ---------------------------------------------------------
+
+/**
+ * Los casos abiertos (o uno solo) con lo que hace falta para armar los avisos.
+ * Nulo si la base todavía no tiene la migración de los avisos.
+ */
+export async function casosParaAvisar(casoId?: string): Promise<CasoParaAvisar[] | null> {
+  let consulta = supabase
+    .from('casos')
+    .select(
+      '*, clientes(nombre, tipo, telefono), ' +
+        'expedientes(id, tipo, estado, jurisdiccion, movimientos(id, fecha, tipo, titulo, descripcion, created_at)), ' +
+        'vencimientos(id, titulo, fecha, movimiento_id, norma, cumplido), ' +
+        'problemas(titulo, hechos, pretension, documentos, problema_escritos(id, titulo, presentado_el, presentado_en)), ' +
+        'escritos(id, titulo, presentado_el, presentado_en), avisos_cliente(*)',
+    )
+    .neq('etapa', 'cerrado');
+  if (casoId) consulta = consulta.eq('id', casoId);
+  const r = await consulta;
+  if (r.error && sinAvisos(r.error)) return null;
+  return o(r) as unknown as CasoParaAvisar[];
+}
+
+/** PostgREST no encuentra la tabla o la relación con ella. */
+const sinAvisos = (e: { code?: string; message: string }) => ['PGRST200', 'PGRST205', '42P01'].includes(e.code ?? '') && e.message.includes('avisos_cliente');
+
+/** Los avisos de un caso, del más nuevo al más viejo; nulo sin la migración. */
+export async function avisosDelCaso(casoId: string): Promise<AvisoCliente[] | null> {
+  const r = await supabase.from('avisos_cliente').select('*').eq('caso_id', casoId).order('created_at', { ascending: false });
+  if (r.error && sinAvisos(r.error)) return null;
+  return o(r);
+}
+
+export async function anotarAviso(a: Pick<AvisoCliente, 'caso_id' | 'clase' | 'hecho' | 'estado' | 'texto'>) {
+  o(await supabase.from('avisos_cliente').insert(a).select('id'));
+}
+
+export async function borrarAviso(id: string) {
+  o(await supabase.from('avisos_cliente').delete().eq('id', id).select('id'));
+}
+
+export async function guardarMedioDeAviso(casoId: string, medio_aviso: MedioAviso, medio_aviso_detalle: string | null) {
+  o(await supabase.from('casos').update({ medio_aviso, medio_aviso_detalle }).eq('id', casoId).select('id'));
+}
+
+/** El caso de un problema, con lo que hace falta para saber cómo se le puede escribir al cliente. */
+export async function casoParaPreguntar(casoId: string) {
+  const r = await supabase.from('casos').select('*, clientes(telefono), problemas(titulo, hechos, pretension)').eq('id', casoId).single();
+  return o(r) as unknown as Caso & {
+    clientes: Pick<Cliente, 'telefono'> | null;
+    problemas: Pick<Problema, 'titulo' | 'hechos' | 'pretension'>[];
+  };
+}
+
+/** Guarda en la audiencia qué pasó, solo si no decía nada. */
+export async function completarAudiencia(movimientoId: string, descripcion: string) {
+  const r = await supabase.from('movimientos').update({ descripcion }).eq('id', movimientoId).is('descripcion', null).select('id');
+  if (r.error) throw new Error(r.error.message);
 }
 
 // --- Clientes ---------------------------------------------------------------
@@ -257,6 +320,8 @@ export type DetalleCaso = {
   argumentos: Argumento[];
   /** Escritos armados con los modelos desde un expediente (sin el cuerpo). */
   escritos: Pick<Escrito, 'id' | 'expediente_id' | 'titulo' | 'updated_at' | 'presentado_el' | 'presentado_en'>[];
+  /** Lo que se le avisó al cliente; nulo si la base no tiene la migración. */
+  avisos: AvisoCliente[] | null;
 };
 
 export async function detalleCaso(id: string): Promise<DetalleCaso> {
@@ -282,12 +347,13 @@ export async function detalleCaso(id: string): Promise<DetalleCaso> {
   );
   const problema = (o(problemas) as Problema[])[0] ?? null;
   const consultaId = caso?.consulta_id ?? problema?.consulta_id;
-  const [entrevistas, documentos, proyectos, citas, argumentos] = await Promise.all([
+  const [entrevistas, documentos, proyectos, citas, argumentos, avisos] = await Promise.all([
     listarEntrevistas({ casoId: id, consultaId: caso?.consulta_id }),
     consultaId ? listarDocumentos(consultaId) : [],
     problema ? listarProyectos([problema.id]) : [],
     problema ? listarCitas(problema.id) : [],
     problema ? listarArgumentos([problema.id]) : [],
+    avisosDelCaso(id),
   ]);
   return {
     expedientes: o(expedientes),
@@ -302,6 +368,7 @@ export async function detalleCaso(id: string): Promise<DetalleCaso> {
     citas: conArgumentos(citas, argumentos),
     argumentos: argumentos ?? [],
     escritos: o(escritos),
+    avisos,
   };
 }
 

@@ -129,6 +129,17 @@ Un abogado crea su estudio en Cuenta → Estudio e invita a colegas con un códi
 
 En el teléfono, la pantalla Hoy ofrece activar los avisos: la víspera a las 9 y el mismo día a las 8 de cada vencimiento pendiente de los próximos 90 días (hasta 60 avisos). Son notificaciones locales (`expo-notifications`), que se reprograman cada vez que se abre la agenda; no pasan por ningún servidor. En la web, «Descargar calendario (.ics)» baja los mismos vencimientos para importarlos en Google Calendar, Outlook o el calendario del teléfono. La lógica está en `src/lib/avisos/plan.ts` (pruebas: `npm run test:avisos`).
 
+## Avisar al cliente
+
+Hoy muestra a qué clientes conviene escribirles, con el mensaje ya armado (`src/components/AvisarCliente.tsx`, ruta `/avisar`; reglas en `src/lib/avisosCliente.ts`, pruebas con `npm run test:avisos`). No usa IA y nada sale solo: el abogado lo corrige, lo manda desde su WhatsApp y confirma que lo mandó.
+
+- **Novedad:** un movimiento o un escrito presentado en los últimos 7 días que todavía no se avisó.
+- **Hablalo antes:** una sentencia, una resolución o un rechazo. Primero muestra qué contarle, con el plazo y su norma; el mensaje queda para después.
+- **Sin novedades:** 15 días sin movimientos ni avisos (`DIAS_SIN_NOVEDADES`). Es un criterio de la app, no sale de una norma.
+- **Responder una pregunta:** novedades, cuánto falta, qué pasó en la audiencia, qué documentos llevar y si tiene que ir. Lo que el caso no dice queda como `[completar]` y no se puede mandar así.
+
+Los mensajes no incluyen la descripción interna de los movimientos ni los vencimientos, y no prometen fechas. Si el caso parece de violencia familiar, los avisos quedan apagados hasta elegir un medio seguro: en persona, una llamada en un horario u otro teléfono, al que solo va un mensaje neutro. «Preguntarle al cliente», en Falta saber, respeta lo mismo; si todavía no hay caso, no arma el mensaje. Lo mandado queda en la cronología del caso (`avisos_cliente`) y el medio, en `casos.medio_aviso` (migración `20270124000000_avisar_al_cliente.sql`, prueba `supabase/tests/99r-avisar-al-cliente.sql`). **La migración va antes que la app;** sin ella, estas pantallas no aparecen.
+
 ## Caducidad de instancia por inactividad
 
 Cada juicio activo de Tierra del Fuego tiene en su ficha «Caducidad por inactividad» (`src/components/Caducidad.tsx`; cálculo en `src/lib/plazos/caducidad.ts`, pruebas con `npm run test:plazos`). Avisa en el expediente, en el resumen del caso y en Hoy:

@@ -70,6 +70,8 @@ export default function AppLayout() {
         <Tabs.Screen name="compartido" options={{ href: null }} />
         {/* «Llegó una cédula»: se abre desde Hoy o desde el expediente. */}
         <Tabs.Screen name="cedula" options={{ href: null }} />
+        {/* «Avisar al cliente»: se abre desde Hoy, desde el caso o al presentar un escrito. */}
+        <Tabs.Screen name="avisar" options={{ href: null }} />
       </Tabs>
     </>
   );

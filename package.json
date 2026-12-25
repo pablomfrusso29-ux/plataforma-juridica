@@ -58,7 +58,7 @@
     "test:honorarios": "node --import tsx --test src/lib/honorarios.test.ts",
     "test:catalogo": "node --import tsx --test src/lib/catalogo.test.ts",
     "test:voces": "node --import tsx --test src/lib/voces.test.ts src/lib/porVoces.test.ts",
-    "test:avisos": "node --import tsx --test src/lib/avisos/plan.test.ts",
+    "test:avisos": "node --import tsx --test src/lib/avisos/plan.test.ts src/lib/avisosCliente.test.ts",
     "test:cedula": "node --import tsx --test src/lib/cedula/*.test.ts",
     "test:kayen": "node --import tsx --test src/lib/kayen/*.test.ts",
     "test:escritos": "node --import tsx --test src/lib/escritos/*.test.ts src/lib/expediente-sugerido.test.ts",
