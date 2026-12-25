@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
 
+import { GuardarCedula } from "@/components/GuardarCedula";
 import { SubirCedula } from "@/components/SubirCedula";
 import { color } from "@/components/tema";
 import {
@@ -16,6 +17,7 @@ import {
   Tarjeta,
   TextoSuave,
 } from "@/components/ui";
+import type { LecturaCedula } from "@/lib/cedula/lectura";
 import { tomarCompartido } from "@/lib/compartido";
 import { agregarVencimientoCalculado, listarCasosAbiertos } from "@/lib/datos";
 import { formatoCorto, hoyISO, leerFecha } from "@/lib/fechas";
@@ -57,6 +59,10 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
   const [notificacion, setNotificacion] = useState(formatoCorto(hoyISO()));
   const [diasOtro, setDiasOtro] = useState("");
   const [normaOtro, setNormaOtro] = useState("");
+  // Con una cédula leída, se guarda en su expediente.
+  const [cedula, setCedula] = useState<LecturaCedula | null>(null);
+  const [lecturas, setLecturas] = useState(0);
+  const [soloVencimiento, setSoloVencimiento] = useState(false);
   const [verDetalle, setVerDetalle] = useState(false);
 
   const reglas = reglasDelFuero(fuero);
@@ -85,6 +91,12 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
       ? normaParaGuardar(regla)
       : "";
 
+  // Si el plazo corre desde otra cosa, la fecha de la cédula es la que se leyó.
+  const fechaCedula =
+    regla && !/notificaci/i.test(regla.desde)
+      ? (cedula?.fechaNotificacion ?? null)
+      : leerFecha(notificacion);
+
   return (
     <Pantalla
       doble
@@ -103,10 +115,15 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
               <SubirCedula
                 inicial={compartida}
                 alLeer={(l) => {
+                  setCedula(l);
+                  setLecturas((n) => n + 1);
+                  setSoloVencimiento(false);
                   if (l.fuero) setFuero(l.fuero);
                   setReglaId(l.regla?.id ?? null);
-                  if (l.fechaNotificacion)
-                    setNotificacion(formatoCorto(l.fechaNotificacion));
+                  // Sin fecha leída queda vacía: no se calcula desde hoy por error.
+                  setNotificacion(
+                    l.fechaNotificacion ? formatoCorto(l.fechaNotificacion) : "",
+                  );
                 }}
               />
             )}
@@ -293,7 +310,7 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
                   </Tarjeta>
                 ) : null}
 
-                {publica ? null : (
+                {publica || (cedula && !soloVencimiento) ? null : (
                   <Agendar
                     key={`${reglaId}-${r.vencimiento}`}
                     casoFijo={casoParam}
@@ -325,6 +342,34 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
                 </TextoSuave>
               </Tarjeta>
             )}
+            {cedula && !soloVencimiento ? (
+              <GuardarCedula
+                key={lecturas}
+                lectura={cedula}
+                fecha={fechaCedula}
+                vencimiento={
+                  r && norma
+                    ? {
+                        titulo: regla?.titulo ?? `Plazo de ${r.dias} días`,
+                        fecha: r.vencimiento,
+                        plazo_dias: r.dias,
+                        tipo_dias: r.tipoDias,
+                        norma,
+                      }
+                    : null
+                }
+                falta={
+                  reglaId && !r
+                    ? (calculo.error ?? "Completá el plazo.")
+                    : r && !norma
+                      ? "Falta la norma del plazo para poder agendarlo."
+                      : null
+                }
+                casoFijo={casoParam}
+                expedienteFijo={expedienteParam}
+                alSoloVencimiento={() => setSoloVencimiento(true)}
+              />
+            ) : null}
           </>
         }
       />

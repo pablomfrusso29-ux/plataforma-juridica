@@ -1137,17 +1137,62 @@ export async function agregarVencimiento(v: {
   o(await supabase.from('vencimientos').insert({ ...v, origen: 'manual' }).select('id'));
 }
 
-/** Vencimiento calculado por el motor de plazos: la base exige la norma. */
-export async function agregarVencimientoCalculado(v: {
-  caso_id: string;
-  expediente_id?: string | null;
+export type VencimientoCalculado = {
   titulo: string;
   fecha: string;
   plazo_dias: number;
   tipo_dias: 'habiles_judiciales' | 'habiles_administrativos';
   norma: string;
-}) {
+};
+
+/** Vencimiento calculado por el motor de plazos: la base exige la norma. */
+export async function agregarVencimientoCalculado(v: VencimientoCalculado & { caso_id: string; expediente_id?: string | null }) {
   o(await supabase.from('vencimientos').insert({ ...v, origen: 'calculado' }).select('id'));
+}
+
+/** Todo lo cargado, para ubicar a qué expediente, caso y cliente corresponde una cédula. */
+export async function expedientesYCasos() {
+  const [expedientes, casos, clientes] = await Promise.all([
+    supabase.from('expedientes').select('id, caso_id, caratula, numero, estado').order('updated_at', { ascending: false }),
+    supabase.from('casos').select('id, cliente_id, titulo, etapa').order('updated_at', { ascending: false }),
+    supabase.from('clientes').select('id, nombre').order('nombre'),
+  ]);
+  return {
+    expedientes: o(expedientes) as Pick<Expediente, 'id' | 'caso_id' | 'caratula' | 'numero' | 'estado'>[],
+    casos: o(casos) as Pick<Caso, 'id' | 'cliente_id' | 'titulo' | 'etapa'>[],
+    clientes: o(clientes) as Pick<Cliente, 'id' | 'nombre'>[],
+  };
+}
+
+type ExpedienteDeCedula = Pick<Expediente, 'caratula' | 'numero' | 'organismo' | 'tipo' | 'rol_cliente'>;
+type CasoDeCedula = Pick<Caso, 'titulo' | 'contraparte'> & {
+  /** Id del cliente, o los datos de uno nuevo. */
+  cliente: string | Pick<Cliente, 'nombre' | 'tipo'>;
+};
+
+/** Anota la cédula y su vencimiento en un expediente que ya está o en uno nuevo. Todo o nada. */
+export async function cargarCedula(c: {
+  fecha: string;
+  titulo: string;
+  descripcion: string | null;
+  vencimiento: VencimientoCalculado | null;
+  /** Id del expediente, o los datos de uno nuevo con su caso (id o datos). */
+  destino: string | { expediente: ExpedienteDeCedula; caso: string | CasoDeCedula };
+}): Promise<{ cliente_id: string; caso_id: string; expediente_id: string }> {
+  const nuevo = typeof c.destino === 'string' ? null : c.destino;
+  const caso = nuevo && typeof nuevo.caso !== 'string' ? nuevo.caso : null;
+  return o(
+    await supabase.rpc('cargar_cedula', {
+      p_fecha: c.fecha,
+      p_titulo: c.titulo,
+      p_descripcion: c.descripcion,
+      p_vencimiento: c.vencimiento,
+      ...(nuevo ? { p_expediente_nuevo: nuevo.expediente } : { p_expediente: c.destino }),
+      ...(nuevo && typeof nuevo.caso === 'string' ? { p_caso: nuevo.caso } : {}),
+      ...(caso ? { p_caso_nuevo: { titulo: caso.titulo, contraparte: caso.contraparte } } : {}),
+      ...(caso ? (typeof caso.cliente === 'string' ? { p_cliente: caso.cliente } : { p_cliente_nuevo: caso.cliente }) : {}),
+    }),
+  ) as { cliente_id: string; caso_id: string; expediente_id: string };
 }
 
 /** Agenda el plazo del problema en su caso, una sola vez; con null deja anotado que ya estaba. */
