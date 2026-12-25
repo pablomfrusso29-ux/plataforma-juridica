@@ -377,6 +377,12 @@ test('de la guía se leen solo las normas del régimen que toca el problema', ()
   assert.equal(esAjena('ley-tdf-1015', undefined), false);
 });
 
+test('los números internos de las listas no llegan al abogado', () => {
+  const limpiar = funcionDelServidor('sinReferencias');
+  assert.deepEqual(limpiar([{ a: 'El fallo (F16) y la norma (N2, N3).', vence: true }]), [{ a: 'El fallo y la norma.', vence: true }]);
+  assert.equal(limpiar('Según R2, no hubo cédula.'), 'Según lo que respondiste, no hubo cédula.');
+});
+
 test('el pasaje que se guarda es siempre texto real de la fuente', () => {
   const literal = funcionDelServidor('pasajeLiteral', ['pasajeEstaEn', 'plegar']);
   const texto = 'Artículo 9. Los plazos son obligatorios. Los recursos no suspenden la ejecución del acto, salvo que una norma expresa disponga lo contrario. La autoridad puede suspenderlo.';

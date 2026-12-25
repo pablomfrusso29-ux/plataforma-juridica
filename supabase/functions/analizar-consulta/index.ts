@@ -1686,11 +1686,11 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - cuando: "ya" si tiene que estar hecho antes de que venza el plazo que corre, si ese plazo puede estar vencido o si sin ese paso no se puede presentar a tiempo; "proximos" si conviene hacerlo pronto pero no vence ahora; "despues" si depende de algo que todavía no pasó (una respuesta, un rechazo, una sentencia).
    - vence: true solo en el paso con el que se cumple el plazo del punto 5; a lo sumo uno. En los demás, false. Si el plazo del punto 5 le corre a la Administración (para resolver, o por silencio), false en todos.
    - decision: true si el paso depende de que elijan el abogado o el cliente.
-   - opciones: si hay que elegir ahora entre caminos distintos (por ejemplo, apelar o pagar con descuento), un solo paso con los caminos acá, no un paso para cada uno: de 2 a 3 opciones. titulo (de una a cuatro palabras, con verbo), requiere (qué hace falta, con el monto si surge del relato), a_favor y en_contra (una oración corta cada uno, sin prometer resultados), y paso, detalle y escrito con lo que hay que hacer si se elige esa. Si no hay nada que elegir ahora, lista vacía.
+   - opciones: si hay que elegir ahora entre caminos distintos (por ejemplo, apelar o pagar con descuento), un solo paso con los caminos acá, no un paso para cada uno: de 2 a 3 opciones, nunca una sola. titulo (de una a cuatro palabras, con verbo), requiere (qué hace falta, con el monto si surge del relato), a_favor y en_contra (una oración corta cada uno, sin prometer resultados), y paso, detalle y escrito con lo que hay que hacer si se elige esa. Si no hay nada que elegir ahora, lista vacía.
    - solo_con: si el paso solo tiene sentido con una de esas opciones, su titulo exacto; si no, cadena vacía.
    Si el recurso no suspende por sí solo lo que decidió el acto (una multa, una clausura, una cesantía) y las normas de las listas permiten pedir la suspensión, no alcanza con avisarlo en riesgos: va un paso para pedirla, con el escrito "pedido-suspension" si está en la lista. Si solo tiene sentido con una de las opciones, poné su titulo en solo_con. Si el camino elegido ya cumple con el acto (por ejemplo, pagar), no hace falta.
 4. riesgos: de 1 a 4, cada uno en una línea.
-5. plazo: si alguna de las reglas de plazos de la lista aplica a lo que hay que hacer ahora, su id y la fecha de notificación si surge del relato (AAAA-MM-DD, si no, cadena vacía), y en motivo una línea que explique. Si ninguna aplica, regla_id "ninguna" y explicá en motivo qué plazo podría estar corriendo y que hay que verificarlo, sin calcular fechas. En dias_informados, cuántos días para recurrir o contestar indicó la propia notificación o el acto, solo si el relato lo dice y no son los de la regla; si no, 0.
+5. plazo: si alguna de las reglas de plazos de la lista aplica a lo que hay que hacer ahora, su id y, en notificacion, la fecha desde la que corre si surge del relato (AAAA-MM-DD, si no, cadena vacía): la de la notificación o, si es un plazo de la Administración, la de la presentación que lo inicia. El nombre del campo no cambia nada: si la fecha está, ponela, y en motivo una línea que explique. Si ninguna aplica, regla_id "ninguna" y explicá en motivo qué plazo podría estar corriendo y que hay que verificarlo, sin calcular fechas. En dias_informados, cuántos días para recurrir o contestar indicó la propia notificación o el acto, solo si el relato lo dice y no son los de la regla; si no, 0.
 6. escrito: el id del escrito precargado que conviene preparar, o "ninguno".
 8. lado: "particular" si el cliente es una persona o empresa frente a otra parte o frente al Estado; "administracion" si el cliente es el organismo público (por ejemplo, una asesoría letrada que consulta).
 7. huecos: qué no se encontró, en una o dos líneas por tema, empezando por «Sin fuente encontrada:». Ejemplo: «Sin fuente encontrada: reglamento interno del organismo sobre licencias.» No pongas acá la falta de fallos: la avisa el servidor.
@@ -1715,7 +1715,7 @@ Reglas que no se negocian:
 - Lo que atribuís a un artículo tiene que estar en el texto de ese mismo artículo: antes de escribir su número, fijate que sea el que lo dice. No agregues efectos que la norma no trae (por ejemplo, que pagar implique reconocer la falta).
 - Si la norma hace depender el órgano competente, la vía, el plazo o un requisito de un monto, una fecha o una condición que no se sabe, decilo como algo a confirmar y explicá qué cambia. Lo mismo si un paso puede ser prematuro porque no está claro desde cuándo corre el plazo.
 - Las personas, siempre por su rol, nunca por su nombre.
-- No escribas URLs.`;
+- No escribas URLs ni los números de las listas (F3, N12, R2): nombrá la norma, el fallo o el dato.`;
 
 function esquemaTablero(reglas: string[], escritos: string[]) {
   return {
@@ -2925,6 +2925,25 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
   }
 }
 
+/** Saca los números internos de las listas que se le hayan escapado a la IA: «(F16)», «Según R2». */
+function sinReferencias<T>(x: T): T {
+  if (typeof x === 'string') {
+    return x
+      .replace(/\s*\((?:[FNR]\d+(?:,\s*|\s+y\s+)?)+\)/g, '')
+      .replace(/\bR\d+\b/g, 'lo que respondiste') as T;
+  }
+  if (Array.isArray(x)) return x.map((y) => sinReferencias(y)) as T;
+  if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, sinReferencias(v)])) as T;
+  return x;
+}
+
+/** El escrito precargado del paso que cumple el plazo, para que no sugiera uno distinto. */
+const ESCRITO_DE_REDACCION: Record<string, string> = {
+  'recurso-reconsideracion': 'reconsideracion',
+  'recurso-jerarquico': 'jerarquico',
+  'reclamo-administrativo': 'reclamo-administrativo',
+};
+
 /**
  * Deja los pasos como los lee la app: un solo paso cumple el plazo, ninguno si
  * el plazo es de la Administración, y las condiciones nombran una opción que existe.
@@ -2935,11 +2954,12 @@ function ordenarEstrategia(pasos: PasoDeSalida[], plazoAjeno = false) {
     .map((x) => ({
       paso: x.paso.trim(),
       detalle: x.detalle.trim() || null,
-      escrito: redaccion(x.escrito),
+      // Una sola opción no es una elección: queda el paso con su escrito.
+      escrito: redaccion(x.escrito) ?? (x.opciones.length === 1 ? redaccion(x.opciones[0].escrito) : null),
       cuando: x.cuando,
       vence: x.vence,
-      decision: x.decision,
-      opciones: x.opciones.map((y) => ({ ...y, titulo: y.titulo.trim(), escrito: redaccion(y.escrito) })).filter((y) => y.titulo),
+      decision: x.decision && x.opciones.length !== 1,
+      opciones: (x.opciones.length > 1 ? x.opciones : []).map((y) => ({ ...y, titulo: y.titulo.trim(), escrito: redaccion(y.escrito) })).filter((y) => y.titulo),
       solo_con: x.solo_con.trim() || null,
     }))
     .filter((x) => x.paso);
@@ -3106,23 +3126,23 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const soloLeidas = datos.solo_elegidas
     ? `La IA leyó solo ${fuentes.length === 1 ? 'la fuente que elegiste' : `las ${fuentes.length} fuentes que elegiste`}, sin buscar otras.${fuentes.some((f) => f.clase === 'Fallos') ? '' : ' No elegiste ningún fallo.'}`
     : '';
-  const huecos = [soloLeidas, sinFallos, ...datos.huecos, s2.huecos.trim(), !datos.solo_elegidas && vacias.length ? `Ninguna fuente de la Biblioteca elegida en: ${vacias.join(', ')}. Puede haber alguna que no se consideró aplicable.` : ''].filter(Boolean);
+  const huecos = [soloLeidas, sinFallos, ...datos.huecos, sinReferencias(s2.huecos).trim(), !datos.solo_elegidas && vacias.length ? `Ninguna fuente de la Biblioteca elegida en: ${vacias.join(', ')}. Puede haber alguna que no se consideró aplicable.` : ''].filter(Boolean);
   const regla = s2.plazo.regla_id in REGLAS_PLAZO ? s2.plazo.regla_id : null;
   const notificacion = /^\d{4}-\d{2}-\d{2}$/.test(s2.plazo.notificacion) ? s2.plazo.notificacion : null;
   const dias = s2.plazo.dias_informados;
   const diasInformados = Number.isInteger(dias) && dias > 0 && dias <= 365 ? dias : null;
-  const estrategia = ordenarEstrategia(s2.estrategia, !!regla && PLAZOS_DE_LA_ADMINISTRACION.has(regla));
+  const estrategia = ordenarEstrategia(sinReferencias(s2.estrategia), !!regla && PLAZOS_DE_LA_ADMINISTRACION.has(regla));
   const decisiones = llevarDecisiones(elegidas, (await decisionesDe(admin, problemaId)).decisiones, estrategia);
   const { error: errorGuardar } = await admin
     .from('problemas')
     .update({
-      contraargumentos: s2.contraargumentos.filter((x) => x.argumento.trim()),
+      contraargumentos: sinReferencias(s2.contraargumentos).filter((x) => x.argumento.trim()),
       estrategia,
       decisiones,
       lado: s2.lado === 'administracion' ? 'administracion' : 'particular',
-      riesgos: s2.riesgos.map((x) => x.trim()).filter(Boolean),
-      plazo_sugerido: { regla_id: regla, notificacion, motivo: s2.plazo.motivo.trim() || null, dias_informados: diasInformados },
-      escrito_sugerido: s2.escrito in ESCRITOS_IDS ? s2.escrito : null,
+      riesgos: sinReferencias(s2.riesgos).map((x) => x.trim()).filter(Boolean),
+      plazo_sugerido: { regla_id: regla, notificacion, motivo: sinReferencias(s2.plazo.motivo).trim() || null, dias_informados: diasInformados },
+      escrito_sugerido: ESCRITO_DE_REDACCION[estrategia.find((x) => x.vence)?.escrito ?? ''] ?? (s2.escrito in ESCRITOS_IDS ? s2.escrito : null),
       cambios: cambiosPorRespuestas(s2.cambios ?? [], respuestas, new Set(leidas.map((x) => x.id))),
       tablero_huecos: huecos.join('\n') || null,
       tablero_estado: 'listo',
