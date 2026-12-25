@@ -1,0 +1,227 @@
+## 1 | p. 1
+Dejar sin efecto el Anexo I de la Resolución O.P.C. N° 84/20. Ello, por los motivos expuestos en los considerandos.
+## 2 | p. 1
+Aprobar el Manual de Procedimientos de Compras y Contrataciones del Sector Público Provincial no financiero conforme al Anexo I de la presente. Ello, por los motivos expuestos en los considerandos.
+## 3 | p. 1
+Establecer que la presente entrará en vigencia a partir del día de su publicación.
+## 4 | p. 1
+Comunicar, dar al Boletín Oficial de la Provincia y archivar.
+## 2, Anexo I, consideraciones generales | p. 2
+Las contrataciones deben ser guiadas por los principios de razonabilidad, concurrencia e igualdad, transparencia, economía, eficiencia, eficacia y sustentabilidad, tal como establece la Ley Provincial N° 1015.
+El objetivo que guía a los procedimientos de contrataciones es el de “brindar a las áreas del gobierno provincial los bienes y servicios que requieren para responder a las necesidades de los habitantes de la Provincia de Tierra del Fuego, Antártida e Islas del Atlántico Sur, en base a los principios establecidos”.
+Este Manual de procedimiento se enmarca en la Ley Provincial N° 1015, pudiendo participar del procedimiento toda persona humana o jurídica que no se encuentre comprendida dentro de las prohibiciones que establece en su artículo 26 y en la Ley Provincial N° 531.
+Se entiende al procedimiento como un conjunto de procesos ordenados en forma secuencial. En el presente manual, cada proceso dispone de un número que lo identifica y una denominación. A su vez, se establece para cada proceso la unidad organizativa que es responsable de llevar adelante las operaciones correspondientes. Ejemplo: 9. Controla (Auditoría Interna).
+Algunos de los procesos han sido redactados utilizando sangría, con el fin de distinguirlos, dado que constituyen trámites que sólo se ponen en acción en algunas situaciones o que dan cuenta de la participación de organismos de apoyo al procedimiento.
+En el Capítulo I se describe sintéticamente cada uno de los procesos que conforman el procedimiento de contratación directa por compulsa abreviada y por adjudicación simple.
+Se considera a la compulsa abreviada cuando debiesen cursarse al menos tres invitaciones tanto a proveedores del Estado como a aquellos que aún no lo son; este procedimiento será de aplicación frente al supuesto previsto por el Artículo 18 Incisos A, D, E y L de la Ley Provincial N° 1015. Por otra parte, la contratación por adjudicación simple consiste en la contratación con un único proveedor por rubro cuando las particularidades de la misma así lo justifiquen, siendo de aplicación ante los supuestos de excepción previstos por el Artículo 18 Incisos B, C, F, G, H, I, J y M de la Ley Provincial N° 1015; ésta última sólo procederá en los supuestos de excepción mencionados, para lo cual se deberá dar causas justificadas mediante acto debidamente fundado.
+Asimismo, procederá en aquellas contrataciones cuyo monto no supere el 5% del monto máximo previsto para la Contratación Directa por compulsa abreviada según Decreto Jurisdiccional.
+Cabe destacar que en aquellos supuestos en los cuales proceda la contratación por adjudicación simple, ello no obstará a que se tramite la compulsa abreviada si así lo dispusiera el organismo contratante.
+En el Capítulo II se describen los procesos que componen a los procedimientos de Licitación Pública y Privada. La Licitación Pública constituye el principio general en materia de contrataciones, según lo establecido por el Artículo 14 de la Ley Provincial N° 1015; en tanto que, la Licitación Privada se encuentra prevista en el Artículo 17, inciso A y procederá en aquellos supuestos en que el monto presunto de la contratación no supere el monto máximo previsto en el Decreto Jurisdiccional.
+En el Capítulo III se encuentran las tablas que detallan los tiempos de realización de cada uno de los procesos que componen a los procedimientos descriptos, los cuales tienden a propender una meta de calidad.
+Por último, en el Capítulo IV se agregan los cursogramas de cada uno de los procedimientos a modo de visualizar la secuencia que el procedimiento debe seguir.
+En todas las contrataciones a realizar se podrán invitar a proveedores que aún no se encuentren inscriptos en el Registro de Proveedores del Estado, en cuyo caso se deberán remitir los requisitos para tramitar la inscripción. Para los proveedores ya inscriptos y a efectos de su validez, la casilla de correo a la cual se cursa la invitación, deberá coincidir con el correo electrónico declarado en el PROTDF o en el que en un futuro lo reemplace. Asimismo, al momento de cursar las invitaciones, se deberá enviar de inmediato el requerimiento de difusión de los llamados en la web de Compras y Contrataciones, mediante un correo electrónico a difusiontdfcompra@tierradelfuego.gov.ar o al correo que la OPC informe.
+Los actos administrativos dictados en el marco de los procedimientos de contratación establecidos en la presente (disposiciones, resoluciones y/o decretos) deberán oportunamente ser publicados en el Boletín Oficial de la Provincia, a los efectos de dotar de transparencia a las contrataciones llevadas a cabo.
+Los entes descentralizados y autárquicos deberán adecuar la denominación de los responsables de cada proceso establecido en el presente manual a los cargos que correspondan, según su propia estructura orgánica. En el procedimiento de licitación pública, estarán exceptuados de la intervención de la Oficina Provincial de Contrataciones en algunos de los procesos operativos fijados en este manual.
+La implementación del procedimiento aquí establecido debe ser acompañada de dos instrumentos de gestión:
+a) La constitución de Equipos de trabajo con la participación de las áreas administrativas, resolutivas y de control intervinientes, donde se promueva la mejora continua de los procesos, analizando los problemas recurrentes y proponiendo maneras adecuadas de resolución. Con dicho fin, por Resolución N° 45/2020 del Ministerio de Finanzas Públicas se creó el Equipo de Gestión Administrativa Financiera y el Equipo de Dirección Administrativa Financiera.
+b) La realización de Informes de control, donde se verifique el cumplimiento de los plazos dispuestos en este Manual y se detecten problemas y oportunidades de mejora. La Oficina Provincial de Contrataciones (OPC) será la responsable de llevar adelante esta actividad.
+@@Capítulo I — Contratación directa por compulsa abreviada
+## 2, Anexo I, cap. I.a, proceso 1 | p. 4 | Caratula y redacta la Nota Fundada
+Caratula y redacta la Nota Fundada (Área solicitante). Verifica la disponibilidad de crédito presupuestario. Solicita los precios de referencia de los bienes o servicios a adquirir al área de Redeterminaciones y Precios de Referencia de la OPC, o solicita un presupuesto. Redacta la Nota Fundada argumentando la necesidad de la contratación e indica si resulta necesario requerir garantía de oferta, teniendo en cuenta las particularidades de la contratación. Indica el Encuadre Legal de la contratación o en su defecto, solicita a la DGAF que lo realice. Incorpora en la nota fundada el nombre y cargo de quien firma. Caratula el expediente e incorpora la Nota Fundada y de corresponder, el presupuesto.
+En el supuesto del Inciso A del Artículo 18 de la Ley Provincial N° 1015 deberán agregarse los antecedentes, o bien, vincular el expediente generado al de la licitación pública o privada que se hubiese declarado desierta o fracasada.
+En el supuesto del Inciso D del Artículo 18 de la Ley Provincial N° 1015, deberá acompañarse en esta instancia un Informe Técnico que exponga los motivos por los cuales no resulta viable realizar una licitación pública.
+En el supuesto del Inciso E del Artículo 18 de la Ley Provincial N° 1015, deberá acompañarse un estudio de mercado del que se desprenda la escasez del bien y/o servicio a adquirir, acompañado de un Informe Técnico que exponga la secuencia del estudio realizado.
+1.1. Sólo en algunos casos: Confecciona Informe Técnico (Área especializada). Sólo en la contratación de recursos tecnológicos, vehículos, compuestos químicos, material de policía científica, y todos aquellos casos en los cuales por la especificidad del objeto de la contratación resulte necesaria la evaluación de las características por un área competente en la materia.
+## 2, Anexo I, cap. I.a, proceso 2 | p. 4 | Aprueba
+Aprueba (Secretario o Subsecretario). Firma la aprobación el Secretario o el Subsecretario del área solicitante, mediante firma digital/electrónica/ológrafa sobre la Nota Fundada.
+## 2, Anexo I, cap. I.a, proceso 3 | p. 4 | Completa la Nota de Pedido y la Reserva de Crédito
+Completa la Nota de Pedido y la Reserva de Crédito (DGAF o Área solicitante). Completa en el sistema informático financiero la Nota de Pedido con la descripción de los bienes o servicios a adquirir. Genera la autorización de la Nota de Pedido y el volante de imputación preventiva correspondiente. La DGAF podrá agrupar los diversos pedidos de las áreas.
+## 2, Anexo I, cap. I.a, proceso 4 | p. 4 | Autoriza y solicita cotizaciones
+Autoriza y solicita cotizaciones (DGAF). El Director General de Administración Financiera firma la Disposición de autorización del llamado a contratación. Genera en el sistema informático financiero la propuesta de pedido de cotización. La solicitud de cotizaciones podrá ser delegada por la DGAF a otras Direcciones de administración. En forma simultánea a la difusión, solicita cotización a tres proveedores, como mínimo, inscriptos en el rubro correspondiente. De ser requerido por la Dirección solicitante se envía la solicitud por correo electrónico, a todos los proveedores inscriptos en el rubro que corresponda. Las ofertas en principio deberán ser presentadas dentro de las 72 horas de su publicación, salvo en situaciones de urgencia o cuando la complejidad de la elaboración de la oferta requiera más tiempo. Vencido el plazo, la falta de respuesta se lo considerará negativa a concursar.
+En los supuestos previstos en los incisos A, D y E, que se encuentran exceptuados por Decreto Jurisdiccional de la suscripción del acto administrativo que autoriza la convocatoria, nada obstará a que el mismo sea realizado.
+## 2, Anexo I, cap. I.a, proceso 5 | p. 5 | Difunde
+Difunde (Área de Difusión de la OPC). Incorpora la información en la web.
+5.1 Presenta la oferta (Proveedor).
+## 2, Anexo I, cap. I.a, proceso 6 | p. 5 | Recibe las ofertas y compara
+Recibe las ofertas y compara (DGAF). Incorpora al expediente la documentación recibida y captura de la publicación en el sitio web oficial. Incorpora al expediente las constancias de salida de los correos electrónicos remitidos. Controla aspectos formales de las ofertas presentadas, de acuerdo con la normativa vigente, y confecciona el cuadro comparativo de precios.
+## 2, Anexo I, cap. I.a, proceso 7 | p. 5 | Evalúa
+Evalúa (Área solicitante). Redacta la nota en la que recomienda seleccionar a un determinado oferente y establece un orden mérito con el primero, segundo y tercer lugar, en caso de haber recibido tres o más ofertas. Fundamenta la decisión en base al artículo 12 de la Ley Provincial N° 1015: “La adjudicación deberá realizarse en favor de la oferta más conveniente para el organismo contratante, teniendo en cuenta el precio, la calidad, los costos asociados de uso y mantenimiento presentes y futuros, así como los criterios y objetivos con los cuales se dispuso la contratación, como ser oportunidad, mérito y conveniencia, y demás condiciones de la oferta. Cuando se trate de la compra de un bien o la contratación de un servicio estandarizado o de uso común, cuyas características técnicas puedan ser inequívocamente especificadas e identificadas, se entenderá en principio como oferta más conveniente la de menor precio”. En caso de existir un empate de ofertas, deberá seleccionar la oferta que resulte más conveniente, justificándolo, o en su caso, elevar el expediente a la DGAF nuevamente para solicitar el desempate de ofertas. Asimismo cuando la oferta supere en un 20% el monto estimado inicialmente, deberá justificarse la conveniencia de la oferta; considerando que, previamente a declarar una compra fracasada por precio inconveniente, deberá solicitarse a los oferentes una mejora de las cotizaciones realizadas.
+7.1 Sólo en algunos casos: Solicita ampliación del monto afectado (DGAF). Cuando la oferta a seleccionar supere en más de un 20 % el monto afectado de manera preventiva, se deberá indicar en la nota de solicitud que se posee el crédito presupuestario suficiente.
+7.2 Autoriza (Secretario o Subsecretario). Siempre que no se supere el monto para la contratación directa, indica la decisión adoptada — ampliación del monto o reducción de los bienes o servicios a adquirir. En caso de reducción de los bienes o servicios a adquirir, se deberá solicitar el consentimiento del proveedor seleccionado previo a proceder a la adjudicación parcial, siempre que se haya indicado en el formulario de cotización que se aceptan ofertas parciales. Asimismo el funcionario competente para dar autorización deberá considerar que la necesidad inicial que dio origen a la contratación continúe cubierta, y que no se esté eludiendo otro procedimiento de contratación.
+## 2, Anexo I, cap. I.a, proceso 8 | p. 6 | Confecciona el proyecto de Resolución
+Confecciona el proyecto de Resolución (DGAF). Confecciona el proyecto de Resolución de adjudicación.
+## 2, Anexo I, cap. I.a, proceso 9 | p. 6 | Audita
+Audita (Auditoría Interna). Verifica el expediente y emite el informe de control previo. Las observaciones y/o requerimientos realizados por Auditoría Interna deberán ser subsanados previamente a la suscripción del acto administrativo de adjudicación. Este proceso está sujeto a lo dispuesto por el Plan de Auditoría.
+## 2, Anexo I, cap. I.a, proceso 10 | p. 6 | Adjudica
+Adjudica (DGAF, Secretario o Subsecretario). Firma la resolución. El Secretario o Subsecretario podrá ser del área de origen o del que depende la DGAF.
+10.1. Registra (Despacho).
+10.2. En algunos casos: Controla (Tribunal de Cuentas). Este proceso está sujeto conforme se determine en la Planificación Anual del Tribunal de Cuentas.
+## 2, Anexo I, cap. I.a, proceso 11 | p. 6 | Realiza la Orden de Compra. Notifica e informa
+Realiza la Orden de Compra. Notifica e informa (DGAF). Confecciona la Orden de compra y la notifica al proveedor seleccionado. Informa al área de difusión de la OPC a los fines de publicar el acto administrativo de adjudicación, así como al Boletín Oficial.
+11.1 Difunde (Área de difusión de la OPC). Difunde el acto administrativo de adjudicación en los sitios de su competencia.
+11.2 Se notifica (Proveedor). Dentro de los ocho (8) días hábiles de ser notificado, el adjudicatario deberá presentar el bien/servicio o la garantía de adjudicación respectiva.
+## 2, Anexo I, cap. I.a, proceso 12 | p. 6 | Registra el compromiso
+Registra el compromiso (DGAF).
+12.1 Entrega el bien o brinda el servicio y presenta la Factura (Proveedor). De resultar necesario, proporciona los remitos correspondientes.
+## 2, Anexo I, cap. I.a, proceso 13 | p. 6 | Recibe el producto o servicio y la factura
+Recibe el producto o servicio y la factura (Área solicitante). Adjunta al sistema la factura.
+## 2, Anexo I, cap. I.a, proceso 14 | p. 6 | Firma la Conformidad
+Firma la Conformidad (Área solicitante). Conforma la factura, según indique la normativa de la Contaduría General.
+## 2, Anexo I, cap. I.a, proceso 15 | p. 6 | Realiza el devengado
+Realiza el devengado (DGAF). Realiza el devengado y redacta el proyecto de Resolución que autoriza el gasto.
+15.1 En algunos casos: Cargo Patrimonial (Dirección General de Patrimonio y Seguros). En el caso de la compra de bienes de uso, según la normativa vigente de la Contaduría General. Continúa el procedimiento en la Tabla 1, según la modalidad de pago a seleccionar.
+## 2, Anexo I, cap. I.a, procesos 16 a 21 | p. 7 | El pago según la modalidad
+Tabla 1. Continuación del procedimiento según la modalidad de pago
+Compras financiadas con Fondos de la Tesorería:
+16. Audita (Auditoría Interna). En base al propio plan de auditoría, realiza el control. Extiende las observaciones pertinentes.
+17. Autoriza (Secretario o Subsecretario) Firma la Resolución que autoriza el gasto.
+18. Confecciona la Orden de Pago (DGAF).
+19. Controla y firma la Orden de Pago (Contaduría General). Controla la documentación. Realiza el control contable. Firma la Orden de Pago.
+20. Efectiviza el pago (Tesorería). Controla. Genera el Libramiento.
+21. Controla y Archiva (Dirección de Control Posterior). Controla y archiva.
+Compras financiadas con Fondos Específicos:
+16. Audita (Auditoría Interna). En base al propio plan de auditoría, realiza el control. Extiende las observaciones pertinentes.
+17. Autoriza (Secretario o Subsecretario) Firma la Resolución que autoriza el gasto.
+18. Emite y Firma la Orden de Pago (DGAF).
+19. Efectiviza el pago (Dirección de Fondos Específicos). O en su caso el área equivalente. Controla. Genera el Libramiento.
+Compras financiadas con Fondos Permanentes:
+16. Audita (Auditoría Interna). En base al propio plan de auditoría, realiza el control. Extiende las observaciones pertinentes.
+17. Autoriza (Secretario o Subsecretario) Firma la Resolución que autoriza el gasto.
+18. Emite la Orden de Pago y Efectiviza el pago (DGAF). Controla. Genera el Libramiento.
+19. Rinde el gasto (DGAF).
+@@Capítulo I — Contratación directa por adjudicación simple
+## 2, Anexo I, cap. I.b, proceso 1 | p. 8 | Caratula y redacta la Nota Fundada
+Caratula y redacta la Nota Fundada (Área solicitante). Verifica la disponibilidad de crédito presupuestario. Solicita los precios de referencia de los bienes o servicios a adquirir al área de Redeterminaciones y Precios de Referencia de la OPC, o adjunta un presupuesto. Redacta la Nota Fundada argumentando la necesidad de la contratación y menciona el caso de excepción a aplicar según el artículo 18 de la Ley Provincial N° 1015. Establece si resulta necesario requerir garantía de oferta, teniendo en cuenta las particularidades de la contratación. Indica el Encuadre Legal de la contratación o en su defecto, solicita a la DGAF que lo realice. Incorpora en la nota fundada el nombre y cargo de quien firma. Caratula el expediente e incorpora la Nota Fundada.
+En esta instancia, deberán exponerse aquellos extremos que den lugar a la excepción planteada, incorporando en caso de resultar factible, documentación respaldatoria.
+1.1 Sólo en algunos casos: Confecciona Informe Técnico (Área especializada). Sólo en la contratación de recursos tecnológicos, vehículos, compuestos químicos, material de policía científica, y todos aquellos casos en los cuales por la especificidad del objeto de la contratación resulte necesaria la evaluación de las características por un área competente en la materia.
+## 2, Anexo I, cap. I.b, proceso 2 | p. 8 | Aprueba
+Aprueba (Secretario o Subsecretario). Firma la aprobación el Secretario o el Subsecretario del área solicitante, mediante firma digital/electrónica/ológrafa sobre la Nota Fundada.
+## 2, Anexo I, cap. I.b, proceso 3 | p. 8 | Completa la Nota de Pedido y la Reserva de crédito
+Completa la Nota de Pedido y la Reserva de crédito (DGAF o Área solicitante).
+## 2, Anexo I, cap. I.b, proceso 4 | p. 8 | Dictamen jurídico
+Dictamen jurídico (Servicio Jurídico del Ministerio). La DGAF solicitará dictamen jurídico mediante el cual se avale el encuadre legal seleccionado, a cuyos efectos se deberá analizar la viabilidad de los extremos indicados. El Dictamen no será necesario cuando el monto de la contratación no supere el 5% del monto máximo previsto para la Contratación Directa mediante Decreto Jurisdiccional siempre que el encuadre legal se encuentre dado por este extremo y no por los restantes supuestos de excepción.
+## 2, Anexo I, cap. I.b, proceso 5 | p. 8 | Emite el formulario de cotización
+Emite el formulario de cotización (DGAF). Emite y firma el formulario de cotización indicando los bienes o servicios a adquirir. En este caso, el formulario de cotización deberá indicar el encuadre legal de la contratación, el cual comprenderá el dictamen legal emitido al efecto y asimismo deberá ser suscripto por la autoridad competente según surja del Decreto Jurisdiccional. Remite a la OPC la información para ser incorporada en la web.
+5.1 Difunde (Área de difusión de la OPC). Incorpora la información en la web.
+5.2 Presenta la oferta (Proveedor).
+## 2, Anexo I, cap. I.b, proceso 6 | p. 8 | Confecciona el proyecto de acto administrativo de adjudicación
+Confecciona el proyecto de acto administrativo de adjudicación (DGAF). Controla y confecciona el proyecto.
+## 2, Anexo I, cap. I.b, proceso 7 | p. 9 | Audita
+Audita (Auditoría Interna). Verifica el expediente y emite el informe de control previo. Las observaciones y/o requerimientos realizados por Auditoría Interna deberán ser subsanados previamente a la suscripción del acto administrativo de adjudicación. Este proceso está sujeto a lo dispuesto por el Plan de Auditoría.
+## 2, Anexo I, cap. I.b, proceso 8 | p. 9 | Adjudica
+Adjudica (DGAF, Secretario o Subsecretario, Ministro o Gobernador). Firma el acto administrativo de adjudicación el funcionario que corresponda según el Decreto Jurisdiccional. El Secretario o Subsecretario podrá ser del área de origen o de la que depende la DGAF.
+8.1 Registra (Despacho).
+8.2 En algunos casos: Controla (Tribunal de Cuentas). Este proceso está sujeto conforme se determine en la Planificación Anual del Tribunal de Cuentas.
+## 2, Anexo I, cap. I.b, proceso 9 | p. 9 | Realiza la Orden de Compra. Notifica e informa
+Realiza la Orden de Compra. Notifica e informa (DGAF). Confecciona la Orden de compra y la notifica al proveedor seleccionado. Informa al área de difusión de la OPC a los fines de publicar el acto administrativo de adjudicación, así como al Boletín Oficial.
+9.1 Difunde (Área de difusión de la OPC).
+9.2 Se notifica (Proveedor). Dentro de los ocho (8) días hábiles de ser notificado, el adjudicatario deberá presentar el bien/servicio o la garantía de adjudicación respectiva.
+## 2, Anexo I, cap. I.b, proceso 10 | p. 9 | Registra el Compromiso
+Registra el Compromiso (DGAF).
+10.1 Entrega el bien o brinda el servicio y presenta la Factura (Proveedor). De resultar necesario, proporciona los remitos correspondientes.
+## 2, Anexo I, cap. I.b, proceso 11 | p. 9 | Recibe el producto o servicio y la factura
+Recibe el producto o servicio y la factura (Área solicitante). Adjunta al sistema la factura.
+## 2, Anexo I, cap. I.b, proceso 12 | p. 9 | Firma la Conformidad
+Firma la Conformidad (Área solicitante). Conforma la factura, según indique la normativa de la Contaduría General.
+Continúa el procedimiento en el Proceso 15 “Realiza el devengado” del Capítulo I del presente Manual.
+@@Capítulo II — Licitación pública y privada
+## 2, Anexo I, cap. II, proceso 1 | p. 10 | Caratula y redacta la Nota Fundada
+Caratula y redacta la Nota Fundada (Área solicitante). Verifica la disponibilidad de crédito presupuestario. Solicita los precios de referencia de los bienes o servicios a adquirir al área de Redeterminaciones y Precios de Referencia de la OPC, o solicita un presupuesto. Redacta la Nota Fundada argumentando la necesidad de la contratación e indica si resulta necesario requerir garantía de oferta. Indica el Encuadre Legal de la contratación o en su defecto, solicita a la DGAF que lo realice. Incorpora en la nota fundada el nombre y cargo de quien firma. Caratula el expediente e incorpora la Nota Fundada y de corresponder, el presupuesto.
+1.1. Sólo en algunos casos: Confecciona Informe Técnico (Área especializada). Sólo en la contratación de recursos tecnológicos, vehículos, compuestos químicos, material de policía científica, y todos aquellos casos en los cuales por la especificidad del objeto de la contratación resulte necesaria la evaluación de las características por un área competente en la materia.
+## 2, Anexo I, cap. II, proceso 2 | p. 10 | Aprueba
+Aprueba (Secretario o Subsecretario). Firma la aprobación el Secretario o el Subsecretario del área solicitante, mediante firma digital/electrónica/ológrafa sobre la Nota Fundada.
+## 2, Anexo I, cap. II, proceso 3 | p. 10 | Completa Nota de Pedido y Reserva de Crédito
+Completa Nota de Pedido y Reserva de Crédito (DGAF o área solicitante). Completa en el sistema informático financiero la Nota de Pedido con la descripción de los bienes o servicios a adquirir. Genera la autorización de la Nota de Pedido y el volante de imputación preventiva correspondiente. La DGAF podrá agrupar los diversos pedidos de las áreas, en cuyo caso se encontrará facultada para modificar el Encuadre Legal inicial.
+## 2, Anexo I, cap. II, proceso 4 | p. 10 | Redacta el proyecto del pliego
+Licitación Pública: Redacta el proyecto del pliego de bases y condiciones particulares (DGAF o área solicitante). Genera el proyecto de pliego de bases y condiciones particulares, lo incorpora al expediente y remite el expediente a la OPC.
+Licitación Privada: Redacta el proyecto del pliego de bases y condiciones particulares (DGAF o área solicitante). Genera el proyecto de pliego de bases y condiciones particulares. Incorpora al expediente.
+## 2, Anexo I, cap. II, proceso 5 | p. 10 | Genera el formulario de cotización
+Licitación Pública: Genera el formulario de cotización (OPC). Controla. Genera el formulario en base a la Nota de Pedido, el cual formará parte integrante del pliego de bases y condiciones particulares. Adjunta el Pliego Único de Bases y Condiciones Generales.
+Licitación Privada: Genera el formulario de cotización (DGAF o área solicitante). Genera el formulario en base a la Nota de Pedido, el cual formará parte integrante del pliego de bases y condiciones particulares. Adjunta el Pliego Único de Bases y Condiciones Generales.
+## 2, Anexo I, cap. II, proceso 6 | p. 11 | Redacta el proyecto de Resolución
+Licitación Pública: Redacta el proyecto de Resolución (OPC). El proyecto debe autorizar el llamado, aprobar el proyecto de pliego de bases y condiciones particulares, facultar a la OPC para establecer la fecha de apertura y establecer los miembros que conformarán la Comisión de Preadjudicación de conformidad a lo establecido por la Ley N° 1.150.
+Licitación Privada: Redacta el proyecto de Resolución (DGAF o área solicitante). El proyecto debe autorizar la convocatoria, aprobar el proyecto de pliego de bases y condiciones particulares, facultar a la DGAF para establecer la fecha de apertura y establecer los miembros que conformarán la Comisión de Preadjudicación de conformidad a lo establecido por la Ley N° 1.150.
+## 2, Anexo I, cap. II, proceso 7 | p. 11 | Autoriza el llamado
+Licitación Pública: Autoriza el llamado (Ministro). Mediante la suscripción del acto administrativo.
+Licitación Privada: Autoriza el llamado (Secretario o Subsecretario del área solicitante). Mediante la suscripción del acto administrativo.
+## 2, Anexo I, cap. II, proceso 8 | p. 11 | Solicita publicación
+Licitación Pública: Solicita publicación (OPC). Requiere a las áreas correspondientes realizar la publicación del llamado a licitación, solicitando que se remitan constancias de las publicaciones efectuadas a fin de ser incorporadas al expediente.
+8.1 Difunde (Área de difusión de la OPC)
+8.2 Publica (Boletín Oficial)
+8.3 Publica (Secretaría de Comunicación Pública, Digital y Medios).
+Licitación Privada: Solicita publicación (DGAF). Requiere a las áreas correspondientes realizar la publicación del llamado a licitación, solicitando que se remitan constancias de las publicaciones efectuadas a fin de ser incorporadas al expediente.
+8.1 Difunde (Área de difusión de la OPC)
+8.2 Publica (Boletín Oficial)
+8.3 Publica (Secretaría de Comunicación Pública, Digital y Medios).
+## 2, Anexo I, cap. II, proceso 9 | p. 11 | Responde las consultas o remite invitaciones
+Licitación Pública: Responde las consultas (DGAF). Ello según lo establecido en los Pliegos. Las consultas remitidas por parte de los potenciales oferentes deberán responderse mediante circular, aclaratoria o modificatoria, según corresponda.
+Las circulares aclaratorias y modificatorias deberán ser remitidas a todos aquellos proveedores que hayan adquirido los pliegos y publicadas en el sitio web del Órgano rector.
+Asimismo las circulares modificatorias deberán ser publicadas en los mismos medios en los que se difundió el llamado a Licitación o en su defecto, en los mínimos legales establecidos por el Artículo 34 de la Ley Provincial N° 1015, con un plazo mínimo de un día, debiendo dicho plazo ampliarse según la importancia que revista la modificatoria efectuada a la bases del llamado; el plazo de publicación de la circular correspondiente será merituado y establecido por el organismo licitante.
+Seguidamente se deberán incorporar las constancias correspondientes al expediente.
+Continúa en el proceso 10.1 “Presenta la oferta”
+Licitación Privada: Remite invitaciones (DGAF). En forma simultánea a la difusión, remite invitaciones a cotizar a cinco proveedores, como mínimo, inscriptos en el rubro correspondiente. Este proceso podrá ser delegado por la DGAF a otras Direcciones de Administración. Asimismo, se podrá enviar la invitación a proveedores que aún no se encuentren inscriptos en el Registro, junto con los requisitos para tramitar la inscripción.
+## 2, Anexo I, cap. II, proceso 10 | p. 11 | Responde las consultas y presenta la oferta
+Licitación Privada: Responde las consultas (DGAF). Ello según lo establecido en los Pliegos. Las consultas remitidas por parte de los potenciales oferentes deberán responderse mediante circular, aclaratoria o modificatoria, según corresponda.
+Las circulares aclaratorias y modificatorias deberán ser remitidas a todos aquellos proveedores que hayan adquirido los pliegos y publicadas en el sitio web del órgano rector.
+Asimismo las circulares modificatorias deberán ser publicadas en los mismos medios en los que se difundió el llamado a Licitación o en su defecto, en los mínimos legales establecidos por el Artículo 34 de la Ley Provincial N° 1015, con un plazo mínimo de un día, debiendo dicho plazo ampliarse según la importancia que revista la modificatoria efectuada a la bases del llamado; el plazo de publicación de la circular correspondiente será merituado y establecido por el organismo licitante.
+Seguidamente se deberán incorporar las constancias correspondientes al expediente.
+Continúa en el proceso 10.1 “Presenta la oferta”
+10.1 Presenta la oferta (Proveedor).
+@@Capítulo II — Licitación pública y privada
+## 2, Anexo I, cap. II, proceso 11 | p. 12 | Apertura de sobres
+Apertura de sobres (OPC en la Lic. Pública y DGAF en la Lic. Privada). Siempre deberán participar dos agentes de planta permanente. Procede a la apertura de los sobres. Confecciona el acta, en la cual detallará el contenido de los sobres recibidos. Firman el acta los agentes intervinientes y los oferentes presentes. Incorpora al expediente la digitalización de las ofertas presentadas, de las garantías de oferta y del acta.
+## 2, Anexo I, cap. II, proceso 12 | p. 12 | Registra y genera planilla comparativa
+Registra y genera planilla comparativa (OPC o DGAF, según corresponda). Registra en el sistema informático financiero a los oferentes, carga las ofertas que se presentaron y genera por medio del sistema la planilla comparativa de precios.
+## 2, Anexo I, cap. II, proceso 13 | p. 12 | Evalúa y emite acta
+Evalúa y emite acta (Comisión de Pre-adjudicación). Analiza las propuestas y emite el acta de preadjudicación. La Comisión recomienda la adjudicación de la oferta más conveniente, considerando en su evaluación los criterios establecidos en los pliegos. Se deberá fundamentar la decisión en base al artículo 12 de la Ley Provincial N° 1015: “La adjudicación deberá realizarse en favor de la oferta más conveniente para el organismo contratante, teniendo en cuenta el precio, la calidad, los costos asociados de uso y mantenimiento presentes y futuros, así como los criterios y objetivos con los cuales se dispuso la contratación, como ser oportunidad, mérito y conveniencia, y demás condiciones de la oferta. Cuando se trate de la compra de un bien o la contratación de un servicio estandarizado o de uso común, cuyas características técnicas puedan ser inequívocamente especificadas e identificadas, se entenderá en principio como oferta más conveniente la de menor precio”. En caso de existir un empate de ofertas, deberá seleccionar la oferta que resulte más conveniente, justificándolo, o en su caso, solicitar el desempate de ofertas. Asimismo cuando la oferta supere en un 20% el monto estimado inicialmente, deberá justificarse la conveniencia de la oferta; considerando que, previamente a declarar una compra fracasada por precio inconveniente, deberá solicitarse a los oferentes una mejora de las cotizaciones realizadas.
+13.1. Sólo en algunos casos: Solicita ampliación del monto afectado (DGAF). Cuando la oferta a seleccionar supere en más de un 20 % el monto afectado de manera preventiva, se deberá indicar en la nota de solicitud que se posee el crédito presupuestario suficiente.
+13.2. Autoriza (Secretario o Subsecretario). Siempre que no se supere el monto para la licitación privada si se tratara de ese procedimiento, indica la decisión adoptada — ampliación del monto o reducción de los bienes o servicios a adquirir. En caso de reducción de los bienes o servicios a adquirir, se deberá solicitar el consentimiento del proveedor seleccionado previo a proceder a la adjudicación parcial, siempre que se haya indicado en el formulario de cotización que se aceptan ofertas parciales. Asimismo el funcionario competente para dar autorización deberá considerar que la necesidad inicial que dio origen a la contratación continúe cubierta, y que no se esté eludiendo otro procedimiento de contratación.
+## 2, Anexo I, cap. II, proceso 14 | p. 13 | Difunde
+Difunde (Área de difusión de la OPC). Se difunde el acta de pre-adjudicación en la web de la OPC, según el requerimiento efectuado por la OPC o por la DGAF.
+14.1 Recibe impugnaciones (OPC o DGAF, según corresponda). Los oferentes podrán realizar impugnaciones conforme se establezca en los Pliegos; en ese caso, se deberá remitir a la Comisión de Preadjudicación para que tome conocimiento y lo eleve al servicio jurídico para el dictamen legal correspondiente.
+14.2 Emite Dictamen (Servicio Jurídico de cada Ministerio o el Servicio Jurídico de la Secretaría General, Legal y Técnica en caso de corresponder el dictado del acto administrativo por parte del Gobernador). Realiza el dictamen sobre las observaciones planteadas fundamentando su procedencia o no.
+14.3. Eleva dictamen (OPC o DGAF según corresponda). El dictamen legal emitido deberá ser girado a la Comisión de Pre-adjudicación a fin de analizar la decisión adoptada mediante el acta que se impugna, debiendo ésta expedirse al respecto, comunicando la medida que se determine a los oferentes.
+14.4. Verifica (Comisión de Pre-adjudicación). Verifica la resolución a la impugnación planteada. Lo remite nuevamente a la OPC o a la DGAF según corresponda.
+## 2, Anexo I, cap. II, proceso 15 | p. 14 | Confecciona el proyecto de acto administrativo
+Confecciona el proyecto de acto administrativo (OPC o DGAF, según corresponda). Confecciona el proyecto del acto administrativo donde se aprueba el procedimiento y se adjudica la contratación. Redacta el informe auxiliar para Auditoría Interna según normativa vigente. En caso de haberse recibido impugnaciones, el acto administrativo será la instancia oportuna para resolver la misma en base al dictamen legal emitido y el acta labrada por la comisión de pre-adjudicación.
+## 2, Anexo I, cap. II, proceso 16 | p. 14 | Audita
+Audita (Auditoría Interna). Verifica el expediente y emite el informe de control previo. Las observaciones y/o requerimientos realizados por Auditoría Interna deberán ser subsanados previamente a la suscripción del acto administrativo de adjudicación. Este proceso está sujeto a lo dispuesto por el Plan de Auditoría.
+## 2, Anexo I, cap. II, proceso 17 | p. 14 | Controla
+Licitación Pública: Controla (Secretaría de Coordinación Legal, Secretaría General Legal y Técnica). Controla el proyecto de Decreto. De requerirse modificaciones, se devuelve el expediente a la OPC a fines de realizarlas.
+Licitación Privada: Controla (Secretaría Administrativa Legal del Ministerio). Controla el proyecto de Resolución. De requerirse modificaciones, se devuelve el expediente a la DGAF a fin de realizarlas.
+## 2, Anexo I, cap. II, proceso 18 | p. 14 | Refrenda (pública) o aprueba y adjudica (privada)
+Licitación Pública: Refrenda (Ministro). Refrenda el Ministro interviniente.
+Licitación Privada: Aprueba el procedimiento y adjudica (Ministro). Firma la resolución.
+18.1 Registra (Despacho). Incorpora al expediente copia certificada de la Resolución. Remite el expediente a la DGAF.
+Continúa en el proceso 21. “Controla”, siempre que esté así determinado en la Planificación Anual del Tribunal de Cuentas.
+## 2, Anexo I, cap. II, proceso 19 | p. 14 | Controla
+Licitación Pública: Controla (Dirección General de Despacho, Control y Registro). Controla el proyecto de Decreto, remitiéndolo para la firma del Gobernador.
+## 2, Anexo I, cap. II, proceso 20 | p. 14 | Aprueba el procedimiento y adjudica
+Licitación Pública: Aprueba el procedimiento y adjudica (Gobernador) Firma el Decreto.
+20.1 Registra e Informa (Dirección General de Despacho, Control y Registro). Incorpora al expediente copia certificada del Decreto. Remite el expediente a la OPC.
+## 2, Anexo I, cap. II, proceso 21 | p. 14 | Controla
+Controla (Tribunal de Cuentas). Este proceso está sujeto conforme se determine en la Planificación Anual del Tribunal de Cuentas.
+@@Capítulo II — Licitación pública y privada
+## 2, Anexo I, cap. II, proceso 22 | p. 15 | Realiza la Orden de Compra
+Realiza la Orden de Compra (OPC o DGAF, según corresponda).
+## 2, Anexo I, cap. II, proceso 23 | p. 15 | Informa y notifica
+Informa y notifica (OPC o DGAF, según corresponda). Informa al área de difusión de la OPC, y notifica al Proveedor.
+23.1 Difunde (Área de difusión de la OPC).
+23.2 Se notifica (Proveedor).
+## 2, Anexo I, cap. II, proceso 24 | p. 15 | Registra el Compromiso
+Registra el Compromiso (OPC o DGAF, según corresponda).
+24.1 Entrega el bien o brinda el servicio y presenta la Factura (Proveedor). De resultar necesario, proporciona los remitos correspondientes.
+24.2 Gestiona las Garantías (OPC o DGAF). Recibe la garantía de adjudicación; en caso de efectuarse la entrega de lo adjudicado antes del vencimiento del plazo para la recepción de las garantías, podrá exceptuarse de su cumplimiento.
+## 2, Anexo I, cap. II, proceso 25 | p. 15 | Recibe el producto o servicio y la factura
+Recibe el producto o servicio y la factura (Área solicitante). Adjunta al sistema la factura.
+## 2, Anexo I, cap. II, proceso 26 | p. 15 | Firma la Conformidad
+Firma la Conformidad (Área solicitante). Conforma la factura, según indique la normativa de la Contaduría General.
+Continúa el procedimiento en el Proceso 15 “Realiza el devengado” del Capítulo I del presente Manual.
+@@Capítulo III
+## 2, Anexo I, cap. III | p. 16 | Tablas de tiempos
+Cada procedimiento de contratación presenta distintas variantes en lo que respecta al tiempo que demanda. En algunos casos, se trata de compras de bienes que fácilmente se adquieren en el mercado, mientras que, en otros, la contratación adquiere mayor complejidad. Esta diversidad de tiempos varía según se precise o no del Cargo Patrimonial, si es preciso ampliar el monto afectado, subsanar errores detectados desde los organismos de control, entre otros.
+Asimismo, existirán situaciones distintas por la variación del tiempo de demora de cada proveedor para brindar el bien o prestar el servicio y presentar la documentación requerida. En las licitaciones, el tiempo que demanden variará además conforme a los días que correspondan de publicación y de antelación según la normativa que se encuentre vigente.
+En las contrataciones directas por compulsa abreviada, entre la presentación de la nota fundada y la notificación se deberá propender a alcanzar una meta de calidad de un máximo de trece (13) días hábiles.
+En las contrataciones directas por adjudicación simple, entre la presentación de la nota fundada y la notificación se deberá propender a alcanzar una meta de calidad de un máximo de once (11) días hábiles.
+En la Licitación Privada y en la Licitación Pública entre la presentación de la nota fundada y la publicación se deberá propender a alcanzar una meta de calidad de un máximo de diez (10) días hábiles. Desde la nota fundada hasta la notificación se deberá propender a una meta de cuarenta y un días (41) hábiles en la Licitación Pública, sin considerar el tiempo de tramitación en el Tribunal de Cuentas de la Provincia. En la licitación privada la misma secuencia se realiza en treinta y cinco (35) días hábiles.
+A fin de considerar los tiempos muertos inevitables, se optó en este caso por establecer “días” que demanda cada proceso, aun cuando en términos técnicos, algunos procesos pueden desarrollarse hasta de manera inmediata, al contar con el expediente electrónico. Cabe destacar que los tiempos aquí previstos podrían reducirse más, claro que a costa de un esfuerzo adicional de todas las unidades intervinientes. Esta situación de urgencia sólo debe ser excepcional.
