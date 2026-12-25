@@ -23,6 +23,8 @@ export type Modelo = {
   fuero: Fuero | null;
   /** Regla del motor de plazos cuya norma se cita, si la hay. */
   reglaId?: string;
+  /** Se completa con un dato del expediente: el tablero no lo sugiere. */
+  soloExpediente?: true;
   /** Campos propios del modelo, además de los comunes. */
   campos: CampoModelo[];
   /** Sumilla (lo que va arriba a la derecha). */
@@ -195,6 +197,49 @@ II. AGRAVIOS
 
 III. PETITORIO
 Solicito se conceda el recurso y, en su oportunidad, se revoque la resolución apelada.
+
+${PETITORIO}`,
+  },
+  // Los datos de la caducidad salen del cálculo del expediente, con su norma (valoresParaEscrito).
+  {
+    id: 'impulsa-proceso',
+    titulo: 'Impulsa el proceso',
+    fuero: 'civil',
+    soloExpediente: true,
+    campos: [
+      { clave: 'pedido', etiqueta: 'Qué se pide para que el proceso avance', ayuda: 'Ej.: se abra la causa a prueba, se libre la cédula de traslado', largo: true },
+    ],
+    sumilla: 'IMPULSA EL PROCESO.',
+    cuerpo: `${ENCABEZADO}
+
+Que vengo a instar el curso del proceso y, según el estado de la causa, solicito:
+{{pedido}}
+
+${PETITORIO}`,
+  },
+  {
+    id: 'pide-caducidad',
+    titulo: 'Pide la caducidad de la instancia',
+    fuero: 'civil',
+    soloExpediente: true,
+    campos: [
+      { clave: 'ultimo_impulso', etiqueta: 'Última actuación que impulsó el proceso', ayuda: 'Qué fue y de qué fecha' },
+      { clave: 'plazo_caducidad', etiqueta: 'Plazo de caducidad', ayuda: 'Ej.: tres meses' },
+      { clave: 'vencimiento_caducidad', etiqueta: 'Cuándo se cumplió' },
+      { clave: 'norma_caducidad', etiqueta: 'Norma' },
+    ],
+    sumilla: 'SOLICITA SE DECLARE LA CADUCIDAD DE LA INSTANCIA.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Que vengo a solicitar que se declare la caducidad de la instancia ({{norma_caducidad}}).
+
+II. FUNDAMENTOS
+La última actuación que impulsó el procedimiento fue {{ultimo_impulso}}. Desde entonces transcurrió el plazo de {{plazo_caducidad}}, que se cumplió el {{vencimiento_caducidad}}, sin que se instara el curso del proceso.
+Esta parte no consintió ninguna actuación posterior al vencimiento de ese plazo.
+
+III. PETITORIO
+Solicito que, previo traslado a la contraria, se declare la caducidad de la instancia, con costas.
 
 ${PETITORIO}`,
   },

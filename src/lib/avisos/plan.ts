@@ -1,12 +1,27 @@
 // Lógica pura de los avisos de vencimientos y del archivo de calendario
 // (.ics), sin acceso al teléfono ni a la base, para poder probarla.
 
+import { DIAS_DE_AVISO } from '../plazos/caducidad';
+
 export type VencimientoParaAviso = {
   id: string;
   titulo: string;
   /** AAAA-MM-DD */
   fecha: string;
   norma: string | null;
+  caso: string | null;
+  cliente: string | null;
+};
+
+/** Un juicio con el plazo de caducidad corriendo. */
+export type CaducidadParaAviso = {
+  id: string;
+  lado: 'impulsar' | 'pedir';
+  /** Último día hábil para impulsar, o primer día en que se puede pedir (AAAA-MM-DD). */
+  fecha: string;
+  /** Hay movimientos sin confirmar que pueden cambiar la fecha. */
+  dudas: boolean;
+  norma: string;
   caso: string | null;
   cliente: string | null;
 };
@@ -23,18 +38,54 @@ function aFecha(iso: string, hora: number) {
   return new Date(a, m - 1, d, hora, 0, 0, 0);
 }
 
-function detalle(v: VencimientoParaAviso) {
+function detalle(v: { caso: string | null; cliente: string | null }) {
   return [v.cliente, v.caso].filter(Boolean).join(' · ');
+}
+
+/** Lo que hay que impulsar entra en la agenda como un vencimiento más (víspera, mismo día y calendario). */
+export function impulsosComoVencimientos(caducidades: CaducidadParaAviso[]): VencimientoParaAviso[] {
+  return caducidades
+    .filter((c) => c.lado === 'impulsar')
+    .map((c) => ({
+      id: `caducidad-${c.id}`,
+      titulo: 'plazo para impulsar el expediente (caducidad de instancia)',
+      fecha: c.fecha,
+      norma: c.norma,
+      caso: c.caso,
+      cliente: c.cliente,
+    }));
+}
+
+/** Avisos a las 9: con anticipación si hay que impulsar, y el día en que ya se puede pedir la caducidad. */
+export function avisosDeCaducidad(caducidades: CaducidadParaAviso[]): Aviso[] {
+  return caducidades.flatMap((c): Aviso[] => {
+    const cuerpo = detalle(c) || 'Revisá el expediente en la app.';
+    if (c.lado === 'pedir') {
+      return [
+        {
+          id: `caducidad-${c.id}:pedir`,
+          cuando: aFecha(c.fecha, HORA_VISPERA),
+          titulo: c.dudas ? 'Revisá si ya podés pedir la caducidad' : 'Ya podés pedir la caducidad',
+          cuerpo,
+        },
+      ];
+    }
+    return DIAS_DE_AVISO.map((dias) => {
+      const cuando = aFecha(c.fecha, HORA_VISPERA);
+      cuando.setDate(cuando.getDate() - dias);
+      return { id: `caducidad-${c.id}:${dias}`, cuando, titulo: `Mové el expediente: quedan ${dias} días`, cuerpo };
+    });
+  });
 }
 
 /**
  * Dos avisos por vencimiento pendiente: la víspera a las 9 y el mismo día a
  * las 8 (hora del teléfono). Solo los que todavía no pasaron, los más
- * cercanos primero, hasta MAXIMO_AVISOS.
+ * cercanos primero, hasta MAXIMO_AVISOS. Suma los de caducidad.
  */
-export function planDeAvisos(vencimientos: VencimientoParaAviso[], ahora: Date): Aviso[] {
-  const avisos: Aviso[] = [];
-  for (const v of vencimientos) {
+export function planDeAvisos(vencimientos: VencimientoParaAviso[], ahora: Date, caducidades: CaducidadParaAviso[] = []): Aviso[] {
+  const avisos = avisosDeCaducidad(caducidades);
+  for (const v of [...vencimientos, ...impulsosComoVencimientos(caducidades)]) {
     const vispera = aFecha(v.fecha, HORA_VISPERA);
     vispera.setDate(vispera.getDate() - 1);
     const delDia = aFecha(v.fecha, HORA_DEL_DIA);

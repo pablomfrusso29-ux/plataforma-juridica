@@ -125,6 +125,19 @@ Un abogado crea su estudio en Cuenta → Estudio e invita a colegas con un códi
 
 En el teléfono, la pantalla Hoy ofrece activar los avisos: la víspera a las 9 y el mismo día a las 8 de cada vencimiento pendiente de los próximos 90 días (hasta 60 avisos). Son notificaciones locales (`expo-notifications`), que se reprograman cada vez que se abre la agenda; no pasan por ningún servidor. En la web, «Descargar calendario (.ics)» baja los mismos vencimientos para importarlos en Google Calendar, Outlook o el calendario del teléfono. La lógica está en `src/lib/avisos/plan.ts` (pruebas: `npm run test:avisos`).
 
+## Caducidad de instancia por inactividad
+
+Cada juicio activo de Tierra del Fuego tiene en su ficha «Caducidad por inactividad» (`src/components/Caducidad.tsx`; cálculo en `src/lib/plazos/caducidad.ts`, pruebas con `npm run test:plazos`). Avisa en el expediente, en el resumen del caso y en Hoy:
+
+- **«Mové el expediente»**, si lo tiene que impulsar el cliente: desde 60 días antes y urgente desde 10. En el teléfono avisa 60, 30 y 10 días antes, la víspera y el último día hábil. Las anticipaciones son un criterio de la app, no salen de la norma.
+- **«Ya podés pedir la caducidad»**, si la tiene que impulsar la otra parte: desde el primer día hábil después del vencimiento.
+
+El plazo sale del tipo de proceso y de lo que se tramita (Ley 147, art. 326; amparo, Ley 1496, art. 19; contencioso, por remisión del art. 66 de la Ley 133). Corre en días inhábiles, sin contar ferias ni tiempo en pausa (art. 327). No corre en el juicio laboral, la ejecución de sentencia, los sucesorios y voluntarios (art. 329) ni la ejecución fiscal provincial (Ley 1075, art. 134).
+
+La app no decide qué movimiento impulsa el proceso: lo confirma el abogado (`movimientos.impulsa`), y mientras falte confirmar alguno cuenta desde el último confirmado y lo pregunta. No calcula el plazo de prescripción menor del art. 326.3: lo recuerda en la ficha. El tipo de proceso se guarda en `expedientes.tipo_proceso` y las suspensiones en `expediente_pausas` (migración `20270118000000_caducidad_de_instancia.sql`, prueba `supabase/tests/99m-caducidad.sql`). **La migración va antes que la app:** las pantallas ya leen las columnas nuevas.
+
+Cada feria judicial se carga a mano en `src/lib/plazos/calendario.ts`; si falta una, la ficha lo avisa.
+
 ## Compartir desde WhatsApp
 
 En Android, un audio compartido desde WhatsApp (o cualquier app) abre la pantalla `compartido`, que pide elegir el caso y lleva al formulario de audio con el archivo ya cargado. Usa la función experimental de recibir archivos de `expo-sharing` y necesita una compilación propia de la app (no funciona en Expo Go ni en la web). En iPhone requiere una extensión de compartir, que queda para cuando se publique en la App Store.
@@ -147,7 +160,7 @@ Para publicarlo: primero la migración, después `leer-cedula` y recién entonce
 
 ## Escritos
 
-En cada expediente, «Escritos» lista los escritos guardados y los modelos para empezar uno (`src/lib/escritos/modelos.ts`, 12 modelos redactados desde cero: presentación, documental, pronto despacho, autorización, contestación de traslado, reposición, aclaratoria y apelación de interlocutoria del CPCC, y reconsideración, jerárquico, aclaratoria y vista en el procedimiento administrativo). Los campos comunes salen del expediente, del cliente y del perfil; lo que falta queda marcado «[completar: …]». Los modelos que se fundan en un plazo citan la norma de esa regla del motor de plazos, ya cotejada; los demás no citan normas. El texto se corrige en la app y se guarda en la tabla `escritos` (migración `20261229000000_escritos.sql`, visible para el estudio).
+En cada expediente, «Escritos» lista los escritos guardados y los modelos para empezar uno (`src/lib/escritos/modelos.ts`, 14 modelos redactados desde cero: presentación, documental, pronto despacho, autorización, contestación de traslado, reposición, aclaratoria y apelación de interlocutoria del CPCC, y reconsideración, jerárquico, aclaratoria y vista en el procedimiento administrativo). Los campos comunes salen del expediente, del cliente y del perfil; lo que falta queda marcado «[completar: …]». Los modelos que se fundan en un plazo citan la norma de esa regla del motor de plazos, ya cotejada; los demás no citan normas. El texto se corrige en la app y se guarda en la tabla `escritos` (migración `20261229000000_escritos.sql`, visible para el estudio).
 
 Descarga: Word con la librería `docx` y PDF con `expo-print` en el teléfono (se abre el menú de compartir) y con el diálogo de impresión del navegador en la web («Guardar como PDF»). Formato A4, Times New Roman 12, interlineado 1,5.
 

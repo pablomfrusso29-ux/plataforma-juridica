@@ -51,7 +51,7 @@ function deModelo(m: Modelo): Escrito {
   };
 }
 
-export const ESCRITOS: Escrito[] = [...ESCRITOS_PREVIOS.map(dePrevio), ...MODELOS.map(deModelo)];
+export const ESCRITOS: Escrito[] = [...ESCRITOS_PREVIOS.map(dePrevio), ...MODELOS.filter((m) => !m.soloExpediente).map(deModelo)];
 
 export function buscarEscrito(id: string | null | undefined): Escrito | undefined {
   return id ? ESCRITOS.find((e) => e.id === id) : undefined;

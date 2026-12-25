@@ -12,11 +12,11 @@ import { color, radio } from './tema';
 import { Aviso, Boton, BotonBorrar, Campo, Rotulo, Selector, TextoSuave } from './ui';
 import { VisorDocumento } from './VisorDocumento';
 
-export type NuevoMovimiento = { fecha: string; tipo: TipoMovimiento; titulo: string; descripcion: string | null };
+export type NuevoMovimiento = { fecha: string; tipo: TipoMovimiento; titulo: string; descripcion: string | null; impulsa: boolean | null };
 /** Guarda el movimiento con su archivo; si algo falla, lanza el error y no queda nada a medias. */
 type Guardar = (m: NuevoMovimiento, archivo: ArchivoAdjunto | null) => Promise<void>;
 
-export function FormMovimiento({ onGuardar }: { onGuardar: Guardar }) {
+export function FormMovimiento({ judicial, onGuardar }: { judicial: boolean; onGuardar: Guardar }) {
   const [archivo, setArchivo] = useState<ArchivoAdjunto | null>(null);
   return (
     <Desplegable titulo="Nuevo movimiento">
@@ -27,6 +27,7 @@ export function FormMovimiento({ onGuardar }: { onGuardar: Guardar }) {
         };
         return (
           <CamposMovimiento
+            judicial={judicial}
             onCancelar={terminar}
             onGuardar={async (m) => {
               await onGuardar(m, archivo);
@@ -56,7 +57,7 @@ export function FormMovimiento({ onGuardar }: { onGuardar: Guardar }) {
  * abogado bajó de Kayen y propone el movimiento. Se guarda solo si lo confirma,
  * con el PDF adjunto. Si la lectura falla, se completa a mano.
  */
-export function SubirDocumento({ numero, onGuardar }: { numero: string | null; onGuardar: Guardar }) {
+export function SubirDocumento({ numero, judicial, onGuardar }: { numero: string | null; judicial: boolean; onGuardar: Guardar }) {
   const [archivo, setArchivo] = useState<ArchivoAdjunto | null>(null);
   const [propuesta, setPropuesta] = useState<MovimientoPropuesto | null>(null);
   const [leyendo, setLeyendo] = useState(false);
@@ -111,6 +112,7 @@ export function SubirDocumento({ numero, onGuardar }: { numero: string | null; o
           })
         : null}
       <CamposMovimiento
+        judicial={judicial}
         inicial={{
           tipo: propuesta?.tipo ?? 'otro',
           titulo: propuesta?.titulo ?? '',
@@ -138,17 +140,25 @@ export function SubirDocumento({ numero, onGuardar }: { numero: string | null; o
   );
 }
 
+const SI_NO: { valor: 'si' | 'no'; etiqueta: string }[] = [
+  { valor: 'si', etiqueta: 'Sí' },
+  { valor: 'no', etiqueta: 'No' },
+];
+
 function comoAdjunto(a: DocumentPicker.DocumentPickerAsset): ArchivoAdjunto {
   return { uri: a.uri, name: a.name, mimeType: a.mimeType ?? null, size: a.size ?? null };
 }
 
 function CamposMovimiento({
+  judicial,
   inicial,
   textoGuardar = 'Guardar',
   onGuardar,
   onCancelar,
   children,
 }: {
+  /** En un juicio se pregunta si el movimiento impulsa el proceso. */
+  judicial: boolean;
   inicial?: { fecha: string | null; tipo: TipoMovimiento; titulo: string; descripcion: string };
   textoGuardar?: string;
   onGuardar: (m: NuevoMovimiento) => Promise<void>;
@@ -160,6 +170,7 @@ function CamposMovimiento({
   const [tipo, setTipo] = useState<TipoMovimiento>(inicial?.tipo ?? 'cedula');
   const [titulo, setTitulo] = useState(inicial?.titulo ?? '');
   const [descripcion, setDescripcion] = useState(inicial?.descripcion ?? '');
+  const [impulsa, setImpulsa] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
@@ -170,7 +181,7 @@ function CamposMovimiento({
     setError(null);
     setGuardando(true);
     try {
-      await onGuardar({ fecha: iso, tipo, titulo: titulo.trim(), descripcion: descripcion.trim() || null });
+      await onGuardar({ fecha: iso, tipo, titulo: titulo.trim(), descripcion: descripcion.trim() || null, impulsa });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -190,6 +201,18 @@ function CamposMovimiento({
         keyboardType="numbers-and-punctuation"
       />
       <Campo etiqueta="Detalle (opcional)" value={descripcion} onChangeText={setDescripcion} multiline />
+      {judicial ? (
+        <View style={{ gap: 6 }}>
+          <Selector
+            etiqueta="¿Impulsa el proceso?"
+            opciones={SI_NO}
+            valor={impulsa === null ? null : impulsa ? 'si' : 'no'}
+            onCambio={(v) => setImpulsa(v === null ? null : v === 'si')}
+            permitirVacio
+          />
+          <TextoSuave chico>Si lo impulsa, el plazo de caducidad empieza de nuevo. Si no estás seguro, dejalo sin marcar.</TextoSuave>
+        </View>
+      ) : null}
       {children}
       {error ? <Aviso texto={error} /> : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -203,12 +226,15 @@ function CamposMovimiento({
 export function FilaMovimiento({
   m,
   origen,
+  onImpulso,
   onBorrar,
   onError,
 }: {
   m: Movimiento;
   /** De qué expediente es, cuando se ven varios juntos. */
   origen?: string | null;
+  /** Solo en los juicios: confirma o corrige si impulsó el proceso. */
+  onImpulso?: (impulsa: boolean) => Promise<void>;
   onBorrar: () => Promise<void>;
   onError: (e: string) => void;
 }) {
@@ -230,6 +256,7 @@ export function FilaMovimiento({
           </Text>
           <TextoSuave chico>{[formatoCorto(m.fecha), origen].filter(Boolean).join(' · ')}</TextoSuave>
           {m.descripcion ? <Text style={{ fontSize: 13, color: color.texto }}>{m.descripcion}</Text> : null}
+          {onImpulso ? <Impulso valor={m.impulsa} onCambio={onImpulso} /> : null}
           {(m.adjuntos ?? []).map((a) => (
             <FilaAdjunto key={a.id} a={a} onError={onError} />
           ))}
@@ -237,6 +264,46 @@ export function FilaMovimiento({
         <BotonBorrar onConfirmar={onBorrar} />
       </View>
     </Item>
+  );
+}
+
+function Impulso({ valor, onCambio }: { valor: boolean | null; onCambio: (impulsa: boolean) => Promise<void> }) {
+  const [cambiando, setCambiando] = useState(false);
+  if (cambiando) {
+    return (
+      <PreguntaImpulso
+        onElegir={async (v) => {
+          await onCambio(v);
+          setCambiando(false);
+        }}
+      />
+    );
+  }
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10 }}>
+      <TextoSuave chico>{valor === null ? 'Sin confirmar si impulsa el proceso' : valor ? 'Impulsa el proceso' : 'No impulsa el proceso'}</TextoSuave>
+      <Boton titulo={valor === null ? 'Confirmar' : 'Cambiar'} variante="texto" chico onPress={() => setCambiando(true)} />
+    </View>
+  );
+}
+
+/** «¿Impulsa el proceso?», con un toque para cada respuesta. */
+export function PreguntaImpulso({ onElegir }: { onElegir: (impulsa: boolean) => Promise<void> }) {
+  const [ocupado, setOcupado] = useState(false);
+  async function elegir(v: boolean) {
+    setOcupado(true);
+    try {
+      await onElegir(v);
+    } finally {
+      setOcupado(false);
+    }
+  }
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+      <TextoSuave chico>¿Impulsa el proceso?</TextoSuave>
+      <Boton titulo="Sí" variante="secundario" chico deshabilitado={ocupado} onPress={() => elegir(true)} />
+      <Boton titulo="No" variante="secundario" chico deshabilitado={ocupado} onPress={() => elegir(false)} />
+    </View>
   );
 }
 

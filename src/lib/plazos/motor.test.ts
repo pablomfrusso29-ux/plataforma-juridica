@@ -82,8 +82,8 @@ describe('calcularPlazo', () => {
   });
 
   it('avisa si falta la feria de invierno', () => {
-    const r = calcularPlazo({ notificacion: '2026-06-29', dias: 10, fuero: 'contencioso' });
-    assert.ok(r.avisos.some((a) => a.includes('feria judicial de invierno de 2026')));
+    const r = calcularPlazo({ notificacion: '2027-06-29', dias: 10, fuero: 'contencioso' });
+    assert.ok(r.avisos.some((a) => a.includes('feria judicial de invierno de 2027')));
   });
 
   it('avisa el traslado pendiente si cae dentro del plazo', () => {
