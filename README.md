@@ -134,7 +134,7 @@ En el teléfono, la pantalla Hoy ofrece activar los avisos: la víspera a las 9 
 Hoy muestra a qué clientes conviene escribirles, con el mensaje ya armado (`src/components/AvisarCliente.tsx`, ruta `/avisar`; reglas en `src/lib/avisosCliente.ts`, pruebas con `npm run test:avisos`). No usa IA y nada sale solo: el abogado lo corrige, lo manda desde su WhatsApp y confirma que lo mandó.
 
 - **Novedad:** un movimiento o un escrito presentado en los últimos 7 días que todavía no se avisó.
-- **Mejor llamar:** una sentencia, una resolución o un rechazo. Primero muestra qué contarle por teléfono, con el plazo y su norma; el mensaje queda para después.
+- **Hablalo antes:** una sentencia, una resolución o un rechazo. Primero muestra qué contarle, con el plazo y su norma; el mensaje queda para después.
 - **Sin novedades:** 15 días sin movimientos ni avisos (`DIAS_SIN_NOVEDADES`). Es un criterio de la app, no sale de una norma.
 - **Responder una pregunta:** novedades, cuánto falta, qué pasó en la audiencia, qué documentos llevar y si tiene que ir. Lo que el caso no dice queda como `[completar]` y no se puede mandar así.
 

@@ -41,7 +41,7 @@ import { Aviso, Boton, Campo, Cargando, Casilla, Columnas, estilos, Etiqueta, Fi
 const mensajeDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const ETIQUETA: Record<Propuesta['clase'], { texto: string; tono: 'neutro' | 'primario' | 'urgente' }> = {
-  delicado: { texto: 'Mejor llamar', tono: 'urgente' },
+  delicado: { texto: 'Hablalo antes', tono: 'urgente' },
   movimiento: { texto: 'Novedad', tono: 'primario' },
   sin_novedades: { texto: 'Sin novedades', tono: 'neutro' },
   apagado: { texto: 'Avisos apagados', tono: 'neutro' },
