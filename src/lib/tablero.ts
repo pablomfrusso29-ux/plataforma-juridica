@@ -281,13 +281,6 @@ export function agruparPorClase(fuentes: FuenteProblema[], maximos = MAXIMO_POR_
   return salida;
 }
 
-/** Cuántas fuentes a favor y en contra tiene el problema (sin descartadas). */
-export function balance(fuentes: FuenteProblema[]): { a_favor: number; en_contra: number; neutra: number } {
-  const b = { a_favor: 0, en_contra: 0, neutra: 0 };
-  for (const f of fuentes) if (f.decision !== 'descartada' && tieneRespaldo(f)) b[f.posicion]++;
-  return b;
-}
-
 /** Órgano · fecha, para la línea de debajo del título. */
 export function organoYFecha(f: Pick<FuenteProblema, 'organo' | 'fecha'>): string | null {
   const fecha = f.fecha ? fechaDDMMAAAA(f.fecha) : null;
