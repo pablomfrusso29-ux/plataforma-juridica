@@ -370,7 +370,7 @@ export const REGLAS: Regla[] = [
     tipoDias: 'habiles_judiciales',
     desde: 'la notificación de la sentencia',
     fuente: { ...CPCC_OFICIAL, norma: 'Ley 147 (TDF), art. 275.1' },
-    nota: 'No sirve para el juicio laboral, que tiene 6 días (art. 646), ni para el sumarísimo, que tiene 5 (art. 433.2).',
+    nota: 'No sirve para el juicio laboral, que tiene 6 días (art. 646), ni para el sumarísimo ni la sentencia de alimentos, que tienen 5 (art. 433.2).',
   },
   {
     id: 'lab-apelacion-definitiva',
@@ -505,14 +505,15 @@ export const REGLAS: Regla[] = [
     nota: 'Contestar la demanda, apelar y contestar el memorial tienen 5 días.',
   },
   {
+    // Alimentos: fallo leído el 25/12/2026, https://juris.justierradelfuego.gov.ar/fallo/101900 (págs. 2 a 4).
     id: 'civ-apelacion-sumarisimo',
     fuero: 'civil',
-    titulo: 'Apelación en el sumarísimo (recurso fundado)',
+    titulo: 'Apelación en el sumarísimo o de la sentencia de alimentos (recurso fundado)',
     dias: 5,
     tipoDias: 'habiles_judiciales',
     desde: 'la notificación de la sentencia',
     fuente: cpcc('art. 433.2', 61),
-    nota: 'Solo se apelan la sentencia definitiva y lo que decrete o deniegue medidas precautorias (art. 433.5).',
+    nota: 'En el sumarísimo solo se apelan la sentencia definitiva y lo que decrete o deniegue medidas precautorias (art. 433.5). La sentencia que fija alimentos también se apela en 5 días: el Superior Tribunal le aplicó las reglas del sumarísimo por el art. 543 del Código Civil y Comercial (expte. 2734/20 STJ-SR, mayo de 2021). Ese fallo no trata el aumento, la disminución ni el cese de la cuota.',
   },
   {
     id: 'civ-casacion',

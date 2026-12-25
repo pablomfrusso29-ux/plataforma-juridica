@@ -147,5 +147,5 @@ export function useExpedienteNuevo(
     </>
   );
 
-  return { campos, falta, destino };
+  return { campos, falta, destino, caratula };
 }

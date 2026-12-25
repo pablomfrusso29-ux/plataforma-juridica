@@ -10,7 +10,7 @@ const HOY = '2027-04-12';
 function pedir(proceso: Proceso, id: string, mas: Partial<Entrada> = {}) {
   const tipo = tiposDe(proceso).find((t) => t.id === id)!;
   return proponer({
-    proceso, tipoProceso: null, tipo, respuesta: 0, opcion: 0, indicaRecursos: true, notificacion: HOY,
+    proceso, tipoProceso: null, caratula: '', tipo, respuesta: 0, opcion: 0, indicaRecursos: true, notificacion: HOY,
     audiencia: null, hora: '', electronica: false, dias: null, hoy: HOY, ...mas,
   });
 }
@@ -62,7 +62,8 @@ test('cada caso propone los días de su norma', () => {
     ['civil', 'resolucion', 0, 1, 6, 'art. 276.1'],
     ['civil', 'sentencia', 0, 0, 15, 'art. 275.1'],
     ['civil', 'sentencia', 1, 0, 5, 'art. 433.2'],
-    ['civil', 'sentencia', 2, 0, 15, 'art. 288'],
+    ['civil', 'sentencia', 2, 0, 5, 'art. 433.2'],
+    ['civil', 'sentencia', 3, 0, 15, 'art. 288'],
     ['civil', 'pericia', 0, 0, 5, 'art. 419'],
     ['ejecutivo', 'pago', 0, 0, 5, 'art. 478.2'],
     ['ejecutivo', 'traslado', 1, 0, 5, 'art. 483.2'],
@@ -173,6 +174,24 @@ test('reconoce el fuero del expediente y el trámite ya cargado', () => {
   const contenciosa = tiposDe('contencioso').find((t) => t.id === 'demanda')!;
   assert.equal(procesoDe({ ...e, tipo_proceso: 'contencioso_sumario' }), 'contencioso');
   assert.equal(respuestaInicial(contenciosa, 'contencioso', 'contencioso_sumario'), 1);
+});
+
+test('la sentencia de alimentos se apela en 5 días, y la carátula la deja elegida', () => {
+  const sentencia = tiposDe('civil').find((t) => t.id === 'sentencia')!;
+  const inicial = (caratula: string) => respuestasDe(sentencia, 'civil')[respuestaInicial(sentencia, 'civil', 'ordinario', caratula)].texto;
+  assert.equal(inicial('Actora c/ Demandado s/ Alimentos'), 'Primera instancia, alimentos');
+  assert.equal(inicial('Actora c/ Demandado s/ cuota alimentaria'), 'Primera instancia, alimentos');
+  assert.equal(inicial('Fábrica de Alimentación S.A. c/ Demandada s/ cobro'), 'Primera instancia');
+  const p = propuesta('civil', 'sentencia', { respuesta: 2 });
+  assert.equal(p.vencimientos[0].plazo_dias, 5);
+  assert.ok(p.avisos.some((a) => a.includes('2734/20') && a.includes('art. 543')));
+  // En la de 15 días se avisa, por si la carátula no lo dice.
+  assert.ok(propuesta('civil', 'sentencia').avisos.some((a) => a.includes('alimentos')));
+  // El incidente (aumento, disminución, cese) sigue en 6, con el aviso de contar 5.
+  const incidente = propuesta('civil', 'resolucion', { opcion: 1, caratula: 'Actora c/ Demandado s/ incidente de aumento de cuota alimentaria' });
+  assert.equal(incidente.vencimientos[0].plazo_dias, 6);
+  assert.ok(incidente.avisos.some((a) => a.includes('contá 5')));
+  assert.ok(!propuesta('civil', 'resolucion', { opcion: 1 }).avisos.some((a) => a.includes('contá 5')));
 });
 
 test('el escrito cita la norma del plazo elegido, no la del modelo', () => {
