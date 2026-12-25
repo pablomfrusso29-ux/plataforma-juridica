@@ -1546,8 +1546,24 @@ const LARGO_ARTICULO = 6000;
 const LARGO_PEDIDO = 205_000;
 /** Al achicar, ningún texto queda con menos que esto. */
 const LARGO_MINIMO = 1200;
-/** Procedimiento, proceso y Constitución: van siempre, la IA no los puede dejar afuera. */
-const NORMAS_SIEMPRE = new Set(['cp-tdf', 'ley-tdf-141', 'ley-tdf-133']);
+/**
+ * Regímenes especiales que trae la guía administrativa y las normas de cada
+ * uno. Se leen solo las del régimen que toca el problema; las que no están acá
+ * (procedimiento, proceso, Constitución) van siempre.
+ */
+const REGIMENES = {
+  empleo_publico: /^(cct-tdf-general|ley-nac-22140|dto-nac-1797-80)$/,
+  contrataciones: /^(ley-tdf-1015|dto-tdf-674-11|dto-tdf-565-23|dto-tdf-188-23|res-tdf-me-1120-24|res-tdf-opc-.+|com-tdf-opc-.+)$/,
+  consumo: /^(ley-nac-24240|ley-tdf-962)$/,
+} as const;
+type Regimen = keyof typeof REGIMENES;
+
+/** La norma es de un régimen especial que el problema no toca. Sin regímenes indicados, no se descarta nada. */
+function esAjena(normaId: string, regimenes: string[] | undefined): boolean {
+  if (!regimenes?.length) return false;
+  const suyo = (Object.keys(REGIMENES) as Regimen[]).find((x) => REGIMENES[x].test(normaId));
+  return !!suyo && !regimenes.includes(suyo);
+}
 
 type Candidata = {
   ref: string;
@@ -1623,7 +1639,7 @@ Te paso un problema jurídico y la lista cerrada de voces del tesauro del estudi
 - ccyc: números de artículos del Código Civil y Comercial de la Nación que probablemente apliquen (hasta 10). El servidor trae el texto oficial de cada uno y después se decide si aplica; si la materia no es civil o comercial, devolvé la lista vacía.
 - busqueda: de 3 a 8 palabras clave para buscar en la biblioteca.
 - cuestiones: de 2 a 5 búsquedas para encontrar fallos, una por cada cuestión jurídica que tendría que resolver un tribunal. Cada una, de 3 a 7 palabras, con los términos que usaría una sentencia y sin los hechos del caso: un fallo útil puede venir de un caso con otros hechos. Por ejemplo, si a un comercio lo clausuraron sin recibirle la prueba: «debido proceso falta de producción de prueba», «motivación del acto administrativo», «proporcionalidad de la sanción». Incluí lo que probablemente oponga la otra parte y, si hay un plazo para recurrir o demandar, qué pasa si venció (por ejemplo, «acto firme y consentido plazo vencido»).
-- normas_ajenas: si te paso <normas_de_la_guia>, los ids de las que regulan una materia que este problema no toca (por ejemplo, las de contrataciones en un despido, o las de empleo público en una licitación). El tablero no las va a leer: ante la duda, no la pongas. Si no hay ninguna, lista vacía.`;
+- regimenes: qué regímenes especiales toca el problema, todos los que correspondan. empleo_publico: el vínculo de un agente con el Estado (cesantía, sanción, licencias, sueldo). contrataciones: licitaciones, compras y contratos del Estado. consumo: Defensa del Consumidor, incluidas sus multas a comercios. Si no toca ninguno de los tres, solo «otro». Ante la duda, incluilo: el tablero lee solo las normas de los que marques.`;
 
 const INSTRUCCIONES_TABLERO = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina. Escribís en español rioplatense, claro, corto y concreto: el abogado lee esto en un tablero, no en un informe.
 
@@ -1993,8 +2009,8 @@ type DatosBorrador = {
   solo_elegidas?: boolean;
   /** Con qué modelo se arma. Si falta, Haiku. */
   modelo?: ModeloTablero;
-  /** Normas de la guía que no tocan este problema: ningún paso las lee. */
-  normas_ajenas?: string[];
+  /** Regímenes especiales que toca el problema: las normas de los demás no se leen. */
+  regimenes?: string[];
 };
 
 type Contexto = {
@@ -2147,7 +2163,7 @@ async function avanzarTablero(admin: SupabaseClient, claude: Anthropic, problema
       paso: paso === 'web' && nuevos.candidatas.length === 0 ? 'estrategia' : PASOS[PASOS.indexOf(paso) + 1],
       intento: 0,
       tomado_at: null,
-      datos: { ...nuevos, normas_ajenas: nuevos.normas_ajenas ?? datos.normas_ajenas, respuestas_hasta, modelo },
+      datos: { ...nuevos, regimenes: nuevos.regimenes ?? datos.regimenes, respuestas_hasta, modelo },
     });
     if (errorGuardar) throw errorGuardar;
   } catch (err) {
@@ -2245,18 +2261,6 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
   const listaVoces = (voces ?? []) as { id: number; nombre: string; materia: string | null }[];
   if (errorVoces) huecosServidor.push('El tesauro de voces no está disponible todavía.');
 
-  // La guía de una materia amplia junta varios temas: la IA dice qué normas no tocan este problema.
-  const guias = guiasDe(await guiasVigentes(admin), p.materia);
-  const pedidos = [...new Set(guias.flatMap((g) => g.articulos))];
-  const { data: normasGuia, error: errorNormas } = pedidos.length
-    ? await admin.from('biblioteca_articulos').select('norma_id, biblioteca_normas(titulo)').in('id', pedidos)
-    : { data: [], error: null };
-  if (errorNormas) console.error('normas de la guía', errorNormas.message);
-  const opcionales = new Map(
-    ((normasGuia ?? []) as unknown as Pick<ArticuloBiblioteca, 'norma_id' | 'biblioteca_normas'>[])
-      .filter((a) => !NORMAS_SIEMPRE.has(a.norma_id))
-      .map((a) => [a.norma_id, a.biblioteca_normas?.titulo ?? a.norma_id]),
-  );
   const r1 = await claude.beta.messages.create({
     ...conModelo(ctx.modelo),
     max_tokens: 4000,
@@ -2267,13 +2271,13 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
         schema: {
           type: 'object',
           additionalProperties: false,
-          required: ['voces', 'ccyc', 'busqueda', 'cuestiones', 'normas_ajenas'],
+          required: ['voces', 'ccyc', 'busqueda', 'cuestiones', 'regimenes'],
           properties: {
             voces: { type: 'array', items: { type: 'integer' } },
             ccyc: { type: 'array', items: { type: 'integer' } },
             busqueda: { type: 'string' },
             cuestiones: { type: 'array', items: { type: 'string' } },
-            normas_ajenas: { type: 'array', items: { type: 'string' } },
+            regimenes: { type: 'array', items: { type: 'string', enum: [...Object.keys(REGIMENES), 'otro'] } },
           },
         },
       },
@@ -2282,16 +2286,14 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
     messages: [
       {
         role: 'user',
-        content: `${problema}\n\n<voces>\n${listaVoces.map((v) => `${v.id}|${v.nombre}${v.materia ? ` (${v.materia})` : ''}`).join('\n')}\n</voces>${
-          opcionales.size ? `\n\n<normas_de_la_guia>\n${[...opcionales].map(([id, titulo]) => `${id}|${titulo}`).join('\n')}\n</normas_de_la_guia>` : ''
-        }`,
+        content: `${problema}\n\n<voces>\n${listaVoces.map((v) => `${v.id}|${v.nombre}${v.materia ? ` (${v.materia})` : ''}`).join('\n')}\n</voces>`,
       },
     ],
   });
   await consumo(ctx, r1);
   if (r1.stop_reason === 'refusal') throw new Rechazo(alRechazar(ctx, 'La IA no pudo analizar este problema.'));
-  const s1 = salidaCompleta<{ voces: number[]; ccyc: number[]; busqueda: string; cuestiones: string[]; normas_ajenas: string[] }>(r1);
-  const ajenas = new Set(s1.normas_ajenas.map((id) => id.trim()).filter((id) => opcionales.has(id)));
+  const s1 = salidaCompleta<{ voces: number[]; ccyc: number[]; busqueda: string; cuestiones: string[]; regimenes: string[] }>(r1);
+  const { regimenes } = s1;
   const validas = new Set(listaVoces.map((v) => v.id));
   const vozIds = [...new Set(s1.voces.filter((id) => validas.has(id)))].slice(0, 5);
   await admin.from('problema_voces').delete().eq('problema_id', problemaId).eq('origen', 'ia');
@@ -2325,7 +2327,8 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
 
   // Artículos que la guía de la materia pide tener siempre a la vista.
   const yaEstan = new Set(deBiblioteca.filter((f) => f.tipo === 'articulo').map((f) => f.fuente_id));
-  const deGuia = pedidos.filter((id) => !yaEstan.has(id));
+  const guias = guiasDe(await guiasVigentes(admin), p.materia);
+  const deGuia = [...new Set(guias.flatMap((g) => g.articulos))].filter((id) => !yaEstan.has(id));
 
   // Texto vigente de los artículos (resumen trae la regla del sumario validado o el texto).
   const idsArticulos = [...yaEstan, ...deGuia];
@@ -2342,7 +2345,7 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
   // El enlace del artículo abre el texto oficial en su página; si no hay, el de la norma.
   const urlArt = new Map(articulos.map((a) => [a.id, a.url]));
   for (const a of articulos) {
-    if (yaEstan.has(a.id) || !a.texto_vigente || ajenas.has(a.norma_id)) continue;
+    if (yaEstan.has(a.id) || !a.texto_vigente || esAjena(a.norma_id, regimenes)) continue;
     const url = a.url ?? a.biblioteca_normas?.url ?? null;
     deBiblioteca.push({
       tipo: 'articulo',
@@ -2469,7 +2472,7 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
     });
   }
 
-  return { candidatas, informe: '', comentarios: Object.fromEntries(comentarioDe), huecos: huecosServidor, normas_ajenas: [...ajenas] };
+  return { candidatas, informe: '', comentarios: Object.fromEntries(comentarioDe), huecos: huecosServidor, regimenes };
 }
 
 /**
@@ -2757,7 +2760,7 @@ async function pedirParte<T>(
   };
   const respuesta = await ctx.claude.beta.messages.create({
     ...conModelo(ctx.modelo),
-    max_tokens: 20000,
+    max_tokens: 24000,
     output_config: { effort, format: { type: 'json_schema', schema } },
     system: `${INSTRUCCIONES_TABLERO}\n\nEn este paso devolvé solo estos puntos: ${partes.join(', ')}.`,
     messages: [{ role: 'user', content: bloques.filter(Boolean).join('\n\n') }],
@@ -3003,7 +3006,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     : { data: [], error: null };
   if (errorArts) console.error('biblioteca_articulos', errorArts.message);
   const cargadas = ((arts ?? []) as unknown as ArticuloBiblioteca[])
-    .filter((a) => a.texto_vigente && !datos.normas_ajenas?.includes(a.norma_id))
+    .filter((a) => a.texto_vigente && !esAjena(a.norma_id, datos.regimenes))
     .map((a, i) => ({ ...a, ref: `N${i + 1}`, titulo: tituloArticulo(a) }));
   const fichas = await fichasDe(admin, [...new Set(fuentes.flatMap((f) => (f.fuente_tipo === 'fallo' && f.fuente_id ? [f.fuente_id as string] : [])))]);
   const fichaDe = (f: { fuente_tipo: string | null; fuente_id: string | null }) => {

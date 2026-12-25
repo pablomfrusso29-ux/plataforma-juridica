@@ -347,7 +347,7 @@ test('los fallos de todas las cuestiones se juntan sin perder los que ya estaban
 
 test('la IA busca fallos por cuestión y no escribe fechas relativas', () => {
   const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
-  assert.match(fn, /required: \['voces', 'ccyc', 'busqueda', 'cuestiones', 'normas_ajenas'\]/);
+  assert.match(fn, /required: \['voces', 'ccyc', 'busqueda', 'cuestiones', 'regimenes'\]/);
   assert.match(fn, /En ningún campo escribas «hoy»/);
   assert.match(fn, /un paso para pedirla, con el escrito "pedido-suspension"/);
 });
@@ -360,6 +360,21 @@ test('el tablero se arma con Haiku y con Sonnet solo si se pide', () => {
   const tablero = fn.slice(fn.indexOf('async function pasoVoces'), fn.indexOf('const INSTRUCCIONES_REPARTO'));
   assert.doesNotMatch(tablero, /\bMODELO\b/);
   assert.equal(tablero.match(/\.\.\.conModelo\(ctx\.modelo\)/g)?.length, 2);
+});
+
+test('de la guía se leen solo las normas del régimen que toca el problema', () => {
+  const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
+  const desde = fn.indexOf('const REGIMENES');
+  const codigo = fn.slice(desde, fn.indexOf('\n}\n', fn.indexOf('function esAjena')) + 2);
+  const esAjena = new Function(`${ts.transpile(codigo, { target: ts.ScriptTarget.ES2022 })}; return esAjena;`)();
+  assert.equal(esAjena('ley-tdf-1015', ['contrataciones']), false);
+  assert.equal(esAjena('com-tdf-opc-1-22', ['consumo']), true);
+  assert.equal(esAjena('cct-tdf-general', ['empleo_publico', 'contrataciones']), false);
+  assert.equal(esAjena('ley-tdf-962', ['otro']), true);
+  // Procedimiento, proceso y Constitución, siempre. Sin regímenes, todo.
+  for (const id of ['ley-tdf-141', 'ley-tdf-133', 'cp-tdf']) assert.equal(esAjena(id, ['otro']), false);
+  assert.equal(esAjena('ley-tdf-1015', []), false);
+  assert.equal(esAjena('ley-tdf-1015', undefined), false);
 });
 
 test('el pasaje que se guarda es siempre texto real de la fuente', () => {

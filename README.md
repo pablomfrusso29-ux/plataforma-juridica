@@ -307,7 +307,8 @@ trabaja siempre desde el servidor. El tablero se arma con Claude Haiku 5.5, o
 con Sonnet 5.6 si el abogado toca «Analizar con Sonnet» (`modelo: 'sonnet'` en
 la acción `tablero`); lo demás usa Claude Opus 5.5. Para que los pedidos queden
 por debajo de los 100.000 tokens, donde Haiku cuesta la quinta parte, el primer
-paso descarta las normas de la guía que no tocan el problema y, si hace falta,
+paso dice qué regímenes especiales toca el problema (`REGIMENES`) y se leen
+solo sus normas y, si hace falta,
 se recortan los textos más largos (`LARGO_PEDIDO`). Dos de sus acciones:
 
 - `analizar`: lee el relato, las transcripciones y los apuntes de la consulta y
