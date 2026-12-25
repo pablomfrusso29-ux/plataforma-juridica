@@ -347,9 +347,39 @@ test('los fallos de todas las cuestiones se juntan sin perder los que ya estaban
 
 test('la IA busca fallos por cuestión y no escribe fechas relativas', () => {
   const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
-  assert.match(fn, /required: \['voces', 'ccyc', 'busqueda', 'cuestiones'\]/);
+  assert.match(fn, /required: \['voces', 'ccyc', 'busqueda', 'cuestiones', 'normas_ajenas'\]/);
   assert.match(fn, /En ningún campo escribas «hoy»/);
   assert.match(fn, /un paso para pedirla, con el escrito "pedido-suspension"/);
+});
+
+test('el tablero se arma con Haiku y con Sonnet solo si se pide', () => {
+  const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
+  assert.match(fn, /MODELOS_TABLERO = \{ haiku: 'claude-haiku-5-5', sonnet: 'claude-sonnet-5-6' \}/);
+  assert.match(fn, /esModeloTablero\(datos\.modelo\) \? datos\.modelo : 'haiku'/);
+  // Ningún paso del tablero usa el modelo general.
+  const tablero = fn.slice(fn.indexOf('async function pasoVoces'), fn.indexOf('const INSTRUCCIONES_REPARTO'));
+  assert.doesNotMatch(tablero, /\bMODELO\b/);
+  assert.equal(tablero.match(/\.\.\.conModelo\(ctx\.modelo\)/g)?.length, 2);
+});
+
+test('el pasaje que se guarda es siempre texto real de la fuente', () => {
+  const literal = funcionDelServidor('pasajeLiteral', ['pasajeEstaEn', 'plegar']);
+  const texto = 'Artículo 9. Los plazos son obligatorios. Los recursos no suspenden la ejecución del acto, salvo que una norma expresa disponga lo contrario. La autoridad puede suspenderlo.';
+  assert.equal(literal('Los plazos son  obligatorios.', [null, texto]), 'Los plazos son obligatorios.');
+  // Copiado con un cambio: vuelve la oración real y entera, con su salvedad.
+  assert.equal(
+    literal('los recursos no suspenden la ejecución del acto salvo que… disponga otra cosa', [texto]),
+    'Los recursos no suspenden la ejecución del acto, salvo que una norma expresa disponga lo contrario',
+  );
+  // Inventado o demasiado corto: sin pasaje.
+  assert.equal(literal('Los recursos siempre suspenden los efectos de cualquier acto administrativo recurrido', [texto]), null);
+  assert.equal(literal('', [texto]), null);
+});
+
+test('un plazo de la Administración no marca ningún paso como el que vence', () => {
+  const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
+  const lista = /PLAZOS_DE_LA_ADMINISTRACION = new Set\(\[(.*?)\]\)/.exec(fn)![1];
+  assert.deepEqual([...lista.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort(), REGLAS.filter((r) => r.obligado).map((r) => r.id).sort());
 });
 
 test('el informe separa lo averiguado de lo que sigue pendiente', () => {

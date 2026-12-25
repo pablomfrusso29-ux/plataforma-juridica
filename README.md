@@ -189,13 +189,17 @@ insert into planes_usuario (user_id, plan, hasta) values ('<id del usuario>', 'p
 on conflict (user_id) do update set plan = excluded.plan, hasta = excluded.hasta, updated_at = now();
 ```
 
-Costo estimado del mes, con los precios de Claude Opus 5.5 (US$4 por millón de tokens de entrada, US$20 de salida) y de la búsqueda web (US$10 cada mil); el audio se calcula aparte con el precio de Deepgram de la planilla de costos:
+Costo estimado del mes por modelo, en dólares por millón de tokens de entrada y salida: Opus 5.5, 4 y 20; Sonnet 5.6, 2 y 10; Haiku 5.5, 0,10 y 0,50 (0,50 y 2,50 si el pedido pasa los 100.000 tokens). La búsqueda web cuesta US$10 cada mil; el audio se calcula aparte con el precio de Deepgram de la planilla de costos:
 
 ```sql
-select tipo, count(*) as llamadas, sum(cantidad) as cantidad,
-  round(sum(coalesce(tokens_entrada, 0)) * 4 / 1e6 + sum(coalesce(tokens_salida, 0)) * 20 / 1e6
-        + sum(coalesce(busquedas_web, 0)) * 10 / 1e3, 2) as usd_claude
-from uso_ia where created_at >= date_trunc('month', now()) group by tipo order by tipo;
+select tipo, modelo, count(*) as llamadas, sum(cantidad) as cantidad,
+  round(sum((coalesce(tokens_entrada, 0) * p.entrada + coalesce(tokens_salida, 0) * p.salida) / 1e6
+        + coalesce(busquedas_web, 0) * 10 / 1e3), 2) as usd_claude
+from uso_ia cross join lateral (
+  select case when modelo like '%haiku%' then case when tokens_entrada > 100000 then 0.5 else 0.1 end when modelo like '%sonnet%' then 2 else 4 end as entrada,
+         case when modelo like '%haiku%' then case when tokens_entrada > 100000 then 2.5 else 0.5 end when modelo like '%sonnet%' then 10 else 20 end as salida
+) p
+where created_at >= date_trunc('month', now()) group by tipo, modelo order by tipo, modelo;
 ```
 
 ## Política de privacidad
@@ -299,7 +303,12 @@ La cuota litis no suma al saldo hasta que se cobra. Las cuentas están en
 ## Análisis de consultas y búsqueda de fuentes
 
 La función `analizar-consulta` (`supabase/functions/analizar-consulta/index.ts`)
-hace dos cosas, siempre desde el servidor y con Claude Opus 5.5:
+trabaja siempre desde el servidor. El tablero se arma con Claude Haiku 5.5, o
+con Sonnet 5.6 si el abogado toca «Analizar con Sonnet» (`modelo: 'sonnet'` en
+la acción `tablero`); lo demás usa Claude Opus 5.5. Para que los pedidos queden
+por debajo de los 100.000 tokens, donde Haiku cuesta la quinta parte, el primer
+paso descarta las normas de la guía que no tocan el problema y, si hace falta,
+se recortan los textos más largos (`LARGO_PEDIDO`). Dos de sus acciones:
 
 - `analizar`: lee el relato, las transcripciones y los apuntes de la consulta y
   propone los problemas jurídicos. No cita normas ni fallos en este paso.

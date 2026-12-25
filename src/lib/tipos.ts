@@ -549,6 +549,9 @@ export const NOMBRE_FUERZA: Record<FuerzaFuente, string> = {
   doctrinaria: 'Doctrinaria',
 };
 
+/** Con qué modelo arma el tablero el servidor: Haiku siempre, Sonnet cuando se lo pide. */
+export type ModeloAnalisis = 'haiku' | 'sonnet';
+
 /** Una fuente del tablero de un problema (tabla problema_fuentes). */
 export type FuenteProblema = {
   id: string;
