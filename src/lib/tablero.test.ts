@@ -323,7 +323,7 @@ test('los huecos se separan de a uno', () => {
 function funcionDelServidor(nombre: string, con: string[] = []) {
   const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
   const codigo = [nombre, ...con].map((x) => {
-    const desde = fn.search(new RegExp(`function ${x}[<(]`));
+    const desde = fn.search(new RegExp(`^function ${x}[<(]`, 'm'));
     assert.ok(desde > 0, x);
     return fn.slice(desde, fn.indexOf('\n}\n', desde) + 2);
   });
@@ -396,4 +396,31 @@ test('el minuto del pasaje se estima dentro de un tramo largo', () => {
   ];
   assert.equal(minuto('la firmó  el ministro.', segmentos), 'min 2:00');
   assert.equal(minuto('no se dijo nunca', segmentos), null);
+});
+
+test('la opción elegida pasa al análisis nuevo aunque el paso cambie de nombre', () => {
+  const elegidas = funcionDelServidor('opcionesElegidas');
+  const llevar = funcionDelServidor('llevarDecisiones');
+  const opcion = (titulo: string, escrito: string | null) => ({ titulo, escrito });
+  const vieja = [
+    { paso: 'Elegir hoy entre apelar o pagar', opciones: [opcion('Apelar con depósito', 'apelacion-sancion'), opcion('Pagar el 50 %', 'nota')] },
+    { paso: 'Reunir los correos', opciones: [] },
+  ];
+  const pasar = (titulo: string, opciones: ReturnType<typeof opcion>[]) => {
+    const d = { [vieja[0].paso]: titulo };
+    return llevar(elegidas(vieja, d), d, [{ paso: 'Elegir entre apelar o pagar', opciones }]);
+  };
+  // Mismo escrito, otro título: el caso real de la multa.
+  assert.deepEqual(pasar('Apelar con depósito', [opcion('Apelar la multa', 'apelacion-sancion'), opcion('Pagar el 50 %', 'nota')]), { 'Elegir entre apelar o pagar': 'Apelar la multa' });
+  // Mismo título.
+  assert.deepEqual(pasar('Pagar el 50 %', [opcion('Apelar la multa', 'apelacion-sancion'), opcion('Pagar el 50 %', 'nota')]), { 'Elegir entre apelar o pagar': 'Pagar el 50 %' });
+  // Con dudas no se marca nada: una nota puede ser otra cosa y dos apelaciones no son la misma.
+  assert.deepEqual(Object.keys(pasar('Pagar el 50 %', [opcion('Pedir vista', 'nota')])), [vieja[0].paso]);
+  assert.deepEqual(Object.keys(pasar('Apelar con depósito', [opcion('Apelar todo', 'apelacion-sancion'), opcion('Apelar el monto', 'apelacion-sancion')])), [vieja[0].paso]);
+  // Si el abogado cambió la elección mientras corría el análisis, no se pisa.
+  const otra = { [vieja[0].paso]: 'Pagar el 50 %' };
+  assert.deepEqual(llevar(elegidas(vieja, { [vieja[0].paso]: 'Apelar con depósito' }), otra, [{ paso: 'Nuevo', opciones: [opcion('Apelar con depósito', 'apelacion-sancion')] }]), otra);
+  // Tableros viejos: pasos como texto, sin opciones.
+  assert.deepEqual(elegidas(['Presentar el recurso'], {}), []);
+  assert.deepEqual(elegidas(null, {}), []);
 });

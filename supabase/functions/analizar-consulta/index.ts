@@ -2463,6 +2463,50 @@ function ordenarEstrategia(pasos: PasoDeSalida[]) {
   return limpios.map((x, i) => ({ ...x, vence: i === vence, solo_con: x.solo_con && titulos.has(x.solo_con) ? x.solo_con : null }));
 }
 
+type OpcionElegida = { paso: string; titulo: string; escrito: string | null };
+
+/** Lo que el abogado ya eligió en los pasos del análisis anterior. Los tableros viejos traen pasos sin opciones. */
+function opcionesElegidas(estrategia: unknown, decisiones: Record<string, string>): OpcionElegida[] {
+  const pasos = (Array.isArray(estrategia) ? estrategia : []) as { paso?: string; opciones?: { titulo: string; escrito: string | null }[] }[];
+  return pasos.flatMap((x) => {
+    const o = x?.paso && x.opciones?.find((y) => y.titulo === decisiones[x.paso!]);
+    return o ? [{ paso: x.paso!, titulo: o.titulo, escrito: o.escrito ?? null }] : [];
+  });
+}
+
+/**
+ * Pasa las elecciones a los pasos nuevos, que pueden llamarse distinto. Vale la
+ * opción con el mismo título o, si no está, la única con el mismo escrito. Una
+ * nota sirve para cualquier cosa, así que no alcanza. Ante la duda no se pasa:
+ * es mejor que el abogado vuelva a elegir que mostrarle una elección ajena.
+ */
+function llevarDecisiones(
+  previas: OpcionElegida[],
+  decisiones: Record<string, string>,
+  nueva: { paso: string; opciones: { titulo: string; escrito: string | null }[] }[],
+): Record<string, string> {
+  const salida = { ...decisiones };
+  const igual = (t: string) => t.trim().toLocaleLowerCase('es');
+  const todas = nueva.flatMap((x) => x.opciones.map((y) => ({ paso: x.paso, titulo: y.titulo, escrito: y.escrito })));
+  for (const e of previas) {
+    // Puede haber cambiado la elección mientras corría el análisis.
+    if (decisiones[e.paso] !== e.titulo) continue;
+    const porTitulo = todas.filter((o) => igual(o.titulo) === igual(e.titulo));
+    const porEscrito = e.escrito && e.escrito !== 'nota' ? todas.filter((o) => o.escrito === e.escrito) : [];
+    const destino = porTitulo.length ? porTitulo : porEscrito;
+    if (destino.length !== 1) continue;
+    delete salida[e.paso];
+    salida[destino[0].paso] = destino[0].titulo;
+  }
+  return salida;
+}
+
+async function decisionesDe(admin: SupabaseClient, problemaId: string) {
+  const { data, error } = await admin.from('problemas').select('estrategia, decisiones').eq('id', problemaId).single();
+  if (error) throw error;
+  return { estrategia: data.estrategia as unknown, decisiones: (data.decisiones ?? {}) as Record<string, string> };
+}
+
 /** Paso 4: contraargumentos, estrategia, riesgos, plazo, escrito y huecos, sobre las fuentes elegidas. */
 async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const { admin, problemaId } = ctx;
@@ -2471,7 +2515,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   // fuentes: se leen, pero quedan sin usar hasta el próximo.
   const hasta = new Date(datos.respuestas_hasta ?? 0);
   const leidas = respuestas.filter((x) => !x.usada_el && new Date(x.updated_at) <= hasta);
-  const anterior = leidas.length ? await analisisAnterior(admin, problemaId) : '';
+  const previo = leidas.length ? await analisisAnterior(admin, problemaId) : '';
   const guias = guiasDe(await guiasVigentes(admin), materia);
   const { data: todas, error } = await admin
     .from('problema_fuentes')
@@ -2502,11 +2546,13 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const lista = fuentes
     .map((f, i) => `[F${i + 1}] (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}\nPor qué aplica: ${f.por_que}\n${recortar(f.texto ?? f.regla ?? f.pasaje, LARGO_ARTICULO)}${fichaDe(f)}`)
     .join('\n\n');
+  const anterior = await decisionesDe(admin, problemaId);
+  const elegidas = opcionesElegidas(anterior.estrategia, anterior.decisiones);
   const { salida: s2, respuesta } = await pedirParte<Omit<SalidaTablero, 'fuentes'>>(
     ctx,
     [
       'contraargumentos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'lado', 'huecos', 'normas_citadas',
-      ...(anterior ? (['cambios'] as const) : []),
+      ...(previo ? (['cambios'] as const) : []),
     ],
     [
       problema,
@@ -2518,7 +2564,10 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
       cargadas.length
         ? `<normas_cargadas>\n${cargadas.map((a) => `[${a.ref}] ${a.titulo}\n${recortar(a.texto_vigente, LARGO_ARTICULO)}`).join('\n\n')}\n</normas_cargadas>`
         : '',
-      anterior,
+      previo,
+      elegidas.length
+        ? `<ya_elegido>\nEn el análisis anterior el abogado ya eligió:\n${elegidas.map((e) => `- En «${e.paso}»: «${e.titulo}»`).join('\n')}\nSi esa decisión sigue abierta, ponela igual como un paso con todas sus opciones, para que la pueda cambiar, y usá para la elegida exactamente el mismo titulo. No la recomiendes por estar elegida: si tiene un riesgo, decilo.\n</ya_elegido>`
+        : '',
     ],
     'La IA no pudo armar la estrategia de este problema.',
   );
@@ -2569,11 +2618,14 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const notificacion = /^\d{4}-\d{2}-\d{2}$/.test(s2.plazo.notificacion) ? s2.plazo.notificacion : null;
   const dias = s2.plazo.dias_informados;
   const diasInformados = Number.isInteger(dias) && dias > 0 && dias <= 365 ? dias : null;
+  const estrategia = ordenarEstrategia(s2.estrategia);
+  const decisiones = llevarDecisiones(elegidas, (await decisionesDe(admin, problemaId)).decisiones, estrategia);
   const { error: errorGuardar } = await admin
     .from('problemas')
     .update({
       contraargumentos: s2.contraargumentos.filter((x) => x.argumento.trim()),
-      estrategia: ordenarEstrategia(s2.estrategia),
+      estrategia,
+      decisiones,
       lado: s2.lado === 'administracion' ? 'administracion' : 'particular',
       riesgos: s2.riesgos.map((x) => x.trim()).filter(Boolean),
       plazo_sugerido: { regla_id: regla, notificacion, motivo: s2.plazo.motivo.trim() || null, dias_informados: diasInformados },
