@@ -12,7 +12,7 @@ import { Pestanas } from '@/components/Pestanas';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Cargando, Etiqueta, Pantalla, TextoSuave, useEscritorio } from '@/components/ui';
 import { leerVista, VISTAS_CASO, type VistaCaso } from '@/lib/caso';
-import { cronometroEnMarcha, detalleCaso, fuentesDeCaso, obtenerCaso } from '@/lib/datos';
+import { caducidades, cronometroEnMarcha, detalleCaso, fuentesDeCaso, obtenerCaso } from '@/lib/datos';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
 import { NOMBRE_RESULTADO } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
@@ -22,13 +22,14 @@ export default function FichaCaso() {
   const vista = leerVista(pedida);
   const escritorio = useEscritorio();
   const { datos, error, cargando, recargar } = useCarga(async () => {
-    const [caso, detalle, cronometro, fuentes] = await Promise.all([
+    const [caso, detalle, cronometro, fuentes, deCaducidad] = await Promise.all([
       obtenerCaso(casoId),
       detalleCaso(casoId),
       cronometroEnMarcha(),
       fuentesDeCaso(casoId),
+      caducidades(casoId),
     ]);
-    return { caso, ...detalle, cronometro, fuentes };
+    return { caso, ...detalle, cronometro, fuentes, caducidades: deCaducidad };
   }, casoId);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
 

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 
 import { AbrirKayen } from '@/components/AbrirKayen';
+import { SeccionCaducidad } from '@/components/Caducidad';
 import { FilaMovimiento, FormMovimiento, SubirDocumento, type NuevoMovimiento } from '@/components/Movimientos';
 import { Desplegable, FilaVencimiento, FormVencimiento, Item, Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
@@ -29,6 +30,7 @@ import {
   borrarParte,
   borrarVencimiento,
   detalleExpediente,
+  marcarImpulso,
   marcarVencimiento,
   obtenerExpediente,
   type ArchivoAdjunto,
@@ -152,6 +154,21 @@ export default function DetalleExpediente() {
         proporcion={1.6}
         izquierda={
           <>
+            {exp.tipo === 'judicial' && exp.jurisdiccion === 'tdf' && exp.estado === 'activo' ? (
+              <SeccionCaducidad
+                expediente={exp}
+                movimientos={datos.movimientos}
+                pausas={datos.pausas}
+                accion={accion}
+                irAlEscrito={(modelo) =>
+                  router.push({
+                    pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]/escritos/[escritoId]',
+                    params: { clienteId, casoId, id, escritoId: 'nuevo', modelo },
+                  })
+                }
+              />
+            ) : null}
+
             {/* Vencimientos */}
             <Seccion titulo="Vencimientos" urgente={!!proximo && proximo.fecha <= hoy}>
               {datos.vencimientos.length === 0 ? <TextoSuave>Sin vencimientos cargados.</TextoSuave> : null}
@@ -193,11 +210,17 @@ export default function DetalleExpediente() {
             </Seccion>
 
             <Seccion titulo="Historial">
-              <SubirDocumento numero={exp.numero} onGuardar={guardarMovimiento} />
-              <FormMovimiento onGuardar={guardarMovimiento} />
+              <SubirDocumento numero={exp.numero} judicial={exp.tipo === 'judicial'} onGuardar={guardarMovimiento} />
+              <FormMovimiento judicial={exp.tipo === 'judicial'} onGuardar={guardarMovimiento} />
               {datos.movimientos.length === 0 ? <TextoSuave>Sin movimientos.</TextoSuave> : null}
               {datos.movimientos.map((m) => (
-                <FilaMovimiento key={m.id} m={m} onBorrar={() => accion(() => borrarMovimiento(m))} onError={setErrorAccion} />
+                <FilaMovimiento
+                  key={m.id}
+                  m={m}
+                  onImpulso={exp.tipo === 'judicial' ? (v) => accion(() => marcarImpulso(m.id, v)) : undefined}
+                  onBorrar={() => accion(() => borrarMovimiento(m))}
+                  onError={setErrorAccion}
+                />
               ))}
             </Seccion>
 

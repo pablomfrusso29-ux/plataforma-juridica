@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { AlertasDelCaso } from '@/components/Caducidad';
 import { Cronometro } from '@/components/Honorarios';
 import { Enlace, Item, Seccion } from '@/components/secciones';
 import { FaltaSaber } from '@/components/TarjetaProblema';
@@ -125,6 +126,7 @@ export function Resumen({
       }
       derecha={
         <>
+          <AlertasDelCaso lista={datos.caducidades} />
           <ProximoVencimiento datos={datos} irA={irA} />
           <ProximosPasos datos={datos} irA={irA} />
           <EstadoDelAnalisis datos={datos} irA={irA} />

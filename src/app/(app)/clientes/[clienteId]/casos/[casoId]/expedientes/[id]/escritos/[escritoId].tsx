@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { Seccion } from '@/components/secciones';
 import { Aviso, Boton, BotonBorrar, Campo, Cargando, Pantalla, TextoSuave } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { borrarEscrito, datosParaEscrito, guardarEscrito, obtenerEscrito, obtenerExpediente, type Escrito } from '@/lib/datos';
+import { borrarEscrito, datosDeCaducidad, datosParaEscrito, guardarEscrito, obtenerEscrito, obtenerExpediente, type Escrito } from '@/lib/datos';
 import type { Expediente } from '@/lib/tipos';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { CAMPOS_COMUNES, MODELOS, reglaDelModelo, type Modelo } from '@/lib/escritos/modelos';
@@ -24,7 +24,11 @@ export default function EditorEscrito() {
 
   const { datos, error, cargando } = useCarga(async () => {
     const [expediente, escrito] = await Promise.all([obtenerExpediente(id), esNuevo ? null : obtenerEscrito(escritoId)]);
-    const comunes = sesion && esNuevo ? await datosParaEscrito(id, sesion.user.id) : {};
+    const [delExpediente, deCaducidad] =
+      sesion && esNuevo
+        ? await Promise.all([datosParaEscrito(id, sesion.user.id), modeloParam === 'pide-caducidad' ? datosDeCaducidad(id) : {}])
+        : [{}, {}];
+    const comunes: Record<string, string> = { ...delExpediente, ...deCaducidad };
     return { expediente, escrito, comunes };
   }, `${id}-${escritoId}`);
 

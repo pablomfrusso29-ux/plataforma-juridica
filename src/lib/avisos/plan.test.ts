@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { calendarioIcs, MAXIMO_AVISOS, planDeAvisos, type VencimientoParaAviso } from './plan';
+import { calendarioIcs, impulsosComoVencimientos, MAXIMO_AVISOS, planDeAvisos, type CaducidadParaAviso, type VencimientoParaAviso } from './plan';
 
 const v = (id: string, fecha: string, titulo = 'Contestar traslado'): VencimientoParaAviso => ({
   id,
@@ -52,5 +52,36 @@ describe('calendarioIcs', () => {
     assert.match(ics, /UID:a@plataforma-juridica/);
     assert.ok(ics.endsWith('END:VCALENDAR\r\n'));
     assert.ok(ics.split('\r\n').every((l) => l.length <= 75));
+  });
+});
+
+describe('caducidad de instancia', () => {
+  const c = (lado: 'impulsar' | 'pedir', dudas = false): CaducidadParaAviso => ({
+    id: 'e1',
+    lado,
+    fecha: '2027-05-10',
+    dudas,
+    norma: 'Ley 147 (TDF), art. 326.2',
+    caso: 'Cobro de un pagaré',
+    cliente: 'Comercio del Sur SA',
+  });
+
+  it('a quien impulsa le avisa 60, 30 y 10 días antes, la víspera y el mismo día', () => {
+    const p = planDeAvisos([], new Date(2027, 1, 1), [c('impulsar')]);
+    assert.deepEqual(
+      p.map((x) => [x.cuando.getMonth() + 1, x.cuando.getDate()]),
+      [[3, 11], [4, 10], [4, 30], [5, 9], [5, 10]],
+    );
+    assert.equal(p[0].titulo, 'Mové el expediente: quedan 60 días');
+  });
+
+  it('a la otra parte le avisa una vez, el día en que ya puede pedirla', () => {
+    const p = planDeAvisos([], new Date(2027, 1, 1), [c('pedir')]);
+    assert.deepEqual(p.map((x) => x.titulo), ['Ya podés pedir la caducidad']);
+    assert.match(planDeAvisos([], new Date(2027, 1, 1), [c('pedir', true)])[0].titulo, /^Revisá/);
+  });
+
+  it('al calendario va solo lo que hay que impulsar', () => {
+    assert.deepEqual(impulsosComoVencimientos([c('impulsar'), { ...c('pedir'), id: 'e2' }]).map((v) => v.id), ['caducidad-e1']);
   });
 });

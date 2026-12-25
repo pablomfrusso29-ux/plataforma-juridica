@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { alertaDeCaducidad, calcularCaducidad, reglaDeCaducidad, sumarMeses, type Corre, type DatosCaducidad } from './caducidad';
+
+const base: DatosCaducidad = {
+  tipo_proceso: 'ordinario',
+  instancia: 'primera',
+  promovio: null,
+  rol_cliente: 'actora',
+  fecha_inicio: '2027-02-10',
+  movimientos: [],
+  pausas: [],
+};
+const mov = (fecha: string, impulsa: boolean | null, id = fecha) => ({ id, fecha, titulo: `Movimiento ${id}`, impulsa });
+
+function corre(d: Partial<DatosCaducidad>, hoy = '2027-03-01'): Corre {
+  const e = calcularCaducidad({ ...base, ...d }, hoy);
+  assert.equal(e.clase, 'corre');
+  return e as Corre;
+}
+
+describe('plazo según el proceso', () => {
+  it('sigue los arts. 326 y 329 de la Ley 147', () => {
+    const plazo = (...a: Parameters<typeof reglaDeCaducidad>) => {
+      const r = reglaDeCaducidad(...a);
+      return [r.corre ? r.plazo : 'no corre', r.fuente.norma];
+    };
+    assert.deepEqual(plazo('ordinario', 'primera'), ['seis meses', 'Ley 147 (TDF), art. 326.1']);
+    assert.deepEqual(plazo('ejecutivo', 'primera'), ['tres meses', 'Ley 147 (TDF), art. 326.2']);
+    assert.deepEqual(plazo('ordinario', 'recurso'), ['tres meses', 'Ley 147 (TDF), art. 326.2']);
+    assert.deepEqual(plazo('ordinario', 'incidente_caducidad'), ['un mes', 'Ley 147 (TDF), art. 326.4']);
+    assert.deepEqual(plazo('laboral', 'incidente'), ['no corre', 'Ley 147 (TDF), art. 329.5']);
+    assert.deepEqual(plazo('ejecucion_sentencia', 'primera'), ['no corre', 'Ley 147 (TDF), art. 329.1']);
+    assert.deepEqual(plazo('voluntario', 'incidente'), ['tres meses', 'Ley 147 (TDF), art. 326.2']);
+    assert.deepEqual(plazo('ejecucion_fiscal', 'primera'), ['no corre', 'Ley 1075 (TDF), art. 134']);
+    assert.deepEqual(plazo('amparo', 'primera'), ['30 días', 'Ley 1496 (TDF), art. 19']);
+    assert.match(plazo('contencioso', 'primera')[1], /326\.1, aplicable por art\. 66 Ley 133/);
+  });
+});
+
+describe('cómputo', () => {
+  it('cuenta los meses de fecha a fecha', () => {
+    assert.equal(sumarMeses('2026-08-31', 6), '2027-02-28');
+    assert.equal(sumarMeses('2026-11-30', 3), '2027-02-28');
+    assert.equal(sumarMeses('2026-10-15', 3), '2027-01-15');
+  });
+
+  it('corre en los días inhábiles y desde la demanda si no hubo otro impulso', () => {
+    const e = corre({ tipo_proceso: 'ejecutivo' });
+    assert.equal(e.vencimiento, '2027-05-10');
+    assert.equal(e.desde.titulo, null);
+    assert.deepEqual(e.descontados, { ferias: 0, pausas: 0 });
+  });
+
+  it('no cuenta la feria judicial', () => {
+    // 15/10 + 3 meses = 15/1; la feria va del 17/12 al 31/1 (46 días).
+    const e = corre({ tipo_proceso: 'ejecutivo', fecha_inicio: '2026-10-15' }, '2026-11-01');
+    assert.equal(e.descontados.ferias, 46);
+    assert.equal(e.vencimiento, '2027-03-02');
+  });
+
+  it('un vencimiento que cae en la feria pasa a después', () => {
+    const e = corre({ tipo_proceso: 'ejecutivo', fecha_inicio: '2026-09-17' }, '2026-11-01');
+    assert.equal(e.vencimiento, '2027-02-01');
+  });
+
+  it('descuenta las dos ferias si el corrimiento entra en la segunda', () => {
+    // 1/7 + 6 meses = 1/1; 12 días de invierno y 46 de verano.
+    const e = corre({ fecha_inicio: '2026-07-01' }, '2026-11-01');
+    assert.equal(e.descontados.ferias, 58);
+    assert.equal(e.vencimiento, '2027-02-28');
+    assert.equal(e.ultimoHabil, '2027-02-26');
+    assert.equal(e.pedirDesde, '2027-03-01');
+  });
+
+  it('descuenta el tiempo suspendido, sin contar dos veces la feria', () => {
+    const pausas = [{ id: 'p', motivo: 'suspension' as const, desde: '2027-03-01', hasta: '2027-03-11' }];
+    assert.equal(corre({ tipo_proceso: 'ejecutivo', pausas }).vencimiento, '2027-05-20');
+    const enFeria = [{ id: 'p', motivo: 'suspension' as const, desde: '2027-01-10', hasta: '2027-02-05' }];
+    const e = corre({ tipo_proceso: 'ejecutivo', fecha_inicio: '2026-10-15', pausas: enFeria });
+    assert.deepEqual(e.descontados, { ferias: 46, pausas: 4 });
+  });
+
+  it('en pausa no corre, salvo que el plazo ya estuviera cumplido', () => {
+    const p = (desde: string) => [{ id: 'p', motivo: 'sentencia' as const, desde, hasta: null }];
+    assert.equal(calcularCaducidad({ ...base, tipo_proceso: 'ejecutivo', pausas: p('2027-04-01') }, '2027-06-01').clase, 'en_pausa');
+    assert.equal(calcularCaducidad({ ...base, tipo_proceso: 'ejecutivo', pausas: p('2027-05-20') }, '2027-06-01').clase, 'corre');
+  });
+
+  it('avisa si falta cargar una feria', () => {
+    assert.ok(corre({}).avisos.some((a) => a.includes('invierno de 2027')));
+    assert.deepEqual(corre({ tipo_proceso: 'ejecutivo' }).avisos, []);
+  });
+});
+
+describe('qué movimiento cuenta', () => {
+  it('solo reinicia el confirmado; los demás se preguntan', () => {
+    const e = corre({ movimientos: [mov('2027-02-15', true), mov('2027-02-20', null), mov('2027-02-22', false), mov('2027-06-01', true)] });
+    assert.equal(e.desde.fecha, '2027-02-15');
+    assert.deepEqual(e.sinConfirmar.map((m) => m.fecha), ['2027-02-20']);
+  });
+
+  it('en un recurso no cuenta desde la demanda ni supone quién apeló', () => {
+    const d = { ...base, instancia: 'recurso' as const };
+    assert.deepEqual(calcularCaducidad(d, '2027-03-01'), { clase: 'falta', que: 'promotor', sinConfirmar: [] });
+    assert.equal((calcularCaducidad({ ...d, promovio: 'cliente' }, '2027-03-01') as { que: string }).que, 'inicio');
+  });
+
+  it('pide los datos que faltan', () => {
+    assert.equal((calcularCaducidad({ ...base, tipo_proceso: null }, '2027-03-01') as { que: string }).que, 'tipo');
+    assert.equal((calcularCaducidad({ ...base, rol_cliente: 'tercero' }, '2027-03-01') as { que: string }).que, 'promotor');
+  });
+});
+
+describe('alertas', () => {
+  const ejecutivo = { ...base, tipo_proceso: 'ejecutivo' as const }; // vence el lunes 10/5/2027
+  const alerta = (d: DatosCaducidad, hoy: string) => alertaDeCaducidad(calcularCaducidad(d, hoy), hoy);
+
+  it('a quien impulsa le avisa desde 60 días antes, y con urgencia desde 10', () => {
+    assert.equal(alerta(ejecutivo, '2027-03-10'), null);
+    assert.equal(alerta(ejecutivo, '2027-03-11')?.cuando, 'Quedan 60 días');
+    assert.equal(alerta(ejecutivo, '2027-04-29')?.urgente, false);
+    assert.equal(alerta(ejecutivo, '2027-04-30')?.urgente, true);
+    assert.equal(alerta(ejecutivo, '2027-05-10')?.cuando, 'Último día');
+    assert.equal(alerta(ejecutivo, '2027-05-11')?.cuando, 'Plazo cumplido');
+  });
+
+  it('a la otra parte le avisa recién cuando puede pedirla', () => {
+    const d = { ...ejecutivo, rol_cliente: 'demandada' };
+    assert.equal(alerta(d, '2027-05-10'), null);
+    assert.equal(alerta(d, '2027-05-11')?.titulo, 'Ya podés pedir la caducidad');
+    const conDudas = { ...d, movimientos: [mov('2027-04-01', null)] };
+    assert.equal(alerta(conDudas, '2027-05-11')?.titulo, 'Revisá si ya podés pedir la caducidad');
+  });
+
+  it('avisa si la otra parte se movió con el plazo ya cumplido', () => {
+    const d = { ...ejecutivo, rol_cliente: 'demandada', movimientos: [mov('2027-05-20', true)] };
+    assert.equal(alerta(d, '2027-05-24')?.titulo, 'Se movió con el plazo ya cumplido');
+    assert.equal(alerta(d, '2027-06-24'), null);
+  });
+});

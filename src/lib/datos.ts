@@ -1,6 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
-import type { VencimientoParaAviso } from './avisos/plan';
+import type { CaducidadParaAviso, VencimientoParaAviso } from './avisos/plan';
 import { aBase64, interpretarLectura, MAX_BYTES_CEDULA, mimeDeCedula, reglasParaLeer, type LecturaIA } from './cedula/lectura';
 import type { MovimientoDeCaso } from './caso';
 import type { ClienteDeLista } from './clientes';
@@ -8,6 +8,7 @@ import { etapaDelPaso, type Guia } from './etapas';
 import { hoyISO, sumarDias } from './fechas';
 import { interpretarMovimiento, type MovimientoIA, type MovimientoPropuesto } from './kayen/movimiento';
 import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
+import { calcularCaducidad, valoresParaEscrito, type EstadoCaducidad } from './plazos/caducidad';
 import { supabase } from './supabase';
 import { NOMBRE_ROL } from './tipos';
 import type {
@@ -40,6 +41,7 @@ import type {
   Movimiento,
   Nota,
   Parte,
+  PausaExpediente,
   Vencimiento,
   VencimientoConCaso,
   RolParte,
@@ -904,7 +906,7 @@ export async function crearExpediente(casoId: string, datos: DatosExpediente): P
 
 export async function actualizarExpediente(
   id: string,
-  datos: Partial<DatosExpediente> & { estado?: Expediente['estado'] },
+  datos: Partial<DatosExpediente & Pick<Expediente, 'estado' | 'tipo_proceso' | 'instancia' | 'promovio'>>,
 ): Promise<void> {
   o(await supabase.from('expedientes').update(datos).eq('id', id).select('id'));
 }
@@ -925,10 +927,11 @@ export type DetalleExpediente = {
   partes: Parte[];
   movimientos: Movimiento[];
   vencimientos: Vencimiento[];
+  pausas: PausaExpediente[];
 };
 
 export async function detalleExpediente(id: string): Promise<DetalleExpediente> {
-  const [partes, movimientos, vencimientos] = await Promise.all([
+  const [partes, movimientos, vencimientos, pausas] = await Promise.all([
     supabase.from('partes').select('*').eq('expediente_id', id).order('created_at'),
     supabase
       .from('movimientos')
@@ -942,11 +945,13 @@ export async function detalleExpediente(id: string): Promise<DetalleExpediente> 
       .eq('expediente_id', id)
       .order('cumplido')
       .order('fecha'),
+    supabase.from('expediente_pausas').select('*').eq('expediente_id', id).order('desde', { ascending: false }),
   ]);
   return {
     partes: o(partes),
     movimientos: o(movimientos),
     vencimientos: o(vencimientos),
+    pausas: o(pausas),
   };
 }
 
@@ -970,6 +975,7 @@ export async function agregarMovimiento(m: {
   tipo: TipoMovimiento;
   titulo: string;
   descripcion: string | null;
+  impulsa: boolean | null;
 }): Promise<Movimiento> {
   const mov = o<Movimiento>(await supabase.from('movimientos').insert(m).select().single());
   // Que el expediente suba en la lista de "recientes".
@@ -1007,6 +1013,81 @@ export async function borrarMovimiento(mov: Movimiento) {
     if (r.error) throw new Error(r.error.message);
   }
   o(await supabase.from('movimientos').delete().eq('id', mov.id).select('id'));
+}
+
+export async function marcarImpulso(id: string, impulsa: boolean) {
+  o(await supabase.from('movimientos').update({ impulsa }).eq('id', id).select('id'));
+}
+
+// --- Caducidad de instancia ---------------------------------------------------
+
+export async function agregarPausa(p: Omit<PausaExpediente, 'id'>) {
+  o(await supabase.from('expediente_pausas').insert(p).select('id'));
+}
+
+export async function terminarPausa(id: string, hasta: string) {
+  o(await supabase.from('expediente_pausas').update({ hasta }).eq('id', id).select('id'));
+}
+
+export async function borrarPausa(id: string) {
+  o(await supabase.from('expediente_pausas').delete().eq('id', id).select('id'));
+}
+
+/** Un juicio en trámite con lo necesario para calcular su caducidad. */
+export type JuicioEnTramite = Pick<
+  Expediente,
+  'id' | 'caratula' | 'numero' | 'organismo' | 'tipo_proceso' | 'instancia' | 'promovio' | 'rol_cliente' | 'fecha_inicio'
+> & {
+  movimientos: Pick<Movimiento, 'id' | 'fecha' | 'titulo' | 'impulsa'>[];
+  expediente_pausas: PausaExpediente[];
+  casos: Pick<Caso, 'id' | 'titulo' | 'cliente_id'> & { clientes: Pick<Cliente, 'nombre'> | null };
+};
+
+export type JuicioConCaducidad = { juicio: JuicioEnTramite; estado: EstadoCaducidad };
+
+/** Los juicios activos de Tierra del Fuego (o solo los de un caso) con el estado de su caducidad. */
+export async function caducidades(casoId?: string): Promise<JuicioConCaducidad[]> {
+  let consulta = supabase
+    .from('expedientes')
+    .select(
+      'id, caratula, numero, organismo, tipo_proceso, instancia, promovio, rol_cliente, fecha_inicio, ' +
+        'movimientos(id, fecha, titulo, impulsa), expediente_pausas(*), casos!inner(id, titulo, cliente_id, etapa, clientes(nombre))',
+    )
+    .eq('tipo', 'judicial')
+    .eq('jurisdiccion', 'tdf')
+    .eq('estado', 'activo')
+    .neq('casos.etapa', 'cerrado');
+  if (casoId) consulta = consulta.eq('caso_id', casoId);
+  const juicios = o(await consulta) as unknown as JuicioEnTramite[];
+  const hoy = hoyISO();
+  return juicios.map((juicio) => ({ juicio, estado: calcularCaducidad({ ...juicio, pausas: juicio.expediente_pausas }, hoy) }));
+}
+
+/** Para los avisos del teléfono y el calendario: los juicios con el plazo corriendo. */
+export function caducidadesParaAvisos(lista: JuicioConCaducidad[]): CaducidadParaAviso[] {
+  return lista.flatMap(({ juicio, estado }) =>
+    estado.clase === 'corre' && !estado.vencida
+      ? [
+          {
+            id: juicio.id,
+            lado: estado.lado,
+            fecha: estado.lado === 'impulsar' ? estado.ultimoHabil : estado.pedirDesde,
+            dudas: estado.sinConfirmar.length > 0,
+            norma: estado.fuente.norma,
+            caso: juicio.casos.titulo,
+            cliente: juicio.casos.clientes?.nombre ?? null,
+          },
+        ]
+      : [],
+  );
+}
+
+/** Lo que el escrito de impulso y el pedido de caducidad toman del cálculo. */
+export async function datosDeCaducidad(expedienteId: string): Promise<Record<string, string>> {
+  const [expediente, { movimientos, pausas }] = await Promise.all([obtenerExpediente(expedienteId), detalleExpediente(expedienteId)]);
+  if (!expediente) return {};
+  const e = calcularCaducidad({ ...expediente, movimientos, pausas }, hoyISO());
+  return e.clase === 'corre' ? valoresParaEscrito(e) : {};
 }
 
 export async function agregarNota(caso_id: string, texto: string) {

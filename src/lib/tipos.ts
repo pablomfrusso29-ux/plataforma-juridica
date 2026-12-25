@@ -1,3 +1,5 @@
+import type { Instancia, MotivoPausa, Promotor, TipoProceso } from './plazos/caducidad';
+
 // Tipos que reflejan las tablas de supabase/migrations.
 
 export type TipoExpediente = 'judicial' | 'administrativo';
@@ -120,8 +122,23 @@ export type Expediente = {
   /** Dirección del expediente en Kayen (solo judiciales). */
   enlace_kayen: string | null;
   fecha_inicio: string | null;
+  /** Para la caducidad de instancia (solo judiciales). */
+  tipo_proceso: TipoProceso | null;
+  instancia: Instancia;
+  /** Quién inició lo que se tramita; nulo si surge del rol del cliente. */
+  promovio: Promotor | null;
   created_at: string;
   updated_at: string;
+};
+
+/** Tiempo que no cuenta para la caducidad. */
+export type PausaExpediente = {
+  id: string;
+  expediente_id: string;
+  motivo: MotivoPausa;
+  desde: string;
+  /** Día en que se reanudó; nulo si sigue en pausa. */
+  hasta: string | null;
 };
 
 export type DatosExpediente = Pick<
@@ -155,6 +172,8 @@ export type Movimiento = {
   tipo: TipoMovimiento;
   titulo: string;
   descripcion: string | null;
+  /** Si impulsa el proceso (Ley 147, art. 327.1); nulo si el abogado no lo confirmó. */
+  impulsa: boolean | null;
   adjuntos?: Adjunto[];
 };
 

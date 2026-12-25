@@ -9,7 +9,7 @@ import { color } from '@/components/tema';
 import { Boton, Columnas, Selector, TextoSuave } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { cronologiaDelCaso, type Hecho } from '@/lib/caso';
-import { agregarMovimientoConArchivo, agregarNota, borrarMovimiento, borrarNota, type ArchivoAdjunto } from '@/lib/datos';
+import { agregarMovimientoConArchivo, agregarNota, borrarMovimiento, borrarNota, marcarImpulso, type ArchivoAdjunto } from '@/lib/datos';
 import { formatoCorto } from '@/lib/fechas';
 import { NOMBRE_RESULTADO, NOMBRE_TIPO_EXPEDIENTE, type Expediente, type TipoAudioEntrevista } from '@/lib/tipos';
 
@@ -33,6 +33,8 @@ export function Actuaciones({
   const hechos = cronologiaDelCaso(datos);
   const nombreExp = new Map(datos.expedientes.map((e) => [e.id, e.numero ? `Exp. ${e.numero}` : e.caratula]));
 
+  const judiciales = new Set(datos.expedientes.filter((e) => e.tipo === 'judicial').map((e) => e.id));
+
   function subirAudio(tipo: TipoAudioEntrevista) {
     router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]/audio', params: { clienteId, casoId, tipo } });
   }
@@ -46,6 +48,7 @@ export function Actuaciones({
             m={h.movimiento}
             // Con un solo expediente no hace falta decir de cuál es.
             origen={datos.expedientes.length > 1 ? nombreExp.get(h.movimiento.expediente_id) : null}
+            onImpulso={judiciales.has(h.movimiento.expediente_id) ? (v) => accion(() => marcarImpulso(h.movimiento.id, v)) : undefined}
             onBorrar={() => accion(() => borrarMovimiento(h.movimiento))}
             onError={onError}
           />
@@ -146,8 +149,8 @@ function NuevaDeExpediente({ expedientes, recargar }: { expedientes: Expediente[
       ) : null}
       {/* Al cambiar de expediente se empieza de nuevo: un PDF ya leído no puede quedar en otro. */}
       <View key={exp.id} style={{ gap: 10 }}>
-        <SubirDocumento numero={exp.numero} onGuardar={guardar} />
-        <FormMovimiento onGuardar={guardar} />
+        <SubirDocumento numero={exp.numero} judicial={exp.tipo === 'judicial'} onGuardar={guardar} />
+        <FormMovimiento judicial={exp.tipo === 'judicial'} onGuardar={guardar} />
       </View>
     </View>
   );

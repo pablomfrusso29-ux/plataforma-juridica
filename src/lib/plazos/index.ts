@@ -1,3 +1,4 @@
+export * from './caducidad';
 export * from './calendario';
 export * from './contador';
 export * from './fechas';

@@ -66,6 +66,12 @@ export const FUENTES = {
     url: 'https://colegioabogadosrg.org.ar/contenido/novedades-feria-judicial-de-verano-2026-2027',
     oficial: false,
   },
+  // El período lo publicó la prensa local; no encontramos la acordada en el sitio del Poder Judicial.
+  invierno2026: {
+    norma: 'Feria de invierno 2026 del Poder Judicial de TDF (según El Diario TDF; falta cotejar la acordada)',
+    url: 'https://eldiariotdf.com.ar/blog/el-poder-judicial-retoma-su-actividad-habitual-tras-la-feria-de-invierno',
+    oficial: false,
+  },
 } satisfies Record<string, Fuente>;
 
 /** Primer año con el calendario cargado y revisado. */
@@ -84,6 +90,12 @@ const TRASLADOS_FIN_DE_SEMANA: Record<string, { fecha: string; fuente: Fuente }>
 
 /** Ferias judiciales del Poder Judicial de Tierra del Fuego. */
 export const FERIAS_JUDICIALES: Feria[] = [
+  {
+    desde: '2026-07-13',
+    hasta: '2026-07-24',
+    nombre: 'Feria judicial de invierno 2026',
+    fuente: FUENTES.invierno2026,
+  },
   {
     desde: '2026-12-17',
     hasta: '2027-01-31',
@@ -223,40 +235,24 @@ export function avisosDeCobertura(desde: string, hasta: string, judicial: boolea
         );
       }
     }
-
-    if (judicial) {
-      // Feria de invierno: se fija cada año, habitualmente en julio.
-      const julioIni = `${a}-07-01`;
-      const julioFin = `${a}-07-31`;
-      const tocaJulio = desde <= julioFin && hasta >= julioIni;
-      const invierno = FERIAS_JUDICIALES.some((f) => f.desde <= julioFin && f.hasta >= julioIni);
-      if (tocaJulio && !invierno) {
-        avisos.push(
-          `Falta cargar la feria judicial de invierno de ${a}. Si cae dentro del plazo, el vencimiento es posterior al calculado.`,
-        );
-      }
-      // Feria de verano: diciembre de a / enero de a+1.
-      const verIni = `${a}-12-01`;
-      const verFin = `${a + 1}-02-15`;
-      const tocaVerano = desde <= verFin && hasta >= verIni;
-      const verano = FERIAS_JUDICIALES.some((f) => f.desde <= verFin && f.hasta >= verIni);
-      if (tocaVerano && !verano) {
-        avisos.push(
-          `Falta cargar la feria judicial de verano ${a}/${a + 1}. Si cae dentro del plazo, el vencimiento es posterior al calculado.`,
-        );
-      }
-    }
   }
-  // Feria de verano que empezó el año anterior al tramo.
-  if (judicial) {
-    const a = a0 - 1;
-    const verIni = `${a}-12-01`;
-    const verFin = `${a + 1}-02-15`;
-    if (desde <= verFin && hasta >= verIni && !FERIAS_JUDICIALES.some((f) => f.desde <= verFin && f.hasta >= verIni)) {
-      avisos.push(
-        `Falta cargar la feria judicial de verano ${a}/${a + 1}. Si cae dentro del plazo, el vencimiento es posterior al calculado.`,
-      );
+  if (judicial) avisos.push(...feriasSinCargar(desde, hasta));
+  return avisos;
+}
+
+/** Avisa qué ferias judiciales del tramo [desde, hasta] todavía no están cargadas. */
+export function feriasSinCargar(desde: string, hasta: string): string[] {
+  const avisos: string[] = [];
+  const revisar = (nombre: string, ini: string, fin: string) => {
+    if (desde <= fin && hasta >= ini && !FERIAS_JUDICIALES.some((f) => f.desde <= fin && f.hasta >= ini)) {
+      avisos.push(`Falta cargar la feria judicial de ${nombre}. Si cae dentro del plazo, el vencimiento es posterior al calculado.`);
     }
+  };
+  // La de verano puede haber empezado el año anterior al tramo.
+  for (let a = Number(desde.slice(0, 4)) - 1; a <= Number(hasta.slice(0, 4)); a++) {
+    // Se fijan cada año: la de invierno, habitualmente en julio.
+    revisar(`invierno de ${a}`, `${a}-07-01`, `${a}-07-31`);
+    revisar(`verano ${a}/${a + 1}`, `${a}-12-01`, `${a + 1}-02-15`);
   }
   return avisos;
 }

@@ -5,7 +5,7 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance, IosAuthorizationStatus } from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import { planDeAvisos, type VencimientoParaAviso } from './plan';
+import { planDeAvisos, type CaducidadParaAviso, type VencimientoParaAviso } from './plan';
 
 export * from './plan';
 
@@ -51,11 +51,11 @@ export async function activarAvisos(): Promise<boolean> {
 }
 
 /** Reprograma todos los avisos según la agenda. Si no hay permiso, no hace nada. */
-export async function sincronizarAvisos(vencimientos: VencimientoParaAviso[]): Promise<number> {
+export async function sincronizarAvisos(vencimientos: VencimientoParaAviso[], caducidades: CaducidadParaAviso[]): Promise<number> {
   if ((await estadoAvisos()) !== 'activos') return 0;
   await prepararCanal();
   await Notifications.cancelAllScheduledNotificationsAsync();
-  const plan = planDeAvisos(vencimientos, new Date());
+  const plan = planDeAvisos(vencimientos, new Date(), caducidades);
   for (const a of plan) {
     await Notifications.scheduleNotificationAsync({
       identifier: a.id,

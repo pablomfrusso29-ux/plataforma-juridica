@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { AlertasDeHoy, JuiciosSinControl } from '@/components/Caducidad';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, Cargando, Columnas, Etiqueta, Fila, Lista, Pantalla, Subtitulo, Tarjeta, TextoSuave, useEscritorio } from '@/components/ui';
 import {
@@ -10,10 +11,11 @@ import {
   calendarioDisponible,
   descargarCalendario,
   estadoAvisos,
+  impulsosComoVencimientos,
   sincronizarAvisos,
   type EstadoAvisos,
 } from '@/lib/avisos';
-import { agendaPendiente, marcarVencimiento, vencimientosParaAvisos } from '@/lib/datos';
+import { agendaPendiente, caducidades, caducidadesParaAvisos, marcarVencimiento, vencimientosParaAvisos, type JuicioConCaducidad } from '@/lib/datos';
 import { diasEntre, formatoDiaSemana, formatoLargo, hoyISO } from '@/lib/fechas';
 import type { VencimientoConCaso } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
@@ -21,6 +23,8 @@ import { useCarga } from '@/lib/useCarga';
 export default function Hoy() {
   const hoy = hoyISO();
   const { datos, error, cargando, recargar } = useCarga(agendaPendiente);
+
+  const juicios = useCarga(() => caducidades());
 
   const lista = datos ?? [];
   const atrasados = lista.filter((v) => v.fecha < hoy);
@@ -44,6 +48,7 @@ export default function Hoy() {
         </>
       }>
       {error ? <Aviso texto={`No se pudo cargar la agenda: ${error}`} /> : null}
+      {juicios.error ? <Aviso texto={`No se pudo revisar la caducidad de los juicios: ${juicios.error}`} /> : null}
       {cargando && !datos ? <Cargando /> : null}
 
       <Columnas
@@ -58,12 +63,14 @@ export default function Hoy() {
             ) : null}
             <Grupo titulo="Atrasados" lista={atrasados} hoy={hoy} onCambio={recargar} />
             <Grupo titulo="Vencen hoy" lista={deHoy} hoy={hoy} onCambio={recargar} />
+            <AlertasDeHoy lista={juicios.datos ?? []} />
             <Grupo titulo="Esta semana" lista={semana} hoy={hoy} onCambio={recargar} />
           </>
         }
         derecha={
           <>
-            <AvisosYCalendario agenda={datos} />
+            <JuiciosSinControl lista={juicios.datos ?? []} />
+            <AvisosYCalendario agenda={datos} juicios={juicios.datos} />
             <TextoSuave chico>
               Los vencimientos los cargás vos. El control del plazo es siempre del profesional.
             </TextoSuave>
@@ -79,7 +86,7 @@ export default function Hoy() {
  * reprograman cada vez que cambia la agenda. En la web: descargar el
  * calendario (.ics) para sumarlo a Google Calendar u Outlook.
  */
-function AvisosYCalendario({ agenda }: { agenda: VencimientoConCaso[] | null }) {
+function AvisosYCalendario({ agenda, juicios }: { agenda: VencimientoConCaso[] | null; juicios: JuicioConCaducidad[] | null }) {
   const [estado, setEstado] = useState<EstadoAvisos | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -91,13 +98,13 @@ function AvisosYCalendario({ agenda }: { agenda: VencimientoConCaso[] | null }) 
       .catch(() => setEstado('no_disponible'));
   }, []);
 
-  // Cada vez que se recarga la agenda, se reprograman los avisos.
+  // Cada vez que se recarga la agenda o la caducidad, se reprograman los avisos.
   useEffect(() => {
-    if (!agenda || estado !== 'activos') return;
+    if (!agenda || !juicios || estado !== 'activos') return;
     vencimientosParaAvisos()
-      .then(sincronizarAvisos)
+      .then((v) => sincronizarAvisos(v, caducidadesParaAvisos(juicios)))
       .catch(() => {});
-  }, [agenda, estado]);
+  }, [agenda, juicios, estado]);
 
   if (avisosDisponibles && estado && estado !== 'activos') {
     return (
@@ -106,7 +113,7 @@ function AvisosYCalendario({ agenda }: { agenda: VencimientoConCaso[] | null }) 
         <TextoSuave>
           {estado === 'denegados'
             ? 'Los avisos están desactivados para esta app. Activalos en los ajustes del teléfono.'
-            : 'Te avisamos la víspera a las 9 y el mismo día a las 8 de cada vencimiento.'}
+            : 'Te avisamos la víspera a las 9 y el mismo día a las 8 de cada vencimiento. La caducidad, también 60, 30 y 10 días antes.'}
         </TextoSuave>
         {estado === 'sin_pedir' ? (
           <View style={{ flexDirection: 'row' }}>
@@ -134,7 +141,7 @@ function AvisosYCalendario({ agenda }: { agenda: VencimientoConCaso[] | null }) 
     return (
       <Tarjeta style={{ gap: 10 }}>
         <Subtitulo>Tu calendario</Subtitulo>
-        <TextoSuave>Llevá los vencimientos de los próximos 90 días a Google Calendar, Outlook o el teléfono.</TextoSuave>
+        <TextoSuave>Llevá los vencimientos de los próximos 90 días y los plazos para impulsar tus juicios a Google Calendar, Outlook o el teléfono.</TextoSuave>
         <View style={{ flexDirection: 'row' }}>
           <Boton
             titulo="Descargar calendario (.ics)"
@@ -145,11 +152,12 @@ function AvisosYCalendario({ agenda }: { agenda: VencimientoConCaso[] | null }) 
               setOcupado(true);
               setMensaje(null);
               try {
-                const v = await vencimientosParaAvisos();
+                const impulsos = impulsosComoVencimientos(caducidadesParaAvisos(await caducidades()));
+                const v = [...(await vencimientosParaAvisos()), ...impulsos];
                 await descargarCalendario(v);
                 setMensaje(
                   v.length
-                    ? `Bajó un archivo con ${v.length} vencimiento${v.length === 1 ? '' : 's'} de los próximos 90 días. Abrilo o importalo en Google Calendar, Outlook o el calendario del teléfono.`
+                    ? `Bajó un archivo con ${v.length} vencimiento${v.length === 1 ? '' : 's'}. Abrilo o importalo en Google Calendar, Outlook o el calendario del teléfono.`
                     : 'No hay vencimientos pendientes en los próximos 90 días.',
                 );
               } catch (e) {

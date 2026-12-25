@@ -1,6 +1,6 @@
 // En la web no hay avisos en el teléfono: se ofrece descargar el calendario
 // (.ics) para sumarlo a Google Calendar, Outlook o el calendario del iPhone.
-import { calendarioIcs, type VencimientoParaAviso } from './plan';
+import { calendarioIcs, type CaducidadParaAviso, type VencimientoParaAviso } from './plan';
 
 export * from './plan';
 
@@ -17,7 +17,7 @@ export async function activarAvisos(): Promise<boolean> {
   return false;
 }
 
-export async function sincronizarAvisos(_vencimientos: VencimientoParaAviso[]): Promise<number> {
+export async function sincronizarAvisos(_vencimientos: VencimientoParaAviso[], _caducidades: CaducidadParaAviso[]): Promise<number> {
   return 0;
 }
 
