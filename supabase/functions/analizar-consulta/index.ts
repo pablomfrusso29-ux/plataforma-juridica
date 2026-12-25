@@ -72,6 +72,8 @@ const MODELO = 'claude-opus-5-5';
  */
 const MODELOS_TABLERO = { haiku: 'claude-haiku-5-5', sonnet: 'claude-sonnet-5-6' } as const;
 type ModeloTablero = keyof typeof MODELOS_TABLERO;
+/** Separa los problemas de la consulta. Si se niega a responder, se repite una vez con MODELO. */
+const MODELO_PROBLEMAS = MODELOS_TABLERO.haiku;
 const esModeloTablero = (x: unknown): x is ModeloTablero => typeof x === 'string' && Object.hasOwn(MODELOS_TABLERO, x);
 
 /** El modelo de una llamada, con el respaldo ante un rechazo. Haiku no tiene respaldo del lado del servidor. */
@@ -613,7 +615,7 @@ const INSTRUCCIONES_ANALISIS = `Sos asistente de un estudio jurídico de Tierra 
 
 Te paso lo que contó un cliente en una consulta: el relato que escribió el abogado, el texto de documentos que adjuntó (pólizas, contratos, cartas, notificaciones) y las transcripciones automáticas de audios (audios que el cliente mandó por WhatsApp, grabaciones de la entrevista o resúmenes dictados por el abogado). Las transcripciones pueden tener errores de reconocimiento.
 
-Tu tarea es ordenar la consulta en problemas jurídicos para que el abogado decida qué casos abrir. Un mismo relato puede tener varios problemas (por ejemplo, un despido y además una deuda con un proveedor); separalos solo cuando cada uno pide un camino o una contraparte distinta.
+Tu tarea es ordenar la consulta en problemas jurídicos para que el abogado decida qué casos abrir. Un mismo relato puede tener varios problemas (por ejemplo, un despido y además una deuda con un proveedor); separalos cuando cada uno tiene sus propios hechos y su propio reclamo, aunque sea contra la misma parte (por ejemplo, diferencias de sueldo y un cambio de horario). No separes las consecuencias de un mismo hecho: un despido con sus sueldos impagos, o una multa con su monto, son un solo problema.
 
 Para cada problema:
 - titulo: corto, para reconocerlo en una lista (por ejemplo "Despido sin causa", "Facturas impagas de un proveedor").
@@ -627,7 +629,7 @@ Para cada problema:
   contestacion_demanda (el cliente ya fue demandado o le corrieron traslado y hay que contestar),
   tramite_administrativo (reclamo o recurso ante un organismo público),
   otro.
-- por_que_camino: en dos o tres oraciones, por qué ese camino y no otro, y qué pasos vendrían después.
+- por_que_camino: en dos o tres oraciones, por qué ese camino y no otro, y qué pasos vendrían después. Si un recurso se presenta ante un organismo pero lo resuelve otro (por ejemplo, un juzgado), es un solo paso: decilo así, no como dos recursos.
 - urgencia: alta si puede haber un plazo corriendo o vencido (un traslado, una intimación recibida, una prescripción cercana), media o baja en otro caso.
 - plazos: las fechas y plazos que surgen del relato tal como se dijeron, y los que podrían estar corriendo según el camino, aclarando que hay que verificarlos. No calcules fechas de vencimiento.
 - documentos: los que el cliente dice tener y los que hay que pedirle.
@@ -722,15 +724,19 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
     const guias = await guiasVigentes(admin);
     if (guias.length) partes.push(bloqueDeGuias(guias));
 
-    const respuesta = await claude.beta.messages.create({
-      model: MODELO,
-      max_tokens: 16000,
-      output_config: { effort: 'high', format: { type: 'json_schema', schema: ESQUEMA_ANALISIS } },
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system: INSTRUCCIONES_ANALISIS,
-      messages: [{ role: 'user', content: partes.join('\n\n') }],
-    });
+    const pedir = (modelo: string) =>
+      claude.beta.messages.create({
+        ...conModelo(modelo),
+        max_tokens: 24000,
+        output_config: { effort: 'high', format: { type: 'json_schema', schema: ESQUEMA_ANALISIS } },
+        system: INSTRUCCIONES_ANALISIS,
+        messages: [{ role: 'user', content: partes.join('\n\n') }],
+      });
+    let respuesta = await pedir(MODELO_PROBLEMAS);
+    if (respuesta.stop_reason === 'refusal') {
+      await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: respuesta.model, usos: [respuesta.usage] });
+      respuesta = await pedir(MODELO);
+    }
     if (respuesta.stop_reason === 'refusal') {
       await fallar('La IA no pudo analizar esta consulta. Probá de nuevo o cargá los problemas a mano.');
       return;
@@ -2044,7 +2050,7 @@ class Rechazo extends Error {}
 
 /** Haiku no tiene respaldo automático: si se niega, el camino es Sonnet. */
 const alRechazar = (ctx: Contexto, mensaje: string) =>
-  ctx.modelo === MODELOS_TABLERO.haiku ? `${mensaje} Probá con «Analizar con Sonnet».` : mensaje;
+  ctx.modelo === MODELOS_TABLERO.haiku ? `${mensaje} Probá con «Análisis profundo».` : mensaje;
 
 /** Anota los tokens de cada paso. El cupo se descuenta una sola vez, cuando el tablero queda listo. */
 const consumo = (ctx: Contexto, r: { model: string; usage: Uso }, cantidad = 0) =>
