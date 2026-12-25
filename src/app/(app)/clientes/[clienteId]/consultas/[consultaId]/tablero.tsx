@@ -220,7 +220,7 @@ export default function TableroAnalisis() {
           />
         ) : p.estado === 'propuesto' ? (
           <Boton
-            titulo={casoDeConsulta ? 'Aceptar y vincular al caso' : 'Aceptar problema'}
+            titulo={casoDeConsulta ? 'Sumar al caso' : 'Abrir caso'}
             chico
             onPress={() =>
               accion(async () => {
@@ -236,16 +236,11 @@ export default function TableroAnalisis() {
         ) : null}
         {p.estado !== 'descartado' ? (
           <Boton
-            titulo="Pasar a escrito"
+            titulo="Redactar escrito"
             variante="secundario"
             chico
             deshabilitado={p.tablero_estado !== 'listo'}
-            onPress={() =>
-              router.push({
-                pathname: '/clientes/[clienteId]/consultas/[consultaId]/escrito',
-                params: { clienteId, consultaId, problemaId: p.id },
-              })
-            }
+            onPress={() => paraRedactar({ problemaId: p.id })}
           />
         ) : null}
         {!tableroEnCurso(p, ahora) && !errorDelTablero(p, ahora) && p.estado !== 'descartado' ? (

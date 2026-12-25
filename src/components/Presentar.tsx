@@ -89,7 +89,7 @@ export function Presentar({
       </View>
     );
   }
-  if (!casoId) return <TextoSuave chico>Para marcarlo como presentado, primero aceptá el problema en el análisis: así se abre el caso.</TextoSuave>;
+  if (!casoId) return <TextoSuave chico>Para marcarlo como presentado, primero abrí el caso desde el análisis.</TextoSuave>;
   if (!datos) {
     return (
       <View style={{ gap: 6, alignItems: 'flex-start' }}>

@@ -3,7 +3,7 @@
 
 import type { CaminoJuridico } from '../tipos';
 
-import { MODELOS, type Modelo } from './modelos';
+import { CAMPOS_COMUNES, MODELOS, type Modelo } from './modelos';
 import { completarEscrito, ESCRITOS_PREVIOS, type Escrito as Previo } from './previos';
 import { rellenar } from './rellenar';
 
@@ -44,7 +44,7 @@ function deModelo(m: Modelo): Escrito {
       for (const c of m.campos) {
         if (c.largo) valores[c.clave] = [d.hechos, d.fundamentos].filter(Boolean).join('\n\n');
       }
-      const etiquetas = Object.fromEntries(m.campos.map((c) => [c.clave, c.etiqueta]));
+      const etiquetas = Object.fromEntries([...CAMPOS_COMUNES, ...m.campos].map((c) => [c.clave, c.etiqueta]));
       const r = rellenar(m, valores, etiquetas);
       return `${r.sumilla}\n\n${r.cuerpo}`;
     },

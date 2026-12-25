@@ -32,6 +32,7 @@ import {
   detalleExpediente,
   marcarImpulso,
   marcarVencimiento,
+  obtenerCaso,
   obtenerExpediente,
   type ArchivoAdjunto,
 } from '@/lib/datos';
@@ -49,8 +50,8 @@ export default function DetalleExpediente() {
   const { sesion } = useAuth();
   const { datos, error, cargando, recargar } = useCarga(
     async () => {
-      const [expediente, detalle] = await Promise.all([obtenerExpediente(id), detalleExpediente(id)]);
-      return { expediente, ...detalle };
+      const [expediente, detalle, caso] = await Promise.all([obtenerExpediente(id), detalleExpediente(id), obtenerCaso(casoId)]);
+      return { expediente, ...detalle, cliente: caso?.clientes?.nombre ?? null };
     },
     id,
   );
@@ -246,7 +247,7 @@ export default function DetalleExpediente() {
                   </View>
                 </Item>
               ))}
-              <FormParte onAgregar={(p) => accion(() => agregarParte({ expediente_id: id, ...p }))} />
+              <FormParte cliente={datos.cliente} rolCliente={exp.rol_cliente} onAgregar={(p) => accion(() => agregarParte({ expediente_id: id, ...p }))} />
             </Seccion>
 
             <View style={{ marginTop: 16, gap: 6 }}>
@@ -274,8 +275,13 @@ export default function DetalleExpediente() {
 // --- Piezas -----------------------------------------------------------------
 
 function FormParte({
+  cliente,
+  rolCliente,
   onAgregar,
 }: {
+  /** Nombre del cliente del caso, para no volver a escribirlo. */
+  cliente: string | null;
+  rolCliente: RolParte | null;
   onAgregar: (p: { nombre: string; rol: RolParte; es_cliente: boolean; detalle: string | null }) => Promise<void>;
 }) {
   const [nombre, setNombre] = useState('');
@@ -284,6 +290,14 @@ function FormParte({
   const [detalle, setDetalle] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+
+  function marcarCliente(es: boolean) {
+    setEsCliente(es);
+    if (!es) return;
+    if (!nombre.trim() && cliente) setNombre(cliente);
+    if (rolCliente) setRol(rolCliente);
+  }
+
   return (
     <Desplegable titulo="Agregar parte">
       {(cerrar) => (
@@ -291,7 +305,7 @@ function FormParte({
           <Campo etiqueta="Nombre" value={nombre} onChangeText={setNombre} />
           <Selector etiqueta="Rol" opciones={opciones(NOMBRE_ROL)} valor={rol} onCambio={(v) => v && setRol(v)} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Switch value={esCliente} onValueChange={setEsCliente} accessibilityLabel="Es nuestro cliente" />
+            <Switch value={esCliente} onValueChange={marcarCliente} accessibilityLabel="Es nuestro cliente" />
             <Text style={{ fontSize: 14, color: color.texto }}>Es nuestro cliente</Text>
           </View>
           <Campo etiqueta="Detalle (opcional)" value={detalle} onChangeText={setDetalle} placeholder="Letrado, domicilio constituido…" />

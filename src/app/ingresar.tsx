@@ -4,9 +4,10 @@ import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Pantalla, Selector, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
+import { pedirClaveNueva } from '@/lib/clave';
 import { faltaConfiguracion, supabase } from '@/lib/supabase';
 
-type Modo = 'ingresar' | 'registrarse';
+type Modo = 'ingresar' | 'registrarse' | 'olvide';
 
 export default function Ingresar() {
   const [modo, setModo] = useState<Modo>('ingresar');
@@ -17,9 +18,27 @@ export default function Ingresar() {
   const [error, setError] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
 
+  function cambiar(m: Modo) {
+    setModo(m);
+    setError(null);
+    setMensaje(null);
+  }
+
   async function enviar() {
     setError(null);
     setMensaje(null);
+    if (modo === 'olvide') {
+      if (!email.trim()) return setError('Escribí el correo de tu cuenta.');
+      setCargando(true);
+      try {
+        const { error } = await pedirClaveNueva(email.trim());
+        if (error) setError(traducirError(error.message));
+        else setMensaje('Si hay una cuenta con ese correo, te llega un enlace para elegir una contraseña nueva. Puede tardar unos minutos.');
+      } finally {
+        setCargando(false);
+      }
+      return;
+    }
     if (!email.trim() || !clave) {
       setError('Completá el correo y la contraseña.');
       return;
@@ -66,8 +85,8 @@ export default function Ingresar() {
                 { valor: 'ingresar', etiqueta: 'Ingresar' },
                 { valor: 'registrarse', etiqueta: 'Crear cuenta' },
               ]}
-              valor={modo}
-              onCambio={(v) => v && setModo(v)}
+              valor={modo === 'olvide' ? null : modo}
+              onCambio={(v) => v && cambiar(v)}
             />
 
             {modo === 'registrarse' ? (
@@ -88,19 +107,28 @@ export default function Ingresar() {
               keyboardType="email-address"
               inputMode="email"
             />
-            <Campo
-              etiqueta="Contraseña"
-              value={clave}
-              onChangeText={setClave}
-              secureTextEntry
-              autoComplete={modo === 'ingresar' ? 'current-password' : 'new-password'}
-              onSubmitEditing={enviar}
-            />
+            {modo === 'olvide' ? (
+              <TextoSuave>Te mandamos un enlace a ese correo para elegir una contraseña nueva.</TextoSuave>
+            ) : (
+              <Campo
+                etiqueta="Contraseña"
+                value={clave}
+                onChangeText={setClave}
+                secureTextEntry
+                autoComplete={modo === 'ingresar' ? 'current-password' : 'new-password'}
+                onSubmitEditing={enviar}
+              />
+            )}
 
             {error ? <Aviso texto={error} /> : null}
             {mensaje ? <Aviso texto={mensaje} tono="primario" /> : null}
 
-            <Boton titulo={modo === 'ingresar' ? 'Ingresar' : 'Crear cuenta'} onPress={enviar} cargando={cargando} />
+            <Boton
+              titulo={modo === 'ingresar' ? 'Ingresar' : modo === 'registrarse' ? 'Crear cuenta' : 'Mandarme el enlace'}
+              onPress={enviar}
+              cargando={cargando}
+            />
+            {modo === 'ingresar' ? <Boton titulo="Olvidé mi contraseña" variante="texto" chico onPress={() => cambiar('olvide')} /> : null}
           </Tarjeta>
 
           <Text style={{ fontSize: 12, color: color.textoSuave, lineHeight: 18 }}>
@@ -122,6 +150,7 @@ function traducirError(m: string): string {
   if (/invalid login credentials/i.test(m)) return 'El correo o la contraseña no son correctos.';
   if (/email not confirmed/i.test(m)) return 'Todavía no confirmaste el correo. Revisá tu bandeja de entrada.';
   if (/already registered/i.test(m)) return 'Ya hay una cuenta con ese correo.';
+  if (/rate limit|security purposes/i.test(m)) return 'Ya se pidió hace poco. Esperá unos minutos y probá de nuevo.';
   if (/network|fetch/i.test(m)) return 'No hay conexión con el servidor. Probá de nuevo.';
   return m;
 }

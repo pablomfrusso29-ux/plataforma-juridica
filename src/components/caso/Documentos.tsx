@@ -168,7 +168,7 @@ function Escritos({ datos }: { datos: DatosFicha }) {
         <FilaEscrito
           key={p.id}
           titulo={p.titulo}
-          detalle={`Redactado con IA · ${formatoCorto(fechaDeInstante(p.editado_at ?? p.redactado_at ?? p.created_at))}`}
+          detalle={`${p.modelo || p.estado !== 'listo' ? 'Redactado con IA' : 'Desde una plantilla'} · ${formatoCorto(fechaDeInstante(p.editado_at ?? p.redactado_at ?? p.created_at))}`}
           presentado={p.presentado_el}
           estado={p.estado === 'generando' ? 'Redactando…' : p.estado === 'error' ? 'No se completó' : null}
           onPress={() => redactar(p.id)}
@@ -195,10 +195,11 @@ function Escritos({ datos }: { datos: DatosFicha }) {
         );
       })}
       {problema ? <Boton titulo="Redactar escrito" variante="secundario" chico onPress={() => redactar()} /> : null}
-      {expedientes.map((e) => (
+      {/* Sin análisis se redacta desde los modelos del expediente. */}
+      {(problema ? [] : expedientes).map((e) => (
         <Boton
           key={e.id}
-          titulo={expedientes.length > 1 ? `Usar un modelo (${e.numero ?? e.caratula})` : 'Usar un modelo'}
+          titulo={expedientes.length > 1 ? `Redactar escrito (${e.numero ?? e.caratula})` : 'Redactar escrito'}
           variante="secundario"
           chico
           onPress={() =>

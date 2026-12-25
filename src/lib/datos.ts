@@ -6,6 +6,7 @@ import type { MovimientoDeCaso } from './caso';
 import type { ClienteDeLista } from './clientes';
 import { etapaDelPaso, type Guia } from './etapas';
 import { hoyISO, sumarDias } from './fechas';
+import type { DatosDelEscrito } from './escritos/completar';
 import type { ParaAgendar } from './que-hacer';
 import { interpretarMovimiento, type MovimientoIA, type MovimientoPropuesto } from './kayen/movimiento';
 import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
@@ -90,6 +91,23 @@ export async function vencimientosParaAvisos(): Promise<VencimientoParaAviso[]> 
     caso: v.casos?.titulo ?? null,
     cliente: v.casos?.clientes?.nombre ?? null,
   }));
+}
+
+export type TareaConCaso = Tarea & {
+  casos: (Pick<Caso, 'id' | 'titulo' | 'cliente_id'> & { clientes: Pick<Cliente, 'nombre'> | null }) | null;
+};
+
+/** Lo pendiente de los casos abiertos: primero lo que tiene fecha, después lo más viejo. */
+export async function tareasPendientes(): Promise<TareaConCaso[]> {
+  return o(
+    await supabase
+      .from('tareas')
+      .select('*, casos!inner(id, titulo, cliente_id, etapa, clientes(nombre))')
+      .eq('hecha', false)
+      .neq('casos.etapa', 'cerrado')
+      .order('fecha', { ascending: true, nullsFirst: false })
+      .order('created_at', { ascending: true }),
+  );
 }
 
 // --- Clientes ---------------------------------------------------------------
@@ -543,7 +561,7 @@ export async function descartarCarga(id: string) {
 async function listarProyectos(problemaIds: string[]): Promise<EscritoProblema[]> {
   const r = await supabase
     .from('problema_escritos')
-    .select('id, user_id, problema_id, tipo, titulo, lado, paso, estado, error, iniciado_at, redactado_at, editado_at, created_at, presentado_el, presentado_en')
+    .select('id, user_id, problema_id, tipo, titulo, lado, paso, estado, error, iniciado_at, redactado_at, editado_at, created_at, modelo, presentado_el, presentado_en')
     .in('problema_id', problemaIds)
     .order('created_at', { ascending: false });
   // Sin la migración de redacción, todo sigue sin escritos.
@@ -896,6 +914,15 @@ export async function listarExpedientes(estado: 'activo' | 'archivado'): Promise
 
 export async function obtenerExpediente(id: string): Promise<Expediente | null> {
   return o(await supabase.from('expedientes').select('*').eq('id', id).maybeSingle());
+}
+
+/** Lo que ya se sabe del caso, para proponer los datos de un expediente nuevo. */
+export async function datosParaExpediente(casoId: string) {
+  const [caso, problema] = await Promise.all([
+    obtenerCaso(casoId),
+    supabase.from('problemas').select('camino').eq('caso_id', casoId).limit(1).maybeSingle(),
+  ]);
+  return { caso, problema: o(problema) as Pick<Problema, 'camino'> | null };
 }
 
 export async function crearExpediente(casoId: string, datos: DatosExpediente): Promise<Expediente> {
@@ -1487,6 +1514,70 @@ async function pedirLectura<T>(archivo: ArchivoAdjunto, extra: Record<string, un
 
 // --- Escritos ---------------------------------------------------------------
 
+/** Lo del abogado que se completa solo en los escritos. */
+export type MisDatos = {
+  nombre: string | null;
+  matricula: string | null;
+  domicilio_constituido: string | null;
+  domicilio_electronico: string | null;
+};
+
+export async function misDatos(userId: string): Promise<MisDatos> {
+  // Con estudio, también se ven los perfiles de los colegas: se filtra el propio.
+  return (
+    o(
+      await supabase
+        .from('perfiles')
+        .select('nombre, matricula, domicilio_constituido, domicilio_electronico')
+        .eq('id', userId)
+        .maybeSingle(),
+    ) ?? { nombre: null, matricula: null, domicilio_constituido: null, domicilio_electronico: null }
+  );
+}
+
+export async function guardarMisDatos(userId: string, datos: MisDatos) {
+  o(await supabase.from('perfiles').update(datos).eq('id', userId).select('id'));
+}
+
+/** Lo que ya está cargado y puede ir en un escrito del caso. No sale del dispositivo hacia la IA. */
+export async function datosParaCompletar(clienteId: string, casoId: string | null, userId: string): Promise<DatosDelEscrito> {
+  const [cliente, expedientes, yo] = await Promise.all([
+    supabase.from('clientes').select('nombre, documento, domicilio').eq('id', clienteId).maybeSingle(),
+    casoId ? supabase.from('expedientes').select('caratula, numero, organismo, tipo, rol_cliente').eq('caso_id', casoId) : null,
+    misDatos(userId),
+  ]);
+  const c = o(cliente) as Pick<Cliente, 'nombre' | 'documento' | 'domicilio'> | null;
+  const exps = (expedientes ? o(expedientes) : []) as Pick<Expediente, 'caratula' | 'numero' | 'organismo' | 'tipo' | 'rol_cliente'>[];
+  // Con más de un expediente no se sabe a cuál va el escrito.
+  const exp = exps.length === 1 ? exps[0] : null;
+  return {
+    cliente: c?.nombre,
+    documento: c?.documento,
+    domicilio_real: c?.domicilio,
+    caratula: exp?.caratula,
+    numero: exp?.numero,
+    juzgado: exp?.tipo === 'judicial' ? exp.organismo : null,
+    organismo: exp?.organismo,
+    rol_cliente: exp?.rol_cliente ? `parte ${NOMBRE_ROL[exp.rol_cliente].toLowerCase()}` : null,
+    letrado: yo.nombre,
+    matricula: yo.matricula,
+    domicilio_constituido: yo.domicilio_constituido,
+    domicilio_electronico: yo.domicilio_electronico,
+  };
+}
+
+/** Guarda un escrito armado con una plantilla, sin IA, junto con los proyectos del análisis. */
+export async function crearDesdePlantilla(e: {
+  problema_id: string;
+  tipo: string;
+  titulo: string;
+  lado: 'particular' | 'administracion';
+  paso: string | null;
+  texto: string;
+}): Promise<string> {
+  return o<{ id: string }>(await supabase.from('problema_escritos').insert({ ...e, estado: 'listo' }).select('id').single()).id;
+}
+
 export type Escrito = {
   id: string;
   caso_id: string;
@@ -1617,7 +1708,7 @@ export async function datosParaEscrito(expedienteId: string, userId: string): Pr
   const [caso, partes, perfil] = await Promise.all([
     supabase.from('casos').select('clientes(nombre, domicilio)').eq('id', exp.caso_id).maybeSingle(),
     supabase.from('partes').select('nombre, rol, es_cliente').eq('expediente_id', expedienteId),
-    supabase.from('perfiles').select('nombre, matricula').eq('id', userId).maybeSingle(),
+    misDatos(userId),
   ]);
   const cliente = (caso.data?.clientes as unknown as { nombre: string } | null)?.nombre ?? '';
   const parteCliente = (partes.data ?? []).find((p) => p.es_cliente);
@@ -1628,9 +1719,9 @@ export async function datosParaEscrito(expedienteId: string, userId: string): Pr
     numero: exp.numero ?? '',
     cliente: parteCliente?.nombre ?? cliente,
     rol_cliente: rol ? `parte ${NOMBRE_ROL[rol].toLowerCase()}` : '',
-    letrado: perfil.data?.nombre ?? '',
-    matricula: perfil.data?.matricula ?? '',
-    domicilio: '',
+    letrado: perfil.nombre ?? '',
+    matricula: perfil.matricula ?? '',
+    domicilio: perfil.domicilio_constituido ?? '',
   };
 }
 
