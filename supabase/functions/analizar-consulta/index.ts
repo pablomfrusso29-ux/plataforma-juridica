@@ -65,6 +65,22 @@ import { PDFDocument } from 'npm:pdf-lib@1.17.1';
 import { getDocumentProxy } from 'npm:unpdf@3.1.0';
 
 const MODELO = 'claude-opus-5-5';
+
+/**
+ * Modelos del tablero. Haiku por defecto y Sonnet cuando el abogado lo pide
+ * (decisión de Pablo del 25/12/2026). Lo demás sigue con MODELO.
+ */
+const MODELOS_TABLERO = { haiku: 'claude-haiku-5-5', sonnet: 'claude-sonnet-5-6' } as const;
+type ModeloTablero = keyof typeof MODELOS_TABLERO;
+const esModeloTablero = (x: unknown): x is ModeloTablero => typeof x === 'string' && Object.hasOwn(MODELOS_TABLERO, x);
+
+/** El modelo de una llamada, con el respaldo ante un rechazo. Haiku no tiene respaldo del lado del servidor. */
+function conModelo(modelo: string) {
+  return modelo === MODELOS_TABLERO.haiku
+    ? { model: modelo }
+    : { model: modelo, betas: ['server-side-fallback-2026-07-01' as const], fallbacks: 'default' as const };
+}
+
 const MINUTOS_REINTENTO = 10;
 
 /**
@@ -309,6 +325,7 @@ Deno.serve(async (req) => {
 
     // «Analizar con IA»: la IA lee solo lo que eligió el abogado, sin buscar nada.
     const soloElegidas = typeof cuerpo.solo_elegidas === 'boolean' ? cuerpo.solo_elegidas : undefined;
+    const modelo = esModeloTablero(cuerpo.modelo) ? cuerpo.modelo : undefined;
     if (soloElegidas) {
       const { count, error } = await admin
         .from('problema_fuentes')
@@ -329,7 +346,7 @@ Deno.serve(async (req) => {
       )
       .select('id');
     if (!tomado || tomado.length === 0) return responder(409, { error: 'Ya se está armando el tablero de este problema.' });
-    const errorBorrador = await prepararBorrador(admin, problemaId, soloElegidas);
+    const errorBorrador = await prepararBorrador(admin, problemaId, soloElegidas, modelo);
     if (errorBorrador) {
       await admin.from('problemas').update({ tablero_estado: 'error', tablero_error: errorBorrador }).eq('id', problemaId);
       return responder(500, { error: errorBorrador });
@@ -460,6 +477,9 @@ function mensajeDeError(err: unknown, accion: string): string {
   if (seAcaboElTiempo()) {
     return `Se cortó ${accion} porque tardó más de lo que permite el servidor. Probá de nuevo.`;
   }
+  if (err instanceof Incompleta) {
+    return `Se cortó ${accion}: la IA no llegó a completar la respuesta. Probá de nuevo.`;
+  }
   if (err instanceof Anthropic.AuthenticationError) {
     return 'Anthropic rechazó la clave. Revisá que ANTHROPIC_API_KEY esté bien cargada en Supabase.';
   }
@@ -470,7 +490,7 @@ function mensajeDeError(err: unknown, accion: string): string {
     return 'La cuenta de Anthropic no tiene saldo. Cargá crédito en la consola de Anthropic.';
   }
   if (err instanceof Anthropic.PermissionDeniedError || err instanceof Anthropic.NotFoundError) {
-    return `La cuenta de Anthropic no tiene acceso a lo que pide ${accion} (modelo ${MODELO} o búsqueda web). Detalle: ${detalleDeError(err)}`;
+    return `La cuenta de Anthropic no tiene acceso a lo que pide ${accion} (el modelo de IA o la búsqueda web). Detalle: ${detalleDeError(err)}`;
   }
   if (err instanceof Anthropic.APIConnectionError) {
     return `No se pudo conectar con Anthropic. Probá de nuevo en unos minutos. Detalle: ${detalleDeError(err)}`;
@@ -825,6 +845,7 @@ type Fragmento = { ref: string; url: string; titulo: string; texto: string };
 async function buscarEnWeb(
   claude: Anthropic,
   problema: string,
+  modelo: string,
 ): Promise<{ fragmentos: Fragmento[]; informe: string; cortada: boolean; usos: Uso[] }> {
   const mensajes: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: problema }];
   const fragmentos: Fragmento[] = [];
@@ -847,11 +868,9 @@ async function buscarEnWeb(
   for (let vuelta = 0; vuelta < 3; vuelta++) {
     const corriente = claude.beta.messages.stream(
       {
-        model: MODELO,
+        ...conModelo(modelo),
         max_tokens: 16000,
         output_config: { effort: 'low' },
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
         system: INSTRUCCIONES_BUSQUEDA,
         tools: [
           {
@@ -1393,6 +1412,9 @@ const REGLAS_PLAZO: Record<string, string> = {
   'lab-ofrecer-prueba': 'Ofrecer la prueba en el juicio laboral (desde la audiencia)',
 };
 
+/** Los que corren para la Administración: no vence nada del abogado (`obligado` en las reglas de la app). */
+const PLAZOS_DE_LA_ADMINISTRACION = new Set(['adm-silencio', 'adm-silencio-pronto-despacho', 'adm-resolver-reconsideracion', 'adm-resolver-jerarquico', 'adm-resolver-reclamo']);
+
 /** Escritos precargados (src/lib/escritos/catalogo.ts). Un test controla que coincidan. */
 const ESCRITOS_IDS: Record<string, string> = {
   'carta-documento-intimacion': 'Carta documento de intimación',
@@ -1531,6 +1553,32 @@ const DOCTRINAS_POR_FALLO = 7;
 const MINIMO_DICTAMENES = 3;
 /** Un artículo entra completo: si se corta, se pierden incisos. */
 const LARGO_ARTICULO = 6000;
+/**
+ * Letras de cada pedido, sin contar las instrucciones. Haiku cobra cinco veces
+ * más por los pedidos de más de 100.000 tokens; en estos textos entran unas
+ * 2,3 letras por token.
+ */
+const LARGO_PEDIDO = 205_000;
+/** Al achicar, ningún texto queda con menos que esto. */
+const LARGO_MINIMO = 1200;
+/**
+ * Regímenes especiales que trae la guía administrativa y las normas de cada
+ * uno. Se leen solo las del régimen que toca el problema; las que no están acá
+ * (procedimiento, proceso, Constitución) van siempre.
+ */
+const REGIMENES = {
+  empleo_publico: /^(cct-tdf-general|ley-nac-22140|dto-nac-1797-80)$/,
+  contrataciones: /^(ley-tdf-1015|dto-tdf-674-11|dto-tdf-565-23|dto-tdf-188-23|res-tdf-me-1120-24|res-tdf-opc-.+|com-tdf-opc-.+)$/,
+  consumo: /^(ley-nac-24240|ley-tdf-962)$/,
+} as const;
+type Regimen = keyof typeof REGIMENES;
+
+/** La norma es de un régimen especial que el problema no toca. Sin regímenes indicados, no se descarta nada. */
+function esAjena(normaId: string, regimenes: string[] | undefined): boolean {
+  if (!regimenes?.length) return false;
+  const suyo = (Object.keys(REGIMENES) as Regimen[]).find((x) => REGIMENES[x].test(normaId));
+  return !!suyo && !regimenes.includes(suyo);
+}
 
 type Candidata = {
   ref: string;
@@ -1605,7 +1653,8 @@ Te paso un problema jurídico y la lista cerrada de voces del tesauro del estudi
 - voces: de 2 a 5 ids de la lista que mejor describan el problema. Solo ids que estén en la lista; nunca inventes voces.
 - ccyc: números de artículos del Código Civil y Comercial de la Nación que probablemente apliquen (hasta 10). El servidor trae el texto oficial de cada uno y después se decide si aplica; si la materia no es civil o comercial, devolvé la lista vacía.
 - busqueda: de 3 a 8 palabras clave para buscar en la biblioteca.
-- cuestiones: de 2 a 5 búsquedas para encontrar fallos, una por cada cuestión jurídica que tendría que resolver un tribunal. Cada una, de 3 a 7 palabras, con los términos que usaría una sentencia y sin los hechos del caso: un fallo útil puede venir de un caso con otros hechos. Por ejemplo, si a un comercio lo clausuraron sin recibirle la prueba: «debido proceso falta de producción de prueba», «motivación del acto administrativo», «proporcionalidad de la sanción». Incluí lo que probablemente oponga la otra parte y, si hay un plazo para recurrir o demandar, qué pasa si venció (por ejemplo, «acto firme y consentido plazo vencido»).`;
+- cuestiones: de 2 a 5 búsquedas para encontrar fallos, una por cada cuestión jurídica que tendría que resolver un tribunal. Cada una, de 3 a 7 palabras, con los términos que usaría una sentencia y sin los hechos del caso: un fallo útil puede venir de un caso con otros hechos. Por ejemplo, si a un comercio lo clausuraron sin recibirle la prueba: «debido proceso falta de producción de prueba», «motivación del acto administrativo», «proporcionalidad de la sanción». Incluí lo que probablemente oponga la otra parte y, si hay un plazo para recurrir o demandar, qué pasa si venció (por ejemplo, «acto firme y consentido plazo vencido»).
+- regimenes: qué regímenes especiales toca el problema, todos los que correspondan. empleo_publico: el vínculo de un agente con el Estado (cesantía, sanción, licencias, sueldo). contrataciones: licitaciones, compras y contratos del Estado. consumo: Defensa del Consumidor, incluidas sus multas a comercios. Si no toca ninguno de los tres, solo «otro». Ante la duda, incluilo: el tablero lee solo las normas de los que marques.`;
 
 const INSTRUCCIONES_TABLERO = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina. Escribís en español rioplatense, claro, corto y concreto: el abogado lee esto en un tablero, no en un informe.
 
@@ -1627,20 +1676,21 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - No tomes como criterio del tribunal lo que la página atribuye a una de las partes o a la sentencia apelada.
    - Si el tribunal lo dijo de paso, no lo presentes como lo que decidió. Entre varios pasajes del mismo fallo, elegí uno solo: el que más pesa para este caso, a favor o en contra.
    por_que puede tener dos oraciones en estos fallos.
+   No elijas una norma de otra materia para apoyar una idea que ya está en la norma propia del caso. Un contenido que termina en «…» está cortado: no afirmes nada de lo que falta.
    Ordenalas por importancia: hasta ${MAXIMO_POR_CLASE.Normativa} de Normativa y hasta ${MAXIMO_POR_CLASE.Fallos} de cada una de las otras clases; las que pasen de ahí se pierden. No gastes lugar en artículos que digan lo mismo. Si están en la lista y aplican, no pueden faltar las normas que fijan el plazo para actuar, lo que lo suspende o interrumpe, la vía y el tribunal competente, y las medidas urgentes, además de las de fondo.
-2. contraargumentos: lo que probablemente diga la otra parte y cómo responderlo (de 2 a 5).
+2. contraargumentos: lo que probablemente diga la otra parte y cómo responderlo (de 2 a 5), con hasta tres oraciones en cada respuesta.
 3. estrategia: de 3 a 6 pasos concretos, primero el más urgente: el abogado ve arriba y destacado lo que hay que hacer ya. Para cada uno:
    - paso: qué hacer, empezando con un verbo y en menos de doce palabras. Si hay que hacer varias cosas, son varios pasos.
    - detalle: una o dos oraciones con cómo se hace, qué requisito tiene o por qué importa, y su norma si está en las listas. No repitas el paso ni calcules fechas: las calcula la app. En ningún campo escribas «hoy», «mañana» ni «esta semana»: el abogado puede leerlo otro día. La urgencia va en cuando.
-   - escrito: el id del escrito de la lista de redacciones que hay que presentar o preparar en ese paso, o "ninguno" si no termina en un escrito (por ejemplo, pedir documentos al cliente).
+   - escrito: el id del escrito de la lista de redacciones que hay que presentar o preparar en ese paso, o "ninguno" si no termina en un escrito (por ejemplo, pedir documentos al cliente). "pronto-despacho" es solo para que resuelvan un pedido o un recurso ya presentado y demorado; para pedir o reiterar una vista, copias o documentos va "nota". "pedido-suspension" es solo ante la Administración: si la suspensión o la cautelar se pide al juez, va "demanda" si se pide junto con ella o "ninguno" si no.
    - cuando: "ya" si tiene que estar hecho antes de que venza el plazo que corre, si ese plazo puede estar vencido o si sin ese paso no se puede presentar a tiempo; "proximos" si conviene hacerlo pronto pero no vence ahora; "despues" si depende de algo que todavía no pasó (una respuesta, un rechazo, una sentencia).
-   - vence: true solo en el paso con el que se cumple el plazo del punto 5; a lo sumo uno. En los demás, false.
+   - vence: true solo en el paso con el que se cumple el plazo del punto 5; a lo sumo uno. En los demás, false. Si el plazo del punto 5 le corre a la Administración (para resolver, o por silencio), false en todos.
    - decision: true si el paso depende de que elijan el abogado o el cliente.
-   - opciones: si hay que elegir ahora entre caminos distintos (por ejemplo, apelar o pagar con descuento), un solo paso con los caminos acá, no un paso para cada uno: de 2 a 3 opciones. titulo (de una a cuatro palabras, con verbo), requiere (qué hace falta, con el monto si surge del relato), a_favor y en_contra (una oración corta cada uno, sin prometer resultados), y paso, detalle y escrito con lo que hay que hacer si se elige esa. Si no hay nada que elegir ahora, lista vacía.
+   - opciones: si hay que elegir ahora entre caminos distintos (por ejemplo, apelar o pagar con descuento), un solo paso con los caminos acá, no un paso para cada uno: de 2 a 3 opciones, nunca una sola. titulo (de una a cuatro palabras, con verbo), requiere (qué hace falta, con el monto si surge del relato), a_favor y en_contra (una oración corta cada uno, sin prometer resultados), y paso, detalle y escrito con lo que hay que hacer si se elige esa. Si no hay nada que elegir ahora, lista vacía.
    - solo_con: si el paso solo tiene sentido con una de esas opciones, su titulo exacto; si no, cadena vacía.
    Si el recurso no suspende por sí solo lo que decidió el acto (una multa, una clausura, una cesantía) y las normas de las listas permiten pedir la suspensión, no alcanza con avisarlo en riesgos: va un paso para pedirla, con el escrito "pedido-suspension" si está en la lista. Si solo tiene sentido con una de las opciones, poné su titulo en solo_con. Si el camino elegido ya cumple con el acto (por ejemplo, pagar), no hace falta.
 4. riesgos: de 1 a 4, cada uno en una línea.
-5. plazo: si alguna de las reglas de plazos de la lista aplica a lo que hay que hacer ahora, su id y la fecha de notificación si surge del relato (AAAA-MM-DD, si no, cadena vacía), y en motivo una línea que explique. Si ninguna aplica, regla_id "ninguna" y explicá en motivo qué plazo podría estar corriendo y que hay que verificarlo, sin calcular fechas. En dias_informados, cuántos días para recurrir o contestar indicó la propia notificación o el acto, solo si el relato lo dice y no son los de la regla; si no, 0.
+5. plazo: si alguna de las reglas de plazos de la lista aplica a lo que hay que hacer ahora, su id y, en notificacion, la fecha desde la que corre si surge del relato (AAAA-MM-DD, si no, cadena vacía): la de la notificación o, si es un plazo de la Administración, la de la presentación que lo inicia. El nombre del campo no cambia nada: si la fecha está, ponela, y en motivo una línea que explique. Si ninguna aplica, regla_id "ninguna" y explicá en motivo qué plazo podría estar corriendo y que hay que verificarlo, sin calcular fechas. En dias_informados, cuántos días para recurrir o contestar indicó la propia notificación o el acto, solo si el relato lo dice y no son los de la regla; si no, 0.
 6. escrito: el id del escrito precargado que conviene preparar, o "ninguno".
 8. lado: "particular" si el cliente es una persona o empresa frente a otra parte o frente al Estado; "administracion" si el cliente es el organismo público (por ejemplo, una asesoría letrada que consulta).
 7. huecos: qué no se encontró, en una o dos líneas por tema, empezando por «Sin fuente encontrada:». Ejemplo: «Sin fuente encontrada: reglamento interno del organismo sobre licencias.» No pongas acá la falta de fallos: la avisa el servidor.
@@ -1661,8 +1711,11 @@ Reglas que no se negocian:
 - Si un fallo trae ficha y la otra parte puede usar sus hechos o su resultado contra el cliente, ponelo en contraargumentos con la diferencia que lo responde.
 - Al usar un fallo en la estrategia o en los contraargumentos, respetá lo que dice su por qué aplica: cómo terminó y de qué tribunal es la doctrina.
 - No des por ocurrido, ni por no ocurrido, un hecho que el relato no cuenta. Si el planteo depende de ese hecho, decilo como algo a confirmar.
+- Lo que dice el acto, la notificación o un documento se afirma solo si el relato o las respuestas lo dicen. No escribas que un acto indicó un recurso, un plazo o un motivo si no surge de ahí.
+- Lo que atribuís a un artículo tiene que estar en el texto de ese mismo artículo: antes de escribir su número, fijate que sea el que lo dice. No agregues efectos que la norma no trae (por ejemplo, que pagar implique reconocer la falta).
+- Si la norma hace depender el órgano competente, la vía, el plazo o un requisito de un monto, una fecha o una condición que no se sabe, decilo como algo a confirmar y explicá qué cambia. Lo mismo si un paso puede ser prematuro porque no está claro desde cuándo corre el plazo.
 - Las personas, siempre por su rol, nunca por su nombre.
-- No escribas URLs.`;
+- No escribas URLs ni los números de las listas (F3, N12, R2): nombrá la norma, el fallo o el dato.`;
 
 function esquemaTablero(reglas: string[], escritos: string[]) {
   return {
@@ -1869,6 +1922,72 @@ function pasajeEstaEn(pasaje: string | null | undefined, textos: (string | null 
   return textos.some((t) => !!t && plegar(t).includes(p));
 }
 
+/**
+ * El pasaje tal como está en el texto real, o null si no está. Si la IA lo copió
+ * con algún cambio (una coma, puntos suspensivos), se busca la frase real que
+ * coincide palabra por palabra en su mayor parte y se devuelve esa, entera.
+ */
+function pasajeLiteral(pasaje: string | null | undefined, textos: (string | null | undefined)[]): string | null {
+  const limpio = (t: string) => t.replace(/\s+/g, ' ').trim();
+  if (pasajeEstaEn(pasaje, textos)) return limpio(pasaje!);
+  const palabras = (t: string) =>
+    [...t.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => ({
+      p: m[0].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(),
+      desde: m.index,
+      hasta: m.index + m[0].length,
+    }));
+  const a = palabras(pasaje ?? '');
+  const minimo = Math.max(8, Math.ceil(a.length / 2));
+  for (const texto of textos) {
+    if (!texto) continue;
+    const b = palabras(texto);
+    // La corrida más larga de palabras seguidas en común.
+    let largo = 0;
+    let fin = 0;
+    let previa: number[] = new Array(b.length + 1).fill(0);
+    for (const x of a) {
+      const fila: number[] = new Array(b.length + 1).fill(0);
+      for (let j = 1; j <= b.length; j++) {
+        if (x.p !== b[j - 1].p) continue;
+        fila[j] = previa[j - 1] + 1;
+        if (fila[j] > largo) [largo, fin] = [fila[j], j];
+      }
+      previa = fila;
+    }
+    if (largo < minimo) continue;
+    // Se completa la oración: cortada podría perder un «no» o una condición.
+    const desde = b[fin - largo].desde;
+    const hasta = b[fin - 1].hasta;
+    const cortes = [...texto.matchAll(/[.;:]\s+(?=[\p{Lu}\p{N}«"(])| · |\bPasaje: /gu)].map((m) => ({ antes: m.index, despues: m.index + m[0].length }));
+    const inicio = cortes.findLast((c) => c.despues <= desde)?.despues ?? 0;
+    const cierre = cortes.find((c) => c.antes >= hasta)?.antes ?? texto.length;
+    // Una oración larguísima (un considerando entero) no sirve como pasaje.
+    if (cierre - inicio > 900) continue;
+    return limpio(texto.slice(inicio, cierre)).replace(/…$/, '').trim();
+  }
+  return null;
+}
+
+/** Achica los textos más largos, todos al mismo tope, hasta que el total entre en el máximo. */
+function ajustarLargo(textos: string[], maximo: number): string[] {
+  const total = (tope: number) => textos.reduce((n, t) => n + Math.min(t.length, tope), 0);
+  let tope = Math.max(0, ...textos.map((t) => t.length));
+  while (tope > LARGO_MINIMO && total(tope) > maximo) tope = Math.max(LARGO_MINIMO, tope - 100);
+  return textos.map((t) => (t.length > tope ? t.slice(0, tope) + '…' : t));
+}
+
+/** La respuesta quedó cortada o no respetó el formato: conviene pedirla de nuevo. */
+class Incompleta extends Error {}
+
+function salidaCompleta<T>(r: Anthropic.Beta.BetaMessage): T {
+  if (r.stop_reason !== 'end_turn' && r.stop_reason !== 'stop_sequence') throw new Incompleta(`stop_reason: ${r.stop_reason}`);
+  try {
+    return salidaJson<T>(r);
+  } catch {
+    throw new Incompleta('La respuesta no tiene el formato pedido.');
+  }
+}
+
 function salidaJson<T>(r: Anthropic.Beta.BetaMessage): T {
   return JSON.parse(r.content.map((b) => (b.type === 'text' ? b.text : '')).join('')) as T;
 }
@@ -1887,7 +2006,7 @@ const ETAPA_DE: Record<Paso, string> = { voces: 'voces', web: 'web', fuentes: 'a
 
 /** Un paso que lleva más que esto se da por cortado (igual que en src/lib/tablero.ts). */
 const SEGUNDOS_POR_PASO = 180;
-/** Si un paso se queda sin tiempo, se repite solo hasta completar estos intentos. */
+/** Si un paso se queda sin tiempo o la respuesta sale cortada, se repite solo hasta completar estos intentos. */
 const INTENTOS_POR_PASO = 2;
 const HORAS_DEL_BORRADOR = 24;
 /** La búsqueda web se corta acá, para no estirar la espera. */
@@ -1903,6 +2022,10 @@ type DatosBorrador = {
   respuestas_hasta?: string;
   /** El abogado eligió las fuentes: se saltea la búsqueda y la estrategia usa solo esas. */
   solo_elegidas?: boolean;
+  /** Con qué modelo se arma. Si falta, Haiku. */
+  modelo?: ModeloTablero;
+  /** Regímenes especiales que toca el problema: las normas de los demás no se leen. */
+  regimenes?: string[];
 };
 
 type Contexto = {
@@ -1910,12 +2033,18 @@ type Contexto = {
   claude: Anthropic;
   problemaId: string;
   userId: string;
+  /** Id del modelo con el que se arma este tablero. */
+  modelo: string;
   intento: number;
   etapa: (estado: string) => PromiseLike<unknown>;
 };
 
 /** La IA no quiso responder: no tiene sentido reintentar solo. */
 class Rechazo extends Error {}
+
+/** Haiku no tiene respaldo automático: si se niega, el camino es Sonnet. */
+const alRechazar = (ctx: Contexto, mensaje: string) =>
+  ctx.modelo === MODELOS_TABLERO.haiku ? `${mensaje} Probá con «Analizar con Sonnet».` : mensaje;
 
 /** Anota los tokens de cada paso. El cupo se descuenta una sola vez, cuando el tablero queda listo. */
 const consumo = (ctx: Contexto, r: { model: string; usage: Uso }, cantidad = 0) =>
@@ -1925,8 +2054,9 @@ const consumo = (ctx: Contexto, r: { model: string; usage: Uso }, cantidad = 0) 
  * Empieza de cero o, si el armado anterior quedó a medias, lo deja listo para
  * retomar. Con soloElegidas arranca siempre en la estrategia; en false, no
  * retoma un armado que era solo con lo elegido; sin indicar, retoma cualquiera.
+ * Un armado a medias sigue con su modelo; si se pide otro, empieza de nuevo.
  */
-async function prepararBorrador(admin: SupabaseClient, problemaId: string, soloElegidas?: boolean): Promise<string | null> {
+async function prepararBorrador(admin: SupabaseClient, problemaId: string, soloElegidas?: boolean, modelo?: ModeloTablero): Promise<string | null> {
   const reciente = new Date(Date.now() - HORAS_DEL_BORRADOR * 3_600_000).toISOString();
   const libre = { intento: 0, tomado_at: null, updated_at: new Date().toISOString() };
   const [{ data: borrador }, { data: ultima }] = await Promise.all([
@@ -1935,9 +2065,11 @@ async function prepararBorrador(admin: SupabaseClient, problemaId: string, soloE
   ]);
   const eraSoloElegidas = !!(borrador?.datos as Partial<DatosBorrador> | undefined)?.solo_elegidas;
   const nuevoSolo = soloElegidas ?? eraSoloElegidas;
+  const eraModelo = (borrador?.datos as Partial<DatosBorrador> | undefined)?.modelo ?? 'haiku';
+  const nuevoModelo = modelo ?? eraModelo;
   // Con respuestas posteriores al borrador, retomarlo las dejaría afuera.
   const hasta = (borrador?.datos as Partial<DatosBorrador> | undefined)?.respuestas_hasta;
-  if (!soloElegidas && nuevoSolo === eraSoloElegidas && (!ultima || (hasta && new Date(ultima.updated_at) <= new Date(hasta)))) {
+  if (!soloElegidas && nuevoSolo === eraSoloElegidas && nuevoModelo === eraModelo && (!ultima || (hasta && new Date(ultima.updated_at) <= new Date(hasta)))) {
     const { data: retomado, error } = await admin
       .from('tablero_borradores')
       .update(libre)
@@ -1947,11 +2079,11 @@ async function prepararBorrador(admin: SupabaseClient, problemaId: string, soloE
     if (!error && retomado.length > 0) return null;
   }
   const datosSolo: DatosBorrador = {
-    candidatas: [], informe: '', comentarios: {}, huecos: [], respuestas_hasta: new Date().toISOString(), solo_elegidas: true,
+    candidatas: [], informe: '', comentarios: {}, huecos: [], respuestas_hasta: new Date().toISOString(), solo_elegidas: true, modelo: nuevoModelo,
   };
   const { error: errorNuevo } = await admin
     .from('tablero_borradores')
-    .upsert({ problema_id: problemaId, paso: nuevoSolo ? 'estrategia' : 'voces', datos: nuevoSolo ? datosSolo : {}, ...libre });
+    .upsert({ problema_id: problemaId, paso: nuevoSolo ? 'estrategia' : 'voces', datos: nuevoSolo ? datosSolo : { modelo: nuevoModelo }, ...libre });
   if (!errorNuevo) return null;
   console.error('prepararBorrador', errorNuevo.message);
   return 'No se pudo empezar el tablero. Probá de nuevo en unos minutos.';
@@ -2022,15 +2154,17 @@ async function avanzarTablero(admin: SupabaseClient, claude: Anthropic, problema
       .from('problemas')
       .update({ tablero_estado: ETAPA_DE[paso], tablero_error: null, tablero_iniciado_at: new Date().toISOString() })
       .eq('id', problemaId);
+    const datos: DatosBorrador = { candidatas: [], informe: '', comentarios: {}, huecos: [], ...(b.datos as Partial<DatosBorrador>) };
+    const modelo = esModeloTablero(datos.modelo) ? datos.modelo : 'haiku';
     const ctx: Contexto = {
       admin,
       claude,
       problemaId,
       userId,
+      modelo: MODELOS_TABLERO[modelo],
       intento,
       etapa: (tablero_estado) => admin.from('problemas').update({ tablero_estado }).eq('id', problemaId),
     };
-    const datos: DatosBorrador = { candidatas: [], informe: '', comentarios: {}, huecos: [], ...(b.datos as Partial<DatosBorrador>) };
 
     if (paso === 'estrategia') {
       await pasoEstrategia(ctx, datos);
@@ -2044,13 +2178,13 @@ async function avanzarTablero(admin: SupabaseClient, claude: Anthropic, problema
       paso: paso === 'web' && nuevos.candidatas.length === 0 ? 'estrategia' : PASOS[PASOS.indexOf(paso) + 1],
       intento: 0,
       tomado_at: null,
-      datos: { ...nuevos, respuestas_hasta },
+      datos: { ...nuevos, regimenes: nuevos.regimenes ?? datos.regimenes, respuestas_hasta, modelo },
     });
     if (errorGuardar) throw errorGuardar;
   } catch (err) {
     console.error('avanzarTablero', detalleDeError(err), err);
     if (intento > 0) await guardar({ tomado_at: null });
-    if (err instanceof Rechazo || !seAcaboElTiempo() || intento === 0 || intento >= INTENTOS_POR_PASO) {
+    if (err instanceof Rechazo || !(seAcaboElTiempo() || err instanceof Incompleta) || intento === 0 || intento >= INTENTOS_POR_PASO) {
       await fallar(err instanceof Rechazo ? err.message : mensajeDeError(err, 'el armado del tablero'));
       return;
     }
@@ -2141,9 +2275,10 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
     .range(0, 1999);
   const listaVoces = (voces ?? []) as { id: number; nombre: string; materia: string | null }[];
   if (errorVoces) huecosServidor.push('El tesauro de voces no está disponible todavía.');
+
   const r1 = await claude.beta.messages.create({
-    model: MODELO,
-    max_tokens: 2000,
+    ...conModelo(ctx.modelo),
+    max_tokens: 4000,
     output_config: {
       effort: 'low',
       format: {
@@ -2151,18 +2286,17 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
         schema: {
           type: 'object',
           additionalProperties: false,
-          required: ['voces', 'ccyc', 'busqueda', 'cuestiones'],
+          required: ['voces', 'ccyc', 'busqueda', 'cuestiones', 'regimenes'],
           properties: {
             voces: { type: 'array', items: { type: 'integer' } },
             ccyc: { type: 'array', items: { type: 'integer' } },
             busqueda: { type: 'string' },
             cuestiones: { type: 'array', items: { type: 'string' } },
+            regimenes: { type: 'array', items: { type: 'string', enum: [...Object.keys(REGIMENES), 'otro'] } },
           },
         },
       },
     },
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
     system: INSTRUCCIONES_VOCES,
     messages: [
       {
@@ -2172,8 +2306,9 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
     ],
   });
   await consumo(ctx, r1);
-  if (r1.stop_reason === 'refusal') throw new Rechazo('La IA no pudo analizar este problema.');
-  const s1 = salidaJson<{ voces: number[]; ccyc: number[]; busqueda: string; cuestiones: string[] }>(r1);
+  if (r1.stop_reason === 'refusal') throw new Rechazo(alRechazar(ctx, 'La IA no pudo analizar este problema.'));
+  const s1 = salidaCompleta<{ voces: number[]; ccyc: number[]; busqueda: string; cuestiones: string[]; regimenes: string[] }>(r1);
+  const { regimenes } = s1;
   const validas = new Set(listaVoces.map((v) => v.id));
   const vozIds = [...new Set(s1.voces.filter((id) => validas.has(id)))].slice(0, 5);
   await admin.from('problema_voces').delete().eq('problema_id', problemaId).eq('origen', 'ia');
@@ -2206,8 +2341,8 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
   );
 
   // Artículos que la guía de la materia pide tener siempre a la vista.
-  const guias = guiasDe(await guiasVigentes(admin), p.materia);
   const yaEstan = new Set(deBiblioteca.filter((f) => f.tipo === 'articulo').map((f) => f.fuente_id));
+  const guias = guiasDe(await guiasVigentes(admin), p.materia);
   const deGuia = [...new Set(guias.flatMap((g) => g.articulos))].filter((id) => !yaEstan.has(id));
 
   // Texto vigente de los artículos (resumen trae la regla del sumario validado o el texto).
@@ -2225,7 +2360,7 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
   // El enlace del artículo abre el texto oficial en su página; si no hay, el de la norma.
   const urlArt = new Map(articulos.map((a) => [a.id, a.url]));
   for (const a of articulos) {
-    if (yaEstan.has(a.id) || !a.texto_vigente) continue;
+    if (yaEstan.has(a.id) || !a.texto_vigente || esAjena(a.norma_id, regimenes)) continue;
     const url = a.url ?? a.biblioteca_normas?.url ?? null;
     deBiblioteca.push({
       tipo: 'articulo',
@@ -2352,7 +2487,7 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
     });
   }
 
-  return { candidatas, informe: '', comentarios: Object.fromEntries(comentarioDe), huecos: huecosServidor };
+  return { candidatas, informe: '', comentarios: Object.fromEntries(comentarioDe), huecos: huecosServidor, regimenes };
 }
 
 /**
@@ -2589,12 +2724,12 @@ async function pasoWeb(ctx: Contexto, datos: DatosBorrador): Promise<DatosBorrad
 async function candidatasDeLaWeb(ctx: Contexto, problema: string): Promise<Pick<DatosBorrador, 'candidatas' | 'informe' | 'huecos'>> {
   let web: Awaited<ReturnType<typeof buscarEnWeb>>;
   try {
-    web = await buscarEnWeb(ctx.claude, problema);
+    web = await buscarEnWeb(ctx.claude, problema, ctx.modelo);
   } catch (err) {
     console.error('buscarEnWeb', detalleDeError(err));
     return { candidatas: [], informe: '', huecos: ['La búsqueda en sitios oficiales falló: conviene hacerla a mano en los portales.'] };
   }
-  await registrarUso(ctx.admin, ctx.userId, 'fuentes', { cantidad: 0, modelo: MODELO, usos: web.usos });
+  await registrarUso(ctx.admin, ctx.userId, 'fuentes', { cantidad: 0, modelo: ctx.modelo, usos: web.usos });
   const huecos = web.cortada
     ? ['La búsqueda en sitios oficiales no llegó a terminar: conviene completarla a mano en los portales.']
     : [];
@@ -2639,19 +2774,23 @@ async function pedirParte<T>(
     properties: Object.fromEntries(partes.map((k) => [k, esquema.properties[k]])),
   };
   const respuesta = await ctx.claude.beta.messages.create({
-    model: MODELO,
-    max_tokens: 16000,
+    ...conModelo(ctx.modelo),
+    max_tokens: 24000,
     output_config: { effort, format: { type: 'json_schema', schema } },
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
     system: `${INSTRUCCIONES_TABLERO}\n\nEn este paso devolvé solo estos puntos: ${partes.join(', ')}.`,
     messages: [{ role: 'user', content: bloques.filter(Boolean).join('\n\n') }],
   });
   if (respuesta.stop_reason === 'refusal') {
     await consumo(ctx, respuesta);
-    throw new Rechazo(siRechaza);
+    throw new Rechazo(alRechazar(ctx, siRechaza));
   }
-  return { salida: salidaJson<T>(respuesta), respuesta };
+  try {
+    return { salida: salidaCompleta<T>(respuesta), respuesta };
+  } catch (err) {
+    // Se cobró igual.
+    await consumo(ctx, respuesta);
+    throw err;
+  }
 }
 
 /** Paso 3: suma a las fuentes de la Biblioteca lo que sirve de la búsqueda web. */
@@ -2697,15 +2836,17 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
   }
   const previas = elegidas.length;
   const guias = guiasDe(await guiasVigentes(admin), materia);
-  const lista = candidatas
-    .map((c) => `[${c.ref}]${c.clase ? ` (${c.clase})` : ''} ${c.titulo}${c.organo ? ` · ${c.organo}` : ''}${c.fecha ? ` · ${c.fecha}` : ''}\n${c.contenido}${c.desenlace ?? ''}`)
-    .join('\n\n');
+  const guia = bloqueDeGuias(guias);
+  const encabezados = candidatas.map((c) => `[${c.ref}]${c.clase ? ` (${c.clase})` : ''} ${c.titulo}${c.organo ? ` · ${c.organo}` : ''}${c.fecha ? ` · ${c.fecha}` : ''}\n`);
+  const fijo = [problema, guia, informe, ...encabezados, ...candidatas.map((c) => c.desenlace ?? '')].reduce((n, t) => n + t.length, 0);
+  const contenidos = ajustarLargo(candidatas.map((c) => c.contenido), LARGO_PEDIDO - fijo);
+  const lista = candidatas.map((c, i) => `${encabezados[i]}${contenidos[i]}${c.desenlace ?? ''}`).join('\n\n');
   const { salida: s2, respuesta } = await pedirParte<Pick<SalidaTablero, 'fuentes'>>(
     ctx,
     ['fuentes'],
     [
       problema,
-      bloqueDeGuias(guias),
+      guia,
       informe ? `<informe_de_busqueda_web>\n${informe}\n</informe_de_busqueda_web>` : '',
       previas
         ? `Ya se eligieron estas fuentes de la Biblioteca. No las repitas: de las candidatas, elegí solo lo que agrega algo, sobre todo dictámenes.\n${elegidas.map((f) => `- ${f.cita || f.titulo}`).join('\n')}`
@@ -2744,8 +2885,8 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
       texto: final.texto,
       ccyc_articulo: final.ccyc_articulo,
       jerarquia: final.jerarquia,
-      // Solo si está copiado del texto real que se le pasó a la IA.
-      pasaje: pasajeEstaEn(f.pasaje, extra ? [final.texto, final.regla] : [final.texto, final.regla, c.contenido]) ? f.pasaje.replace(/\s+/g, ' ').trim() : null,
+      // Siempre es texto real de la fuente; si no aparece ahí, queda sin pasaje.
+      pasaje: pasajeLiteral(f.pasaje, extra ? [final.texto, final.regla] : [final.texto, final.regla, c.contenido]),
       pagina: paginaDe(final.url),
       por_que: [f.por_que.trim(), final.aviso].filter(Boolean).join(' '),
       posicion: ['a_favor', 'en_contra', 'neutra'].includes(f.posicion) ? f.posicion : 'neutra',
@@ -2784,23 +2925,46 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
   }
 }
 
-/** Deja los pasos como los lee la app: un solo paso cumple el plazo y las condiciones nombran una opción que existe. */
-function ordenarEstrategia(pasos: PasoDeSalida[]) {
+/** Saca los números internos de las listas que se le hayan escapado a la IA: «(F16)», «Según R2». */
+function sinReferencias<T>(x: T): T {
+  if (typeof x === 'string') {
+    return x
+      .replace(/\s*\((?:[FNR]\d+(?:,\s*|\s+y\s+)?)+\)/g, '')
+      .replace(/\bR\d+\b/g, 'lo que respondiste') as T;
+  }
+  if (Array.isArray(x)) return x.map((y) => sinReferencias(y)) as T;
+  if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, sinReferencias(v)])) as T;
+  return x;
+}
+
+/** El escrito precargado del paso que cumple el plazo, para que no sugiera uno distinto. */
+const ESCRITO_DE_REDACCION: Record<string, string> = {
+  'recurso-reconsideracion': 'reconsideracion',
+  'recurso-jerarquico': 'jerarquico',
+  'reclamo-administrativo': 'reclamo-administrativo',
+};
+
+/**
+ * Deja los pasos como los lee la app: un solo paso cumple el plazo, ninguno si
+ * el plazo es de la Administración, y las condiciones nombran una opción que existe.
+ */
+function ordenarEstrategia(pasos: PasoDeSalida[], plazoAjeno = false) {
   const redaccion = (id: string) => (id in REDACCIONES ? id : null);
   const limpios = pasos
     .map((x) => ({
       paso: x.paso.trim(),
       detalle: x.detalle.trim() || null,
-      escrito: redaccion(x.escrito),
+      // Una sola opción no es una elección: queda el paso con su escrito.
+      escrito: redaccion(x.escrito) ?? (x.opciones.length === 1 ? redaccion(x.opciones[0].escrito) : null),
       cuando: x.cuando,
       vence: x.vence,
-      decision: x.decision,
-      opciones: x.opciones.map((y) => ({ ...y, titulo: y.titulo.trim(), escrito: redaccion(y.escrito) })).filter((y) => y.titulo),
+      decision: x.decision && x.opciones.length !== 1,
+      opciones: (x.opciones.length > 1 ? x.opciones : []).map((y) => ({ ...y, titulo: y.titulo.trim(), escrito: redaccion(y.escrito) })).filter((y) => y.titulo),
       solo_con: x.solo_con.trim() || null,
     }))
     .filter((x) => x.paso);
   const titulos = new Set(limpios.flatMap((x) => x.opciones.map((y) => y.titulo)));
-  const vence = limpios.findIndex((x) => x.vence);
+  const vence = plazoAjeno ? -1 : limpios.findIndex((x) => x.vence);
   return limpios.map((x, i) => ({ ...x, vence: i === vence, solo_con: x.solo_con && titulos.has(x.solo_con) ? x.solo_con : null }));
 }
 
@@ -2877,7 +3041,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     : { data: [], error: null };
   if (errorArts) console.error('biblioteca_articulos', errorArts.message);
   const cargadas = ((arts ?? []) as unknown as ArticuloBiblioteca[])
-    .filter((a) => a.texto_vigente)
+    .filter((a) => a.texto_vigente && !esAjena(a.norma_id, datos.regimenes))
     .map((a, i) => ({ ...a, ref: `N${i + 1}`, titulo: tituloArticulo(a) }));
   const fichas = await fichasDe(admin, [...new Set(fuentes.flatMap((f) => (f.fuente_tipo === 'fallo' && f.fuente_id ? [f.fuente_id as string] : [])))]);
   const fichaDe = (f: { fuente_tipo: string | null; fuente_id: string | null }) => {
@@ -2887,6 +3051,11 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const lista = fuentes
     .map((f, i) => `[F${i + 1}] (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}\nPor qué aplica: ${f.por_que}\n${recortar(f.texto ?? f.regla ?? f.pasaje, LARGO_ARTICULO)}${fichaDe(f)}`)
     .join('\n\n');
+  const guia = bloqueDeGuias(guias);
+  const textosCargadas = ajustarLargo(
+    cargadas.map((a) => recortar(a.texto_vigente, LARGO_ARTICULO)),
+    LARGO_PEDIDO - [problema, guia, lista, previo, ...cargadas.map((a) => a.titulo)].reduce((n, t) => n + t.length, 0),
+  );
   const anterior = await decisionesDe(admin, problemaId);
   const elegidas = opcionesElegidas(anterior.estrategia, anterior.decisiones);
   const { salida: s2, respuesta } = await pedirParte<Omit<SalidaTablero, 'fuentes'>>(
@@ -2897,13 +3066,13 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     ],
     [
       problema,
-      bloqueDeGuias(guias),
+      guia,
       `<reglas_de_plazos>\n${Object.entries(REGLAS_PLAZO).map(([id, t]) => `${id}: ${t}`).join('\n')}\n</reglas_de_plazos>`,
       `<escritos>\n${Object.entries(ESCRITOS_IDS).map(([id, t]) => `${id}: ${t}`).join('\n')}\n</escritos>`,
       `<redacciones>\n${Object.entries(REDACCIONES).map(([id, r]) => `${id}: ${r.titulo}${r.lados.length ? ` (${r.lados.join(', ')})` : ''}`).join('\n')}\n</redacciones>`,
       `Fuentes ya elegidas para este problema. Al mencionarlas, usá su cita y no el número entre corchetes.\n<candidatas>\n${lista || '(ninguna)'}\n</candidatas>`,
       cargadas.length
-        ? `<normas_cargadas>\n${cargadas.map((a) => `[${a.ref}] ${a.titulo}\n${recortar(a.texto_vigente, LARGO_ARTICULO)}`).join('\n\n')}\n</normas_cargadas>`
+        ? `<normas_cargadas>\n${cargadas.map((a, i) => `[${a.ref}] ${a.titulo}\n${textosCargadas[i]}`).join('\n\n')}\n</normas_cargadas>`
         : '',
       previo,
       elegidas.length
@@ -2939,7 +3108,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
         enlace_publico: !!url,
         texto: a.texto_vigente,
         jerarquia: jerarquiaArticulo(a.norma_id),
-        pasaje: pasajeEstaEn(c.pasaje, [a.texto_vigente]) ? c.pasaje.replace(/\s+/g, ' ').trim() : null,
+        pasaje: pasajeLiteral(c.pasaje, [a.texto_vigente]),
         pagina: paginaDe(url),
         por_que: c.por_que.trim(),
         posicion: ['a_favor', 'en_contra', 'neutra'].includes(c.posicion) ? c.posicion : 'neutra',
@@ -2957,23 +3126,23 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const soloLeidas = datos.solo_elegidas
     ? `La IA leyó solo ${fuentes.length === 1 ? 'la fuente que elegiste' : `las ${fuentes.length} fuentes que elegiste`}, sin buscar otras.${fuentes.some((f) => f.clase === 'Fallos') ? '' : ' No elegiste ningún fallo.'}`
     : '';
-  const huecos = [soloLeidas, sinFallos, ...datos.huecos, s2.huecos.trim(), !datos.solo_elegidas && vacias.length ? `Ninguna fuente de la Biblioteca elegida en: ${vacias.join(', ')}. Puede haber alguna que no se consideró aplicable.` : ''].filter(Boolean);
+  const huecos = [soloLeidas, sinFallos, ...datos.huecos, sinReferencias(s2.huecos).trim(), !datos.solo_elegidas && vacias.length ? `Ninguna fuente de la Biblioteca elegida en: ${vacias.join(', ')}. Puede haber alguna que no se consideró aplicable.` : ''].filter(Boolean);
   const regla = s2.plazo.regla_id in REGLAS_PLAZO ? s2.plazo.regla_id : null;
   const notificacion = /^\d{4}-\d{2}-\d{2}$/.test(s2.plazo.notificacion) ? s2.plazo.notificacion : null;
   const dias = s2.plazo.dias_informados;
   const diasInformados = Number.isInteger(dias) && dias > 0 && dias <= 365 ? dias : null;
-  const estrategia = ordenarEstrategia(s2.estrategia);
+  const estrategia = ordenarEstrategia(sinReferencias(s2.estrategia), !!regla && PLAZOS_DE_LA_ADMINISTRACION.has(regla));
   const decisiones = llevarDecisiones(elegidas, (await decisionesDe(admin, problemaId)).decisiones, estrategia);
   const { error: errorGuardar } = await admin
     .from('problemas')
     .update({
-      contraargumentos: s2.contraargumentos.filter((x) => x.argumento.trim()),
+      contraargumentos: sinReferencias(s2.contraargumentos).filter((x) => x.argumento.trim()),
       estrategia,
       decisiones,
       lado: s2.lado === 'administracion' ? 'administracion' : 'particular',
-      riesgos: s2.riesgos.map((x) => x.trim()).filter(Boolean),
-      plazo_sugerido: { regla_id: regla, notificacion, motivo: s2.plazo.motivo.trim() || null, dias_informados: diasInformados },
-      escrito_sugerido: s2.escrito in ESCRITOS_IDS ? s2.escrito : null,
+      riesgos: sinReferencias(s2.riesgos).map((x) => x.trim()).filter(Boolean),
+      plazo_sugerido: { regla_id: regla, notificacion, motivo: sinReferencias(s2.plazo.motivo).trim() || null, dias_informados: diasInformados },
+      escrito_sugerido: ESCRITO_DE_REDACCION[estrategia.find((x) => x.vence)?.escrito ?? ''] ?? (s2.escrito in ESCRITOS_IDS ? s2.escrito : null),
       cambios: cambiosPorRespuestas(s2.cambios ?? [], respuestas, new Set(leidas.map((x) => x.id))),
       tablero_huecos: huecos.join('\n') || null,
       tablero_estado: 'listo',

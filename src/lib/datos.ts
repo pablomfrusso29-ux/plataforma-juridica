@@ -40,6 +40,7 @@ import type {
   Fuente,
   FuenteEncontrada,
   OrigenRespuesta,
+  ModeloAnalisis,
   Problema,
   RespuestaProblema,
   Tarea,
@@ -631,11 +632,17 @@ export async function borrarEscritoProblema(id: string) {
 /**
  * Pide al servidor que arme (o rearme) el tablero de un problema. Con
  * `soloElegidas` en true la IA lee solo las fuentes que eligió el abogado; en
- * false busca todo; sin indicar, retoma lo que haya quedado a medias.
+ * false busca todo; sin indicar, retoma lo que haya quedado a medias, con el
+ * modelo con que empezó.
  */
-export async function pedirTablero(problemaId: string, soloElegidas?: boolean) {
+export async function pedirTablero(problemaId: string, soloElegidas?: boolean, modelo?: ModeloAnalisis) {
   await llamarServidor(
-    { problema_id: problemaId, accion: 'tablero', ...(soloElegidas === undefined ? {} : { solo_elegidas: soloElegidas }) },
+    {
+      problema_id: problemaId,
+      accion: 'tablero',
+      ...(soloElegidas === undefined ? {} : { solo_elegidas: soloElegidas }),
+      ...(modelo === undefined ? {} : { modelo }),
+    },
     'analizar-consulta',
   );
 }

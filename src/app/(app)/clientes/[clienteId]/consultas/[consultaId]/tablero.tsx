@@ -61,7 +61,7 @@ import {
 import { filtroVigente, fuentesVisibles, pasaElFiltro, SIN_FILTRO, type FiltroFuentes } from '@/lib/filtroFuentes';
 import { trabajaPorVoces } from '@/lib/porVoces';
 import { estadoDeFaltaSaber } from '@/lib/respuestas';
-import { type FuenteProblema, type Problema } from '@/lib/tipos';
+import { type FuenteProblema, type ModeloAnalisis, type Problema } from '@/lib/tipos';
 import { aceptarYAgendar, useAgendarPlazos } from '@/lib/useAgendarPlazos';
 import { useCarga } from '@/lib/useCarga';
 
@@ -128,11 +128,11 @@ export default function TableroAnalisis() {
   }
 
   /** Con soloElegidas la IA lee solo lo marcado; en false busca todo; sin indicar, retoma lo que se cortó. */
-  async function armar(problemaId: string, soloElegidas?: boolean) {
+  async function armar(problemaId: string, soloElegidas?: boolean, modelo?: ModeloAnalisis) {
     if (enCamino.current.has(problemaId)) return;
     enCamino.current.add(problemaId);
     setPidiendo([...enCamino.current]);
-    await accion(() => pedirTablero(problemaId, soloElegidas));
+    await accion(() => pedirTablero(problemaId, soloElegidas, modelo));
     enCamino.current.delete(problemaId);
     setPidiendo([...enCamino.current]);
   }
@@ -243,13 +243,22 @@ export default function TableroAnalisis() {
           />
         ) : null}
         {p.tablero_estado && !tableroEnCurso(p, ahora) && !errorDelTablero(p, ahora) && p.estado !== 'descartado' ? (
-          <Boton
-            titulo="Reanalizar"
-            variante="texto"
-            chico
-            cargando={pidiendo.includes(p.id)}
-            onPress={() => armar(p.id, porVoces(p))}
-          />
+          <>
+            <Boton
+              titulo="Reanalizar"
+              variante="texto"
+              chico
+              cargando={pidiendo.includes(p.id)}
+              onPress={() => armar(p.id, porVoces(p), 'haiku')}
+            />
+            <Boton
+              titulo="Analizar con Sonnet"
+              variante="texto"
+              chico
+              deshabilitado={pidiendo.includes(p.id)}
+              onPress={() => armar(p.id, porVoces(p), 'sonnet')}
+            />
+          </>
         ) : null}
         {p.estado === 'propuesto' ? (
           <Boton titulo="Descartar" variante="texto" chico onPress={() => accion(() => cambiarEstadoProblema(p.id, 'descartado'))} />
@@ -465,7 +474,7 @@ export default function TableroAnalisis() {
                 armando={tableroEnCurso(p, ahora) || pidiendo.includes(p.id)}
                 onReanalizar={async () => {
                   elegirApartado('hacer');
-                  await armar(p.id, porVoces(p));
+                  await armar(p.id, porVoces(p), 'haiku');
                 }}
               />
             </View>
@@ -529,13 +538,13 @@ export default function TableroAnalisis() {
               fuentes={fuentes}
               armando={tableroEnCurso(p, ahora) || pidiendo.includes(p.id)}
               margen={20}
-              onAnalizar={async () => {
+              onAnalizar={async (modelo) => {
                 elegirApartado('hacer');
-                await armar(p.id, true);
+                await armar(p.id, true, modelo);
               }}
               onBuscarTodo={async () => {
                 elegirApartado('hacer');
-                await armar(p.id, false);
+                await armar(p.id, false, 'haiku');
               }}
             />
           ) : null}
