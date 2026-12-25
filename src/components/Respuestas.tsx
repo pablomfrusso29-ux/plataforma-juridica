@@ -8,12 +8,15 @@ import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, Text, TextInp
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/lib/auth';
+import { envioPara, esCasoProtegido, medioDelCaso } from '@/lib/avisosCliente';
 import {
   borrarRespuesta,
+  casoParaPreguntar,
   corregirRespuesta,
   crearCarga,
   dejarDeEsperarAlCliente,
   descartarCarga,
+  guardarMedioDeAviso,
   guardarMensajeAlCliente,
   guardarRespuestas,
   impulsarCarga,
@@ -38,10 +41,12 @@ import {
   type Problema,
   type RespuestaProblema,
 } from '@/lib/tipos';
+import { useCarga } from '@/lib/useCarga';
 
+import { ElegirMedio } from './AvisarCliente';
 import { Grabador, sePuedeGrabar, type Grabacion } from './Grabador';
 import { color, radio } from './tema';
-import { Aviso, Boton, BotonBorrar, Campo, Casilla, Etiqueta, Selector, TextoSuave, estilos, useEscritorio } from './ui';
+import { Aviso, Boton, BotonBorrar, Campo, Cargando, Casilla, Etiqueta, Selector, TextoSuave, estilos, useEscritorio } from './ui';
 
 const MARGEN = 20;
 const MAX_TEXTO = 40_000;
@@ -770,18 +775,72 @@ function ElegirCarga({ onElegir }: { onElegir: (tipo: 'contar' | 'documento' | '
   );
 }
 
-function PreguntarAlCliente({
-  p,
-  estado,
-  telefono,
-  recargar,
-  onContesto,
-}: {
+type ParaPreguntar = {
   p: Problema;
   estado: EstadoFaltaSaber;
   telefono: string | null;
   recargar: () => Promise<void>;
   onContesto: () => void;
+};
+
+/** Si el caso parece de violencia, primero hay que acordar cómo comunicarse: antes no se arma ningún mensaje. */
+function PreguntarAlCliente(props: ParaPreguntar) {
+  const { p, telefono, onContesto } = props;
+  const { datos, error, recargar } = useCarga(async () => ({ caso: p.caso_id ? await casoParaPreguntar(p.caso_id) : null }));
+  // Sin saber cómo acordaron comunicarse, tampoco se arma.
+  if (!datos) return <View style={{ padding: MARGEN }}>{error ? <Aviso texto={error} /> : <Cargando />}</View>;
+
+  const { caso } = datos;
+  const deEste = { titulo: p.titulo, materia: p.materia, descripcion: null, problemas: [p] };
+  const apagado = caso ? medioDelCaso(caso) === 'apagado' : esCasoProtegido(deEste);
+  if (apagado) {
+    return (
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: MARGEN, gap: 14 }}>
+        <Aviso texto="Parece un caso de violencia familiar: otra persona podría ver el teléfono. Hasta acordar un medio seguro, la app no arma ningún mensaje." />
+        {caso ? (
+          <ElegirMedio
+            caso={caso}
+            onGuardar={async (medio, detalle) => {
+              await guardarMedioDeAviso(caso.id, medio, detalle);
+              await recargar();
+            }}
+          />
+        ) : (
+          <TextoSuave>Preguntale en persona lo que falta. Cuando abras el caso, vas a poder elegir cómo comunicarse.</TextoSuave>
+        )}
+        <Boton titulo="Anotar lo que me contó" variante="secundario" onPress={onContesto} />
+      </ScrollView>
+    );
+  }
+  const envio = envioPara(caso ?? { ...deEste, medio_aviso: null, medio_aviso_detalle: null, clientes: { telefono } }, '');
+  if (!envio) return null;
+  return (
+    <ElegirPreguntas
+      {...props}
+      telefono={envio.modo === 'whatsapp' ? envio.telefono : null}
+      // Con el WhatsApp de siempre el texto son las preguntas; en otro teléfono, solo el pedido de que llame.
+      fijo={envio.modo === 'whatsapp' ? envio.texto : null}
+      hablando={envio.modo === 'contar'}
+      aclaracion={envio.modo === 'contar' || envio.texto ? envio.aclaracion : null}
+    />
+  );
+}
+
+function ElegirPreguntas({
+  p,
+  estado,
+  telefono,
+  fijo,
+  hablando,
+  aclaracion,
+  recargar,
+  onContesto,
+}: ParaPreguntar & {
+  /** El mensaje neutro, cuando no se puede decir de qué se trata. */
+  fijo: string | null;
+  /** Acordaron hablar en persona o por llamada: no hay mensaje para mandar. */
+  hablando: boolean;
+  aclaracion: string | null;
 }) {
   const { pendientes } = estado;
   const [preparando, setPreparando] = useState(() => faltaPrepararPreguntas(p, pendientes));
@@ -821,7 +880,7 @@ function PreguntarAlCliente({
 
   const lista = preguntasParaElCliente(p, pendientes);
   const va = (x: (typeof lista)[number]) => elegidas[x.pregunta] ?? x.sugerida;
-  const armado = armarMensaje(lista.filter(va).map((x) => x.texto));
+  const armado = fijo || armarMensaje(lista.filter(va).map((x) => x.texto));
   const mensaje = propio?.texto ?? armado;
   const desactualizado = !!propio && propio.base !== armado;
   const grupos = [
@@ -841,39 +900,44 @@ function PreguntarAlCliente({
   return (
     <CuerpoYPie
       pie={
-        <>
-          <Boton
-            titulo={copiado ? 'Copiado' : 'Copiar mensaje'}
-            variante="secundario"
-            deshabilitado={!mensaje.trim()}
-            onPress={async () => {
-              try {
-                await Clipboard.setStringAsync(mensaje.trim());
-                setCopiado(true);
-              } catch {
-                setError('No se pudo copiar. Seleccioná el texto y copialo a mano.');
-                return;
-              }
-              await anotar();
-            }}
-          />
-          <Boton
-            titulo="Abrir WhatsApp"
-            deshabilitado={!mensaje.trim()}
-            onPress={async () => {
-              // Primero se abre: después de una espera, el navegador bloquea la ventana.
-              try {
-                await Linking.openURL(enlaceDeWhatsApp(telefono, mensaje.trim()));
-              } catch {
-                setError('No se pudo abrir WhatsApp. Copiá el mensaje y mandalo desde ahí.');
-                return;
-              }
-              await anotar();
-            }}
-          />
-        </>
+        hablando ? (
+          <Boton titulo="Anotar lo que me contestó" onPress={onContesto} />
+        ) : (
+          <>
+            <Boton
+              titulo={copiado ? 'Copiado' : 'Copiar mensaje'}
+              variante="secundario"
+              deshabilitado={!mensaje.trim()}
+              onPress={async () => {
+                try {
+                  await Clipboard.setStringAsync(mensaje.trim());
+                  setCopiado(true);
+                } catch {
+                  setError('No se pudo copiar. Seleccioná el texto y copialo a mano.');
+                  return;
+                }
+                await anotar();
+              }}
+            />
+            <Boton
+              titulo="Abrir WhatsApp"
+              deshabilitado={!mensaje.trim()}
+              onPress={async () => {
+                // Primero se abre: después de una espera, el navegador bloquea la ventana.
+                try {
+                  await Linking.openURL(enlaceDeWhatsApp(telefono, mensaje.trim()));
+                } catch {
+                  setError('No se pudo abrir WhatsApp. Copiá el mensaje y mandalo desde ahí.');
+                  return;
+                }
+                await anotar();
+              }}
+            />
+          </>
+        )
       }>
       {error ? <Aviso texto={error} /> : null}
+      {aclaracion ? <Aviso texto={aclaracion} tono="primario" /> : null}
       {p.mensaje_cliente_at ? (
         <View style={{ gap: 8, alignItems: 'flex-start' }}>
           <TextoSuave>Le preguntaste el {formatoCorto(fechaDeInstante(p.mensaje_cliente_at))}.</TextoSuave>
@@ -900,41 +964,52 @@ function PreguntarAlCliente({
           <Text accessibilityRole="header" style={{ fontSize: 15, fontWeight: '700', color: color.texto }}>
             {g.titulo}
           </Text>
-          {g.items.map((x) => (
-            <Casilla
-              key={x.pregunta}
-              marcada={va(x)}
-              onCambio={(v) => {
-                setCopiado(false);
-                setElegidas({ ...elegidas, [x.pregunta]: v });
-              }}
-              texto={x.texto}
-            />
-          ))}
+          {/* Si no viajan en el mensaje, son la lista de lo que hay que preguntarle hablando. */}
+          {g.items.map((x) =>
+            hablando || fijo ? (
+              <Text key={x.pregunta} style={{ fontSize: 15, lineHeight: 22, paddingVertical: 4, color: color.texto }}>
+                {x.texto}
+              </Text>
+            ) : (
+              <Casilla
+                key={x.pregunta}
+                marcada={va(x)}
+                onCambio={(v) => {
+                  setCopiado(false);
+                  setElegidas({ ...elegidas, [x.pregunta]: v });
+                }}
+                texto={x.texto}
+              />
+            ),
+          )}
         </View>
       ))}
-      <Campo
-        etiqueta="Mensaje, lo podés cambiar"
-        value={mensaje}
-        onChangeText={(texto) => {
-          setCopiado(false);
-          setPropio({ texto, base: armado });
-        }}
-        multiline
-        maxLength={8000}
-        style={{ minHeight: 200 }}
-      />
-      {desactualizado ? (
-        <View style={{ gap: 8, alignItems: 'flex-start' }}>
-          <TextoSuave>Cambiaste las preguntas después de editar el mensaje.</TextoSuave>
-          <Boton titulo="Rehacer el mensaje" variante="secundario" chico onPress={() => setPropio(null)} />
-        </View>
-      ) : null}
-      <TextoSuave>
-        {numeroDeWhatsApp(telefono)
-          ? 'Lo mandás vos, desde tu WhatsApp. La app no envía nada.'
-          : 'Lo mandás vos, desde tu WhatsApp. El cliente no tiene un celular cargado que sirva: elegí el contacto ahí.'}
-      </TextoSuave>
+      {hablando ? null : (
+        <>
+        <Campo
+          etiqueta="Mensaje, lo podés cambiar"
+          value={mensaje}
+          onChangeText={(texto) => {
+            setCopiado(false);
+            setPropio({ texto, base: armado });
+          }}
+          multiline
+          maxLength={8000}
+          style={{ minHeight: 200 }}
+        />
+        {desactualizado ? (
+          <View style={{ gap: 8, alignItems: 'flex-start' }}>
+            <TextoSuave>Cambiaste las preguntas después de editar el mensaje.</TextoSuave>
+            <Boton titulo="Rehacer el mensaje" variante="secundario" chico onPress={() => setPropio(null)} />
+          </View>
+        ) : null}
+        <TextoSuave>
+          {numeroDeWhatsApp(telefono)
+            ? 'Lo mandás vos, desde tu WhatsApp. La app no envía nada.'
+            : 'Lo mandás vos, desde tu WhatsApp. El cliente no tiene un celular cargado que sirva: elegí el contacto ahí.'}
+        </TextoSuave>
+        </>
+      )}
     </CuerpoYPie>
   );
 }

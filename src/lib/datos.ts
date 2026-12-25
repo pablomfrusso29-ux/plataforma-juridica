@@ -132,7 +132,7 @@ export async function casosParaAvisar(casoId?: string): Promise<CasoParaAvisar[]
       '*, clientes(nombre, tipo, telefono), ' +
         'expedientes(id, tipo, estado, jurisdiccion, movimientos(id, fecha, tipo, titulo, descripcion, created_at)), ' +
         'vencimientos(id, titulo, fecha, movimiento_id, norma, cumplido), ' +
-        'problemas(titulo, documentos, problema_escritos(id, titulo, presentado_el, presentado_en)), ' +
+        'problemas(titulo, hechos, pretension, documentos, problema_escritos(id, titulo, presentado_el, presentado_en)), ' +
         'escritos(id, titulo, presentado_el, presentado_en), avisos_cliente(*)',
     )
     .neq('etapa', 'cerrado');
@@ -162,6 +162,15 @@ export async function borrarAviso(id: string) {
 
 export async function guardarMedioDeAviso(casoId: string, medio_aviso: MedioAviso, medio_aviso_detalle: string | null) {
   o(await supabase.from('casos').update({ medio_aviso, medio_aviso_detalle }).eq('id', casoId).select('id'));
+}
+
+/** El caso de un problema, con lo que hace falta para saber cómo se le puede escribir al cliente. */
+export async function casoParaPreguntar(casoId: string) {
+  const r = await supabase.from('casos').select('*, clientes(telefono), problemas(titulo, hechos, pretension)').eq('id', casoId).single();
+  return o(r) as unknown as Caso & {
+    clientes: Pick<Cliente, 'telefono'> | null;
+    problemas: Pick<Problema, 'titulo' | 'hechos' | 'pretension'>[];
+  };
 }
 
 /** Guarda en la audiencia qué pasó, solo si no decía nada. */

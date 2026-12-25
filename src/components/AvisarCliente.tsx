@@ -31,7 +31,7 @@ import {
 import { anotarAviso, casosParaAvisar, completarAudiencia, guardarMedioDeAviso } from '@/lib/datos';
 import { fechaDeInstante, formatoCorto, formatoLargo, hoyISO } from '@/lib/fechas';
 import { enlaceDeWhatsApp, numeroDeWhatsApp } from '@/lib/mensajeCliente';
-import type { AvisoCliente, Caso, MedioAviso } from '@/lib/tipos';
+import type { AvisoCliente, Caso, MedioAviso, Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
 import { Enlace, Seccion } from './secciones';
@@ -90,9 +90,19 @@ function FilaPropuesta({ x: { caso, propuesta }, elegida, onPress }: { x: CasoCo
 
 // --- En la ficha del caso ------------------------------------------------------------
 
-export function AvisosDelCaso({ caso, avisos, accion }: { caso: Caso; avisos: AvisoCliente[]; accion: (f: () => Promise<unknown>) => Promise<void> }) {
+export function AvisosDelCaso({
+  caso,
+  problema,
+  avisos,
+  accion,
+}: {
+  caso: Caso;
+  problema: Problema | null;
+  avisos: AvisoCliente[];
+  accion: (f: () => Promise<unknown>) => Promise<void>;
+}) {
   const [cambiando, setCambiando] = useState(false);
-  const medio = medioDelCaso(caso);
+  const medio = medioDelCaso({ ...caso, problemas: problema ? [problema] : [] });
   const ultimo = avisos.find((a) => a.estado === 'mandado');
   const m = MEDIOS.find((x) => x.valor === medio);
   return (
@@ -128,7 +138,7 @@ export function AvisosDelCaso({ caso, avisos, accion }: { caso: Caso; avisos: Av
   );
 }
 
-function ElegirMedio({
+export function ElegirMedio({
   caso,
   onGuardar,
   onCancelar,

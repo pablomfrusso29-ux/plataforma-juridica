@@ -110,38 +110,38 @@ export function Actuaciones({
       }
       derecha={
         <>
-        {datos.avisos && caso.etapa !== 'cerrado' ? <AvisosDelCaso caso={caso} avisos={datos.avisos} accion={accion} /> : null}
-        <Seccion titulo="Expedientes">
-          {datos.expedientes.length === 0 ? (
-            <TextoSuave>Todavía no hay expediente. Se agrega cuando el caso va a juicio o a un trámite administrativo.</TextoSuave>
-          ) : null}
-          {datos.expedientes.map((e) => (
-            <Item key={e.id}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() =>
-                  router.push({
-                    pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]',
-                    params: { clienteId, casoId, id: e.id },
-                  })
-                }
-                style={({ pressed }) => [{ gap: 4 }, pressed && { opacity: 0.6 }]}>
-                <Text style={{ fontSize: 14, fontWeight: '500', color: color.texto }}>📁 {e.caratula}</Text>
-                <TextoSuave chico>
-                  {[NOMBRE_TIPO_EXPEDIENTE[e.tipo], e.organismo, e.numero && `Exp. ${e.numero}`, e.estado === 'archivado' && 'Archivado']
-                    .filter(Boolean)
-                    .join(' · ')}
-                </TextoSuave>
-              </Pressable>
-            </Item>
-          ))}
-          <Enlace
-            texto="+ Agregar expediente"
-            onPress={() =>
-              router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/nuevo', params: { clienteId, casoId } })
-            }
-          />
-        </Seccion>
+          {datos.avisos && caso.etapa !== 'cerrado' ? <AvisosDelCaso caso={caso} problema={datos.problema} avisos={datos.avisos} accion={accion} /> : null}
+          <Seccion titulo="Expedientes">
+            {datos.expedientes.length === 0 ? (
+              <TextoSuave>Todavía no hay expediente. Se agrega cuando el caso va a juicio o a un trámite administrativo.</TextoSuave>
+            ) : null}
+            {datos.expedientes.map((e) => (
+              <Item key={e.id}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]',
+                      params: { clienteId, casoId, id: e.id },
+                    })
+                  }
+                  style={({ pressed }) => [{ gap: 4 }, pressed && { opacity: 0.6 }]}>
+                  <Text style={{ fontSize: 14, fontWeight: '500', color: color.texto }}>📁 {e.caratula}</Text>
+                  <TextoSuave chico>
+                    {[NOMBRE_TIPO_EXPEDIENTE[e.tipo], e.organismo, e.numero && `Exp. ${e.numero}`, e.estado === 'archivado' && 'Archivado']
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </TextoSuave>
+                </Pressable>
+              </Item>
+            ))}
+            <Enlace
+              texto="+ Agregar expediente"
+              onPress={() =>
+                router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/nuevo', params: { clienteId, casoId } })
+              }
+            />
+          </Seccion>
         </>
       }
     />

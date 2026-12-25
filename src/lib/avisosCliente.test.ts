@@ -117,6 +117,8 @@ test('violencia familiar: sin medio acordado no hay mensaje', () => {
     assert.equal(envioPara(c, 'Hola'), null);
   }
   assert.ok(esCasoProtegido(caso(m, { problemas: [{ titulo: 'Violencia de género', documentos: null, problema_escritos: [] }] })));
+  const divorcio = { titulo: 'Divorcio', hechos: 'Hay una denuncia por violencia de género.', documentos: null, problema_escritos: [] };
+  assert.equal(medioDelCaso(caso(m, { titulo: 'Divorcio', problemas: [divorcio] })), 'apagado', 'lo dicen los hechos');
   assert.ok(!esCasoProtegido(caso(m, { titulo: 'Violencia laboral' })));
   assert.equal(medioDelCaso(caso(m)), 'whatsapp');
 });

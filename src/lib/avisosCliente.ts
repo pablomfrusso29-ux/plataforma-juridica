@@ -24,7 +24,7 @@ export type CasoParaAvisar = Caso & {
     movimientos: (Pick<Movimiento, 'id' | 'fecha' | 'tipo' | 'titulo' | 'descripcion'> & { created_at: string })[];
   })[];
   vencimientos: Pick<Vencimiento, 'id' | 'titulo' | 'fecha' | 'movimiento_id' | 'norma' | 'cumplido'>[];
-  problemas: { titulo: string; documentos: string | null; problema_escritos: EscritoPresentado[] }[];
+  problemas: { titulo: string; hechos?: string | null; pretension?: string | null; documentos: string | null; problema_escritos: EscritoPresentado[] }[];
   escritos: EscritoPresentado[];
   avisos_cliente: AvisoCliente[];
 };
@@ -50,12 +50,17 @@ const sinAcentos = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLo
 const VIOLENCIA =
   /violencia (familiar|domestica|intrafamiliar|de genero|contra la mujer)|exclusion del? hogar|(prohibicion|restriccion|impedimento) de (acercamiento|contacto)|perimetral|medidas? de proteccion|boton antipanico|abuso sexual/;
 
-export function esCasoProtegido(c: Pick<Caso, 'titulo' | 'materia' | 'descripcion'> & { problemas?: { titulo: string }[] }): boolean {
-  return VIOLENCIA.test(sinAcentos([c.titulo, c.materia, c.descripcion, ...(c.problemas ?? []).map((p) => p.titulo)].join(' · ')));
+type ProblemaDelCaso = { titulo: string; hechos?: string | null; pretension?: string | null };
+type CasoConMedio = Pick<Caso, 'titulo' | 'materia' | 'descripcion' | 'medio_aviso'> & { problemas?: ProblemaDelCaso[] };
+
+/** Mira también los hechos del análisis: un divorcio puede ser un caso de violencia. */
+export function esCasoProtegido(c: Omit<CasoConMedio, 'medio_aviso'>): boolean {
+  const delAnalisis = (c.problemas ?? []).flatMap((p) => [p.titulo, p.hechos, p.pretension]);
+  return VIOLENCIA.test(sinAcentos([c.titulo, c.materia, c.descripcion, ...delAnalisis].filter(Boolean).join(' · ')));
 }
 
 /** Cómo se le avisa; 'apagado' si hay que acordarlo antes. */
-export function medioDelCaso(c: Parameters<typeof esCasoProtegido>[0] & Pick<Caso, 'medio_aviso'>): MedioAviso | 'apagado' {
+export function medioDelCaso(c: CasoConMedio): MedioAviso | 'apagado' {
   return c.medio_aviso ?? (esCasoProtegido(c) ? 'apagado' : 'whatsapp');
 }
 
@@ -424,7 +429,7 @@ export type Envio =
   | { modo: 'contar'; texto: string; aclaracion: string };
 
 /** Cómo sale lo que hay para contar, según el medio del caso. Nulo si los avisos están apagados. */
-export function envioPara(c: CasoParaAvisar, texto: string): Envio | null {
+export function envioPara(c: CasoConMedio & Pick<Caso, 'medio_aviso_detalle'> & { clientes: { telefono: string | null } | null }, texto: string): Envio | null {
   const detalle = c.medio_aviso_detalle?.trim() || null;
   // Hablando no tiene sentido «como te conté por teléfono» ni «por acá».
   const hablado = texto
