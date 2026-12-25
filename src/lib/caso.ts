@@ -1,6 +1,6 @@
 // Lo que necesita la ficha del caso: sus pestañas y la cronología de actuaciones.
 import { diasEntre, fechaDeInstante } from './fechas';
-import type { Caso, Entrevista, Movimiento, Nota, Presentacion } from './tipos';
+import type { AvisoCliente, Caso, Entrevista, Movimiento, Nota, Presentacion } from './tipos';
 
 export type VistaCaso = 'resumen' | 'analisis' | 'actuaciones' | 'documentos' | 'plazos';
 
@@ -25,6 +25,7 @@ export type Hecho =
   | { clase: 'movimiento'; clave: string; fecha: string; movimiento: MovimientoDeCaso }
   | { clase: 'entrevista'; clave: string; fecha: string; entrevista: Entrevista }
   | { clase: 'presentacion'; clave: string; fecha: string; titulo: string }
+  | { clase: 'aviso'; clave: string; fecha: string; aviso: AvisoCliente }
   | { clase: 'nota'; clave: string; fecha: string; nota: Nota };
 
 /**
@@ -38,6 +39,8 @@ export function cronologiaDelCaso(d: {
   notas: Nota[];
   /** Escritos del caso; los presentados sin expediente no tienen movimiento y se muestran acá. */
   escritos?: ({ id: string; titulo: string } & Presentacion)[];
+  /** Lo que se le avisó al cliente; lo que se prefirió no avisar no va. */
+  avisos?: AvisoCliente[] | null;
 }): Hecho[] {
   const filas: { hecho: Hecho; rango: number; instante: number }[] = [
     { hecho: { clase: 'inicio', clave: 'inicio', fecha: d.caso.fecha_inicio }, rango: 0, instante: 0 },
@@ -56,6 +59,13 @@ export function cronologiaDelCaso(d: {
         ? [{ hecho: { clase: 'presentacion' as const, clave: `p-${e.id}`, fecha: e.presentado_el, titulo: e.titulo }, rango: 1, instante: 0 }]
         : [],
     ),
+    ...(d.avisos ?? [])
+      .filter((a) => a.estado === 'mandado')
+      .map((a) => ({
+        hecho: { clase: 'aviso' as const, clave: `a-${a.id}`, fecha: fechaDeInstante(a.created_at), aviso: a },
+        rango: 1,
+        instante: Date.parse(a.created_at),
+      })),
     ...d.notas.map((n) => ({
       hecho: { clase: 'nota' as const, clave: `n-${n.id}`, fecha: fechaDeInstante(n.created_at), nota: n },
       rango: 1,

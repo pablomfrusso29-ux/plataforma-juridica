@@ -69,8 +69,26 @@ export type Caso = {
   resultado_detalle: string | null;
   fecha_inicio: string;
   fecha_cierre: string | null;
+  /** Cómo acordaron avisarle; nulo si no se eligió. Falta si la base no tiene la migración. */
+  medio_aviso?: MedioAviso | null;
+  /** El horario para llamar o el otro teléfono. */
+  medio_aviso_detalle?: string | null;
   created_at: string;
   updated_at: string;
+};
+
+export type MedioAviso = 'whatsapp' | 'persona' | 'llamada' | 'otro';
+
+/** Un aviso al cliente que el abogado confirmó, o que prefirió no mandar. */
+export type AvisoCliente = {
+  id: string;
+  caso_id: string;
+  clase: 'movimiento' | 'delicado' | 'sin_novedades' | 'respuesta';
+  /** 'm-<movimiento>' o 'p-<escrito>'. */
+  hecho: string | null;
+  estado: 'mandado' | 'omitido';
+  texto: string | null;
+  created_at: string;
 };
 
 export type DatosCaso = Pick<Caso, 'cliente_id' | 'titulo' | 'materia' | 'contraparte' | 'descripcion' | 'fecha_inicio'>;
