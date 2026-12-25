@@ -3,7 +3,8 @@
  *
  * Solo se cargan plazos cuyo texto pudimos leer. Los de la Ley 147 se
  * cotejaron el 21/12/2026 con la edición digital oficial de la Legislatura, y
- * los de las Leyes 141 y 133 el 23/12/2026. El de la Ley 962 se leyó el
+ * los de las Leyes 141 y 133 el 23/12/2026. El art. 646 de la Ley 147
+ * (apelación laboral) se leyó en esa misma edición el 25/12/2026. El de la Ley 962 se leyó el
  * 24/12/2026 en el texto actualizado de SAIJ (Ministerio de Justicia).
  * Cuando la fuente no es el texto oficial, `fuente.oficial` es false y la app
  * lo muestra.
@@ -348,11 +349,22 @@ export const REGLAS: Regla[] = [
   {
     id: 'civ-apelacion-definitiva',
     fuero: 'civil',
-    titulo: 'Apelación de sentencia definitiva (recurso fundado)',
+    titulo: 'Apelación de sentencia definitiva civil o comercial (recurso fundado)',
     dias: 15,
     tipoDias: 'habiles_judiciales',
     desde: 'la notificación de la sentencia',
     fuente: { ...CPCC_OFICIAL, norma: 'Ley 147 (TDF), art. 275.1' },
+    nota: 'No sirve para el juicio laboral, que tiene 6 días (art. 646), ni para el sumarísimo, que tiene 5 (art. 433.2).',
+  },
+  {
+    id: 'lab-apelacion-definitiva',
+    fuero: 'civil',
+    titulo: 'Apelación de sentencia definitiva laboral',
+    dias: 6,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación de la sentencia',
+    fuente: { ...CPCC_OFICIAL, url: `${CPCC_OFICIAL.url}#page=86`, norma: 'Ley 147 (TDF), art. 646' },
+    nota: 'El art. 646 (último párrafo, agregado por la Ley 552) fija 6 días para apelar las sentencias definitivas y las resoluciones sobre medidas cautelares en el juicio laboral.',
   },
   {
     id: 'civ-contestacion-apelacion',
