@@ -115,6 +115,8 @@ describe('reglas', () => {
     assert.equal(vence('lab-apelacion-definitiva'), '2026-11-10');
     assert.equal(vence('civ-apelacion-definitiva'), '2026-11-24');
     assert.match(buscarRegla('civ-apelacion-definitiva')!.nota!, /laboral.*art\. 646/);
+    assert.match(buscarRegla('civ-apelacion-definitiva')!.nota!, /alimentos.*art\. 433\.2/);
+    assert.match(buscarRegla('civ-apelacion-sumarisimo')!.nota!, /alimentos.*2734\/20/);
   });
 
   it('los plazos de la Ley 147 leídos el 25/12/2026 tienen los días, el artículo y la página cotejados', () => {
