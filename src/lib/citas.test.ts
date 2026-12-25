@@ -52,6 +52,7 @@ test('el Tribunal de Cuentas queda fuera, con la misma regla que el servidor', (
   assert.ok(esDelTribunalDeCuentas('https://www1.tcptdf.gob.ar/algo'));
   assert.ok(esDelTribunalDeCuentas('https://www.tcptdf.gob.ar/'));
   assert.ok(esDelTribunalDeCuentas('https://tcptdf-my.sharepoint.com/x'));
+  assert.ok(esDelTribunalDeCuentas('https://tcptdf.sharepoint.com/sites/x'));
   assert.ok(!esDelTribunalDeCuentas('https://api.ptn.gob.ar/files/1.PDF'));
   assert.ok(!esDelTribunalDeCuentas(null));
   assert.ok(servidor.includes(`const HOSTS_TRIBUNAL_DE_CUENTAS = ${HOSTS_TRIBUNAL_DE_CUENTAS.toString()};`));

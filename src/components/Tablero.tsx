@@ -180,7 +180,9 @@ function Contenido({
       </View>
     );
   }
-  if (estado.tipo === 'pendiente') return <TextoSuave>Esperando el análisis…</TextoSuave>;
+  if (estado.tipo === 'pendiente') {
+    return <TextoSuave>Este apartado lo completa la IA, si la usás: en «Fuentes», elegí las que sirven y tocá «Analizar con IA».</TextoSuave>;
+  }
   if (estado.tipo === 'error') {
     return (
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
@@ -625,11 +627,16 @@ export function ContenidoApartado({
     const { total, cotejadas } = cuentaDeCotejo(fuentes);
     const tipo = TIPOS_FUENTE.find((t) => t.id === vigente.tipo);
     const recorta = !!vigente.posicion || vigente.sinCotejar;
+    // Antes del análisis no hay clases vacías que mostrar.
+    if (!p.tablero_estado && fuentes.length === 0) return null;
     const vacio = recorta && CLASES_FUENTE.every((c) => filtrados[c].visibles.length === 0);
     // Sin filtro se ven todas las clases, también las que no tienen nada.
-    const clases = CLASES_FUENTE.filter((c) => (tipo ? c === tipo.clase : true) && (!recorta || filtrados[c].visibles.length > 0));
+    const clases = CLASES_FUENTE.filter((c) => (tipo ? c === tipo.clase : true) && ((!recorta && !!p.tablero_estado) || filtrados[c].visibles.length + (recorta ? 0 : filtrados[c].descartadas.length) > 0));
     return (
-      <View style={{ paddingBottom: 8 }}>
+      <View style={{ paddingTop: 16, paddingBottom: 8 }}>
+        <Text accessibilityRole="header" style={{ paddingHorizontal: MARGEN, fontSize: 17, lineHeight: 23, fontWeight: '700', color: color.texto }}>
+          Fuentes del caso
+        </Text>
         {cotejadas > 0 ? (
           <Text style={{ paddingHorizontal: MARGEN, fontSize: 15, color: color.textoSuave }}>
             {cotejadas} de {total} cotejadas

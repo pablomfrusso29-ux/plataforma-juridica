@@ -7,8 +7,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AnalizarConIA } from '@/components/AnalizarConIA';
 import { MatrizArgumentos } from '@/components/Argumentos';
+import { BuscarPorVoces } from '@/components/BuscarPorVoces';
 import { PanelDocumento } from '@/components/CitaVerificable';
+import { ProblemaSinIA } from '@/components/ProblemaSinIA';
 import { SeccionFaltaSaber, useCargasDeRespuestas } from '@/components/Respuestas';
 import {
   AccionesDeFuente,
@@ -56,6 +59,7 @@ import {
   type Apartado,
 } from '@/lib/tablero';
 import { filtroVigente, fuentesVisibles, pasaElFiltro, SIN_FILTRO, type FiltroFuentes } from '@/lib/filtroFuentes';
+import { trabajaPorVoces } from '@/lib/porVoces';
 import { estadoDeFaltaSaber } from '@/lib/respuestas';
 import { type FuenteProblema, type Problema } from '@/lib/tipos';
 import { aceptarYAgendar, useAgendarPlazos } from '@/lib/useAgendarPlazos';
@@ -76,7 +80,7 @@ export default function TableroAnalisis() {
   const insets = useSafeAreaInsets();
   const [ahora, setAhora] = useState(() => Date.now());
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
-  const [apartado, setApartado] = useState<Apartado>(() => APARTADOS.find((a) => a.id === pedido)?.id ?? 'hacer');
+  const [apartadoElegido, setApartado] = useState<Apartado | null>(() => APARTADOS.find((a) => a.id === pedido)?.id ?? null);
   const [elegidoId, setElegidoId] = useState<string | null>(problemaPedido ?? null);
   const [verDescartados, setVerDescartados] = useState(false);
   const [reanalizando, setReanalizando] = useState(false);
@@ -86,7 +90,6 @@ export default function TableroAnalisis() {
   /** En celular: cuánto se bajó y el alto del encabezado, para volver al inicio del apartado. */
   const bajada = useRef(0);
   const altoEncabezado = useRef(0);
-  const pedidos = useRef(new Set<string>());
   /** Problemas con un pedido de armado en camino, para no mandarlo dos veces. */
   const enCamino = useRef(new Set<string>());
   const [pidiendo, setPidiendo] = useState<string[]>([]);
@@ -113,18 +116,6 @@ export default function TableroAnalisis() {
     return () => clearInterval(t);
   }, [enCurso, recargar]);
 
-  // Pedir el tablero de cada problema nuevo (una sola vez por problema).
-  useEffect(() => {
-    if (analizando) return;
-    for (const p of problemas) {
-      if (p.estado === 'descartado' || p.tablero_estado || pedidos.current.has(p.id)) continue;
-      pedidos.current.add(p.id);
-      pedirTablero(p.id)
-        .catch((e) => setErrorAccion(e instanceof Error ? e.message : String(e)))
-        .finally(() => recargar());
-    }
-  }, [problemas, analizando, recargar]);
-
   async function accion(f: () => Promise<unknown>) {
     setErrorAccion(null);
     try {
@@ -136,11 +127,12 @@ export default function TableroAnalisis() {
     }
   }
 
-  async function armar(problemaId: string) {
+  /** Con soloElegidas la IA lee solo lo marcado; en false busca todo; sin indicar, retoma lo que se cortó. */
+  async function armar(problemaId: string, soloElegidas?: boolean) {
     if (enCamino.current.has(problemaId)) return;
     enCamino.current.add(problemaId);
     setPidiendo([...enCamino.current]);
-    await accion(() => pedirTablero(problemaId));
+    await accion(() => pedirTablero(problemaId, soloElegidas));
     enCamino.current.delete(problemaId);
     setPidiendo([...enCamino.current]);
   }
@@ -169,6 +161,8 @@ export default function TableroAnalisis() {
   const p = activos.find((x) => x.id === elegidoId) ?? activos[0] ?? null;
   const fuentes = p ? datos.fuentes.filter((f) => f.problema_id === p.id) : [];
   const visibles = fuentesVisibles(fuentes);
+  // Sin análisis todavía, se empieza por elegir las fuentes.
+  const apartado = apartadoElegido ?? (p && !p.tablero_estado ? 'fuentes' : 'hacer');
   // La fuente abierta se lee de los datos frescos (puede cambiar su decisión).
   // En escritorio, si no se eligió ninguna, se muestra la primera de la lista.
   // La matriz de argumentos usa todo el ancho.
@@ -207,6 +201,11 @@ export default function TableroAnalisis() {
     };
   }
 
+  /** Si eligió fuentes por voces, al reanalizar la IA sigue leyendo solo las elegidas. */
+  function porVoces(x: Problema) {
+    return trabajaPorVoces((datos?.fuentes ?? []).filter((f) => f.problema_id === x.id));
+  }
+
   function botonesProblema(p: Problema) {
     const casoDeConsulta = consulta?.caso_id ?? null;
     return (
@@ -239,7 +238,7 @@ export default function TableroAnalisis() {
             titulo="Pasar a escrito"
             variante="secundario"
             chico
-            deshabilitado={p.tablero_estado !== 'listo'}
+            deshabilitado={tableroEnCurso(p, ahora)}
             onPress={() =>
               router.push({
                 pathname: '/clientes/[clienteId]/consultas/[consultaId]/escrito',
@@ -248,13 +247,13 @@ export default function TableroAnalisis() {
             }
           />
         ) : null}
-        {!tableroEnCurso(p, ahora) && !errorDelTablero(p, ahora) && p.estado !== 'descartado' ? (
+        {p.tablero_estado && !tableroEnCurso(p, ahora) && !errorDelTablero(p, ahora) && p.estado !== 'descartado' ? (
           <Boton
             titulo="Reanalizar"
             variante="texto"
             chico
             cargando={pidiendo.includes(p.id)}
-            onPress={() => armar(p.id)}
+            onPress={() => armar(p.id, porVoces(p))}
           />
         ) : null}
         {p.estado === 'propuesto' ? (
@@ -275,7 +274,6 @@ export default function TableroAnalisis() {
 
   const reanalizarTodo = async () => {
     setReanalizando(true);
-    pedidos.current.clear();
     await accion(() => analizarConsulta(consultaId));
     setReanalizando(false);
   };
@@ -286,6 +284,7 @@ export default function TableroAnalisis() {
     if (ancha || bajada.current > inicio) desplazable.current?.scrollTo({ y: inicio, animated: false });
   }
 
+  const textoAnalizar = consulta.analisis_estado ? 'Reanalizar la consulta' : 'Analizar la consulta con IA';
   const generarInforme = (
     <Boton
       titulo="Generar informe"
@@ -471,11 +470,22 @@ export default function TableroAnalisis() {
                 armando={tableroEnCurso(p, ahora) || pidiendo.includes(p.id)}
                 onReanalizar={async () => {
                   elegirApartado('hacer');
-                  await armar(p.id);
+                  await armar(p.id, porVoces(p));
                 }}
               />
             </View>
           ) : null}
+          {/* Queda montado para no perder los resultados al mirar otro apartado. */}
+          <View key={`voces-${p.id}`} style={{ display: apartado === 'fuentes' ? 'flex' : 'none' }}>
+            <BuscarPorVoces
+              problemaId={p.id}
+              guardadas={datos.voces.filter((v) => v.problema_id === p.id)}
+              fuentes={fuentes}
+              sinAnalisis={!p.tablero_estado}
+              margen={20}
+              recargar={recargar}
+            />
+          </View>
           {apartado === 'argumentos' || apartado === 'saber' ? null : (
             <ContenidoApartado
               // Al cambiar de problema no quedan datos cargados del anterior.
@@ -519,6 +529,36 @@ export default function TableroAnalisis() {
               }}
             />
           )}
+          {apartado === 'fuentes' ? (
+            <AnalizarConIA
+              fuentes={fuentes}
+              armando={tableroEnCurso(p, ahora) || pidiendo.includes(p.id)}
+              margen={20}
+              onAnalizar={async () => {
+                elegirApartado('hacer');
+                await armar(p.id, true);
+              }}
+              onBuscarTodo={async () => {
+                elegirApartado('hacer');
+                await armar(p.id, false);
+              }}
+            />
+          ) : null}
+        </View>
+      ) : null}
+      {/* Sin problemas todavía: se define a mano, sin IA. */}
+      {!p && !analizando ? (
+        <View style={[panel, { padding: 20, gap: 14 }]}>
+          <Text accessibilityRole="header" style={{ fontSize: 20, lineHeight: 26, fontWeight: '700', color: color.texto }}>
+            Definí el problema
+          </Text>
+          <ProblemaSinIA
+            consulta={consulta}
+            onCreado={async (id) => {
+              setElegidoId(id);
+              await recargar();
+            }}
+          />
         </View>
       ) : null}
 
@@ -542,7 +582,7 @@ export default function TableroAnalisis() {
         : null}
       {!ancha ? (
         <View style={{ gap: 4, alignItems: 'flex-start' }}>
-          <Boton titulo="Reanalizar la consulta" variante="texto" chico cargando={reanalizando} deshabilitado={analizando} onPress={reanalizarTodo} />
+          <Boton titulo={textoAnalizar} variante="texto" chico cargando={reanalizando} deshabilitado={analizando} onPress={reanalizarTodo} />
           <Text style={{ paddingHorizontal: 12, fontSize: 14, lineHeight: 20, color: color.textoSuave }}>{LEYENDA_IA}</Text>
         </View>
       ) : null}
@@ -612,7 +652,7 @@ export default function TableroAnalisis() {
               accessibilityState={{ disabled: analizando || reanalizando, busy: reanalizando }}
               onPress={reanalizarTodo}
               style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, opacity: pressed || analizando || reanalizando ? 0.6 : 1 })}>
-              <Text style={{ fontSize: 15, fontWeight: '600', color: '#FFFFFF' }}>{reanalizando ? 'Reanalizando…' : 'Reanalizar la consulta'}</Text>
+              <Text style={{ fontSize: 15, fontWeight: '600', color: '#FFFFFF' }}>{reanalizando ? 'Analizando…' : textoAnalizar}</Text>
             </Pressable>
             <Text style={{ paddingHorizontal: 14, fontSize: 13, lineHeight: 19, color: noche.texto }}>
               Conserva los problemas y las fuentes que ya decidiste, las citas cotejadas, tus argumentos y tus respuestas.

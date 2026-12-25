@@ -29,7 +29,10 @@ import type {
   FuenteProblema,
   PapelFuente,
   TextosArgumento,
+  FuentePorVoces,
+  MarcaDeFuente,
   VozDeProblema,
+  VozPropuesta,
   DatosFuente,
   Fuente,
   FuenteEncontrada,
@@ -605,9 +608,57 @@ export async function borrarEscritoProblema(id: string) {
   o(await supabase.from('problema_escritos').delete().eq('id', id).select('id'));
 }
 
-/** Pide al servidor que arme (o rearme) el tablero de un problema. */
-export async function pedirTablero(problemaId: string) {
-  await llamarServidor({ problema_id: problemaId, accion: 'tablero' }, 'analizar-consulta');
+/**
+ * Pide al servidor que arme (o rearme) el tablero de un problema. Con
+ * `soloElegidas` en true la IA lee solo las fuentes que eligió el abogado; en
+ * false busca todo; sin indicar, retoma lo que haya quedado a medias.
+ */
+export async function pedirTablero(problemaId: string, soloElegidas?: boolean) {
+  await llamarServidor(
+    { problema_id: problemaId, accion: 'tablero', ...(soloElegidas === undefined ? {} : { solo_elegidas: soloElegidas }) },
+    'analizar-consulta',
+  );
+}
+
+// --- Buscar por voces (sin IA) ------------------------------------------------------
+
+/** Define un problema a mano y devuelve su id. */
+export async function crearProblemaSinIA(d: { consultaId: string; titulo: string; materia: string; hechos: string; pretension: string }): Promise<string> {
+  return o(
+    await supabase.rpc('crear_problema_sin_ia', {
+      p_consulta_id: d.consultaId,
+      p_titulo: d.titulo,
+      p_materia: d.materia,
+      p_hechos: d.hechos,
+      p_pretension: d.pretension,
+    }),
+  ) as string;
+}
+
+export async function vocesPropuestas(problemaId: string): Promise<VozPropuesta[]> {
+  return o(await supabase.rpc('voces_del_problema', { p_problema_id: problemaId })) as VozPropuesta[];
+}
+
+/** Guarda las voces tildadas y trae lo vinculado a ellas. */
+export async function buscarPorVoces(problemaId: string, voces: number[]): Promise<FuentePorVoces[]> {
+  o(await supabase.rpc('guardar_voces_del_problema', { p_problema_id: problemaId, p_voces: voces }));
+  return o(await supabase.rpc('fuentes_por_voces', { p_problema_id: problemaId, p_voces: voces })) as FuentePorVoces[];
+}
+
+/** Suma la fuente al caso, cambia su marca o, con null, la quita. */
+export async function marcarFuentePorVoces(
+  problemaId: string,
+  f: Pick<FuentePorVoces, 'fuente_tipo' | 'fuente_id'>,
+  marca: MarcaDeFuente | null,
+) {
+  o(
+    await supabase.rpc('marcar_fuente_por_voces', {
+      p_problema_id: problemaId,
+      p_tipo: f.fuente_tipo,
+      p_fuente_id: f.fuente_id,
+      p_marca: marca,
+    }),
+  );
 }
 
 async function listarArgumentos(problemaIds: string[]): Promise<Argumento[] | null> {
