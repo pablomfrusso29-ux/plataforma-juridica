@@ -64,6 +64,23 @@ export function medioDelCaso(c: CasoConMedio): MedioAviso | 'apagado' {
   return c.medio_aviso ?? (esCasoProtegido(c) ? 'apagado' : 'whatsapp');
 }
 
+export type CasoDelCliente = CasoConMedio & Pick<Caso, 'id' | 'medio_aviso_detalle'>;
+
+/**
+ * Lo que hay que respetar antes de escribirle o llamar a un cliente. El
+ * teléfono es uno solo: alcanza con un caso, aunque esté cerrado.
+ */
+export function cuidadosDelCliente<C extends CasoDelCliente>(casos: C[], sinCaso: ProblemaDelCaso[]) {
+  return {
+    /** Casos de violencia en los que falta acordar el medio. */
+    porAcordar: casos.filter((c) => medioDelCaso(c) === 'apagado'),
+    /** Los que acordaron otra cosa que su WhatsApp de siempre. */
+    acordados: casos.filter((c) => c.medio_aviso && c.medio_aviso !== 'whatsapp'),
+    /** Una consulta de violencia que todavía no es un caso: no hay dónde guardar el medio. */
+    consulta: sinCaso.some((p) => esCasoProtegido({ titulo: p.titulo, materia: null, descripcion: null, problemas: [p] })),
+  };
+}
+
 // --- Qué pasó -------------------------------------------------------------------
 
 /** Del más nuevo al más viejo. Las notas y lo que todavía no pasó no cuentan. */

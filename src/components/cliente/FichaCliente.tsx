@@ -8,8 +8,9 @@ import { CifrasDelMes, Cronometro } from '@/components/Honorarios';
 import { Enlace, Item, Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Cargando, Etiqueta, Fila, Lista, Pantalla, TextoSuave } from '@/components/ui';
+import { cuidadosDelCliente } from '@/lib/avisosCliente';
 import { casosPorUrgencia, sucesosDelCaso, type CasoConProximo, type CasoDeLista, type ConsultaDeLista } from '@/lib/clientes';
-import { borrarCliente, clienteConPendientes, honorariosDeCliente } from '@/lib/datos';
+import { borrarCliente, clienteConPendientes, honorariosDeCliente, paraContactar } from '@/lib/datos';
 import { nombreDeEtapa } from '@/lib/etapas';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
 import { numeroDeWhatsApp } from '@/lib/mensajeCliente';
@@ -18,12 +19,16 @@ import { NOMBRE_RESULTADO, NOMBRE_TIPO_CLIENTE, type Cliente } from '@/lib/tipos
 import { useCarga } from '@/lib/useCarga';
 
 import { CajaFecha } from './CajaFecha';
+import { CuidadoAlContactar } from './CuidadoAlContactar';
 
 export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBorrar: () => void }) {
   const { datos, error, cargando, recargar } = useCarga(async () => {
     const [cliente, honorarios] = await Promise.all([clienteConPendientes(clienteId), honorariosDeCliente(clienteId)]);
     return { cliente, honorarios };
   }, clienteId);
+  const contacto = useCarga(async () => ({ clienteId, ...(await paraContactar(clienteId)) }), clienteId);
+  /** El enlace que tocó y no se abrió, y de qué cliente era. */
+  const [frenado, setFrenado] = useState<{ clienteId: string; url: string } | null>(null);
   const [verCerrados, setVerCerrados] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
 
@@ -54,6 +59,11 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
   const resumen = resumenDelMes({ mes, ...datos.honorarios });
   const telefono = c.telefono?.replace(/[^\d+]/g, '') ?? '';
 
+  // Mientras no se sepa si es seguro, no se abre: el panel dice qué falta.
+  const cuidados = contacto.datos?.clienteId === clienteId && !contacto.error ? cuidadosDelCliente(contacto.datos.casos, contacto.datos.sinCaso) : null;
+  const libre = !!cuidados && !cuidados.porAcordar.length && !cuidados.acordados.length && !cuidados.consulta;
+  const contactar = (url: string) => (libre ? Linking.openURL(url) : setFrenado({ clienteId, url }));
+
   return (
     <Pantalla
       arriba={false}
@@ -71,11 +81,11 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
               titulo="WhatsApp"
               variante="secundario"
               chico
-              onPress={() => Linking.openURL(`https://wa.me/${numeroDeWhatsApp(c.telefono) ?? telefono.replace('+', '')}`)}
+              onPress={() => contactar(`https://wa.me/${numeroDeWhatsApp(c.telefono) ?? telefono.replace('+', '')}`)}
             />
           ) : null}
           {telefono ? (
-            <Boton titulo="Llamar" variante="secundario" chico onPress={() => Linking.openURL(`tel:${telefono}`)} />
+            <Boton titulo="Llamar" variante="secundario" chico onPress={() => contactar(`tel:${telefono}`)} />
           ) : null}
           <Boton
             titulo="Nuevo caso"
@@ -87,6 +97,16 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
         </>
       }>
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
+      {frenado?.clienteId === clienteId ? (
+        <CuidadoAlContactar
+          key={frenado.url}
+          url={frenado.url}
+          cuidados={cuidados}
+          error={contacto.error}
+          recargar={contacto.recargar}
+          onCerrar={() => setFrenado(null)}
+        />
+      ) : null}
 
       <Lista titulo="Sus casos, por lo próximo que hay que hacer">
         {abiertos.length === 0 ? (
