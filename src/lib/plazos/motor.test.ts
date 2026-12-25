@@ -105,6 +105,18 @@ describe('reglas', () => {
     }
   });
 
+  it('la sentencia laboral se apela en 6 días y la civil en 15 (Ley 147, arts. 646 y 275.1)', () => {
+    const vence = (id: string) => {
+      const r = buscarRegla(id)!;
+      return calcularPlazo({ notificacion: '2026-11-02', dias: r.dias, fuero: r.fuero }).vencimiento;
+    };
+    assert.equal(buscarRegla('lab-apelacion-definitiva')!.dias, 6);
+    assert.match(buscarRegla('lab-apelacion-definitiva')!.fuente.norma, /art\. 646/);
+    assert.equal(vence('lab-apelacion-definitiva'), '2026-11-10');
+    assert.equal(vence('civ-apelacion-definitiva'), '2026-11-24');
+    assert.match(buscarRegla('civ-apelacion-definitiva')!.nota!, /laboral.*art\. 646/);
+  });
+
   it('cada regla de las Leyes 141 y 133 abre la página de su artículo, y el artículo dice esos días', () => {
     const enLetras: Record<number, string> = {
       5: 'cinco (5)', 10: 'diez (10)', 15: 'quince (15)', 30: 'treinta (30)', 45: 'cuarenta y cinco (45)', 90: 'noventa (90)',
