@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { fechaDelEncabezado, fechasLimite, loQueSigue, ordenarQueHacer, paraAgendar, pasosEnOrden } from './que-hacer';
+import { fechaDelEncabezado, fechasLimite, loQueSigue, ordenarQueHacer, paraAgendar, pasosEnOrden, plazoParaAgendar, POR_CONFIRMAR, yaAgendado } from './que-hacer';
 import { semaforo } from './tablero';
 import type { PasoGuardado, PlazoSugerido, Problema } from './tipos';
 
@@ -81,6 +81,29 @@ test('al agendar usa la próxima fecha y solo pone la norma si la fija', () => {
   assert.equal(antes.fecha, '2026-12-17');
   assert.match(antes.calculado?.norma ?? '', /Ley 962/);
   assert.equal(paraAgendar(primero!, p(), '2026-12-28').fecha, '2026-12-28');
+});
+
+test('al aceptar el problema se agenda el paso que vence, con su norma', () => {
+  // Desde el 15/12 corre primero el plazo de la norma.
+  const legal = plazoParaAgendar(p({ plazo_sugerido: { ...plazo, dias_informados: 5 } }), [], '2026-12-15');
+  assert.ok(legal && legal !== 'ya-esta');
+  assert.deepEqual([legal.titulo, legal.fecha, legal.calculado?.plazo_dias], ['Elegir con la clienta', '2026-12-17', 5]);
+  assert.match(legal.calculado!.norma, /Ley 962/);
+  // El que solo indicó la notificación va sin norma y avisa que falta confirmarlo.
+  assert.deepEqual(plazoParaAgendar(p(), [], HOY), { titulo: `Elegir con la clienta${POR_CONFIRMAR}`, fecha: '2026-12-24', calculado: null });
+  // Si ningún paso cumple el plazo, el vencimiento se agenda igual.
+  const sinPaso = plazoParaAgendar(p({ estrategia: [paso('Reunir la documentación')] }), [], '2026-12-15');
+  assert.ok(sinPaso && sinPaso !== 'ya-esta' && sinPaso.titulo.startsWith('Vence el plazo: Multa'));
+});
+
+test('no agenda dos veces ni inventa una fecha', () => {
+  assert.equal(plazoParaAgendar(p(), ['Elegir con la clienta'], HOY), 'ya-esta');
+  assert.equal(plazoParaAgendar(p(), [], '2026-12-28'), null, 'ya vencieron todas');
+  assert.equal(plazoParaAgendar(p({ plazo_sugerido: null }), [], HOY), null);
+  // El tablero lo muestra como agendado aunque después se elija una opción.
+  const { primero } = ordenarQueHacer(p({ decisiones: { 'Elegir con la clienta': 'Apelar' } }), HOY);
+  assert.ok(yaAgendado([`Elegir con la clienta${POR_CONFIRMAR}`], primero!));
+  assert.ok(!yaAgendado(['Otra cosa'], primero!));
 });
 
 test('el servidor pide y guarda los mismos datos de cada paso', () => {

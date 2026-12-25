@@ -6,6 +6,7 @@ import type { MovimientoDeCaso } from './caso';
 import type { ClienteDeLista } from './clientes';
 import { etapaDelPaso, type Guia } from './etapas';
 import { hoyISO, sumarDias } from './fechas';
+import type { ParaAgendar } from './que-hacer';
 import { interpretarMovimiento, type MovimientoIA, type MovimientoPropuesto } from './kayen/movimiento';
 import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
 import { calcularCaducidad, valoresParaEscrito, type EstadoCaducidad } from './plazos/caducidad';
@@ -42,6 +43,7 @@ import type {
   Nota,
   Parte,
   PausaExpediente,
+  Presentacion,
   Vencimiento,
   VencimientoConCaso,
   RolParte,
@@ -230,7 +232,7 @@ export type DetalleCaso = {
   citas: FuenteProblema[];
   argumentos: Argumento[];
   /** Escritos armados con los modelos desde un expediente (sin el cuerpo). */
-  escritos: Pick<Escrito, 'id' | 'expediente_id' | 'titulo' | 'updated_at'>[];
+  escritos: Pick<Escrito, 'id' | 'expediente_id' | 'titulo' | 'updated_at' | 'presentado_el' | 'presentado_en'>[];
 };
 
 export async function detalleCaso(id: string): Promise<DetalleCaso> {
@@ -247,7 +249,7 @@ export async function detalleCaso(id: string): Promise<DetalleCaso> {
       .order('fecha', { ascending: false }),
     supabase
       .from('escritos')
-      .select('id, expediente_id, titulo, updated_at')
+      .select('id, expediente_id, titulo, updated_at, presentado_el, presentado_en')
       .eq('caso_id', id)
       .order('updated_at', { ascending: false }),
   ]);
@@ -541,7 +543,7 @@ export async function descartarCarga(id: string) {
 async function listarProyectos(problemaIds: string[]): Promise<EscritoProblema[]> {
   const r = await supabase
     .from('problema_escritos')
-    .select('id, user_id, problema_id, tipo, titulo, lado, paso, estado, error, iniciado_at, redactado_at, editado_at, created_at')
+    .select('id, user_id, problema_id, tipo, titulo, lado, paso, estado, error, iniciado_at, redactado_at, editado_at, created_at, presentado_el, presentado_en')
     .in('problema_id', problemaIds)
     .order('created_at', { ascending: false });
   // Sin la migración de redacción, todo sigue sin escritos.
@@ -1121,6 +1123,19 @@ export async function agregarVencimientoCalculado(v: {
   o(await supabase.from('vencimientos').insert({ ...v, origen: 'calculado' }).select('id'));
 }
 
+/** Agenda el plazo del problema en su caso, una sola vez; con null deja anotado que ya estaba. */
+export async function agendarPlazoDelProblema(problemaId: string, v: ParaAgendar | null) {
+  o(
+    await supabase.rpc('agendar_plazo_problema', {
+      p_problema_id: problemaId,
+      ...(v ? { p_titulo: v.titulo, p_fecha: v.fecha } : {}),
+      ...(v?.calculado
+        ? { p_plazo_dias: v.calculado.plazo_dias, p_tipo_dias: v.calculado.tipo_dias, p_norma: v.calculado.norma }
+        : {}),
+    }),
+  );
+}
+
 export async function marcarVencimiento(id: string, cumplido: boolean) {
   o(await supabase.from('vencimientos').update({ cumplido }).eq('id', id).select('id'));
 }
@@ -1137,6 +1152,17 @@ function nombreSeguro(nombre: string) {
   return nombre.normalize('NFD').replace(/[^\w.-]+/g, '_').slice(-120);
 }
 
+/** Sube un archivo a la carpeta del expediente, sin registrarlo todavía. */
+async function subirArchivoDeExpediente(args: { userId: string; expedienteId: string; uri: string; nombre: string; mime: string | null }) {
+  const ruta = `${args.userId}/${args.expedienteId}/${Date.now()}-${nombreSeguro(args.nombre)}`;
+  const cuerpo = await (await fetch(args.uri)).arrayBuffer();
+  const subida = await supabase.storage.from('adjuntos').upload(ruta, cuerpo, {
+    contentType: args.mime ?? 'application/octet-stream',
+  });
+  if (subida.error) throw new Error(subida.error.message);
+  return { storage_path: ruta, nombre: args.nombre, mime: args.mime, tamano_bytes: cuerpo.byteLength };
+}
+
 export async function subirAdjunto(args: {
   userId: string;
   expedienteId: string;
@@ -1145,26 +1171,14 @@ export async function subirAdjunto(args: {
   nombre: string;
   mime: string | null;
 }) {
-  const ruta = `${args.userId}/${args.expedienteId}/${Date.now()}-${nombreSeguro(args.nombre)}`;
-  const cuerpo = await (await fetch(args.uri)).arrayBuffer();
-  const subida = await supabase.storage.from('adjuntos').upload(ruta, cuerpo, {
-    contentType: args.mime ?? 'application/octet-stream',
-  });
-  if (subida.error) throw new Error(subida.error.message);
+  const archivo = await subirArchivoDeExpediente(args);
   const r = await supabase
     .from('adjuntos')
-    .insert({
-      expediente_id: args.expedienteId,
-      movimiento_id: args.movimientoId,
-      storage_path: ruta,
-      nombre: args.nombre,
-      mime: args.mime,
-      tamano_bytes: cuerpo.byteLength,
-    })
+    .insert({ expediente_id: args.expedienteId, movimiento_id: args.movimientoId, ...archivo })
     .select('id');
   if (r.error) {
     // No dejar archivos huérfanos si falla el registro.
-    await supabase.storage.from('adjuntos').remove([ruta]);
+    await supabase.storage.from('adjuntos').remove([archivo.storage_path]);
     throw new Error(r.error.message);
   }
 }
@@ -1483,7 +1497,7 @@ export type Escrito = {
   cuerpo: string;
   valores: Record<string, string>;
   updated_at: string;
-};
+} & Presentacion;
 
 export async function listarEscritos(expedienteId: string): Promise<Escrito[]> {
   return o(
@@ -1508,6 +1522,90 @@ export async function guardarEscrito(
 
 export async function borrarEscrito(id: string) {
   o(await supabase.from('escritos').delete().eq('id', id).select('id'));
+}
+
+/** De dónde sale el escrito: redactado desde el análisis o armado con un modelo. */
+export type OrigenEscrito = 'proyecto' | 'modelo';
+
+export type DatosParaPresentar = {
+  expedientes: Pick<Expediente, 'id' | 'numero' | 'caratula' | 'tipo'>[];
+  /** Solo lo pendiente del caso. */
+  vencimientos: Pick<Vencimiento, 'id' | 'titulo' | 'fecha'>[];
+  tareas: Pick<Tarea, 'id' | 'titulo'>[];
+};
+
+export async function datosParaPresentar(casoId: string): Promise<DatosParaPresentar> {
+  const [expedientes, vencimientos, tareas] = await Promise.all([
+    supabase.from('expedientes').select('id, numero, caratula, tipo').eq('caso_id', casoId).order('created_at'),
+    supabase.from('vencimientos').select('id, titulo, fecha').eq('caso_id', casoId).eq('cumplido', false).order('fecha'),
+    supabase.from('tareas').select('id, titulo').eq('caso_id', casoId).eq('hecha', false).order('created_at'),
+  ]);
+  return { expedientes: o(expedientes), vencimientos: o(vencimientos), tareas: o(tareas) };
+}
+
+/**
+ * Deja el escrito como presentado: suma el movimiento «Escrito propio» con la
+ * constancia y cierra lo que se eligió. Sin expediente, la constancia queda en
+ * los documentos del análisis. Si algo falla, no queda nada a medias.
+ */
+export async function presentarEscrito(p: {
+  origen: OrigenEscrito;
+  escritoId: string;
+  userId: string;
+  fecha: string;
+  expedienteId: string | null;
+  /** Para guardar la constancia cuando no hay expediente. */
+  consultaId: string | null;
+  impulsa: boolean | null;
+  constancia: ArchivoAdjunto | null;
+  vencimientos: string[];
+  tareas: string[];
+}): Promise<void> {
+  let adjunto: { storage_path: string; nombre: string; mime: string | null; tamano_bytes: number } | null = null;
+  let deshacer = async () => {};
+  if (p.constancia && p.expedienteId) {
+    const { uri, name, mimeType } = p.constancia;
+    adjunto = await subirArchivoDeExpediente({ userId: p.userId, expedienteId: p.expedienteId, uri, nombre: name, mime: mimeType });
+    const ruta = adjunto.storage_path;
+    deshacer = async () => void (await supabase.storage.from('adjuntos').remove([ruta]));
+  } else if (p.constancia && p.consultaId) {
+    const { uri, name, mimeType } = p.constancia;
+    const id = await subirDocumento({ userId: p.userId, consultaId: p.consultaId, uri, nombre: name, mime: mimeType ?? 'application/pdf' });
+    deshacer = async () => {
+      const doc = o<Pick<DocumentoConsulta, 'id' | 'storage_path'>>(
+        await supabase.from('consulta_documentos').select('id, storage_path').eq('id', id).single(),
+      );
+      await borrarDocumento(doc);
+    };
+  }
+  const r = await supabase.rpc('presentar_escrito', {
+    p_fecha: p.fecha,
+    [p.origen === 'proyecto' ? 'p_proyecto' : 'p_escrito']: p.escritoId,
+    p_expediente: p.expedienteId,
+    p_impulsa: p.impulsa,
+    p_adjunto: adjunto,
+    p_vencimientos: p.vencimientos,
+    p_tareas: p.tareas,
+  });
+  if (r.error) {
+    await deshacer().catch(() => undefined);
+    throw new Error(r.error.message);
+  }
+}
+
+/** Quita la marca de presentado y borra el movimiento que se había cargado, con su constancia. */
+export async function quitarPresentacion(origen: OrigenEscrito, escritoId: string, movimientoId: string | null) {
+  if (movimientoId) {
+    const mov = o<Movimiento | null>(await supabase.from('movimientos').select('*, adjuntos(*)').eq('id', movimientoId).maybeSingle());
+    if (mov) await borrarMovimiento(mov);
+  }
+  o(
+    await supabase
+      .from(origen === 'proyecto' ? 'problema_escritos' : 'escritos')
+      .update({ presentado_el: null, presentado_en: null })
+      .eq('id', escritoId)
+      .select('id'),
+  );
 }
 
 /**

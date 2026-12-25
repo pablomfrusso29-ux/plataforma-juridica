@@ -432,6 +432,8 @@ export type Problema = {
   mensaje_cliente?: string | null;
   /** Desde cuándo se espera su respuesta; null si ya se cargó. */
   mensaje_cliente_at?: string | null;
+  /** Cuándo se agendó su plazo en el caso; null si falta. Falta si la base no tiene la migración. */
+  plazo_agendado_at?: string | null;
 };
 
 /** De dónde salió una respuesta de «Falta saber». */
@@ -642,4 +644,10 @@ export type EscritoProblema = {
   redactado_at: string | null;
   editado_at: string | null;
   created_at: string;
+} & Presentacion;
+
+/** Cuándo se presentó un escrito y con qué movimiento del expediente quedó. */
+export type Presentacion = {
+  presentado_el: string | null;
+  presentado_en: string | null;
 };

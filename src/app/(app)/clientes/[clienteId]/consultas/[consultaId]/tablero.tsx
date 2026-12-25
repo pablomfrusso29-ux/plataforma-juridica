@@ -21,7 +21,6 @@ import {
 import { color, noche, radio } from '@/components/tema';
 import { Aviso, Boton, Cargando, TextoSuave, useEscritorio } from '@/components/ui';
 import {
-  aceptarProblema,
   agregarFuenteAlArgumento,
   agregarFuenteAlCaso,
   agregarVencimiento,
@@ -59,6 +58,7 @@ import {
 import { filtroVigente, fuentesVisibles, pasaElFiltro, SIN_FILTRO, type FiltroFuentes } from '@/lib/filtroFuentes';
 import { estadoDeFaltaSaber } from '@/lib/respuestas';
 import { type FuenteProblema, type Problema } from '@/lib/tipos';
+import { aceptarYAgendar, useAgendarPlazos } from '@/lib/useAgendarPlazos';
 import { useCarga } from '@/lib/useCarga';
 
 const ANCHO_MENU = 220;
@@ -92,11 +92,12 @@ export default function TableroAnalisis() {
   const [pidiendo, setPidiendo] = useState<string[]>([]);
 
   const consulta = datos?.consulta;
+  const problemas = useMemo(() => datos?.problemas ?? [], [datos]);
+  useAgendarPlazos(problemas, (casoId) => (datos?.agendados ?? []).filter((v) => v.caso_id === casoId).map((v) => v.titulo), recargar, setErrorAccion);
   const analizando =
     consulta?.analisis_estado === 'generando' &&
     !!consulta.analisis_iniciado_at &&
     ahora - new Date(consulta.analisis_iniciado_at).getTime() < MINUTOS_REINTENTO * 60_000;
-  const problemas = useMemo(() => datos?.problemas ?? [], [datos]);
   const cargas = useCargasDeRespuestas(datos?.cargas, ahora, recargar);
   const enCurso =
     cargas.enCurso ||
@@ -226,7 +227,7 @@ export default function TableroAnalisis() {
                 if (casoDeConsulta) {
                   await vincularProblemaACaso(p.id, casoDeConsulta);
                 } else {
-                  const casoId = await aceptarProblema(p.id);
+                  const casoId = await aceptarYAgendar(p);
                   router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]', params: { clienteId, casoId } });
                 }
               })

@@ -30,7 +30,7 @@ export function Actuaciones({
   const { caso } = datos;
   const casoId = caso.id;
   const clienteId = caso.cliente_id;
-  const hechos = cronologiaDelCaso(datos);
+  const hechos = cronologiaDelCaso({ ...datos, escritos: [...datos.proyectos, ...datos.escritos] });
   const nombreExp = new Map(datos.expedientes.map((e) => [e.id, e.numero ? `Exp. ${e.numero}` : e.caratula]));
 
   const judiciales = new Set(datos.expedientes.filter((e) => e.tipo === 'judicial').map((e) => e.id));
@@ -57,6 +57,13 @@ export function Actuaciones({
         return <FilaEntrevista key={h.clave} en={h.entrevista} clienteId={clienteId} casoId={casoId} />;
       case 'nota':
         return <FilaNota key={h.clave} n={h.nota} onBorrar={() => accion(() => borrarNota(h.nota.id))} />;
+      case 'presentacion':
+        return (
+          <Item key={h.clave}>
+            <Text style={{ fontSize: 14, fontWeight: '500', color: color.texto }}>Escrito presentado: {h.titulo}</Text>
+            <TextoSuave chico>{formatoCorto(h.fecha)}</TextoSuave>
+          </Item>
+        );
       default:
         return (
           <Item key={h.clave}>

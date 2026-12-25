@@ -7,7 +7,6 @@ import { TarjetaProblema } from '@/components/TarjetaProblema';
 import { color } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Campo, Cargando, Columnas, Etiqueta, Pantalla, Rotulo, TextoSuave } from '@/components/ui';
 import {
-  aceptarProblema,
   actualizarConsulta,
   analizarConsulta,
   borrarConsulta,
@@ -18,6 +17,7 @@ import {
 } from '@/lib/datos';
 import { formatoCorto } from '@/lib/fechas';
 import { NOMBRE_ESTADO_ENTREVISTA, NOMBRE_TIPO_AUDIO, type Consulta, type TipoAudioEntrevista } from '@/lib/tipos';
+import { aceptarYAgendar } from '@/lib/useAgendarPlazos';
 import { useCarga } from '@/lib/useCarga';
 
 const MINUTOS_REINTENTO = 10;
@@ -232,7 +232,7 @@ export default function FichaConsulta() {
                           chico
                           onPress={() =>
                             accion(async () => {
-                              const casoId = await aceptarProblema(p.id);
+                              const casoId = await aceptarYAgendar(p);
                               router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]', params: { clienteId, casoId } });
                             })
                           }

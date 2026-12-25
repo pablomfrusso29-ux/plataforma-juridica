@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { formatoLargo, hoyISO } from '@/lib/fechas';
-import { fechasLimite, loQueSigue, ordenarQueHacer, type FechaLimite, type PasoAMostrar } from '@/lib/que-hacer';
+import { fechasLimite, loQueSigue, ordenarQueHacer, type FechaLimite, type PasoAMostrar, yaAgendado } from '@/lib/que-hacer';
 import { buscarRedaccion } from '@/lib/redaccion';
 import type { EscritoProblema, OpcionDePaso, Problema } from '@/lib/tipos';
 
@@ -246,7 +246,7 @@ function Botones({ x, agendable, principal, redaccion, acciones }: { x: PasoAMos
   const hecho = r ? redaccion?.escritos.find((e) => e.tipo === r.id && e.estado !== 'error') : undefined;
   const pedido = detalle ? `${paso.replace(/\.$/, '')}. ${detalle}` : paso;
   const variante = principal ? 'primario' : 'secundario';
-  const agendado = acciones.agendados?.includes(paso);
+  const agendado = !!acciones.agendados && yaAgendado(acciones.agendados, x);
   if (!r && !agendable) return null;
   return (
     <View style={fila}>

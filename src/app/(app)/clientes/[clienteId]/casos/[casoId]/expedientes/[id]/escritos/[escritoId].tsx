@@ -2,11 +2,12 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { Presentar } from '@/components/Presentar';
 import { Seccion } from '@/components/secciones';
 import { Aviso, Boton, BotonBorrar, Campo, Cargando, Pantalla, TextoSuave } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { borrarEscrito, datosDeCaducidad, datosParaEscrito, guardarEscrito, obtenerEscrito, obtenerExpediente, type Escrito } from '@/lib/datos';
-import type { Expediente } from '@/lib/tipos';
+import type { Expediente, Presentacion } from '@/lib/tipos';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { CAMPOS_COMUNES, MODELOS, reglaDelModelo, type Modelo } from '@/lib/escritos/modelos';
 import { camposUsados, rellenar } from '@/lib/escritos/rellenar';
@@ -14,7 +15,8 @@ import { useCarga } from '@/lib/useCarga';
 
 /** Armar, corregir y descargar un escrito. */
 export default function EditorEscrito() {
-  const { id, escritoId, modelo: modeloParam } = useLocalSearchParams<{
+  const { clienteId, id, escritoId, modelo: modeloParam } = useLocalSearchParams<{
+    clienteId: string;
     id: string;
     escritoId: string;
     modelo?: string;
@@ -42,6 +44,7 @@ export default function EditorEscrito() {
   return (
     <Editor
       key={escritoId}
+      clienteId={clienteId}
       modelo={modelo}
       expediente={datos.expediente}
       expedienteId={id}
@@ -52,12 +55,14 @@ export default function EditorEscrito() {
 }
 
 function Editor({
+  clienteId,
   modelo,
   expediente,
   expedienteId: id,
   escrito,
   comunes,
 }: {
+  clienteId: string;
   modelo: Modelo;
   expediente: Expediente;
   expedienteId: string;
@@ -69,6 +74,11 @@ function Editor({
   const [sumilla, setSumilla] = useState(escrito?.sumilla ?? '');
   const [cuerpo, setCuerpo] = useState(escrito?.cuerpo ?? '');
   const [guardadoId, setGuardadoId] = useState<string | null>(escrito?.id ?? null);
+  const [presentacion, setPresentacion] = useState<Presentacion>({
+    // Sin guardar todavía no viene de la base.
+    presentado_el: escrito ? escrito.presentado_el : null,
+    presentado_en: escrito?.presentado_en ?? null,
+  });
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -99,21 +109,22 @@ function Editor({
     }
   }
 
-  const guardar = () =>
-    hacer('guardar', async () => {
-      const nuevoId = await guardarEscrito({
-        id: guardadoId ?? undefined,
-        caso_id: expediente.caso_id,
-        expediente_id: id,
-        modelo: modelo.id,
-        titulo: titulo.trim() || modelo.titulo,
-        sumilla,
-        cuerpo,
-        valores,
-      });
-      setGuardadoId(nuevoId);
-      setMensaje('Guardado.');
+  async function guardar() {
+    const nuevoId = await guardarEscrito({
+      id: guardadoId ?? undefined,
+      caso_id: expediente.caso_id,
+      expediente_id: id,
+      modelo: modelo.id,
+      titulo: titulo.trim() || modelo.titulo,
+      sumilla,
+      cuerpo,
+      valores,
     });
+    setGuardadoId(nuevoId);
+    setMensaje('Guardado.');
+  }
+
+  const presentado = !!presentacion.presentado_el;
 
   return (
     <Pantalla>
@@ -124,33 +135,35 @@ function Editor({
         </TextoSuave>
       ) : null}
 
-      <Seccion titulo="1. Datos">
-        {campos.map((c) => (
-          <Campo
-            key={c.clave}
-            etiqueta={c.etiqueta}
-            ayuda={c.ayuda}
-            multiline={c.largo}
-            value={valores[c.clave] ?? ''}
-            onChangeText={(t) => setValores((v) => ({ ...v, [c.clave]: t }))}
-          />
-        ))}
-        <View style={{ flexDirection: 'row' }}>
-          <Boton titulo={cuerpo ? 'Volver a armar el texto' : 'Armar el texto'} chico onPress={armar} />
-        </View>
-        {cuerpo ? <TextoSuave chico>Volver a armar reemplaza los cambios que hiciste en el texto.</TextoSuave> : null}
-      </Seccion>
+      {presentado ? null : (
+        <Seccion titulo="1. Datos">
+          {campos.map((c) => (
+            <Campo
+              key={c.clave}
+              etiqueta={c.etiqueta}
+              ayuda={c.ayuda}
+              multiline={c.largo}
+              value={valores[c.clave] ?? ''}
+              onChangeText={(t) => setValores((v) => ({ ...v, [c.clave]: t }))}
+            />
+          ))}
+          <View style={{ flexDirection: 'row' }}>
+            <Boton titulo={cuerpo ? 'Volver a armar el texto' : 'Armar el texto'} chico onPress={armar} />
+          </View>
+          {cuerpo ? <TextoSuave chico>Volver a armar reemplaza los cambios que hiciste en el texto.</TextoSuave> : null}
+        </Seccion>
+      )}
 
       {cuerpo ? (
-        <Seccion titulo="2. Texto">
-          <Campo etiqueta="Título (para encontrarlo en el expediente)" value={titulo} onChangeText={setTitulo} />
-          <Campo etiqueta="Sumilla" value={sumilla} onChangeText={setSumilla} />
-          <Campo etiqueta="Cuerpo" multiline value={cuerpo} onChangeText={setCuerpo} style={{ minHeight: 320 }} />
-          {faltan.length > 0 ? <Aviso texto={`Quedan ${faltan.length} campos por completar en el texto.`} tono="primario" /> : null}
+        <Seccion titulo={presentado ? 'Texto presentado' : '2. Texto'}>
+          <Campo etiqueta="Título (para encontrarlo en el expediente)" value={titulo} onChangeText={setTitulo} editable={!presentado} />
+          <Campo etiqueta="Sumilla" value={sumilla} onChangeText={setSumilla} editable={!presentado} />
+          <Campo etiqueta="Cuerpo" multiline value={cuerpo} onChangeText={setCuerpo} editable={!presentado} style={{ minHeight: 320 }} />
+          {faltan.length > 0 && !presentado ? <Aviso texto={`Quedan ${faltan.length} campos por completar en el texto.`} tono="primario" /> : null}
           {errorAccion ? <Aviso texto={errorAccion} /> : null}
           {mensaje ? <TextoSuave>{mensaje}</TextoSuave> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Boton titulo="Guardar" chico cargando={ocupado === 'guardar'} onPress={guardar} />
+            {presentado ? null : <Boton titulo="Guardar" chico cargando={ocupado === 'guardar'} onPress={() => hacer('guardar', guardar)} />}
             <Boton
               titulo="Descargar Word"
               variante="secundario"
@@ -166,6 +179,24 @@ function Editor({
               onPress={() => hacer('pdf', () => descargarPdf(titulo || modelo.titulo, sumilla, cuerpo))}
             />
           </View>
+          {guardadoId ? (
+            <Presentar
+              origen="modelo"
+              escrito={{ id: guardadoId, ...presentacion }}
+              clienteId={clienteId}
+              casoId={expediente.caso_id}
+              expedienteId={id}
+              faltan={faltan.length}
+              antes={guardar}
+              onCambio={async () => {
+                const e = await obtenerEscrito(guardadoId);
+                if (e) setPresentacion(e);
+                setMensaje(null);
+              }}
+            />
+          ) : (
+            <TextoSuave chico>Guardalo para poder marcarlo como presentado.</TextoSuave>
+          )}
           {guardadoId ? (
             <BotonBorrar
               titulo="Borrar escrito"

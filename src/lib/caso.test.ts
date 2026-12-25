@@ -27,6 +27,21 @@ test('la cronología va de lo más nuevo a lo más viejo, por la fecha del hecho
   assert.deepEqual(r.map((h) => h.clave), ['m-nuevo', 'n-apunte', 'e-charla', 'm-viejo', 'inicio']);
 });
 
+test('un escrito presentado sin expediente va a la cronología; con movimiento no se repite', () => {
+  const r = cronologiaDelCaso({
+    caso: { fecha_inicio: '2026-12-01', fecha_cierre: null, etapa: 'tramite' },
+    movimientos: [mov('m', '2026-12-10', '2026-12-10T15:00:00Z')],
+    entrevistas: [],
+    notas: [],
+    escritos: [
+      { id: 'suelto', titulo: 'Recurso', presentado_el: '2026-12-12', presentado_en: null },
+      { id: 'conMov', titulo: 'Nota', presentado_el: '2026-12-10', presentado_en: 'm' },
+      { id: 'borrador', titulo: 'Otro', presentado_el: null, presentado_en: null },
+    ],
+  });
+  assert.deepEqual(r.map((h) => h.clave), ['p-suelto', 'm-m', 'inicio']);
+});
+
 test('en el mismo día, el cierre va arriba, el inicio abajo y lo último cargado primero', () => {
   const dia = '2026-12-10';
   const datos = {

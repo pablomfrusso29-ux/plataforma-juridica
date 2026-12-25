@@ -169,6 +169,7 @@ function Escritos({ datos }: { datos: DatosFicha }) {
           key={p.id}
           titulo={p.titulo}
           detalle={`Redactado con IA · ${formatoCorto(fechaDeInstante(p.editado_at ?? p.redactado_at ?? p.created_at))}`}
+          presentado={p.presentado_el}
           estado={p.estado === 'generando' ? 'Redactando…' : p.estado === 'error' ? 'No se completó' : null}
           onPress={() => redactar(p.id)}
         />
@@ -179,6 +180,7 @@ function Escritos({ datos }: { datos: DatosFicha }) {
           <FilaEscrito
             key={e.id}
             titulo={e.titulo}
+            presentado={e.presentado_el}
             detalle={`Desde un modelo · ${formatoCorto(fechaDeInstante(e.updated_at))}`}
             onPress={
               id
@@ -218,11 +220,13 @@ function FilaEscrito({
   titulo,
   detalle,
   estado,
+  presentado,
   onPress,
 }: {
   titulo: string;
   detalle: string;
   estado?: string | null;
+  presentado: string | null;
   onPress?: () => void;
 }) {
   return (
@@ -235,6 +239,7 @@ function FilaEscrito({
         <Text style={{ fontSize: 14, fontWeight: '600', color: onPress ? color.primario : color.texto }}>{titulo}</Text>
         <TextoSuave chico>{detalle}</TextoSuave>
         {estado ? <Etiqueta texto={estado} /> : null}
+        {presentado ? <Etiqueta texto={`Presentado el ${formatoCorto(presentado)}`} tono="ok" /> : null}
       </Pressable>
     </Item>
   );
