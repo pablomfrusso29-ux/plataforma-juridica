@@ -392,6 +392,11 @@ npm run test:plazos
   esté aprobado y corré `python3 scripts/guias-a-sql.py`. Los tests de plazos
   controlan que cada plazo de la guía exista en el motor con la misma norma.
 
+El régimen de contrataciones de la Provincia (dos decretos con sus cambios, resoluciones
+y comunicaciones de la Oficina Provincial de Contrataciones) está en los `.txt` de
+`supabase/datos/` y se arma con `python3 scripts/contrataciones-tdf.py`. Si aparece otro
+decreto que modifica a uno cargado, el texto nuevo va en su `*_cambios.txt`.
+
 Puesta en marcha: migración `20270104000000_guias_y_enlace_por_articulo.sql`,
 después `supabase/datos/leyes_141_133.sql`, `supabase/datos/empleo_publico.sql`, `supabase/datos/contrataciones_tdf.sql` y `supabase/datos/guias.sql` (las cuatro
 cargas se pueden repetir) y volver a publicar `analizar-consulta`. Prueba en
