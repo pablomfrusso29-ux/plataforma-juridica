@@ -32,6 +32,8 @@ export type LecturaCedula = {
   regla: Regla | null;
   fuero: Fuero | null;
   datos: { etiqueta: string; valor: string }[];
+  /** Lo mismo que `datos`, para crear o encontrar el expediente. */
+  expediente: { caratula: string; numero: string; organismo: string };
   queSeNotifica: string;
   plazoEnDocumento: string;
   porQueRegla: string;
@@ -105,6 +107,7 @@ export function interpretarLectura(ia: LecturaIA, hoy: string): LecturaCedula {
     regla,
     fuero: regla?.fuero ?? null,
     datos,
+    expediente: { caratula: txt(ia.caratula), numero: txt(ia.numero_expediente), organismo: txt(ia.tribunal) },
     queSeNotifica: txt(ia.que_se_notifica),
     plazoEnDocumento: txt(ia.plazo_en_documento),
     porQueRegla: regla ? txt(ia.por_que_regla) : '',

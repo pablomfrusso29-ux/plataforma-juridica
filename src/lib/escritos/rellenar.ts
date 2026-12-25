@@ -1,6 +1,6 @@
 // Completar un modelo con los datos y armar el texto del escrito.
 
-import { reglaDelModelo, type Modelo } from './modelos';
+import { NORMA_SIN_REGLA, reglaDelModelo, type Modelo } from './modelos';
 
 export type Valores = Record<string, string>;
 
@@ -16,14 +16,15 @@ export function camposUsados(m: Modelo): string[] {
 
 /**
  * Reemplaza los campos. Lo que falta queda marcado «[completar: …]» para que
- * se vea en el documento. La norma sale siempre de la regla del motor.
+ * se vea en el documento. La norma sale de la regla del motor, no de
+ * un texto escrito a mano.
  */
 export function rellenar(m: Modelo, valores: Valores, etiquetas: Record<string, string> = {}): { sumilla: string; cuerpo: string; faltan: string[] } {
-  const regla = reglaDelModelo(m);
+  const regla = reglaDelModelo(m, valores);
   const faltan = new Set<string>();
   const poner = (t: string) =>
     t.replace(CAMPO, (_, clave: string) => {
-      if (clave === 'norma') return regla ? regla.fuente.norma : '[completar: norma]';
+      if (clave === 'norma') return NORMA_SIN_REGLA[valores.regla_id] ?? regla?.fuente.norma ?? '[completar: norma]';
       const v = (valores[clave] ?? '').trim();
       if (v) return v;
       faltan.add(clave);

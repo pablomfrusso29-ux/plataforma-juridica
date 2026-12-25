@@ -1,0 +1,75 @@
+// Qué expediente corresponde a una cédula leída y qué se propone si no está
+// cargado. No usa la IA: ordena lo que ya se leyó. El abogado confirma todo.
+import { normalizar } from '../tesauro';
+import type { RolParte, TipoCliente, TipoExpediente } from '../tipos';
+import type { LecturaCedula } from './lectura';
+
+/** Los grupos de cifras de un número: «Nº 00123/26» → «123», «2026». */
+function cifras(v: string): string[] {
+  return (v.replace(/(\d)\.(?=\d{3})/g, '$1').match(/\d+/g) ?? []).map((n, i) =>
+    i > 0 && n.length === 2 ? `20${n}` : String(Number(n)),
+  );
+}
+
+/** true solo si coinciden el número y el año. Sin año en alguno de los dos no alcanza. */
+export function mismoNumero(a: string, b: string | null): boolean {
+  const [n1, a1] = cifras(a);
+  const [n2, a2] = cifras(b ?? '');
+  return !!n1 && !!a1 && n1 === n2 && a1 === a2;
+}
+
+export type PartesDeCaratula = { partes: { nombre: string; rol: RolParte | null }[]; objeto: string | null };
+
+/** «Pérez c/ Empresa SA s/ despido» → las dos partes y el objeto. */
+export function leerCaratula(caratula: string): PartesDeCaratula {
+  const limpia = caratula.replace(/["“”«»]/g, '').replace(/\s+/g, ' ').trim();
+  const [antes, ...resto] = limpia.split(/\s+(?:s\/|sobre\s)\s*/i);
+  const objeto = resto.join(' s/ ').trim() || null;
+  const [actora, ...otras] = antes.split(/\s+(?:c\/|contra\s)\s*/i).map((t) => t.trim());
+  const demandada = otras.join(' c/ ').trim();
+  if (actora && demandada) {
+    return { partes: [{ nombre: actora, rol: 'actora' }, { nombre: demandada, rol: 'demandada' }], objeto };
+  }
+  // Sin «c/» no se sabe qué papel tiene quien figura.
+  return { partes: objeto && actora ? [{ nombre: actora, rol: null }] : [], objeto };
+}
+
+const palabras = (t: string) => normalizar(t).split(/[^a-z0-9ñ]+/).filter((p) => p.length > 1);
+
+/** «PÉREZ, Juan Alberto» y «Juan Pérez» son la misma persona a los fines de proponer. */
+export function mismoNombre(a: string, b: string): boolean {
+  const x = palabras(a);
+  const y = palabras(b);
+  const [corto, largo] = x.length <= y.length ? [x, y] : [y, x];
+  if (corto.length === 0) return false;
+  if (corto.length === 1) return largo.length === 1 && corto[0] === largo[0];
+  return corto.every((p) => largo.includes(p));
+}
+
+export function tipoDeCliente(nombre: string): TipoCliente {
+  return /(^|\s)(s\.?\s?a\.?|s\.?\s?r\.?\s?l\.?|s\.?\s?a\.?\s?s\.?|sociedad|cooperativa|asociaci[oó]n|fundaci[oó]n)(\s|$)/i.test(nombre)
+    ? 'empresa'
+    : 'persona';
+}
+
+export type ExpedienteLeido = { caratula: string; numero: string; organismo: string; tipo: TipoExpediente };
+
+export function expedienteDeLectura(l: LecturaCedula): ExpedienteLeido {
+  const judicial = l.fuero ? l.fuero !== 'administrativo' : /\sc\/|\scontra\s/i.test(l.expediente.caratula);
+  return { ...l.expediente, tipo: judicial ? 'judicial' : 'administrativo' };
+}
+
+export function tituloDeCaso(caratula: string): string {
+  const t = leerCaratula(caratula).objeto ?? caratula.trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** Cómo queda la notificación en el historial del expediente. */
+export function movimientoDeCedula(l: LecturaCedula): { titulo: string; descripcion: string | null } {
+  // El historial ya antepone «Cédula».
+  const titulo = l.queSeNotifica.replace(/\.$/, '');
+  if (!titulo) return { titulo: 'Notificación', descripcion: null };
+  return titulo.length <= 90
+    ? { titulo, descripcion: null }
+    : { titulo: `${titulo.slice(0, 89).replace(/\s+\S*$/, '')}…`, descripcion: l.queSeNotifica };
+}

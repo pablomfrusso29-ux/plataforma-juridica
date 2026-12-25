@@ -187,6 +187,11 @@ export default function DetalleExpediente() {
                 }
               />
               <Boton
+                titulo="Llegó una cédula"
+                chico
+                onPress={() => router.push({ pathname: '/cedula', params: { expediente: id, nueva: String(Date.now()) } })}
+              />
+              <Boton
                 titulo="Calcular un plazo"
                 variante="secundario"
                 chico
