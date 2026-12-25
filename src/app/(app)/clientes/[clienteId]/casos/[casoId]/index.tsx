@@ -15,6 +15,7 @@ import { leerVista, VISTAS_CASO, type VistaCaso } from '@/lib/caso';
 import { caducidades, cronometroEnMarcha, detalleCaso, fuentesDeCaso, obtenerCaso } from '@/lib/datos';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
 import { NOMBRE_RESULTADO } from '@/lib/tipos';
+import { useAgendarPlazos } from '@/lib/useAgendarPlazos';
 import { useCarga } from '@/lib/useCarga';
 
 export default function FichaCaso() {
@@ -32,6 +33,8 @@ export default function FichaCaso() {
     return { caso, ...detalle, cronometro, fuentes, caducidades: deCaducidad };
   }, casoId);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
+
+  useAgendarPlazos(datos?.problema ? [datos.problema] : [], () => (datos?.vencimientos ?? []).map((v) => v.titulo), recargar, setErrorAccion);
 
   async function accion(f: () => Promise<unknown>) {
     setErrorAccion(null);

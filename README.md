@@ -164,6 +164,12 @@ En cada expediente, «Escritos» lista los escritos guardados y los modelos para
 
 Descarga: Word con la librería `docx` y PDF con `expo-print` en el teléfono (se abre el menú de compartir) y con el diálogo de impresión del navegador en la web («Guardar como PDF»). Formato A4, Times New Roman 12, interlineado 1,5.
 
+**Marcar como presentado** (`src/components/Presentar.tsx`), en los proyectos del análisis y en los escritos hechos con un modelo: pide la fecha, el expediente, la constancia (opcional), si impulsa el proceso cuando es un juicio, y qué vencimientos y tareas quedan cumplidos. La función `presentar_escrito` guarda todo junto: la fecha en el escrito, el movimiento «Escrito propio» con la constancia y lo cumplido. Solo propone tildado el vencimiento del paso para el que se redactó el escrito (`src/lib/presentar.ts`). Sin expediente, la constancia queda en los documentos del caso. El texto presentado no se edita, salvo que se quite la marca.
+
+**El vencimiento se agenda solo** al aceptar un problema, o cuando termina el análisis si se aceptó antes (`src/lib/useAgendarPlazos.ts`, regla en `plazoParaAgendar`). Toma la próxima fecha límite con su norma; si depende de confirmar la cédula, lo dice en el título. Se agenda una sola vez (`problemas.plazo_agendado_at`): si el abogado lo borra, no vuelve a aparecer. No se corrige solo si después cambia el análisis.
+
+Las dos usan la migración `20270119000000_presentar_escritos.sql` (prueba `supabase/tests/99n-presentar.sql`). **La migración va antes que la app:** las listas de escritos ya leen las columnas nuevas.
+
 ## Cupos y costo de IA
 
 Cada llamada a la IA o a la transcripción deja una fila en `uso_ia` (tipo, tokens de entrada y salida, búsquedas web, minutos de audio y modelo), y el plan de cada abogado está en `planes_usuario` (migración `20261230000000_cupos_ia.sql`, prueba en `supabase/tests/95-cupos.sql`). Plan gratuito por mes calendario: 5 análisis o búsquedas de fuentes, 10 cédulas y 60 minutos de audio. El plan pago no tiene cupo. Las funciones del servidor controlan el cupo antes de llamar a la IA (`cupo_de`, solo rol de servicio) y responden 429 con un mensaje si se agotó; en Cuenta se ve el uso del mes (`mi_cupo`). Los resúmenes de entrevistas se registran pero no tienen cupo propio.

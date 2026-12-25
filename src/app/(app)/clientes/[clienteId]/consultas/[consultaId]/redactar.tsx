@@ -9,6 +9,7 @@ import { Modal, Text, TextInput, useWindowDimensions, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PanelDocumento } from '@/components/CitaVerificable';
+import { Presentar } from '@/components/Presentar';
 import { Item, Seccion } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Aviso, BotonBorrar, Boton, Campo, Cargando, Columnas, Pantalla, Selector, Tarjeta, TextoSuave, estilos, useEscritorio } from '@/components/ui';
@@ -24,7 +25,7 @@ import {
   redaccionesDelLado,
   type Lado,
 } from '@/lib/redaccion';
-import { NOMBRE_POSICION, type FuenteProblema } from '@/lib/tipos';
+import { NOMBRE_POSICION, type FuenteProblema, type Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
 type Params = { clienteId: string; consultaId: string; problemaId: string; tipo?: string; paso?: string; escritoId?: string };
@@ -50,7 +51,7 @@ export default function Redactar() {
     );
   }
   return escritoId ? (
-    <Proyecto key={escritoId} escritoId={escritoId} fuentes={fuentes} problemaTitulo={p.titulo} />
+    <Proyecto key={escritoId} escritoId={escritoId} fuentes={fuentes} problema={p} clienteId={clienteId} />
   ) : (
     <Pedido
       problemaId={problemaId}
@@ -181,7 +182,17 @@ function Pedido({
   );
 }
 
-function Proyecto({ escritoId, fuentes, problemaTitulo }: { escritoId: string; fuentes: FuenteProblema[]; problemaTitulo: string }) {
+function Proyecto({
+  escritoId,
+  fuentes,
+  problema,
+  clienteId,
+}: {
+  escritoId: string;
+  fuentes: FuenteProblema[];
+  problema: Problema;
+  clienteId: string;
+}) {
   const { datos: e, error, cargando, recargar } = useCarga(() => obtenerEscritoProblema(escritoId), escritoId);
   const [texto, setTexto] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -219,6 +230,14 @@ function Proyecto({ escritoId, fuentes, problemaTitulo }: { escritoId: string; f
   const faltan = faltantesEnTexto(actual);
   const citadas = fuentes.filter((f) => e.fuentes_ids.includes(f.id));
 
+  const conCambios = texto !== null && texto !== e.texto;
+
+  async function guardar() {
+    await guardarEscritoProblema(escritoId, { texto: actual });
+    await recargar();
+    setTexto(null);
+  }
+
   async function hacer(f: () => Promise<void>, ok?: string) {
     setErrorAccion(null);
     setAviso(null);
@@ -231,7 +250,7 @@ function Proyecto({ escritoId, fuentes, problemaTitulo }: { escritoId: string; f
   }
 
   return (
-    <Pantalla arriba={false} doble sobre={`${problemaTitulo} · ${NOMBRE_LADO[e.lado]}`} titulo={e.titulo}>
+    <Pantalla arriba={false} doble sobre={`${problema.titulo} · ${NOMBRE_LADO[e.lado]}`} titulo={e.titulo}>
       <Stack.Screen options={{ title: 'Proyecto de escrito' }} />
 
       {e.estado === 'generando' ? (
@@ -245,18 +264,9 @@ function Proyecto({ escritoId, fuentes, problemaTitulo }: { escritoId: string; f
           izquierda={
             <Tarjeta style={{ gap: 12 }}>
               <View style={[estilos.fila, { gap: 6 }]}>
-                <Boton
-                  titulo="Guardar cambios"
-                  chico
-                  deshabilitado={texto === null || texto === e.texto}
-                  onPress={() =>
-                    hacer(async () => {
-                      await guardarEscritoProblema(e.id, { texto: actual });
-                      await recargar();
-                      setTexto(null);
-                    }, 'Guardado')
-                  }
-                />
+                {e.presentado_el ? null : (
+                  <Boton titulo="Guardar cambios" chico deshabilitado={!conCambios} onPress={() => hacer(guardar, 'Guardado')} />
+                )}
                 <Boton titulo="Word" variante="secundario" chico onPress={() => hacer(() => descargarWord(e.titulo, '', actual))} />
                 <Boton titulo="PDF" variante="secundario" chico onPress={() => hacer(() => descargarPdf(e.titulo, '', actual))} />
                 <Boton
@@ -268,10 +278,24 @@ function Proyecto({ escritoId, fuentes, problemaTitulo }: { escritoId: string; f
                 {aviso ? <TextoSuave chico>{aviso}</TextoSuave> : null}
               </View>
               {errorAccion ? <Aviso texto={errorAccion} /> : null}
-              <TextoSuave chico>{AVISO_PROYECTO}</TextoSuave>
+              <Presentar
+                origen="proyecto"
+                escrito={e}
+                clienteId={clienteId}
+                casoId={problema.caso_id}
+                consultaId={problema.consulta_id}
+                paso={e.paso}
+                faltan={faltan.length}
+                antes={async () => {
+                  if (conCambios) await guardar();
+                }}
+                onCambio={recargar}
+              />
+              {e.presentado_el ? null : <TextoSuave chico>{AVISO_PROYECTO}</TextoSuave>}
               <TextInput
                 value={actual}
                 onChangeText={setTexto}
+                editable={!e.presentado_el}
                 multiline
                 accessibilityLabel="Texto del escrito"
                 style={{
@@ -296,7 +320,7 @@ function Proyecto({ escritoId, fuentes, problemaTitulo }: { escritoId: string; f
               </Tarjeta>
             ) : (
               <>
-                {faltan.length || e.faltantes.length ? (
+                {!e.presentado_el && (faltan.length || e.faltantes.length) ? (
                   <Seccion titulo="Para completar antes de presentar">
                     <TextoSuave chico>
                       {faltan.length} {faltan.length === 1 ? 'marca' : 'marcas'} «[completar: …]» en el texto

@@ -1,6 +1,6 @@
 // Lo que necesita la ficha del caso: sus pestañas y la cronología de actuaciones.
 import { diasEntre, fechaDeInstante } from './fechas';
-import type { Caso, Entrevista, Movimiento, Nota } from './tipos';
+import type { Caso, Entrevista, Movimiento, Nota, Presentacion } from './tipos';
 
 export type VistaCaso = 'resumen' | 'analisis' | 'actuaciones' | 'documentos' | 'plazos';
 
@@ -24,6 +24,7 @@ export type Hecho =
   | { clase: 'inicio' | 'cierre'; clave: string; fecha: string }
   | { clase: 'movimiento'; clave: string; fecha: string; movimiento: MovimientoDeCaso }
   | { clase: 'entrevista'; clave: string; fecha: string; entrevista: Entrevista }
+  | { clase: 'presentacion'; clave: string; fecha: string; titulo: string }
   | { clase: 'nota'; clave: string; fecha: string; nota: Nota };
 
 /**
@@ -35,6 +36,8 @@ export function cronologiaDelCaso(d: {
   movimientos: MovimientoDeCaso[];
   entrevistas: Entrevista[];
   notas: Nota[];
+  /** Escritos del caso; los presentados sin expediente no tienen movimiento y se muestran acá. */
+  escritos?: ({ id: string; titulo: string } & Presentacion)[];
 }): Hecho[] {
   const filas: { hecho: Hecho; rango: number; instante: number }[] = [
     { hecho: { clase: 'inicio', clave: 'inicio', fecha: d.caso.fecha_inicio }, rango: 0, instante: 0 },
@@ -48,6 +51,11 @@ export function cronologiaDelCaso(d: {
       rango: 1,
       instante: Date.parse(e.created_at),
     })),
+    ...(d.escritos ?? []).flatMap((e) =>
+      e.presentado_el && !e.presentado_en
+        ? [{ hecho: { clase: 'presentacion' as const, clave: `p-${e.id}`, fecha: e.presentado_el, titulo: e.titulo }, rango: 1, instante: 0 }]
+        : [],
+    ),
     ...d.notas.map((n) => ({
       hecho: { clase: 'nota' as const, clave: `n-${n.id}`, fecha: fechaDeInstante(n.created_at), nota: n },
       rango: 1,

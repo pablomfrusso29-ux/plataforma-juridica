@@ -144,6 +144,41 @@ export type ParaAgendar = {
   calculado: { plazo_dias: number; tipo_dias: 'habiles_judiciales' | 'habiles_administrativos'; norma: string } | null;
 };
 
+/** Va al final del título de lo que se agendó solo, si falta controlar la fecha. */
+export const POR_CONFIRMAR = ' (plazo por confirmar)';
+
+/** El título del vencimiento, sin la aclaración de que falta confirmarlo. */
+export function tituloSinAclaracion(titulo: string): string {
+  return titulo.endsWith(POR_CONFIRMAR) ? titulo.slice(0, -POR_CONFIRMAR.length) : titulo;
+}
+
+/** Si el paso ya está en «Tareas y plazos», a mano o solo, aunque después se haya elegido una opción. */
+export function yaAgendado(titulos: string[], x: PasoAMostrar): boolean {
+  return titulos.some((t) => [x.paso, loQueSigue(x).paso].includes(tituloSinAclaracion(t)));
+}
+
+/**
+ * El vencimiento que se agenda solo al aceptar el problema: la próxima fecha
+ * límite, con el paso que la cumple. Null si no hay ninguna por venir;
+ * «ya-esta» si el abogado ya lo había agendado.
+ */
+export function plazoParaAgendar(
+  p: Pick<Problema, 'titulo' | 'estrategia' | 'decisiones' | 'plazo_sugerido'>,
+  agendados: string[],
+  hoy: string,
+): ParaAgendar | 'ya-esta' | null {
+  const limite = fechasLimite(p, hoy).find((f) => !f.vencida);
+  if (!limite) return null;
+  const x = pasosVisibles(p).find((y) => y.vence);
+  if (x && yaAgendado(agendados, x)) return 'ya-esta';
+  const { regla } = limite;
+  return {
+    titulo: `${x ? loQueSigue(x).paso : `Vence el plazo: ${p.titulo}`}${limite.porConfirmar ? POR_CONFIRMAR : ''}`,
+    fecha: limite.fecha,
+    calculado: regla ? { plazo_dias: regla.dias, tipo_dias: regla.tipoDias, norma: regla.norma } : null,
+  };
+}
+
 /**
  * El vencimiento que se agenda al pasar un paso a «Tareas y plazos»: la próxima
  * fecha límite o, si ya vencieron todas o no hay ninguna, hoy. Lleva la norma

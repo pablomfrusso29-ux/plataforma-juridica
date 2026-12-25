@@ -41,7 +41,7 @@ import {
 
 import { Grabador, sePuedeGrabar, type Grabacion } from './Grabador';
 import { color, radio } from './tema';
-import { Aviso, Boton, BotonBorrar, Campo, Etiqueta, Selector, TextoSuave, estilos, useEscritorio } from './ui';
+import { Aviso, Boton, BotonBorrar, Campo, Casilla, Etiqueta, Selector, TextoSuave, estilos, useEscritorio } from './ui';
 
 const MARGEN = 20;
 const MAX_TEXTO = 40_000;
@@ -1029,32 +1029,6 @@ function DesdeDocumento({ p, estado, onLista }: { p: Problema; estado: EstadoFal
       </View>
       {error ? <Aviso texto={error} /> : null}
     </CuerpoYPie>
-  );
-}
-
-function Casilla({ marcada, onCambio, texto }: { marcada: boolean; onCambio: (v: boolean) => void; texto: string }) {
-  return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: marcada }}
-      aria-checked={marcada}
-      onPress={() => onCambio(!marcada)}
-      style={{ flexDirection: 'row', gap: 10, minHeight: 44, alignItems: 'center' }}>
-      <View
-        style={{
-          width: 22,
-          height: 22,
-          borderRadius: 5,
-          borderWidth: 2,
-          borderColor: marcada ? color.primario : color.bordeFuerte,
-          backgroundColor: marcada ? color.primario : color.superficie,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}>
-        {marcada ? <Text style={{ color: '#FFFFFF', fontSize: 14, lineHeight: 17, fontWeight: '700' }}>✓</Text> : null}
-      </View>
-      <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, color: color.texto }}>{texto}</Text>
-    </Pressable>
   );
 }
 

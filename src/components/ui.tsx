@@ -334,6 +334,32 @@ export function Etiqueta({
   );
 }
 
+export function Casilla({ marcada, onCambio, texto }: { marcada: boolean; onCambio: (v: boolean) => void; texto: string }) {
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: marcada }}
+      aria-checked={marcada}
+      onPress={() => onCambio(!marcada)}
+      style={{ flexDirection: 'row', gap: 10, minHeight: 44, alignItems: 'center' }}>
+      <View
+        style={{
+          width: 22,
+          height: 22,
+          borderRadius: 5,
+          borderWidth: 2,
+          borderColor: marcada ? color.primario : color.bordeFuerte,
+          backgroundColor: marcada ? color.primario : color.superficie,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+        {marcada ? <Text style={{ color: '#FFFFFF', fontSize: 14, lineHeight: 17, fontWeight: '700' }}>✓</Text> : null}
+      </View>
+      <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, color: color.texto }}>{texto}</Text>
+    </Pressable>
+  );
+}
+
 export function Aviso({ texto, tono = 'urgente' }: { texto: string; tono?: 'urgente' | 'primario' }) {
   const urgente = tono === 'urgente';
   return (

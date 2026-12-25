@@ -145,8 +145,24 @@ const SI_NO: { valor: 'si' | 'no'; etiqueta: string }[] = [
   { valor: 'no', etiqueta: 'No' },
 ];
 
-function comoAdjunto(a: DocumentPicker.DocumentPickerAsset): ArchivoAdjunto {
+export function comoAdjunto(a: DocumentPicker.DocumentPickerAsset): ArchivoAdjunto {
   return { uri: a.uri, name: a.name, mimeType: a.mimeType ?? null, size: a.size ?? null };
+}
+
+/** «¿Impulsa el proceso?» dentro de un formulario; se puede dejar sin contestar. */
+export function SelectorImpulso({ valor, onCambio }: { valor: boolean | null; onCambio: (v: boolean | null) => void }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Selector
+        etiqueta="¿Impulsa el proceso?"
+        opciones={SI_NO}
+        valor={valor === null ? null : valor ? 'si' : 'no'}
+        onCambio={(v) => onCambio(v === null ? null : v === 'si')}
+        permitirVacio
+      />
+      <TextoSuave chico>Si lo impulsa, el plazo de caducidad empieza de nuevo. Si no estás seguro, dejalo sin marcar.</TextoSuave>
+    </View>
+  );
 }
 
 function CamposMovimiento({
@@ -202,16 +218,7 @@ function CamposMovimiento({
       />
       <Campo etiqueta="Detalle (opcional)" value={descripcion} onChangeText={setDescripcion} multiline />
       {judicial ? (
-        <View style={{ gap: 6 }}>
-          <Selector
-            etiqueta="¿Impulsa el proceso?"
-            opciones={SI_NO}
-            valor={impulsa === null ? null : impulsa ? 'si' : 'no'}
-            onCambio={(v) => setImpulsa(v === null ? null : v === 'si')}
-            permitirVacio
-          />
-          <TextoSuave chico>Si lo impulsa, el plazo de caducidad empieza de nuevo. Si no estás seguro, dejalo sin marcar.</TextoSuave>
-        </View>
+        <SelectorImpulso valor={impulsa} onCambio={setImpulsa} />
       ) : null}
       {children}
       {error ? <Aviso texto={error} /> : null}
