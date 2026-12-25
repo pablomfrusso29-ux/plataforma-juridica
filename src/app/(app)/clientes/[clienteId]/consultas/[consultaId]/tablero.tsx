@@ -41,7 +41,6 @@ import {
 import { formatoLargo, hoyISO } from '@/lib/fechas';
 import { fechaDelEncabezado, paraAgendar } from '@/lib/que-hacer';
 import {
-  agruparPorClase,
   APARTADOS,
   avisoPlazoCorto,
   cuentaDeApartado,
@@ -56,7 +55,8 @@ import {
   tableroEnCurso,
   type Apartado,
 } from '@/lib/tablero';
-import { CLASES_FUENTE, type FuenteProblema, type Problema } from '@/lib/tipos';
+import { filtroVigente, fuentesVisibles, pasaElFiltro, SIN_FILTRO, type FiltroFuentes } from '@/lib/filtroFuentes';
+import { type FuenteProblema, type Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
 const ANCHO_MENU = 220;
@@ -74,6 +74,7 @@ export default function TableroAnalisis() {
   const [verDescartados, setVerDescartados] = useState(false);
   const [reanalizando, setReanalizando] = useState(false);
   const [vistaId, setVistaId] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<FiltroFuentes>(SIN_FILTRO);
   const desplazable = useRef<ScrollViewInstance>(null);
   /** En celular: cuánto se bajó y el alto del encabezado, para volver al inicio del apartado. */
   const bajada = useRef(0);
@@ -157,14 +158,14 @@ export default function TableroAnalisis() {
   const resumen = resumenCorto(consulta.analisis_resumen);
   const p = activos.find((x) => x.id === elegidoId) ?? activos[0] ?? null;
   const fuentes = p ? datos.fuentes.filter((f) => f.problema_id === p.id) : [];
-  const grupos = agruparPorClase(fuentes);
+  const visibles = fuentesVisibles(fuentes);
   // La fuente abierta se lee de los datos frescos (puede cambiar su decisión).
   // En escritorio, si no se eligió ninguna, se muestra la primera de la lista.
   // La matriz de argumentos usa todo el ancho.
   const vista: FuenteProblema | null =
     ancha && apartado === 'argumentos'
       ? null
-      : (fuentes.find((f) => f.id === vistaId) ?? (ancha ? (CLASES_FUENTE.flatMap((c) => grupos[c].visibles)[0] ?? null) : null));
+      : (fuentes.find((f) => f.id === vistaId) ?? (ancha ? (visibles.find((f) => pasaElFiltro(f, filtroVigente(filtro, visibles))) ?? visibles[0] ?? null) : null));
   const conMatriz = datos.argumentos !== null;
   const argumentos = p ? (datos.argumentos ?? []).filter((a) => a.problema_id === p.id) : [];
   const siguienteOrden = Math.max(0, ...argumentos.map((a) => a.orden)) + 1;
@@ -356,6 +357,7 @@ export default function TableroAnalisis() {
               onPress={() => {
                 setElegidoId(x.id);
                 setVistaId(null);
+                setFiltro(SIN_FILTRO);
                 elegirApartado(apartado);
               }}
               style={({ pressed }) => ({
@@ -430,7 +432,11 @@ export default function TableroAnalisis() {
                   },
                   onBorrar: (id) => accion(() => borrarArgumento(id)),
                   onVer: (f) => {
-                    if (ancha) elegirApartado('fuentes');
+                    if (ancha) {
+                      // Sin filtro, así la fuente se ve en la lista.
+                      setFiltro(SIN_FILTRO);
+                      elegirApartado('fuentes');
+                    }
                     setVistaId(f.id);
                   },
                   onBuscarFuente: () => elegirApartado('fuentes'),
@@ -450,6 +456,12 @@ export default function TableroAnalisis() {
               ahora={ahora}
               acciones={acciones(p)}
               onReintentar={() => armar(p.id)}
+              filtro={filtro}
+              onFiltro={(f) => {
+                setFiltro(f);
+                // El documento de al lado acompaña al filtro si el que estaba abierto quedó afuera.
+                if (vista && !pasaElFiltro(vista, f)) setVistaId(null);
+              }}
               redaccion={{
                 escritos: datos.escritos.filter((e) => e.problema_id === p.id),
                 onRedactar: (tipo, paso) => paraRedactar({ problemaId: p.id, tipo, ...(paso ? { paso } : {}) }),
