@@ -462,6 +462,7 @@ export default function TableroAnalisis() {
               <SeccionFaltaSaber
                 p={p}
                 estado={saber}
+                telefono={datos.cliente?.telefono ?? null}
                 respuestas={(datos.respuestas ?? []).filter((r) => r.problema_id === p.id)}
                 cargas={cargas.lista.filter((c) => c.carga.problema_id === p.id)}
                 onReintentarCarga={cargas.reintentar}

@@ -401,7 +401,7 @@ export async function guardarEnBiblioteca(f: FuenteEncontrada) {
 
 export type DatosTablero = {
   consulta: Consulta;
-  cliente: Pick<Cliente, 'id' | 'nombre'> | null;
+  cliente: Pick<Cliente, 'id' | 'nombre' | 'telefono'> | null;
   problemas: Problema[];
   fuentes: FuenteProblema[];
   voces: VozDeProblema[];
@@ -418,8 +418,8 @@ export type DatosTablero = {
 };
 
 export async function obtenerTablero(consultaId: string): Promise<DatosTablero | null> {
-  const consulta = o<(Consulta & { clientes: Pick<Cliente, 'id' | 'nombre'> | null }) | null>(
-    await supabase.from('consultas').select('*, clientes(id, nombre)').eq('id', consultaId).maybeSingle(),
+  const consulta = o<(Consulta & { clientes: Pick<Cliente, 'id' | 'nombre' | 'telefono'> | null }) | null>(
+    await supabase.from('consultas').select('*, clientes(id, nombre, telefono)').eq('id', consultaId).maybeSingle(),
   );
   if (!consulta) return null;
   const problemas = await listarProblemas(consultaId);
@@ -513,6 +513,21 @@ export async function crearCarga(datos: {
 export async function impulsarCarga(c: Pick<CargaRespuestas, 'id' | 'problema_id' | 'entrevista_id' | 'entrevistas'>) {
   if (c.entrevista_id && c.entrevistas?.estado !== 'lista') await transcribirEntrevista(c.entrevista_id, false);
   else await llamarServidor({ problema_id: c.problema_id, carga_id: c.id, accion: 'repartir' }, 'analizar-consulta');
+}
+
+/** Pide que la IA elija qué puede contestar el cliente y cómo preguntárselo. Queda en el problema. */
+export async function prepararPreguntasAlCliente(problemaId: string, preguntas: string[]) {
+  await llamarServidor({ problema_id: problemaId, preguntas, accion: 'preguntas_cliente' }, 'analizar-consulta');
+}
+
+/** El mensaje que se le mandó al cliente: queda esperando la respuesta. */
+export async function guardarMensajeAlCliente(problemaId: string, mensaje: string) {
+  o(await supabase.from('problemas').update({ mensaje_cliente: mensaje, mensaje_cliente_at: new Date().toISOString() }).eq('id', problemaId).select('id'));
+}
+
+/** Ya contestó, o no se espera más. El mensaje queda, para entender lo que contestó por número. */
+export async function dejarDeEsperarAlCliente(problemaId: string) {
+  o(await supabase.from('problemas').update({ mensaje_cliente_at: null }).eq('id', problemaId).select('id'));
 }
 
 /** Descarta lo que se encontró en una carga. El audio o el documento, si había, queda en la consulta. */
@@ -1200,7 +1215,7 @@ export async function resumirEntrevista(id: string): Promise<void> {
   await llamarServidor({ entrevista_id: id, accion: 'resumir' });
 }
 
-async function llamarServidor(body: Record<string, string | boolean>, funcion = 'transcribir-entrevista'): Promise<void> {
+async function llamarServidor(body: Record<string, string | boolean | string[]>, funcion = 'transcribir-entrevista'): Promise<void> {
   const { error } = await supabase.functions.invoke(funcion, { body });
   if (!error) return;
   if (error instanceof FunctionsHttpError) {

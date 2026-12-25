@@ -407,6 +407,12 @@ export type Problema = {
   tablero_huecos: string | null;
   /** Qué cambió en el último análisis por las respuestas nuevas. Falta si la base no tiene la migración. */
   cambios?: CambioPorRespuesta[];
+  /** Cómo preguntarle al cliente cada cosa que falta saber; texto null si no le toca a él. Falta si la base no tiene la migración. */
+  preguntas_cliente?: { pregunta: string; texto: string | null }[];
+  /** El último mensaje que se armó para el cliente. */
+  mensaje_cliente?: string | null;
+  /** Desde cuándo se espera su respuesta; null si ya se cargó. */
+  mensaje_cliente_at?: string | null;
 };
 
 /** De dónde salió una respuesta de «Falta saber». */

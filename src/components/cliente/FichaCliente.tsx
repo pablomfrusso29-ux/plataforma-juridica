@@ -12,6 +12,7 @@ import { casosPorUrgencia, sucesosDelCaso, type CasoConProximo, type CasoDeLista
 import { borrarCliente, clienteConPendientes, honorariosDeCliente } from '@/lib/datos';
 import { nombreDeEtapa } from '@/lib/etapas';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
+import { numeroDeWhatsApp } from '@/lib/mensajeCliente';
 import { mesDe, nombreMes, resumenDelMes } from '@/lib/honorarios';
 import { NOMBRE_RESULTADO, NOMBRE_TIPO_CLIENTE, type Cliente } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
@@ -70,7 +71,7 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
               titulo="WhatsApp"
               variante="secundario"
               chico
-              onPress={() => Linking.openURL(`https://wa.me/${telefono.replace('+', '')}`)}
+              onPress={() => Linking.openURL(`https://wa.me/${numeroDeWhatsApp(c.telefono) ?? telefono.replace('+', '')}`)}
             />
           ) : null}
           {telefono ? (
