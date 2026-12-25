@@ -100,13 +100,15 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
   const tipo = tiposDe(proceso).find((t) => t.id === tipoId) ?? null;
   const respuestas = tipo ? respuestasDe(tipo, proceso) : [];
   const tipoProceso = expediente?.tipo_proceso ?? null;
-  const respuesta = respuestaElegida ?? (tipo ? respuestaInicial(tipo, proceso, tipoProceso) : 0);
+  const caratula = expediente?.caratula ?? (esNuevo ? nuevo.caratula : '');
+  const respuesta = respuestaElegida ?? (tipo ? respuestaInicial(tipo, proceso, tipoProceso, caratula) : 0);
   const opcionesTipo = respuestas[respuesta]?.opciones ?? [];
   const notificacion = leerFecha(fecha);
   const propuesta = tipo
     ? proponer({
         proceso,
         tipoProceso,
+        caratula,
         tipo,
         respuesta,
         opcion,

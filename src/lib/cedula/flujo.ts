@@ -72,6 +72,8 @@ export type Respuesta = {
   procesos?: Proceso[];
   /** Tipo de proceso cargado en el expediente que la deja elegida. */
   tipoProceso?: TipoProceso;
+  /** Si la carátula lo dice, queda elegida. */
+  caratula?: RegExp;
   opciones: Opcion[];
   /** Otros plazos que corren a la vez. `desde` es la notificación, salvo que diga audiencia. */
   extras?: { titulo: string; reglaId: string; desde?: 'audiencia' }[];
@@ -107,6 +109,10 @@ const ACLARACION: Opcion = {
   modelo: 'aclaratoria',
   aviso: 'Si pedís aclaración, los plazos de los otros recursos corren desde que te notifican lo que se resuelva (Ley 147, art. 267.2).',
 };
+
+const ES_DE_ALIMENTOS = /\balimentos?\b|\balimentari[ao]s?\b/i;
+const ALIMENTOS_INCIDENTE =
+  'Si resuelve un aumento, una disminución o el cese de la cuota, va por incidente (Ley 147, art. 598.1) y se apelaría en 6 días (art. 276.1). No tenemos un fallo que lo confirme: por prudencia, contá 5.';
 
 export const TIPOS: TipoNotificacion[] = [
   {
@@ -220,11 +226,24 @@ export const TIPOS: TipoNotificacion[] = [
     titulo: 'Una sentencia',
     pregunta: '¿De dónde es?',
     respuestas: [
-      { texto: 'Primera instancia', opciones: [{ titulo: 'Apelar la sentencia', reglaId: 'civ-apelacion-definitiva', modelo: 'apelacion-definitiva' }, ACLARACION] },
+      {
+        texto: 'Primera instancia',
+        opciones: [{ titulo: 'Apelar la sentencia', reglaId: 'civ-apelacion-definitiva', modelo: 'apelacion-definitiva' }, ACLARACION],
+        avisos: ['Si es de alimentos, elegí «Primera instancia, alimentos»: se apela en 5 días, no en 15.'],
+      },
       {
         texto: 'Primera instancia, sumarísimo',
         tipoProceso: 'sumarisimo',
         opciones: [{ titulo: 'Apelar la sentencia', reglaId: 'civ-apelacion-sumarisimo', modelo: 'apelacion-definitiva' }, ACLARACION],
+      },
+      {
+        texto: 'Primera instancia, alimentos',
+        caratula: ES_DE_ALIMENTOS,
+        opciones: [{ titulo: 'Apelar la sentencia', reglaId: 'civ-apelacion-sumarisimo', modelo: 'apelacion-definitiva' }, ACLARACION],
+        avisos: [
+          'La sentencia que fija alimentos se apela en 5 días, no en 15: el Superior Tribunal le aplicó las reglas del sumarísimo (expte. 2734/20 STJ-SR, mayo de 2021; Código Civil y Comercial, art. 543; Ley 147, art. 433.2).',
+          ALIMENTOS_INCIDENTE,
+        ],
       },
       {
         texto: 'Cámara',
@@ -390,16 +409,19 @@ export function respuestasDe(tipo: TipoNotificacion, proceso: Proceso): Respuest
   return tipo.respuestas.filter((r) => !r.procesos || r.procesos.includes(proceso));
 }
 
-/** Qué respuesta queda elegida al empezar: la del tipo de proceso cargado o, si no hay, la primera. */
-export function respuestaInicial(tipo: TipoNotificacion, proceso: Proceso, tipoProceso: TipoProceso | null): number {
-  const i = respuestasDe(tipo, proceso).findIndex((r) => tipoProceso && r.tipoProceso === tipoProceso);
-  return Math.max(0, i);
+/** Qué respuesta queda elegida al empezar: la que dice la carátula, la del tipo de proceso cargado o, si no hay, la primera. */
+export function respuestaInicial(tipo: TipoNotificacion, proceso: Proceso, tipoProceso: TipoProceso | null, caratula = ''): number {
+  const respuestas = respuestasDe(tipo, proceso);
+  const porCaratula = respuestas.findIndex((r) => r.caratula?.test(caratula));
+  if (porCaratula >= 0) return porCaratula;
+  return Math.max(0, respuestas.findIndex((r) => tipoProceso && r.tipoProceso === tipoProceso));
 }
 
 export type Entrada = {
   proceso: Proceso;
   /** El que tiene cargado el expediente, si lo tiene. */
   tipoProceso: TipoProceso | null;
+  caratula: string;
   tipo: TipoNotificacion;
   respuesta: number;
   opcion: number;
@@ -489,6 +511,9 @@ export function proponer(e: Entrada): { falta: string } | Propuesta {
   }
   if (agregarSumarisimo && e.tipo.id === 'resolucion' && opcion.reglaId === 'civ-apelacion-interlocutoria') {
     avisos.push('En el sumarísimo solo se apelan la sentencia y las medidas precautorias, en 5 días (Ley 147, arts. 433.2 y 433.5).');
+  }
+  if (e.proceso === 'civil' && opcion.reglaId === 'civ-apelacion-interlocutoria' && ES_DE_ALIMENTOS.test(e.caratula)) {
+    avisos.push(ALIMENTOS_INCIDENTE);
   }
   if (deLaCedula && regla) avisos.push(`Usé los ${dias} días que escribiste. La norma da ${regla.dias} (${regla.fuente.norma}).`);
 
