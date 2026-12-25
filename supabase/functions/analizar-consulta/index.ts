@@ -1412,6 +1412,8 @@ const REGLAS_PLAZO: Record<string, string> = {
   'civ-pericia': 'Pedir aclaraciones o impugnar la pericia',
   'civ-sumarisimo': 'Traslados y demás plazos del juicio sumarísimo, salvo contestar la demanda y apelar',
   'civ-apelacion-sumarisimo': 'Apelación en el sumarísimo o de la sentencia que fija alimentos (recurso fundado)',
+  'civ-pago-alimentos': 'Pago de los alimentos después de la intimación (corre para quien debe pagar)',
+  'civ-recusar-mediador': 'Recusar al mediador (desde que se notifica su designación)',
   'civ-casacion': 'Recurso de casación contra sentencia de Cámara',
   'eje-excepciones': 'Excepciones en el juicio ejecutivo',
   'eje-traslado-excepciones': 'Contestación de las excepciones del ejecutivo',

@@ -127,6 +127,7 @@ describe('reglas', () => {
       ['civ-traslado-excepciones', 10, '362', 52], ['civ-contestacion-reconvencion', 20, '367', 52],
       ['civ-traslado-liquidacion', 5, '438.2', 62], ['civ-pericia', 5, '419', 59], ['civ-casacion', 15, '288', 42],
       ['eje-excepciones', 5, '478.2', 67], ['eje-traslado-excepciones', 5, '483.2', 68], ['lab-ofrecer-prueba', 3, '642.3', 85],
+      ['civ-pago-alimentos', 5, '596', 80],
     ];
     for (const [id, dias, articulo, pagina] of cotejados) {
       const r = buscarRegla(id)!;
@@ -158,6 +159,12 @@ describe('reglas', () => {
     const r = buscarRegla('adm-apelacion-consumo')!;
     const { vencimiento } = calcularPlazo({ notificacion: '2026-12-10', dias: r.dias, fuero: r.fuero, tipoDias: r.tipoDias });
     assert.equal(vencimiento, '2026-12-17');
+  });
+
+  it('al mediador se lo recusa en 3 días hábiles (Ley 804, Anexo III, art. 2)', () => {
+    const r = buscarRegla('civ-recusar-mediador')!;
+    const { vencimiento } = calcularPlazo({ notificacion: '2026-11-02', dias: r.dias, fuero: r.fuero, tipoDias: r.tipoDias });
+    assert.equal(vencimiento, '2026-11-05');
   });
 
   it('los plazos de la Administración para resolver se distinguen de los del abogado', () => {

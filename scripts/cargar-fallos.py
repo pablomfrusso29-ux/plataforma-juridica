@@ -7,6 +7,11 @@ CARPETA tiene los PDF bajados del sitio oficial (juris-80079.pdf) y fichas.csv:
   id;tribunal;fecha;caratula;expediente;coleccion;tema;voces;url
 con fecha DD/MM/AAAA y voces como códigos del tesauro separados por espacios.
 
+Los fallos de familia (los que llevan una voz FAM-) se cargan con las partes en
+iniciales, como los publica Juris. Si el texto nombra a las partes de otro caso
+de familia, van en la columna opcional «tapar»: Nombre Apellido=N. A.|Otra=O.
+De esos fallos no se guarda el PDF: la app enlaza al sitio oficial.
+
 No descarga nada y no se conecta a ninguna base: escribe el SQL y lo revisa una
 persona antes de correrlo. Los PDF y la carga no van al repositorio.
 
@@ -107,17 +112,45 @@ def leer_una_vez(carpeta, sha, pdf):
 
 def limpiar(t):
     t = unicodedata.normalize('NFC', t.replace('\x00', '').replace('\f', ''))
+    # Marcas de estilo de Word que no son letras (área de uso privado de Unicode).
+    t = re.sub(r'[\ue000-\uf8ff]', '', t)
     # Palabra cortada al final del renglón: «adminis-\ntrativo».
     t = re.sub(r'(?<=[a-záéíóúñ])-\n\s*(?=[a-záéíóúñ])', '', t)
     return re.sub(r'\n\s*\n\s*(\n\s*)+', '\n\n', re.sub(r'[ \t]+', ' ', t)).strip()
 
 
+def es_de_familia(ficha):
+    return any(v.startswith('FAM-') for v in ficha['voces'].split())
+
+
+def tapar(ficha, paginas):
+    """Cambia por iniciales los nombres de la columna «tapar», aunque estén cortados en dos renglones."""
+    for cambio in filter(None, (ficha.get('tapar') or '').split('|')):
+        nombre, iniciales = cambio.split('=')
+        patron = r'\s+'.join(re.escape(x) for x in nombre.split())
+        paginas, veces = zip(*(re.subn(patron, iniciales, p) for p in paginas))
+        if not sum(veces):
+            sys.exit(f"{ficha['id']}: no encontré «{nombre}» para taparlo")
+    return list(paginas)
+
+
+def controlar_iniciales(ficha, todo):
+    """Las dos partes tienen que figurar con esas iniciales y en ese orden."""
+    fallas = []
+    for parte in re.split(r'\s+[cs]/\s+', ficha['caratula'])[:2]:
+        if re.search(r'[^\W\d_]{2}', parte):
+            fallas.append(f'«{parte}» no está en iniciales')
+        elif not re.search(r'(?<![a-z])' + r'[\s.,]*'.join(re.findall(r'[a-z]', llano(parte))) + r'(?![a-z])', todo):
+            fallas.append(f'no aparece «{parte}»')
+    return fallas
+
+
 def controlar(ficha, paginas):
     """Motivos por los que el PDF no parece ser el fallo de la ficha."""
     todo = llano(' '.join(paginas))
-    fallas = []
+    fallas = controlar_iniciales(ficha, todo) if es_de_familia(ficha) else []
     clave = re.sub(r'\(.*', '', re.split(r'\s+c/\s+', ficha['caratula'])[0]).strip()
-    if llano(clave) not in todo and llano(clave.split()[0]) not in todo:
+    if not es_de_familia(ficha) and llano(clave) not in todo and llano(clave.split()[0]) not in todo:
         fallas.append(f'no aparece «{clave}»')
     for expediente in re.findall(r'\d+/\d+', ficha['expediente']):
         numero, anio = expediente.split('/')
@@ -154,6 +187,8 @@ def main():
             continue
         sha = hashlib.sha256(pdf.read_bytes()).hexdigest()
         paginas, calidad = leer_una_vez(carpeta, sha, pdf)
+        paginas = tapar(f, paginas)
+        ruta = None if es_de_familia(f) else f"{f['id']}.pdf"
         fallas = controlar(f, paginas)
         if fallas:
             print(f"{f['id']}: queda fuera, {'; '.join(fallas)}", file=sys.stderr)
@@ -165,7 +200,7 @@ def main():
         url = f.get('url') or f"https://juris.justierradelfuego.gov.ar/fallo/{f['id'].split('-')[1]}"
         fecha = '-'.join(reversed(f['fecha'].split('/')))
         print(f"""insert into public.fallos (id, url, tribunal, fecha, caratula, expediente, coleccion, tema, paginas, texto_calidad, pdf_ruta, pdf_sha256, controlado_el)
-values ({sql(f['id'])}, {sql(url)}, {sql(f['tribunal'])}, '{fecha}', {sql(f['caratula'])}, {sql(f['expediente'])}, {sql(f['coleccion'])}, {sql(f['tema'])}, {len(paginas)}, '{calidad}', {sql(f['id'] + '.pdf')}, '{sha}', now())
+values ({sql(f['id'])}, {sql(url)}, {sql(f['tribunal'])}, '{fecha}', {sql(f['caratula'])}, {sql(f['expediente'])}, {sql(f['coleccion'])}, {sql(f['tema'])}, {len(paginas)}, '{calidad}', {sql(ruta)}, '{sha}', now())
 on conflict (id) do update set url = excluded.url, tribunal = excluded.tribunal, fecha = excluded.fecha, caratula = excluded.caratula,
   expediente = excluded.expediente, coleccion = excluded.coleccion, tema = excluded.tema, paginas = excluded.paginas,
   texto_calidad = excluded.texto_calidad, pdf_ruta = excluded.pdf_ruta, pdf_sha256 = excluded.pdf_sha256, controlado_el = excluded.controlado_el;""")
@@ -173,8 +208,9 @@ on conflict (id) do update set url = excluded.url, tribunal = excluded.tribunal,
         for n, texto in enumerate(paginas, 1):
             print(f"insert into public.fallo_paginas (fallo_id, pagina, texto) values ({sql(f['id'])}, {n}, {sql(texto) if texto else chr(39) * 2}) on conflict (fallo_id, pagina) do update set texto = excluded.texto;")
         todo = ' '.join(paginas)
+        # Las voces por texto son de derecho administrativo: en familia solo van las de la ficha.
         voces = list(dict.fromkeys(f['voces'].split() + [
-            codigo for codigo, patron, minimo in VOCES_POR_TEXTO if len(re.findall(patron, todo, re.I)) >= minimo]))
+            codigo for codigo, patron, minimo in VOCES_POR_TEXTO if not es_de_familia(f) and len(re.findall(patron, todo, re.I)) >= minimo]))
         for codigo in voces:
             origen = 'manual' if codigo in f['voces'].split() else 'automatica'
             print(f"insert into public.fuente_voces (fuente_tipo, fuente_id, voz_id, origen, estado) select 'fallo', {sql(f['id'])}, id, '{origen}', 'sugerida' from public.voces where codigo = '{codigo}' on conflict do nothing;")

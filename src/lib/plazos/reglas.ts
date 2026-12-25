@@ -7,7 +7,8 @@
  * (apelación laboral) y los plazos de demanda, excepciones, liquidación,
  * pericia, casación, sumarísimo y ejecutivo se leyeron en esa misma edición el
  * 25/12/2026. El de la Ley 962 se leyó el
- * 24/12/2026 en el texto actualizado de SAIJ (Ministerio de Justicia).
+ * 24/12/2026 y el de la Ley 804, el 25/12/2026, en el texto actualizado de
+ * SAIJ (Ministerio de Justicia).
  * Cuando la fuente no es el texto oficial, `fuente.oficial` es false y la app
  * lo muestra.
  */
@@ -514,6 +515,31 @@ export const REGLAS: Regla[] = [
     desde: 'la notificación de la sentencia',
     fuente: cpcc('art. 433.2', 61),
     nota: 'En el sumarísimo solo se apelan la sentencia definitiva y lo que decrete o deniegue medidas precautorias (art. 433.5). La sentencia que fija alimentos también se apela en 5 días: el Superior Tribunal le aplicó las reglas del sumarísimo por el art. 543 del Código Civil y Comercial (expte. 2734/20 STJ-SR, mayo de 2021). Ese fallo no trata el aumento, la disminución ni el cese de la cuota.',
+  },
+  {
+    id: 'civ-pago-alimentos',
+    fuero: 'civil',
+    titulo: 'Pago de los alimentos después de la intimación',
+    dias: 5,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la intimación de pago',
+    fuente: cpcc('art. 596', 80),
+    nota: 'Corre para quien fue condenado a pagar. Si no paga, sin otro trámite se embarga y se ordena la venta de los bienes necesarios.',
+  },
+  {
+    // Texto de SAIJ (Ministerio de Justicia), leído el 25/12/2026.
+    id: 'civ-recusar-mediador',
+    fuero: 'civil',
+    titulo: 'Recusar al mediador',
+    dias: 3,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación de su designación',
+    fuente: {
+      norma: 'Ley 804 (TDF), Anexo III, art. 2',
+      url: 'https://www.argentina.gob.ar/normativa/provincial/ley-804-123456789-0abc-defg-003-1000vvorpyel/actualizacion',
+      oficial: true,
+    },
+    nota: 'Las causales son las de los jueces en la Ley 147. Lo que se resuelve sobre la recusación no se apela.',
   },
   {
     id: 'civ-casacion',
