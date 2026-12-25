@@ -307,8 +307,9 @@ La cuota litis no suma al saldo hasta que se cobra. Las cuentas están en
 ## Análisis de consultas y búsqueda de fuentes
 
 La función `analizar-consulta` (`supabase/functions/analizar-consulta/index.ts`)
-trabaja siempre desde el servidor. El tablero se arma con Claude Haiku 5.5, o
-con Sonnet 5.6 si el abogado toca «Analizar con Sonnet» (`modelo: 'sonnet'` en
+trabaja siempre desde el servidor. Los problemas de la consulta se separan con
+Claude Haiku 5.5 (`MODELO_PROBLEMAS`). El tablero se arma también con Haiku, o
+con Sonnet 5.6 si el abogado toca «Análisis profundo» (`modelo: 'sonnet'` en
 la acción `tablero`); lo demás usa Claude Opus 5.5. Para que los pedidos queden
 por debajo de los 100.000 tokens, donde Haiku cuesta la quinta parte, el primer
 paso dice qué regímenes especiales toca el problema (`REGIMENES`) y se leen

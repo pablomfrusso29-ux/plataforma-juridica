@@ -475,3 +475,23 @@ test('la opción elegida pasa al análisis nuevo aunque el paso cambie de nombre
   assert.deepEqual(elegidas(['Presentar el recurso'], {}), []);
   assert.deepEqual(elegidas(null, {}), []);
 });
+
+const leer = (ruta: string) => readFileSync(new URL(`../../${ruta}`, import.meta.url), 'utf8');
+
+test('los problemas de la consulta se separan con Haiku, y con el otro modelo solo si se niega', () => {
+  const fn = leer('supabase/functions/analizar-consulta/index.ts');
+  const analizar = fn.slice(fn.indexOf('async function analizar('), fn.indexOf('// --- Búsqueda de fuentes'));
+  assert.match(fn, /MODELO_PROBLEMAS = MODELOS_TABLERO\.haiku/);
+  assert.match(analizar, /await pedir\(MODELO_PROBLEMAS\);\s*if \(respuesta\.stop_reason === 'refusal'\)/);
+  assert.equal(analizar.match(/pedir\(MODELO\)/g)?.length, 1);
+});
+
+test('el botón del modelo más caro dice para qué sirve y no nombra el modelo', () => {
+  const boton = leer('src/components/AnalizarConIA.tsx');
+  const pantalla = leer('src/app/(app)/clientes/[clienteId]/consultas/[consultaId]/tablero.tsx');
+  for (const texto of [boton, pantalla]) {
+    assert.match(texto, /titulo="Análisis profundo"/);
+    assert.match(texto, /\{QUE_ES_PROFUNDO\}/);
+    assert.doesNotMatch(texto, /con Sonnet/);
+  }
+});

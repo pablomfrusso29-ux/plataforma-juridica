@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AnalizarConIA } from '@/components/AnalizarConIA';
+import { AnalizarConIA, QUE_ES_PROFUNDO } from '@/components/AnalizarConIA';
 import { MatrizArgumentos } from '@/components/Argumentos';
 import { BuscarPorVoces } from '@/components/BuscarPorVoces';
 import { PanelDocumento } from '@/components/CitaVerificable';
@@ -208,64 +208,68 @@ export default function TableroAnalisis() {
 
   function botonesProblema(p: Problema) {
     const casoDeConsulta = consulta?.caso_id ?? null;
+    const conAnalisis = !!p.tablero_estado && !tableroEnCurso(p, ahora) && !errorDelTablero(p, ahora) && p.estado !== 'descartado';
     return (
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {p.estado === 'aceptado' && p.caso_id ? (
-          <Boton
-            titulo="Ver el caso"
-            variante="secundario"
-            chico
-            onPress={() => router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]', params: { clienteId, casoId: p.caso_id! } })}
-          />
-        ) : p.estado === 'propuesto' ? (
-          <Boton
-            titulo={casoDeConsulta ? 'Sumar al caso' : 'Abrir caso'}
-            chico
-            onPress={() =>
-              accion(async () => {
-                if (casoDeConsulta) {
-                  await vincularProblemaACaso(p.id, casoDeConsulta);
-                } else {
-                  const casoId = await aceptarYAgendar(p);
-                  router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]', params: { clienteId, casoId } });
-                }
-              })
-            }
-          />
-        ) : null}
-        {p.estado !== 'descartado' ? (
-          <Boton
-            titulo="Redactar escrito"
-            variante="secundario"
-            chico
-            deshabilitado={tableroEnCurso(p, ahora)}
-            onPress={() => paraRedactar({ problemaId: p.id })}
-          />
-        ) : null}
-        {p.tablero_estado && !tableroEnCurso(p, ahora) && !errorDelTablero(p, ahora) && p.estado !== 'descartado' ? (
-          <>
+      <View style={{ gap: 6 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {p.estado === 'aceptado' && p.caso_id ? (
             <Boton
-              titulo="Reanalizar"
-              variante="texto"
+              titulo="Ver el caso"
+              variante="secundario"
               chico
-              cargando={pidiendo.includes(p.id)}
-              onPress={() => armar(p.id, porVoces(p), 'haiku')}
+              onPress={() => router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]', params: { clienteId, casoId: p.caso_id! } })}
             />
+          ) : p.estado === 'propuesto' ? (
             <Boton
-              titulo="Analizar con Sonnet"
-              variante="texto"
+              titulo={casoDeConsulta ? 'Sumar al caso' : 'Abrir caso'}
               chico
-              deshabilitado={pidiendo.includes(p.id)}
-              onPress={() => armar(p.id, porVoces(p), 'sonnet')}
+              onPress={() =>
+                accion(async () => {
+                  if (casoDeConsulta) {
+                    await vincularProblemaACaso(p.id, casoDeConsulta);
+                  } else {
+                    const casoId = await aceptarYAgendar(p);
+                    router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]', params: { clienteId, casoId } });
+                  }
+                })
+              }
             />
-          </>
-        ) : null}
-        {p.estado === 'propuesto' ? (
-          <Boton titulo="Descartar" variante="texto" chico onPress={() => accion(() => cambiarEstadoProblema(p.id, 'descartado'))} />
-        ) : null}
-        {p.estado === 'descartado' ? (
-          <Boton titulo="Volver a proponer" variante="texto" chico onPress={() => accion(() => cambiarEstadoProblema(p.id, 'propuesto'))} />
-        ) : null}
+          ) : null}
+          {p.estado !== 'descartado' ? (
+            <Boton
+              titulo="Redactar escrito"
+              variante="secundario"
+              chico
+              deshabilitado={tableroEnCurso(p, ahora)}
+              onPress={() => paraRedactar({ problemaId: p.id })}
+            />
+          ) : null}
+          {conAnalisis ? (
+            <>
+              <Boton
+                titulo="Reanalizar"
+                variante="texto"
+                chico
+                cargando={pidiendo.includes(p.id)}
+                onPress={() => armar(p.id, porVoces(p), 'haiku')}
+              />
+              <Boton
+                titulo="Análisis profundo"
+                variante="texto"
+                chico
+                deshabilitado={pidiendo.includes(p.id)}
+                onPress={() => armar(p.id, porVoces(p), 'sonnet')}
+              />
+            </>
+          ) : null}
+          {p.estado === 'propuesto' ? (
+            <Boton titulo="Descartar" variante="texto" chico onPress={() => accion(() => cambiarEstadoProblema(p.id, 'descartado'))} />
+          ) : null}
+          {p.estado === 'descartado' ? (
+            <Boton titulo="Volver a proponer" variante="texto" chico onPress={() => accion(() => cambiarEstadoProblema(p.id, 'propuesto'))} />
+          ) : null}
+        </View>
+        {conAnalisis ? <TextoSuave chico>{QUE_ES_PROFUNDO}</TextoSuave> : null}
       </View>
     );
   }

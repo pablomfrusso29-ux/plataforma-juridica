@@ -9,6 +9,9 @@ import type { FuenteProblema, ModeloAnalisis } from '@/lib/tipos';
 import { color, radio } from './tema';
 import { Boton, TextoSuave } from './ui';
 
+/** Para qué sirve el botón «Análisis profundo»; se muestra siempre cerca. */
+export const QUE_ES_PROFUNDO = '«Análisis profundo» usa una IA más potente y más cara. Conviene en casos difíciles o si el análisis común te deja dudas.';
+
 export function AnalizarConIA({
   fuentes,
   armando,
@@ -36,9 +39,9 @@ export function AnalizarConIA({
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Boton titulo="Analizar con IA" variante="secundario" deshabilitado={n === 0 || armando} onPress={() => onAnalizar('haiku')} />
-        <Boton titulo="Analizar con Sonnet" variante="texto" deshabilitado={n === 0 || armando} onPress={() => onAnalizar('sonnet')} />
+        <Boton titulo="Análisis profundo" variante="texto" deshabilitado={n === 0 || armando} onPress={() => onAnalizar('sonnet')} />
       </View>
-      <TextoSuave chico>Usa el cupo de IA de tu cuenta. Sonnet es un modelo más potente y más caro: sirve para los casos difíciles.</TextoSuave>
+      <TextoSuave chico>Usa el cupo de IA de tu cuenta. {QUE_ES_PROFUNDO}</TextoSuave>
       <Boton titulo="Prefiero que la IA busque todo" variante="texto" chico deshabilitado={armando} onPress={onBuscarTodo} />
     </View>
   );
