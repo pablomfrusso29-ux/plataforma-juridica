@@ -162,7 +162,8 @@ export function estadoSeccion(
   if (seccion === 'hechos') return { tipo: 'lista' };
   const e = p.tablero_estado;
   if (e === 'listo') return { tipo: 'lista' };
-  if (!e) return { tipo: 'pendiente' };
+  // Sin análisis todavía: se ve lo que eligió el abogado y los plazos que salieron del relato.
+  if (!e) return guardado || seccion === 'plazos' ? { tipo: 'lista' } : { tipo: 'pendiente' };
   if (e === 'error' || tableroTrabado(p, ahora)) {
     return guardado ? { tipo: 'lista' } : { tipo: 'error', mensaje: 'Este apartado no se completó.' };
   }

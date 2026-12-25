@@ -66,8 +66,8 @@ export function Analisis({
           )}
           {problema && !problema.tablero_estado ? (
             <TextoSuave chico>
-              Todavía no se armó. Al abrirlo se buscan normas, dictámenes y fallos con IA: tarda alrededor de un minuto y
-              medio.
+              Todavía no se armó. Abrilo para buscar normas, dictámenes y fallos por voces, sin usar IA. Después la IA
+              analiza los que elijas.
             </TextoSuave>
           ) : null}
           {problema ? (

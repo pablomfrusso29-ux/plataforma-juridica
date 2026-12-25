@@ -582,7 +582,42 @@ export type FuenteProblema = {
   cotejada_el?: string | null;
   /** Está en algún argumento de la matriz (lo completa la app). */
   en_argumento?: boolean;
+  /** La sumó el abogado con «Buscar por voces». Falta si la base no tiene la migración. */
+  por_voces?: boolean;
 };
+
+/** Una voz que la base propone para un problema, comparando palabras (sin IA). */
+export type VozPropuesta = {
+  voz_id: number;
+  nombre: string;
+  /** Del relato, o de las que se miran casi siempre en la materia. */
+  grupo: 'relato' | 'fija';
+  /** El término del relato que coincidió. */
+  por: string | null;
+  tildada: boolean;
+};
+
+/** Un resultado de «Buscar por voces», todavía sin sumar al caso. */
+export type FuentePorVoces = {
+  fuente_tipo: string;
+  fuente_id: string;
+  clase: ClaseFuente;
+  titulo: string;
+  organo: string | null;
+  fecha: string | null;
+  url: string | null;
+  /** Resumen, comienzo del texto o, en los fallos, por qué se decidió así. */
+  detalle: string | null;
+  /** Quién ganó, en los fallos con ficha. */
+  resultado: 'particular' | 'administracion' | 'parcial' | 'otro' | null;
+  /** Voces elegidas con las que coincide. Vacío: norma de la guía de la materia. */
+  voces: string[];
+  coincidencias: number;
+  /** Coincide porque el texto nombra la voz, no porque alguien la haya vinculado. */
+  en_texto: boolean;
+};
+
+export type MarcaDeFuente = 'a_favor' | 'en_contra' | 'descartada';
 
 export type PapelFuente = 'fundamento' | 'objecion';
 

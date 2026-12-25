@@ -317,6 +317,18 @@ secreto `ANTHROPIC_API_KEY` y publicá la función con
 `npx supabase functions deploy analizar-consulta` (la verificación de JWT de la
 plataforma va apagada, como en la otra función).
 
+## Buscar por voces (sin IA)
+
+El apartado «Fuentes» del tablero trae normas, dictámenes y fallos por las voces del tesauro que comparten con el caso. No llama a la IA ni gasta cupo.
+
+- **Llegar sin IA:** «Seguir sin IA», en «Analizar un caso» y en la consulta, abre el tablero para definir el problema a mano con el relato ya cargado (`crear_problema_sin_ia`).
+- **Voces:** `voces_del_problema` compara el título, los hechos y la pretensión con los nombres y sinónimos de la materia, y suma las que se miran casi siempre (`guias_materia.voces_fijas`; las tildadas, en `voces_tildadas`).
+- **Resultados:** `fuentes_por_voces` ordena por cantidad de voces en común. Suma los artículos de la guía de la materia que nombran la voz en su texto, y el resto de la guía al final. Deja afuera el material del Tribunal de Cuentas y lo que tiene enlace interno (`fuera_de_los_analisis`).
+- **Elegir:** `marcar_fuente_por_voces` guarda «A favor», «En contra» o «Descartar» en `problema_fuentes` (`por_voces`).
+- **«Analizar con IA»** es aparte y opcional (`src/components/AnalizarConIA.tsx`): pide `tablero` con `solo_elegidas: true` y la IA lee solo lo aceptado. Con `false` busca todo, como antes. Sin ese dato, retoma lo que quedó a medias.
+
+Migración `20270121000000_buscar_por_voces.sql` y prueba `supabase/tests/99o-buscar-por-voces.sql`. La migración también copia a las voces vigentes los vínculos del tesauro anterior con igual nombre o sinónimo, revisados de a uno; los anteriores no se tocan. **La migración va antes que la app, y la función `analizar-consulta` se publica apenas se fusiona:** hasta entonces «Analizar con IA» busca todo, como antes.
+
 ## Publicación web
 
 La versión web se publica sola en Expo (EAS Hosting) cada vez que se suma un cambio a `main`. Lo hace el flujo `.eas/workflows/deploy.yml`, que usa las variables públicas de `.env.production`. El proyecto de Expo es `plataforma-juridica`, de la organización `plataforma-juridica`, y está conectado a este repositorio. El historial de publicaciones se ve en la pestaña Workflows del proyecto en expo.dev.
