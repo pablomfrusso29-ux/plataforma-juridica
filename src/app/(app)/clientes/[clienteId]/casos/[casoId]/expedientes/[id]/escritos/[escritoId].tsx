@@ -9,17 +9,21 @@ import { useAuth } from '@/lib/auth';
 import { borrarEscrito, datosDeCaducidad, datosParaEscrito, guardarEscrito, obtenerEscrito, obtenerExpediente, type Escrito } from '@/lib/datos';
 import type { Expediente, Presentacion } from '@/lib/tipos';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
-import { CAMPOS_COMUNES, MODELOS, reglaDelModelo, type Modelo } from '@/lib/escritos/modelos';
+import { CAMPOS_COMUNES, MODELOS, NORMA_SIN_REGLA, reglaDelModelo, valoresDesdeCedula, type Modelo } from '@/lib/escritos/modelos';
+import { formatoCorto } from '@/lib/fechas';
 import { camposUsados, rellenar } from '@/lib/escritos/rellenar';
 import { useCarga } from '@/lib/useCarga';
 
 /** Armar, corregir y descargar un escrito. */
 export default function EditorEscrito() {
-  const { clienteId, id, escritoId, modelo: modeloParam } = useLocalSearchParams<{
+  const { clienteId, id, escritoId, modelo: modeloParam, regla: reglaParam, notificado } = useLocalSearchParams<{
     clienteId: string;
     id: string;
     escritoId: string;
     modelo?: string;
+    /** Desde «Llegó una cédula»: el plazo elegido y la fecha de notificación. */
+    regla?: string;
+    notificado?: string;
   }>();
   const { sesion } = useAuth();
   const esNuevo = escritoId === 'nuevo';
@@ -30,9 +34,11 @@ export default function EditorEscrito() {
       sesion && esNuevo
         ? await Promise.all([datosParaEscrito(id, sesion.user.id), modeloParam === 'pide-caducidad' ? datosDeCaducidad(id) : {}])
         : [{}, {}];
-    const comunes: Record<string, string> = { ...delExpediente, ...deCaducidad };
+    const modeloNuevo = esNuevo ? MODELOS.find((m) => m.id === modeloParam) : undefined;
+    const deCedula = modeloNuevo && reglaParam ? valoresDesdeCedula(modeloNuevo, formatoCorto(notificado), reglaParam) : {};
+    const comunes: Record<string, string> = { ...delExpediente, ...deCaducidad, ...deCedula };
     return { expediente, escrito, comunes };
-  }, `${id}-${escritoId}`);
+  }, `${id}-${escritoId}-${modeloParam ?? ''}-${reglaParam ?? ''}`);
 
   const modeloId = datos?.escrito?.modelo ?? modeloParam;
   const modelo = MODELOS.find((m) => m.id === modeloId);
@@ -83,7 +89,7 @@ function Editor({
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
 
-  const regla = reglaDelModelo(modelo);
+  const regla = NORMA_SIN_REGLA[valores.regla_id] ? null : reglaDelModelo(modelo, valores);
   const usados = new Set(camposUsados(modelo));
   const campos = [...CAMPOS_COMUNES, ...modelo.campos].filter((c) => usados.has(c.clave));
   const etiquetas = Object.fromEntries(campos.map((c) => [c.clave, c.etiqueta]));

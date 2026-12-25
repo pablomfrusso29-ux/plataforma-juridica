@@ -4,7 +4,9 @@
  * Solo se cargan plazos cuyo texto pudimos leer. Los de la Ley 147 se
  * cotejaron el 21/12/2026 con la edición digital oficial de la Legislatura, y
  * los de las Leyes 141 y 133 el 23/12/2026. El art. 646 de la Ley 147
- * (apelación laboral) se leyó en esa misma edición el 25/12/2026. El de la Ley 962 se leyó el
+ * (apelación laboral) y los plazos de demanda, excepciones, liquidación,
+ * pericia, casación, sumarísimo y ejecutivo se leyeron en esa misma edición el
+ * 25/12/2026. El de la Ley 962 se leyó el
  * 24/12/2026 en el texto actualizado de SAIJ (Ministerio de Justicia).
  * Cuando la fuente no es el texto oficial, `fuente.oficial` es false y la app
  * lo muestra.
@@ -52,6 +54,10 @@ const CPCC_OFICIAL: Omit<Fuente, 'norma'> = {
   url: 'https://www.legistdf.gob.ar/lp/leyes/Ediciones%20Digitales/147%20Final.pdf',
   oficial: true,
 };
+/** Ley 147 en la edición digital de la Legislatura, abierta en la página del artículo. */
+function cpcc(articulo: string, pagina: number): Fuente {
+  return { ...CPCC_OFICIAL, url: `${CPCC_OFICIAL.url}#page=${pagina}`, norma: `Ley 147 (TDF), ${articulo}` };
+}
 
 export const NOMBRE_FUERO: Record<Fuero, string> = {
   administrativo: 'Procedimiento administrativo (Ley 141)',
@@ -133,6 +139,16 @@ export const REGLAS: Regla[] = [
     tipoDias: 'habiles_administrativos',
     desde: 'la notificación de la vista',
     fuente: ley(141, 'art. 85', 14),
+  },
+  {
+    id: 'adm-mejorar-recurso',
+    fuero: 'administrativo',
+    titulo: 'Mejorar o ampliar los fundamentos del recurso ante el superior',
+    dias: 5,
+    tipoDias: 'habiles_administrativos',
+    desde: 'la notificación de que el superior recibió las actuaciones',
+    fuente: ley(141, 'art. 132', 19),
+    nota: 'Es optativo. Cuando vencen estos 5 días empieza el plazo para que resuelvan el jerárquico (art. 135).',
   },
   {
     id: 'adm-supletorio',
@@ -401,6 +417,142 @@ export const REGLAS: Regla[] = [
     tipoDias: 'habiles_judiciales',
     desde: 'la notificación',
     fuente: { ...CPCC_OFICIAL, norma: 'Ley 147 (TDF), art. 172.1' },
+    nota: 'En el sumarísimo son 3 días (art. 433.2).',
+  },
+  {
+    id: 'civ-contestacion-ordinario',
+    fuero: 'civil',
+    titulo: 'Contestación de demanda (ordinario)',
+    dias: 20,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación del traslado',
+    fuente: cpcc('art. 352.1', 51),
+  },
+  {
+    id: 'civ-contestacion-estado',
+    fuero: 'civil',
+    titulo: 'Contestación de demanda contra la Provincia, una municipalidad o una comuna (ordinario)',
+    dias: 30,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación del traslado',
+    fuente: cpcc('art. 352.2', 51),
+  },
+  {
+    id: 'civ-contestacion-sumario',
+    fuero: 'civil',
+    titulo: 'Contestación de demanda (sumario)',
+    dias: 10,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación del traslado',
+    fuente: cpcc('art. 431.1', 61),
+  },
+  {
+    id: 'civ-contestacion-sumarisimo',
+    fuero: 'civil',
+    titulo: 'Contestación de demanda (sumarísimo)',
+    dias: 5,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación del traslado',
+    fuente: cpcc('art. 433.2', 61),
+    nota: 'En el sumarísimo no se admiten excepciones previas ni reconvención (art. 433.1).',
+  },
+  {
+    id: 'civ-traslado-excepciones',
+    fuero: 'civil',
+    titulo: 'Contestación de las excepciones previas',
+    dias: 10,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación del traslado',
+    fuente: cpcc('art. 362', 52),
+    nota: 'Con la contestación se acompaña la prueba instrumental y se ofrece la restante.',
+  },
+  {
+    id: 'civ-contestacion-reconvencion',
+    fuero: 'civil',
+    titulo: 'Contestación de la reconvención',
+    dias: 20,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación del traslado',
+    fuente: cpcc('art. 367', 52),
+  },
+  {
+    id: 'civ-traslado-liquidacion',
+    fuero: 'civil',
+    titulo: 'Contestación de la liquidación',
+    dias: 5,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación del traslado',
+    fuente: cpcc('art. 438.2', 62),
+  },
+  {
+    id: 'civ-pericia',
+    fuero: 'civil',
+    titulo: 'Pedir aclaraciones o impugnar la pericia',
+    dias: 5,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación del dictamen',
+    fuente: cpcc('art. 419', 59),
+    nota: 'También se puede hacer en la audiencia de prueba.',
+  },
+  {
+    id: 'civ-sumarisimo',
+    fuero: 'civil',
+    titulo: 'Plazos del sumarísimo (salvo contestar la demanda y apelar)',
+    dias: 3,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación',
+    fuente: cpcc('art. 433.2', 61),
+    nota: 'Contestar la demanda, apelar y contestar el memorial tienen 5 días.',
+  },
+  {
+    id: 'civ-apelacion-sumarisimo',
+    fuero: 'civil',
+    titulo: 'Apelación en el sumarísimo (recurso fundado)',
+    dias: 5,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación de la sentencia',
+    fuente: cpcc('art. 433.2', 61),
+    nota: 'Solo se apelan la sentencia definitiva y lo que decrete o deniegue medidas precautorias (art. 433.5).',
+  },
+  {
+    id: 'civ-casacion',
+    fuero: 'civil',
+    titulo: 'Recurso de casación',
+    dias: 15,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación de la sentencia',
+    fuente: cpcc('art. 288', 42),
+    nota: 'No procede contra cualquier sentencia: controlá el monto y los demás límites (art. 286).',
+  },
+  {
+    id: 'eje-excepciones',
+    fuero: 'civil',
+    titulo: 'Excepciones en el juicio ejecutivo',
+    dias: 5,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la intimación de pago',
+    fuente: cpcc('art. 478.2', 67),
+    nota: 'Se oponen todas en un solo escrito, con la prueba. En el mismo plazo hay que constituir domicilio (art. 478.4).',
+  },
+  {
+    id: 'eje-traslado-excepciones',
+    fuero: 'civil',
+    titulo: 'Contestación de las excepciones del ejecutivo',
+    dias: 5,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación del traslado',
+    fuente: cpcc('art. 483.2', 68),
+    nota: 'Con la contestación se ofrece la prueba.',
+  },
+  {
+    id: 'lab-ofrecer-prueba',
+    fuero: 'civil',
+    titulo: 'Ofrecer la prueba en el juicio laboral',
+    dias: 3,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la audiencia',
+    fuente: cpcc('art. 642.3', 85),
+    nota: 'Se ofrece toda la prueba en la audiencia o hasta 3 días después. Si el juez deriva a mediación, el plazo se suspende (art. 642.2).',
   },
 ];
 

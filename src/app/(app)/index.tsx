@@ -44,7 +44,12 @@ export default function Hoy() {
             urgente
           />
           <Contador numero={semana.length} texto="Próximos 7 días" />
-          <Boton titulo="Analizar un caso" chico onPress={() => router.push('/clientes/analizar')} />
+          <Boton
+            titulo="Llegó una cédula"
+            chico
+            onPress={() => router.push({ pathname: '/cedula', params: { nueva: String(Date.now()) } })}
+          />
+          <Boton titulo="Analizar un caso" variante="secundario" chico onPress={() => router.push('/clientes/analizar')} />
         </>
       }>
       {error ? <Aviso texto={`No se pudo cargar la agenda: ${error}`} /> : null}
