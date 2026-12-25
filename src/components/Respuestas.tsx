@@ -1,9 +1,10 @@
 // «Falta saber» del tablero: responder una pregunta, contar todo junto (texto o
 // audio) o subir un documento para que el servidor ubique las respuestas, revisar
 // lo que encontró y reanalizar.
+import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/lib/auth';
@@ -11,7 +12,9 @@ import {
   borrarRespuesta,
   corregirRespuesta,
   crearCarga,
+  dejarDeEsperarAlCliente,
   descartarCarga,
+  guardarMensajeAlCliente,
   guardarRespuestas,
   impulsarCarga,
   MAX_BYTES_AUDIO,
@@ -19,10 +22,12 @@ import {
   MAX_BYTES_DOCUMENTO,
   mimeDeAudio,
   MIMES_DOCUMENTO,
+  prepararPreguntasAlCliente,
   subirDocumento,
   subirEntrevista,
 } from '@/lib/datos';
-import { formatoCorto, hoyISO } from '@/lib/fechas';
+import { fechaDeInstante, formatoCorto, hoyISO } from '@/lib/fechas';
+import { armarMensaje, enlaceDeWhatsApp, faltaPrepararPreguntas, numeroDeWhatsApp, preguntasParaElCliente } from '@/lib/mensajeCliente';
 import { avisoSinLeer, choque, contar, pasoDeCarga, sinRespuestaEnCarga, type EstadoFaltaSaber, type PasoDeCarga } from '@/lib/respuestas';
 import {
   NOMBRE_ORIGEN,
@@ -92,11 +97,12 @@ export function useCargasDeRespuestas(cargas: CargaRespuestas[] | undefined, aho
   };
 }
 
-type Hoja = { tipo: 'cargar' } | { tipo: 'contar' } | { tipo: 'documento' } | { tipo: 'carga'; id: string } | { tipo: 'reanalizar' };
+type Hoja = { tipo: 'cargar' } | { tipo: 'contar'; deCliente?: boolean } | { tipo: 'cliente' } | { tipo: 'documento' } | { tipo: 'carga'; id: string } | { tipo: 'reanalizar' };
 
 export function SeccionFaltaSaber({
   p,
   estado,
+  telefono,
   respuestas,
   cargas,
   onReintentarCarga,
@@ -106,6 +112,8 @@ export function SeccionFaltaSaber({
 }: {
   p: Problema;
   estado: EstadoFaltaSaber;
+  /** El del cliente. */
+  telefono: string | null;
   /** Las de este problema. */
   respuestas: RespuestaProblema[];
   cargas: CargaConPaso[];
@@ -194,6 +202,13 @@ export function SeccionFaltaSaber({
             boton={<Boton titulo={paso.tipo === 'revisar' && paso.cantidad ? 'Revisar' : 'Ver'} chico variante="secundario" onPress={() => setHoja({ tipo: 'carga', id: carga.id })} />}
           />
         ))}
+        {p.mensaje_cliente_at && pendientes.length ? (
+          <Franja
+            titulo={`Le preguntaste al cliente el ${formatoCorto(fechaDeInstante(p.mensaje_cliente_at))}`}
+            texto="Cuando te conteste, pegá el mensaje o subí el audio."
+            boton={<Boton titulo="Ya me contestó" chico variante="secundario" onPress={() => setHoja({ tipo: 'contar', deCliente: true })} />}
+          />
+        ) : null}
         {sinUsar ? (
           <Franja
             titulo={`${contar(sinUsar, 'respuesta', 'respuestas')} sin usar en el análisis`}
@@ -250,6 +265,7 @@ export function SeccionFaltaSaber({
           hoja={hoja}
           p={p}
           estado={estado}
+          telefono={telefono}
           respuestas={respuestas}
           cargas={cargas}
           onReintentarCarga={onReintentarCarga}
@@ -426,6 +442,7 @@ function HojaRespuestas({
   hoja,
   p,
   estado,
+  telefono,
   respuestas,
   cargas,
   onReintentarCarga,
@@ -436,6 +453,7 @@ function HojaRespuestas({
   hoja: Hoja;
   p: Problema;
   estado: EstadoFaltaSaber;
+  telefono: string | null;
   respuestas: RespuestaProblema[];
   cargas: CargaConPaso[];
   onReintentarCarga: (c: CargaRespuestas) => Promise<void>;
@@ -460,8 +478,11 @@ function HojaRespuestas({
   } else if (hoja.tipo === 'cargar') {
     cuerpo = <ElegirCarga onElegir={(tipo) => onCambio({ tipo })} />;
   } else if (hoja.tipo === 'contar') {
-    titulo = 'Contar todo de una vez';
-    cuerpo = <ContarTodo p={p} estado={estado} onLista={verCarga} />;
+    titulo = hoja.deCliente ? 'Lo que contestó el cliente' : 'Contar todo de una vez';
+    cuerpo = <ContarTodo key={String(hoja.deCliente)} p={p} estado={estado} deCliente={hoja.deCliente} onLista={verCarga} />;
+  } else if (hoja.tipo === 'cliente') {
+    titulo = 'Preguntarle al cliente';
+    cuerpo = <PreguntarAlCliente p={p} estado={estado} telefono={telefono} recargar={recargar} onContesto={() => onCambio({ tipo: 'contar', deCliente: true })} />;
   } else if (hoja.tipo === 'documento') {
     titulo = 'Subir un documento';
     cuerpo = <DesdeDocumento p={p} estado={estado} onLista={verCarga} />;
@@ -493,7 +514,7 @@ function HojaRespuestas({
     );
   }
 
-  const conVolver = hoja.tipo === 'contar' || hoja.tipo === 'documento';
+  const conVolver = hoja.tipo === 'contar' || hoja.tipo === 'documento' || hoja.tipo === 'cliente';
   const panel = (
     <>
       <View
@@ -595,9 +616,20 @@ const ORIGENES_DE_VOZ: { valor: Exclude<OrigenRespuesta, 'documento'>; etiqueta:
 
 type Modo = 'grabar' | 'pegar' | 'subir';
 
-function ContarTodo({ p, estado, onLista }: { p: Problema; estado: EstadoFaltaSaber; onLista: (cargaId: string) => Promise<void> }) {
+function ContarTodo({
+  p,
+  estado,
+  deCliente,
+  onLista,
+}: {
+  p: Problema;
+  estado: EstadoFaltaSaber;
+  /** Es la respuesta al mensaje que se le mandó. */
+  deCliente?: boolean;
+  onLista: (cargaId: string) => Promise<void>;
+}) {
   const { sesion } = useAuth();
-  const graba = sePuedeGrabar();
+  const graba = sePuedeGrabar() && !deCliente;
   const [modo, setModo] = useState<Modo>(graba ? 'grabar' : 'pegar');
   const [texto, setTexto] = useState('');
   const [grabacion, setGrabacion] = useState<Grabacion | null>(null);
@@ -650,6 +682,7 @@ function ContarTodo({ p, estado, onLista }: { p: Problema; estado: EstadoFaltaSa
         preguntas: [...estado.pendientes, ...estado.respondidas.map((x) => x.pregunta)],
         ...(entrevista_id ? { entrevista_id } : { texto: texto.trim() }),
       });
+      if (deCliente) await dejarDeEsperarAlCliente(p.id);
       await onLista(id);
     } catch (e) {
       setError(mensajeDe(e));
@@ -659,11 +692,15 @@ function ContarTodo({ p, estado, onLista }: { p: Problema; estado: EstadoFaltaSa
 
   return (
     <CuerpoYPie pie={<Boton titulo="Repartir respuestas" cargando={enviando} deshabilitado={!listo} onPress={repartir} />}>
-      <TextoSuave>Contá todo junto, sin seguir el orden. La app ubica cada dato en su pregunta y después lo revisás.</TextoSuave>
+      <TextoSuave>
+        {deCliente
+          ? 'Copialo entero, aunque conteste por número. La app ubica cada dato en su pregunta y después lo revisás.'
+          : 'Contá todo junto, sin seguir el orden. La app ubica cada dato en su pregunta y después lo revisás.'}
+      </TextoSuave>
       <Selector<Modo>
         opciones={[
           ...(graba ? [{ valor: 'grabar' as const, etiqueta: 'Grabar' }] : []),
-          { valor: 'pegar', etiqueta: 'Escribir o pegar' },
+          { valor: 'pegar', etiqueta: deCliente ? 'Pegar mensaje' : 'Escribir o pegar' },
           { valor: 'subir', etiqueta: 'Subir audio' },
         ]}
         valor={modo}
@@ -675,13 +712,13 @@ function ContarTodo({ p, estado, onLista }: { p: Problema; estado: EstadoFaltaSa
       {modo === 'grabar' ? <Grabador grabacion={grabacion} onCambio={setGrabacion} /> : null}
       {modo === 'pegar' ? (
         <Campo
-          etiqueta="Lo que averiguaste"
+          etiqueta={deCliente ? 'El mensaje del cliente' : 'Lo que averiguaste'}
           value={texto}
           onChangeText={setTexto}
           multiline
           maxLength={MAX_TEXTO}
           style={{ minHeight: 200 }}
-          placeholder="Escribilo, dictalo con el teclado o pegá un mensaje o un mail."
+          placeholder={deCliente ? undefined : 'Escribilo, dictalo con el teclado o pegá un mensaje o un mail.'}
         />
       ) : null}
       {modo === 'subir' ? (
@@ -690,7 +727,9 @@ function ContarTodo({ p, estado, onLista }: { p: Problema; estado: EstadoFaltaSa
           <TextoSuave>{archivo ? archivo.nombre : 'm4a, mp3, ogg, opus, wav o webm, hasta 50 MB'}</TextoSuave>
         </View>
       ) : null}
-      <Selector etiqueta="¿Quién dijo esto?" opciones={ORIGENES_DE_VOZ} valor={origen} onCambio={(v) => v && setOrigen(v)} />
+      {deCliente ? null : (
+        <Selector etiqueta="¿Quién dijo esto?" opciones={ORIGENES_DE_VOZ} valor={origen} onCambio={(v) => v && setOrigen(v)} />
+      )}
       {modo !== 'pegar' ? (
         <Casilla
           marcada={consiente}
@@ -703,8 +742,8 @@ function ContarTodo({ p, estado, onLista }: { p: Problema; estado: EstadoFaltaSa
   );
 }
 
-function ElegirCarga({ onElegir }: { onElegir: (tipo: 'contar' | 'documento') => void }) {
-  const camino = (tipo: 'contar' | 'documento', titulo: string, texto: string) => (
+function ElegirCarga({ onElegir }: { onElegir: (tipo: 'contar' | 'documento' | 'cliente') => void }) {
+  const camino = (tipo: 'contar' | 'documento' | 'cliente', titulo: string, texto: string) => (
     <Pressable
       accessibilityRole="button"
       onPress={() => onElegir(tipo)}
@@ -725,8 +764,178 @@ function ElegirCarga({ onElegir }: { onElegir: (tipo: 'contar' | 'documento') =>
       <TextoSuave>Elegí lo que tengas a mano. La app ubica cada dato en su pregunta y vos lo confirmás.</TextoSuave>
       {camino('contar', 'Contar todo de una vez', 'Grabá, escribí o subí un audio. No hace falta seguir el orden.')}
       {camino('documento', 'Subir un documento', 'Un pliego, una resolución, una foto. Responde lo que encuentre, con la página.')}
+      {camino('cliente', 'Preguntarle al cliente', 'Arma el WhatsApp con las preguntas que puede contestar.')}
       <TextoSuave>Si es un dato suelto, tocá «Responder» al lado de la pregunta.</TextoSuave>
     </ScrollView>
+  );
+}
+
+function PreguntarAlCliente({
+  p,
+  estado,
+  telefono,
+  recargar,
+  onContesto,
+}: {
+  p: Problema;
+  estado: EstadoFaltaSaber;
+  telefono: string | null;
+  recargar: () => Promise<void>;
+  onContesto: () => void;
+}) {
+  const { pendientes } = estado;
+  const [preparando, setPreparando] = useState(() => faltaPrepararPreguntas(p, pendientes));
+  /** Las que el abogado marcó o desmarcó; el resto sigue la sugerencia. */
+  const [elegidas, setElegidas] = useState<Record<string, boolean>>({});
+  /** El mensaje, si lo cambió a mano, y las preguntas que tenía en ese momento. */
+  const [propio, setPropio] = useState<{ texto: string; base: string } | null>(null);
+  const [copiado, setCopiado] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pedido = useRef(false);
+
+  useEffect(() => {
+    if (!preparando || pedido.current) return;
+    pedido.current = true;
+    prepararPreguntasAlCliente(p.id, pendientes)
+      .then(recargar)
+      // Sin la IA igual se puede armar, con las preguntas como están.
+      .catch((e) => setError(`${mensajeDe(e)} Podés elegir las preguntas igual: van como están en la lista.`))
+      .finally(() => setPreparando(false));
+  }, [preparando, p.id, pendientes, recargar]);
+
+  if (pendientes.length === 0) {
+    return (
+      <View style={{ padding: MARGEN }}>
+        <TextoSuave>No quedan preguntas pendientes.</TextoSuave>
+      </View>
+    );
+  }
+  if (preparando) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 32 }} accessibilityLiveRegion="polite">
+        <ActivityIndicator color={color.primario} size="large" />
+        <Text style={{ fontSize: 17, fontWeight: '600', textAlign: 'center', color: color.texto }}>Eligiendo qué puede contestar el cliente…</Text>
+      </View>
+    );
+  }
+
+  const lista = preguntasParaElCliente(p, pendientes);
+  const va = (x: (typeof lista)[number]) => elegidas[x.pregunta] ?? x.sugerida;
+  const armado = armarMensaje(lista.filter(va).map((x) => x.texto));
+  const mensaje = propio?.texto ?? armado;
+  const desactualizado = !!propio && propio.base !== armado;
+  const grupos = [
+    { titulo: 'Las puede contestar', items: lista.filter((x) => x.sugerida) },
+    { titulo: lista.some((x) => x.sugerida) ? 'No parecen para el cliente' : 'Preguntas pendientes', items: lista.filter((x) => !x.sugerida) },
+  ].filter((g) => g.items.length);
+
+  async function anotar() {
+    try {
+      await guardarMensajeAlCliente(p.id, mensaje.trim());
+      await recargar();
+    } catch (e) {
+      setError(mensajeDe(e));
+    }
+  }
+
+  return (
+    <CuerpoYPie
+      pie={
+        <>
+          <Boton
+            titulo={copiado ? 'Copiado' : 'Copiar mensaje'}
+            variante="secundario"
+            deshabilitado={!mensaje.trim()}
+            onPress={async () => {
+              try {
+                await Clipboard.setStringAsync(mensaje.trim());
+                setCopiado(true);
+              } catch {
+                setError('No se pudo copiar. Seleccioná el texto y copialo a mano.');
+                return;
+              }
+              await anotar();
+            }}
+          />
+          <Boton
+            titulo="Abrir WhatsApp"
+            deshabilitado={!mensaje.trim()}
+            onPress={async () => {
+              // Primero se abre: después de una espera, el navegador bloquea la ventana.
+              try {
+                await Linking.openURL(enlaceDeWhatsApp(telefono, mensaje.trim()));
+              } catch {
+                setError('No se pudo abrir WhatsApp. Copiá el mensaje y mandalo desde ahí.');
+                return;
+              }
+              await anotar();
+            }}
+          />
+        </>
+      }>
+      {error ? <Aviso texto={error} /> : null}
+      {p.mensaje_cliente_at ? (
+        <View style={{ gap: 8, alignItems: 'flex-start' }}>
+          <TextoSuave>Le preguntaste el {formatoCorto(fechaDeInstante(p.mensaje_cliente_at))}.</TextoSuave>
+          <View style={estilos.fila}>
+            <Boton titulo="Ya me contestó" variante="secundario" chico onPress={onContesto} />
+            <Boton
+              titulo="Dejar de esperar"
+              variante="texto"
+              chico
+              onPress={async () => {
+                try {
+                  await dejarDeEsperarAlCliente(p.id);
+                  await recargar();
+                } catch (e) {
+                  setError(mensajeDe(e));
+                }
+              }}
+            />
+          </View>
+        </View>
+      ) : null}
+      {grupos.map((g) => (
+        <View key={g.titulo} style={{ gap: 4 }}>
+          <Text accessibilityRole="header" style={{ fontSize: 15, fontWeight: '700', color: color.texto }}>
+            {g.titulo}
+          </Text>
+          {g.items.map((x) => (
+            <Casilla
+              key={x.pregunta}
+              marcada={va(x)}
+              onCambio={(v) => {
+                setCopiado(false);
+                setElegidas({ ...elegidas, [x.pregunta]: v });
+              }}
+              texto={x.texto}
+            />
+          ))}
+        </View>
+      ))}
+      <Campo
+        etiqueta="Mensaje, lo podés cambiar"
+        value={mensaje}
+        onChangeText={(texto) => {
+          setCopiado(false);
+          setPropio({ texto, base: armado });
+        }}
+        multiline
+        maxLength={8000}
+        style={{ minHeight: 200 }}
+      />
+      {desactualizado ? (
+        <View style={{ gap: 8, alignItems: 'flex-start' }}>
+          <TextoSuave>Cambiaste las preguntas después de editar el mensaje.</TextoSuave>
+          <Boton titulo="Rehacer el mensaje" variante="secundario" chico onPress={() => setPropio(null)} />
+        </View>
+      ) : null}
+      <TextoSuave>
+        {numeroDeWhatsApp(telefono)
+          ? 'Lo mandás vos, desde tu WhatsApp. La app no envía nada.'
+          : 'Lo mandás vos, desde tu WhatsApp. El cliente no tiene un celular cargado que sirva: elegí el contacto ahí.'}
+      </TextoSuave>
+    </CuerpoYPie>
   );
 }
 

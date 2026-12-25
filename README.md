@@ -337,6 +337,8 @@ psql -d pjtest -1 -f supabase/migrations/20270115000000_respuestas_falta_saber.s
 psql -d pjtest -f supabase/tests/99j-respuestas.sql
 psql -d pjtest -1 -f supabase/migrations/20270116000000_lectura_de_documentos.sql
 psql -d pjtest -f supabase/tests/99k-documentos.sql
+psql -d pjtest -1 -f supabase/migrations/20270117000000_preguntas_al_cliente.sql
+psql -d pjtest -f supabase/tests/99l-preguntas-al-cliente.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.
