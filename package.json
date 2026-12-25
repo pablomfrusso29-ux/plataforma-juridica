@@ -54,14 +54,14 @@
     "lint": "expo lint",
     "test:plazos": "node --import tsx --test src/lib/plazos/*.test.ts",
     "test:caso": "node --import tsx --test src/lib/caso.test.ts src/lib/argumentos.test.ts src/lib/filtroFuentes.test.ts",
-    "test:clientes": "node --import tsx --test src/lib/clientes.test.ts src/lib/etapas.test.ts",
+    "test:clientes": "node --import tsx --test src/lib/clientes.test.ts src/lib/etapas.test.ts src/lib/enlace-clave.test.ts",
     "test:honorarios": "node --import tsx --test src/lib/honorarios.test.ts",
     "test:catalogo": "node --import tsx --test src/lib/catalogo.test.ts",
     "test:voces": "node --import tsx --test src/lib/voces.test.ts src/lib/porVoces.test.ts",
     "test:avisos": "node --import tsx --test src/lib/avisos/plan.test.ts",
     "test:cedula": "node --import tsx --test src/lib/cedula/*.test.ts",
     "test:kayen": "node --import tsx --test src/lib/kayen/*.test.ts",
-    "test:escritos": "node --import tsx --test src/lib/escritos/*.test.ts",
+    "test:escritos": "node --import tsx --test src/lib/escritos/*.test.ts src/lib/expediente-sugerido.test.ts",
     "test:tablero": "node --import tsx --test src/lib/tablero.test.ts src/lib/que-hacer.test.ts src/lib/citas.test.ts src/lib/redaccion.test.ts src/lib/presentar.test.ts src/lib/respuestas.test.ts src/lib/mensajeCliente.test.ts"
   },
   "private": true

@@ -13,7 +13,6 @@ import {
   descripcionRegla,
   enItems,
   plazoCortoPorConfirmar,
-  escritoDelProblema,
   errorDelTablero,
   huecosDelTablero,
   estadoSeccion,
@@ -665,11 +664,9 @@ export function ContenidoApartado({
 
   let cuerpo: ReactNode;
   if (apartado === 'hacer') {
-    const escrito = escritoDelProblema(p);
     cuerpo = (
       <Contenido estado={est('estrategia')} onReintentar={onReintentar}>
         <SeccionEstrategia p={p} redaccion={redaccion} pasos={pasos} />
-        {escrito ? <TextoSuave chico>Plantilla sugerida para «Pasar a escrito»: {escrito.titulo}</TextoSuave> : null}
       </Contenido>
     );
   } else if (apartado === 'contra') {
@@ -773,7 +770,7 @@ export function TituloProblema({ p, conUrgencia = true }: { p: Problema; conUrge
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {conUrgencia && p.urgencia === 'alta' ? <Etiqueta texto="Urgente" tono="urgente" /> : null}
         {p.materia ? <Etiqueta texto={p.materia} /> : null}
-        {p.estado === 'aceptado' ? <Etiqueta texto="Aceptado" tono="ok" /> : null}
+        {p.estado === 'aceptado' ? <Etiqueta texto="Con caso abierto" tono="ok" /> : null}
         {p.estado === 'descartado' ? <Etiqueta texto="Descartado" /> : null}
       </View>
     </View>
