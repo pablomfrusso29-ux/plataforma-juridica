@@ -1917,17 +1917,22 @@ export async function quitarPresentacion(origen: OrigenEscrito, escritoId: strin
 export async function datosParaEscrito(expedienteId: string, userId: string): Promise<Record<string, string>> {
   const exp = o<Expediente>(await supabase.from('expedientes').select('*').eq('id', expedienteId).single());
   const [caso, partes, perfil] = await Promise.all([
-    supabase.from('casos').select('clientes(nombre, domicilio)').eq('id', exp.caso_id).maybeSingle(),
+    supabase.from('casos').select('clientes(nombre, documento, domicilio)').eq('id', exp.caso_id).maybeSingle(),
     supabase.from('partes').select('nombre, rol, es_cliente').eq('expediente_id', expedienteId),
     misDatos(userId),
   ]);
-  const cliente = (caso.data?.clientes as unknown as { nombre: string } | null)?.nombre ?? '';
+  const ficha = caso.data?.clientes as unknown as { nombre: string; documento: string | null; domicilio: string | null } | null;
+  const cliente = ficha?.nombre ?? '';
   const parteCliente = (partes.data ?? []).find((p) => p.es_cliente);
   const rol = (parteCliente?.rol ?? exp.rol_cliente) as RolParte | null;
   // La otra parte, según la carátula: es quien demanda (o reconviene, si el cliente es la actora).
   const contraria = leerCaratula(exp.caratula).partes.find((p) => p.rol === (rol === 'actora' ? 'demandada' : 'actora'));
   return {
     actora: contraria?.nombre ?? '',
+    otra_parte: contraria?.nombre ?? '',
+    // La ficha puede tener un CUIT: donde se pide el DNI, no va.
+    documento: /^\d{7,8}$/.test((ficha?.documento ?? '').replace(/\D/g, '')) ? ficha!.documento! : '',
+    domicilio_real: ficha?.domicilio ?? '',
     organismo: exp.organismo ?? '',
     caratula: exp.caratula ?? '',
     numero: exp.numero ?? '',

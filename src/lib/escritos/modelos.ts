@@ -5,15 +5,19 @@
 // los completa el abogado. Cuando un escrito se funda en un plazo cargado en
 // el motor (por ejemplo, la reposición), la norma sale de esa regla: así no
 // hay citas escritas a mano que no se hayan cotejado. Los modelos sin regla
-// no citan normas.
+// no citan normas. Los de alimentos (alimentos.ts) citan artículos ya cotejados.
 
 import { REGLAS, type Fuero, type Regla } from '../plazos/reglas';
+
+import { MODELOS_ALIMENTOS } from './alimentos';
 
 export type CampoModelo = {
   clave: string;
   etiqueta: string;
   ayuda?: string;
   largo?: boolean;
+  /** Dato del problema con el que arranca cuando se usa desde el análisis. */
+  desde?: 'hechos' | 'fundamentos' | 'contraparte';
 };
 
 export type Modelo = {
@@ -21,6 +25,10 @@ export type Modelo = {
   titulo: string;
   /** Fuero al que apunta; null = sirve para cualquiera. */
   fuero: Fuero | null;
+  /** Materia con grupo propio en la lista de modelos. */
+  materia?: 'alimentos';
+  /** Lo que el abogado tiene que saber antes de completarlo. No va en el escrito. */
+  avisos?: string[];
   /** Regla del motor de plazos cuya norma se cita, si la hay. */
   reglaId?: string;
   /** Se completa con un dato del expediente: el tablero no lo sugiere. */
@@ -604,6 +612,7 @@ Solicito se tenga por contestado y por ofrecida la prueba, y se resuelva conform
 
 Saludo atentamente.`,
   },
+  ...MODELOS_ALIMENTOS,
 ];
 
 /**

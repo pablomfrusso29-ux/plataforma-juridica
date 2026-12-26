@@ -3,6 +3,8 @@ import { test } from 'node:test';
 
 import { calcularCaducidad, valoresParaEscrito, type Corre } from '../plazos/caducidad';
 import { REGLAS } from '../plazos/reglas';
+import { MODELOS_ALIMENTOS, NORMAS_COTEJADAS } from './alimentos';
+import { ESCRITOS } from './catalogo';
 import { MODELOS, reglaDelModelo } from './modelos';
 import { camposUsados, escritoHtml, rellenar } from './rellenar';
 
@@ -57,4 +59,33 @@ test('el pedido de caducidad se completa con el cálculo y su norma', () => {
   assert.ok(r.cuerpo.includes('la demanda, del 10 de febrero de 2027'));
   assert.ok(r.cuerpo.includes('se cumplió el 10 de mayo de 2027'));
   for (const c of m.campos) assert.ok(!r.faltan.includes(c.clave), c.clave);
+});
+
+test('los modelos de alimentos citan solo artículos cotejados', () => {
+  assert.equal(MODELOS_ALIMENTOS.length, 13);
+  const CITA = /(Ley provincial \d+|Código Civil y Comercial), art\. (\d+(?:\.\d+)?(?: inc\. [a-z])?)/g;
+  for (const m of MODELOS_ALIMENTOS) {
+    // «arts. 548 y 669 del Código…» también cuenta como cita.
+    const texto = m.cuerpo.replace(/arts\. (\d+) y (\d+) del (Código Civil y Comercial)/g, '$3, art. $1; $3, art. $2');
+    const citas = [...texto.matchAll(CITA)];
+    for (const [, norma, articulo] of citas) assert.ok(NORMAS_COTEJADAS[norma]?.includes(articulo), `${m.id}: ${norma}, art. ${articulo}`);
+    assert.equal(citas.length, (texto.match(/\barts?\. \d/g) ?? []).length, `${m.id}: hay una cita con otra forma`);
+  }
+});
+
+test('la demanda con provisorios reúne los dos escritos, que siguen por separado', () => {
+  const cuerpo = (id: string) => MODELOS.find((m) => m.id === id)!.cuerpo;
+  const junta = cuerpo('alim-demanda-provisorios');
+  for (const c of ['cuota', 'cuota_provisoria', 'urgencia', 'mediacion', 'caudal', 'prueba']) assert.ok(junta.includes(`{{${c}}}`), c);
+  assert.ok(!cuerpo('alim-demanda').includes('cuota_provisoria'));
+  assert.ok(cuerpo('alim-provisorios').includes('{{cuota_provisoria}}'));
+});
+
+test('desde el análisis, cada dato del problema va una sola vez', () => {
+  const e = ESCRITOS.find((x) => x.id === 'alim-demanda-provisorios')!;
+  const t = e.armar({ fecha: '26/12/2026', contraparte: 'Parte Demandada', hechos: 'HECHOS DEL CASO', pretension: null, fundamentos: 'FUENTES DEL CASO', citas: '' });
+  assert.equal(t.split('HECHOS DEL CASO').length, 2);
+  assert.equal(t.split('FUENTES DEL CASO').length, 2);
+  assert.ok(t.includes('contra Parte Demandada'));
+  assert.ok(t.includes('[completar: Gastos del mes]'));
 });
