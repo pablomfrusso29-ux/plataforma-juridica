@@ -349,6 +349,7 @@ Migración `20270125000000_modelo_de_voces.sql`, prueba `supabase/tests/99s-mode
 - **Cambiar un estado:** solo con `cambiar_estado`. Validar, publicar, fusionar (`fusionar_voz`), dividir (`dividir_voz`), cerrar un lote (`cerrar_lote`) y cerrar una materia (`cambiar_modo_de_materia`) exigen la sesión de un editor. La IA propone y no aprueba.
 - **Publicación por materia:** en `transicion` se ve también lo sugerido; en `solo_publicado`, nada más que lo publicado. Se puede volver atrás.
 - **Nada se borra:** una voz retirada queda con `retirada = true` y `sustituciones` dice a cuál pasó. Todo paso queda en `historial_registros`.
+- **Catálogo de materias** (`20270126000000_catalogo_de_materias.sql`, prueba `99t-catalogo-de-materias.sql`): 49 materias y 4 agrupadores. Un agrupador solo ordena la navegación: no lleva versiones, voces ni fuentes. `materia_relaciones` une materias entre sí y no clasifica ninguna fuente.
 - **Cargas nuevas:** insertar en `fuente_voces` funciona igual que antes, pero la fuente tiene que existir.
 
 ## Buscar por voces (sin IA)
@@ -417,6 +418,7 @@ psql -d pjtest -f supabase/tests/99l-preguntas-al-cliente.sql
 # … el resto de las migraciones, en orden, hasta:
 psql -d pjtest -1 -f supabase/migrations/20270125000000_modelo_de_voces.sql
 psql -d pjtest -f supabase/tests/99s-modelo-de-voces.sql
+psql -d pjtest -f supabase/tests/99t-catalogo-de-materias.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.
