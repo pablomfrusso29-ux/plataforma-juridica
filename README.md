@@ -140,6 +140,22 @@ Hoy muestra a qué clientes conviene escribirles, con el mensaje ya armado (`src
 
 Los mensajes no incluyen la descripción interna de los movimientos ni los vencimientos, y no prometen fechas. Si el caso parece de violencia familiar, los avisos quedan apagados hasta elegir un medio seguro: en persona, una llamada en un horario u otro teléfono, al que solo va un mensaje neutro. «Preguntarle al cliente», en Falta saber, respeta lo mismo; si todavía no hay caso, no arma el mensaje. Lo mandado queda en la cronología del caso (`avisos_cliente`) y el medio, en `casos.medio_aviso` (migración `20270124000000_avisar_al_cliente.sql`, prueba `supabase/tests/99r-avisar-al-cliente.sql`). **La migración va antes que la app;** sin ella, estas pantallas no aparecen.
 
+## Novedades: leyes y fallos nuevos
+
+En Cuenta → Panel de administración → «Novedades», un editor o el administrador busca con un botón lo que salió en los sitios oficiales y decide qué se agrega (`src/app/(app)/administracion/novedades.tsx`; servidor en `supabase/functions/buscar-novedades/`; pruebas con `npm run test:novedades`). No usa IA ni tiene costo por uso.
+
+| Fuente | Qué detecta | Qué pasa al aceptarla |
+|---|---|---|
+| Base SAIJ de Normativa Provincial (sale una vez por mes) | Leyes de Tierra del Fuego que no están en `normas_catalogo` y cambios de estado | La ley entra con su articulado, leído de argentina.gob.ar. Si la numeración deja dudas, queda solo en el índice y «Falta cargar el texto». Una derogada lo dice en el título |
+| Infoleg, vínculos | Lo publicado desde el 1/12/2026 que modifica o complementa una norma nacional cargada, incluido el Código Civil y Comercial | La ficha de la norma lleva un aviso y queda pendiente de actualizar. El texto no se cambia solo |
+| Infoleg, por número | Leyes nacionales nuevas | Entra con su resumen oficial y el enlace, sin articulado |
+| Oficina Provincial de Contrataciones | Resoluciones O.P.C., sin adjudicaciones ni llamados | Igual que la anterior |
+| Tribunal Superior de CABA | Fallos de los últimos 30 días. La primera vez anota los ya publicados como conocidos | Queda anotado para cargar |
+
+Juris (Tierra del Fuego) y la Corte bloquean la descarga automática y Jurisemia (Córdoba) la prohíbe: no se consultan desde el servidor. La pantalla da el enlace y anota cuándo se miraron.
+
+Puesta en marcha: la migración `20270205000000_novedades.sql` (prueba `supabase/tests/99s-novedades.sql`) y publicar `buscar-novedades` con sus dos archivos, sin verificación de JWT en la puerta de entrada, porque la función controla la sesión y el permiso.
+
 ## Caducidad de instancia por inactividad
 
 Cada juicio activo de Tierra del Fuego tiene en su ficha «Caducidad por inactividad» (`src/components/Caducidad.tsx`; cálculo en `src/lib/plazos/caducidad.ts`, pruebas con `npm run test:plazos`). Avisa en el expediente, en el resumen del caso y en Hoy:
