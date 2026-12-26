@@ -4,6 +4,7 @@
 // uno se cotejó el 26/12/2026 con la norma cargada en la Biblioteca, y un test
 // controla que no aparezca ninguno que no esté en NORMAS_COTEJADAS. Los fallos
 // van solo en los avisos: qué fallo se cita en el escrito lo decide el abogado.
+// Incluyen las mejoras de la revisión de Pablo del 26/12/2026.
 
 import type { CampoModelo, Modelo } from './modelos';
 
@@ -41,14 +42,14 @@ const HIJOS: CampoModelo = {
 const HECHOS: CampoModelo = {
   clave: 'hechos',
   etiqueta: 'Hechos',
-  ayuda: 'Con quién viven los hijos, quién los cuida cada día y qué se viene pagando',
+  ayuda: 'En orden de fechas: convivencia, separación, quién cuida a los hijos, qué se pagó, qué no y qué se reclamó',
   largo: true,
   desde: 'hechos',
 };
 const GASTOS: CampoModelo = {
   clave: 'gastos',
   etiqueta: 'Gastos del mes',
-  ayuda: 'Alquiler, comida, escuela, salud, ropa: uno por línea, con su monto',
+  ayuda: 'Comida, vivienda, escuela, salud, ropa, transporte, esparcimiento: uno por línea, con su monto y comprobante',
   largo: true,
 };
 const CAUDAL: CampoModelo = {
@@ -63,21 +64,32 @@ const CUOTA: CampoModelo = {
   ayuda: 'Monto o porcentaje. Lo decidís vos: la app no recomienda uno',
 };
 const CUOTA_PROVISORIA: CampoModelo = { ...CUOTA, clave: 'cuota_provisoria', etiqueta: 'Cuota provisoria que se pide' };
+const EXTRAORDINARIOS: CampoModelo = {
+  clave: 'extraordinarios',
+  etiqueta: 'Gastos extraordinarios',
+  ayuda: 'Cuáles y en qué proporción paga cada uno. Ej.: salud no cubierta, inicio de clases',
+};
 const ACTUALIZACION: CampoModelo = {
   clave: 'actualizacion',
   etiqueta: 'Cómo se actualiza',
   ayuda: 'Ej.: cada tres meses por el IPC, o con el sueldo si es un porcentaje',
 };
+const CAPACIDAD_PROPIA: CampoModelo = {
+  clave: 'capacidad_propia',
+  etiqueta: 'Ingresos y aportes de quien cuida a los hijos',
+  ayuda: 'Incluí las tareas de cuidado de cada día',
+  largo: true,
+};
 const URGENCIA: CampoModelo = {
   clave: 'urgencia',
   etiqueta: 'Por qué no se puede esperar la sentencia',
-  ayuda: 'Qué gastos no se están cubriendo',
+  ayuda: 'Riesgo concreto para la comida, la vivienda, la salud o la escuela',
   largo: true,
 };
 const PRUEBA: CampoModelo = {
   clave: 'prueba',
   etiqueta: 'Prueba',
-  ayuda: 'Documental, informes al empleador, ARCA y bancos, y hasta tres testigos',
+  ayuda: 'Documental; informes al empleador, ANSES, ARCA, bancos y registros, con el objeto de cada oficio; hasta tres testigos',
   largo: true,
 };
 const MEDIACION: CampoModelo = {
@@ -92,6 +104,11 @@ const FUNDAMENTOS: CampoModelo = {
   ayuda: 'Si no hay, borrá ese renglón del texto',
   largo: true,
   desde: 'fundamentos',
+};
+const INTERPELACION: CampoModelo = {
+  clave: 'interpelacion',
+  etiqueta: 'Interpelación anterior',
+  ayuda: 'Fecha en que la recibió y cómo se prueba. Si no hubo: «no hubo»',
 };
 const GASTOS_ANTERIORES: CampoModelo = {
   clave: 'gastos_anteriores',
@@ -124,7 +141,7 @@ export const MODELOS_ALIMENTOS: Modelo[] = [
     ],
     campos: [
       { clave: 'lugar_fecha', etiqueta: 'Lugar y fecha' },
-      OTRA_PARTE, DOMICILIO_OTRA, DOCUMENTO, CALIDAD, HIJOS, HECHOS, CUOTA,
+      OTRA_PARTE, DOMICILIO_OTRA, DOCUMENTO, CALIDAD, HIJOS, HECHOS, CUOTA, EXTRAORDINARIOS,
       { clave: 'plazo', etiqueta: 'Plazo para pagar', ayuda: 'Ej.: cinco días' },
       { clave: 'como_pagar', etiqueta: 'Dónde se paga', ayuda: 'CBU o alias' },
     ],
@@ -136,10 +153,11 @@ Domicilio: {{domicilio_otra}}
 
 {{cliente}}, DNI {{documento}}, {{calidad}}, lo/la intimo a que en el plazo de {{plazo}} de recibida la presente comience a pagar una cuota alimentaria mensual de {{cuota}}, por mes adelantado, en {{como_pagar}}, a favor de:
 {{hijos}}
+Lo/la intimo también a participar de los gastos extraordinarios: {{extraordinarios}}.
 
 {{hechos}}
 
-La presente es interpelación fehaciente en los términos de los arts. 548 y 669 del Código Civil y Comercial: los alimentos se deben desde su recepción. Si no cumple, iniciaré las acciones judiciales que correspondan, con costas a su cargo.
+La presente es interpelación fehaciente en los términos de los arts. 548 y 669 del Código Civil y Comercial: los alimentos se deben desde su recepción. Si no cumple, iniciaré las acciones judiciales que correspondan, con pedido de alimentos provisorios y costas a su cargo.
 
 Queda usted debidamente notificado/a.`,
   },
@@ -156,7 +174,8 @@ Queda usted debidamente notificado/a.`,
       DOCUMENTO, DOMICILIO_REAL,
       { clave: 'contacto', etiqueta: 'Teléfono y correo del cliente' },
       { clave: 'contacto_letrado', etiqueta: 'Teléfono y correo del letrado' },
-      CALIDAD, OTRA_PARTE, DOMICILIO_OTRA, HIJOS, HECHOS, CUOTA,
+      CALIDAD, OTRA_PARTE, DOMICILIO_OTRA, HIJOS, HECHOS, CUOTA, ACTUALIZACION, EXTRAORDINARIOS,
+      { clave: 'documentos', etiqueta: 'Documentos que se acompañan', ayuda: 'Partidas, comprobantes, carta documento con aviso de recibo', largo: true },
       { clave: 'terceros', etiqueta: 'Terceros interesados', ayuda: 'Con sus datos para notificarlos. Si no hay: «No hay»' },
     ],
     sumilla: 'REQUIERE MEDIACIÓN. ALIMENTOS.',
@@ -178,11 +197,16 @@ IV. TERCEROS INTERESADOS
 {{terceros}}
 
 V. PRETENSIÓN
-Se requiere mediación previa por alimentos (Ley provincial 804, art. 18) para acordar una cuota mensual de {{cuota}}, a favor de:
+Se requiere mediación previa por alimentos (Ley provincial 804, art. 18) para acordar una cuota mensual de {{cuota}}, con esta actualización: {{actualizacion}}, y los gastos extraordinarios: {{extraordinarios}}. A favor de:
 {{hijos}}
 
 VI. ANTECEDENTES
-{{hechos}}`,
+{{hechos}}
+
+VII. DOCUMENTACIÓN
+{{documentos}}
+
+Solicito constancia de la presentación, con su fecha, y de la conclusión del trámite.`,
   },
   {
     id: 'alim-provisorios',
@@ -197,6 +221,7 @@ VI. ANTECEDENTES
 I. OBJETO
 Que vengo a solicitar que se fije una cuota provisoria de alimentos de {{cuota_provisoria}}, con esta actualización: {{actualizacion}}. La cuota estará a cargo de {{otra_parte}}, con domicilio en {{domicilio_otra}}, y será a favor de:
 {{hijos}}
+El vínculo surge de las partidas que se acompañan. El pedido no limita lo que se resuelva sobre la cuota definitiva.
 
 II. HECHOS
 {{hechos}}
@@ -233,15 +258,16 @@ ${CIERRE}`,
     fuero: 'civil',
     materia: 'alimentos',
     avisos: [
+      'Está pensado para hijos menores de edad. Si el hijo es mayor, o reclama otro pariente o el cónyuge, cambian la legitimación, las normas y la prueba.',
       'Todo va en este escrito: el vínculo, el caudal del otro y la prueba (Ley provincial 147, art. 586).',
       AVISO_MEDIACION, AVISO_INGRESOS, AVISO_CUOTA,
     ],
-    campos: [DOCUMENTO, DOMICILIO_REAL, CALIDAD, OTRA_PARTE, DOMICILIO_OTRA, HIJOS, MEDIACION, HECHOS, GASTOS, CAUDAL, CUOTA, ACTUALIZACION, GASTOS_ANTERIORES, FUNDAMENTOS, PRUEBA],
+    campos: [DOCUMENTO, DOMICILIO_REAL, CALIDAD, OTRA_PARTE, DOMICILIO_OTRA, HIJOS, MEDIACION, HECHOS, GASTOS, CAUDAL, CUOTA, ACTUALIZACION, EXTRAORDINARIOS, CAPACIDAD_PROPIA, INTERPELACION, GASTOS_ANTERIORES, FUNDAMENTOS, PRUEBA],
     sumilla: 'PROMUEVE DEMANDA DE ALIMENTOS. OFRECE PRUEBA.',
     cuerpo: `${INICIO}
 
 I. OBJETO
-Que vengo a promover demanda de alimentos contra {{otra_parte}}, con domicilio en {{domicilio_otra}}, para que se fije una cuota mensual de {{cuota}}, con esta actualización: {{actualizacion}}, más intereses y costas.
+Que vengo a promover demanda de alimentos contra {{otra_parte}}, con domicilio en {{domicilio_otra}}, para que se fije una cuota mensual de {{cuota}}, con esta actualización: {{actualizacion}}, más los gastos extraordinarios ({{extraordinarios}}), intereses y costas.
 
 II. VÍNCULO
 La cuota se reclama a favor de:
@@ -257,11 +283,12 @@ IV. HECHOS
 V. NECESIDADES
 {{gastos}}
 
-VI. CAUDAL DE LA PARTE DEMANDADA
-{{caudal}}
+VI. CAPACIDAD ECONÓMICA
+De la parte demandada: {{caudal}}
+De quien cuida a los hijos: {{capacidad_propia}}
 
 VII. DESDE CUÁNDO SE DEBE
-Solicito que la cuota se fije desde la presentación del formulario de mediación (Ley provincial 147, art. 592.1) o desde la interpelación fehaciente anterior, si la demanda se inicia dentro de los seis meses (Código Civil y Comercial, art. 669).
+Solicito que la cuota se fije desde la presentación del formulario de mediación (Ley provincial 147, art. 592.1) o desde la interpelación fehaciente anterior, si la demanda se inicia dentro de los seis meses (Código Civil y Comercial, art. 669). Fecha y constancia de la interpelación: {{interpelacion}}.
 Gastos anteriores: {{gastos_anteriores}}
 
 VIII. DERECHO
@@ -288,16 +315,17 @@ ${CIERRE}`,
     fuero: 'civil',
     materia: 'alimentos',
     avisos: [
+      'Está pensado para hijos menores de edad. Si el hijo es mayor, o reclama otro pariente o el cónyuge, cambian la legitimación, las normas y la prueba.',
       'Reúne la demanda y el pedido de provisorios. Si preferís separarlos, están los dos modelos por su lado.',
       'Si ya hubo mediación, acompañá la constancia. Si todavía no la hubo, el juez resuelve la cuota provisoria antes de derivar a mediación (Ley provincial 804, art. 18).',
       AVISO_INGRESOS, AVISO_CUOTA,
     ],
-    campos: [DOCUMENTO, DOMICILIO_REAL, CALIDAD, OTRA_PARTE, DOMICILIO_OTRA, HIJOS, MEDIACION, HECHOS, GASTOS, CAUDAL, CUOTA, ACTUALIZACION, CUOTA_PROVISORIA, URGENCIA, GASTOS_ANTERIORES, FUNDAMENTOS, PRUEBA],
+    campos: [DOCUMENTO, DOMICILIO_REAL, CALIDAD, OTRA_PARTE, DOMICILIO_OTRA, HIJOS, MEDIACION, HECHOS, GASTOS, CAUDAL, CUOTA, ACTUALIZACION, EXTRAORDINARIOS, CAPACIDAD_PROPIA, CUOTA_PROVISORIA, URGENCIA, INTERPELACION, GASTOS_ANTERIORES, FUNDAMENTOS, PRUEBA],
     sumilla: 'PROMUEVE DEMANDA DE ALIMENTOS. SOLICITA CUOTA PROVISORIA. OFRECE PRUEBA.',
     cuerpo: `${INICIO}
 
 I. OBJETO
-Que vengo a promover demanda de alimentos contra {{otra_parte}}, con domicilio en {{domicilio_otra}}, para que se fije una cuota mensual de {{cuota}}, con esta actualización: {{actualizacion}}, más intereses y costas.
+Que vengo a promover demanda de alimentos contra {{otra_parte}}, con domicilio en {{domicilio_otra}}, para que se fije una cuota mensual de {{cuota}}, con esta actualización: {{actualizacion}}, más los gastos extraordinarios ({{extraordinarios}}), intereses y costas.
 Solicito además que, hasta la sentencia, se fije una cuota provisoria de {{cuota_provisoria}}, con la misma actualización.
 
 II. VÍNCULO
@@ -314,15 +342,16 @@ IV. HECHOS
 V. NECESIDADES
 {{gastos}}
 
-VI. CAUDAL DE LA PARTE DEMANDADA
-{{caudal}}
+VI. CAPACIDAD ECONÓMICA
+De la parte demandada: {{caudal}}
+De quien cuida a los hijos: {{capacidad_propia}}
 
 VII. CUOTA PROVISORIA
 {{urgencia}}
 ${DERECHO_PROVISORIA}
 
 VIII. DESDE CUÁNDO SE DEBE
-Solicito que la cuota se fije desde la presentación del formulario de mediación (Ley provincial 147, art. 592.1) o desde la interpelación fehaciente anterior, si la demanda se inicia dentro de los seis meses (Código Civil y Comercial, art. 669).
+Solicito que la cuota se fije desde la presentación del formulario de mediación (Ley provincial 147, art. 592.1) o desde la interpelación fehaciente anterior, si la demanda se inicia dentro de los seis meses (Código Civil y Comercial, art. 669). Fecha y constancia de la interpelación: {{interpelacion}}.
 Gastos anteriores: {{gastos_anteriores}}
 
 IX. DERECHO
@@ -357,10 +386,12 @@ ${CIERRE}`,
     ],
     campos: [
       { clave: 'fecha_audiencia', etiqueta: 'Fecha y hora de la audiencia' },
-      { clave: 'pagos', etiqueta: 'Qué se viene pagando', ayuda: 'Cada pago con su comprobante', largo: true },
+      { clave: 'reconoce', etiqueta: 'Qué se reconoce', ayuda: 'El vínculo y lo que no se discute', largo: true },
+      { clave: 'discute', etiqueta: 'Qué se discute', ayuda: 'Hecho por hecho, sin negativas genéricas', largo: true },
+      { clave: 'pagos', etiqueta: 'Qué se viene pagando', ayuda: 'Cada pago con su fecha y comprobante; los pagos en especie, identificados', largo: true },
       { clave: 'situacion', etiqueta: 'Ingresos, gastos fijos y otros hijos a cargo', largo: true },
       { clave: 'cuidado', etiqueta: 'Cuánto tiempo pasan los hijos con el cliente', largo: true },
-      { clave: 'propuesta', etiqueta: 'Cuota que se ofrece', ayuda: 'Lo que se ofrece no obliga al juez' },
+      { clave: 'propuesta', etiqueta: 'Cuota que se ofrece', ayuda: 'Monto o porcentaje y base de cálculo, gastos extraordinarios, fecha y medio de pago. No obliga al juez' },
       { clave: 'documentos', etiqueta: 'Documentos que se acompañan', ayuda: 'Uno por línea', largo: true },
       { clave: 'informes', etiqueta: 'Informes que se piden', ayuda: 'A quién y sobre qué', largo: true },
     ],
@@ -370,29 +401,33 @@ ${CIERRE}`,
 I. OBJETO
 Que vengo a presentarme para la audiencia del {{fecha_audiencia}} y a ejercer la intervención que prevé la Ley provincial 147, art. 591.
 
-II. LO QUE SE VIENE PAGANDO
+II. POSICIÓN
+Reconozco: {{reconoce}}
+Discuto: {{discute}}
+
+III. LO QUE SE VIENE PAGANDO
 {{pagos}}
 
-III. SITUACIÓN PATRIMONIAL
+IV. SITUACIÓN PATRIMONIAL
 {{situacion}}
 
-IV. CUIDADO DE LOS HIJOS
+V. CUIDADO DE LOS HIJOS
 {{cuidado}}
 
-V. PROPUESTA
+VI. PROPUESTA
 Ofrezco una cuota mensual de {{propuesta}}.
 
-VI. DOCUMENTAL
+VII. DOCUMENTAL
 {{documentos}}
 
-VII. INFORMES
+VIII. INFORMES
 {{informes}}
 
-VIII. PETITORIO
+IX. PETITORIO
 Solicito:
 1. Se me tenga por presentado/a, por parte y por constituido el domicilio.
 2. Se agregue la documental y se libren los informes pedidos.
-3. Se tenga presente la propuesta y, si no hay acuerdo, se fije la cuota según los ingresos y las cargas acreditados.
+3. Se tenga presente la propuesta y, si no hay acuerdo, se fije la cuota según las necesidades, los ingresos y las cargas acreditados.
 
 ${CIERRE}`,
   },
@@ -405,7 +440,7 @@ ${CIERRE}`,
     avisos: ['Se admite una sola vez. Si la causa sigue, hay que ir con apoderado (Ley provincial 147, art. 590).'],
     campos: [
       { clave: 'fecha_audiencia', etiqueta: 'Fecha y hora de la audiencia' },
-      { clave: 'causa', etiqueta: 'Por qué no puede ir', largo: true },
+      { clave: 'causa', etiqueta: 'Por qué no puede ir', ayuda: 'Con fechas. Si no se avisó antes, por qué', largo: true },
       { clave: 'documentos', etiqueta: 'Cómo se prueba', ayuda: 'Ej.: certificado médico con fecha y diagnóstico', largo: true },
     ],
     sumilla: 'JUSTIFICA INASISTENCIA. SOLICITA NUEVA AUDIENCIA.',
@@ -421,7 +456,7 @@ III. PRUEBA
 {{documentos}}
 
 IV. PETITORIO
-Solicito se tenga por justificada la inasistencia, no se aplique el apercibimiento previsto para la incomparecencia injustificada y se señale nueva audiencia.
+Solicito se tenga por justificada la inasistencia, no se aplique el apercibimiento previsto para la incomparecencia injustificada y se señale nueva audiencia. En subsidio, solicito que se adopte la forma de comparecencia que el tribunal estime procedente.
 
 ${CIERRE}`,
   },
@@ -439,20 +474,21 @@ ${CIERRE}`,
     ],
     campos: [
       { clave: 'resolucion', etiqueta: 'Sentencia', ayuda: 'Fecha y contenido' },
-      { clave: 'agravios', etiqueta: 'Agravios', largo: true },
+      { clave: 'notificacion', etiqueta: 'Fecha de notificación' },
+      { clave: 'agravios', etiqueta: 'Agravios', ayuda: 'Uno por uno: qué dijo la sentencia, qué prueba o norma omitió, qué perjuicio causa y qué corrección se pide', largo: true },
       { clave: 'pedido', etiqueta: 'Qué se pide a la Cámara', ayuda: 'Ej.: que eleve la cuota a…, que la reduzca a…' },
     ],
     sumilla: 'INTERPONE RECURSO DE APELACIÓN. EXPRESA AGRAVIOS.',
     cuerpo: `${EN_AUTOS}
 
 I. OBJETO
-Que en tiempo y forma ({{norma}}; Código Civil y Comercial, art. 543) vengo a interponer recurso de apelación contra la sentencia de alimentos {{resolucion}}.
+Que en tiempo y forma ({{norma}}; Código Civil y Comercial, art. 543) vengo a interponer recurso de apelación contra la sentencia de alimentos {{resolucion}}, notificada el {{notificacion}}.
 
 II. AGRAVIOS
 {{agravios}}
 
 III. PETITORIO
-Solicito se conceda el recurso, sin efecto suspensivo si la sentencia admitió los alimentos (Ley provincial 147, art. 595), y que la Cámara resuelva: {{pedido}}.
+Solicito se conceda el recurso, sin efecto suspensivo si la sentencia admitió los alimentos (Ley provincial 147, art. 595), y que la Cámara revoque o modifique la sentencia en los puntos apelados y resuelva: {{pedido}}.
 
 ${CIERRE}`,
   },
@@ -469,9 +505,10 @@ ${CIERRE}`,
     campos: [
       { clave: 'resolucion', etiqueta: 'Sentencia o acuerdo que se liquida', ayuda: 'Fecha y qué fijó' },
       { clave: 'periodo', etiqueta: 'Período', ayuda: 'Desde qué mes hasta qué mes' },
-      { clave: 'planilla', etiqueta: 'Planilla mes por mes', ayuda: 'Mes, cuota, ajuste, pagado, saldo e interés', largo: true },
+      { clave: 'planilla', etiqueta: 'Planilla mes por mes', ayuda: 'Mes, vencimiento, cuota, ajuste, pagos con su fecha, saldo, días de mora e interés', largo: true },
       { clave: 'tasa', etiqueta: 'Tasa de interés y de dónde sale' },
       { clave: 'total', etiqueta: 'Total adeudado' },
+      { clave: 'fecha_corte', etiqueta: 'Fecha de corte del cálculo' },
     ],
     sumilla: 'PRACTICA LIQUIDACIÓN DE ALIMENTOS.',
     cuerpo: `${EN_AUTOS}
@@ -482,13 +519,13 @@ Que vengo a practicar liquidación de los alimentos adeudados según {{resolucio
 II. LIQUIDACIÓN
 {{planilla}}
 
-Total: {{total}}.
+Total al {{fecha_corte}}: {{total}}.
 
 III. CÓMO SE CALCULÓ
 Los intereses corren desde la fecha de pago de cada cuota (Ley provincial 147, art. 592.2). Tasa aplicada: {{tasa}}. Los pagos acreditados están descontados.
 
 IV. PETITORIO
-Solicito se dé traslado de la liquidación por cinco días (Ley provincial 147, art. 438.2) y, oportunamente, se la apruebe.
+Solicito se dé traslado de la liquidación por cinco días (Ley provincial 147, art. 438.2) y, oportunamente, se la apruebe, sin perjuicio de los intereses posteriores a la fecha de corte.
 
 ${CIERRE}`,
   },
@@ -504,8 +541,8 @@ ${CIERRE}`,
       'Conviene acompañar siempre una planilla propia.',
     ],
     campos: [
-      { clave: 'liquidacion', etiqueta: 'Liquidación que se impugna', ayuda: 'Fecha y total' },
-      { clave: 'errores', etiqueta: 'Qué está mal', ayuda: 'Pagos no descontados, ajustes, intereses, meses', largo: true },
+      { clave: 'liquidacion', etiqueta: 'Liquidación que se impugna', ayuda: 'Fecha, total y cuándo se notificó el traslado' },
+      { clave: 'errores', etiqueta: 'Qué está mal', ayuda: 'Por cada mes: importe reclamado, importe correcto y motivo (pago omitido, duplicación, base, ajuste, tasa o fecha)', largo: true },
       { clave: 'planilla', etiqueta: 'Planilla propia', largo: true },
       { clave: 'total', etiqueta: 'Total que corresponde' },
       { clave: 'documentos', etiqueta: 'Comprobantes que se acompañan', largo: true },
@@ -528,7 +565,7 @@ IV. DOCUMENTAL
 {{documentos}}
 
 V. PETITORIO
-Solicito se rechace la liquidación practicada y se apruebe la que acompaño.
+Solicito se rechace la liquidación practicada en los puntos impugnados y se apruebe la que acompaño.
 
 ${CIERRE}`,
   },
@@ -547,6 +584,7 @@ ${CIERRE}`,
       OTRA_PARTE,
       { clave: 'bienes', etiqueta: 'Qué se embarga', ayuda: 'Cuentas, vehículos, inmuebles o créditos', largo: true },
       { clave: 'empleador', etiqueta: 'Empleador', ayuda: 'Nombre y domicilio, para el descuento. Si no tiene, borrá ese punto' },
+      { clave: 'cuenta', etiqueta: 'Cuenta donde se deposita' },
     ],
     sumilla: 'SOLICITA INTIMACIÓN DE PAGO. EMBARGO. DESCUENTO DIRECTO.',
     cuerpo: `${EN_AUTOS}
@@ -555,11 +593,11 @@ I. OBJETO
 Que vengo a solicitar que se intime a {{otra_parte}} a pagar la deuda alimentaria de {{deuda}}, bajo apercibimiento de embargo y venta de bienes (Ley provincial 147, art. 596).
 
 II. EMBARGO
-Si no paga dentro del quinto día, solicito que se trabe embargo sobre:
+Si no paga dentro del quinto día, solicito que se trabe embargo, hasta cubrir el capital, los intereses y las costas, sobre:
 {{bienes}}
 
 III. CUOTAS FUTURAS
-Para asegurar las cuotas que venzan (Código Civil y Comercial, art. 550), solicito que se ordene a {{empleador}} que descuente la cuota y la deposite. Pido que se le haga saber que, si no cumple la orden, responde solidariamente por la deuda (Código Civil y Comercial, art. 551).
+Para asegurar las cuotas que venzan (Código Civil y Comercial, art. 550), solicito que se ordene a {{empleador}} que descuente la cuota y la deposite en {{cuenta}}. Este descuento es distinto del embargo por la deuda atrasada. Pido que se le haga saber que, si no cumple la orden, responde solidariamente por la deuda (Código Civil y Comercial, art. 551).
 
 IV. PETITORIO
 Solicito:
@@ -580,9 +618,9 @@ ${CIERRE}`,
       AVISO_APELAR_INCIDENTE,
     ],
     campos: [
-      { clave: 'pedido', etiqueta: 'Qué se pide', ayuda: 'Ej.: el aumento de la cuota a…, su reducción a…, su cese' },
+      { clave: 'pedido', etiqueta: 'Qué se pide', ayuda: 'Una sola cosa. Ej.: el aumento de la cuota a…, su reducción a…, su cese' },
       { clave: 'cuota_vigente', etiqueta: 'Cuota vigente', ayuda: 'Monto, fecha y resolución o acuerdo que la fijó' },
-      { clave: 'cambios', etiqueta: 'Qué cambió desde entonces', largo: true },
+      { clave: 'cambios', etiqueta: 'Qué cambió desde entonces', ayuda: 'Compará la situación anterior y la actual, con fechas y prueba: necesidades, edad, salud, ingresos, cuidado', largo: true },
       PRUEBA, FUNDAMENTOS,
     ],
     sumilla: 'PROMUEVE INCIDENTE DE ALIMENTOS. OFRECE PRUEBA.',
@@ -621,6 +659,7 @@ ${CIERRE}`,
       { clave: 'documento_otra', etiqueta: 'DNI de la otra parte' },
       { clave: 'cuota_vigente', etiqueta: 'Cuota fijada u homologada', ayuda: 'Resolución, fecha y que está firme' },
       { clave: 'cuotas_impagas', etiqueta: 'Cuotas impagas', ayuda: 'Mes por mes, con lo que se pagó y lo que falta', largo: true },
+      { clave: 'documentos', etiqueta: 'Prueba', ayuda: 'Copia de la resolución, notificación, liquidación y movimientos de la cuenta', largo: true },
     ],
     sumilla: 'SOLICITA INSCRIPCIÓN EN EL REGISTRO DE DEUDORES ALIMENTARIOS.',
     cuerpo: `${EN_AUTOS}
@@ -635,7 +674,10 @@ III. CUOTAS IMPAGAS
 {{cuotas_impagas}}
 El incumplimiento alcanza las cuotas que exige la Ley provincial 531, art. 3.
 
-IV. PETITORIO
+IV. PRUEBA
+{{documentos}}
+
+V. PETITORIO
 Solicito se ordene la inscripción y se libre el oficio correspondiente.
 
 ${CIERRE}`,
