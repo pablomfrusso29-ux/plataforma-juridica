@@ -9,7 +9,7 @@ export default function AdministracionLayout() {
   return (
     <Stack screenOptions={opciones}>
       <Stack.Screen name="index" options={{ headerShown: false, title: 'Administración' }} />
-      <Stack.Screen name="respaldo" options={{ title: 'Respaldo' }} />
+      <Stack.Screen name="respaldo" options={{ title: 'Administración' }} />
     </Stack>
   );
 }
