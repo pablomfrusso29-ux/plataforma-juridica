@@ -686,3 +686,5 @@ revoke execute on function public.impacto_de_voz(integer), public.dividir_voz(in
 grant execute on function public.impacto_de_voz(integer), public.dividir_voz(integer,integer[],text), public.sortear_muestra(text), public.cerrar_lote(text,text) to authenticated, service_role;
 grant execute on function public.cambiar_estado(text,bigint,public.estado_registro,text,text,text), public.fusionar_voz(integer,integer,boolean,text) to authenticated, service_role;
 grant execute on function public.impedimentos(text,bigint) to authenticated, service_role;
+revoke execute on function public.fuente_voces_al_guardar(), public.version_fija(), public.voz_con_materia() from public, anon, authenticated;
+revoke execute on function public.impacto_de_voz(integer) from authenticated;
