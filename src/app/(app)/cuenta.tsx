@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 
 import { SeccionCupo } from '@/components/Cupo';
 import { SeccionEstudio } from '@/components/Estudio';
 import { Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Pantalla, Tarjeta, TextoSuave } from '@/components/ui';
+import { useVePanel } from '@/lib/administracion';
 import { useAuth } from '@/lib/auth';
 import { guardarMinutosEstimados, guardarMisDatos, minutosEstimados, misDatos, type MisDatos } from '@/lib/datos';
 import { supabase } from '@/lib/supabase';
 
 export default function Cuenta() {
   const { sesion } = useAuth();
+  const vePanel = useVePanel();
   const [saliendo, setSaliendo] = useState(false);
   const nombre = sesion?.user.user_metadata?.nombre as string | undefined;
 
@@ -23,6 +25,7 @@ export default function Cuenta() {
         <TextoSuave>{sesion?.user.email}</TextoSuave>
         <TextoSuave chico>Jurisdicción: Tierra del Fuego</TextoSuave>
       </Tarjeta>
+      {vePanel ? <Boton titulo="Panel de administración" onPress={() => router.push('/administracion')} /> : null}
       {sesion ? <SeccionEstudio userId={sesion.user.id} /> : null}
       {sesion ? <DatosParaEscritos userId={sesion.user.id} /> : null}
       <SeccionCupo />
