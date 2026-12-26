@@ -1443,6 +1443,11 @@ const ESCRITOS_IDS: Record<string, string> = {
   'jerarquico': 'Recurso jerárquico (administrativo) (dentro del expediente)',
   'aclaratoria-administrativa': 'Aclaratoria (administrativo) (dentro del expediente)',
   'vista-actuaciones': 'Pide vista de las actuaciones (administrativo) (dentro del expediente)',
+  'alim-intimacion': 'Intimación por alimentos para los hijos (carta documento)',
+  'alim-mediacion': 'Requerimiento de mediación por alimentos para los hijos',
+  'alim-provisorios': 'Pide cuota provisoria de alimentos para los hijos, en un escrito aparte',
+  'alim-demanda': 'Demanda de alimentos para los hijos, sin pedido de cuota provisoria',
+  'alim-demanda-provisorios': 'Demanda de alimentos para los hijos con pedido de cuota provisoria en el mismo escrito',
 };
 
 /**

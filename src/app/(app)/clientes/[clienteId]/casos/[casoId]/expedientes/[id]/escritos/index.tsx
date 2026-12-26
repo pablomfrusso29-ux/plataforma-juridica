@@ -21,7 +21,8 @@ export default function EscritosDelExpediente() {
 
   const grupos: { titulo: string; modelos: typeof MODELOS }[] = [
     { titulo: 'Para cualquier fuero', modelos: MODELOS.filter((m) => !m.fuero) },
-    { titulo: NOMBRE_FUERO.civil, modelos: MODELOS.filter((m) => m.fuero === 'civil') },
+    { titulo: NOMBRE_FUERO.civil, modelos: MODELOS.filter((m) => m.fuero === 'civil' && !m.materia) },
+    { titulo: 'Familia: alimentos para los hijos', modelos: MODELOS.filter((m) => m.materia === 'alimentos') },
     { titulo: NOMBRE_FUERO.contencioso, modelos: MODELOS.filter((m) => m.fuero === 'contencioso') },
     { titulo: NOMBRE_FUERO.administrativo, modelos: MODELOS.filter((m) => m.fuero === 'administrativo') },
   ];

@@ -239,7 +239,7 @@ export const TIPOS: TipoNotificacion[] = [
       {
         texto: 'Primera instancia, alimentos',
         caratula: ES_DE_ALIMENTOS,
-        opciones: [{ titulo: 'Apelar la sentencia', reglaId: 'civ-apelacion-sumarisimo', modelo: 'apelacion-definitiva' }, ACLARACION],
+        opciones: [{ titulo: 'Apelar la sentencia', reglaId: 'civ-apelacion-sumarisimo', modelo: 'alim-apelacion' }, ACLARACION],
         avisos: [
           'La sentencia que fija alimentos se apela en 5 días, no en 15: el Superior Tribunal le aplicó las reglas del sumarísimo (expte. 2734/20 STJ-SR, mayo de 2021; Código Civil y Comercial, art. 543; Ley 147, art. 433.2).',
           ALIMENTOS_INCIDENTE,

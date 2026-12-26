@@ -141,6 +141,8 @@ function Editor({
         </TextoSuave>
       ) : null}
 
+      {presentado ? null : (modelo.avisos ?? []).map((a) => <TextoSuave key={a} chico>• {a}</TextoSuave>)}
+
       {presentado ? null : (
         <Seccion titulo="1. Datos">
           {campos.map((c) => (

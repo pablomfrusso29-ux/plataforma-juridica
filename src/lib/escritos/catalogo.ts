@@ -39,10 +39,12 @@ function deModelo(m: Modelo): Escrito {
     titulo: m.titulo,
     camino: null,
     armar: (d) => {
-      // Los campos largos del modelo (contestación, fundamentos…) reciben los hechos y las citas.
       const valores: Record<string, string> = {};
+      const conOrigen = m.campos.some((c) => c.desde);
       for (const c of m.campos) {
-        if (c.largo) valores[c.clave] = [d.hechos, d.fundamentos].filter(Boolean).join('\n\n');
+        if (c.desde) valores[c.clave] = d[c.desde] ?? '';
+        // Si el modelo no dice qué va en cada campo, los largos reciben los hechos y las citas.
+        else if (c.largo && !conOrigen) valores[c.clave] = [d.hechos, d.fundamentos].filter(Boolean).join('\n\n');
       }
       const etiquetas = Object.fromEntries([...CAMPOS_COMUNES, ...m.campos].map((c) => [c.clave, c.etiqueta]));
       const r = rellenar(m, valores, etiquetas);
