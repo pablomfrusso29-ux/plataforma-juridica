@@ -341,6 +341,16 @@ secreto `ANTHROPIC_API_KEY` y publicá la función con
 `npx supabase functions deploy analizar-consulta` (la verificación de JWT de la
 plataforma va apagada, como en la otra función).
 
+## Sistema de voces: versiones, revisión y publicación
+
+Migración `20270125000000_modelo_de_voces.sql`, prueba `supabase/tests/99s-modelo-de-voces.sql`. Cada materia, voz, cuestión y criterio tiene un identificador permanente y versiones, con ocho estados: borrador, propuesto, en revisión, observado, validado, publicado, suspendido y obsoleto.
+
+- **La app no cambia de tablas.** Sigue leyendo `voces` (`activa`) y `fuente_voces` (`estado`), que ahora calcula la base. No se escriben a mano: el estado real de una asociación es `fuente_voces.ciclo`, y el contenido de una voz está en `voz_versiones`.
+- **Cambiar un estado:** solo con `cambiar_estado`. Validar, publicar, fusionar (`fusionar_voz`), dividir (`dividir_voz`), cerrar un lote (`cerrar_lote`) y cerrar una materia (`cambiar_modo_de_materia`) exigen la sesión de un editor. La IA propone y no aprueba.
+- **Publicación por materia:** en `transicion` se ve también lo sugerido; en `solo_publicado`, nada más que lo publicado. Se puede volver atrás.
+- **Nada se borra:** una voz retirada queda con `retirada = true` y `sustituciones` dice a cuál pasó. Todo paso queda en `historial_registros`.
+- **Cargas nuevas:** insertar en `fuente_voces` funciona igual que antes, pero la fuente tiene que existir.
+
 ## Buscar por voces (sin IA)
 
 El apartado «Fuentes» del tablero trae normas, dictámenes y fallos por las voces del tesauro que comparten con el caso. No llama a la IA ni gasta cupo.
@@ -404,6 +414,9 @@ psql -d pjtest -1 -f supabase/migrations/20270116000000_lectura_de_documentos.sq
 psql -d pjtest -f supabase/tests/99k-documentos.sql
 psql -d pjtest -1 -f supabase/migrations/20270117000000_preguntas_al_cliente.sql
 psql -d pjtest -f supabase/tests/99l-preguntas-al-cliente.sql
+# … el resto de las migraciones, en orden, hasta:
+psql -d pjtest -1 -f supabase/migrations/20270125000000_modelo_de_voces.sql
+psql -d pjtest -f supabase/tests/99s-modelo-de-voces.sql
 ```
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.
