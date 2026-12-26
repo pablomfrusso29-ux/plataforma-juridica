@@ -167,14 +167,14 @@ function HacerRespaldo() {
     return (
       <Tarjeta style={{ gap: 12, alignItems: 'flex-start' }}>
         <Subtitulo>Listo, tu respaldo está guardado</Subtitulo>
-        <Etiqueta texto="Comprobado: se abrió con tu clave y está completo" tono="ok" />
+        <Etiqueta texto="Comprobado: se abrió con tu clave y se leyó entero" tono="ok" />
         <TextoSuave>
           {`«${h.nombre}», ${tamano(h.bytes)}: ${h.filas.toLocaleString('es-AR')} registros y ${h.archivos.toLocaleString('es-AR')} archivos.`}
           {h.descargado ? ' Quedó en Descargas: pasalo al disco externo.' : ''}
         </TextoSuave>
         {h.faltantes.length ? (
           <Aviso
-            texto={`${h.faltantes.length === 1 ? 'Un archivo no se pudo' : `${h.faltantes.length} archivos no se pudieron`} copiar porque ya no están en el servidor. La lista está en LEEME.txt, dentro del respaldo.`}
+            texto={`${h.faltantes.length === 1 ? 'Un archivo no se pudo copiar porque ya no está' : `${h.faltantes.length} archivos no se pudieron copiar porque ya no están`} en el servidor. La lista está en LEEME.txt, dentro del respaldo.`}
           />
         ) : null}
         {h.avisos.length ? <Aviso texto={h.avisos.join('\n')} /> : null}

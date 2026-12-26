@@ -233,6 +233,27 @@ from uso_ia cross join lateral (
 where created_at >= date_trunc('month', now()) group by tipo, modelo order by tipo, modelo;
 ```
 
+## Panel de administración y respaldo físico
+
+Cuenta → «Panel de administración» (`src/app/(app)/administracion/`): una tarjeta por tarea (`TarjetaPanel`), con su estado a la vista. Lo ven los editores y los administradores; cada tarjeta puede pedir un permiso más estricto.
+
+**Respaldo** (`src/components/administracion/Respaldo.web.tsx`, `src/lib/respaldo/`): el administrador baja toda la app a un disco externo, en un solo archivo cifrado. Se hace desde la computadora (en Chrome y Edge se elige el disco; en Firefox y Safari va a Descargas).
+
+- **Qué copia:** todas las tablas, las cuentas (para volver a entrar con la misma contraseña; no las sesiones), los archivos de todos los depósitos y la estructura de la base. No copia el código ni las claves de los servicios.
+- **Cifrado:** ZIP con AES-256, que se abre con 7-Zip y la clave aunque la app no exista. La clave se crea en el navegador, no se guarda y no llega al servidor. Adentro hay otro ZIP, así que tampoco se ven los nombres de los archivos.
+- **Quién:** solo quien tiene `"administrador": true` en app_metadata. La función `respaldar` lo lee de la base en cada pedido, pide la contraseña de la cuenta y da un permiso de 3 horas. Cada respaldo queda anotado en `respaldos`.
+- **Comprobación:** al terminar, la app vuelve a abrir el archivo guardado y lo lee entero. «Comprobar una copia guardada» hace lo mismo con una vieja.
+- **Restaurar:** `LEEME.txt` y `base/restaurar.sql`, dentro de la copia, rehacen la base en un proyecto nuevo. La copia trae la estructura real de la base, que no coincide del todo con `supabase/migrations/`.
+- Las tablas se copian una después de otra: conviene no cargar datos mientras tanto.
+
+Para publicarlo: primero la migración `20270204000000_administracion.sql` (prueba `supabase/tests/99zb-administracion.sql`), después la función `respaldar` y al final la app. Para dar el permiso, desde el editor SQL (después hay que volver a ingresar):
+
+```sql
+update auth.users set raw_app_meta_data = raw_app_meta_data || '{"administrador": true}' where email = '<correo>';
+```
+
+Pruebas: `npm run test:respaldo`.
+
 ## Política de privacidad
 
 Pública en `/privacidad` (se ve sin iniciar sesión y está enlazada desde Ingresar y Cuenta). Está redactada sobre la Ley 25.326, cotejada con el texto de InfoLEG (arts. 6, 12, 14, 15 y 16). Es un borrador: faltan nombre, CUIT, domicilio y correo del responsable.
