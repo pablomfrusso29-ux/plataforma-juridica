@@ -1,7 +1,7 @@
 ---
 materia: familia
 titulo: Alimentos y mediación previa en Tierra del Fuego
-estado: borrador
+estado: vigente
 alias: familia, alimento, alimentari
 articulos: ley-tdf-147 148, 168, 433, 586, 587, 588, 589, 590, 591, 592, 593, 594, 595, 596, 598, 599; ley-tdf-804 4, 7, 8, 18, 19, 20, x3-001, x3-002, x3-004, x3-006, x3-007, x3-008; ley-tdf-531 3, 4, 5; ley-tdf-521 68; ley-tdf-162 13; ley-tdf-1384 50, 54; ley-nac-13944 1, 2, 002-bis, 3
 ---
@@ -45,6 +45,7 @@ Esta guía cubre alimentos y mediación previa. Violencia, cuidado personal, aut
 | Audiencia preliminar | Dentro de los 10 días de presentada la demanda | Ley 147, art. 587.1 | sin regla: corre para el juez |
 | Sentencia, si no hay acuerdo | 5 días desde que se produjo la prueba de la parte actora | Ley 147, art. 592.1 | sin regla: corre para el juez |
 | Aumento de la cuota | Rige desde que se notifica el pedido | Ley 147, art. 598.2 | sin regla: no vence |
+| Caducidad de instancia por falta de impulso | 3 meses; no se cuentan las ferias judiciales ni las suspensiones | Ley 147, arts. 326.2 y 327 | sin regla: la calcula la ficha del expediente, como sumarísimo |
 | Inscribir en el registro de deudores | 3 cuotas seguidas, o 5 alternadas en 24 meses | Ley 531, art. 3 | sin regla |
 
 Los días son hábiles judiciales: los inhábiles no se cuentan (Ley 147, art. 168.2).
@@ -56,6 +57,7 @@ El plazo de cinco días para apelar sale de un fallo: el Superior Tribunal aplic
 - Apelar en 15 días: es tarde. Son 5 (Superior Tribunal, 2734/20). La apelación no frena el cobro si la sentencia fijó alimentos (Ley 147, art. 595).
 - Apelar lo resuelto en un incidente de aumento, reducción o cese: la Ley 147 los tramita como incidentes (art. 598.1), y las interlocutorias se apelan en 6 días (art. 276.1), pero el art. 554 del Código Civil y Comercial también manda usar el proceso más breve. Ningún fallo leído lo resuelve: conviene presentar dentro de los 5.
 - Contestar traslados dentro del juicio: en el sumarísimo son 3 días (Ley 147, art. 433.2). Ningún fallo leído dice si eso alcanza a todo el juicio de alimentos: conviene contestar dentro de los 3.
+- Caducidad: se toman los 3 meses del sumarísimo, no los 6 del ordinario (Ley 147, art. 326.2). Es el criterio de trabajo de la app: ningún fallo leído lo trata. Corre también contra los menores, salvo que no tengan representación legal en el juicio (art. 330), y se suspende mientras el expediente está en mediación (art. 329.6).
 - Sin mediación previa no se puede iniciar la demanda, pero la cuota provisoria se pide directo al juez, que la resuelve antes de derivar a mediación (Ley 804, art. 18).
 - El acuerdo de mediación equivale a una sentencia, pero si hay hijos menores necesita la aprobación del Ministerio Pupilar (Ley 804, art. 7).
 - Desde cuándo se debe: la Ley 147 dice desde que se presenta el formulario de mediación (art. 592.1), y así lo confirmó la Cámara Norte (11299/2025). La intimación anterior sirve solo si se demanda dentro de los seis meses. Los provisorios fijados en un expediente de violencia no salvan ese plazo (mismo fallo).
@@ -64,7 +66,7 @@ El plazo de cinco días para apelar sale de un fallo: el Superior Tribunal aplic
 - Audiencia: si falta el demandado sin justificar, el juez dicta sentencia en el acto (art. 588) y queda notificado aunque no reciba otra cédula (Superior Tribunal, 2539/18). Si falta quien reclama, se fija otra (art. 589). La falta se justifica una sola vez (art. 590).
 - Defensa del demandado: solo puede acompañar documentos y pedir informes que no demoren la sentencia (art. 591).
 - Lo que ofrece quien debe pagar no obliga al juez. Los pagos en especie sin probar no se descuentan (Cámara Norte, 11417/2025).
-- Porcentajes: los fallos leídos muestran 13%, 15%, 20% y 30% en casos muy distintos. Son ejemplos: no hay que sugerir uno.
+- Porcentajes: los fallos leídos muestran 13%, 15%, 20% y 30% en casos muy distintos. Se muestran como ejemplos, cada uno con su fallo; no hay que recomendar uno.
 - El descuento directo del sueldo no es un embargo en sentido técnico (Cámara Norte, 11417/2025). El empleador que no cumple la orden responde por la deuda (Código Civil y Comercial, art. 551).
 - Costas: van a cargo del alimentante aunque la cuota salga menor que la pedida, salvo un reclamo manifiestamente infundado u obstruccionista (Superior Tribunal, 2865/21).
 - Liquidación: lleva los ajustes que fijó la sentencia y los intereses desde el vencimiento de cada cuota, y descuenta lo pagado como provisorio (Cámara Norte, 11287/2025). Quien la impugna conviene que presente su propia planilla.
@@ -77,7 +79,8 @@ El plazo de cinco días para apelar sale de un fallo: el Superior Tribunal aplic
 
 ## Qué escritos se usan
 
-- Quien reclama: intimación por carta documento, requerimiento de mediación, pedido de cuota provisoria, demanda, liquidación, intimación de pago y embargo, inscripción en el registro de deudores.
+- Quien reclama: intimación por carta documento, requerimiento de mediación, pedido de cuota provisoria, demanda, demanda con pedido de cuota provisoria en el mismo escrito, liquidación, intimación de pago y embargo, inscripción en el registro de deudores.
+- Los provisorios y la demanda van juntos o por separado: lo elige el abogado. Si van juntos y ya hubo mediación, se acompaña la constancia; si todavía no la hubo, el juez resuelve la cuota provisoria antes de derivar a mediación (Ley 804, art. 18).
 - Quien es reclamado: presentación para la audiencia con documentos y pedido de informes, impugnación de la liquidación.
 - Ambos: justificación de la inasistencia, apelación, incidente de aumento, reducción o cese.
 

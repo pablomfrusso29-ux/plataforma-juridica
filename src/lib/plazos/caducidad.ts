@@ -37,7 +37,7 @@ export type MotivoPausa = 'suspension' | 'tribunal' | 'sentencia' | 'mediacion';
 export const NOMBRE_TIPO_PROCESO: Record<TipoProceso, string> = {
   ordinario: 'Ordinario',
   sumario: 'Sumario',
-  sumarisimo: 'Sumarísimo',
+  sumarisimo: 'Sumarísimo (incluye alimentos)',
   ejecutivo: 'Ejecutivo',
   ejecucion_especial: 'Ejecución especial (hipotecaria, prendaria…)',
   ejecucion_fiscal: 'Ejecución fiscal provincial',

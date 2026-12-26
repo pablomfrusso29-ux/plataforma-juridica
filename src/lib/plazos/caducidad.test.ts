@@ -53,6 +53,12 @@ describe('cómputo', () => {
     assert.deepEqual(e.descontados, { ferias: 0, pausas: 0 });
   });
 
+  it('en alimentos, que va por el sumarísimo, son tres meses', () => {
+    const e = corre({ tipo_proceso: 'sumarisimo' });
+    assert.equal(e.vencimiento, '2027-05-10');
+    assert.equal(e.fuente.norma, 'Ley 147 (TDF), art. 326.2');
+  });
+
   it('no cuenta la feria judicial', () => {
     // 15/10 + 3 meses = 15/1; la feria va del 17/12 al 31/1 (46 días).
     const e = corre({ tipo_proceso: 'ejecutivo', fecha_inicio: '2026-10-15' }, '2026-11-01');
