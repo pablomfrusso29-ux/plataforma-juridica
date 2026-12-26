@@ -140,6 +140,22 @@ Hoy muestra a qué clientes conviene escribirles, con el mensaje ya armado (`src
 
 Los mensajes no incluyen la descripción interna de los movimientos ni los vencimientos, y no prometen fechas. Si el caso parece de violencia familiar, los avisos quedan apagados hasta elegir un medio seguro: en persona, una llamada en un horario u otro teléfono, al que solo va un mensaje neutro. «Preguntarle al cliente», en Falta saber, respeta lo mismo; si todavía no hay caso, no arma el mensaje. Lo mandado queda en la cronología del caso (`avisos_cliente`) y el medio, en `casos.medio_aviso` (migración `20270124000000_avisar_al_cliente.sql`, prueba `supabase/tests/99r-avisar-al-cliente.sql`). **La migración va antes que la app;** sin ella, estas pantallas no aparecen.
 
+## Novedades: leyes y fallos nuevos
+
+En Cuenta → Panel de administración → «Novedades», un editor o el administrador busca con un botón lo que salió en los sitios oficiales y decide qué se agrega (`src/app/(app)/administracion/novedades.tsx`; servidor en `supabase/functions/buscar-novedades/`; pruebas con `npm run test:novedades`). No usa IA ni tiene costo por uso.
+
+| Fuente | Qué detecta | Qué pasa al aceptarla |
+|---|---|---|
+| Base SAIJ de Normativa Provincial (sale una vez por mes) | Leyes de Tierra del Fuego que no están en `normas_catalogo` y cambios de estado | La ley entra con su articulado, leído de argentina.gob.ar. Si la numeración deja dudas, queda solo en el índice y «Falta cargar el texto». Una derogada lo dice en el título |
+| Infoleg, vínculos | Lo publicado desde el 1/12/2026 que modifica o complementa una norma nacional cargada, incluido el Código Civil y Comercial | La ficha de la norma lleva un aviso y queda pendiente de actualizar. El texto no se cambia solo |
+| Infoleg, por número | Leyes nacionales nuevas | Entra con su resumen oficial y el enlace, sin articulado |
+| Oficina Provincial de Contrataciones | Resoluciones O.P.C., sin adjudicaciones ni llamados | Igual que la anterior |
+| Tribunal Superior de CABA | Fallos de los últimos 30 días. La primera vez anota los ya publicados como conocidos | Queda anotado para cargar |
+
+Juris (Tierra del Fuego) y la Corte bloquean la descarga automática y Jurisemia (Córdoba) la prohíbe: no se consultan desde el servidor. La pantalla da el enlace y anota cuándo se miraron.
+
+Puesta en marcha: la migración `20270205000000_novedades.sql` (prueba `supabase/tests/99s-novedades.sql`) y publicar `buscar-novedades` con sus dos archivos, sin verificación de JWT en la puerta de entrada, porque la función controla la sesión y el permiso.
+
 ## Caducidad de instancia por inactividad
 
 Cada juicio activo de Tierra del Fuego tiene en su ficha «Caducidad por inactividad» (`src/components/Caducidad.tsx`; cálculo en `src/lib/plazos/caducidad.ts`, pruebas con `npm run test:plazos`). Avisa en el expediente, en el resumen del caso y en Hoy:
@@ -216,6 +232,27 @@ from uso_ia cross join lateral (
 ) p
 where created_at >= date_trunc('month', now()) group by tipo, modelo order by tipo, modelo;
 ```
+
+## Panel de administración y respaldo físico
+
+Cuenta → «Panel de administración» (`src/app/(app)/administracion/`): una tarjeta por tarea (`TarjetaPanel`), con su estado a la vista. Lo ven los editores y los administradores; cada tarjeta puede pedir un permiso más estricto.
+
+**Respaldo** (`src/components/administracion/Respaldo.web.tsx`, `src/lib/respaldo/`): el administrador baja toda la app a un disco externo, en un solo archivo cifrado. Se hace desde la computadora (en Chrome y Edge se elige el disco; en Firefox y Safari va a Descargas).
+
+- **Qué copia:** todas las tablas, las cuentas (para volver a entrar con la misma contraseña; no las sesiones), los archivos de todos los depósitos y la estructura de la base. No copia el código ni las claves de los servicios.
+- **Cifrado:** ZIP con AES-256, que se abre con 7-Zip y la clave aunque la app no exista. La clave se crea en el navegador, no se guarda y no llega al servidor. Adentro hay otro ZIP, así que tampoco se ven los nombres de los archivos.
+- **Quién:** solo quien tiene `"administrador": true` en app_metadata. La función `respaldar` lo lee de la base en cada pedido, pide la contraseña de la cuenta y da un permiso de 3 horas. Cada respaldo queda anotado en `respaldos`.
+- **Comprobación:** al terminar, la app vuelve a abrir el archivo guardado y lo lee entero. «Comprobar una copia guardada» hace lo mismo con una vieja.
+- **Restaurar:** `LEEME.txt` y `base/restaurar.sql`, dentro de la copia, rehacen la base en un proyecto nuevo. La copia trae la estructura real de la base, que no coincide del todo con `supabase/migrations/`.
+- Las tablas se copian una después de otra: conviene no cargar datos mientras tanto.
+
+Para publicarlo: primero la migración `20270204000000_administracion.sql` (prueba `supabase/tests/99zb-administracion.sql`), después la función `respaldar` y al final la app. Para dar el permiso, desde el editor SQL (después hay que volver a ingresar):
+
+```sql
+update auth.users set raw_app_meta_data = raw_app_meta_data || '{"administrador": true}' where email = '<correo>';
+```
+
+Pruebas: `npm run test:respaldo`.
 
 ## Política de privacidad
 

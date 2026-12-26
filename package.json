@@ -6,6 +6,7 @@
     "@expo/ui": "~58.2.0",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "^2.120.1",
+    "@zip.js/zip.js": "^2.29.0",
     "docx": "^9.18.0",
     "expo": "~58.1.4",
     "expo-clipboard": "~58.0.4",
@@ -59,7 +60,9 @@
     "test:catalogo": "node --import tsx --test src/lib/catalogo.test.ts",
     "test:voces": "node --import tsx --test src/lib/voces.test.ts src/lib/porVoces.test.ts",
     "test:avisos": "node --import tsx --test src/lib/avisos/plan.test.ts src/lib/avisosCliente.test.ts",
+    "test:novedades": "node --import tsx --test src/lib/novedades.test.ts",
     "test:cedula": "node --import tsx --test src/lib/cedula/*.test.ts",
+    "test:respaldo": "node --import tsx --test src/lib/respaldo/*.test.ts",
     "test:kayen": "node --import tsx --test src/lib/kayen/*.test.ts",
     "test:escritos": "node --import tsx --test src/lib/escritos/*.test.ts src/lib/expediente-sugerido.test.ts",
     "test:tablero": "node --import tsx --test src/lib/tablero.test.ts src/lib/que-hacer.test.ts src/lib/citas.test.ts src/lib/redaccion.test.ts src/lib/presentar.test.ts src/lib/respuestas.test.ts src/lib/mensajeCliente.test.ts"
