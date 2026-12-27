@@ -5,7 +5,7 @@ import { Text } from 'react-native';
 import { color } from '@/components/tema';
 import { TextoMarcado } from '@/components/TextoMarcado';
 import { Aviso, Campo, Cargando, Fila, Lista, Pantalla, Selector, Tarjeta, TextoSuave } from '@/components/ui';
-import { buscarFallosPrueba, vocesDeLaPrueba, type FalloEncontrado } from '@/lib/fallosPrueba';
+import { LUGARES, buscarFallosPrueba, tipoYNumero, vocesDeLaPrueba, type FalloEncontrado, type Lugar } from '@/lib/fallosPrueba';
 import { formatoCorto } from '@/lib/fechas';
 import { palabrasMarcadas, partirExtracto } from '@/lib/marcas';
 import { useCarga } from '@/lib/useCarga';
@@ -15,6 +15,7 @@ export default function FallosDePrueba() {
   const [texto, setTexto] = useState('');
   const [buscado, setBuscado] = useState('');
   const [voz, setVoz] = useState<string | null>(null);
+  const [lugar, setLugar] = useState<Lugar | null>(null);
 
   // Busca sola cuando se deja de escribir.
   useEffect(() => {
@@ -24,21 +25,22 @@ export default function FallosDePrueba() {
 
   const { datos: voces } = useCarga(vocesDeLaPrueba);
   const { datos, error, cargando } = useCarga(
-    () => buscarFallosPrueba(buscado, voz ? Number(voz) : null),
-    `${buscado}|${voz ?? ''}`,
+    () => buscarFallosPrueba(buscado, voz ? Number(voz) : null, lugar),
+    `${buscado}|${voz ?? ''}|${lugar ?? ''}`,
   );
-  // «Despido» la tienen todos: filtrar por ella no cambia nada.
-  const opciones = (voces ?? []).filter((v, _, todas) => v.cantidad < todas[0].cantidad).slice(0, 6);
+  // Solo las de trabajo: «Prueba» o «Recursos» aparecen en casi todos y no ayudan a elegir.
+  const opciones = (voces ?? []).filter((v) => v.codigo.startsWith('LAB-')).slice(0, 6);
   const lista = datos ?? [];
   const deNombre = lista.filter((f) => f.por === 'nombre');
   const deTexto = lista.filter((f) => f.por === 'texto');
   const todos = lista.filter((f) => f.por === 'todos');
+  const total = lista[0]?.total ?? 0;
 
   return (
     <Pantalla
       arriba={false}
       titulo="Fallos de despido"
-      detalle={<TextoSuave>Prueba con fallos laborales de Córdoba, con su texto completo. Por ahora los ves solo vos.</TextoSuave>}>
+      detalle={<TextoSuave>Prueba con fallos de Córdoba, Mendoza y Buenos Aires, con su texto completo. Por ahora los ves solo vos.</TextoSuave>}>
       <Campo
         etiqueta="Buscar"
         value={texto}
@@ -58,6 +60,13 @@ export default function FallosDePrueba() {
           permitirVacio
         />
       ) : null}
+      <Selector
+        etiqueta="Provincia"
+        opciones={LUGARES.map((l) => ({ valor: l, etiqueta: l }))}
+        valor={lugar}
+        onCambio={setLugar}
+        permitirVacio
+      />
       {error ? <Aviso texto={`No se pudo buscar: ${error}`} /> : null}
       {cargando && !datos ? <Cargando /> : null}
       {datos && lista.length === 0 ? (
@@ -67,8 +76,14 @@ export default function FallosDePrueba() {
         </Tarjeta>
       ) : null}
       <Grupo titulo={`Por el nombre · ${deNombre.length}`} fallos={deNombre} />
-      <Grupo titulo={`En el texto del fallo · ${deTexto.length}`} fallos={deTexto} />
-      <Grupo titulo={todos.length === 1 ? '1 fallo' : `${todos.length} fallos`} fallos={todos} />
+      <Grupo titulo={`En el texto del fallo · ${total - deNombre.length}`} fallos={deTexto} />
+      <Grupo titulo={total === 1 ? '1 fallo' : `${total} fallos`} fallos={todos} />
+      {total > lista.length ? (
+        <TextoSuave chico>
+          {todos.length ? `Son los ${lista.length} más nuevos.` : `Mostramos los ${lista.length} que mejor coinciden, de ${total}.`} Escribí algo más
+          para acotar.
+        </TextoSuave>
+      ) : null}
     </Pantalla>
   );
 }
@@ -87,14 +102,14 @@ function Grupo({ titulo, fallos }: { titulo: string; fallos: FalloEncontrado[] }
             })
           }>
           <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.texto }}>{f.caratula}</Text>
-          <TextoSuave chico>{`${f.tribunal} · ${f.tipo} ${f.numero} · ${formatoCorto(f.fecha)}`}</TextoSuave>
+          <TextoSuave chico>{`${f.tribunal} · ${tipoYNumero(f)} · ${formatoCorto(f.fecha)}`}</TextoSuave>
           {f.extracto ? (
             <>
               <TextoMarcado
                 style={{ fontSize: 14, lineHeight: 20, color: color.texto }}
                 tramos={partirExtracto(`…${f.extracto.replace(/\s+/g, ' ')}…`)}
               />
-              <TextoSuave chico>{`Página ${f.pagina}`}</TextoSuave>
+              <TextoSuave chico>{`${f.con_paginas ? 'Página' : 'Parte'} ${f.pagina}`}</TextoSuave>
             </>
           ) : f.tema || f.voces_oficiales ? (
             <Text numberOfLines={2} style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>

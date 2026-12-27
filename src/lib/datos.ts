@@ -34,6 +34,7 @@ import type {
   CargaRespuestas,
   FuenteProblema,
   PapelFuente,
+  PedidoArgumentos,
   TextosArgumento,
   FuentePorVoces,
   MarcaDeFuente,
@@ -172,6 +173,21 @@ export async function casoParaPreguntar(casoId: string) {
     clientes: Pick<Cliente, 'telefono'> | null;
     problemas: Pick<Problema, 'titulo' | 'hechos' | 'pretension'>[];
   };
+}
+
+/** Los casos de un cliente y los problemas que todavía no son un caso, para saber si se le puede escribir. */
+export async function paraContactar(clienteId: string) {
+  const [casos, problemas] = await Promise.all([
+    supabase.from('casos').select('*, problemas(titulo, hechos, pretension)').eq('cliente_id', clienteId),
+    supabase
+      .from('problemas')
+      .select('titulo, hechos, pretension, consultas!inner(cliente_id)')
+      .eq('consultas.cliente_id', clienteId)
+      .is('caso_id', null)
+      .neq('estado', 'descartado'),
+  ]);
+  type Datos = Pick<Problema, 'titulo' | 'hechos' | 'pretension'>;
+  return { casos: o(casos) as unknown as (Caso & { problemas: Datos[] })[], sinCaso: o(problemas) as unknown as Datos[] };
 }
 
 /** Guarda en la audiencia qué pasó, solo si no decía nada. */
@@ -652,6 +668,7 @@ export async function pedirRedaccion(datos: {
   lado: 'particular' | 'administracion';
   paso?: string | null;
   indicaciones?: string | null;
+  argumentos?: PedidoArgumentos | null;
 }): Promise<string> {
   const { data, error } = await supabase.functions.invoke('analizar-consulta', {
     body: {
@@ -661,6 +678,7 @@ export async function pedirRedaccion(datos: {
       lado: datos.lado,
       paso: datos.paso ?? null,
       indicaciones: datos.indicaciones ?? null,
+      argumentos: datos.argumentos ?? null,
     },
   });
   if (error) {

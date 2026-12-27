@@ -25,12 +25,14 @@
 //     Hace el próximo paso del tablero. Lo pide la propia función al terminar
 //     el anterior, con la misma sesión del abogado.
 //
-//   { problema_id, accion: 'redactar', tipo, lado, paso?, indicaciones? }
+//   { problema_id, accion: 'redactar', tipo, lado, paso?, indicaciones?, argumentos? }
 //     Redacta el proyecto de un escrito (recurso, carta documento, nota,
 //     dictamen…) con los hechos del problema y las fuentes del tablero, del
 //     lado del particular o de la administración. Solo cita fuentes del
-//     tablero; lo que falta queda «[completar: …]». Se guarda en
-//     problema_escritos y responde enseguida con su id.
+//     tablero; lo que falta queda «[completar: …]». Con argumentos
+//     ({ otras_fuentes, lista: [{ id, contesta }] }), los fundamentos se arman
+//     con ellos, en ese orden. Se guarda en problema_escritos y responde
+//     enseguida con su id.
 //
 //   { problema_id, carga_id, accion: 'repartir' }
 //     Reparte un texto, un audio ya transcripto o un documento de la consulta
@@ -441,6 +443,22 @@ Deno.serve(async (req) => {
       .in('user_id', colegas)
       .maybeSingle();
     if (!problema) return responder(404, { error: 'El problema no existe o no es tuyo.' });
+    let argumentos: PedidoDeArgumentos | null = null;
+    if (cuerpo.argumentos != null) {
+      const pedido = leerPedidoDeArgumentos(cuerpo.argumentos);
+      if (!pedido) return responder(400, { error: 'La lista de argumentos no es válida.' });
+      const { data: suyos, error: errorArgumentos } = await admin
+        .from('problema_argumentos')
+        .select('id, titulo')
+        .eq('problema_id', problemaId)
+        .in('id', pedido.lista.map((a) => a.id));
+      if (errorArgumentos) return responder(500, { error: 'No se pudieron leer los argumentos.' });
+      const titulos = new Map((suyos as { id: string; titulo: string }[]).map((a) => [a.id, a.titulo.trim()]));
+      if (pedido.lista.some((a) => !titulos.has(a.id))) {
+        return responder(409, { error: 'Alguno de los argumentos ya no existe. Volvé a abrir la pantalla y elegilos de nuevo.' });
+      }
+      argumentos = { ...pedido, lista: pedido.lista.map((a) => ({ ...a, titulo: titulos.get(a.id)!, parrafos: [] })) };
+    }
     const { data: escrito, error } = await admin
       .from('problema_escritos')
       .insert({
@@ -451,6 +469,7 @@ Deno.serve(async (req) => {
         lado,
         paso: texto(cuerpo.paso, 500),
         indicaciones: texto(cuerpo.indicaciones, 2000),
+        ...(argumentos ? { argumentos } : {}),
       })
       .select('id')
       .single();
@@ -3480,6 +3499,13 @@ Reglas que no se negocian:
 - Respetá el lado: si el cliente es la administración, el escrito es del organismo (dictamen, providencia, proyecto de resolución, demanda de lesividad); si es el particular, el escrito lo presenta el particular.
 - No escribas URLs.
 
+Si hay <argumentos>, los eligió y escribió el abogado, y mandan sobre cómo se arman los fundamentos:
+- Desarrollá todos y solo esos argumentos, en ese orden, cada uno como un punto con su título. Podés pulir la redacción, pero no cambies lo que sostienen ni agregues otros argumentos de fondo. Si uno no tiene título, proponé uno que salga de su fundamento, de su respuesta y de sus fuentes.
+- Cada argumento se apoya primero en las fuentes que lo sostienen: citalas en ese punto. Si una no dice lo que el argumento necesita, no la fuerces: decí hasta dónde llega. Si el caso de un fallo se diferencia de este, que se note.
+- Cuando un argumento trae una objeción para contestar, contestala en el mismo punto, en un párrafo aparte, con la respuesta del abogado y sin exagerar la objeción.
+- Las objeciones de <no_anticipar> no se nombran ni se insinúan en el escrito, y tampoco afirmes algo que ellas desmientan. No menciones ninguna otra debilidad del caso que el abogado no te haya pedido contestar.
+- Marcá de dónde sale cada párrafo, para que el abogado lo vea: el título y cada párrafo que desarrolla el argumento 1 empiezan con [[A1]]; cada párrafo que contesta su objeción empieza con [[O1]]; lo mismo con los demás números. El encabezado, el objeto, los hechos, la prueba y el petitorio van sin marca. El servidor saca las marcas.
+
 Devolvé el texto completo del escrito, listo para copiar, y en faltantes la lista de lo que quedó para completar.`;
 
 const ESQUEMA_REDACCION = {
@@ -3524,6 +3550,113 @@ function resolverCitas(
   return { texto: salida, usadas: [...usadas], desconocidas };
 }
 
+/** Los argumentos con los que se arma un escrito (problema_escritos.argumentos). */
+type PapelDeParrafo = 'argumento' | 'objecion';
+type PedidoDeArgumentos = {
+  otras_fuentes: boolean;
+  lista: { id: string; contesta: boolean; titulo: string; parrafos: { papel: PapelDeParrafo; texto: string }[] }[];
+};
+type ArgumentoElegido = {
+  id: string;
+  titulo: string;
+  fundamento: string;
+  objecion: string;
+  respuesta: string;
+  contesta: boolean;
+  argumento_fuentes: { fuente_id: string; papel: 'fundamento' | 'objecion' }[];
+};
+
+const MAXIMO_ARGUMENTOS = 15;
+
+function leerPedidoDeArgumentos(x: unknown): PedidoDeArgumentos | null {
+  const y = x as { otras_fuentes?: unknown; lista?: unknown } | null;
+  if (!y || !Array.isArray(y.lista) || y.lista.length === 0 || y.lista.length > MAXIMO_ARGUMENTOS) return null;
+  const lista = (y.lista as ({ id?: unknown; contesta?: unknown } | null)[]).map((a) => ({
+    id: a?.id,
+    contesta: a?.contesta === true,
+    titulo: '',
+    parrafos: [],
+  }));
+  if (!lista.every((a) => esUuid(a.id)) || new Set(lista.map((a) => a.id)).size !== lista.length) return null;
+  return { otras_fuentes: y.otras_fuentes !== false, lista: lista as PedidoDeArgumentos['lista'] };
+}
+
+/**
+ * Fuentes que puede citar un escrito con argumentos: las de los argumentos
+ * elegidos y, si el abogado quiere, las demás. Las que solo sostienen una
+ * objeción que no se contesta no van. Es la misma regla que muestra la app
+ * antes de redactar (src/lib/argumentos.ts); un test controla que coincidan.
+ */
+function fuentesDelEscrito<F extends { id: string }>(
+  fuentes: F[],
+  argumentos: Pick<ArgumentoElegido, 'contesta' | 'argumento_fuentes'>[],
+  otrasFuentes: boolean,
+): F[] {
+  const van = new Set<string>();
+  const calladas = new Set<string>();
+  for (const a of argumentos) {
+    for (const x of a.argumento_fuentes) (x.papel === 'fundamento' || a.contesta ? van : calladas).add(x.fuente_id);
+  }
+  return fuentes.filter((f) => van.has(f.id) || (otrasFuentes && !calladas.has(f.id)));
+}
+
+function bloqueDeArgumentos(argumentos: ArgumentoElegido[], fuentes: { id: string }[]): string {
+  const marcas = (a: ArgumentoElegido, papel: 'fundamento' | 'objecion') =>
+    fuentes.flatMap((f, i) => (a.argumento_fuentes.some((x) => x.fuente_id === f.id && x.papel === papel) ? [`F${i + 1}`] : [])).join(', ');
+  const puntos = argumentos.map((a, i) => {
+    const enContra = marcas(a, 'objecion');
+    return [
+      `[A${i + 1}] ${a.titulo.trim() || '(sin título: proponé uno)'}`,
+      a.fundamento.trim() && `Fundamento: ${a.fundamento.trim()}`,
+      `Lo sostienen: ${marcas(a, 'fundamento') || 'ninguna fuente cargada; no inventes una'}`,
+      a.contesta && `Objeción para contestar: ${a.objecion.trim()}${enContra ? ` (se apoya en ${enContra})` : ''}`,
+      // Sin contestar la objeción, la respuesta igual orienta un argumento que el abogado no terminó de escribir.
+      (a.contesta || (!a.titulo.trim() && !a.fundamento.trim())) && a.respuesta.trim() && `Respuesta del abogado: ${a.respuesta.trim()}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  });
+  const calladas = argumentos.filter((a) => !a.contesta && a.objecion.trim()).map((a) => `- ${a.objecion.trim()}`);
+  return `<argumentos>\n${puntos.join('\n\n')}\n</argumentos>${calladas.length ? `\n\n<no_anticipar>\n${calladas.join('\n')}\n</no_anticipar>` : ''}`;
+}
+
+/** Saca las marcas [[A1]] y [[O1]] y devuelve los párrafos de cada argumento, en orden. */
+function separarOrigen(texto: string, cuantos: number): { texto: string; parrafos: { papel: PapelDeParrafo; texto: string }[][] } {
+  const parrafos: { papel: PapelDeParrafo; texto: string }[][] = Array.from({ length: cuantos }, () => []);
+  const lineas = texto.split('\n').map((linea) => {
+    const marca = /\[\[\s*([AO])(\d+)\s*\]\]/i.exec(linea);
+    if (!marca) return linea;
+    const limpia = linea.replace(/\[\[\s*[AO]\d+\s*\]\][ \t]*/gi, '').trimEnd();
+    if (limpia.trim()) parrafos[Number(marca[2]) - 1]?.push({ papel: marca[1].toUpperCase() === 'A' ? 'argumento' : 'objecion', texto: limpia.trim() });
+    return limpia;
+  });
+  return { texto: lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim(), parrafos };
+}
+
+/** Lo que el abogado pidió y el proyecto no trae. */
+function controlarArgumentos(
+  argumentos: ArgumentoElegido[],
+  parrafos: { papel: PapelDeParrafo }[][],
+  fuentes: { id: string; titulo: string }[],
+  usadas: string[],
+): string[] {
+  const avisos: string[] = [];
+  argumentos.forEach((a, i) => {
+    const nombre = a.titulo.trim() ? `«${a.titulo.trim()}»` : `el argumento ${i + 1}`;
+    if (!parrafos[i].some((x) => x.papel === 'argumento')) {
+      avisos.push(`Revisá los argumentos: no se reconoce ${nombre} en el proyecto.`);
+      return;
+    }
+    if (a.contesta && !parrafos[i].some((x) => x.papel === 'objecion')) avisos.push(`Revisá los argumentos: no se reconoce la respuesta a la objeción de ${nombre}.`);
+    for (const f of fuentes) {
+      if (!usadas.includes(f.id) && a.argumento_fuentes.some((x) => x.fuente_id === f.id && x.papel === 'fundamento')) {
+        avisos.push(`Revisá los argumentos: el proyecto no cita «${f.titulo}», que sostiene ${nombre}.`);
+      }
+    }
+  });
+  return avisos;
+}
+
 async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: string, userId: string) {
   const fallar = (mensaje: string) =>
     admin.from('problema_escritos').update({ estado: 'error', error: mensaje }).eq('id', escritoId);
@@ -3532,7 +3665,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
   try {
     const { data: e, error } = await admin
       .from('problema_escritos')
-      .select('tipo, lado, paso, indicaciones, problema_id')
+      .select('*')
       .eq('id', escritoId)
       .single();
     if (error || !e) throw error ?? new Error('escrito');
@@ -3545,7 +3678,9 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       .single();
     if (errorP || !p) throw errorP ?? new Error('problema');
     const consulta = p.consultas as unknown as { relato: string | null; fecha: string; clientes: { tipo: string } | null } | null;
-    const [{ data: fuentes }, { data: docs }, respuestas] = await Promise.all([
+    // Con «*», la función sirve también antes de aplicar la migración de esta columna.
+    const pedido = (e.argumentos ?? null) as PedidoDeArgumentos | null;
+    const [{ data: fuentes }, { data: docs }, respuestas, escritos] = await Promise.all([
       admin
         .from('problema_fuentes')
         .select('id, clase, cita, titulo, organo, fecha, pagina, pasaje, por_que, posicion, regla, decision')
@@ -3553,8 +3688,24 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
         .order('orden'),
       admin.from('consulta_documentos').select('nombre, texto').eq('consulta_id', p.consulta_id).eq('estado', 'listo'),
       leerRespuestas(admin, e.problema_id),
+      pedido
+        ? admin
+            .from('problema_argumentos')
+            .select('id, titulo, fundamento, objecion, respuesta, argumento_fuentes(fuente_id, papel)')
+            .eq('problema_id', e.problema_id)
+            .in('id', pedido.lista.map((a) => a.id))
+        : null,
     ]);
-    const lista = ((fuentes ?? []) as {
+    if (escritos?.error) throw escritos.error;
+    const argumentos: ArgumentoElegido[] = (pedido?.lista ?? []).flatMap((x) => {
+      const a = (escritos?.data as unknown as Omit<ArgumentoElegido, 'contesta'>[]).find((y) => y.id === x.id);
+      return a ? [{ ...a, contesta: x.contesta && !!a.objecion.trim() && !!a.respuesta.trim() }] : [];
+    });
+    if (pedido && argumentos.length < pedido.lista.length) {
+      await fallar('Se borró alguno de los argumentos elegidos. Volvé a redactar y elegilos de nuevo.');
+      return;
+    }
+    const citables = ((fuentes ?? []) as {
       id: string;
       clase: string;
       cita: string;
@@ -3568,6 +3719,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       regla: string | null;
       decision: string | null;
     }[]).filter((f) => f.decision !== 'descartada');
+    const lista = pedido ? fuentesDelEscrito(citables, argumentos, pedido.otras_fuentes) : citables;
 
     const plazo = p.plazo_sugerido as { regla_id: string | null; notificacion: string | null; motivo: string | null } | null;
     const contenido = [
@@ -3597,6 +3749,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
           )
           .join('\n\n') || '(no hay fuentes en el tablero)'
       }\n</fuentes>`,
+      pedido && bloqueDeArgumentos(argumentos, lista),
     ]
       .filter(Boolean)
       .join('\n\n');
@@ -3617,10 +3770,12 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       return;
     }
     const s = salidaJson<{ titulo: string; texto: string; faltantes: string[] }>(r);
-    const { texto, usadas, desconocidas } = resolverCitas(s.texto.trim(), lista);
+    const { texto: conOrigen, usadas, desconocidas } = resolverCitas(s.texto.trim(), lista);
+    const { texto, parrafos } = separarOrigen(conOrigen, argumentos.length);
     const faltantes = [
       ...s.faltantes.map((x) => x.trim()).filter(Boolean),
       ...desconocidas.map((x) => `La IA marcó una cita (${x}) que no está en el tablero: completala o borrala.`),
+      ...controlarArgumentos(argumentos, parrafos, lista, usadas),
     ];
     const { error: errorGuardar } = await admin
       .from('problema_escritos')
@@ -3629,6 +3784,9 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
         texto,
         faltantes,
         fuentes_ids: usadas,
+        ...(pedido
+          ? { argumentos: { ...pedido, lista: argumentos.map((a, i) => ({ id: a.id, titulo: a.titulo.trim(), contesta: a.contesta, parrafos: parrafos[i] })) } }
+          : {}),
         estado: 'listo',
         error: null,
         modelo,

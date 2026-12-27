@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   aQuienAvisar,
   armarAviso,
+  cuidadosDelCliente,
   documentosDelAnalisis,
   envioPara,
   esCasoProtegido,
@@ -121,6 +122,17 @@ test('violencia familiar: sin medio acordado no hay mensaje', () => {
   assert.equal(medioDelCaso(caso(m, { titulo: 'Divorcio', problemas: [divorcio] })), 'apagado', 'lo dicen los hechos');
   assert.ok(!esCasoProtegido(caso(m, { titulo: 'Violencia laboral' })));
   assert.equal(medioDelCaso(caso(m)), 'whatsapp');
+});
+
+test('el contacto directo respeta todos los casos del cliente', () => {
+  const comun = caso([], { id: 'a' });
+  const falta = caso([], { id: 'b', titulo: 'Violencia familiar', etapa: 'cerrado' });
+  const siempre = caso([], { id: 'c', titulo: 'Violencia familiar', medio_aviso: 'whatsapp' });
+  const persona = caso([], { id: 'd', medio_aviso: 'persona' });
+  const ids = (r: ReturnType<typeof cuidadosDelCliente<CasoParaAvisar>>) => [r.porAcordar.map((c) => c.id), r.acordados.map((c) => c.id), r.consulta];
+  assert.deepEqual(ids(cuidadosDelCliente([comun, siempre], [{ titulo: 'Choque', hechos: null }])), [[], [], false]);
+  assert.deepEqual(ids(cuidadosDelCliente([comun, falta, siempre, persona], [])), [['b'], ['d'], false]);
+  assert.ok(cuidadosDelCliente([comun], [{ titulo: 'Divorcio', hechos: 'Denunció violencia de género.' }]).consulta);
 });
 
 test('cada medio acordado', () => {
