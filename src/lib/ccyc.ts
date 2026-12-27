@@ -112,6 +112,7 @@ function referenciasDelCodigo(): Promise<ReferenciaConRangos[]> {
           fecha: f.fecha,
           voces: voces.get(String(f.id)) ?? [],
           url: enlacePublico(f.url),
+          lugar: null,
         },
         rangos: rangosDeArticulos(`${f.titulo} ${f.texto ?? ''}`),
       }))

@@ -4,7 +4,7 @@
 // editor y solo se muestran los validados.
 
 import { formatoCorto } from './fechas';
-import { ambitoDe, PROVINCIAS, type LeyProvincial } from './leyesProvincias';
+import { lugarDe, lugarDeFallo, type Lugar, type NormaListada } from './gruposNormas';
 import { supabase } from './supabase';
 import type { TipoFuente } from './tipos';
 import { vocesDeFuente, vocesDeFuentes, type VozDeFuente } from './voces';
@@ -56,6 +56,8 @@ export type ItemBiblioteca = {
   /** De fuente_voces: las validadas, o las sugeridas si no hay ninguna validada. */
   voces: VozDeFuente[];
   url: string | null;
+  /** La Nación o la provincia de la norma o del tribunal, si se sabe. */
+  lugar: Lugar | null;
 };
 
 export type Sumario = {
@@ -179,6 +181,7 @@ function itemDeReferencia(r: FilaReferencia, voces: VozDeFuente[]): ItemBibliote
     fecha: r.fecha,
     voces,
     url: enlacePublico(r.url),
+    lugar: tipoDeCategoria(r.categoria) === 'fallo' ? lugarDeFallo(r.titulo) : null,
   };
 }
 
@@ -191,11 +194,9 @@ function itemDeNorma(n: FilaNorma, voces: VozDeFuente[]): ItemBiblioteca {
     fecha: isoDeTexto(n.sancion),
     voces,
     url: enlacePublico(n.url),
+    lugar: lugarDe(n.ambito),
   };
 }
-
-/** Los códigos procesales de la Nación: no rigen en los tribunales provinciales. */
-export const AMBITO_TRIBUNALES_NACIONALES = 'Justicia nacional y federal';
 
 const COLUMNAS_NORMA = 'id, tipo, titulo, ambito, sancion, promulgacion, publicacion, nota, url';
 
@@ -217,27 +218,31 @@ export async function todasLasNormas<T>(columnas: string): Promise<T[]> {
   }
 }
 
-/** Las leyes principales de otras provincias, en el orden en que se eligieron. */
-export async function listarLeyesDeProvincias(): Promise<LeyProvincial[]> {
-  const r = await supabase
-    .from('biblioteca_normas')
-    .select('id, titulo, ambito, sancion')
-    .in('ambito', PROVINCIAS.map(ambitoDe))
-    .order('orden');
+/** Todas las normas con texto, para ubicarlas por grupo y jurisdicción. */
+export const listarNormas = () => todasLasNormas<NormaListada>('id, tipo, titulo, ambito, sancion');
+
+/** Los fallos citados en las normas, con el lugar de su tribunal. */
+export async function listarFallosCitados(): Promise<ItemBiblioteca[]> {
+  const r = await referenciasVisibles(COLUMNAS_LISTA)
+    .ilike('categoria', 'jurisprudencia%')
+    .order('fecha', { ascending: false, nullsFirst: false })
+    .order('id');
   if (r.error) throw new Error(r.error.message);
-  return r.data as LeyProvincial[];
+  return (r.data as unknown as FilaReferencia[]).map((f) => itemDeReferencia(f, []));
 }
 
-/** Los códigos nacionales vigentes. El Civil y Comercial va aparte, con su comentario. */
-export async function listarCodigosNacionales(): Promise<{ id: string; titulo: string; ambito: string | null }[]> {
+export type ArticuloHallado = { id: string; numero: string; epigrafe: string | null; norma_id: string };
+
+/** El artículo de ese número en cada una de esas normas, si existe. */
+export async function buscarArticulo(numero: string, normaIds: string[]): Promise<ArticuloHallado[]> {
+  if (normaIds.length === 0) return [];
   const r = await supabase
-    .from('biblioteca_normas')
-    .select('id, titulo, ambito')
-    .in('ambito', ['Nacional', AMBITO_TRIBUNALES_NACIONALES])
-    .like('titulo', 'Código %')
-    .order('orden');
+    .from('biblioteca_articulos')
+    .select('id, numero, epigrafe, norma_id')
+    .in('norma_id', normaIds)
+    .ilike('numero', numero);
   if (r.error) throw new Error(r.error.message);
-  return r.data;
+  return r.data as ArticuloHallado[];
 }
 
 /** Todo lo que se puede listar: normas primero, después las referencias. */

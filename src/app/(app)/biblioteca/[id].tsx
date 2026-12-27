@@ -26,13 +26,13 @@ const ANCHO_DOS_COLUMNAS = 900;
 const ANCHO_LECTURA = 1100;
 
 export default function FichaDeFuente() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, articulo } = useLocalSearchParams<{ id: string; articulo?: string }>();
   const { datos: f, error, cargando } = useCarga(() => obtenerFicha(id), id);
   const { width, height } = useWindowDimensions();
   const dosColumnas = Platform.OS === 'web' && width >= ANCHO_DOS_COLUMNAS;
   const [vista, setVista] = useState<'articulado' | 'original'>('articulado');
   /** El último artículo que se abrió: el original se corre hasta ahí. */
-  const [abierto, setAbierto] = useState<{ id: string; vez: number } | null>(null);
+  const [abierto, setAbierto] = useState<{ id: string; vez: number } | null>(articulo ? { id: articulo, vez: 1 } : null);
   const alAbrir = (articuloId: string) => setAbierto((a) => ({ id: articuloId, vez: (a?.vez ?? 0) + 1 }));
 
   if (cargando && !f) {
@@ -77,6 +77,7 @@ export default function FichaDeFuente() {
         ) : (
           <PanelAnalisis
             f={f}
+            buscado={articulo}
             abierto={abierto?.id}
             onAbrir={alAbrir}
             onVerOriginal={
@@ -113,7 +114,7 @@ export default function FichaDeFuente() {
         <ScrollView
           style={{ flex: 4 }}
           contentContainerStyle={{ paddingBottom: 24, width: '100%', maxWidth: conVisor ? undefined : ANCHO_LECTURA }}>
-          <PanelAnalisis f={f} abierto={abierto?.id} onAbrir={alAbrir} />
+          <PanelAnalisis f={f} buscado={articulo} abierto={abierto?.id} onAbrir={alAbrir} />
         </ScrollView>
         {conVisor ? (
           <View style={{ flex: 6 }}>
@@ -209,11 +210,14 @@ function Encabezado({ f }: { f: Ficha }) {
 
 function PanelAnalisis({
   f,
+  buscado,
   abierto,
   onAbrir,
   onVerOriginal,
 }: {
   f: Ficha;
+  /** Artículo que se buscó: va primero, para no recorrer toda la norma. */
+  buscado?: string;
   /** Artículo que se abrió último: sigue abierto al volver de «Original». */
   abierto?: string;
   onAbrir: (articuloId: string) => void;
@@ -232,7 +236,7 @@ function PanelAnalisis({
       <View style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 14, gap: 10, backgroundColor: color.superficie }}>
         {esNorma ? (
           f.articulos.length > 0 ? (
-            f.articulos.map((a) => (
+            [...f.articulos.filter((a) => a.id === buscado), ...f.articulos.filter((a) => a.id !== buscado)].map((a) => (
               <ArticuloPlegable key={a.id} a={a} abiertoAlInicio={a.id === abierto} onAbrir={onAbrir} onVerOriginal={onVerOriginal} />
             ))
           ) : (
