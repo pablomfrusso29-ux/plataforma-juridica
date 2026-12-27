@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { calendarioAnual, domingoDePascua, esDiaHabil, calcularPlazo } from './index';
+import { calendarioAnual, calcularPlazo, contarHabiles, domingoDePascua, esDiaHabil, REGIMENES, regimenesDe, tienePlazos } from './index';
 import { buscarRegla, REGLAS, verboPlazo } from './reglas';
 
 const DATOS = new URL('../../../supabase/datos/', import.meta.url);
@@ -112,8 +112,8 @@ describe('reglas', () => {
     };
     assert.equal(buscarRegla('lab-apelacion-definitiva')!.dias, 6);
     assert.match(buscarRegla('lab-apelacion-definitiva')!.fuente.norma, /art\. 646/);
-    assert.equal(vence('lab-apelacion-definitiva'), '2026-11-10');
-    assert.equal(vence('civ-apelacion-definitiva'), '2026-11-24');
+    assert.equal(vence('lab-apelacion-definitiva'), '2026-11-11');
+    assert.equal(vence('civ-apelacion-definitiva'), '2026-11-25');
     assert.match(buscarRegla('civ-apelacion-definitiva')!.nota!, /laboral.*art\. 646/);
     assert.match(buscarRegla('civ-apelacion-definitiva')!.nota!, /alimentos.*art\. 433\.2/);
     assert.match(buscarRegla('civ-apelacion-sumarisimo')!.nota!, /alimentos.*2734\/20/);
@@ -205,5 +205,105 @@ describe('guías por materia', () => {
       const cuerpo = leer(`guias/${g}`).split('\n---\n').slice(1).join('\n---\n').trim();
       assert.ok(sql.includes(cuerpo.replace(/'/g, "''")), `${g}: corré python3 scripts/guias-a-sql.py`);
     }
+  });
+});
+
+describe('otras jurisdicciones', () => {
+  const regimen = (id: string) => REGIMENES.find((r) => r.id === id)!;
+  const vence = (reglaId: string, notificacion: string) => {
+    const r = REGIMENES.find((x) => x.reglas.some((y) => y.id === reglaId))!;
+    return calcularPlazo({ notificacion, dias: r.reglas.find((y) => y.id === reglaId)!.dias, regimen: r });
+  };
+
+  it('cada jurisdicción tiene régimen, y ningún plazo repite su id', () => {
+    for (const j of ['tdf', 'nacion', 'caba', 'pba', 'cordoba', 'mendoza']) {
+      assert.ok(tienePlazos(j) && regimenesDe(j).length > 0, j);
+    }
+    assert.equal(tienePlazos('otra'), false);
+    const ids = REGIMENES.flatMap((r) => r.reglas.map((x) => x.id));
+    assert.equal(new Set(ids).size, ids.length);
+  });
+
+  it('cada plazo cita un artículo en su texto oficial', () => {
+    for (const r of REGIMENES) {
+      for (const x of r.reglas) {
+        assert.ok(x.fuente.oficial, x.id);
+        assert.match(x.fuente.norma, /arts?\. \d+|Anexo/, x.id);
+        assert.ok(x.dias > 0 && x.titulo && x.desde, x.id);
+      }
+    }
+  });
+
+  it('Tierra del Fuego da lo mismo por fuero que por régimen', () => {
+    for (const fuero of ['administrativo', 'contencioso', 'civil'] as const) {
+      const a = calcularPlazo({ notificacion: '2026-12-10', dias: 7, fuero });
+      assert.deepEqual(calcularPlazo({ notificacion: '2026-12-10', dias: 7, regimen: regimen(fuero) }), a);
+    }
+  });
+
+  it('la feria de verano es distinta en cada lado', () => {
+    // Notificado el lunes 21/12/2026, apelación de 5 días.
+    // Nación: 22, 23, 28, 29, 30 (el 24 es feriado judicial).
+    assert.equal(vence('nac-apelacion', '2026-12-21').vencimiento, '2026-12-30');
+    assert.equal(vence('pba-apelacion', '2026-12-21').vencimiento, '2026-12-30');
+    // Córdoba y Mendoza: el 24 no está confirmado, se cuenta y se avisa.
+    for (const id of ['cba-apelacion', 'mza-apelacion']) {
+      const r = vence(id, '2026-12-21');
+      assert.equal(r.vencimiento, '2026-12-29');
+      assert.ok(r.avisos.some((a) => a.includes('24 de diciembre')), id);
+    }
+    // Tierra del Fuego ya está de feria desde el 17/12.
+    assert.equal(calcularPlazo({ notificacion: '2026-12-21', dias: 5, fuero: 'civil' }).vencimiento, '2027-02-05');
+  });
+
+  it('salta enero y no arrastra feriados de otra provincia', () => {
+    const r = vence('mza-contestacion', '2027-01-04');
+    assert.equal(r.recorrido.find((d) => d.numero === 1)?.fecha, '2027-02-01');
+    assert.equal(esDiaHabil('2027-06-01', 'habiles_judiciales'), false);
+    for (const j of ['nacion', 'caba', 'pba', 'cordoba', 'mendoza'] as const) {
+      assert.equal(esDiaHabil('2027-06-01', 'habiles_judiciales', j), true, j);
+      assert.equal(esDiaHabil('2027-01-29', 'habiles_judiciales', j), false, j);
+      assert.equal(esDiaHabil('2026-12-17', 'habiles_judiciales', j), true, j);
+      assert.equal(esDiaHabil('2026-11-09', 'habiles_judiciales', j), false, j);
+    }
+  });
+
+  it('los feriados por la visita del Papa rigen solo donde los fijó el decreto', () => {
+    const inhabiles = (f: string) =>
+      (['tdf', 'nacion', 'caba', 'pba', 'cordoba', 'mendoza'] as const).filter((j) => !esDiaHabil(f, 'habiles_judiciales', j));
+    assert.deepEqual(inhabiles('2026-11-10'), ['caba', 'cordoba']);
+    assert.deepEqual(inhabiles('2026-11-11'), ['pba']);
+  });
+
+  it('en Mendoza el Jueves Santo es inhábil; en el resto se avisa', () => {
+    assert.equal(esDiaHabil('2027-03-25', 'habiles_judiciales', 'mendoza'), false);
+    assert.equal(esDiaHabil('2027-03-25', 'habiles_judiciales', 'pba'), true);
+  });
+
+  it('avisa la feria de invierno que falta y la forma de contar la notificación electrónica', () => {
+    const r = vence('pba-contestacion-ordinario', '2027-07-01');
+    assert.ok(r.avisos.some((a) => a.includes('invierno de 2027')));
+    assert.ok(r.avisos.some((a) => a.includes('martes o viernes')));
+    assert.ok(!vence('pba-apelacion', '2027-03-01').avisos.some((a) => a.includes('feria judicial de verano')));
+  });
+
+  it('la gracia es la de cada código: cuatro horas en Buenos Aires, dos en los demás', () => {
+    assert.match(vence('pba-traslado', '2027-03-01').gracia!.detalle, /cuatro primeras/);
+    assert.match(vence('nac-traslado', '2027-03-01').gracia!.detalle, /dos primeras/);
+    assert.match(vence('mza-traslado', '2027-03-01').gracia!.detalle, /papel/);
+  });
+
+  it('en la Ciudad, lo civil usa el código y el calendario nacionales', () => {
+    assert.deepEqual(regimenesDe('caba').map((r) => r.id), ['nac-civil', 'caba-contencioso', 'caba-consumo']);
+    // El 24/12/2026 es feriado para la justicia nacional; en la local no está confirmado.
+    assert.equal(vence('nac-reposicion', '2026-12-22').vencimiento, '2026-12-29');
+    const local = vence('ccayt-reposicion', '2026-12-22');
+    assert.equal(local.vencimiento, '2026-12-28');
+    assert.ok(local.avisos.some((a) => a.includes('24 de diciembre')));
+  });
+
+  it('el contador de días hábiles usa la feria de la jurisdicción', () => {
+    assert.equal(contarHabiles('2026-12-16', '2026-12-23', 'habiles_judiciales').habiles, 0);
+    assert.equal(contarHabiles('2026-12-16', '2026-12-23', 'habiles_judiciales', 'nacion').habiles, 5);
   });
 });

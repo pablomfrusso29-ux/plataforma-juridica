@@ -5,11 +5,15 @@ import { Text, View } from 'react-native';
 import { color } from '@/components/tema';
 import { Aviso, Campo, Pantalla, Selector, Tarjeta, TextoSuave } from '@/components/ui';
 import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
-import { contarHabiles, fechaCorta, NOMBRE_TIPO_DIAS, type TipoDias } from '@/lib/plazos';
+import { contarHabiles, fechaCorta, NOMBRE_TIPO_DIAS, type JurisdiccionConPlazos, type TipoDias } from '@/lib/plazos';
+import { NOMBRE_JURISDICCION } from '@/lib/portales/portales';
 import { opciones } from '@/lib/tipos';
+
+const { otra: _sinPlazos, ...JURISDICCIONES } = NOMBRE_JURISDICCION;
 
 export default function DiasHabiles() {
   const [tipo, setTipo] = useState<TipoDias>('habiles_judiciales');
+  const [jurisdiccion, setJurisdiccion] = useState<JurisdiccionConPlazos>('tdf');
   const [desde, setDesde] = useState(formatoCorto(hoyISO()));
   const [hasta, setHasta] = useState('');
 
@@ -18,7 +22,7 @@ export default function DiasHabiles() {
     const h = leerFecha(hasta);
     if (!d || !h) return { error: hasta ? 'Escribí las fechas como dd/mm/aaaa.' : null };
     try {
-      return { r: contarHabiles(d, h, tipo) };
+      return { r: contarHabiles(d, h, tipo, jurisdiccion) };
     } catch (e) {
       return { error: e instanceof Error ? e.message : String(e) };
     }
@@ -26,8 +30,21 @@ export default function DiasHabiles() {
 
   return (
     <Pantalla titulo="Días hábiles entre dos fechas">
-      <TextoSuave>Tierra del Fuego. Se cuenta desde el día siguiente a la fecha inicial hasta la final, inclusive.</TextoSuave>
-      <Selector etiqueta="Tipo de días" opciones={opciones(NOMBRE_TIPO_DIAS)} valor={tipo} onCambio={(v) => v && setTipo(v)} />
+      <TextoSuave>Se cuenta desde el día siguiente a la fecha inicial hasta la final, inclusive.</TextoSuave>
+      <Selector
+        etiqueta="Jurisdicción"
+        opciones={opciones<JurisdiccionConPlazos>(JURISDICCIONES)}
+        valor={jurisdiccion}
+        onCambio={(v) => {
+          if (!v) return;
+          setJurisdiccion(v);
+          // Fuera de Tierra del Fuego está cargado solo el calendario judicial.
+          if (v !== 'tdf') setTipo('habiles_judiciales');
+        }}
+      />
+      {jurisdiccion === 'tdf' ? (
+        <Selector etiqueta="Tipo de días" opciones={opciones(NOMBRE_TIPO_DIAS)} valor={tipo} onCambio={(v) => v && setTipo(v)} />
+      ) : null}
       <Campo etiqueta="Desde" value={desde} onChangeText={setDesde} placeholder="dd/mm/aaaa" keyboardType="numbers-and-punctuation" />
       <Campo etiqueta="Hasta" value={hasta} onChangeText={setHasta} placeholder="dd/mm/aaaa" keyboardType="numbers-and-punctuation" />
       {calculo.error ? <Aviso texto={calculo.error} /> : null}

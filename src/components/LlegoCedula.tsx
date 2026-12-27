@@ -32,7 +32,7 @@ import {
   type Proceso,
   type Propuesta,
 } from '@/lib/cedula/flujo';
-import { SIN_PLAZOS } from '@/lib/portales/portales';
+import { avisoFueraDeTdf } from '@/lib/portales/portales';
 import { agendarCedula, expedientesYCasos, type CedulaCargada } from '@/lib/datos';
 import { MODELOS } from '@/lib/escritos/modelos';
 import { diasEntre, formatoCorto, formatoDiaSemana, hoyISO, leerFecha } from '@/lib/fechas';
@@ -106,7 +106,7 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
   const opcionesTipo = respuestas[respuesta]?.opciones ?? [];
   const notificacion = leerFecha(fecha);
   const propuesta = expediente && expediente.jurisdiccion !== 'tdf'
-    ? { falta: SIN_PLAZOS }
+    ? { falta: avisoFueraDeTdf(expediente.jurisdiccion) }
     : tipo
     ? proponer({
         proceso,
