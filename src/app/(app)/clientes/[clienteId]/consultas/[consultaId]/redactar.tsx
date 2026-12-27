@@ -17,7 +17,7 @@ import { Desplegable, Enlace, Item, Seccion } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Aviso, BotonBorrar, Boton, Campo, Cargando, Columnas, Pantalla, Selector, Tarjeta, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { fuentesDelPedido, pedidoDeArgumentos, seleccionInicial, type Seleccion } from '@/lib/argumentos';
-import { nombreCorto } from '@/lib/citas';
+import { nombreConFecha } from '@/lib/citas';
 import { useAuth } from '@/lib/auth';
 import {
   borrarEscritoProblema,
@@ -40,6 +40,7 @@ import {
   type Lado,
 } from '@/lib/redaccion';
 import { hoyISO } from '@/lib/fechas';
+import { escritoQueSigue } from '@/lib/que-hacer';
 import { armarEscrito, escritoDelProblema } from '@/lib/tablero';
 import { NOMBRE_POSICION, type Argumento, type FuenteProblema, type PedidoArgumentos, type Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
@@ -103,7 +104,7 @@ function Pedido({
   problema,
   ladoInicial,
   tipoInicial,
-  paso,
+  paso: pasoPedido,
   fuentes,
   argumentos,
   anterior,
@@ -119,13 +120,17 @@ function Pedido({
   onCreado: (id: string) => void;
 }) {
   const [lado, setLado] = useState<Lado>(ladoInicial);
-  const [tipo, setTipo] = useState<string | null>(tipoInicial);
+  // Si no se llegó desde un paso, se sugiere el escrito que toca según el análisis y lo ya decidido.
+  const [sugerencia] = useState(() => (tipoInicial ? null : escritoQueSigue(problema, hoyISO())));
+  const sugerido = sugerencia && redaccionesDelLado(lado).some((r) => r.id === sugerencia.escrito) ? sugerencia : null;
+  const [tipo, setTipo] = useState<string | null>(tipoInicial ?? sugerido?.escrito ?? null);
   const [indicaciones, setIndicaciones] = useState('');
   const [cambiada, setCambiada] = useState<Seleccion | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const opciones = redaccionesDelLado(lado);
   const elegido = buscarRedaccion(tipo);
+  const paso = pasoPedido ?? (sugerido && tipo === sugerido.escrito ? sugerido.paso : null);
   const seleccion = cambiada ?? seleccionInicial(argumentos, fuentes, anterior);
   const pedido = pedidoDeArgumentos(seleccion, argumentos);
   const conArgumentos = pedido?.lista.length ?? 0;
@@ -169,6 +174,9 @@ function Pedido({
               valor={tipo}
               onCambio={setTipo}
             />
+            {sugerido && tipo === sugerido.escrito ? (
+              <TextoSuave chico>Sugerido por lo que sigue en «Qué hacer»: {sugerido.paso}. Podés elegir otro.</TextoSuave>
+            ) : null}
             {argumentos.length > 0 ? (
               <ElegirArgumentos argumentos={argumentos} fuentes={fuentes} seleccion={seleccion} onCambio={setCambiada} />
             ) : (
@@ -254,7 +262,7 @@ function Pedido({
               ) : null}
               {citables.map((f) => (
                 <Item key={f.id}>
-                  <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.texto }}>{nombreCorto(f.titulo).corto}</Text>
+                  <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.texto }}>{nombreConFecha(f)}</Text>
                   <TextoSuave chico>
                     {NOMBRE_POSICION[f.posicion]}
                     {f.cotejada_el === undefined ? '' : f.cotejada_el ? ' · Cotejada' : ' · Sin cotejar'}
@@ -455,7 +463,7 @@ function Proyecto({
                   {citadas.length === 0 ? <TextoSuave>{e.modelo ? 'El proyecto no cita fuentes del tablero.' : 'En una plantilla, las citas van dentro del texto.'}</TextoSuave> : null}
                   {citadas.map((f) => (
                     <Item key={f.id}>
-                      <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.texto }}>{nombreCorto(f.titulo).corto}</Text>
+                      <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.texto }}>{nombreConFecha(f)}</Text>
                       <TextoSuave chico>{NOMBRE_POSICION[f.posicion]}</TextoSuave>
                       <Boton titulo="Ver documento" variante="texto" chico onPress={() => setVista(f)} />
                     </Item>

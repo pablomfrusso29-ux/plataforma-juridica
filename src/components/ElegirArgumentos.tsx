@@ -2,12 +2,12 @@
 // orden, y si se contesta la objeción de cada uno.
 import { Pressable, Text, View } from 'react-native';
 
-import { estadoDelArgumento, fuentesDeArgumento, moverArgumento, puedeContestar, type Seleccion } from '@/lib/argumentos';
-import { nombreCorto } from '@/lib/citas';
+import { estadoDelArgumento, fuentesDeArgumento, moverArgumento, puedeContestar, recorte, type Seleccion } from '@/lib/argumentos';
+import { nombreConFecha } from '@/lib/citas';
 import type { Argumento, FuenteProblema } from '@/lib/tipos';
 
 import { color, radio } from './tema';
-import { Casilla, Etiqueta, TextoSuave, estilos } from './ui';
+import { Casilla, Etiqueta, Selector, TextoSuave, estilos } from './ui';
 
 export function ElegirArgumentos({
   argumentos,
@@ -26,40 +26,48 @@ export function ElegirArgumentos({
   return (
     <View style={{ gap: 10 }}>
       <Text style={estilos.etiqueta}>Argumentos que van en el escrito</Text>
-      <TextoSuave chico>Tildá los que van. Se desarrollan en este orden.</TextoSuave>
+      <TextoSuave chico>Tildá los que van. El escrito los desarrolla en el orden de los números: con «Subir» y «Bajar» poné primero el más fuerte.</TextoSuave>
       {filas.map((a) => {
         const va = seleccion.elegidos.includes(a.id);
         const n = argumentos.indexOf(a) + 1;
         const nombre = a.titulo.trim() || `Argumento ${n} (sin título)`;
         const lugar = enOrden.indexOf(a.id);
         const estado = estadoDelArgumento(a, fuentes);
+        const contesta = seleccion.contestan.includes(a.id);
         return (
           <View
             key={a.id}
             style={{ borderWidth: 1, borderColor: va ? color.primario : color.borde, borderRadius: radio.medio, padding: 12, gap: 8 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Casilla
-                  marcada={va}
-                  texto={nombre}
-                  onCambio={() => onCambio({ ...seleccion, elegidos: alternar(seleccion.elegidos, a.id) })}
-                />
-              </View>
-              {va && enOrden.length > 1 ? (
-                <View style={{ flexDirection: 'row', gap: 4 }}>
-                  <Mover hacia="arriba" nombre={nombre} tope={lugar === 0} onPress={() => onCambio(moverArgumento(seleccion, a.id, -1))} />
-                  <Mover
-                    hacia="abajo"
-                    nombre={nombre}
-                    tope={lugar === enOrden.length - 1}
-                    onPress={() => onCambio(moverArgumento(seleccion, a.id, 1))}
-                  />
+            {va ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                <View
+                  style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: color.primario }}>
+                  <Text accessibilityLabel={`Lugar ${lugar + 1} en el escrito`} style={{ fontSize: 16, fontWeight: '700', color: color.superficie }}>
+                    {lugar + 1}
+                  </Text>
                 </View>
-              ) : null}
-            </View>
+                <View style={{ flex: 1 }} />
+                {enOrden.length > 1 ? (
+                  <>
+                    <Mover hacia="arriba" nombre={nombre} tope={lugar === 0} onPress={() => onCambio(moverArgumento(seleccion, a.id, -1))} />
+                    <Mover
+                      hacia="abajo"
+                      nombre={nombre}
+                      tope={lugar === enOrden.length - 1}
+                      onPress={() => onCambio(moverArgumento(seleccion, a.id, 1))}
+                    />
+                  </>
+                ) : null}
+              </View>
+            ) : null}
+            <Casilla
+              marcada={va}
+              texto={nombre}
+              onCambio={() => onCambio({ ...seleccion, elegidos: alternar(seleccion.elegidos, a.id) })}
+            />
             {a.titulo.trim() ? null : (
               <TextoSuave chico>
-                {a.objecion.trim() ? `Contesta esta objeción: «${recorte(a.objecion)}». ` : ''}
+                {a.objecion.trim() && !(va && puedeContestar(a)) ? `Contesta esta objeción: «${recorte(a.objecion)}». ` : ''}
                 Si lo incluís, la IA propone un título y vos lo corregís.
               </TextoSuave>
             )}
@@ -69,21 +77,34 @@ export function ElegirArgumentos({
                   <Etiqueta
                     key={f.id}
                     tono={f.cotejada_el ? 'ok' : 'urgente'}
-                    texto={`${nombreCorto(f.titulo).corto} · ${papel === 'objecion' ? 'en contra, ' : ''}${f.cotejada_el ? 'cotejada' : 'sin cotejar'}`}
+                    texto={`${nombreConFecha(f)} · ${papel === 'objecion' ? 'en contra, ' : ''}${f.cotejada_el ? 'cotejada' : 'sin cotejar'}`}
                   />
                 )),
               )}
+              {a.sugeridos.length > 0 ? <Etiqueta texto="Con texto sugerido, sin revisar" /> : null}
               {estado.texto === 'Falta una fuente que lo sostenga' || (!a.titulo.trim() && fuentesDeArgumento(a, fuentes, 'fundamento').length === 0) ? (
                 <Etiqueta tono="urgente" texto="Sin una fuente que lo sostenga" />
               ) : null}
             </View>
             {va && puedeContestar(a) ? (
-              <View style={{ borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 4 }}>
-                <Casilla
-                  marcada={seleccion.contestan.includes(a.id)}
-                  texto={`Contestar la objeción: «${recorte(a.objecion)}»`}
-                  onCambio={() => onCambio({ ...seleccion, contestan: alternar(seleccion.contestan, a.id) })}
+              <View style={{ borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 10, gap: 6 }}>
+                <Selector
+                  etiqueta={`Si la otra parte dice: «${recorte(a.objecion)}»`}
+                  opciones={[
+                    { valor: 'contestar', etiqueta: 'Contestarlo en el escrito' },
+                    { valor: 'callar', etiqueta: 'No mencionarlo' },
+                  ]}
+                  valor={contesta ? 'contestar' : 'callar'}
+                  onCambio={(v) => {
+                    const otros = seleccion.contestan.filter((x) => x !== a.id);
+                    onCambio({ ...seleccion, contestan: v === 'contestar' ? [...otros, a.id] : otros });
+                  }}
                 />
+                <TextoSuave chico>
+                  {contesta
+                    ? 'Conviene si es probable que lo planteen: el escrito se adelanta con la respuesta que cargaste.'
+                    : 'Conviene para no darle la idea a la otra parte: el escrito no lo nombra. Tu respuesta queda guardada en «Argumentos».'}
+                </TextoSuave>
               </View>
             ) : null}
             {va && a.objecion.trim() && !a.respuesta.trim() ? (
@@ -93,24 +114,16 @@ export function ElegirArgumentos({
         );
       })}
       {enOrden.length > 0 ? (
-        <>
-          <TextoSuave chico>Si no querés anticiparle una objeción a la otra parte, destildala: el escrito no la nombra.</TextoSuave>
-          <Casilla
-            marcada={seleccion.otrasFuentes}
-            texto="Usar también las otras fuentes si hacen falta (por ejemplo, para el plazo)"
-            onCambio={(v) => onCambio({ ...seleccion, otrasFuentes: v })}
-          />
-        </>
+        <Casilla
+          marcada={seleccion.otrasFuentes}
+          texto="Usar también las otras fuentes si hacen falta (por ejemplo, para el plazo)"
+          onCambio={(v) => onCambio({ ...seleccion, otrasFuentes: v })}
+        />
       ) : (
         <TextoSuave chico>Sin argumentos tildados, el escrito se arma con los hechos y todas las fuentes.</TextoSuave>
       )}
     </View>
   );
-}
-
-function recorte(t: string): string {
-  const limpio = t.trim().replace(/\s+/g, ' ').replace(/\.$/, '');
-  return limpio.length > 110 ? `${limpio.slice(0, 110).replace(/\s\S*$/, '')}…` : limpio;
 }
 
 function Mover({ hacia, nombre, tope, onPress }: { hacia: 'arriba' | 'abajo'; nombre: string; tope: boolean; onPress: () => void }) {
@@ -122,17 +135,17 @@ function Mover({ hacia, nombre, tope, onPress }: { hacia: 'arriba' | 'abajo'; no
       disabled={tope}
       onPress={onPress}
       style={({ pressed }) => ({
-        width: 44,
-        height: 44,
+        minHeight: 44,
+        paddingHorizontal: 12,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
-        borderColor: color.borde,
+        borderColor: color.primario,
         borderRadius: radio.chico,
         backgroundColor: color.superficie,
         opacity: tope ? 0.35 : pressed ? 0.6 : 1,
       })}>
-      <Text style={{ fontSize: 18, lineHeight: 22, color: color.primario }}>{hacia === 'arriba' ? '↑' : '↓'}</Text>
+      <Text style={{ fontSize: 15, fontWeight: '600', color: color.primario }}>{hacia === 'arriba' ? '↑ Subir' : '↓ Bajar'}</Text>
     </Pressable>
   );
 }

@@ -13,10 +13,13 @@ import {
   fuentesDelPedido,
   leerEscrito,
   moverArgumento,
+  nombreDeArgumento,
   papelSugerido,
   pedidoDeArgumentos,
   seleccionInicial,
+  sePuedeProponer,
 } from './argumentos';
+import { nombreConFecha } from './citas';
 import { agruparPorClase, avisoPlazoCorto, plazoCortoPorConfirmar, semaforo } from './tablero';
 import type { Argumento, FuenteProblema, Problema } from './tipos';
 
@@ -26,6 +29,7 @@ const argumento = (extra: Partial<Argumento> = {}): Argumento => ({
   id: 'a',
   problema_id: 'p',
   orden: 1,
+  sugeridos: [],
   titulo: 'Es nula',
   fundamento: '',
   objecion: 'Hubo abandono',
@@ -92,7 +96,7 @@ test('un plazo corto por confirmar nunca queda en verde', () => {
 /** Funciones de la redacción con argumentos del servidor, para probarlas acá. */
 const servidor = (() => {
   const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
-  const nombres = ['leerPedidoDeArgumentos', 'fuentesDelEscrito', 'bloqueDeArgumentos', 'separarOrigen', 'controlarArgumentos', 'citaEnEscrito', 'resolverCitas'];
+  const nombres = ['leerPedidoDeArgumentos', 'fuentesDelEscrito', 'bloqueDeArgumentos', 'separarOrigen', 'controlarArgumentos', 'citaEnEscrito', 'resolverCitas', 'nombraAlgoAjeno'];
   const codigo = nombres.map((x) => {
     const desde = fn.search(new RegExp(`^function ${x}[<(]`, 'm'));
     assert.ok(desde > 0, x);
@@ -227,4 +231,55 @@ test('el informe lleva todos los argumentos, también los incompletos', () => {
     '- Respuesta: Faltó la intimación',
     '- Estado: Falta escribir el argumento.',
   ]);
+});
+
+test('lo sugerido sin revisar no deja el argumento listo', () => {
+  const cotejada = [fuente('f1', { cotejada_el: '2026-12-24' })];
+  assert.equal(estadoDelArgumento(argumento({ sugeridos: ['fundamento'] }), cotejada).texto, 'Falta revisar lo sugerido');
+  assert.ok(estadoDelArgumento(argumento(), cotejada).listo);
+});
+
+test('se proponen textos solo donde falta y hay de dónde sacarlos', () => {
+  assert.equal(sePuedeProponer(argumento(), todas), true); // sin fundamento
+  assert.equal(sePuedeProponer(argumento({ fundamento: 'Porque sí' }), todas), false);
+  assert.equal(sePuedeProponer(argumento({ titulo: '', objecion: '', respuesta: '', argumento_fuentes: [] }), todas), false);
+  assert.equal(sePuedeProponer(argumento({ titulo: '', objecion: '', respuesta: '' }), todas), true); // tiene una fuente
+});
+
+test('se descarta lo que nombra una norma o un fallo ajeno al argumento', () => {
+  const ajeno = (t: string) =>
+    servidor.nombraAlgoAjeno(
+      t,
+      'Objeción: el monto es discrecional (Ley 962, art. 40). Respuesta: el art. 45 obliga a ponderar criterios. Fuente: Superior Tribunal, «Actora c/ Municipalidad», expte. 10/2022. Ley provincial N.º 1.015, arts. 99 y 110 inc. d.',
+      'Hechos: multa de 8.000.000 de pesos «en atención a la gravedad de la falta». Dieron 10 días. El 20 de mayo hubo audiencia.',
+    );
+  for (const bien of [
+    'La multa no explica cómo se fijó el monto',
+    'El artículo 45 de la Ley N.º 962 obliga a ponderar criterios, y «gravedad de la falta» no los aplica.',
+    'La Ley 1015, arts. 99 y 110, exige motivar la multa de 8000000 de pesos.',
+    'Según «Actora c/ Municipalidad», hay que motivar. Se informaron 10 días.',
+    'El Superior Tribunal exige motivar.',
+  ]) assert.equal(ajeno(bien), false, bien);
+  for (const mal of [
+    'La Ley 24.240 protege al consumidor.',
+    'Lo exige el art. 46.',
+    // El 20 y el 10 están en los hechos, pero no como artículos de este argumento.
+    'Lo exige el art. 20.',
+    'Lo exigen los arts. 45 y 20.',
+    'Así lo dijo «Otra c/ Provincia».',
+    'Así lo resolvió Otra c/ Provincia.',
+    'La Constitución provincial lo garantiza.',
+    'La multa fue de 9.000.000 de pesos.',
+    'La Corte Suprema lo sostuvo.',
+  ]) assert.equal(ajeno(mal), true, mal);
+});
+
+test('los argumentos sin título y los fallos del mismo expediente se distinguen', () => {
+  assert.equal(nombreDeArgumento(argumento(), 1), 'Es nula');
+  assert.equal(nombreDeArgumento(argumento({ titulo: ' ' }), 2), 'Argumento 2 (sin título). Contesta: «Hubo abandono»');
+  assert.equal(nombreDeArgumento(argumento({ titulo: '', objecion: '' }), 3), 'Argumento 3 (sin título)');
+  const fallo = (fecha: string | null) => nombreConFecha(fuente('f', { titulo: 'Actora c/ Provincia', fecha }));
+  assert.equal(fallo('2021-12-14'), 'Actora c/ Provincia (14/12/2021)');
+  assert.equal(fallo(null), 'Actora c/ Provincia');
+  assert.equal(nombreConFecha(fuente('n', { clase: 'Normativa', titulo: 'Norma', fecha: '2021-12-14' })), 'Norma');
 });

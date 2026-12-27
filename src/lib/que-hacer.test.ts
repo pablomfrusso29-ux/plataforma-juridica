@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { fechaDelEncabezado, fechasLimite, loQueSigue, ordenarQueHacer, paraAgendar, pasosEnOrden, plazoParaAgendar, POR_CONFIRMAR, yaAgendado } from './que-hacer';
+import { escritoQueSigue, fechaDelEncabezado, fechasLimite, loQueSigue, ordenarQueHacer, paraAgendar, pasosEnOrden, plazoParaAgendar, POR_CONFIRMAR, yaAgendado } from './que-hacer';
 import { semaforo } from './tablero';
 import type { PasoGuardado, PlazoSugerido, Problema } from './tipos';
 
@@ -113,4 +113,16 @@ test('el servidor pide y guarda los mismos datos de cada paso', () => {
   }
   assert.match(servidor, /enum: \['ya', 'proximos', 'despues'\]/);
   assert.match(servidor, /dias_informados: diasInformados/);
+});
+
+test('sugiere el escrito que toca, según lo que se decidió', () => {
+  // Sin elegir todavía entre apelar y pagar, no se adelanta.
+  assert.equal(escritoQueSigue(p(), HOY), null);
+  assert.deepEqual(escritoQueSigue(p({ decisiones: { 'Elegir con la clienta': 'Apelar' } }), HOY), { escrito: 'apelacion-sancion', paso: 'Paso de Apelar' });
+  assert.equal(escritoQueSigue(p({ decisiones: { 'Elegir con la clienta': 'Pagar la mitad' } }), HOY)?.escrito, 'nota');
+  // Los pasos sin escrito se saltean; sin ninguno, no hay sugerencia.
+  const simple = [paso('Reunir documentos', { cuando: 'ya' }), paso('Intimar', { escrito: 'carta-documento' })];
+  assert.equal(escritoQueSigue(p({ estrategia: simple }), HOY)?.escrito, 'carta-documento');
+  assert.equal(escritoQueSigue(p({ estrategia: [simple[0]] }), HOY), null);
+  assert.equal(escritoQueSigue(p({ estrategia: [] }), HOY), null);
 });

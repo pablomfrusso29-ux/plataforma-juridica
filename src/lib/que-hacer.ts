@@ -138,6 +138,22 @@ export function loQueSigue(x: PasoAMostrar): { paso: string; detalle: string | n
   return x.elegida ? { paso: x.elegida.paso, detalle: x.elegida.detalle || null, escrito: x.elegida.escrito } : x;
 }
 
+/**
+ * El escrito que toca redactar ahora, con el paso que lo pide: el primero de
+ * «Qué hacer» que termina en uno. Null si antes hay que elegir entre opciones.
+ */
+export function escritoQueSigue(
+  p: Pick<Problema, 'estrategia' | 'decisiones' | 'plazo_sugerido'>,
+  hoy: string,
+): { escrito: string; paso: string } | null {
+  for (const { paso: x } of pasosEnOrden(ordenarQueHacer(p, hoy))) {
+    if (x.opciones.length > 0 && !x.elegida) return null;
+    const { escrito, paso } = loQueSigue(x);
+    if (escrito) return { escrito, paso };
+  }
+  return null;
+}
+
 export type ParaAgendar = {
   titulo: string;
   fecha: string;
