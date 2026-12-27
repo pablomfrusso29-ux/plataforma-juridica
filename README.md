@@ -393,7 +393,14 @@ la acción `tablero`); lo demás usa Claude Opus 5.5. Para que los pedidos quede
 por debajo de los 100.000 tokens, donde Haiku cuesta la quinta parte, el primer
 paso dice qué regímenes especiales toca el problema (`REGIMENES`) y se leen
 solo sus normas y, si hace falta,
-se recortan los textos más largos (`LARGO_PEDIDO`). Dos de sus acciones:
+se recortan los textos más largos (`LARGO_PEDIDO`).
+
+Supabase apaga cada corrida a los 150 segundos (400 en el plan Pro). Un escrito
+largo no entra en una: `redactar` guarda los párrafos completos y pide otra
+corrida (`redactar_seguir`) que sigue desde ahí, y descuenta del cupo una sola
+vez, al terminar.
+
+Dos de sus acciones:
 
 - `analizar`: lee el relato, las transcripciones y los apuntes de la consulta y
   propone los problemas jurídicos. No cita normas ni fallos en este paso.

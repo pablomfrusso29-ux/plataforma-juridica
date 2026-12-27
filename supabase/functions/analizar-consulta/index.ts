@@ -49,6 +49,10 @@
 //     que ya tienen cargado. No pisa lo escrito y descarta lo que nombre una
 //     norma o un fallo que no esté en el argumento. No usa el cupo.
 //
+//   { escrito_id, accion: 'redactar_seguir', desde }
+//     Un escrito largo no entra en una corrida: lo redactado se guarda y la
+//     propia función pide otra que sigue desde ahí. Usa el cupo una sola vez.
+//
 //   { …, accion: 'analizar_seguir' | 'repartir_seguir', desde }
 //     Los documentos se leen por tandas de páginas, una por corrida. Lo pide la
 //     propia función al terminar cada una, con la misma sesión del abogado.
@@ -501,11 +505,30 @@ Deno.serve(async (req) => {
       .single();
     if (error || !escrito) return responder(500, { error: 'No se pudo crear el escrito.' });
     if (typeof EdgeRuntime !== 'undefined') {
-      EdgeRuntime.waitUntil(redactar(admin, claude, escrito.id, userId));
+      EdgeRuntime.waitUntil(redactar(admin, claude, escrito.id, userId, token));
       return responder(202, { estado: 'redactando', escrito_id: escrito.id });
     }
-    await redactar(admin, claude, escrito.id, userId);
+    await redactar(admin, claude, escrito.id, userId, token);
     return responder(200, { estado: 'terminado', escrito_id: escrito.id });
+  }
+
+  if (cuerpo.accion === 'redactar_seguir') {
+    // A esta corrida no le alcanza el tiempo para seguir: que lo tome otra.
+    if (tiempoRestante() < 100_000) return responder(503, { error: 'Sin tiempo para seguir el escrito.' });
+    if (!esUuid(cuerpo.escrito_id) || typeof cuerpo.desde !== 'string' || Number.isNaN(Date.parse(cuerpo.desde))) {
+      return responder(400, { error: 'Falta el escrito que hay que seguir.' });
+    }
+    // «desde» es la hora que dejó la corrida anterior: solo la toma una.
+    const { data: tomado } = await admin
+      .from('problema_escritos')
+      .update({ iniciado_at: new Date().toISOString() })
+      .eq('id', cuerpo.escrito_id)
+      .in('user_id', colegas)
+      .eq('estado', 'generando')
+      .eq('iniciado_at', new Date(cuerpo.desde).toISOString())
+      .select('id');
+    if (!tomado || tomado.length === 0) return responder(409, { error: 'Ese escrito ya lo tomó otra corrida.' });
+    return enSegundoPlano(redactar(admin, claude, cuerpo.escrito_id, userId, token, true), 'siguiendo');
   }
 
   return responder(400, { error: 'Acción desconocida.' });
@@ -3824,10 +3847,35 @@ function controlarArgumentos(
   return avisos;
 }
 
-async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: string, userId: string) {
+const avisoDeCita = (marca: string) => `La IA marcó una cita (${marca}) que no está en el tablero: completala o borrala.`;
+
+/** Lo que se reserva para guardar lo redactado y pedir otra corrida. */
+const MS_PARA_PASAR = 10_000;
+/** Pasado este tiempo desde que se pidió, el escrito no sigue en otra corrida. */
+const MINUTOS_DEL_ESCRITO = 9;
+
+/**
+ * El título y los párrafos completos de una respuesta de ESQUEMA_REDACCION que
+ * quedó cortada. El último párrafo, si no terminó, se vuelve a redactar.
+ */
+function escritoParcial(json: string): { titulo: string; texto: string } {
+  const valor = (campo: string) => {
+    const m = new RegExp(`"${campo}"\\s*:\\s*"((?:[^"\\\\]|\\\\u[0-9a-fA-F]{4}|\\\\[^u])*)("?)`).exec(json);
+    return m ? { texto: JSON.parse(`"${m[1]}"`) as string, entero: m[2] === '"' } : { texto: '', entero: false };
+  };
+  const titulo = valor('titulo');
+  const { texto, entero } = valor('texto');
+  return {
+    titulo: titulo.entero ? titulo.texto.trim() : '',
+    texto: (entero ? texto : texto.slice(0, Math.max(0, texto.lastIndexOf('\n\n')))).trim(),
+  };
+}
+
+async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: string, userId: string, token: string, sigue = false) {
   const fallar = (mensaje: string) =>
-    admin.from('problema_escritos').update({ estado: 'error', error: mensaje }).eq('id', escritoId);
+    admin.from('problema_escritos').update({ estado: 'error', error: mensaje, texto: null, faltantes: [], fuentes_ids: [] }).eq('id', escritoId);
   const usos: Uso[] = [];
+  let cortada = false;
   let modelo = MODELO;
   try {
     const { data: e, error } = await admin
@@ -3921,33 +3969,88 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       .filter(Boolean)
       .join('\n\n');
 
-    const r = await claude.beta.messages.create({
-      model: MODELO,
-      max_tokens: 16000,
-      output_config: { effort: 'high', format: { type: 'json_schema', schema: ESQUEMA_REDACCION } },
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system: INSTRUCCIONES_REDACCION,
-      messages: [{ role: 'user', content: contenido }],
-    });
-    usos.push(r.usage);
-    modelo = r.model;
-    if (r.stop_reason === 'refusal') {
+    // Lo que redactó la corrida anterior, con las citas ya puestas y las marcas de los argumentos.
+    const previo = sigue ? ((e.texto as string | null) ?? '') : '';
+    const usadasAntes = previo ? (e.fuentes_ids as string[]) : [];
+    const avisosAntes = previo ? (e.faltantes as string[]) : [];
+    const tope = AbortSignal.timeout(Math.max(1, tiempoRestante() - MS_PARA_PASAR));
+    const corriente = claude.beta.messages.stream(
+      {
+        model: MODELO,
+        max_tokens: 16000,
+        output_config: { effort: sigue ? 'medium' : 'high', format: { type: 'json_schema', schema: ESQUEMA_REDACCION } },
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        system: INSTRUCCIONES_REDACCION,
+        messages: [
+          {
+            role: 'user',
+            content: previo
+              ? `${contenido}\n\n<ya_redactado>\n${previo}\n</ya_redactado>\n\nEl escrito quedó cortado donde termina <ya_redactado>, que ya tiene las citas puestas por el servidor. Seguilo desde ahí, con las mismas reglas y las mismas marcas. En texto devolvé solo lo que falta, sin repetir nada; si ya está completo, dejalo vacío. En faltantes poné lo que quedó para completar en todo el escrito.`
+              : contenido,
+          },
+        ],
+      },
+      { signal: tope },
+    );
+    let r: Anthropic.Beta.BetaMessage | null = null;
+    try {
+      r = await corriente.finalMessage();
+    } catch (err) {
+      if (!tope.aborted && !seAcaboElTiempo()) throw err;
+    }
+    const mensaje = r ?? corriente.currentMessage;
+    if (mensaje) {
+      usos.push(mensaje.usage);
+      modelo = mensaje.model;
+    }
+    if (r?.stop_reason === 'refusal') {
       await fallar('La IA no pudo redactar este escrito.');
       return;
     }
+
+    if (!r || r.stop_reason === 'max_tokens') {
+      // No llegó a terminar: se guarda lo redactado y sigue otra corrida.
+      cortada = true;
+      const parcial = escritoParcial((mensaje?.content ?? []).map((b) => (b.type === 'text' ? b.text : '')).join(''));
+      const nuevo = resolverCitas(parcial.texto, lista);
+      const desde = new Date().toISOString();
+      if (Date.now() - Date.parse(e.created_at) > MINUTOS_DEL_ESCRITO * 60_000) {
+        await fallar('Se cortó la redacción porque el escrito es muy largo. Probá con menos argumentos. No se descontó del cupo.');
+        return;
+      }
+      const { error: errorParcial } = await admin
+        .from('problema_escritos')
+        .update({
+          titulo: previo ? e.titulo : parcial.titulo || e.titulo,
+          texto: [previo, nuevo.texto].filter(Boolean).join('\n\n') || null,
+          fuentes_ids: [...new Set([...usadasAntes, ...nuevo.usadas])],
+          faltantes: [...avisosAntes, ...nuevo.desconocidas.map(avisoDeCita)],
+          iniciado_at: desde,
+        })
+        .eq('id', escritoId);
+      if (errorParcial) throw errorParcial;
+      if (!(await pedirOtraCorrida(token, { accion: 'redactar_seguir', escrito_id: escritoId, desde }))) {
+        await fallar('Se cortó la redacción porque tardó más de lo que permite el servidor. Probá de nuevo. No se descontó del cupo.');
+      }
+      return;
+    }
+
     const s = salidaJson<{ titulo: string; texto: string; faltantes: string[] }>(r);
-    const { texto: conOrigen, usadas, desconocidas } = resolverCitas(s.texto.trim(), lista);
+    const resto = resolverCitas(s.texto.trim(), lista);
+    const conOrigen = [previo, resto.texto].filter(Boolean).join('\n\n');
+    const usadas = [...new Set([...usadasAntes, ...resto.usadas])];
     const { texto, parrafos } = separarOrigen(conOrigen, argumentos.length);
     const faltantes = [
       ...s.faltantes.map((x) => x.trim()).filter(Boolean),
-      ...desconocidas.map((x) => `La IA marcó una cita (${x}) que no está en el tablero: completala o borrala.`),
+      ...avisosAntes,
+      ...resto.desconocidas.map(avisoDeCita),
       ...controlarArgumentos(argumentos, parrafos, lista, usadas),
     ];
     const { error: errorGuardar } = await admin
       .from('problema_escritos')
       .update({
-        titulo: s.titulo.trim() || tipo.titulo,
+        titulo: (previo ? e.titulo : s.titulo.trim()) || tipo.titulo,
         texto,
         faltantes,
         fuentes_ids: usadas,
@@ -3965,6 +4068,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     console.error('redactar', detalleDeError(err), err);
     await fallar(mensajeDeError(err, 'la redacción'));
   } finally {
-    if (usos.length) await registrarUso(admin, userId, 'analisis', { modelo, usos });
+    // Una corrida cortada no descuenta del cupo: lo descuenta la que termina el escrito.
+    if (usos.length) await registrarUso(admin, userId, 'analisis', { modelo, usos, cantidad: cortada ? 0 : 1 });
   }
 }

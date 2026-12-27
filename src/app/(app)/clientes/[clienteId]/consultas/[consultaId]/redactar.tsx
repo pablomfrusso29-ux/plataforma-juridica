@@ -362,7 +362,7 @@ function Proyecto({
       <Stack.Screen options={{ title: 'Proyecto de escrito' }} />
 
       {e.estado === 'generando' ? (
-        <Aviso tono="primario" texto="Redactando el proyecto con los hechos y las fuentes del tablero… Tarda alrededor de un minuto." />
+        <Aviso tono="primario" texto="Redactando el proyecto con los hechos y las fuentes del tablero… Tarda de uno a cuatro minutos, según el largo. Podés salir de esta pantalla: sigue sola." />
       ) : null}
       {e.estado === 'error' ? <Aviso texto={e.error ?? 'No se pudo redactar.'} /> : null}
 

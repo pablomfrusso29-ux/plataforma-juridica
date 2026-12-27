@@ -96,7 +96,7 @@ test('un plazo corto por confirmar nunca queda en verde', () => {
 /** Funciones de la redacción con argumentos del servidor, para probarlas acá. */
 const servidor = (() => {
   const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
-  const nombres = ['leerPedidoDeArgumentos', 'fuentesDelEscrito', 'bloqueDeArgumentos', 'separarOrigen', 'controlarArgumentos', 'citaEnEscrito', 'resolverCitas', 'nombraAlgoAjeno'];
+  const nombres = ['leerPedidoDeArgumentos', 'fuentesDelEscrito', 'bloqueDeArgumentos', 'separarOrigen', 'controlarArgumentos', 'citaEnEscrito', 'resolverCitas', 'nombraAlgoAjeno', 'escritoParcial'];
   const codigo = nombres.map((x) => {
     const desde = fn.search(new RegExp(`^function ${x}[<(]`, 'm'));
     assert.ok(desde > 0, x);
@@ -282,4 +282,15 @@ test('los argumentos sin título y los fallos del mismo expediente se distinguen
   assert.equal(fallo('2021-12-14'), 'Actora c/ Provincia (14/12/2021)');
   assert.equal(fallo(null), 'Actora c/ Provincia');
   assert.equal(nombreConFecha(fuente('n', { clase: 'Normativa', titulo: 'Norma', fecha: '2021-12-14' })), 'Norma');
+});
+
+test('si la redacción se corta, se guardan los párrafos completos', () => {
+  const entero = JSON.stringify({ titulo: 'Apelación', texto: 'Uno con "comillas".\n\n[[A1]] Dos.\nSigue.\n\nTres', faltantes: ['Domicilio'] });
+  const hasta = (marca: string) => servidor.escritoParcial(entero.slice(0, entero.indexOf(marca) + marca.length));
+  assert.deepEqual(hasta('Tr'), { titulo: 'Apelación', texto: 'Uno con "comillas".\n\n[[A1]] Dos.\nSigue.' });
+  // Cortada en medio de un escape: no se rompe.
+  assert.deepEqual(hasta('con \\'), { titulo: 'Apelación', texto: '' });
+  assert.deepEqual(hasta('"Apel'), { titulo: '', texto: '' });
+  assert.match(hasta('Domi').texto, /Tres$/);
+  assert.deepEqual(servidor.escritoParcial(''), { titulo: '', texto: '' });
 });
