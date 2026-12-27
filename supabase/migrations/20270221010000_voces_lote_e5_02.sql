@@ -1,5 +1,5 @@
 -- Lote E5-02, Contratación, empleo, bienes, municipios y control. Pablo aprobó 32
--- voces con correcciones el 27/12/2026. La 2051, Concurso, espera su decisión.
+-- voces con correcciones el 27/12/2026. La 2051, Concurso, la aprobó aparte.
 -- Crea 33 voces como PROPUESTO y ajusta 49 actuales. No valida, no publica, no cambia
 -- lo que ve la app ni toca fuente_voces. Va después de 20270221000000_voces_lote_e5_01.sql.
 -- No ejecutar sin la confirmación expresa de Pablo.
