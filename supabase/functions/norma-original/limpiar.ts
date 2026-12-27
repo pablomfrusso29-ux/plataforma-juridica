@@ -43,8 +43,11 @@ function recortar(pagina: string, sitio: SitioOriginal): string {
     const articulo = pagina.search(/<article\b/i);
     const hasta = pagina.indexOf('</article>', articulo);
     if (articulo < 0 || hasta < 0) throw new Error('la página oficial no trae el texto');
-    const titulo = pagina.lastIndexOf('<h1', articulo);
-    return pagina.slice(titulo < 0 ? articulo : titulo, hasta).replace(/<h3 class="sr-only">[\s\S]*?<\/h3>/i, '');
+    // El título de la norma, no el del encabezado del sitio.
+    const main = Math.max(0, pagina.lastIndexOf('<main', articulo));
+    const titulo = pagina.slice(main, articulo).search(/<h[12]\b/i);
+    const desde = titulo < 0 ? articulo : main + titulo;
+    return pagina.slice(desde, hasta).replace(/<h3 class="sr-only">[\s\S]*?<\/h3>/i, '');
   }
   const cuerpo = /<body\b[^>]*>([\s\S]*)/i.exec(pagina);
   if (!cuerpo) throw new Error('la página oficial no trae el texto');

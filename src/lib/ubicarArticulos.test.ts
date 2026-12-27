@@ -51,6 +51,15 @@ test('InfoLEG: todo el cuerpo, con las tablas enteras', () => {
   assert.match(h, /<td colspan="2">a<br>b<\/td>/);
 });
 
+test('el título del sitio no se confunde con el de la norma', () => {
+  const h = limpiarOriginal(
+    `<body><header><h1>Presidencia</h1></header><nav>Menú</nav><main><p>Inicio</p><article><p>Artículo 1º.- ${LARGO}</p></article></main></body>`,
+    URL_LEY,
+  );
+  assert.doesNotMatch(h, /Presidencia|Menú|Inicio/);
+  assert.match(h, /^<p>Artículo 1º/);
+});
+
 test('una página sin la norma no se guarda', () => {
   assert.throws(() => limpiarOriginal('<html><body>Mantenimiento</body></html>', URL_LEY));
   assert.throws(() => limpiarOriginal(pagina('<p></p>'), URL_LEY));
