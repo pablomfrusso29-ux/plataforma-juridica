@@ -7,6 +7,7 @@ import { MisFuentes } from '@/components/MisFuentes';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Cargando, Fila, Lista, Pantalla, Selector, Tarjeta, TextoSuave, estilos } from '@/components/ui';
 import { listarBiblioteca, NOMBRE_TIPO_BIBLIOTECA, type ItemBiblioteca, type TipoBiblioteca } from '@/lib/biblioteca';
+import { veoLaPrueba } from '@/lib/fallosPrueba';
 import { formatoCorto } from '@/lib/fechas';
 import { useEsEditor } from '@/lib/editor';
 import { normalizar } from '@/lib/tesauro';
@@ -28,6 +29,7 @@ export default function Biblioteca() {
   const { datos, error, cargando } = useCarga(listarBiblioteca);
   const { voces: tesauro } = useVoces();
   const editor = useEsEditor();
+  const { datos: enPrueba } = useCarga(veoLaPrueba);
   const vozActual = voz ? vozPorNombre(tesauro, voz) : null;
   const [busqueda, setBusqueda] = useState('');
   const [tipo, setTipo] = useState<TipoBiblioteca | null>(null);
@@ -108,6 +110,15 @@ export default function Biblioteca() {
               </View>
               <TextoSuave chico>Índice propio de los fallos que publica el Poder Judicial, con sumario y enlace oficial.</TextoSuave>
             </Fila>
+            {enPrueba ? (
+              <Fila onPress={() => router.push('/biblioteca/fallos-prueba')}>
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                  <InsigniaTipo tipo="fallo" chica />
+                  <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>Fallos de despido (prueba)</Text>
+                </View>
+                <TextoSuave chico>Fallos de Córdoba con su texto completo. Se buscan por nombre, aunque esté mal escrito, o por palabras.</TextoSuave>
+              </Fila>
+            ) : null}
           </Lista>
           {editor ? (
             <Boton titulo="Revisar voces sugeridas" variante="secundario" onPress={() => router.push('/biblioteca/revisar')} />

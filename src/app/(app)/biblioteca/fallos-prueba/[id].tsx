@@ -1,0 +1,155 @@
+import * as Clipboard from 'expo-clipboard';
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Text, View } from 'react-native';
+
+import { abrirAparte } from '@/components/CitaVerificable';
+import { ChipVoz } from '@/components/SelectorVoces';
+import { color } from '@/components/tema';
+import { TextoMarcado } from '@/components/TextoMarcado';
+import { Aviso, Boton, Cargando, Columnas, Etiqueta, Pantalla, Subtitulo, Tarjeta, TextoSuave, estilos } from '@/components/ui';
+import { obtenerFalloPrueba, type FalloPrueba } from '@/lib/fallosPrueba';
+import { formatoCorto } from '@/lib/fechas';
+import { marcarPalabras } from '@/lib/marcas';
+import { useCarga } from '@/lib/useCarga';
+
+/** Un fallo de la prueba, con su resumen, sus voces y el texto por página. */
+export default function FalloDePrueba() {
+  const { id, pagina, marcas } = useLocalSearchParams<{ id: string; pagina?: string; marcas?: string }>();
+  const { datos: f, error, cargando } = useCarga(() => obtenerFalloPrueba(id), id);
+
+  if (!f) {
+    return (
+      <Pantalla arriba={false}>
+        {cargando ? <Cargando /> : <Aviso texto={error ?? 'Este fallo no existe o no está habilitado para tu cuenta.'} />}
+      </Pantalla>
+    );
+  }
+  const texto = <Texto f={f} desde={Number(pagina) || 1} marcas={marcas ? marcas.split(',') : []} />;
+  return (
+    <Pantalla
+      arriba={false}
+      doble
+      titulo={f.caratula}
+      detalle={
+        <TextoSuave>
+          {[f.tribunal, `${f.tipo} ${f.numero}`, formatoCorto(f.fecha), f.expediente && `Expte. SAC ${f.expediente}`]
+            .filter(Boolean)
+            .join(' · ')}
+        </TextoSuave>
+      }
+      acciones={<Acciones f={f} />}>
+      {/* Si se llegó por una palabra del texto, en el celular va primero la página donde está. */}
+      <Columnas proporcion={1} derechaPrimero={!!pagina} izquierda={<Resumen f={f} />} derecha={texto} />
+    </Pantalla>
+  );
+}
+
+function Acciones({ f }: { f: FalloPrueba }) {
+  const [aviso, setAviso] = useState<string | null>(null);
+  return (
+    <>
+      <Boton
+        titulo={f.enlace_propio ? 'Abrir el fallo oficial' : 'Ir al buscador oficial'}
+        chico
+        onPress={() => abrirAparte(f.url)}
+      />
+      <Boton
+        titulo={aviso ?? 'Copiar cita'}
+        variante="secundario"
+        chico
+        onPress={async () => {
+          try {
+            await Clipboard.setStringAsync(f.cita);
+            setAviso('Cita copiada');
+          } catch {
+            setAviso('No se pudo copiar');
+          }
+          setTimeout(() => setAviso(null), 2500);
+        }}
+      />
+    </>
+  );
+}
+
+function Resumen({ f }: { f: FalloPrueba }) {
+  const parrafo = { fontSize: 15, lineHeight: 22, color: color.texto };
+  return (
+    <>
+      {f.resumen_oficial ? (
+        <Tarjeta style={{ gap: 10 }}>
+          <Subtitulo>Resumen oficial</Subtitulo>
+          {f.voces_oficiales?.split(' || ').map((v) => (
+            <Text key={v} selectable style={[parrafo, { fontWeight: '600' }]}>
+              {v}
+            </Text>
+          ))}
+          {f.resumen_oficial.split(/\n+/).map((p, i) => (
+            <Text key={i} selectable style={parrafo}>
+              {p}
+            </Text>
+          ))}
+          <TextoSuave chico>Publicado por el Tribunal Superior de Justicia de Córdoba.</TextoSuave>
+        </Tarjeta>
+      ) : null}
+      {f.tema || f.resultado ? (
+        <Tarjeta style={{ gap: 10 }}>
+          <Subtitulo>De qué trata</Subtitulo>
+          <Etiqueta texto="Leído por la app, sin validar" />
+          {f.tema ? <Text style={parrafo}>{f.tema}</Text> : null}
+          {f.resultado ? <Text style={parrafo}>{f.resultado}</Text> : null}
+        </Tarjeta>
+      ) : null}
+      <Tarjeta style={{ gap: 10 }}>
+        <Subtitulo>Voces</Subtitulo>
+        <View style={estilos.fila}>
+          {f.voces.map((v) => (
+            <ChipVoz key={v.id} voz={v.nombre} vozId={v.id} sugerida />
+          ))}
+        </View>
+        <TextoSuave chico>Son propuestas: todavía no las validaste.</TextoSuave>
+      </Tarjeta>
+      <Tarjeta style={{ gap: 6 }}>
+        <Subtitulo>Cita</Subtitulo>
+        <Text selectable style={parrafo}>
+          {f.cita}
+        </Text>
+        {f.enlace_propio ? null : (
+          <TextoSuave chico>El sitio oficial no da un enlace para cada fallo: buscalo con los datos de la cita.</TextoSuave>
+        )}
+      </Tarjeta>
+    </>
+  );
+}
+
+function Texto({ f, desde, marcas }: { f: FalloPrueba; desde: number; marcas: string[] }) {
+  const total = f.paginas.length;
+  const [pagina, setPagina] = useState(Math.min(Math.max(desde, 1), total));
+  const texto = f.paginas[pagina - 1] ?? '';
+  const pasar = (
+    <View style={[estilos.fila, { justifyContent: 'space-between' }]}>
+      <Boton titulo="Anterior" variante="secundario" chico deshabilitado={pagina <= 1} onPress={() => setPagina(pagina - 1)} />
+      <TextoSuave>{`Página ${pagina} de ${total}`}</TextoSuave>
+      <Boton titulo="Siguiente" variante="secundario" chico deshabilitado={pagina >= total} onPress={() => setPagina(pagina + 1)} />
+    </View>
+  );
+  return (
+    <Tarjeta style={{ gap: 12 }}>
+      <Subtitulo>Texto del fallo</Subtitulo>
+      {pasar}
+      {texto.trim() ? (
+        texto.split('\n').map((p, i) => (
+          <TextoMarcado
+            key={`${pagina}-${i}`}
+            selectable
+            style={{ fontSize: 16, lineHeight: 25, color: color.texto }}
+            tramos={marcarPalabras(p, marcas)}
+          />
+        ))
+      ) : (
+        <TextoSuave>Esta página no tiene texto: suele ser la hoja de firmas.</TextoSuave>
+      )}
+      {pasar}
+    </Tarjeta>
+  );
+}

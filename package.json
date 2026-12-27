@@ -58,7 +58,7 @@
     "test:clientes": "node --import tsx --test src/lib/clientes.test.ts src/lib/etapas.test.ts src/lib/enlace-clave.test.ts",
     "test:honorarios": "node --import tsx --test src/lib/honorarios.test.ts",
     "test:catalogo": "node --import tsx --test src/lib/catalogo.test.ts",
-    "test:voces": "node --import tsx --test src/lib/voces.test.ts src/lib/porVoces.test.ts",
+    "test:voces": "node --import tsx --test src/lib/voces.test.ts src/lib/porVoces.test.ts src/lib/marcas.test.ts",
     "test:avisos": "node --import tsx --test src/lib/avisos/plan.test.ts src/lib/avisosCliente.test.ts",
     "test:cedula": "node --import tsx --test src/lib/cedula/*.test.ts",
     "test:respaldo": "node --import tsx --test src/lib/respaldo/*.test.ts",

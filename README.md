@@ -266,6 +266,17 @@ La arma la función `leer-fallos`, que no hace nada sin una orden en `fallo_orde
 
 La primera lectura, de 72 fallos, costó US$7,18 con las dos pasadas. El tope de US$15 cuenta todo lo gastado desde el principio.
 
+## Fallos con texto completo y búsqueda por nombre (prueba)
+
+Empieza con un tema, «Despido»: 44 fallos laborales de Córdoba. La pantalla (`src/app/(app)/biblioteca/fallos-prueba/`) aparece en la Biblioteca solo para las cuentas anotadas en `fallos_prueba_lectores`; lo asegura la base. Va aparte de `fallos`, así que no cambia lo que cita el tablero. Migración `20270206000000_fallos_de_prueba.sql`, prueba `supabase/tests/99zc-fallos-de-prueba.sql`.
+
+- **Por nombre:** `buscar_fallos_prueba` compara cómo suenan las palabras (`clave_de_nombre`: «vizotti», «Vizzotti» y «Vizzoti» son lo mismo) y tolera una o dos letras cambiadas en las palabras largas. También busca iniciales («V., J. E.») y el nombre conocido (`nombres`), si no sale de la carátula. Suma los fallos que lo nombran en su texto.
+- **Por palabras:** en el texto completo, con la página donde aparece.
+- **Carátulas:** quedan como las publicó el tribunal. En familia, menores, violencia y penal, `por_nombre` va en `false`.
+- **Qué se carga:** solo lo que coincide en el control contra la fuente. Las voces son propuestas sin validar.
+
+Los textos y la lista de cuentas no van al repositorio. Para sumar una cuenta: `insert into fallos_prueba_lectores values ('<id del usuario>');`
+
 ## Índice de fallos de Tierra del Fuego
 
 Tabla `fallos_tdf` (migración `20261231000000_fallos_tdf.sql`, prueba `supabase/tests/97-fallos.sql`): por cada fallo publicado en el sitio oficial del Poder Judicial se guardan la cita, el enlace oficial, un sumario propio y voces del tesauro; el texto completo no se copia. Los usuarios con cuenta ven solo los indexados y buscan en Biblioteca → Fallos de Tierra del Fuego (búsqueda en español sobre carátula, tribunal, materia y sumario).

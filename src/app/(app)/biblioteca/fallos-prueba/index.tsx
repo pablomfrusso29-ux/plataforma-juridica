@@ -1,0 +1,108 @@
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Text } from 'react-native';
+
+import { color } from '@/components/tema';
+import { TextoMarcado } from '@/components/TextoMarcado';
+import { Aviso, Campo, Cargando, Fila, Lista, Pantalla, Selector, Tarjeta, TextoSuave } from '@/components/ui';
+import { buscarFallosPrueba, vocesDeLaPrueba, type FalloEncontrado } from '@/lib/fallosPrueba';
+import { formatoCorto } from '@/lib/fechas';
+import { palabrasMarcadas, partirExtracto } from '@/lib/marcas';
+import { useCarga } from '@/lib/useCarga';
+
+/** Prueba: fallos de «Despido» con texto completo, por nombre o por palabras. */
+export default function FallosDePrueba() {
+  const [texto, setTexto] = useState('');
+  const [buscado, setBuscado] = useState('');
+  const [voz, setVoz] = useState<string | null>(null);
+
+  // Busca sola cuando se deja de escribir.
+  useEffect(() => {
+    const t = setTimeout(() => setBuscado(texto.trim()), 350);
+    return () => clearTimeout(t);
+  }, [texto]);
+
+  const { datos: voces } = useCarga(vocesDeLaPrueba);
+  const { datos, error, cargando } = useCarga(
+    () => buscarFallosPrueba(buscado, voz ? Number(voz) : null),
+    `${buscado}|${voz ?? ''}`,
+  );
+  // «Despido» la tienen todos: filtrar por ella no cambia nada.
+  const opciones = (voces ?? []).filter((v, _, todas) => v.cantidad < todas[0].cantidad).slice(0, 6);
+  const lista = datos ?? [];
+  const deNombre = lista.filter((f) => f.por === 'nombre');
+  const deTexto = lista.filter((f) => f.por === 'texto');
+  const todos = lista.filter((f) => f.por === 'todos');
+
+  return (
+    <Pantalla
+      arriba={false}
+      titulo="Fallos de despido"
+      detalle={<TextoSuave>Prueba con fallos laborales de Córdoba, con su texto completo. Por ahora los ves solo vos.</TextoSuave>}>
+      <Campo
+        etiqueta="Buscar"
+        value={texto}
+        onChangeText={setTexto}
+        placeholder="Nombre del fallo o palabras del texto"
+        ayuda="No hace falta escribir el nombre exacto."
+        autoCorrect={false}
+        returnKeyType="search"
+      />
+      {/* Mientras se busca, los resultados van primero: las voces solo quedan si hay una elegida. */}
+      {opciones.length > 0 && (!texto.trim() || voz) ? (
+        <Selector
+          etiqueta="Voz"
+          opciones={opciones.map((v) => ({ valor: String(v.id), etiqueta: `${v.nombre} · ${v.cantidad}` }))}
+          valor={voz}
+          onCambio={setVoz}
+          permitirVacio
+        />
+      ) : null}
+      {error ? <Aviso texto={`No se pudo buscar: ${error}`} /> : null}
+      {cargando && !datos ? <Cargando /> : null}
+      {datos && lista.length === 0 ? (
+        <Tarjeta>
+          <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>No hay fallos que coincidan</Text>
+          <TextoSuave>Puede que el fallo todavía no esté cargado.</TextoSuave>
+        </Tarjeta>
+      ) : null}
+      <Grupo titulo={`Por el nombre · ${deNombre.length}`} fallos={deNombre} />
+      <Grupo titulo={`En el texto del fallo · ${deTexto.length}`} fallos={deTexto} />
+      <Grupo titulo={todos.length === 1 ? '1 fallo' : `${todos.length} fallos`} fallos={todos} />
+    </Pantalla>
+  );
+}
+
+function Grupo({ titulo, fallos }: { titulo: string; fallos: FalloEncontrado[] }) {
+  if (fallos.length === 0) return null;
+  return (
+    <Lista titulo={titulo}>
+      {fallos.map((f) => (
+        <Fila
+          key={f.id}
+          onPress={() =>
+            router.push({
+              pathname: '/biblioteca/fallos-prueba/[id]',
+              params: { id: f.id, ...(f.pagina ? { pagina: String(f.pagina), marcas: palabrasMarcadas(f.extracto).join(',') } : {}) },
+            })
+          }>
+          <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.texto }}>{f.caratula}</Text>
+          <TextoSuave chico>{`${f.tribunal} · ${f.tipo} ${f.numero} · ${formatoCorto(f.fecha)}`}</TextoSuave>
+          {f.extracto ? (
+            <>
+              <TextoMarcado
+                style={{ fontSize: 14, lineHeight: 20, color: color.texto }}
+                tramos={partirExtracto(`…${f.extracto.replace(/\s+/g, ' ')}…`)}
+              />
+              <TextoSuave chico>{`Página ${f.pagina}`}</TextoSuave>
+            </>
+          ) : f.tema || f.voces_oficiales ? (
+            <Text numberOfLines={2} style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>
+              {f.tema ?? f.voces_oficiales?.replaceAll(' || ', ' ')}
+            </Text>
+          ) : null}
+        </Fila>
+      ))}
+    </Lista>
+  );
+}
