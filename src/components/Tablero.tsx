@@ -7,7 +7,6 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-nati
 import { formatoLargo, hoyISO, leerFecha } from '@/lib/fechas';
 import {
   agruparPorClase,
-  APARTADOS,
   avanceDelTablero,
   avisoPlazoCorto,
   descripcionRegla,
@@ -421,7 +420,6 @@ function SeccionPlazos({ p }: { p: Problema }) {
       vencimiento = null;
     }
   }
-  const documentos = enItems(p.documentos);
   return (
     <View style={{ gap: 8 }}>
       {regla ? (
@@ -467,12 +465,6 @@ function SeccionPlazos({ p }: { p: Problema }) {
       ) : null}
       {s?.motivo ? <Parrafo>{s.motivo}</Parrafo> : p.plazos ? <Parrafo>{p.plazos}</Parrafo> : null}
       {!regla && !s?.motivo && !p.plazos ? <TextoSuave>No surge un plazo del relato.</TextoSuave> : null}
-      {documentos.length ? (
-        <>
-          <Subtitulo>Documentos a pedir</Subtitulo>
-          <Lista items={documentos} />
-        </>
-      ) : null}
     </View>
   );
 }
@@ -480,13 +472,13 @@ function SeccionPlazos({ p }: { p: Problema }) {
 /** El menú de apartados: en columna al costado, o en tira arriba en el celular. */
 export function MenuApartados({
   apartado,
-  apartados = APARTADOS,
+  apartados,
   onCambio,
   cuenta,
   enTira,
 }: {
   apartado: Apartado;
-  apartados?: typeof APARTADOS;
+  apartados: { id: Apartado; titulo: string }[];
   onCambio: (a: Apartado) => void;
   cuenta: (a: Apartado) => number | null;
   enTira?: boolean;

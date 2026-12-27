@@ -175,7 +175,7 @@ export function FaltaSaber({
           chico
           onPress={() =>
             router.push({
-              pathname: '/clientes/[clienteId]/consultas/[consultaId]/tablero',
+              pathname: '/clientes/[clienteId]/consultas/[consultaId]',
               params: { clienteId, consultaId: p.consulta_id, apartado: 'saber', problemaId: p.id },
             })
           }

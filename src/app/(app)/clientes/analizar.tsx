@@ -156,7 +156,7 @@ export default function AnalizarCaso() {
         });
       }
       if (conIA) await analizarConsulta(id);
-      router.replace({ pathname: '/clientes/[clienteId]/consultas/[consultaId]/tablero', params: { clienteId, consultaId: id } });
+      router.replace({ pathname: '/clientes/[clienteId]/consultas/[consultaId]', params: { clienteId, consultaId: id } });
     } catch (e) {
       setErrorAccion(e instanceof Error ? e.message : String(e));
     } finally {

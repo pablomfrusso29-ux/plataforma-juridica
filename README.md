@@ -573,12 +573,25 @@ franja del título con sus acciones, `Columnas` parte el contenido en dos desde
 1000 px y `Lista` con `Fila` son los paneles con renglones. La navegación
 (`src/components/Navegacion.tsx`) va al costado en escritorio y abajo en el celular.
 
-## Pantalla del Tablero de análisis
+## Recorrido de la consulta
 
-Estilo «Mesa de trabajo»: menú de apartados al costado (Qué hacer, Fuentes,
-Contraargumentos, Hechos, Plazos y documentos, Lo que falta), el contenido de uno
-por vez y el documento de la fuente al lado, desde 1000 px de ancho. En celular el
-menú es una tira arriba y el documento se abre encima.
+La consulta es una sola pantalla con cinco pasos: Entrevista, Problema, Lo que
+falta, Análisis y Estrategia. Cada paso tiene un título grande y, abajo, un solo
+botón destacado con lo que sigue. Las reglas están en `src/lib/recorrido.ts`
+(pruebas en `npm run test:tablero`) y las piezas en `src/components/consulta/`.
+
+- Los pasos 3 a 5 se habilitan al confirmar el problema, que abre su caso.
+- Al entrar se retoma donde quedó. La dirección vieja (`/tablero`) redirige.
+- «Lo que falta» junta los documentos para marcar (`problemas.documentos_recibidos`)
+  con las preguntas, y arma un solo mensaje para el cliente.
+- `consultas.relato_at` permite avisar que el relato cambió después del análisis.
+- «Estrategia» suma escritos o tareas que el análisis no propuso.
+
+En el Análisis, los apartados van en una tira y el documento de la fuente se ve al
+lado desde 1000 px; en celular se abre encima.
+
+Puesta en marcha: migración `20270214000000_recorrido_de_la_consulta.sql`, antes de
+publicar la app. Prueba en `supabase/tests/99zg-recorrido-de-la-consulta.sql`.
 
 «Qué hacer» pone arriba lo urgente (`src/lib/que-hacer.ts`, pruebas en
 `npm run test:tablero`). El análisis indica en cada paso para cuándo es (`ya`,

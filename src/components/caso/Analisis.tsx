@@ -36,21 +36,13 @@ export function Analisis({
           {problema && consultaId ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               <Boton
-                titulo="Abrir el análisis"
+                titulo="Seguir donde quedé"
                 chico
                 onPress={() =>
                   router.push({
-                    pathname: '/clientes/[clienteId]/consultas/[consultaId]/tablero',
-                    params: { clienteId, consultaId },
+                    pathname: '/clientes/[clienteId]/consultas/[consultaId]',
+                    params: { clienteId, consultaId, problemaId: problema.id },
                   })
-                }
-              />
-              <Boton
-                titulo="Ver la consulta"
-                variante="secundario"
-                chico
-                onPress={() =>
-                  router.push({ pathname: '/clientes/[clienteId]/consultas/[consultaId]', params: { clienteId, consultaId } })
                 }
               />
               <Boton titulo="Analizar de nuevo" variante="secundario" chico onPress={analizar} />
@@ -119,7 +111,7 @@ export function Analisis({
                     texto="Abrir la matriz de argumentos"
                     onPress={() =>
                       router.push({
-                        pathname: '/clientes/[clienteId]/consultas/[consultaId]/tablero',
+                        pathname: '/clientes/[clienteId]/consultas/[consultaId]',
                         params: { clienteId, consultaId, apartado: 'argumentos' },
                       })
                     }

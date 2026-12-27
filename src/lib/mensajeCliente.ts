@@ -27,10 +27,13 @@ export function faltaPrepararPreguntas(p: Pick<Problema, 'preguntas_cliente'>, p
   return pendientes.some((q) => !vistas.has(q));
 }
 
-export function armarMensaje(textos: string[]): string {
-  if (textos.length === 0) return '';
+/** Con `documentos`, les suma al final lo que tiene que mandar. */
+export function armarMensaje(textos: string[], documentos: string[] = []): string {
+  const pedido = documentos.map((d) => `- ${d}`).join('\n');
+  if (textos.length === 0) return pedido && `Hola, para avanzar con tu tema necesito que me mandes una foto o el PDF de esto, si lo tenés:\n\n${pedido}`;
   const cuales = textos.length === 1 ? 'que me contestes esto' : 'que me contestes estas preguntas';
-  return `Hola, para avanzar con tu tema necesito ${cuales}. Si te queda más cómodo, mandame un audio.\n\n${textos.map((t, i) => `${i + 1}. ${t}`).join('\n')}`;
+  const preguntas = `Hola, para avanzar con tu tema necesito ${cuales}. Si te queda más cómodo, mandame un audio.\n\n${textos.map((t, i) => `${i + 1}. ${t}`).join('\n')}`;
+  return pedido ? `${preguntas}\n\nY si los tenés, mandame una foto o el PDF de:\n${pedido}` : preguntas;
 }
 
 /**

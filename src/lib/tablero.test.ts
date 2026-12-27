@@ -507,7 +507,7 @@ test('los problemas de la consulta se separan con Haiku, y con el otro modelo so
 
 test('el botón del modelo más caro dice para qué sirve y no nombra el modelo', () => {
   const boton = leer('src/components/AnalizarConIA.tsx');
-  const pantalla = leer('src/app/(app)/clientes/[clienteId]/consultas/[consultaId]/tablero.tsx');
+  const pantalla = leer('src/app/(app)/clientes/[clienteId]/consultas/[consultaId]/index.tsx');
   for (const texto of [boton, pantalla]) {
     assert.match(texto, /titulo="Análisis profundo"/);
     assert.match(texto, /\{QUE_ES_PROFUNDO\}/);

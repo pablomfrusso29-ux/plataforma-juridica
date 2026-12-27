@@ -31,5 +31,7 @@ test('primero las que puede contestar el cliente, con sus palabras', () => {
 
 test('el mensaje numera las preguntas', () => {
   assert.equal(armarMensaje([]), '');
+  assert.match(armarMensaje(['¿A?'], ['La factura']), /1\. ¿A\?\n\nY si los tenés.*\n- La factura$/s);
+  assert.match(armarMensaje([], ['La factura']), /necesito que me mandes.*\n\n- La factura$/s);
   assert.match(armarMensaje(['¿A?', '¿B?']), /estas preguntas.*\n\n1\. ¿A\?\n2\. ¿B\?$/s);
 });
