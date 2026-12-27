@@ -194,6 +194,9 @@ function itemDeNorma(n: FilaNorma, voces: VozDeFuente[]): ItemBiblioteca {
   };
 }
 
+/** Los códigos procesales de la Nación: no rigen en los tribunales provinciales. */
+export const AMBITO_TRIBUNALES_NACIONALES = 'Justicia nacional y federal';
+
 const COLUMNAS_NORMA = 'id, tipo, titulo, ambito, sancion, promulgacion, publicacion, nota, url';
 
 /** Todas las normas, por páginas: el servidor devuelve hasta 1000 filas por pedido. */
@@ -223,6 +226,18 @@ export async function listarLeyesDeProvincias(): Promise<LeyProvincial[]> {
     .order('orden');
   if (r.error) throw new Error(r.error.message);
   return r.data as LeyProvincial[];
+}
+
+/** Los códigos nacionales vigentes. El Civil y Comercial va aparte, con su comentario. */
+export async function listarCodigosNacionales(): Promise<{ id: string; titulo: string; ambito: string | null }[]> {
+  const r = await supabase
+    .from('biblioteca_normas')
+    .select('id, titulo, ambito')
+    .in('ambito', ['Nacional', AMBITO_TRIBUNALES_NACIONALES])
+    .like('titulo', 'Código %')
+    .order('orden');
+  if (r.error) throw new Error(r.error.message);
+  return r.data;
 }
 
 /** Todo lo que se puede listar: normas primero, después las referencias. */
@@ -336,13 +351,19 @@ async function fichaDeNorma(normaId: string): Promise<Ficha | null> {
   if (n.error) throw new Error(n.error.message);
   const fila = n.data as FilaNorma | null;
   if (!fila) return null;
-  const a = await supabase
-    .from('biblioteca_articulos')
-    .select('id, orden, numero, epigrafe, ubicacion, texto_vigente, derogado')
-    .eq('norma_id', normaId)
-    .order('orden')
-    .range(0, 999);
-  if (a.error) throw new Error(a.error.message);
+  // El servidor devuelve hasta 1000 filas por pedido, y el Código Aduanero tiene más.
+  const articulos: Articulo[] = [];
+  for (let desde = 0; ; desde += 1000) {
+    const a = await supabase
+      .from('biblioteca_articulos')
+      .select('id, orden, numero, epigrafe, ubicacion, texto_vigente, derogado')
+      .eq('norma_id', normaId)
+      .order('orden')
+      .range(desde, desde + 999);
+    if (a.error) throw new Error(a.error.message);
+    articulos.push(...(a.data as Articulo[]));
+    if (a.data.length < 1000) break;
+  }
   const voces = await vocesDeFuente('norma', normaId);
   const fechas = [
     fila.sancion && `Sanción ${fila.sancion}`,
@@ -357,7 +378,7 @@ async function fichaDeNorma(normaId: string): Promise<Ficha | null> {
     consultadaEl: null,
     sumarios: [],
     nota: fila.nota,
-    articulos: a.data as Articulo[],
+    articulos,
     norma: null,
   };
 }

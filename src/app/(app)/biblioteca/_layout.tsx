@@ -15,6 +15,7 @@ export default function BibliotecaLayout() {
       <Stack.Screen name="fallos" options={{ title: 'Fallos' }} />
       <Stack.Screen name="fallos-prueba/index" options={{ title: 'Fallos de despido' }} />
       <Stack.Screen name="fallos-prueba/[id]" options={{ title: 'Fallo' }} />
+      <Stack.Screen name="codigos-nacionales" options={{ title: 'Códigos nacionales' }} />
       <Stack.Screen name="leyes-tdf" options={{ title: 'Leyes de Tierra del Fuego' }} />
       <Stack.Screen name="otras-provincias" options={{ title: 'Leyes de otras provincias' }} />
       <Stack.Screen name="ccyc/[articulo]" options={{ title: 'Código Civil y Comercial' }} />

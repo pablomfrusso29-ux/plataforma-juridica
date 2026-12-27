@@ -96,6 +96,13 @@ export default function Biblioteca() {
               </View>
               <TextoSuave chico>Texto oficial de la Ley 26.994 y el comentario de Infojus (ed. 2022), artículo por artículo.</TextoSuave>
             </Fila>
+            <Fila onPress={() => router.push('/biblioteca/codigos-nacionales')}>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                <InsigniaTipo tipo="norma" chica />
+                <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>Códigos nacionales</Text>
+              </View>
+              <TextoSuave chico>Penal, procesales, Aduanero, Aeronáutico, de Minería, Electoral y otros, con su texto por artículo.</TextoSuave>
+            </Fila>
             <Fila onPress={() => router.push('/biblioteca/leyes-tdf')}>
               <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
                 <InsigniaTipo tipo="norma" chica />

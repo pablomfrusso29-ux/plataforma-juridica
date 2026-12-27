@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Propone voces del tesauro para las leyes de Mendoza, Córdoba, Buenos Aires y la
-Ciudad de Buenos Aires que arma normas-provincias-desde-argentina.py.
+Ciudad de Buenos Aires que arma normas-provincias-desde-argentina.py, y para los
+códigos nacionales que arma codigos-nacionales-desde-argentina.py.
 
 Uso:
   python3 scripts/voces-provincias.py salida
@@ -12,6 +13,7 @@ queda como «sugerida»: ninguna asociación sale validada.
 - A cada artículo, las voces que nombran su epígrafe, el comienzo de su texto o
   el capítulo en el que está (origen «automatica»). La mayoría de los artículos
   no nombra ninguna voz y queda sin asociar: se llega a ellos por su ley.
+- El Código Penal no tiene epígrafes: sus artículos van elegidos por número.
 
 No se usan las 17 voces que son materias (1001, 1035, 1065…). Renuncia (1237),
 Licencias, Enfermedad inculpable, Ius variandi y Poder disciplinario (1225 a 1228)
@@ -77,20 +79,48 @@ LEYES = {
     'ley-caba-2451': '1397', 'ley-caba-70': '1432', 'ley-caba-3706': '1457', 'ley-caba-4389': '1135 1132', 'ley-caba-5134': '1353',
     'ley-caba-6325': '1115', 'ley-caba-6357': '1431', 'ley-caba-6407': '1132 1142', 'ley-caba-6437': '1151', 'ley-caba-6451': '1367',
     'ley-caba-6505': '1296 1310 1305 1306', 'ley-caba-6790': '1252', 'ley-caba-6171': '1135 1132', 'ley-caba-6936': '1244',
+    # Códigos nacionales
+    'ley-nac-11179': '1368 1370 1371 1394', 'ley-nac-17454': '1344 1326 1332 1320', 'ley-nac-27063': '1367 1387 1389',
+    'ley-nac-23984': '1367 1387 1389', 'ley-nac-22415': '1296 1302 1310', 'ley-nac-17285': '1088', 'ley-nac-1919': '1157 1163 1460',
+    'ley-nac-19945': '', 'dto-nac-41-99': '1431', 'ley-nac-18284': '1426',
 }
+
+# Código Penal: voz y artículos.
+PENAL_POR_ARTICULO = {
+    1368: '2', 1369: '34', 1372: '34 35', 1130: '29', 1370: '42-44', 1371: '45-49', 1393: '59-67', 1391: '76 76bis 76ter 76quater', 1389: '73',
+    1394: '6-11 13-18', 1373: '79-82', 1189: '80', 1374: '89-93', 1375: '84 84bis 94 94bis', 1376: '119 120 124 125 125bis 126-131', 1168: '134-137',
+    1007: '109-117 117bis', 1377: '149bis 149ter', 1455: '161', 1249: '158', 1461: '157bis', 1378: '162 163 163bis', 1379: '164-167 167bis',
+    1380: '172-175', 1381: '173', 1288: '176-180', 1382: '181', 1383: '237-281 281bis', 1431: '268-1 268-2 268-3', 1282: '302',
+}
+
+
+def penal_por_articulo():
+    salida = {}
+    for voz, lista in PENAL_POR_ARTICULO.items():
+        for x in lista.split():
+            m = re.match(r'^(\d+)-(\d+)$', x)
+            if m and int(m[2]) > int(m[1]):
+                nums = [f'{n:03d}' for n in range(int(m[1]), int(m[2]) + 1)]
+            else:
+                m = re.match(r'^(\d+)-?(\w*)$', x)
+                nums = [f'{int(m[1]):03d}' + (f'-{m[2]}' if m[2] else '')]
+            for n in nums:
+                salida.setdefault(f'ley-nac-11179-{n}', []).append(voz)
+    return salida
+
 
 # Familias de leyes: hay palabras que nombran una voz solo en su materia.
 CIVIL = set('mza-9001 cba-8465 pba-7425 caba-189 caba-6407 mza-9120 cba-10305 cba-10555 mza-2144 cba-7987 pba-15057 caba-6790 '
-            'mza-3918 cba-7182 pba-12008 caba-402 pba-13406 pba-9122 caba-2145 cba-4915 pba-13928'.split())
+            'nac-17454 mza-3918 cba-7182 pba-12008 caba-402 pba-13406 pba-9122 caba-2145 cba-4915 pba-13928'.split())
 CONTENCIOSO = set('mza-3918 cba-7182 pba-12008 caba-189'.split())
 LABORAL = set('mza-2144 cba-7987 pba-15057 caba-6790'.split())
-PENAL = set('mza-6730 cba-8123 pba-11922 caba-2303 caba-2451 mza-8465 cba-8878 pba-12256 mza-9106 cba-9182 pba-14543 caba-6451 pba-13634 cba-9944'.split())
+PENAL = set('nac-27063 nac-23984 mza-6730 cba-8123 pba-11922 caba-2303 caba-2451 mza-8465 cba-8878 pba-12256 mza-9106 cba-9182 pba-14543 caba-6451 pba-13634 cba-9944'.split())
 ADMINISTRATIVO = set('mza-9003 cba-5350 pba-7647'.split())
 CONTRATOS_PUBLICOS = set('mza-8706 mza-4416 cba-8614 pba-6021 pba-13981 caba-2095 mza-1079 cba-8102 pba-6769'.split())
-FISCAL = set('mza-9001 cba-6006 pba-10397 caba-6505 pba-13406 pba-9122 caba-189 cba-9024'.split())
+FISCAL = set('nac-22415 mza-9001 cba-6006 pba-10397 caba-6505 pba-13406 pba-9122 caba-189 cba-9024'.split())
 EMPLEO = set('mza-560 mza-5892 mza-9103 mza-5126 cba-7233 pba-10430 pba-14656 caba-471'.split())
 PREVISIONAL = set('mza-5059 cba-6468 cba-8024 pba-6716 pba-9650'.split())
-FAMILIA = set('mza-9120 cba-10305 pba-7425 pba-11453 cba-8922 pba-14528'.split())
+FAMILIA = set('nac-17454 mza-9120 cba-10305 pba-7425 pba-11453 cba-8922 pba-14528'.split())
 CONSTITUCION = set('mza cba pba caba'.split())
 PROCESALES = CIVIL | PENAL
 
@@ -192,7 +222,7 @@ REGLAS = [
     (1428, r'\bexpropia\w*', None),
     (1429, r'(bienes|aguas) del? dominio publico|dominio publico', None),
     (1430, r'municipal(es)?\b|municipios|municipalidad(es)?', CONSTITUCION),
-    (1431, r'etica publica|declaracion(es)? juradas? patrimonial|conflictos? de intereses?|incompatibilidades', set('mza-8993 pba-15000 caba-6357'.split())),
+    (1431, r'etica publica|declaracion(es)? juradas? patrimonial|conflictos? de intereses?|incompatibilidades', set('mza-8993 pba-15000 caba-6357 41-99'.split())),
     (1432, r'tribunal de cuentas|contaduria|auditoria general|sindicatura general|control (interno|externo)', None),
     (1433, r'juicio (administrativo )?de (responsabilidad|cuentas)|responsabilidad patrimonial', None),
     (1445, r'fiscal(ia)? de estado(?!, contador)', None),
@@ -260,10 +290,18 @@ REGLAS = [
     (1115, r'responsabilidad del estado', None), (1048, r'(actualizacion|depreciacion) monetaria', None),
     (1045, r'intereses (moratorios|punitorios|resarcitorios)', None), (1266, r'discapacidad|discapacitad', CONSTITUCION),
     (1012, r'asociaciones civiles', set('mza-9577 cba-8652'.split())), (1013, r'\bfundaciones\b', set('mza-9577 cba-8652'.split())),
+    # Códigos Aduanero, Aeronáutico y de Minería
+    (1302, r'contrabando|delitos aduaneros|encubrimiento', {'nac-22415'}), (1296, r'derechos? de (importacion|exportacion)|\btributos?\b', {'nac-22415'}),
+    (1310, r'procedimientos? (para|de impugnacion|de repeticion|especial|de ejecucion)', {'nac-22415'}), (1427, r'clausura|sancion(es)?|inhabilitacion|multa', {'nac-22415', 'nac-17285'}),
+    (1088, r'transporte|pasajeros|equipajes|carga postal', {'nac-17285'}), (1100, r'\bseguros?\b', {'nac-17285'}),
+    (1104, r'responsabilidad|danos', {'nac-17285'}), (1158, r'hipoteca', {'nac-17285'}), (1060, r'privilegios', {'nac-17285'}), (1340, r'embargo', {'nac-17285'}),
+    (1128, r'proteccion ambiental|dano ambiental', {'nac-1919'}), (1460, r'\bambiental', {'nac-1919'}), (1084, r'arrendamiento', {'nac-1919'}),
+    (1156, r'usufructo', {'nac-1919'}), (1080, r'compraventa|venta de minas', {'nac-1919'}),
     (1461, r'datos personales|proteccion de datos', None), (1025, r'firma (digital|electronica)', None),
 ]
 REGLAS = [(v, re.compile(e), f) for v, e, f in REGLAS if f is None or f]
 
+PENAL_POR_ARTICULO_ID = penal_por_articulo()
 DE_FORMA = re.compile(r'\W*(de forma|comuni(quese|car|cacion al)|registrese|publiquese|derog(ase|anse|uese))\b')
 
 
@@ -282,6 +320,8 @@ def capitulo(ubicacion):
 
 
 def voces_del_articulo(clave, a):
+    if clave == 'nac-11179':
+        return [(v, 4) for v in PENAL_POR_ARTICULO_ID.get(a['id'], [])]
     puntos = Counter()
     for valor, lugar in [(4, plano(a['epigrafe'])), (3, plano(comienzo(a['texto_vigente'] or ''))), (2, capitulo(a['ubicacion']))]:
         if not lugar:
@@ -304,7 +344,7 @@ def main():
     for a in articulos:
         if a['derogado'] or not a['texto_vigente'] or DE_FORMA.match(plano(a['texto_vigente'])):
             continue
-        clave = re.sub(r'^(ley|cp)-', '', a['norma_id'])
+        clave = re.sub(r'^(ley|cp|dto-nac)-', '', a['norma_id'])
         filas += [{'fuente_tipo': 'articulo', 'fuente_id': a['id'], 'voz_id': v, 'origen': 'automatica', 'puntaje': p}
                   for v, p in voces_del_articulo(clave, a)]
     if malas := {f['voz_id'] for f in filas} & MATERIAS:
