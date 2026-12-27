@@ -7,6 +7,8 @@ import { AcordeonSumario } from '@/components/AcordeonSumario';
 import { abrirAparte } from '@/components/CitaVerificable';
 import { ElegirCaso } from '@/components/ElegirCaso';
 import { InsigniaTipo } from '@/components/InsigniaTipo';
+import { OriginalNorma } from '@/components/OriginalNorma';
+import { Pestanas } from '@/components/Pestanas';
 import { VocesDeFuente } from '@/components/SelectorVoces';
 import { color, noche, radio, toque } from '@/components/tema';
 import { Aviso, Boton, Cargando, Etiqueta, Pantalla, TextoSuave } from '@/components/ui';
@@ -14,6 +16,7 @@ import { VisorDocumento } from '@/components/VisorDocumento';
 import { agregarAlCaso, citaFormal, obtenerFicha, sitioDe, type Articulo, type Ficha } from '@/lib/biblioteca';
 import { seVeAdentro } from '@/lib/citas';
 import { formatoCorto } from '@/lib/fechas';
+import { tieneCopia } from '@/lib/ubicarArticulos';
 import { useCarga } from '@/lib/useCarga';
 
 /** Desde este ancho, en la web, el análisis y el documento van lado a lado. */
@@ -25,8 +28,12 @@ const ANCHO_LECTURA = 1100;
 export default function FichaDeFuente() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { datos: f, error, cargando } = useCarga(() => obtenerFicha(id), id);
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const dosColumnas = Platform.OS === 'web' && width >= ANCHO_DOS_COLUMNAS;
+  const [vista, setVista] = useState<'articulado' | 'original'>('articulado');
+  /** El último artículo que se abrió: el original se corre hasta ahí. */
+  const [abierto, setAbierto] = useState<{ id: string; vez: number } | null>(null);
+  const alAbrir = (articuloId: string) => setAbierto((a) => ({ id: articuloId, vez: (a?.vez ?? 0) + 1 }));
 
   if (cargando && !f) {
     return (
@@ -45,18 +52,49 @@ export default function FichaDeFuente() {
 
   const titulo = <Stack.Screen options={{ title: f.tipo === 'norma' ? 'Norma' : 'Ficha de fuente' }} />;
 
+  const conCopia = Platform.OS === 'web' && f.id.startsWith('n-') && tieneCopia(f.url);
+  const original = conCopia ? (
+    <OriginalNorma key={f.id} normaId={f.id.slice(2)} url={f.url!} articulos={f.articulos} abierto={abierto} />
+  ) : null;
+
   if (!dosColumnas) {
     return (
       <Pantalla arriba={false}>
         {titulo}
         <Encabezado f={f} />
-        <PanelAnalisis f={f} />
+        {original ? (
+          <Pestanas
+            items={[
+              { id: 'articulado', titulo: 'Articulado' },
+              { id: 'original', titulo: 'Original' },
+            ]}
+            valor={vista}
+            onCambio={setVista}
+          />
+        ) : null}
+        {original && vista === 'original' ? (
+          <View style={{ height: Math.max(360, height - 180) }}>{original}</View>
+        ) : (
+          <PanelAnalisis
+            f={f}
+            abierto={abierto?.id}
+            onAbrir={alAbrir}
+            onVerOriginal={
+              original
+                ? (articuloId) => {
+                    alAbrir(articuloId);
+                    setVista('original');
+                  }
+                : undefined
+            }
+          />
+        )}
       </Pantalla>
     );
   }
 
   // Sin documento también va el visor: avisa que la fuente no tiene enlace.
-  const conVisor = !f.url || seVeAdentro(f.url);
+  const conVisor = conCopia || !f.url || seVeAdentro(f.url);
 
   return (
     <View style={{ flex: 1, backgroundColor: color.fondo }}>
@@ -75,11 +113,11 @@ export default function FichaDeFuente() {
         <ScrollView
           style={{ flex: 4 }}
           contentContainerStyle={{ paddingBottom: 24, width: '100%', maxWidth: conVisor ? undefined : ANCHO_LECTURA }}>
-          <PanelAnalisis f={f} />
+          <PanelAnalisis f={f} abierto={abierto?.id} onAbrir={alAbrir} />
         </ScrollView>
         {conVisor ? (
           <View style={{ flex: 6 }}>
-            <VisorDocumento key={f.url ?? 'sin-url'} url={f.url} />
+            {original ?? <VisorDocumento key={f.url ?? 'sin-url'} url={f.url} />}
           </View>
         ) : null}
       </View>
@@ -169,7 +207,19 @@ function Encabezado({ f }: { f: Ficha }) {
   );
 }
 
-function PanelAnalisis({ f }: { f: Ficha }) {
+function PanelAnalisis({
+  f,
+  abierto,
+  onAbrir,
+  onVerOriginal,
+}: {
+  f: Ficha;
+  /** Artículo que se abrió último: sigue abierto al volver de «Original». */
+  abierto?: string;
+  onAbrir: (articuloId: string) => void;
+  /** En el celular, lleva al original en ese artículo. */
+  onVerOriginal?: (articuloId: string) => void;
+}) {
   const irAVoz = (voz: string) => router.navigate({ pathname: '/biblioteca', params: { voz } });
   const sitio = sitioDe(f.url);
   const esNorma = f.tipo === 'norma' && f.id.startsWith('n-');
@@ -182,7 +232,9 @@ function PanelAnalisis({ f }: { f: Ficha }) {
       <View style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 14, gap: 10, backgroundColor: color.superficie }}>
         {esNorma ? (
           f.articulos.length > 0 ? (
-            f.articulos.map((a) => <ArticuloPlegable key={a.id} a={a} />)
+            f.articulos.map((a) => (
+              <ArticuloPlegable key={a.id} a={a} abiertoAlInicio={a.id === abierto} onAbrir={onAbrir} onVerOriginal={onVerOriginal} />
+            ))
           ) : (
             <TextoSuave>Todavía no está cargado el texto de los artículos.</TextoSuave>
           )
@@ -227,15 +279,28 @@ function PanelAnalisis({ f }: { f: Ficha }) {
   );
 }
 
-function ArticuloPlegable({ a }: { a: Articulo }) {
-  const [abierto, setAbierto] = useState(false);
+function ArticuloPlegable({
+  a,
+  abiertoAlInicio,
+  onAbrir,
+  onVerOriginal,
+}: {
+  a: Articulo;
+  abiertoAlInicio: boolean;
+  onAbrir: (articuloId: string) => void;
+  onVerOriginal?: (articuloId: string) => void;
+}) {
+  const [abierto, setAbierto] = useState(abiertoAlInicio);
   const nombre = a.orden === 0 ? 'Preámbulo' : `Art. ${a.numero}`;
   return (
     <View style={{ borderBottomWidth: 1, borderBottomColor: color.borde }}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: abierto }}
-        onPress={() => setAbierto(!abierto)}
+        onPress={() => {
+          setAbierto(!abierto);
+          if (!abierto) onAbrir(a.id);
+        }}
         style={({ pressed }) => [{ minHeight: toque, flexDirection: 'row', alignItems: 'center', gap: 8 }, pressed && { opacity: 0.6 }]}>
         <Text style={{ fontSize: 13, color: color.primario, width: 14 }}>{abierto ? '▼' : '▶'}</Text>
         <Text style={{ flex: 1, fontSize: 15, color: color.texto }}>
@@ -250,6 +315,11 @@ function ArticuloPlegable({ a }: { a: Articulo }) {
           <Text selectable style={{ fontSize: 15, lineHeight: 22, color: color.texto }}>
             {a.texto_vigente ?? 'Sin texto cargado.'}
           </Text>
+          {onVerOriginal ? (
+            <View style={{ flexDirection: 'row' }}>
+              <Boton titulo="Ver en el original" variante="texto" chico onPress={() => onVerOriginal(a.id)} />
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>
