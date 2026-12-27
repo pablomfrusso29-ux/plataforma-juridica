@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { formatoCorto, leerFecha } from '@/lib/fechas';
-import { leerEnlacePortal, NOMBRE_JURISDICCION, portalDe, SIN_PLAZOS, type Jurisdiccion } from '@/lib/portales/portales';
+import { leerEnlacePortal, NOMBRE_JURISDICCION, portalDe, avisoFueraDeTdf, type Jurisdiccion } from '@/lib/portales/portales';
 import {
   NOMBRE_ROL,
   NOMBRE_TIPO_EXPEDIENTE,
@@ -115,7 +115,7 @@ export function FormularioExpediente({
           setEnlace('');
         }}
       />
-      {jurisdiccion === 'tdf' ? null : <TextoSuave chico>{SIN_PLAZOS}</TextoSuave>}
+      {jurisdiccion === 'tdf' ? null : <TextoSuave chico>{avisoFueraDeTdf(jurisdiccion)}</TextoSuave>}
       <Campo etiqueta="Número" value={numero} onChangeText={setNumero} placeholder="Ej.: 1234/2026" />
       <Campo
         etiqueta={tipo === 'judicial' ? 'Juzgado o tribunal' : 'Organismo'}

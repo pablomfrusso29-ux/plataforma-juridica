@@ -37,7 +37,8 @@ import {
   type ArchivoAdjunto,
 } from '@/lib/datos';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
-import { NOMBRE_JURISDICCION, SIN_PLAZOS } from '@/lib/portales/portales';
+import { tienePlazos } from '@/lib/plazos';
+import { avisoFueraDeTdf, NOMBRE_JURISDICCION } from '@/lib/portales/portales';
 import {
   NOMBRE_ROL,
   NOMBRE_TIPO_EXPEDIENTE,
@@ -151,7 +152,7 @@ export default function DetalleExpediente() {
       {exp.tipo === 'judicial' ? (
         <AbrirPortal jurisdiccion={exp.jurisdiccion} enlace={exp.enlace_kayen ?? exp.enlace_portal ?? null} numero={exp.numero} />
       ) : null}
-      {deTdf ? null : <Aviso texto={SIN_PLAZOS} />}
+      {deTdf ? null : <Aviso texto={avisoFueraDeTdf(exp.jurisdiccion)} />}
 
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
 
@@ -191,19 +192,24 @@ export default function DetalleExpediente() {
                 }
               />
               {deTdf ? (
-                <>
-                  <Boton
-                    titulo="Llegó una cédula"
-                    chico
-                    onPress={() => router.push({ pathname: '/cedula', params: { expediente: id, nueva: String(Date.now()) } })}
-                  />
-                  <Boton
-                    titulo="Calcular un plazo"
-                    variante="secundario"
-                    chico
-                    onPress={() => router.push({ pathname: '/plazos', params: { caso: exp.caso_id, expediente: id } })}
-                  />
-                </>
+                <Boton
+                  titulo="Llegó una cédula"
+                  chico
+                  onPress={() => router.push({ pathname: '/cedula', params: { expediente: id, nueva: String(Date.now()) } })}
+                />
+              ) : null}
+              {tienePlazos(exp.jurisdiccion) ? (
+                <Boton
+                  titulo="Calcular un plazo"
+                  variante="secundario"
+                  chico
+                  onPress={() =>
+                    router.push({
+                      pathname: '/plazos',
+                      params: { caso: exp.caso_id, expediente: id, jurisdiccion: exp.jurisdiccion },
+                    })
+                  }
+                />
               ) : null}
             </Seccion>
 

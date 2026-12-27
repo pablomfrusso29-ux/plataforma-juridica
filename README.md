@@ -192,7 +192,7 @@ Para publicarlo: primero la migración, después `leer-cedula` y recién entonce
 
 ## Portales de otras jurisdicciones
 
-Cada expediente tiene su jurisdicción (`expedientes.jurisdiccion`: `tdf`, `nacion`, `caba`, `pba`, `cordoba`, `mendoza` u `otra`). El botón del expediente abre el portal oficial que le corresponde (`src/lib/portales/portales.ts`), con el número copiado o en el enlace guardado (`enlace_portal`; en Tierra del Fuego, `enlace_kayen`). La app no ingresa a ningún portal ni guarda claves. Fuera de Tierra del Fuego no ofrece calcular plazos ni «Llegó una cédula», no controla la caducidad y muestra solo los modelos de escritos generales.
+Cada expediente tiene su jurisdicción (`expedientes.jurisdiccion`: `tdf`, `nacion`, `caba`, `pba`, `cordoba`, `mendoza` u `otra`). El botón del expediente abre el portal oficial que le corresponde (`src/lib/portales/portales.ts`), con el número copiado o en el enlace guardado (`enlace_portal`; en Tierra del Fuego, `enlace_kayen`). La app no ingresa a ningún portal ni guarda claves. Fuera de Tierra del Fuego calcula plazos con el código de esa jurisdicción (salvo en `otra`), pero no ofrece «Llegó una cédula», no controla la caducidad y muestra solo los modelos de escritos generales.
 
 ### Avisos por correo (PJN y MEV)
 
@@ -476,7 +476,7 @@ psql -d pjtest -f supabase/tests/99l-preguntas-al-cliente.sql
 
 Las líneas marcadas «debe fallar» tienen que terminar en error.
 
-## Motor de plazos (Tierra del Fuego)
+## Motor de plazos
 
 Todo el cálculo vive en `src/lib/plazos/` y no depende de la base ni de la red.
 
@@ -498,7 +498,22 @@ Todo el cálculo vive en `src/lib/plazos/` y no depende de la base ni de la red.
   lugar de «Vence», no llevan plazo de gracia y explican qué se puede hacer al
   día siguiente.
 
-**Mantenimiento anual** (en `calendario.ts`): días turísticos del año
+**Otras jurisdicciones** (Nación, CABA, Buenos Aires, Córdoba y Mendoza):
+
+- `regimenes.ts`: un régimen por código procesal, con su cómputo, su plazo de
+  gracia, sus plazos y los avisos que siempre hay que controlar (notificación
+  electrónica, distancia, asuetos). Cargados: CPCCN (Ley 17.454), CPCC de Buenos
+  Aires (Decreto-Ley 7425/68), de Córdoba (Ley 8465) y de Mendoza (Ley 9001), y en
+  la Ciudad el contencioso (Ley 189) y el de consumo (Ley 6407). Lo civil de la
+  Ciudad usa el código y el calendario nacionales. `FALTA_CARGAR` dice en pantalla
+  qué fueros no están.
+- `calendarios-otras.ts`: feriados locales y ferias. Lo que solo se encontró en una
+  fuente secundaria queda `no_laborable`: se cuenta como hábil y se avisa.
+- `calcularPlazo` recibe `fuero` (Tierra del Fuego) o `regimen`. La lectura de
+  cédulas, «Llegó una cédula» y la caducidad siguen siendo solo de Tierra del Fuego.
+- Cada año: feria de invierno (`INVIERNO`) y asuetos de fin de año.
+
+**Mantenimiento anual de Tierra del Fuego y feriados nacionales** (en `calendario.ts`): días turísticos del año
 (`TURISTICOS`), traslados de feriados que caen en fin de semana
 (`TRASLADOS_FIN_DE_SEMANA`) y ferias judiciales de verano e invierno
 (`FERIAS_JUDICIALES`). Mientras falten, el cálculo lo avisa.

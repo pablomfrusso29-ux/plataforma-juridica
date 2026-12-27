@@ -24,22 +24,25 @@ import { agregarVencimientoCalculado, listarCasosAbiertos } from "@/lib/datos";
 import { formatoCorto, hoyISO, leerFecha } from "@/lib/fechas";
 import {
   calcularPlazo,
-  COMPUTO,
   fechaLarga,
-  NOMBRE_FUERO,
   NOMBRE_TIPO_DIAS,
-  normaParaGuardar,
-  reglasDelFuero,
-  TIPO_DIAS_FUERO,
+  FALTA_CARGAR,
+  normaDelRegimen,
+  regimenesDe,
+  REGIMENES,
+  tienePlazos,
   type Fuente,
-  type Fuero,
+  type JurisdiccionConPlazos,
   type ResultadoPlazo,
   verboPlazo,
 } from "@/lib/plazos";
+import { NOMBRE_JURISDICCION } from "@/lib/portales/portales";
 import { opciones } from "@/lib/tipos";
 import { useCarga } from "@/lib/useCarga";
 
 const OTRO = "otro";
+
+const { otra: _sinPlazos, ...JURISDICCIONES } = NOMBRE_JURISDICCION;
 
 /** Calculadora de plazos. En modo público (sin sesión) no sube cédulas ni agenda. */
 export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
@@ -47,14 +50,25 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
     caso: casoParam,
     expediente: expedienteParam,
     cedula: cedulaParam,
+    jurisdiccion: jurisdiccionParam,
   } = useLocalSearchParams<{
     caso?: string;
     expediente?: string;
     cedula?: string;
+    jurisdiccion?: string;
   }>();
   // Cédula que llegó con «Compartir» desde otra app.
   const [compartida] = useState(() => (cedulaParam ? tomarCompartido() : null));
-  const [fuero, setFuero] = useState<Fuero>("administrativo");
+  // Desde un expediente viene su jurisdicción; si no, Tierra del Fuego.
+  const [jurisdiccion, setJurisdiccion] = useState<JurisdiccionConPlazos>(
+    jurisdiccionParam && tienePlazos(jurisdiccionParam)
+      ? jurisdiccionParam
+      : "tdf",
+  );
+  const [regimenId, setRegimenId] = useState(regimenesDe(jurisdiccion)[0].id);
+  // La pantalla queda abierta entre visitas: si se entra desde otro expediente, se acomoda.
+  const visita = `${expedienteParam ?? ""}|${jurisdiccionParam ?? ""}`;
+  const [visitaVista, setVisitaVista] = useState(visita);
   const [reglaId, setReglaId] = useState<string | null>(null);
   const [notificacion, setNotificacion] = useState(formatoCorto(hoyISO()));
   const [diasOtro, setDiasOtro] = useState("");
@@ -64,7 +78,22 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
   const [lecturas, setLecturas] = useState(0);
   const [soloVencimiento, setSoloVencimiento] = useState(false);
 
-  const reglas = reglasDelFuero(fuero);
+  if (visita !== visitaVista) {
+    setVisitaVista(visita);
+    if (
+      jurisdiccionParam &&
+      tienePlazos(jurisdiccionParam) &&
+      jurisdiccionParam !== jurisdiccion
+    ) {
+      setJurisdiccion(jurisdiccionParam);
+      setRegimenId(regimenesDe(jurisdiccionParam)[0].id);
+      setReglaId(null);
+    }
+  }
+
+  const regimenes = regimenesDe(jurisdiccion);
+  const regimen = REGIMENES.find((x) => x.id === regimenId) ?? regimenes[0];
+  const reglas = regimen.reglas;
   const regla = reglas.find((r) => r.id === reglaId) ?? null;
   const esOtro = reglaId === OTRO;
 
@@ -77,7 +106,7 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
     if (!dias)
       return esOtro ? { error: "Indicá la cantidad de días del plazo." } : {};
     try {
-      return { resultado: calcularPlazo({ notificacion: iso, dias, fuero }) };
+      return { resultado: calcularPlazo({ notificacion: iso, dias, regimen }) };
     } catch (e) {
       return { error: e instanceof Error ? e.message : String(e) };
     }
@@ -87,7 +116,7 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
   const norma = esOtro
     ? normaOtro.trim()
     : regla
-      ? normaParaGuardar(regla)
+      ? normaDelRegimen(regimen, regla)
       : "";
 
   // Si el plazo corre desde otra cosa, la fecha de la cédula es la que se leyó.
@@ -102,7 +131,7 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
       titulo="Plazos"
       detalle={
         <TextoSuave>
-          Tierra del Fuego. El cálculo se ve día por día, con la norma de cada
+          El cálculo se ve día por día, con la norma de cada
           paso; el control final del vencimiento es del profesional.
         </TextoSuave>
       }
@@ -117,8 +146,13 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
                   setCedula(l);
                   setLecturas((n) => n + 1);
                   setSoloVencimiento(false);
-                  if (l.fuero) setFuero(l.fuero);
-                  setReglaId(l.regla?.id ?? null);
+                  // La lectura propone solo plazos de Tierra del Fuego: en otra jurisdicción lo elige el abogado.
+                  if (jurisdiccion === "tdf") {
+                    if (l.fuero) setRegimenId(l.fuero);
+                    setReglaId(l.regla?.id ?? null);
+                  } else {
+                    setReglaId(null);
+                  }
                   // Sin fecha leída queda vacía: no se calcula desde hoy por error.
                   setNotificacion(
                     l.fechaNotificacion ? formatoCorto(l.fechaNotificacion) : "",
@@ -129,15 +163,33 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
 
             <Tarjeta style={{ gap: 16 }}>
               <Selector
-                etiqueta="Régimen"
-                opciones={opciones(NOMBRE_FUERO)}
-                valor={fuero}
+                etiqueta="Jurisdicción"
+                opciones={opciones<JurisdiccionConPlazos>(JURISDICCIONES)}
+                valor={jurisdiccion}
                 onCambio={(v) => {
                   if (!v) return;
-                  setFuero(v);
+                  setJurisdiccion(v);
+                  setRegimenId(regimenesDe(v)[0].id);
                   setReglaId(null);
                 }}
               />
+
+              <Selector
+                etiqueta="Régimen"
+                opciones={regimenes.map((x) => ({
+                  valor: x.id,
+                  etiqueta: x.nombre,
+                }))}
+                valor={regimen.id}
+                onCambio={(v) => {
+                  if (!v) return;
+                  setRegimenId(v);
+                  setReglaId(null);
+                }}
+              />
+              {FALTA_CARGAR[jurisdiccion] ? (
+                <TextoSuave chico>{FALTA_CARGAR[jurisdiccion]}</TextoSuave>
+              ) : null}
 
               <Selector
                 etiqueta="Plazo"
@@ -155,7 +207,7 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
               {esOtro ? (
                 <View style={{ gap: 12 }}>
                   <Campo
-                    etiqueta={`Cantidad de ${NOMBRE_TIPO_DIAS[TIPO_DIAS_FUERO[fuero]]}`}
+                    etiqueta={`Cantidad de ${NOMBRE_TIPO_DIAS[regimen.tipoDias]}`}
                     keyboardType="number-pad"
                     value={diasOtro}
                     onChangeText={setDiasOtro}
@@ -224,12 +276,12 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
                     />
                     <LineaNorma
                       texto="Cómputo desde el día siguiente al de inicio, sin días inhábiles"
-                      fuente={COMPUTO[fuero].computo}
+                      fuente={regimen.computo}
                     />
                     {regla?.obligado ? null : (
                       <LineaNorma
                         texto="Plazo de gracia"
-                        fuente={COMPUTO[fuero].gracia}
+                        fuente={regimen.gracia}
                       />
                     )}
                   </View>
@@ -277,6 +329,7 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
               <GuardarCedula
                 key={lecturas}
                 lectura={cedula}
+                jurisdiccion={jurisdiccion}
                 fecha={fechaCedula}
                 vencimiento={
                   r && norma

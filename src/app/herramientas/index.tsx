@@ -8,7 +8,7 @@ const HERRAMIENTAS = [
   {
     href: '/herramientas/plazos' as const,
     titulo: 'Calculadora de plazos',
-    texto: 'Vencimiento de plazos judiciales y administrativos de Tierra del Fuego, día por día y con la norma de cada paso.',
+    texto: 'Vencimiento de plazos de Tierra del Fuego, Nación, CABA, Buenos Aires, Córdoba y Mendoza, día por día y con la norma de cada paso.',
   },
   {
     href: '/herramientas/dias-habiles' as const,
@@ -20,7 +20,7 @@ const HERRAMIENTAS = [
 export default function Herramientas() {
   return (
     <Pantalla titulo="Herramientas gratuitas">
-      <TextoSuave>Para abogados de Tierra del Fuego. Se usan sin cuenta; el control final es siempre del profesional.</TextoSuave>
+      <TextoSuave>Se usan sin cuenta; el control final es siempre del profesional.</TextoSuave>
       {HERRAMIENTAS.map((h) => (
         <Link key={h.href} href={h.href} asChild>
           <Tarjeta>
