@@ -72,6 +72,8 @@ export default function AppLayout() {
         <Tabs.Screen name="cedula" options={{ href: null }} />
         {/* «Avisar al cliente»: se abre desde Hoy, desde el caso o al presentar un escrito. */}
         <Tabs.Screen name="avisar" options={{ href: null }} />
+        {/* Avisos por correo de los portales: se abre desde Hoy o desde Cuenta. */}
+        <Tabs.Screen name="avisos-portales" options={{ href: null }} />
         {/* Panel de administración: se abre desde Cuenta, si la persona administra. */}
         <Tabs.Screen name="administracion" options={{ href: null }} />
       </Tabs>

@@ -11,6 +11,7 @@ import { etapaDelPaso, type Guia } from './etapas';
 import { hoyISO, sumarDias } from './fechas';
 import type { DatosDelEscrito } from './escritos/completar';
 import type { ParaAgendar } from './que-hacer';
+import type { AvisoPortal } from './portales/avisos';
 import { interpretarMovimiento, type MovimientoIA, type MovimientoPropuesto } from './kayen/movimiento';
 import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
 import { calcularCaducidad, valoresParaEscrito, type EstadoCaducidad, type TipoProceso } from './plazos/caducidad';
@@ -1280,14 +1281,14 @@ export async function agregarVencimientoCalculado(v: VencimientoCalculado & { ca
 /** Todo lo cargado, para ubicar a qué expediente, caso y cliente corresponde una cédula. */
 export async function expedientesYCasos() {
   const [expedientes, casos, clientes] = await Promise.all([
-    supabase.from('expedientes').select('id, caso_id, caratula, numero, estado, tipo, tipo_proceso, fuero, organismo').order('updated_at', { ascending: false }),
+    supabase.from('expedientes').select('id, caso_id, caratula, numero, estado, tipo, tipo_proceso, fuero, organismo, jurisdiccion').order('updated_at', { ascending: false }),
     supabase.from('casos').select('id, cliente_id, titulo, etapa').order('updated_at', { ascending: false }),
     supabase.from('clientes').select('id, nombre').order('nombre'),
   ]);
   return {
     expedientes: o(expedientes) as Pick<
       Expediente,
-      'id' | 'caso_id' | 'caratula' | 'numero' | 'estado' | 'tipo' | 'tipo_proceso' | 'fuero' | 'organismo'
+      'id' | 'caso_id' | 'caratula' | 'numero' | 'estado' | 'tipo' | 'tipo_proceso' | 'fuero' | 'organismo' | 'jurisdiccion'
     >[],
     casos: o(casos) as Pick<Caso, 'id' | 'cliente_id' | 'titulo' | 'etapa'>[],
     clientes: o(clientes) as Pick<Cliente, 'id' | 'nombre'>[],
@@ -1958,4 +1959,31 @@ export async function miCupo(): Promise<CupoGrupo[]> {
     limite: f.limite === null ? null : Number(f.limite),
     queda: f.queda === null ? null : Number(f.queda),
   }));
+}
+
+// --- Avisos por correo de los portales ----------------------------------------------
+
+/** Dominio que recibe los avisos. Sin configurar, la app no los ofrece. */
+export const DOMINIO_AVISOS = process.env.EXPO_PUBLIC_DOMINIO_AVISOS || null;
+
+export async function misAvisosPortal(): Promise<AvisoPortal[]> {
+  return o(
+    await supabase.from('avisos_portal').select('id, portal, asunto, texto, recibido_el').order('recibido_el', { ascending: false }),
+  );
+}
+
+/** La dirección a la que el abogado reenvía los avisos, o null si todavía no la pidió. */
+export async function miDireccionDeAvisos(): Promise<string | null> {
+  const buzon = o(await supabase.from('buzones_avisos').select('clave').maybeSingle()) as { clave: string } | null;
+  return buzon ? `${buzon.clave}@${DOMINIO_AVISOS}` : null;
+}
+
+/** Crea la dirección, o la cambia: la anterior deja de recibir. */
+export async function nuevaDireccionDeAvisos(): Promise<void> {
+  o(await supabase.rpc('nuevo_buzon_avisos'));
+}
+
+/** Resuelto o descartado, el aviso se borra. */
+export async function resolverAviso(id: string): Promise<void> {
+  o(await supabase.from('avisos_portal').delete().eq('id', id).select('id'));
 }

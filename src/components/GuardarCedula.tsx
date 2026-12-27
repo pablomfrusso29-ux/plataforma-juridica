@@ -9,6 +9,7 @@ import { expedienteDeLectura, mismoNumero, movimientoDeCedula } from '@/lib/cedu
 import type { LecturaCedula } from '@/lib/cedula/lectura';
 import { cargarCedula, expedientesYCasos, type VencimientoCalculado } from '@/lib/datos';
 import { formatoCorto } from '@/lib/fechas';
+import { SIN_PLAZOS } from '@/lib/portales/portales';
 import { useCarga } from '@/lib/useCarga';
 
 const NUEVO = 'nuevo';
@@ -59,8 +60,11 @@ export function GuardarCedula({
       ? `La cédula dice «${leido.numero}» y este expediente tiene cargado «${hallados[0].numero}». Fijate que sea el mismo.`
       : null;
 
+  const deOtra = !!vencimiento && hallados.some((e) => e.id === destino && e.jurisdiccion !== 'tdf');
   const pendiente = !destino
     ? 'Elegí en qué expediente va.'
+    : deOtra
+    ? `${SIN_PLAZOS} Para anotar la cédula acá, dejá el plazo sin elegir.`
     : ((esNuevo && nuevo.falta) || (!fecha ? 'Falta la fecha de notificación.' : falta));
 
   async function guardar() {

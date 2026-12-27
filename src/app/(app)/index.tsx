@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 
 import { AvisosDeHoy } from '@/components/AvisarCliente';
+import { AvisosPortalesDeHoy } from '@/components/AvisosPortales';
 import { AlertasDeHoy, JuiciosSinControl } from '@/components/Caducidad';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, Cargando, Columnas, Etiqueta, Fila, Lista, Pantalla, Subtitulo, Tarjeta, TextoSuave, useEscritorio } from '@/components/ui';
@@ -71,6 +72,7 @@ export default function Hoy() {
             <Grupo titulo="Vencen hoy" lista={deHoy} hoy={hoy} onCambio={recargar} />
             <AlertasDeHoy lista={juicios.datos ?? []} />
             <Grupo titulo="Esta semana" lista={semana} hoy={hoy} onCambio={recargar} />
+            <AvisosPortalesDeHoy />
             <AvisosDeHoy />
             <TareasDeHoy />
           </>

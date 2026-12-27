@@ -54,7 +54,7 @@ export function FormMovimiento({ judicial, onGuardar }: { judicial: boolean; onG
 
 /**
  * «Subir PDF del expediente»: la IA del servidor lee el documento que el
- * abogado bajó de Kayen y propone el movimiento. Se guarda solo si lo confirma,
+ * abogado bajó del portal y propone el movimiento. Se guarda solo si lo confirma,
  * con el PDF adjunto. Si la lectura falla, se completa a mano.
  */
 export function SubirDocumento({ numero, judicial, onGuardar }: { numero: string | null; judicial: boolean; onGuardar: Guardar }) {
@@ -92,7 +92,7 @@ export function SubirDocumento({ numero, judicial, onGuardar }: { numero: string
         <TextoSuave chico>
           {leyendo
             ? `Leyendo ${archivo?.name ?? 'el PDF'}…`
-            : 'Subí la actuación que bajaste de Kayen. La IA la lee y propone el movimiento; vos lo confirmás. Cuenta como una lectura de cédula del cupo mensual.'}
+            : 'Subí la actuación que bajaste del portal. La IA la lee y propone el movimiento; vos lo confirmás. Cuenta como una lectura de cédula del cupo mensual.'}
         </TextoSuave>
       </View>
     );
@@ -165,7 +165,7 @@ export function SelectorImpulso({ valor, onCambio }: { valor: boolean | null; on
   );
 }
 
-function CamposMovimiento({
+export function CamposMovimiento({
   judicial,
   inicial,
   textoGuardar = 'Guardar',
