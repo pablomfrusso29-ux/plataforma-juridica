@@ -8,10 +8,17 @@ import { ChipVoz } from '@/components/SelectorVoces';
 import { color } from '@/components/tema';
 import { TextoMarcado } from '@/components/TextoMarcado';
 import { Aviso, Boton, Cargando, Columnas, Etiqueta, Pantalla, Subtitulo, Tarjeta, TextoSuave, estilos } from '@/components/ui';
-import { obtenerFalloPrueba, type FalloPrueba } from '@/lib/fallosPrueba';
+import { obtenerFalloPrueba, tipoYNumero, type FalloPrueba, type Lugar } from '@/lib/fallosPrueba';
 import { formatoCorto } from '@/lib/fechas';
 import { marcarPalabras } from '@/lib/marcas';
 import { useCarga } from '@/lib/useCarga';
+
+const PUBLICADO: Record<Lugar, string> = {
+  Córdoba: 'el Tribunal Superior de Justicia de Córdoba',
+  Mendoza: 'el Poder Judicial de Mendoza',
+  'Buenos Aires': 'la Suprema Corte de Justicia de Buenos Aires',
+};
+const EXPEDIENTE: Record<Lugar, string> = { Córdoba: 'Expte. SAC', Mendoza: 'Expte.', 'Buenos Aires': 'Causa' };
 
 /** Un fallo de la prueba, con su resumen, sus voces y el texto por página. */
 export default function FalloDePrueba() {
@@ -33,7 +40,7 @@ export default function FalloDePrueba() {
       titulo={f.caratula}
       detalle={
         <TextoSuave>
-          {[f.tribunal, `${f.tipo} ${f.numero}`, formatoCorto(f.fecha), f.expediente && `Expte. SAC ${f.expediente}`]
+          {[f.tribunal, tipoYNumero(f), formatoCorto(f.fecha), f.expediente && `${EXPEDIENTE[f.jurisdiccion]} ${f.expediente}`]
             .filter(Boolean)
             .join(' · ')}
         </TextoSuave>
@@ -74,22 +81,24 @@ function Acciones({ f }: { f: FalloPrueba }) {
 
 function Resumen({ f }: { f: FalloPrueba }) {
   const parrafo = { fontSize: 15, lineHeight: 22, color: color.texto };
+  const voces = f.voces_oficiales?.split(' || ') ?? [];
+  const resumenes = f.resumen_oficial?.split(/\n+/) ?? [];
+  // Mendoza y Buenos Aires publican varios resúmenes, cada uno con sus voces.
+  const deAPares = f.jurisdiccion !== 'Córdoba' && voces.length === resumenes.length;
+  const tramos = deAPares
+    ? voces.flatMap((v, i) => [{ t: v, voz: true }, { t: resumenes[i], voz: false }])
+    : [...voces.map((t) => ({ t, voz: true })), ...resumenes.map((t) => ({ t, voz: false }))];
   return (
     <>
       {f.resumen_oficial ? (
         <Tarjeta style={{ gap: 10 }}>
           <Subtitulo>Resumen oficial</Subtitulo>
-          {f.voces_oficiales?.split(' || ').map((v) => (
-            <Text key={v} selectable style={[parrafo, { fontWeight: '600' }]}>
-              {v}
+          {tramos.map(({ t, voz }, i) => (
+            <Text key={i} selectable style={voz ? [parrafo, { fontWeight: '600' }] : parrafo}>
+              {t}
             </Text>
           ))}
-          {f.resumen_oficial.split(/\n+/).map((p, i) => (
-            <Text key={i} selectable style={parrafo}>
-              {p}
-            </Text>
-          ))}
-          <TextoSuave chico>Publicado por el Tribunal Superior de Justicia de Córdoba.</TextoSuave>
+          <TextoSuave chico>{`Publicado por ${PUBLICADO[f.jurisdiccion]}.`}</TextoSuave>
         </Tarjeta>
       ) : null}
       {f.tema || f.resultado ? (
@@ -124,12 +133,13 @@ function Resumen({ f }: { f: FalloPrueba }) {
 
 function Texto({ f, desde, marcas }: { f: FalloPrueba; desde: number; marcas: string[] }) {
   const total = f.paginas.length;
+  const hoja = f.con_paginas ? 'Página' : 'Parte';
   const [pagina, setPagina] = useState(Math.min(Math.max(desde, 1), total));
   const texto = f.paginas[pagina - 1] ?? '';
   const pasar = (
     <View style={[estilos.fila, { justifyContent: 'space-between' }]}>
       <Boton titulo="Anterior" variante="secundario" chico deshabilitado={pagina <= 1} onPress={() => setPagina(pagina - 1)} />
-      <TextoSuave>{`Página ${pagina} de ${total}`}</TextoSuave>
+      <TextoSuave>{`${hoja} ${pagina} de ${total}`}</TextoSuave>
       <Boton titulo="Siguiente" variante="secundario" chico deshabilitado={pagina >= total} onPress={() => setPagina(pagina + 1)} />
     </View>
   );
