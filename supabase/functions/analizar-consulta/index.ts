@@ -53,8 +53,9 @@
 //     Un escrito largo no entra en una corrida: lo redactado se guarda y la
 //     propia función pide otra que sigue desde ahí. Usa el cupo una sola vez.
 //
-//   { …, accion: 'analizar_seguir' | 'repartir_seguir', desde }
-//     Los documentos se leen por tandas de páginas, una por corrida. Lo pide la
+//   { …, accion: 'analizar_seguir' | 'repartir_seguir', desde, intento }
+//     Los documentos se leen por tandas de páginas, una por corrida. Si después
+//     la IA no llega a responder, otra corrida repite el pedido. Lo pide la
 //     propia función al terminar cada una, con la misma sesión del abogado.
 //
 //   { problema_id, accion: 'fuentes' }
@@ -97,11 +98,11 @@ function conModelo(modelo: string) {
 const MINUTOS_REINTENTO = 10;
 
 /**
- * Supabase apaga cada corrida a los 150 segundos de arrancar, sin avisar, y
+ * Supabase (plan Pro) apaga cada corrida a los 400 segundos de arrancar, sin avisar, y
  * una corrida puede atender varios pedidos. Las llamadas a la IA se cortan un
  * poco antes, para llegar a guardar lo hecho o el error.
  */
-const FIN_DE_LA_CORRIDA = Date.now() + 138_000;
+const FIN_DE_LA_CORRIDA = Date.now() + 385_000;
 const tiempoRestante = () => FIN_DE_LA_CORRIDA - Date.now();
 const seAcaboElTiempo = () => tiempoRestante() <= 0;
 
@@ -234,7 +235,7 @@ Deno.serve(async (req) => {
 
   const clave = Deno.env.get('ANTHROPIC_API_KEY');
   if (!clave) return responder(503, { error: 'Falta cargar la clave ANTHROPIC_API_KEY en Supabase.' });
-  const claude = new Anthropic({ apiKey: clave, maxRetries: 2, timeout: 140_000, fetch: fetchConLimite });
+  const claude = new Anthropic({ apiKey: clave, maxRetries: 2, timeout: 380_000, fetch: fetchConLimite });
   const limite = new Date(Date.now() - MINUTOS_REINTENTO * 60_000).toISOString();
 
   if (cuerpo.accion === 'analizar' || cuerpo.accion === 'fuentes' || cuerpo.accion === 'tablero' || cuerpo.accion === 'redactar' || cuerpo.accion === 'repartir' || cuerpo.accion === 'preguntas_cliente') {
@@ -271,7 +272,7 @@ Deno.serve(async (req) => {
 
   if (cuerpo.accion === 'analizar_seguir' || cuerpo.accion === 'repartir_seguir') {
     // A esta corrida no le alcanza el tiempo para una tanda: que lo tome otra.
-    if (tiempoRestante() < 100_000) return responder(503, { error: 'Sin tiempo para otra tanda.' });
+    if (tiempoRestante() < 180_000) return responder(503, { error: 'Sin tiempo para otra tanda.' });
     const analisis = cuerpo.accion === 'analizar_seguir';
     const id = analisis ? cuerpo.consulta_id : cuerpo.carga_id;
     if (!esUuid(id) || typeof cuerpo.desde !== 'string' || Number.isNaN(Date.parse(cuerpo.desde))) {
@@ -299,7 +300,9 @@ Deno.serve(async (req) => {
           .select('id');
     if (!tomado || tomado.length === 0) return responder(409, { error: 'Ese trabajo ya lo tomó otra corrida.' });
     return enSegundoPlano(
-      analisis ? analizar(admin, claude, id, userId, token) : repartir(admin, claude, id, userId, token),
+      analisis
+        ? analizar(admin, claude, id, userId, token, intentoDe(cuerpo.intento))
+        : repartir(admin, claude, id, userId, token, intentoDe(cuerpo.intento)),
       'siguiendo',
     );
   }
@@ -369,7 +372,7 @@ Deno.serve(async (req) => {
 
   if (cuerpo.accion === 'tablero_seguir') {
     // A esta corrida ya casi no le queda tiempo: que lo tome otra.
-    if (tiempoRestante() < 30_000) return responder(503, { error: 'Sin tiempo para otro paso.' });
+    if (tiempoRestante() < 100_000) return responder(503, { error: 'Sin tiempo para otro paso.' });
     if (!esUuid(cuerpo.problema_id)) return responder(400, { error: 'Falta problema_id.' });
     const problemaId = cuerpo.problema_id;
     const { data: problema } = await admin
@@ -514,7 +517,7 @@ Deno.serve(async (req) => {
 
   if (cuerpo.accion === 'redactar_seguir') {
     // A esta corrida no le alcanza el tiempo para seguir: que lo tome otra.
-    if (tiempoRestante() < 100_000) return responder(503, { error: 'Sin tiempo para seguir el escrito.' });
+    if (tiempoRestante() < 180_000) return responder(503, { error: 'Sin tiempo para seguir el escrito.' });
     if (!esUuid(cuerpo.escrito_id) || typeof cuerpo.desde !== 'string' || Number.isNaN(Date.parse(cuerpo.desde))) {
       return responder(400, { error: 'Falta el escrito que hay que seguir.' });
     }
@@ -715,15 +718,18 @@ Reglas que no se negocian:
 - Si te paso <problemas_ya_cargados>, son los que el abogado ya tiene en su tablero: no los propongas otra vez, ni con otro título. Proponé solo los que falten; si no falta ninguno, devolvé la lista vacía.
 - Si no surge ningún problema jurídico, devolvé la lista vacía y explicalo en el resumen.`;
 
-async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: string, userId: string, token: string) {
+async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: string, userId: string, token: string, intento = 1) {
   const fallar = (mensaje: string) =>
     admin.from('consultas').update({ analisis_estado: 'error', analisis_error: mensaje }).eq('id', consultaId);
+  const seguirEnOtra = async (proximo: number) => {
+    const desde = new Date().toISOString();
+    await admin.from('consultas').update({ analisis_iniciado_at: desde }).eq('id', consultaId);
+    return pedirOtraCorrida(token, { accion: 'analizar_seguir', consulta_id: consultaId, desde, intento: proximo });
+  };
   try {
     const documentos = await leerDocumentos(admin, claude, userId, 'consulta_id', consultaId);
     if (!documentos) {
-      const desde = new Date().toISOString();
-      await admin.from('consultas').update({ analisis_iniciado_at: desde }).eq('id', consultaId);
-      if (!(await pedirOtraCorrida(token, { accion: 'analizar_seguir', consulta_id: consultaId, desde }))) {
+      if (!(await seguirEnOtra(intento))) {
         await fallar('Se cortó la lectura de los documentos. Lo leído quedó guardado: probá de nuevo y sigue desde ahí.');
       }
       return;
@@ -792,25 +798,30 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
     const guias = await guiasVigentes(admin);
     if (guias.length) partes.push(bloqueDeGuias(guias));
 
-    const pedir = (modelo: string) =>
-      claude.beta.messages.create({
+    if (tiempoRestante() < MS_PARA_PEDIR && (await seguirEnOtra(intento))) return;
+    const pedir = async (modelo: string) => {
+      const { mensaje, entera } = await pedirHastaElTope(claude, {
         ...conModelo(modelo),
         max_tokens: 24000,
-        output_config: { effort: 'high', format: { type: 'json_schema', schema: ESQUEMA_ANALISIS } },
+        output_config: { effort: intento === 1 ? 'high' : intento === 2 ? 'medium' : 'low', format: { type: 'json_schema', schema: ESQUEMA_ANALISIS } },
         system: INSTRUCCIONES_ANALISIS,
         messages: [{ role: 'user', content: partes.join('\n\n') }],
       });
+      // Lo que no sirvió se registra, pero no descuenta del cupo.
+      if (mensaje && (!entera || entera.stop_reason === 'refusal')) {
+        await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: mensaje.model, usos: [mensaje.usage] });
+      }
+      return entera;
+    };
     let respuesta = await pedir(MODELO_PROBLEMAS);
-    if (respuesta.stop_reason === 'refusal') {
-      await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: respuesta.model, usos: [respuesta.usage] });
-      respuesta = await pedir(MODELO);
-    }
-    if (respuesta.stop_reason === 'refusal') {
+    if (respuesta?.stop_reason === 'refusal') respuesta = await pedir(MODELO);
+    if (respuesta?.stop_reason === 'refusal') {
       await fallar('La IA no pudo analizar esta consulta. Probá de nuevo o cargá los problemas a mano.');
       return;
     }
-    if (respuesta.stop_reason === 'max_tokens') {
-      await fallar('La consulta es muy larga para analizarla de una vez. Probá dividirla en dos consultas.');
+    if (!respuesta) {
+      if (intento < CORRIDAS_POR_PEDIDO && (await seguirEnOtra(intento + 1))) return;
+      await fallar('La consulta es muy larga para analizarla de una vez. Probá dividirla en dos consultas. No se descontó del cupo.');
       return;
     }
     await registrarUso(admin, userId, 'analisis', { modelo: respuesta.model, usos: [respuesta.usage] });
@@ -1404,6 +1415,35 @@ function cerrarLectura(d: Pick<Documento, 'paginas' | 'sin_leer' | 'mime'>): Par
       ? d.paginas.map((t, i) => `[Página ${i + 1}${faltan.has(i + 1) ? ': no se pudo leer' : ''}]\n${t}`.trim()).join('\n\n')
       : d.paginas[0];
   return { texto, estado: 'listo', error: null };
+}
+
+/** Lo que se reserva para guardar lo hecho y pedir otra corrida. */
+const MS_PARA_PASAR = 10_000;
+/** Cuántas corridas puede llevar un pedido que se repite entero. Desde la segunda, la IA piensa menos y termina antes. */
+const CORRIDAS_POR_PEDIDO = 3;
+/**
+ * Tope de lo que la app espera con la pantalla abierta: Supabase corta la
+ * respuesta a los 150 segundos, aunque la corrida pueda seguir.
+ */
+const hastaResponder = () => ({ signal: AbortSignal.timeout(135_000) });
+/** Si después de leer los documentos queda menos que esto, el pedido va en otra corrida. */
+const MS_PARA_PEDIR = 120_000;
+const intentoDe = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) && x > 1 && x <= CORRIDAS_POR_PEDIDO ? x : 1);
+
+/**
+ * Un pedido a la IA que se corta solo antes de que Supabase apague la corrida.
+ * `entera` es null si no llegó a terminar; `mensaje` trae lo que alcanzó a responder.
+ */
+async function pedirHastaElTope(claude: Anthropic, pedido: Parameters<Anthropic['beta']['messages']['stream']>[0]) {
+  const tope = AbortSignal.timeout(Math.max(1, tiempoRestante() - MS_PARA_PASAR));
+  const corriente = claude.beta.messages.stream(pedido, { signal: tope });
+  try {
+    const mensaje = await corriente.finalMessage();
+    return { mensaje, entera: mensaje.stop_reason === 'max_tokens' ? null : mensaje };
+  } catch (err) {
+    if (!tope.aborted && !seAcaboElTiempo()) throw err;
+    return { mensaje: corriente.currentMessage ?? null, entera: null };
+  }
 }
 
 /** Pide que otra corrida siga este trabajo. False si no hubo caso. */
@@ -2086,7 +2126,7 @@ type Paso = (typeof PASOS)[number];
 const ETAPA_DE: Record<Paso, string> = { voces: 'voces', web: 'web', fuentes: 'armando', estrategia: 'estrategia' };
 
 /** Un paso que lleva más que esto se da por cortado (igual que en src/lib/tablero.ts). */
-const SEGUNDOS_POR_PASO = 180;
+const SEGUNDOS_POR_PASO = 420;
 /** Si un paso se queda sin tiempo o la respuesta sale cortada, se repite solo hasta completar estos intentos. */
 const INTENTOS_POR_PASO = 2;
 const HORAS_DEL_BORRADOR = 24;
@@ -3352,9 +3392,14 @@ function paginaDelPasaje(pasaje: string, plegadas: string[]): number | null {
   return partida >= 0 ? partida + 1 : null;
 }
 
-async function repartir(admin: SupabaseClient, claude: Anthropic, cargaId: string, userId: string, token: string) {
+async function repartir(admin: SupabaseClient, claude: Anthropic, cargaId: string, userId: string, token: string, intento = 1) {
   const fallar = (mensaje: string) =>
     admin.from('problema_cargas').update({ estado: 'error', error: mensaje }).eq('id', cargaId).eq('estado', 'repartiendo');
+  const seguirEnOtra = async (proximo: number) => {
+    const desde = new Date().toISOString();
+    await admin.from('problema_cargas').update({ iniciado_at: desde }).eq('id', cargaId);
+    return pedirOtraCorrida(token, { accion: 'repartir_seguir', carga_id: cargaId, desde, intento: proximo });
+  };
   try {
     const { data: c, error } = await admin
       .from('problema_cargas')
@@ -3371,9 +3416,7 @@ async function repartir(admin: SupabaseClient, claude: Anthropic, cargaId: strin
     if (c.documento_id) {
       const leidos = await leerDocumentos(admin, claude, userId, 'id', c.documento_id);
       if (!leidos) {
-        const desde = new Date().toISOString();
-        await admin.from('problema_cargas').update({ iniciado_at: desde }).eq('id', cargaId);
-        if (!(await pedirOtraCorrida(token, { accion: 'repartir_seguir', carga_id: cargaId, desde }))) {
+        if (!(await seguirEnOtra(intento))) {
           await fallar('Se cortó la lectura del documento. Lo leído quedó guardado: reintentá y sigue desde ahí.');
         }
         return;
@@ -3399,10 +3442,11 @@ async function repartir(admin: SupabaseClient, claude: Anthropic, cargaId: strin
     const p = await leerProblema(admin, c.problema_id);
     const { data: enviado } =
       c.origen === 'cliente' ? await admin.from('problemas').select('mensaje_cliente').eq('id', c.problema_id).single() : { data: null };
-    const respuesta = await claude.beta.messages.create({
+    if (tiempoRestante() < MS_PARA_PEDIR && (await seguirEnOtra(intento))) return;
+    const { mensaje, entera: respuesta } = await pedirHastaElTope(claude, {
       model: MODELO,
       max_tokens: 16000,
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA_REPARTO } },
+      output_config: { effort: intento === 1 ? 'medium' : 'low', format: { type: 'json_schema', schema: ESQUEMA_REPARTO } },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       system: INSTRUCCIONES_REPARTO,
@@ -3420,12 +3464,13 @@ async function repartir(admin: SupabaseClient, claude: Anthropic, cargaId: strin
         },
       ],
     });
-    await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: respuesta.model, usos: [respuesta.usage] });
-    if (respuesta.stop_reason === 'refusal') {
+    if (mensaje) await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: mensaje.model, usos: [mensaje.usage] });
+    if (respuesta?.stop_reason === 'refusal') {
       await fallar('La IA no pudo leer este material. Cargá las respuestas a mano.');
       return;
     }
-    if (respuesta.stop_reason === 'max_tokens') {
+    if (!respuesta) {
+      if (intento < CORRIDAS_POR_PEDIDO && (await seguirEnOtra(intento + 1))) return;
       await fallar('Es demasiado largo para repartirlo de una vez. Probá dividirlo en dos.');
       return;
     }
@@ -3520,7 +3565,7 @@ async function prepararPreguntasAlCliente(admin: SupabaseClient, claude: Anthrop
         content: `<problema>\n${problema}\n</problema>\n\n<preguntas>\n${preguntas.map((q, i) => `[Q${i + 1}] ${q}`).join('\n')}\n</preguntas>`,
       },
     ],
-  });
+  }, hastaResponder());
   await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: r.model, usos: [r.usage] });
   if (r.stop_reason !== 'end_turn') throw new Error(`La IA no terminó de escribir las preguntas (${r.stop_reason}).`);
   const salida = salidaJson<{ preguntas: { ref: string; para_cliente: boolean; texto: string }[] }>(r);
@@ -3643,7 +3688,7 @@ async function proponerArgumentos(admin: SupabaseClient, claude: Anthropic, prob
         content: `<problema>\n${problema}\n</problema>\n\n<argumentos>\n${filas.map((a, i) => `[A${i + 1}]\n${a.material}`).join('\n\n')}\n</argumentos>`,
       },
     ],
-  });
+  }, hastaResponder());
   // Queda registrado el consumo, sin descontar del cupo.
   await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: r.model, usos: [r.usage] });
   if (r.stop_reason !== 'end_turn') throw new Error(`La IA no terminó de proponer los argumentos (${r.stop_reason}).`);
@@ -3849,10 +3894,8 @@ function controlarArgumentos(
 
 const avisoDeCita = (marca: string) => `La IA marcó una cita (${marca}) que no está en el tablero: completala o borrala.`;
 
-/** Lo que se reserva para guardar lo redactado y pedir otra corrida. */
-const MS_PARA_PASAR = 10_000;
 /** Pasado este tiempo desde que se pidió, el escrito no sigue en otra corrida. */
-const MINUTOS_DEL_ESCRITO = 9;
+const MINUTOS_DEL_ESCRITO = 12;
 
 /**
  * El título y los párrafos completos de una respuesta de ESQUEMA_REDACCION que
@@ -3973,33 +4016,22 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const previo = sigue ? ((e.texto as string | null) ?? '') : '';
     const usadasAntes = previo ? (e.fuentes_ids as string[]) : [];
     const avisosAntes = previo ? (e.faltantes as string[]) : [];
-    const tope = AbortSignal.timeout(Math.max(1, tiempoRestante() - MS_PARA_PASAR));
-    const corriente = claude.beta.messages.stream(
-      {
-        model: MODELO,
-        max_tokens: 16000,
-        output_config: { effort: sigue ? 'medium' : 'high', format: { type: 'json_schema', schema: ESQUEMA_REDACCION } },
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
-        system: INSTRUCCIONES_REDACCION,
-        messages: [
-          {
-            role: 'user',
-            content: previo
-              ? `${contenido}\n\n<ya_redactado>\n${previo}\n</ya_redactado>\n\nEl escrito quedó cortado donde termina <ya_redactado>, que ya tiene las citas puestas por el servidor. Seguilo desde ahí, con las mismas reglas y las mismas marcas. En texto devolvé solo lo que falta, sin repetir nada; si ya está completo, dejalo vacío. En faltantes poné lo que quedó para completar en todo el escrito.`
-              : contenido,
-          },
-        ],
-      },
-      { signal: tope },
-    );
-    let r: Anthropic.Beta.BetaMessage | null = null;
-    try {
-      r = await corriente.finalMessage();
-    } catch (err) {
-      if (!tope.aborted && !seAcaboElTiempo()) throw err;
-    }
-    const mensaje = r ?? corriente.currentMessage;
+    const { mensaje, entera: r } = await pedirHastaElTope(claude, {
+      model: MODELO,
+      max_tokens: 32000,
+      output_config: { effort: sigue ? 'medium' : 'high', format: { type: 'json_schema', schema: ESQUEMA_REDACCION } },
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: INSTRUCCIONES_REDACCION,
+      messages: [
+        {
+          role: 'user',
+          content: previo
+            ? `${contenido}\n\n<ya_redactado>\n${previo}\n</ya_redactado>\n\nEl escrito quedó cortado donde termina <ya_redactado>, que ya tiene las citas puestas por el servidor. Seguilo desde ahí, con las mismas reglas y las mismas marcas. En texto devolvé solo lo que falta, sin repetir nada; si ya está completo, dejalo vacío. En faltantes poné lo que quedó para completar en todo el escrito.`
+            : contenido,
+        },
+      ],
+    });
     if (mensaje) {
       usos.push(mensaje.usage);
       modelo = mensaje.model;
@@ -4009,7 +4041,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       return;
     }
 
-    if (!r || r.stop_reason === 'max_tokens') {
+    if (!r) {
       // No llegó a terminar: se guarda lo redactado y sigue otra corrida.
       cortada = true;
       const parcial = escritoParcial((mensaje?.content ?? []).map((b) => (b.type === 'text' ? b.text : '')).join(''));
