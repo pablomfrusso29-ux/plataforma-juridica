@@ -16,9 +16,12 @@ export const NOMBRE_JURISDICCION: Record<Jurisdiccion, string> = {
   otra: 'Otra',
 };
 
-/** Se muestra en los expedientes de otra jurisdicción, hasta cargar sus reglas. */
-export const SIN_PLAZOS =
-  'La app calcula plazos y caducidad solo de Tierra del Fuego. En este expediente, calculá los vencimientos vos y cargalos a mano.';
+/** Lo que la app no hace en los expedientes de fuera de Tierra del Fuego. */
+export function avisoFueraDeTdf(jurisdiccion: Jurisdiccion): string {
+  return jurisdiccion === 'otra'
+    ? 'La app no tiene los plazos de esta jurisdicción ni controla la caducidad. Calculá los vencimientos vos y cargalos a mano.'
+    : 'En esta jurisdicción la app calcula plazos con «Calcular un plazo», pero no controla la caducidad ni arma sola la respuesta a una cédula.';
+}
 
 export type Portal = {
   /** Como se lo nombra en los botones: «Buscar en …». */

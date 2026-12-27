@@ -291,7 +291,7 @@ export function Selector<T extends string>({
   permitirVacio?: boolean;
 }) {
   return (
-    <View style={{ gap: 6 }}>
+    <View role="radiogroup" aria-label={etiqueta} style={{ gap: 6 }}>
       {etiqueta ? <Text style={estilos.etiqueta}>{etiqueta}</Text> : null}
       <View style={estilos.fila}>
         {opciones.map((o) => {
@@ -300,7 +300,7 @@ export function Selector<T extends string>({
             <Pressable
               key={o.valor}
               accessibilityRole="radio"
-              accessibilityState={{ selected: activo }}
+              aria-checked={activo}
               onPress={() => onCambio(activo && permitirVacio ? null : o.valor)}
               style={[estilos.opcion, activo && estilos.opcionActiva]}>
               <Text style={[estilos.opcionTexto, activo && { color: color.primario, fontWeight: '600' }]}>
@@ -495,7 +495,7 @@ export const estilos = StyleSheet.create({
   },
   opcionActiva: { borderColor: color.primario, backgroundColor: color.primarioSuave },
   opcionTexto: { fontSize: 15, color: color.texto, flexShrink: 1 },
-  chip: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' },
+  chip: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start', maxWidth: '100%' },
   chipTexto: { fontSize: 13, fontWeight: '700' },
   aviso: { borderWidth: 1, borderRadius: radio.chico, padding: 12 },
 });

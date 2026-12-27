@@ -1,5 +1,7 @@
 /**
- * Calendario de días inhábiles para Tierra del Fuego.
+ * Calendario de días inhábiles: feriados nacionales para todos y, por
+ * jurisdicción, feriados provinciales y ferias judiciales. Sin jurisdicción se
+ * usa Tierra del Fuego. Los datos de las demás están en `calendarios-otras.ts`.
  *
  * Cada día y cada feria lleva la norma que lo funda y un enlace a la fuente.
  * Lo que todavía no está definido o no pudimos verificar NO se inventa: el
@@ -7,9 +9,11 @@
  *
  * Para actualizar: sumar cada año los días con fines turísticos (art. 7 Ley
  * 27.399), los traslados de feriados que caigan en fin de semana (Decreto
- * 614/2025) y las ferias judiciales que fije el Superior Tribunal de Justicia.
+ * 614/2025) y las ferias judiciales que fije cada superior tribunal.
  */
 
+import { diasDeOtraJurisdiccion, feriasDeOtraJurisdiccion } from './calendarios-otras';
+import type { JurisdiccionConPlazos } from './jurisdicciones';
 import { diaSemana, domingoDePascua, fecha, sumar } from './fechas';
 
 export type Fuente = {
@@ -29,7 +33,8 @@ export type DiaEspecial = {
    * porque el Superior Tribunal o la Administración pueden declararlo inhábil.
    */
   tipo: 'feriado' | 'no_laborable';
-  alcance: 'nacional' | 'provincial';
+  /** judicial: lo declaró solo la justicia; no rige para plazos administrativos. */
+  alcance: 'nacional' | 'provincial' | 'judicial';
   fuente: Fuente;
 };
 
@@ -38,6 +43,8 @@ export type Feria = {
   hasta: string;
   nombre: string;
   fuente: Fuente;
+  /** Lo que el abogado tiene que controlar si la feria cae dentro del plazo. */
+  aviso?: string;
 };
 
 export const FUENTES = {
@@ -54,6 +61,11 @@ export const FUENTES = {
   resJgm164: {
     norma: 'Resolución JGM 164/2025',
     url: 'https://www.argentina.gob.ar/normativa/nacional/norma-421799/texto',
+    oficial: true,
+  },
+  decreto1103: {
+    norma: 'Decreto 1103/2026',
+    url: 'https://www.boletinoficial.gob.ar/detalleAviso/primera/348022/20260928',
     oficial: true,
   },
   ley7tdf: {
@@ -81,6 +93,15 @@ export const ANIO_INICIAL = 2026;
 const TURISTICOS: Record<number, { fechas: string[]; fuente: Fuente }> = {
   2026: { fechas: ['2026-03-23', '2026-07-10', '2026-12-07'], fuente: FUENTES.resJgm164 },
 };
+
+/** Feriados nacionales por única vez. */
+const EXTRAORDINARIOS: { fecha: string; nombre: string; fuente: Fuente }[] = [
+  {
+    fecha: '2026-11-09',
+    nombre: 'Visita del Papa León XIV',
+    fuente: { ...FUENTES.decreto1103, norma: `${FUENTES.decreto1103.norma}, art. 2` },
+  },
+];
 
 /**
  * Traslados decididos por la Jefatura de Gabinete para feriados trasladables
@@ -130,10 +151,11 @@ export type CalendarioAnual = {
   turisticosDefinidos: boolean;
 };
 
-const cache = new Map<number, CalendarioAnual>();
+const cache = new Map<string, CalendarioAnual>();
 
-export function calendarioAnual(a: number): CalendarioAnual {
-  const guardado = cache.get(a);
+export function calendarioAnual(a: number, jurisdiccion: JurisdiccionConPlazos = 'tdf'): CalendarioAnual {
+  const clave = `${jurisdiccion}-${a}`;
+  const guardado = cache.get(clave);
   if (guardado) return guardado;
 
   const dias: DiaEspecial[] = [];
@@ -155,6 +177,10 @@ export function calendarioAnual(a: number): CalendarioAnual {
   nac(fecha(a, 7, 9), 'Día de la Independencia');
   nac(fecha(a, 12, 8), 'Inmaculada Concepción de María');
   nac(fecha(a, 12, 25), 'Navidad');
+
+  for (const e of EXTRAORDINARIOS) {
+    if (e.fecha.startsWith(`${a}-`)) nac(e.fecha, e.nombre, 'feriado', e.fuente);
+  }
 
   // Ley 27.399, art. 1: día no laborable.
   nac(sumar(pascua, -3), 'Jueves Santo', 'no_laborable');
@@ -185,34 +211,48 @@ export function calendarioAnual(a: number): CalendarioAnual {
     nac(f, 'Día no laborable con fines turísticos', 'no_laborable', turisticos!.fuente);
   }
 
-  // Provinciales.
-  dias.push({
-    fecha: fecha(a, 6, 1),
-    nombre: 'Día de la Provincia de Tierra del Fuego',
-    tipo: 'feriado',
-    alcance: 'provincial',
-    fuente: FUENTES.ley7tdf,
-  });
+  // Provinciales y judiciales.
+  if (jurisdiccion === 'tdf') {
+    dias.push({
+      fecha: fecha(a, 6, 1),
+      nombre: 'Día de la Provincia de Tierra del Fuego',
+      tipo: 'feriado',
+      alcance: 'provincial',
+      fuente: FUENTES.ley7tdf,
+    });
+  } else {
+    dias.push(...diasDeOtraJurisdiccion(jurisdiccion, a));
+  }
 
   const resultado = { dias, trasladosPendientes, turisticosDefinidos: !!turisticos };
-  cache.set(a, resultado);
+  cache.set(clave, resultado);
   return resultado;
 }
 
 /** Días especiales de una fecha (puede haber más de uno, p. ej. 2/4 y Jueves Santo). */
-export function diasEspeciales(f: string): DiaEspecial[] {
-  return calendarioAnual(Number(f.slice(0, 4))).dias.filter((d) => d.fecha === f);
+export function diasEspeciales(f: string, jurisdiccion: JurisdiccionConPlazos = 'tdf'): DiaEspecial[] {
+  return calendarioAnual(Number(f.slice(0, 4)), jurisdiccion).dias.filter((d) => d.fecha === f);
 }
 
-export function feriaJudicial(f: string): Feria | undefined {
-  return FERIAS_JUDICIALES.find((x) => f >= x.desde && f <= x.hasta);
+/** Ferias de una jurisdicción que tocan el año: las que fija la ley todos los años y las cargadas. */
+function feriasDelAnio(a: number, jurisdiccion: JurisdiccionConPlazos): Feria[] {
+  return jurisdiccion === 'tdf' ? FERIAS_JUDICIALES : feriasDeOtraJurisdiccion(jurisdiccion, a);
+}
+
+export function feriaJudicial(f: string, jurisdiccion: JurisdiccionConPlazos = 'tdf'): Feria | undefined {
+  return feriasDelAnio(Number(f.slice(0, 4)), jurisdiccion).find((x) => f >= x.desde && f <= x.hasta);
 }
 
 /**
  * Avisos sobre datos que faltan en el tramo [desde, hasta]: ferias judiciales
  * sin cargar, días turísticos aún no fijados y traslados pendientes.
  */
-export function avisosDeCobertura(desde: string, hasta: string, judicial: boolean): string[] {
+export function avisosDeCobertura(
+  desde: string,
+  hasta: string,
+  judicial: boolean,
+  jurisdiccion: JurisdiccionConPlazos = 'tdf',
+): string[] {
   const avisos: string[] = [];
   const a0 = Number(desde.slice(0, 4));
   const a1 = Number(hasta.slice(0, 4));
@@ -222,7 +262,7 @@ export function avisosDeCobertura(desde: string, hasta: string, judicial: boolea
   }
 
   for (let a = a0; a <= a1; a++) {
-    const cal = calendarioAnual(a);
+    const cal = calendarioAnual(a, jurisdiccion);
     if (!cal.turisticosDefinidos) {
       avisos.push(
         `Todavía no están cargados los días no laborables con fines turísticos de ${a} (art. 7 Ley 27.399). Revisá si alguno cae dentro del plazo.`,
@@ -236,15 +276,15 @@ export function avisosDeCobertura(desde: string, hasta: string, judicial: boolea
       }
     }
   }
-  if (judicial) avisos.push(...feriasSinCargar(desde, hasta));
+  if (judicial) avisos.push(...feriasSinCargar(desde, hasta, jurisdiccion));
   return avisos;
 }
 
 /** Avisa qué ferias judiciales del tramo [desde, hasta] todavía no están cargadas. */
-export function feriasSinCargar(desde: string, hasta: string): string[] {
+export function feriasSinCargar(desde: string, hasta: string, jurisdiccion: JurisdiccionConPlazos = 'tdf'): string[] {
   const avisos: string[] = [];
   const revisar = (nombre: string, ini: string, fin: string) => {
-    if (desde <= fin && hasta >= ini && !FERIAS_JUDICIALES.some((f) => f.desde <= fin && f.hasta >= ini)) {
+    if (desde <= fin && hasta >= ini && !feriasDelAnio(Number(ini.slice(0, 4)), jurisdiccion).some((f) => f.desde <= fin && f.hasta >= ini)) {
       avisos.push(`Falta cargar la feria judicial de ${nombre}. Si cae dentro del plazo, el vencimiento es posterior al calculado.`);
     }
   };
@@ -252,7 +292,8 @@ export function feriasSinCargar(desde: string, hasta: string): string[] {
   for (let a = Number(desde.slice(0, 4)) - 1; a <= Number(hasta.slice(0, 4)); a++) {
     // Se fijan cada año: la de invierno, habitualmente en julio.
     revisar(`invierno de ${a}`, `${a}-07-01`, `${a}-07-31`);
-    revisar(`verano ${a}/${a + 1}`, `${a}-12-01`, `${a + 1}-02-15`);
+    // Donde la ley ya fija enero, no hay nada que cargar.
+    if (jurisdiccion === 'tdf') revisar(`verano ${a}/${a + 1}`, `${a}-12-01`, `${a + 1}-02-15`);
   }
   return avisos;
 }

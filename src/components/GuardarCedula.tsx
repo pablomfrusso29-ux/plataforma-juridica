@@ -9,7 +9,7 @@ import { expedienteDeLectura, mismoNumero, movimientoDeCedula } from '@/lib/cedu
 import type { LecturaCedula } from '@/lib/cedula/lectura';
 import { cargarCedula, expedientesYCasos, type VencimientoCalculado } from '@/lib/datos';
 import { formatoCorto } from '@/lib/fechas';
-import { SIN_PLAZOS } from '@/lib/portales/portales';
+import { NOMBRE_JURISDICCION, type Jurisdiccion } from '@/lib/portales/portales';
 import { useCarga } from '@/lib/useCarga';
 
 const NUEVO = 'nuevo';
@@ -20,6 +20,7 @@ const NUEVO = 'nuevo';
  */
 export function GuardarCedula({
   lectura,
+  jurisdiccion,
   fecha,
   vencimiento,
   falta,
@@ -28,6 +29,8 @@ export function GuardarCedula({
   alSoloVencimiento,
 }: {
   lectura: LecturaCedula;
+  /** Con qué reglas se calculó el vencimiento. */
+  jurisdiccion: Jurisdiccion;
   /** Fecha de notificación confirmada en pantalla (ISO). */
   fecha: string | null;
   /** Nulo si no se eligió un plazo. */
@@ -60,11 +63,13 @@ export function GuardarCedula({
       ? `La cédula dice «${leido.numero}» y este expediente tiene cargado «${hallados[0].numero}». Fijate que sea el mismo.`
       : null;
 
-  const deOtra = !!vencimiento && hallados.some((e) => e.id === destino && e.jurisdiccion !== 'tdf');
+  // El vencimiento tiene que haberse calculado con las reglas de la jurisdicción del expediente. Los nuevos nacen en Tierra del Fuego.
+  const delDestino = esNuevo ? 'tdf' : (hallados.find((e) => e.id === destino)?.jurisdiccion ?? jurisdiccion);
+  const deOtra = !!vencimiento && delDestino !== jurisdiccion;
   const pendiente = !destino
     ? 'Elegí en qué expediente va.'
     : deOtra
-    ? `${SIN_PLAZOS} Para anotar la cédula acá, dejá el plazo sin elegir.`
+    ? `El plazo está calculado para ${NOMBRE_JURISDICCION[jurisdiccion]} y el expediente ${esNuevo ? 'nuevo se crea en' : 'es de'} ${NOMBRE_JURISDICCION[delDestino]}. Cambiá la jurisdicción del cálculo o dejá el plazo sin elegir.`
     : ((esNuevo && nuevo.falta) || (!fecha ? 'Falta la fecha de notificación.' : falta));
 
   async function guardar() {

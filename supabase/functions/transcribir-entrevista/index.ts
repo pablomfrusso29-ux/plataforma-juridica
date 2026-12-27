@@ -12,7 +12,10 @@
 //
 // Con { entrevista_id, accion: 'resumir' } (re)genera solo el resumen.
 // Si está cargada la clave de Anthropic, al terminar de transcribir también
-// arma el resumen con Claude.
+// arma el resumen con Claude, en otra corrida para que tenga todo el tiempo.
+//
+// Con { entrevista_id, accion: 'resumir_seguir', desde, intento } sigue un
+// resumen que no entró en la corrida anterior. Lo pide la propia función.
 //
 // Secretos que necesita (Supabase → Edge Functions → Secrets):
 //   DEEPGRAM_API_KEY   la clave de Deepgram. Nunca va en la app.
@@ -117,6 +120,40 @@ const CORS = {
 /** Si quedó "transcribiendo" más de esto (p. ej. se cortó el servidor), se puede reintentar. */
 const MINUTOS_REINTENTO = 10;
 
+/**
+ * Supabase apaga cada corrida (plan Pro) a los 400 segundos, sin avisar. Los
+ * pedidos se cortan antes, para llegar a guardar el error o pedir otra corrida.
+ */
+const FIN_DE_LA_CORRIDA = Date.now() + 385_000;
+const tiempoRestante = () => FIN_DE_LA_CORRIDA - Date.now();
+const MS_PARA_PASAR = 10_000;
+const hastaElTope = () => AbortSignal.timeout(Math.max(1, tiempoRestante() - MS_PARA_PASAR));
+/** Cuántas corridas puede llevar un resumen. Desde la segunda, la IA piensa menos y termina antes. */
+const CORRIDAS_POR_RESUMEN = 3;
+
+/** Pide que otra corrida haga el resumen. False si no hubo caso. */
+async function pedirOtraCorrida(token: string, cuerpo: Record<string, unknown>): Promise<boolean> {
+  do {
+    try {
+      const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/transcribir-entrevista`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(cuerpo),
+        signal: AbortSignal.timeout(6_000),
+      });
+      await r.body?.cancel();
+      // 409: ya la había tomado un pedido anterior cuya respuesta no llegó.
+      if (r.ok || r.status === 409) return true;
+      console.error('pedirOtraCorrida', r.status);
+      if (r.status < 500) return false;
+    } catch (e) {
+      console.error('pedirOtraCorrida', e);
+    }
+    await new Promise((seguir) => setTimeout(seguir, 2_000));
+  } while (tiempoRestante() > 0);
+  return false;
+}
+
 function responder(estado: number, cuerpo: Record<string, unknown>) {
   return new Response(JSON.stringify(cuerpo), {
     status: estado,
@@ -220,11 +257,15 @@ Deno.serve(async (req) => {
   let entrevistaId: string | undefined;
   let accion: string | undefined;
   let conResumen = true;
+  let desde: string | undefined;
+  let intento = 1;
   try {
     const cuerpo = await req.json();
     entrevistaId = cuerpo?.entrevista_id;
     accion = cuerpo?.accion;
     conResumen = cuerpo?.resumir !== false;
+    if (typeof cuerpo?.desde === 'string' && !Number.isNaN(Date.parse(cuerpo.desde))) desde = new Date(cuerpo.desde).toISOString();
+    if (Number.isInteger(cuerpo?.intento) && cuerpo.intento > 1 && cuerpo.intento <= CORRIDAS_POR_RESUMEN) intento = cuerpo.intento;
   } catch {
     // cuerpo vacío o inválido
   }
@@ -244,16 +285,21 @@ Deno.serve(async (req) => {
     return responder(422, { error: 'Falta el consentimiento del cliente.' });
   }
 
-  if (accion === 'resumir') {
+  if (accion === 'resumir' || accion === 'resumir_seguir') {
     if (entrevista.estado !== 'lista' || !entrevista.transcripcion?.trim()) {
       return responder(409, { error: 'Primero tiene que estar la transcripción.' });
     }
     const claveAnthropic = Deno.env.get('ANTHROPIC_API_KEY');
     if (!claveAnthropic) return responder(503, { error: 'Falta cargar la clave ANTHROPIC_API_KEY en Supabase.' });
-    if (!(await tomarResumen(admin, entrevistaId))) {
+    if (accion === 'resumir_seguir') {
+      if (!desde) return responder(400, { error: 'Falta el resumen que hay que seguir.' });
+      // A esta corrida no le alcanza el tiempo: que lo tome otra.
+      if (tiempoRestante() < 180_000) return responder(503, { error: 'Sin tiempo para el resumen.' });
+    }
+    if (!(await tomarResumen(admin, entrevistaId, accion === 'resumir_seguir' ? desde : undefined))) {
       return responder(409, { error: 'El resumen ya se está generando.' });
     }
-    return enSegundoPlano(resumir(admin, entrevistaId, claveAnthropic, userId), 'resumiendo');
+    return enSegundoPlano(resumir(admin, entrevistaId, claveAnthropic, userId, token, intento), 'resumiendo');
   }
 
   if (entrevista.estado === 'lista') return responder(409, { error: 'La entrevista ya está transcripta.' });
@@ -281,7 +327,7 @@ Deno.serve(async (req) => {
   if (!tomada || tomada.length === 0) return responder(409, { error: 'La entrevista ya se está transcribiendo.' });
 
   // 3. Transcribir (y resumir) en segundo plano.
-  return enSegundoPlano(transcribir(admin, entrevistaId, entrevista.storage_path, claveDeepgram, userId, conResumen), 'transcribiendo');
+  return enSegundoPlano(transcribir(admin, entrevistaId, entrevista.storage_path, claveDeepgram, userId, token, conResumen), 'transcribiendo');
 });
 
 /** Responde enseguida y deja el trabajo corriendo en el servidor. */
@@ -300,10 +346,12 @@ async function transcribir(
   storagePath: string,
   claveDeepgram: string,
   userId: string,
+  token: string,
   conResumen: boolean,
 ) {
   const fallar = (mensaje: string) =>
     admin.from('entrevistas').update({ estado: 'error', error_mensaje: mensaje }).eq('id', entrevistaId);
+  const tope = hastaElTope();
   try {
     // Enlace temporal (1 hora) para que Deepgram descargue el audio.
     const firmado = await admin.storage.from('entrevistas').createSignedUrl(storagePath, 3600);
@@ -316,6 +364,7 @@ async function transcribir(
       method: 'POST',
       headers: { Authorization: `Token ${claveDeepgram}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: firmado.data.signedUrl }),
+      signal: tope,
     });
     if (!r.ok) {
       const cuerpo = await r.text();
@@ -348,15 +397,20 @@ async function transcribir(
     await registrarUso(admin, userId, 'audio', { cantidad: minutos, modelo: `deepgram ${MODELO}` });
   } catch (e) {
     console.error('transcribir-entrevista', e);
-    await fallar('Se cortó la transcripción. Probá de nuevo.');
+    await fallar(
+      tope.aborted
+        ? 'El audio es muy largo para transcribirlo de una vez. Partilo en dos y subí cada parte.'
+        : 'Se cortó la transcripción. Probá de nuevo.',
+    );
     return;
   }
 
   // Si está la clave de Anthropic, armar también el resumen.
   const claveAnthropic = Deno.env.get('ANTHROPIC_API_KEY');
-  if (conResumen && claveAnthropic && (await tomarResumen(admin, entrevistaId))) {
-    await resumir(admin, entrevistaId, claveAnthropic, userId);
-  }
+  const tomado = conResumen && claveAnthropic ? await tomarResumen(admin, entrevistaId) : null;
+  if (!tomado || !claveAnthropic) return;
+  if (await pedirOtraCorrida(token, { entrevista_id: entrevistaId, accion: 'resumir_seguir', desde: tomado })) return;
+  await resumir(admin, entrevistaId, claveAnthropic, userId, token, 1);
 }
 
 
@@ -397,25 +451,33 @@ Reglas:
 - Corregí en silencio los errores evidentes de reconocimiento solo cuando el contexto no deja dudas, y anotá en "Puntos a aclarar" los que no sean seguros.
 - Sin introducción ni despedida: empezá directamente por "Resumen:".`;
 
-/** Marca el resumen como "generando" si no lo está ya (o si quedó trabado). */
-async function tomarResumen(admin: SupabaseClient, entrevistaId: string): Promise<boolean> {
+/**
+ * Marca el resumen como "generando" si no lo está ya (o si quedó trabado) y
+ * devuelve la hora de inicio; null si lo tiene otra corrida. Con `desde`, toma
+ * el que dejó la corrida anterior a esa hora.
+ */
+async function tomarResumen(admin: SupabaseClient, entrevistaId: string, desde?: string): Promise<string | null> {
+  const ahora = new Date().toISOString();
   const limite = new Date(Date.now() - MINUTOS_REINTENTO * 60_000).toISOString();
-  const { data, error } = await admin
+  const pedido = admin
     .from('entrevistas')
-    .update({ resumen_estado: 'generando', resumen_error: null, resumen_iniciado_at: new Date().toISOString() })
-    .eq('id', entrevistaId)
-    .or(
-      `resumen_estado.is.null,resumen_estado.in.(listo,error),and(resumen_estado.eq.generando,resumen_iniciado_at.lt.${limite})`,
-    )
-    .select('id');
+    .update({ resumen_estado: 'generando', resumen_error: null, resumen_iniciado_at: ahora })
+    .eq('id', entrevistaId);
+  const { data, error } = await (
+    desde
+      ? pedido.eq('resumen_estado', 'generando').eq('resumen_iniciado_at', desde)
+      : pedido.or(
+          `resumen_estado.is.null,resumen_estado.in.(listo,error),and(resumen_estado.eq.generando,resumen_iniciado_at.lt.${limite})`,
+        )
+  ).select('id');
   if (error) {
     console.error('tomarResumen', error);
-    return false;
+    return null;
   }
-  return !!data && data.length > 0;
+  return data && data.length > 0 ? ahora : null;
 }
 
-async function resumir(admin: SupabaseClient, entrevistaId: string, claveAnthropic: string, userId: string) {
+async function resumir(admin: SupabaseClient, entrevistaId: string, claveAnthropic: string, userId: string, token: string, intento: number) {
   const fallar = (mensaje: string) =>
     admin.from('entrevistas').update({ resumen_estado: 'error', resumen_error: mensaje }).eq('id', entrevistaId);
   try {
@@ -434,11 +496,12 @@ async function resumir(admin: SupabaseClient, entrevistaId: string, claveAnthrop
         ? 'Audio que mandó el cliente contando su problema (habla solo el cliente).'
         : 'Grabación de la entrevista con el cliente.';
 
-    const claude = new Anthropic({ apiKey: claveAnthropic, maxRetries: 2, timeout: 120_000 });
-    const respuesta = await claude.beta.messages.create({
+    const claude = new Anthropic({ apiKey: claveAnthropic, maxRetries: 2, timeout: 380_000 });
+    const tope = hastaElTope();
+    const corriente = claude.beta.messages.stream({
       model: MODELO_RESUMEN,
       max_tokens: 16000,
-      output_config: { effort: 'medium' },
+      output_config: { effort: intento === 1 ? 'medium' : 'low' },
       // Si el modelo declina por un filtro de seguridad, el servidor reintenta con otro modelo.
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
@@ -449,7 +512,25 @@ async function resumir(admin: SupabaseClient, entrevistaId: string, claveAnthrop
           content: `Tipo de audio: ${tipo}\n\n<transcripcion>\n${e.transcripcion}\n</transcripcion>`,
         },
       ],
-    });
+    }, { signal: tope });
+    let respuesta: Anthropic.Beta.BetaMessage | null = null;
+    try {
+      respuesta = await corriente.finalMessage();
+    } catch (err) {
+      if (!tope.aborted) throw err;
+    }
+    if (!respuesta || respuesta.stop_reason === 'max_tokens') {
+      // No llegó a terminar: lo repite otra corrida.
+      const parcial = respuesta ?? corriente.currentMessage;
+      if (parcial) await registrarUso(admin, userId, 'resumen', { cantidad: 0, modelo: parcial.model, usos: [parcial.usage] });
+      const desde = intento < CORRIDAS_POR_RESUMEN ? new Date().toISOString() : null;
+      if (desde) {
+        await admin.from('entrevistas').update({ resumen_iniciado_at: desde }).eq('id', entrevistaId);
+        if (await pedirOtraCorrida(token, { entrevista_id: entrevistaId, accion: 'resumir_seguir', desde, intento: intento + 1 })) return;
+      }
+      await fallar('La entrevista es muy larga para resumirla de una vez. La transcripción quedó guardada: probá de nuevo más tarde.');
+      return;
+    }
 
     await registrarUso(admin, userId, 'resumen', { modelo: respuesta.model, usos: [respuesta.usage] });
     if (respuesta.stop_reason === 'refusal') {

@@ -32,9 +32,11 @@ import {
   borrarArgumento,
   cambiarEstadoProblema,
   cotejarFuente,
+  aprobarSugeridos,
   crearArgumentos,
   decidirFuente,
   guardarArgumento,
+  proponerArgumentos,
   guardarDecisiones,
   obtenerTablero,
   pedirTablero,
@@ -445,7 +447,16 @@ export default function TableroAnalisis() {
                 argumentos={argumentos}
                 fuentes={fuentes}
                 acciones={{
-                  onCrear: (textos) => accion(async () => void (await crearArgumentos(p.id, textos, siguienteOrden))),
+                  onCrear: (textos, proponer) =>
+                    accion(async () => {
+                      const ids = await crearArgumentos(p.id, textos, siguienteOrden);
+                      if (!proponer) return;
+                      // Se ven enseguida; el título y el fundamento llegan unos segundos después.
+                      await recargar();
+                      await proponerArgumentos(p.id, ids);
+                    }),
+                  onProponer: (ids) => accion(() => proponerArgumentos(p.id, ids)),
+                  onAprobar: (id, quedan) => accion(() => aprobarSugeridos(id, quedan)),
                   onGuardar: async (id, cambios) => {
                     await guardarArgumento(id, cambios);
                     await recargar();
