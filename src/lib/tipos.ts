@@ -330,6 +330,8 @@ export type Consulta = {
   informe_at: string | null;
   created_at: string;
   updated_at: string;
+  /** Cuándo cambió el relato por última vez. Falta si la base no tiene la migración. */
+  relato_at?: string | null;
 };
 
 export type CaminoJuridico =
@@ -424,6 +426,8 @@ export type Problema = {
   fuentes: FuenteEncontrada[];
   /** Preguntas ya averiguadas, por su texto. Falta si la base no tiene la migración. */
   preguntas_averiguadas?: string[];
+  /** Documentos pedidos que ya llegaron, por su texto. Falta si la base no tiene la migración. */
+  documentos_recibidos?: string[];
   fuentes_huecos: string | null;
   fuentes_estado: 'buscando' | 'listas' | 'error' | null;
   fuentes_error: string | null;
