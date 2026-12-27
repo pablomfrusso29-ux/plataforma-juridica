@@ -37,7 +37,7 @@ LEYES = {
     'ley-mza-5892': '1423 1430', 'ley-mza-1079': '1430', 'ley-mza-1447': '1428', 'ley-mza-8465': '1394',
     'ley-mza-6879': '1187', 'ley-mza-9024': '1426 1396', 'ley-mza-5961': '1460', 'ley-mza-322': '1429', 'ley-mza-4035': '1429 1460',
     'ley-mza-8051': '1163 1460', 'ley-mza-9070': '1416', 'ley-mza-8993': '1431', 'ley-mza-9106': '1367', 'ley-mza-9017': '1241 1242',
-    'ley-mza-9577': '1011 1270', 'ley-mza-9002': '1011 1270', 'ley-mza-3058': '1024', 'ley-mza-5094': '1312', 'ley-mza-9041': '1045 1046',
+    'ley-mza-9577': '1011 1270', 'ley-mza-3058': '1024', 'ley-mza-5094': '1312', 'ley-mza-9041': '1045 1046',
     'ley-mza-4341': '1163', 'ley-mza-8729': '1399', 'ley-mza-9263': '1244 1423', 'ley-mza-9040': '1312', 'ley-mza-5041': '1266',
     'ley-mza-3043': '1349', 'ley-mza-7372': '', 'ley-mza-7722': '1460', 'ley-mza-9529': '1407', 'ley-mza-5126': '1423', 'ley-mza-9103': '1424 1423',
     'ley-mza-8990': '1251', 'ley-mza-7363': '1142', 'ley-mza-9625': '1407 1025', 'ley-mza-9292': '1432 1433',
@@ -259,7 +259,7 @@ REGLAS = [
     (1136, r'publicidad', set('mza-9314 cba-10247 pba-13133'.split())),
     (1115, r'responsabilidad del estado', None), (1048, r'(actualizacion|depreciacion) monetaria', None),
     (1045, r'intereses (moratorios|punitorios|resarcitorios)', None), (1266, r'discapacidad|discapacitad', CONSTITUCION),
-    (1012, r'asociaciones civiles', set('mza-9577 mza-9002 cba-8652'.split())), (1013, r'\bfundaciones\b', set('mza-9577 mza-9002 cba-8652'.split())),
+    (1012, r'asociaciones civiles', set('mza-9577 cba-8652'.split())), (1013, r'\bfundaciones\b', set('mza-9577 cba-8652'.split())),
     (1461, r'datos personales|proteccion de datos', None), (1025, r'firma (digital|electronica)', None),
 ]
 REGLAS = [(v, re.compile(e), f) for v, e, f in REGLAS if f is None or f]

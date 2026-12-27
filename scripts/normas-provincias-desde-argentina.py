@@ -38,7 +38,7 @@ _spec.loader.exec_module(tdf)
 PROVINCIAS = {
     '50': ('mza', 'Mendoza', 'de Mendoza',
            'LPM0000000 552 9001 9003 3918 2144 9120 6730 9099 9131 4976 5059 9139 8008 8928 9314 8706 '
-           '4416 5892 1079 1447 8465 6879 9024 5961 322 4035 8051 9070 8993 9106 9017 9577 9002 3058 '
+           '4416 5892 1079 1447 8465 6879 9024 5961 322 4035 8051 9070 8993 9106 9017 9577 3058 '
            '5094 9041 4341 8729 9263 9040 5041 3043 7372 7722 9529 5126 9103 8990 7363 9625 9292'),
     '14': ('cba', 'Córdoba', 'de Córdoba',
            'LPO0000000 8465 8435 7987 7182 5350 4915 8508 8123 10326 11117 10543 10305 9283 9944 9459 5805 6468 '
@@ -61,6 +61,22 @@ PROVINCIAS = {
 TITULOS = {
     'LPO0011117': 'Modifica el Código de Convivencia Ciudadana (Ley N.º 10326)',
 }
+
+# Artículos que otra ley de la lista derogó y SAIJ publica sin marcar.
+DEROGADOS = {
+    'ley-mza-8729': ({9, *range(11, 25)}, 'Ley N.º 8990 de Mendoza, art. 34'),
+    'ley-mza-8008': ({38}, 'Ley N.º 9040 de Mendoza, art. 83'),
+    # El Título V completo.
+    'ley-mza-8008 ': (set(range(46, 56)), 'Ley N.º 8928 de Mendoza, art. 36'),
+}
+# «Nota de redacción: artículo observado…, posteriormente derogado por…».
+NOTA_DEROGADO = re.compile(r'^\W*(nota de redacci[óo]n\b.*)?\bderogad[oa]s?\s+(impl[íi]citamente\s+)?por\b', re.I)
+
+
+def derogado_por(nid, a):
+    n = re.match(r'\d+$', a['numero'])
+    return next((ley for k, (nums, ley) in DEROGADOS.items() if k.strip() == nid and n and int(n[0]) in nums), None)
+
 
 # Los títulos en mayúsculas de SAIJ vienen sin acentos.
 ACENTOS = {sin: con for con in (
@@ -334,12 +350,15 @@ def armar(origen, carpeta, anexos, salida, dia):
             'orden': 3000 + i,
         })
         for k, a in enumerate(arts, 1):
+            por = derogado_por(nid, a)
+            derogado = a['derogado'] or bool(por) or (len(a['texto']) < 220 and bool(NOTA_DEROGADO.match(a['texto'])))
             articulos.append({
                 'id': f"{nid}-{a['clave']}", 'norma_id': nid, 'orden': k, 'numero': a['numero'],
                 'epigrafe': a['epigrafe'], 'ubicacion': a['ubicacion'], 'texto_vigente': a['texto'],
-                'derogado': a['derogado'],
+                'derogado': derogado,
                 'vigente_segun': f'SAIJ en argentina.gob.ar, consultado el {dia}'
-                + (' (artículo marcado como modificado)' if a['modificado'] else ''),
+                + (' (artículo marcado como modificado)' if a['modificado'] else '')
+                + (f'. Derogado por la {por}; SAIJ lo publica sin marcar' if por else ''),
                 # Los que salen de un anexo en PDF abren el PDF en su página.
                 'url': a.get('url'),
             })
