@@ -154,6 +154,11 @@ export function escritoQueSigue(
   return null;
 }
 
+/** Las fechas límite, si ese escrito es el que cumple el plazo; vacío si es otro. */
+export function fechasDelEscrito(p: Pick<Problema, 'estrategia' | 'decisiones' | 'plazo_sugerido'>, escrito: string, hoy: string): FechaLimite[] {
+  return pasosVisibles(p).some((x) => x.vence && loQueSigue(x).escrito === escrito) ? fechasLimite(p, hoy) : [];
+}
+
 export type ParaAgendar = {
   titulo: string;
   fecha: string;

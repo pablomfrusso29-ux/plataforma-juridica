@@ -670,6 +670,8 @@ export async function pedirRedaccion(datos: {
   paso?: string | null;
   indicaciones?: string | null;
   argumentos?: PedidoArgumentos | null;
+  /** Para que la IA no dé por presentado en término lo que ya venció. */
+  fechas?: { fecha: string; origen: string }[];
 }): Promise<string> {
   const { data, error } = await supabase.functions.invoke('analizar-consulta', {
     body: {
@@ -680,6 +682,7 @@ export async function pedirRedaccion(datos: {
       paso: datos.paso ?? null,
       indicaciones: datos.indicaciones ?? null,
       argumentos: datos.argumentos ?? null,
+      fechas_limite: (datos.fechas ?? []).map(({ fecha, origen }) => ({ fecha, origen })),
     },
   });
   if (error) {

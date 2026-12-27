@@ -40,8 +40,8 @@ import {
   type Lado,
 } from '@/lib/redaccion';
 import { hoyISO } from '@/lib/fechas';
-import { escritoQueSigue } from '@/lib/que-hacer';
-import { armarEscrito, escritoDelProblema } from '@/lib/tablero';
+import { escritoQueSigue, fechasDelEscrito } from '@/lib/que-hacer';
+import { armarEscrito, escritoDelProblema, fechaDDMMAAAA } from '@/lib/tablero';
 import { NOMBRE_POSICION, type Argumento, type FuenteProblema, type PedidoArgumentos, type Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
@@ -131,6 +131,8 @@ function Pedido({
   const opciones = redaccionesDelLado(lado);
   const elegido = buscarRedaccion(tipo);
   const paso = pasoPedido ?? (sugerido && tipo === sugerido.escrito ? sugerido.paso : null);
+  const fechas = tipo ? fechasDelEscrito(problema, tipo, hoyISO()) : [];
+  const vencida = fechas.length > 0 && fechas.every((f) => f.vencida) ? fechas.reduce((a, b) => (b.fecha > a.fecha ? b : a)) : null;
   const seleccion = cambiada ?? seleccionInicial(argumentos, fuentes, anterior);
   const pedido = pedidoDeArgumentos(seleccion, argumentos);
   const conArgumentos = pedido?.lista.length ?? 0;
@@ -189,6 +191,11 @@ function Pedido({
               placeholder="Por ejemplo: pedir también la suspensión del acto; tono conciliador."
               multiline
             />
+            {vencida ? (
+              <Aviso
+                texto={`El plazo calculado para este escrito venció el ${fechaDDMMAAAA(vencida.fecha)}. El proyecto no va a decir que se presenta en término: confirmalo con la notificación antes de presentarlo.`}
+              />
+            ) : null}
             {error ? <Aviso texto={error} /> : null}
             <Boton
               titulo={
@@ -205,7 +212,7 @@ function Pedido({
                 setEnviando(true);
                 setError(null);
                 try {
-                  onCreado(await pedirRedaccion({ problemaId: problema.id, tipo: elegido.id, lado, paso, indicaciones, argumentos: pedido }));
+                  onCreado(await pedirRedaccion({ problemaId: problema.id, tipo: elegido.id, lado, paso, indicaciones, argumentos: pedido, fechas }));
                 } catch (e) {
                   setError(e instanceof Error ? e.message : String(e));
                   setEnviando(false);
@@ -277,6 +284,11 @@ function Pedido({
   );
 }
 
+/** Con qué empieza cada aviso que el servidor guarda con el escrito. */
+const CONFIRMAR = 'Confirmá: ';
+const AFUERA = 'Quedó afuera: ';
+const sinPrefijo = (x: string, prefijo: string) => x.charAt(prefijo.length).toUpperCase() + x.slice(prefijo.length + 1);
+
 function Proyecto({
   escritoId,
   fuentes,
@@ -336,6 +348,8 @@ function Proyecto({
   const sinCargar = e.presentado_el ? [] : completado.sinCargar;
   // El servidor avisa aparte las citas que no pudo verificar y lo que falta de los argumentos.
   const avisosDelServidor = e.faltantes.filter((x) => x.startsWith('La IA marcó una cita') || x.startsWith('Revisá los argumentos'));
+  const aConfirmar = e.faltantes.filter((x) => x.startsWith(CONFIRMAR)).map((x) => sinPrefijo(x, CONFIRMAR));
+  const afuera = e.faltantes.filter((x) => x.startsWith(AFUERA)).map((x) => sinPrefijo(x, AFUERA));
   const citadas = fuentes.filter((f) => e.fuentes_ids.includes(f.id));
 
   const conCambios = actual !== (e.texto ?? '');
@@ -448,6 +462,22 @@ function Proyecto({
               </Tarjeta>
             ) : (
               <>
+                {!e.presentado_el && aConfirmar.length > 0 ? (
+                  <Seccion titulo="Confirmá antes de presentar">
+                    {aConfirmar.map((x, i) => (
+                      <Aviso key={i} texto={x} />
+                    ))}
+                  </Seccion>
+                ) : null}
+                {afuera.length > 0 ? (
+                  <Seccion titulo="Fuentes que quedaron afuera">
+                    {afuera.map((x, i) => (
+                      <Item key={i}>
+                        <Text style={{ fontSize: 15, lineHeight: 21, color: color.texto }}>{x}</Text>
+                      </Item>
+                    ))}
+                  </Seccion>
+                ) : null}
                 {!e.presentado_el && (faltan.length > 0 || avisosDelServidor.length > 0) ? (
                   <Seccion titulo="Para completar antes de presentar">
                     <TextoSuave chico>Están marcados «[completar: …]» en el texto.</TextoSuave>

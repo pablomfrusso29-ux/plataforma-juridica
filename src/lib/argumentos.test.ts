@@ -5,7 +5,8 @@ import ts from 'typescript';
 
 import {
   argumentosParaInforme,
-  citaEnEscrito,
+  argumentosAfuera,
+  formasDeCita,
   contraargumentosPorTraer,
   cuentaDeCotejo,
   estadoDelArgumento,
@@ -96,13 +97,13 @@ test('un plazo corto por confirmar nunca queda en verde', () => {
 /** Funciones de la redacción con argumentos del servidor, para probarlas acá. */
 const servidor = (() => {
   const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
-  const nombres = ['leerPedidoDeArgumentos', 'fuentesDelEscrito', 'bloqueDeArgumentos', 'separarOrigen', 'controlarArgumentos', 'citaEnEscrito', 'resolverCitas', 'nombraAlgoAjeno', 'escritoParcial'];
+  const nombres = ['leerPedidoDeArgumentos', 'fuentesDelEscrito', 'bloqueDeArgumentos', 'separarOrigen', 'controlarArgumentos', 'formasDeCita', 'resolverCitas', 'sinNumeros', 'leerFechas', 'avisoDePlazo', 'nombraAlgoAjeno', 'escritoParcial'];
   const codigo = nombres.map((x) => {
     const desde = fn.search(new RegExp(`^function ${x}[<(]`, 'm'));
     assert.ok(desde > 0, x);
     return fn.slice(desde, fn.indexOf('\n}\n', desde) + 2);
   });
-  const constantes = ['const esUuid = ', 'const MAXIMO_ARGUMENTOS = '].map((x) => fn.slice(fn.indexOf(x), fn.indexOf('\n', fn.indexOf(x))));
+  const constantes = ['const esUuid = ', 'const MAXIMO_ARGUMENTOS = ', 'const SIGUE_LA_ORACION = ', 'const diaMesAnio = '].map((x) => fn.slice(fn.indexOf(x), fn.indexOf('\n', fn.indexOf(x))));
   const js = ts.transpile([...constantes, ...codigo].join('\n'), { target: ts.ScriptTarget.ES2022 });
   return new Function(`${js}; return { ${nombres.join(', ')} };`)();
 })();
@@ -175,7 +176,7 @@ test('la IA recibe cada argumento con sus fuentes, y aparte lo que no hay que an
   assert.match(bloque, /\[A1\] Está en término\nLo sostienen: F1\nObjeción para contestar: Hubo abandono \(se apoya en F2\)\nRespuesta del abogado: Faltó la intimación/);
   assert.match(bloque, /\[A2\] El monto no está fundado\nLo sostienen: F3\n<\/argumentos>/);
   assert.match(bloque, /<no_anticipar>\n- Es discrecional\n<\/no_anticipar>/);
-  assert.match(servidor.bloqueDeArgumentos([{ ...suelto, contesta: false }], todas), /\(sin título: proponé uno\)\nLo sostienen: ninguna fuente/);
+  assert.match(servidor.bloqueDeArgumentos([{ ...suelto, contesta: false }], todas, false), /\(sin título: proponé uno\)\nLo sostienen: ninguna fuente/);
 });
 
 test('del texto de la IA salen las marcas, y queda de qué argumento es cada párrafo', () => {
@@ -208,11 +209,14 @@ test('del texto de la IA salen las marcas, y queda de qué argumento es cada pá
   assert.equal(leerEscrito('Otro texto.', fs, argumentos)[0].origen, null);
   assert.equal(leido.map((x) => x.trozos.map((t) => t.texto).join('')).join('\n'), texto.replace('[completar: número de expediente]', '123/2026').replace(/\n+/g, '\n'));
   // La cita se arma igual acá y en el servidor.
-  for (const f of fs) assert.equal(citaEnEscrito(f), servidor.citaEnEscrito(f));
+  for (const f of [...fs, ...FUENTES_DE_CITAS]) {
+    const { entera, corta } = servidor.formasDeCita(f);
+    assert.deepEqual(formasDeCita(f), { entera, corta });
+  }
 
   const elegidos = [{ ...plazo, contesta: true }, { ...monto, contesta: true }];
   assert.deepEqual(servidor.controlarArgumentos(elegidos, parrafos, fs, usadas), ['Revisá los argumentos: no se reconoce la respuesta a la objeción de «El monto no está fundado».']);
-  assert.deepEqual(servidor.controlarArgumentos([elegidos[0]], [parrafos[0]], fs, []), ['Revisá los argumentos: el proyecto no cita «f1», que sostiene «Está en término».']);
+  assert.deepEqual(servidor.controlarArgumentos([elegidos[0]], [parrafos[0]], fs, []), ['Revisá los argumentos: el proyecto no cita Ley de ejemplo, art. 1, que sostiene «Está en término».']);
   assert.match(servidor.controlarArgumentos([elegidos[0]], [[]], fs, usadas)[0], /no se reconoce «Está en término»/);
 });
 
@@ -293,4 +297,51 @@ test('si la redacción se corta, se guardan los párrafos completos', () => {
   assert.deepEqual(hasta('"Apel'), { titulo: '', texto: '' });
   assert.match(hasta('Domi').texto, /Tres$/);
   assert.deepEqual(servidor.escritoParcial(''), { titulo: '', texto: '' });
+});
+
+const FUENTES_DE_CITAS = [
+  fuente('l1', { cita: 'Tierra del Fuego, Ley provincial N.º 0 — Ley de Ejemplo, art. 3', pagina: null }),
+  fuente('l2', { cita: 'Tierra del Fuego, Ley provincial N.º 0 — Ley de Ejemplo, art. 38', pagina: 11 }),
+  fuente('l3', { cita: 'Nacional, Decreto 1/00 — Reglamento de Ejemplo, art. 5 — Garantías', pagina: null }),
+  fuente('c1', { cita: 'Tribunal de Ejemplo de Tierra del Fuego, «Actora c/ Provincia», expte. 1/20, 14/12/2021', pagina: 8 }),
+  fuente('d1', { cita: 'Procuración del Tesoro de la Nación, Dictámenes 1:2 — Organismo de Ejemplo', pagina: null }),
+];
+
+test('la cita va entera la primera vez, corta después, y no rompe la oración', () => {
+  const poner = (t: string, antes?: string[]) => servidor.resolverCitas(t, FUENTES_DE_CITAS, antes).texto;
+  assert.equal(
+    poner('Como exige [[=F2]], hay que fundar. El plazo corre [[F1]]. Según [[F2]], es breve.'),
+    'Como exige la Ley provincial N.º 0 — Ley de Ejemplo, art. 38, hay que fundar. El plazo corre (Ley 0, art. 3). Según la Ley 0, art. 38, es breve.',
+  );
+  // Aunque la IA olvide el «=», después de «en» o «de» va sin paréntesis; y en una lista, todas igual.
+  assert.equal(poner('Fundo el recurso en [[F1]], [[F2]] y [[F3]].', ['l1', 'l3']), 'Fundo el recurso en la Ley 0, art. 3, la Ley 0, art. 38 y el Decreto 1/00, art. 5.');
+  assert.equal(poner('El art. 5 de [[=F3]] rige. ([[F1]])', ['l1', 'l3']), 'El art. 5 del Decreto 1/00, art. 5 rige. (Ley 0, art. 3)');
+  assert.equal(poner('Así lo resolvió [[F4]]. Otra vez [[F4]].'), 'Así lo resolvió (Tribunal de Ejemplo de Tierra del Fuego, «Actora c/ Provincia», expte. 1/20, 14/12/2021, p. 8). Otra vez («Actora», 14/12/2021, p. 8).');
+  assert.equal(poner('Hay dictamen [[F5]] y nada más [[F9]].', ['d1']), 'Hay dictamen (Dictámenes 1:2) y nada más [completar: cita].');
+  assert.equal(servidor.sinNumeros('Falta el depósito (F2).', FUENTES_DE_CITAS), 'Falta el depósito (Ley 0, art. 38).');
+});
+
+test('la app reconoce las citas cortas y las de los escritos anteriores', () => {
+  const ids = (t: string) => leerEscrito(t, FUENTES_DE_CITAS)[0].trozos.flatMap((x) => x.fuente?.id ?? []);
+  assert.deepEqual(ids('Como exige la Ley 0, art. 38, y también (Ley 0, art. 3).'), ['l2', 'l1']);
+  assert.deepEqual(ids('Antes iba (Tierra del Fuego, Ley provincial N.º 0 — Ley de Ejemplo, art. 38, p. 11).'), ['l2']);
+  assert.deepEqual(ids('Es de («Actora», 14/12/2021, p. 8).'), ['c1']);
+  assert.deepEqual(ids('La Ley 0, art. 380, no está.'), []);
+});
+
+test('avisa los argumentos que quedan afuera, el plazo vencido y por qué no se citó una fuente', () => {
+  const s = seleccionInicial([plazo, monto, suelto], [fuente('f1')]);
+  assert.deepEqual(argumentosAfuera(s, [plazo, monto, suelto]).map((a) => a.id), ['monto', 'suelto']);
+  assert.deepEqual(argumentosAfuera(s, [plazo, argumento({ id: 'v', titulo: '', fundamento: '', respuesta: '' })]), []);
+
+  const fechas = servidor.leerFechas([{ fecha: '2026-12-17', origen: '5 días.' }, { fecha: '2026-12-24', origen: '10 días, según la notificación.' }, { fecha: 'x', origen: 'x' }, null]);
+  assert.equal(fechas.length, 2);
+  assert.match(servidor.avisoDePlazo(fechas, '2026-12-27'), /^Confirmá: el plazo, porque el último calculado venció el 24\/12\/2026 \(10 días/);
+  assert.equal(servidor.avisoDePlazo(fechas, '2026-12-24'), null);
+  assert.equal(servidor.avisoDePlazo([], '2026-12-24'), null);
+
+  const parrafos = [[{ papel: 'argumento' }]];
+  assert.deepEqual(servidor.controlarArgumentos([{ ...plazo, contesta: false }], parrafos, [fuente('f1', { cita: FUENTES_DE_CITAS[3].cita })], [], new Map([['f1', 'Trata de otro tema.']])), [
+    'Quedó afuera: «Actora», 14/12/2021, que cargaste en «Está en término». Trata de otro tema.',
+  ]);
 });

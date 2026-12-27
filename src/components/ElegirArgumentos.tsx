@@ -2,12 +2,12 @@
 // orden, y si se contesta la objeción de cada uno.
 import { Pressable, Text, View } from 'react-native';
 
-import { estadoDelArgumento, fuentesDeArgumento, moverArgumento, puedeContestar, recorte, type Seleccion } from '@/lib/argumentos';
+import { argumentosAfuera, estadoDelArgumento, fuentesDeArgumento, moverArgumento, nombreDeArgumento, puedeContestar, recorte, type Seleccion } from '@/lib/argumentos';
 import { nombreConFecha } from '@/lib/citas';
 import type { Argumento, FuenteProblema } from '@/lib/tipos';
 
 import { color, radio } from './tema';
-import { Casilla, Etiqueta, Selector, TextoSuave, estilos } from './ui';
+import { Boton, Casilla, Etiqueta, Selector, TextoSuave, estilos } from './ui';
 
 export function ElegirArgumentos({
   argumentos,
@@ -22,6 +22,7 @@ export function ElegirArgumentos({
 }) {
   const alternar = (lista: string[], id: string) => (lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id]);
   const enOrden = seleccion.orden.filter((id) => seleccion.elegidos.includes(id));
+  const afuera = argumentosAfuera(seleccion, argumentos);
   const filas = seleccion.orden.flatMap((id) => argumentos.find((a) => a.id === id) ?? []);
   return (
     <View style={{ gap: 10 }}>
@@ -113,6 +114,26 @@ export function ElegirArgumentos({
           </View>
         );
       })}
+      {enOrden.length > 0 && afuera.length > 0 ? (
+        <View style={{ backgroundColor: color.urgenteSuave, borderRadius: radio.chico, padding: 12, gap: 8 }}>
+          <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.urgente }}>
+            {afuera.length === 1 ? 'Queda un argumento afuera del escrito' : `Quedan ${afuera.length} argumentos afuera del escrito`}
+          </Text>
+          {afuera.map((a) => (
+            <Text key={a.id} style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>{`• ${nombreDeArgumento(a, argumentos.indexOf(a) + 1)}`}</Text>
+          ))}
+          <Text style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>
+            Si alguno discute el fondo, sumalo: la IA desarrolla solo los tildados, y esa parte quedaría vacía. Si no tiene fuentes, las busca entre las del
+            análisis.
+          </Text>
+          <Boton
+            titulo={afuera.length === 1 ? 'Sumarlo' : `Sumar los ${afuera.length}`}
+            variante="secundario"
+            chico
+            onPress={() => onCambio({ ...seleccion, elegidos: [...seleccion.elegidos, ...afuera.map((a) => a.id)] })}
+          />
+        </View>
+      ) : null}
       {enOrden.length > 0 ? (
         <Casilla
           marcada={seleccion.otrasFuentes}
