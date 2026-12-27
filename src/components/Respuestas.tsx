@@ -107,6 +107,7 @@ type Hoja = { tipo: 'cargar' } | { tipo: 'contar'; deCliente?: boolean } | { tip
 export function SeccionFaltaSaber({
   p,
   estado,
+  documentos,
   telefono,
   respuestas,
   cargas,
@@ -117,6 +118,8 @@ export function SeccionFaltaSaber({
 }: {
   p: Problema;
   estado: EstadoFaltaSaber;
+  /** Los que hay que pedirle y no llegaron: van en el mismo mensaje. */
+  documentos: string[];
   /** El del cliente. */
   telefono: string | null;
   /** Las de este problema. */
@@ -171,7 +174,12 @@ export function SeccionFaltaSaber({
       <View style={{ paddingHorizontal: MARGEN, gap: 10 }}>
         <View style={[estilos.fila, { justifyContent: 'space-between' }]}>
           <TextoSuave>{total ? `Respondiste ${hechas} de ${total}.` : 'No quedaron preguntas de este análisis. Podés sumar datos.'}</TextoSuave>
-          <Boton titulo="Cargar respuestas" chico variante={sinUsar ? 'secundario' : 'primario'} onPress={() => setHoja({ tipo: 'cargar' })} />
+          <View style={estilos.fila}>
+            {pendientes.length || documentos.length ? (
+              <Boton titulo="Pedírselo al cliente" chico variante="secundario" onPress={() => setHoja({ tipo: 'cliente' })} />
+            ) : null}
+            <Boton titulo="Cargar respuestas" chico variante="secundario" onPress={() => setHoja({ tipo: 'cargar' })} />
+          </View>
         </View>
         {total ? (
           <View
@@ -270,6 +278,7 @@ export function SeccionFaltaSaber({
           hoja={hoja}
           p={p}
           estado={estado}
+          documentos={documentos}
           telefono={telefono}
           respuestas={respuestas}
           cargas={cargas}
@@ -447,6 +456,7 @@ function HojaRespuestas({
   hoja,
   p,
   estado,
+  documentos,
   telefono,
   respuestas,
   cargas,
@@ -458,6 +468,7 @@ function HojaRespuestas({
   hoja: Hoja;
   p: Problema;
   estado: EstadoFaltaSaber;
+  documentos: string[];
   telefono: string | null;
   respuestas: RespuestaProblema[];
   cargas: CargaConPaso[];
@@ -487,7 +498,7 @@ function HojaRespuestas({
     cuerpo = <ContarTodo key={String(hoja.deCliente)} p={p} estado={estado} deCliente={hoja.deCliente} onLista={verCarga} />;
   } else if (hoja.tipo === 'cliente') {
     titulo = 'Preguntarle al cliente';
-    cuerpo = <PreguntarAlCliente p={p} estado={estado} telefono={telefono} recargar={recargar} onContesto={() => onCambio({ tipo: 'contar', deCliente: true })} />;
+    cuerpo = <PreguntarAlCliente p={p} estado={estado} documentos={documentos} telefono={telefono} recargar={recargar} onContesto={() => onCambio({ tipo: 'contar', deCliente: true })} />;
   } else if (hoja.tipo === 'documento') {
     titulo = 'Subir un documento';
     cuerpo = <DesdeDocumento p={p} estado={estado} onLista={verCarga} />;
@@ -778,6 +789,7 @@ function ElegirCarga({ onElegir }: { onElegir: (tipo: 'contar' | 'documento' | '
 type ParaPreguntar = {
   p: Problema;
   estado: EstadoFaltaSaber;
+  documentos: string[];
   telefono: string | null;
   recargar: () => Promise<void>;
   onContesto: () => void;
@@ -829,6 +841,7 @@ function PreguntarAlCliente(props: ParaPreguntar) {
 function ElegirPreguntas({
   p,
   estado,
+  documentos,
   telefono,
   fijo,
   hablando,
@@ -862,10 +875,10 @@ function ElegirPreguntas({
       .finally(() => setPreparando(false));
   }, [preparando, p.id, pendientes, recargar]);
 
-  if (pendientes.length === 0) {
+  if (pendientes.length === 0 && documentos.length === 0) {
     return (
       <View style={{ padding: MARGEN }}>
-        <TextoSuave>No quedan preguntas pendientes.</TextoSuave>
+        <TextoSuave>No queda nada para pedirle.</TextoSuave>
       </View>
     );
   }
@@ -880,7 +893,8 @@ function ElegirPreguntas({
 
   const lista = preguntasParaElCliente(p, pendientes);
   const va = (x: (typeof lista)[number]) => elegidas[x.pregunta] ?? x.sugerida;
-  const armado = fijo || armarMensaje(lista.filter(va).map((x) => x.texto));
+  const llevaDocumento = (d: string) => elegidas[`doc:${d}`] ?? true;
+  const armado = fijo || armarMensaje(lista.filter(va).map((x) => x.texto), documentos.filter(llevaDocumento));
   const mensaje = propio?.texto ?? armado;
   const desactualizado = !!propio && propio.base !== armado;
   const grupos = [
@@ -984,6 +998,30 @@ function ElegirPreguntas({
           )}
         </View>
       ))}
+      {documentos.length ? (
+        <View style={{ gap: 4 }}>
+          <Text accessibilityRole="header" style={{ fontSize: 15, fontWeight: '700', color: color.texto }}>
+            Documentos
+          </Text>
+          {documentos.map((d) =>
+            hablando || fijo ? (
+              <Text key={d} style={{ fontSize: 15, lineHeight: 22, paddingVertical: 4, color: color.texto }}>
+                {d}
+              </Text>
+            ) : (
+              <Casilla
+                key={d}
+                marcada={llevaDocumento(d)}
+                onCambio={(v) => {
+                  setCopiado(false);
+                  setElegidas({ ...elegidas, [`doc:${d}`]: v });
+                }}
+                texto={d}
+              />
+            ),
+          )}
+        </View>
+      ) : null}
       {hablando ? null : (
         <>
         <Campo
@@ -999,7 +1037,7 @@ function ElegirPreguntas({
         />
         {desactualizado ? (
           <View style={{ gap: 8, alignItems: 'flex-start' }}>
-            <TextoSuave>Cambiaste las preguntas después de editar el mensaje.</TextoSuave>
+            <TextoSuave>Cambiaste lo que va después de editar el mensaje.</TextoSuave>
             <Boton titulo="Rehacer el mensaje" variante="secundario" chico onPress={() => setPropio(null)} />
           </View>
         ) : null}

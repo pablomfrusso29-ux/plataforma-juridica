@@ -479,6 +479,16 @@ export async function guardarAveriguadas(problemaId: string, preguntas: string[]
   o(await supabase.from('problemas').update({ preguntas_averiguadas: preguntas }).eq('id', problemaId).select('id'));
 }
 
+/** Guarda qué documentos de los que había que pedir ya llegaron. */
+export async function guardarDocumentosRecibidos(problemaId: string, documentos: string[]) {
+  o(await supabase.from('problemas').update({ documentos_recibidos: documentos }).eq('id', problemaId).select('id'));
+}
+
+/** Corrige lo que la IA entendió del problema. */
+export async function corregirProblema(id: string, d: Pick<Problema, 'titulo' | 'hechos' | 'pretension' | 'contraparte'>) {
+  o(await supabase.from('problemas').update(d).eq('id', id).select('id'));
+}
+
 /** Guarda qué opción eligió el abogado en los pasos que eran una decisión. */
 export async function guardarDecisiones(problemaId: string, decisiones: Record<string, string>) {
   o(await supabase.from('problemas').update({ decisiones }).eq('id', problemaId).select('id'));
@@ -528,6 +538,8 @@ export type DatosTablero = {
   cargas: CargaRespuestas[];
   /** Vencimientos ya agendados en los casos de estos problemas. */
   agendados: { caso_id: string; titulo: string }[];
+  /** Las pendientes de los casos ya abiertos: no se suman dos veces. */
+  tareas: { caso_id: string; titulo: string }[];
 };
 
 export async function obtenerTablero(consultaId: string): Promise<DatosTablero | null> {
@@ -537,9 +549,9 @@ export async function obtenerTablero(consultaId: string): Promise<DatosTablero |
   if (!consulta) return null;
   const problemas = await listarProblemas(consultaId);
   const ids = problemas.map((p) => p.id);
-  if (ids.length === 0) return { consulta, cliente: consulta.clientes, problemas, fuentes: [], voces: [], escritos: [], argumentos: null, respuestas: null, cargas: [], agendados: [] };
+  if (ids.length === 0) return { consulta, cliente: consulta.clientes, problemas, fuentes: [], voces: [], escritos: [], argumentos: null, respuestas: null, cargas: [], agendados: [], tareas: [] };
   const casoIds = [...new Set(problemas.flatMap((p) => (p.caso_id ? [p.caso_id] : [])))];
-  const [fuentes, voces, escritos, argumentos, respuestas, cargas, agendados] = await Promise.all([
+  const [fuentes, voces, escritos, argumentos, respuestas, cargas, agendados, tareas] = await Promise.all([
     supabase.from('problema_fuentes').select('*').in('problema_id', ids).order('orden'),
     supabase.from('problema_voces').select('problema_id, voz_id, origen, voces(id, nombre)').in('problema_id', ids),
     listarProyectos(ids),
@@ -547,6 +559,7 @@ export async function obtenerTablero(consultaId: string): Promise<DatosTablero |
     listarRespuestas(ids),
     listarCargas(ids),
     casoIds.length ? supabase.from('vencimientos').select('caso_id, titulo').in('caso_id', casoIds) : null,
+    casoIds.length ? supabase.from('tareas').select('caso_id, titulo').eq('hecha', false).in('caso_id', casoIds) : null,
   ]);
   return {
     consulta,
@@ -560,6 +573,7 @@ export async function obtenerTablero(consultaId: string): Promise<DatosTablero |
     respuestas,
     cargas,
     agendados: agendados ? o(agendados) : [],
+    tareas: tareas ? o(tareas) : [],
   };
 }
 

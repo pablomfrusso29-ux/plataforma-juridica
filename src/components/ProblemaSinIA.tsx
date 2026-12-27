@@ -37,7 +37,7 @@ export function ProblemaSinIA({ consulta, onCreado }: { consulta: Pick<Consulta,
       <Campo etiqueta="Qué quiere el cliente (opcional)" value={pretension} onChangeText={setPretension} multiline />
       {error ? <Aviso texto={error} /> : null}
       <View style={{ alignItems: 'flex-start' }}>
-        <Boton titulo="Seguir a las fuentes" cargando={guardando} deshabilitado={!titulo.trim() || !materia} onPress={crear} />
+        <Boton titulo="Guardar el problema" cargando={guardando} deshabilitado={!titulo.trim() || !materia} onPress={crear} />
       </View>
     </View>
   );
