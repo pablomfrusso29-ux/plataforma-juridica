@@ -37,8 +37,8 @@ _spec.loader.exec_module(tdf)
 # Una norma va por número o, si el número se repite, por su identificador de SAIJ.
 PROVINCIAS = {
     '50': ('mza', 'Mendoza', 'de Mendoza',
-           'LPM0000000 552 9001 9003 3918 2144 9120 6730 9099 9131 4976 5059 9139 8008 8928 9314 6672 8706 '
-           '4416 560 5892 1079 1447 8465 6879 9024 5961 322 4035 8051 9070 8993 9106 9017 9577 9002 3058 '
+           'LPM0000000 552 9001 9003 3918 2144 9120 6730 9099 9131 4976 5059 9139 8008 8928 9314 8706 '
+           '4416 5892 1079 1447 8465 6879 9024 5961 322 4035 8051 9070 8993 9106 9017 9577 9002 3058 '
            '5094 9041 4341 8729 9263 9040 5041 3043 7372 7722 9529 5126 9103 8990 7363 9625 9292'),
     '14': ('cba', 'Córdoba', 'de Córdoba',
            'LPO0000000 8465 8435 7987 7182 5350 4915 8508 8123 10326 11117 10543 10305 9283 9944 9459 5805 6468 '
@@ -116,11 +116,11 @@ def elegidas(origen):
 
 # Anexos en PDF: «Artículo 7º.- Epígrafe-.» y, en el Régimen de Faltas, «1.1.1.- Epígrafe -.».
 ARTICULO_PDF = re.compile(
-    r'^\s*(?:(?:Art[íi]culo|ART[ÍI]CULO|Art\.)\s+(\d+)(?:\s*[°ºª])?(?:\s*(bis|ter|qu[áa]ter|quinquies|sexies)\b)?|(\d{1,2}(?:\.[1-9]\d{0,2}){1,5}))'
+    r'^\s*(?:(?:Art[íi]culo|ART[ÍI]CULO|Art\.?)\s*(\d+)(?:\s*[°ºª])?(?:\s*(bis|ter|qu[áa]ter|quinquies|sexies)\b)?|(\d{1,2}(?:\.[1-9]\d{0,2}){1,5}))'
     r'\s*[°ºª]?\s*(?:[.:\-–—]\s*)+(?=[A-ZÁÉÍÓÚÑ"“«¿(]|$)(.*)$')
 PIE = re.compile(r'^\s*(IF-\d{4}-\S+|P[áa]gina \d+ de \d+|\d{1,3})\s*$')
 FIN_PDF = re.compile(r'^\s*(TABLA DE (ANTECEDENTES|EQUIVALENCIAS)|Observaciones Generales)', re.I)
-TITULO_PDF = re.compile(r'^\s*(LIBRO|PARTE|T[ÍI]TULO|CAP[ÍI]TULO|SECCI[ÓO]N)\b\s*([IVXLC]+|\d+|[ÚU]NIC[OA]|PRIMER[OA]|SEGUND[OA]|TERCER[OA])?\b', re.I)
+TITULO_PDF = re.compile(r'^\s*(LIBRO|PARTE|T[ÍI]TULO|CAP[ÍI]TULO|SECCI[ÓO]N)\b\s*([IVXLC]+|\d+|[ÚU]NIC[OA]|PRIMER[OA]|SEGUND[OA]|TERCER[OA]|CUART[OA]|QUINT[OA]|SEXT[OA]|S[ÉE]PTIM[OA]|OCTAV[OA]|NOVEN[OA]|(?:UN|DUO)?D[ÉE]CIM[OA])?\b(?!,|\s+(?-i:de|del|y|o|al|con|en|se)\b)', re.I)
 VINETA = re.compile(r'^\s*(\(?[a-zñ]{1,2}[.)]|\(?\d{1,2}[.)]|[IVX]+[.)]|[-•])\s')
 
 
@@ -150,7 +150,7 @@ def leer_anexo(archivo):
         if m and m[1]:
             n = int(m[1])
             if n != ultimo + 1 and not (m[2] and n == ultimo):
-                sigue = re.search(rf'^\s*(Art[íi]culo|ART[ÍI]CULO|Art\.)\s+{ultimo + 1}\s*[°ºª.\-–]', crudo, re.M)
+                sigue = re.search(rf'^\s*(Art[íi]culo|ART[ÍI]CULO|Art\.?)\s*{ultimo + 1}\s*[°ºª.\-–]', crudo, re.M)
                 if n > ultimo + 1 and n - ultimo <= 10 and arts and not sigue:
                     avisos.append(f'salta del art. {ultimo} al {n}')
                 elif arts or n != 1:
@@ -160,7 +160,10 @@ def leer_anexo(archivo):
             sufijo = tdf.sin_acentos(m[2]) if m[2] else ''
             ultimo = int(m[1]) if m[1] else ultimo
             clave = '-'.join(f'{int(k):02d}' for k in m[3].split('.')) if m[3] else f'{ultimo:03d}' + (f'-{sufijo}' if sufijo else '')
-            arts.append({'clave': clave, 'numero': m[3] or f'{ultimo} {sufijo}'.strip(), 'epigrafe': None,
+            # Código Fiscal: el epígrafe va en el renglón de arriba, con dos puntos.
+            previas = arts[-1]['partes'] if arts else []
+            arriba = previas.pop().strip(' :') if len(previas) > 1 and re.match(r'[A-ZÁÉÍÓÚÑ].{2,158}:$', previas[-1]) else None
+            arts.append({'clave': clave, 'numero': m[3] or f'{ultimo} {sufijo}'.strip(), 'epigrafe': arriba,
                          'ubicacion': ' · '.join(donde[k] for k in sorted(donde)) or None, 'modificado': False, 'partes': [], 'hoja': hoja})
             e = re.match(r'(.{3,160}?)\s*[-–—]\s*\.\s*(.*)$', m[4]) or re.match(r'([^.]{3,90})\.\s*[-–—]\s*(.*)$', m[4])
             if e:
@@ -201,6 +204,42 @@ def leer_anexo(archivo):
     return arts, avisos
 
 
+PUNTOS = re.compile(r'^(\d{1,2}(?:\.[1-9]\d{0,2}){2,5})\.?\s+(?=[A-ZÁÉÍÓÚÑ])(.*)$', re.S)
+
+
+def leer_por_puntos(pagina):
+    """Anexos numerados por puntos («6.1.11 Peatones…»), como el Código de Tránsito
+    y Transporte de la Ciudad. Lo que va antes del primero queda como «Definiciones»."""
+    a = pagina[pagina.find('<article'):]
+    parrafos = [(m[1] or '', tdf.limpio(m[2])) for m in re.finditer(r"<p(?: class='([^']*)')?>(.*?)</p>", a[: a.find('</article>')], re.S)]
+    desde = next((i for i, (c, _) in enumerate(parrafos) if c == 'titulo-anexo'), len(parrafos))
+    if sum(bool(PUNTOS.match(t)) for _, t in parrafos[desde:]) < 20:
+        return []
+    arts, donde, vistos = [{'clave': 'def', 'numero': 'Definiciones', 'epigrafe': None, 'ubicacion': None, 'modificado': False, 'partes': []}], {}, set()
+    # El título y el primer artículo del capítulo vienen en un mismo párrafo.
+    corte = re.compile(r'\s+(?=CAP[ÍI]TULO\s+\d|\d{1,2}\.[1-9]\d{0,2}\.1\s+[A-ZÁÉÍÓÚÑ])')
+    trozos = [x for _, t in parrafos[desde + 1:] for x in (corte.split(t) if re.search(r'\b(T[ÍI]TULO|CAP[ÍI]TULO)\s+\S*\d', t[-400:]) or TITULO_PDF.match(t) else [t])]
+    for t in trozos:
+        if not t:
+            continue
+        if FIN_PDF.match(t):
+            break
+        m = PUNTOS.match(t)
+        if m and m[1] not in vistos:
+            vistos.add(m[1])
+            arts.append({'clave': '-'.join(f'{int(k):02d}' for k in m[1].split('.')), 'numero': m[1], 'epigrafe': None,
+                         'ubicacion': ' · '.join(donde[k] for k in sorted(donde)) or None, 'modificado': False, 'partes': [m[2]]})
+        elif (m := TITULO_PDF.match(t)) and len(t) < 200 and m[2]:
+            nivel = tdf.NIVELES.index(tdf.sin_acentos(m[1]))
+            donde = {k: v for k, v in donde.items() if k < nivel} | {nivel: t}
+        else:
+            arts[-1]['partes'].append(t)
+    for x in arts:
+        x['texto'] = '\n'.join(x.pop('partes'))
+        x['derogado'] = bool(tdf.DEROGADO.match(x['texto']))
+    return arts
+
+
 APRUEBA = re.compile(r'apru[ée]b[ae]', re.I)
 
 
@@ -231,6 +270,10 @@ def con_anexos(saij, pagina, anexos):
         if not nuevos:
             avisos.append(f'el anexo {pdf} no tiene artículos numerados')
             continue
+        # A veces el PDF es una versión anterior de lo mismo que ya trae la página.
+        numeros = {re.sub(r' \(.*', '', a['numero']) for a in arts}
+        if sum(a['numero'] in numeros for a in nuevos) > len(nuevos) / 2:
+            continue
         avisos = [a for a in avisos if a != tdf.SIN_ARTICULADO] + otros
         hay = {a['clave'].split('-', 1)[1] for a in arts if a['clave'].startswith('x')}
         # Régimen de Faltas: la página trae el Libro I y el PDF sigue con las faltas 1.1.1, 1.1.2…
@@ -241,6 +284,9 @@ def con_anexos(saij, pagina, anexos):
             a['url'] = f"{enlace}#page={a.pop('hoja')}"
         arts += nuevos
         avisos.append('texto del anexo en PDF')
+    if nuevos := leer_por_puntos(pagina):
+        avisos = [a for a in avisos if a != tdf.SIN_ARTICULADO]
+        arts += [{**a, 'clave': 'x1-' + a['clave'], 'numero': a['numero'] + ' (Anexo)'} for a in nuevos]
     return numerar_codigo(arts), avisos
 
 
@@ -282,7 +328,8 @@ def armar(origen, carpeta, anexos, salida, dia):
         normas.append({
             'id': nid, 'tipo': tipo, 'titulo': titulo, 'ambito': ambito,
             'sancion': tdf.fecha(x['fecha']), 'publicacion': tdf.fecha(x['fecha_publicacion']),
-            'nota': tdf.nota(avisos) + (' El código está en el anexo PDF de la página oficial.' if 'texto del anexo en PDF' in avisos else ''), 'url': pagina_oficial(saij, x['numero_norma']),
+            'nota': tdf.nota(avisos) + (' El código está en el anexo PDF de la página oficial.' if 'texto del anexo en PDF' in avisos else '')
+            + (' Tiene un anexo escaneado, sin texto para copiar, que se lee en la página oficial.' if any('no tiene artículos numerados' in a for a in avisos) else ''), 'url': pagina_oficial(saij, x['numero_norma']),
             # Después de las de Tierra del Fuego, en el orden de la lista.
             'orden': 3000 + i,
         })
