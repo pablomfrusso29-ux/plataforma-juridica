@@ -5,15 +5,15 @@ reset role;
 insert into auth.users (id) values ('fa000000-0000-0000-0000-0000000000fa'), ('fb000000-0000-0000-0000-0000000000fb') on conflict do nothing;
 insert into fallos_prueba_lectores values ('fa000000-0000-0000-0000-0000000000fa');
 insert into voces (id, codigo, nombre) values (999901, 'PRU-001', 'Voz de prueba') on conflict do nothing;
-insert into fallos_prueba (id, caratula, partes, nombres, por_nombre, tribunal, fecha, tipo, numero, cita, url, enlace_propio, tema, pdf_sha256, controlado_el) values
-  ('pru-1', 'BIZZOTTI, ANA C/ TALLER SUR S.R.L. - ORDINARIO - DESPIDO', 'BIZZOTTI, ANA C/ TALLER SUR S.R.L.', '{Molino}', true, 'Tribunal', '2024-01-01', 'Sentencia', 1, 'c', 'https://ejemplo.test/1', true, null, repeat('a', 64), now()),
-  ('pru-2', 'V., J. E. C/ GONZÁLEZ, PEDRO - ORDINARIO - DESPIDO', 'V., J. E. C/ GONZÁLEZ, PEDRO', '{}', true, 'Tribunal', '2024-01-02', 'Sentencia', 2, 'c', 'https://ejemplo.test/2', true, null, repeat('b', 64), now()),
-  ('pru-3', 'QUIROGA, LUZ C/ PAZ, JUAN - VIOLENCIA FAMILIAR', 'QUIROGA, LUZ C/ PAZ, JUAN', '{}', false, 'Tribunal', '2024-01-03', 'Sentencia', 3, 'c', 'https://ejemplo.test/3', true, null, repeat('c', 64), now());
+insert into fallos_prueba (id, caratula, partes, nombres, por_nombre, tribunal, fecha, tipo, numero, cita, url, enlace_propio, tema, pdf_sha256, controlado_el, jurisdiccion) values
+  ('pru-1', 'BIZZOTTI, ANA C/ TALLER SUR S.R.L. - ORDINARIO - DESPIDO', 'BIZZOTTI, ANA C/ TALLER SUR S.R.L.', '{Molino}', true, 'Tribunal', '2024-01-01', 'Sentencia', 1, 'c', 'https://ejemplo.test/1', true, null, repeat('a', 64), now(), 'Córdoba'),
+  ('pru-2', 'V., J. E. C/ GONZÁLEZ, PEDRO - ORDINARIO - DESPIDO', 'V., J. E. C/ GONZÁLEZ, PEDRO', '{}', true, 'Tribunal', '2024-01-02', 'Sentencia', 2, 'c', 'https://ejemplo.test/2', true, null, repeat('b', 64), now(), 'Mendoza'),
+  ('pru-3', 'QUIROGA, LUZ C/ PAZ, JUAN - VIOLENCIA FAMILIAR', 'QUIROGA, LUZ C/ PAZ, JUAN', '{}', false, 'Tribunal', '2024-01-03', 'Sentencia', 3, 'c', 'https://ejemplo.test/3', true, null, repeat('c', 64), now(), 'Córdoba');
 insert into fallos_prueba_paginas (fallo_id, pagina, texto) values
   ('pru-1', 1, 'Se discute la indemnización por antigüedad.'),
   ('pru-2', 1, 'Primera página, sin nada.'),
   ('pru-2', 2, 'Como se dijo en «Bizzotti», la pérdida de confianza tiene que probarse.'),
-  ('pru-3', 1, 'Otra cosa.');
+  ('pru-3', 1, 'Quiroga dijo otra cosa.');
 insert into fallos_prueba_voces values ('pru-1', 999901, 'Exacta');
 select indexar_fallo_prueba(id) from fallos_prueba where id like 'pru-%';
 select count(busqueda) = 3 as "indexa" from fallos_prueba where id like 'pru-%';
@@ -39,6 +39,9 @@ select string_agg(id || por, ',') = 'pru-1nombre,pru-2texto' as "suma los fallos
 select pagina = 2 and extracto like '%⟦Bizzotti⟧%' as "marca la cita" from buscar_fallos_prueba('bizotti') where por = 'texto';
 select id = 'pru-2' and pagina = 2 and extracto like '%⟦pérdida⟧ de ⟦confianza⟧%' as "busca en el texto sin tildes" from buscar_fallos_prueba('perdida de confianza');
 select string_agg(id, ',') = 'pru-1' as "filtra por voz" from buscar_fallos_prueba(null, 999901);
+select string_agg(id, ',') = 'pru-2' as "filtra por provincia" from buscar_fallos_prueba(lugar => 'Mendoza') where id like 'pru-%';
+select cantidad = 1 as "cuenta las voces" from voces_fallos_prueba() where id = 999901;
+select count(*) = 1 and min(total) >= 3 as "cuenta los que no entran" from buscar_fallos_prueba(limite => 1);
 select count(*) = 3 as "sin texto, todos" from buscar_fallos_prueba() where id like 'pru-%';
 select count(*) = 0 as "signos sueltos no rompen" from buscar_fallos_prueba('"( & |');
 

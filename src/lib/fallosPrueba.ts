@@ -3,24 +3,33 @@
 
 import { supabase } from './supabase';
 
+export const LUGARES = ['Córdoba', 'Mendoza', 'Buenos Aires'] as const;
+export type Lugar = (typeof LUGARES)[number];
+
 export type FalloEncontrado = {
   id: string;
   caratula: string;
   tribunal: string;
   fecha: string;
   tipo: string;
-  numero: number;
+  /** Mendoza y Buenos Aires identifican el fallo por expediente. */
+  numero: number | null;
+  jurisdiccion: Lugar;
+  /** false: la fuente no numera páginas y el texto va dividido en partes. */
+  con_paginas: boolean;
   tema: string | null;
   voces_oficiales: string | null;
   /** nombre: coincide la carátula. texto: aparece en el fallo. todos: sin búsqueda. */
   por: 'nombre' | 'texto' | 'todos';
   pagina: number | null;
   extracto: string | null;
+  /** Cuántos coinciden, aunque se muestren menos. */
+  total: number;
 };
 
-export type VozConFallos = { id: number; nombre: string; cantidad: number };
+export type VozConFallos = { id: number; codigo: string; nombre: string; cantidad: number };
 
-export type FalloPrueba = Omit<FalloEncontrado, 'por' | 'pagina' | 'extracto'> & {
+export type FalloPrueba = Omit<FalloEncontrado, 'por' | 'pagina' | 'extracto' | 'total'> & {
   expediente: string | null;
   cita: string;
   url: string;
@@ -37,32 +46,28 @@ export async function veoLaPrueba(): Promise<boolean> {
   return !r.error && (r.data ?? []).length > 0;
 }
 
-export async function buscarFallosPrueba(texto: string, voz: number | null): Promise<FalloEncontrado[]> {
-  const r = await supabase.rpc('buscar_fallos_prueba', { q: texto.trim() || null, voz });
+export async function buscarFallosPrueba(texto: string, voz: number | null, lugar: Lugar | null): Promise<FalloEncontrado[]> {
+  const r = await supabase.rpc('buscar_fallos_prueba', { q: texto.trim() || null, voz, lugar, limite: 40 });
   if (r.error) throw new Error(r.error.message);
   return (r.data ?? []) as FalloEncontrado[];
 }
 
 /** Las voces que tienen fallos en la prueba, de la más usada a la menos. */
 export async function vocesDeLaPrueba(): Promise<VozConFallos[]> {
-  const r = await supabase.from('fallos_prueba_voces').select('voz_id, voces(nombre)');
+  const r = await supabase.rpc('voces_fallos_prueba');
   if (r.error) throw new Error(r.error.message);
-  const cuenta = new Map<number, VozConFallos>();
-  for (const f of r.data as unknown as { voz_id: number; voces: { nombre: string } | null }[]) {
-    if (!f.voces) continue;
-    const v = cuenta.get(f.voz_id) ?? { id: f.voz_id, nombre: f.voces.nombre, cantidad: 0 };
-    v.cantidad += 1;
-    cuenta.set(f.voz_id, v);
-  }
-  return [...cuenta.values()].sort((a, b) => b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre));
+  return (r.data ?? []) as VozConFallos[];
 }
+
+/** «Sentencia 12», o «Sentencia» si la fuente no la numera. */
+export const tipoYNumero = (f: { tipo: string; numero: number | null }) => [f.tipo, f.numero].filter((x) => x != null).join(' ');
 
 export async function obtenerFalloPrueba(id: string): Promise<FalloPrueba | null> {
   const [f, p, v] = await Promise.all([
     supabase
       .from('fallos_prueba')
       .select(
-        'id, caratula, tribunal, fecha, tipo, numero, expediente, cita, url, enlace_propio, tema, resultado, voces_oficiales, resumen_oficial',
+        'id, caratula, tribunal, fecha, tipo, numero, jurisdiccion, con_paginas, expediente, cita, url, enlace_propio, tema, resultado, voces_oficiales, resumen_oficial',
       )
       .eq('id', id)
       .maybeSingle(),
