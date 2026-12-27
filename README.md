@@ -71,7 +71,8 @@ Al cargarle un expediente, pasa solo a «Juicio o trámite».
 | `problema_argumentos` y `argumento_fuentes` | Matriz de argumentos del tablero: argumento, fundamento, objeción y respuesta, con las fuentes que lo sostienen o juegan en contra. El cotejo de cada cita está en `problema_fuentes.cotejada_el`. «Reanalizar» conserva las citas decididas, cotejadas o usadas en un argumento |
 | `tareas` | Próximos pasos de cada caso |
 | `casos` | Cada asunto del cliente: título, materia, contraparte, etapa, resultado y fechas |
-| `expedientes` | Del caso. Carátula, número, tipo (judicial o administrativo), organismo, fuero, rol del cliente, estado, enlace en Kayen |
+| `expedientes` | Del caso. Carátula, número, tipo (judicial o administrativo), organismo, jurisdicción, fuero, rol del cliente, estado, enlace al portal judicial |
+| `buzones_avisos` y `avisos_portal` | Dirección a la que cada abogado reenvía los avisos del PJN y de la MEV, y los avisos sin resolver. Los ve solo su dueño; al resolverlos se borran |
 | `partes` | Partes del expediente con su rol |
 | `movimientos` | Historial: cédulas, providencias, escritos, audiencias |
 | `adjuntos` | Archivos de cada movimiento, guardados en el bucket privado `adjuntos` |
@@ -188,6 +189,25 @@ La app no ingresa a Kayen ni guarda claves: el portal pide usuario, no ofrece un
 En el historial, «Subir PDF del expediente» manda la actuación que bajó el abogado a `leer-cedula` con `modo: 'movimiento'`. La IA propone tipo, fecha, título y detalle; la app valida la fecha, avisa si el número es de otro expediente (`src/lib/kayen/movimiento.ts`) y guarda el movimiento con el PDF solo cuando el abogado lo confirma. Usa el cupo de cédulas. Pruebas: `npm run test:kayen`.
 
 Para publicarlo: primero la migración, después `leer-cedula` y recién entonces la app, porque el formulario del expediente ya escribe la columna nueva.
+
+## Portales de otras jurisdicciones
+
+Cada expediente tiene su jurisdicción (`expedientes.jurisdiccion`: `tdf`, `nacion`, `caba`, `pba`, `cordoba`, `mendoza` u `otra`). El botón del expediente abre el portal oficial que le corresponde (`src/lib/portales/portales.ts`), con el número copiado o en el enlace guardado (`enlace_portal`; en Tierra del Fuego, `enlace_kayen`). La app no ingresa a ningún portal ni guarda claves. Fuera de Tierra del Fuego no ofrece calcular plazos ni «Llegó una cédula», no controla la caducidad y muestra solo los modelos de escritos generales.
+
+### Avisos por correo (PJN y MEV)
+
+El PJN manda un correo por los movimientos de las causas favoritas, y la MEV por las de los sets de búsqueda. El abogado los reenvía a su dirección (`<clave al azar>@<dominio>`), y la pantalla «Avisos de los portales» muestra qué expedientes nombran (`src/lib/portales/avisos.ts`, sin IA) para que anote el movimiento. Recorrido: correo → `servicios/correo-avisos/worker.js` (Cloudflare) → función `recibir-avisos` → tabla `avisos_portal`. Solo se guardan los que vienen de `pjn.gov.ar`, `scba.gov.ar` o del verificador de Gmail. El remitente se puede falsificar: el aviso es una propuesta y se controla en el portal.
+
+**Está apagado hasta configurar un dominio.** Sin `EXPO_PUBLIC_DOMINIO_AVISOS` la app no lo muestra. Para encenderlo:
+
+1. Aplicar la migración `20270207000000_portales_judiciales.sql`.
+2. Cargar el secreto `AVISOS_SECRETO` (largo y al azar) en Supabase y publicar `recibir-avisos` con `--no-verify-jwt`.
+3. Llevar el DNS de un dominio propio a Cloudflare y activar Email Routing.
+4. Crear el Worker con `servicios/correo-avisos/worker.js`, la variable `FUNCION_URL` y el mismo secreto, y dirigirle la regla «catch-all».
+5. Sumar los avisos y a Cloudflare, como proveedor, en la política de privacidad (`src/app/privacidad.tsx`).
+6. Poner el dominio en `.env.production` y publicar la app.
+
+Falta cotejar el reconocimiento de números con un aviso real de cada portal: las pruebas usan textos inventados. Pruebas: `npm run test:portales` y `supabase/tests/99t-portales.sql`.
 
 ## Escritos
 
@@ -558,7 +578,7 @@ cuando el tablero queda listo. Puesta en marcha: migración
 ```bash
 npx tsc --noEmit
 npx expo lint
-npm run test:plazos && npm run test:voces && npm run test:avisos && npm run test:cedula && npm run test:kayen && npm run test:escritos
+npm run test:plazos && npm run test:voces && npm run test:avisos && npm run test:cedula && npm run test:kayen && npm run test:portales && npm run test:escritos
 ```
 
 ## Reglas del proyecto

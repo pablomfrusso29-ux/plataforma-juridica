@@ -58,7 +58,7 @@ const PREPARAR_DEMANDA: AccionDePaso = {
 };
 const JUDICIAL: AccionDePaso = {
   titulo: 'Abrir el expediente judicial',
-  detalle: 'Sus movimientos y el enlace a Kayen',
+  detalle: 'Sus movimientos y el enlace al portal judicial',
   destino: { a: 'expediente', expediente: 'judicial' },
 };
 const cargar = (titulo: string): AccionDePaso => ({

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { formatoCorto, leerFecha } from '@/lib/fechas';
-import { leerEnlaceKayen } from '@/lib/kayen/enlace';
+import { leerEnlacePortal, NOMBRE_JURISDICCION, portalDe, SIN_PLAZOS, type Jurisdiccion } from '@/lib/portales/portales';
 import {
   NOMBRE_ROL,
   NOMBRE_TIPO_EXPEDIENTE,
@@ -33,7 +33,9 @@ export function FormularioExpediente({
   const [fuero, setFuero] = useState(inicial?.fuero ?? '');
   const [rol, setRol] = useState<RolParte | null>(inicial?.rol_cliente ?? null);
   const [fecha, setFecha] = useState(formatoCorto(inicial?.fecha_inicio));
-  const [enlace, setEnlace] = useState(inicial?.enlace_kayen ?? '');
+  const [jurisdiccion, setJurisdiccion] = useState<Jurisdiccion>(inicial?.jurisdiccion ?? 'tdf');
+  const [enlace, setEnlace] = useState(inicial?.enlace_kayen ?? inicial?.enlace_portal ?? '');
+  const portal = tipo === 'judicial' ? portalDe(jurisdiccion) : null;
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
@@ -62,9 +64,9 @@ export function FormularioExpediente({
         return;
       }
     }
-    const kayen = tipo === 'judicial' ? leerEnlaceKayen(enlace) : { enlace: null, error: null };
-    if (kayen.error) {
-      setError(kayen.error);
+    const leido = tipo === 'judicial' ? leerEnlacePortal(enlace, jurisdiccion) : { enlace: null, error: null };
+    if (leido.error) {
+      setError(leido.error);
       return;
     }
     setGuardando(true);
@@ -77,7 +79,9 @@ export function FormularioExpediente({
         fuero: fuero.trim() || null,
         rol_cliente: rol,
         fecha_inicio: fechaISO,
-        enlace_kayen: kayen.enlace,
+        jurisdiccion,
+        enlace_kayen: jurisdiccion === 'tdf' ? leido.enlace : null,
+        enlace_portal: jurisdiccion === 'tdf' ? null : leido.enlace,
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -100,6 +104,18 @@ export function FormularioExpediente({
         valor={tipo}
         onCambio={(v) => v && cambiarTipo(v)}
       />
+      <Selector
+        etiqueta="Jurisdicción"
+        opciones={opciones(NOMBRE_JURISDICCION)}
+        valor={jurisdiccion}
+        onCambio={(v) => {
+          if (!v || v === jurisdiccion) return;
+          setJurisdiccion(v);
+          // El enlace es de un portal: no sirve para otro.
+          setEnlace('');
+        }}
+      />
+      {jurisdiccion === 'tdf' ? null : <TextoSuave chico>{SIN_PLAZOS}</TextoSuave>}
       <Campo etiqueta="Número" value={numero} onChangeText={setNumero} placeholder="Ej.: 1234/2026" />
       <Campo
         etiqueta={tipo === 'judicial' ? 'Juzgado o tribunal' : 'Organismo'}
@@ -127,18 +143,18 @@ export function FormularioExpediente({
         placeholder="dd/mm/aaaa"
         keyboardType="numbers-and-punctuation"
       />
-      {tipo === 'judicial' ? (
+      {portal ? (
         <View style={{ gap: 4 }}>
           <Campo
-            etiqueta="Enlace en Kayen (opcional)"
+            etiqueta="Enlace en el portal (opcional)"
             value={enlace}
             onChangeText={setEnlace}
-            placeholder="https://kayen.justierradelfuego.gov.ar/…"
+            placeholder={`https://…${portal.dominio}/…`}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
           />
-          <TextoSuave chico>Abrí el expediente en Kayen y copiá la dirección del navegador.</TextoSuave>
+          <TextoSuave chico>{`Abrí el expediente en ${portal.nombre} y copiá la dirección del navegador.`}</TextoSuave>
         </View>
       ) : null}
       {error ? <Aviso texto={error} /> : null}

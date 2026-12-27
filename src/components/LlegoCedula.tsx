@@ -32,6 +32,7 @@ import {
   type Proceso,
   type Propuesta,
 } from '@/lib/cedula/flujo';
+import { SIN_PLAZOS } from '@/lib/portales/portales';
 import { agendarCedula, expedientesYCasos, type CedulaCargada } from '@/lib/datos';
 import { MODELOS } from '@/lib/escritos/modelos';
 import { diasEntre, formatoCorto, formatoDiaSemana, hoyISO, leerFecha } from '@/lib/fechas';
@@ -104,7 +105,9 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
   const respuesta = respuestaElegida ?? (tipo ? respuestaInicial(tipo, proceso, tipoProceso, caratula) : 0);
   const opcionesTipo = respuestas[respuesta]?.opciones ?? [];
   const notificacion = leerFecha(fecha);
-  const propuesta = tipo
+  const propuesta = expediente && expediente.jurisdiccion !== 'tdf'
+    ? { falta: SIN_PLAZOS }
+    : tipo
     ? proponer({
         proceso,
         tipoProceso,
@@ -352,7 +355,7 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
     );
   }
   // Lo que falta del formulario se dice acá, para no pasar a una pantalla vacía.
-  const falta = faltaExpediente ?? ('falta' in propuesta ? (tipo ? propuesta.falta : 'Elegí qué te notifican.') : null);
+  const falta = faltaExpediente ?? ('falta' in propuesta ? (tipo || (expediente && expediente.jurisdiccion !== 'tdf') ? propuesta.falta : 'Elegí qué te notifican.') : null);
   return (
     <Pantalla titulo="Llegó una cédula" vista="completar">
       {formulario}

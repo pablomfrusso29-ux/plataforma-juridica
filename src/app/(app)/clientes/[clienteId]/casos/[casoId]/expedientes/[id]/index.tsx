@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 
-import { AbrirKayen } from '@/components/AbrirKayen';
+import { AbrirPortal } from '@/components/AbrirPortal';
 import { SeccionCaducidad } from '@/components/Caducidad';
 import { FilaMovimiento, FormMovimiento, SubirDocumento, type NuevoMovimiento } from '@/components/Movimientos';
 import { Desplegable, FilaVencimiento, FormVencimiento, Item, Seccion } from '@/components/secciones';
@@ -37,6 +37,7 @@ import {
   type ArchivoAdjunto,
 } from '@/lib/datos';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
+import { NOMBRE_JURISDICCION, SIN_PLAZOS } from '@/lib/portales/portales';
 import {
   NOMBRE_ROL,
   NOMBRE_TIPO_EXPEDIENTE,
@@ -96,6 +97,7 @@ export default function DetalleExpediente() {
     await recargar();
   }
 
+  const deTdf = exp.jurisdiccion === 'tdf';
   const hoy = hoyISO();
   const pendientes = datos.vencimientos.filter((v) => !v.cumplido);
   const proximo = pendientes[0];
@@ -110,6 +112,7 @@ export default function DetalleExpediente() {
         <View style={{ gap: 6 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             <Etiqueta texto={NOMBRE_TIPO_EXPEDIENTE[exp.tipo]} />
+            {deTdf ? null : <Etiqueta texto={NOMBRE_JURISDICCION[exp.jurisdiccion]} />}
             {exp.fuero ? <Etiqueta texto={exp.fuero} /> : null}
             {exp.rol_cliente ? <Etiqueta texto={`Cliente: ${NOMBRE_ROL[exp.rol_cliente]}`} /> : null}
             {exp.estado === 'archivado' ? <Etiqueta texto="Archivado" /> : null}
@@ -145,9 +148,10 @@ export default function DetalleExpediente() {
       }>
       <Stack.Screen options={{ title: exp.numero ? `Exp. ${exp.numero}` : 'Expediente' }} />
 
-      {exp.tipo === 'judicial' && exp.jurisdiccion === 'tdf' ? (
-        <AbrirKayen enlace={exp.enlace_kayen ?? null} numero={exp.numero} />
+      {exp.tipo === 'judicial' ? (
+        <AbrirPortal jurisdiccion={exp.jurisdiccion} enlace={exp.enlace_kayen ?? exp.enlace_portal ?? null} numero={exp.numero} />
       ) : null}
+      {deTdf ? null : <Aviso texto={SIN_PLAZOS} />}
 
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
 
@@ -186,17 +190,21 @@ export default function DetalleExpediente() {
                   accion(() => agregarVencimiento({ caso_id: exp.caso_id, expediente_id: id, titulo, fecha }))
                 }
               />
-              <Boton
-                titulo="Llegó una cédula"
-                chico
-                onPress={() => router.push({ pathname: '/cedula', params: { expediente: id, nueva: String(Date.now()) } })}
-              />
-              <Boton
-                titulo="Calcular un plazo"
-                variante="secundario"
-                chico
-                onPress={() => router.push({ pathname: '/plazos', params: { caso: exp.caso_id, expediente: id } })}
-              />
+              {deTdf ? (
+                <>
+                  <Boton
+                    titulo="Llegó una cédula"
+                    chico
+                    onPress={() => router.push({ pathname: '/cedula', params: { expediente: id, nueva: String(Date.now()) } })}
+                  />
+                  <Boton
+                    titulo="Calcular un plazo"
+                    variante="secundario"
+                    chico
+                    onPress={() => router.push({ pathname: '/plazos', params: { caso: exp.caso_id, expediente: id } })}
+                  />
+                </>
+              ) : null}
             </Seccion>
 
             {/* Historial */}

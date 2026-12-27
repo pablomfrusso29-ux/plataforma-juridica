@@ -9,7 +9,7 @@ import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Pantalla, Tarjeta, TextoSuave } from '@/components/ui';
 import { useVePanel } from '@/lib/administracion';
 import { useAuth } from '@/lib/auth';
-import { guardarMinutosEstimados, guardarMisDatos, minutosEstimados, misDatos, type MisDatos } from '@/lib/datos';
+import { DOMINIO_AVISOS, guardarMinutosEstimados, guardarMisDatos, minutosEstimados, misDatos, type MisDatos } from '@/lib/datos';
 import { supabase } from '@/lib/supabase';
 
 export default function Cuenta() {
@@ -29,6 +29,12 @@ export default function Cuenta() {
       {sesion ? <SeccionEstudio userId={sesion.user.id} /> : null}
       {sesion ? <DatosParaEscritos userId={sesion.user.id} /> : null}
       <SeccionCupo />
+      {DOMINIO_AVISOS ? (
+        <Seccion titulo="Avisos de los portales judiciales">
+          <TextoSuave>Recibí en la app los avisos por correo del PJN y de la MEV.</TextoSuave>
+          <Boton titulo="Configurar los avisos" variante="secundario" chico onPress={() => router.push('/avisos-portales')} />
+        </Seccion>
+      ) : null}
       {sesion ? <MinutosEstimados userId={sesion.user.id} /> : null}
       <Boton
         titulo="Cerrar sesión"

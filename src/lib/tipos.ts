@@ -1,3 +1,4 @@
+import type { Jurisdiccion } from './portales/portales';
 import type { Instancia, MotivoPausa, Promotor, TipoProceso } from './plazos/caducidad';
 
 // Tipos que reflejan las tablas de supabase/migrations.
@@ -134,11 +135,13 @@ export type Expediente = {
   tipo: TipoExpediente;
   organismo: string | null;
   fuero: string | null;
-  jurisdiccion: string;
+  jurisdiccion: Jurisdiccion;
   rol_cliente: RolParte | null;
   estado: EstadoExpediente;
   /** Dirección del expediente en Kayen (solo judiciales). */
   enlace_kayen: string | null;
+  /** Dirección en el portal oficial, si es de otra jurisdicción. */
+  enlace_portal: string | null;
   fecha_inicio: string | null;
   /** Para la caducidad de instancia (solo judiciales). */
   tipo_proceso: TipoProceso | null;
@@ -161,7 +164,7 @@ export type PausaExpediente = {
 
 export type DatosExpediente = Pick<
   Expediente,
-  'caratula' | 'numero' | 'tipo' | 'organismo' | 'fuero' | 'rol_cliente' | 'fecha_inicio' | 'enlace_kayen'
+  'caratula' | 'numero' | 'tipo' | 'organismo' | 'fuero' | 'rol_cliente' | 'fecha_inicio' | 'jurisdiccion' | 'enlace_kayen' | 'enlace_portal'
 >;
 
 export type Parte = {

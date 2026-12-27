@@ -4,7 +4,7 @@ import { Pressable, Text } from 'react-native';
 import { Item, Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Aviso, Cargando, Pantalla, TextoSuave } from '@/components/ui';
-import { listarEscritos } from '@/lib/datos';
+import { listarEscritos, obtenerExpediente } from '@/lib/datos';
 import { MODELOS } from '@/lib/escritos/modelos';
 import { formatoCorto } from '@/lib/fechas';
 import { NOMBRE_FUERO } from '@/lib/plazos';
@@ -14,13 +14,17 @@ import { useCarga } from '@/lib/useCarga';
 export default function EscritosDelExpediente() {
   const { clienteId, casoId, id } = useLocalSearchParams<{ clienteId: string; casoId: string; id: string }>();
   const { datos: escritos, error, cargando } = useCarga(() => listarEscritos(id), id);
+  const { datos: expediente, error: errorExpediente } = useCarga(() => obtenerExpediente(id), id);
+  // Los demás modelos citan normas de Tierra del Fuego.
+  const deTdf = expediente?.jurisdiccion === 'tdf';
   const ruta = '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]/escritos/[escritoId]' as const;
 
   const abrir = (escritoId: string, modelo?: string) =>
     router.push({ pathname: ruta, params: { clienteId, casoId, id, escritoId, ...(modelo ? { modelo } : {}) } });
 
-  const grupos: { titulo: string; modelos: typeof MODELOS }[] = [
-    { titulo: 'Para cualquier fuero', modelos: MODELOS.filter((m) => !m.fuero) },
+  const generales = { titulo: 'Para cualquier fuero', modelos: MODELOS.filter((m) => !m.fuero) };
+  const grupos: { titulo: string; modelos: typeof MODELOS }[] = !deTdf ? [generales] : [
+    generales,
     { titulo: NOMBRE_FUERO.civil, modelos: MODELOS.filter((m) => m.fuero === 'civil' && !m.materia) },
     { titulo: 'Familia: alimentos para los hijos', modelos: MODELOS.filter((m) => m.materia === 'alimentos') },
     { titulo: NOMBRE_FUERO.contencioso, modelos: MODELOS.filter((m) => m.fuero === 'contencioso') },
@@ -30,7 +34,7 @@ export default function EscritosDelExpediente() {
   return (
     <Pantalla>
       <Stack.Screen options={{ title: 'Escritos' }} />
-      {error ? <Aviso texto={error} /> : null}
+      {error ?? errorExpediente ? <Aviso texto={(error ?? errorExpediente)!} /> : null}
 
       <Seccion titulo="Escritos del expediente">
         {cargando && !escritos ? <Cargando /> : null}
@@ -49,6 +53,9 @@ export default function EscritosDelExpediente() {
         <TextoSuave chico>
           Los modelos se completan con los datos del expediente. Revisá siempre el texto antes de presentarlo.
         </TextoSuave>
+        {expediente && !deTdf ? (
+          <Aviso texto="Los modelos por fuero citan normas de Tierra del Fuego: en este expediente ves solo los generales." />
+        ) : null}
         {grupos.map((g) => (
           <Item key={g.titulo}>
             <Text style={{ fontSize: 13, fontWeight: '600', color: color.textoSuave }}>{g.titulo}</Text>
