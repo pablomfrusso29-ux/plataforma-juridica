@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 
@@ -12,10 +12,11 @@ import { useCarga } from '@/lib/useCarga';
 
 /** Prueba: fallos de «Despido» con texto completo, por nombre o por palabras. */
 export default function FallosDePrueba() {
+  const params = useLocalSearchParams<{ lugar?: string }>();
   const [texto, setTexto] = useState('');
   const [buscado, setBuscado] = useState('');
   const [voz, setVoz] = useState<string | null>(null);
-  const [lugar, setLugar] = useState<Lugar | null>(null);
+  const [lugar, setLugar] = useState<Lugar | null>(LUGARES.find((l) => l === params.lugar) ?? null);
 
   // Busca sola cuando se deja de escribir.
   useEffect(() => {

@@ -4,20 +4,33 @@ import { Pressable, Text, View } from 'react-native';
 
 import { InsigniaTipo } from '@/components/InsigniaTipo';
 import { MisFuentes } from '@/components/MisFuentes';
+import { SeccionesBiblioteca } from '@/components/SeccionesBiblioteca';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Cargando, Fila, Lista, Pantalla, Selector, Tarjeta, TextoSuave, estilos } from '@/components/ui';
-import { listarBiblioteca, NOMBRE_TIPO_BIBLIOTECA, type ItemBiblioteca, type TipoBiblioteca } from '@/lib/biblioteca';
+import { buscarArticulo, listarBiblioteca, NOMBRE_TIPO_BIBLIOTECA, type ItemBiblioteca, type TipoBiblioteca } from '@/lib/biblioteca';
+import { coincideCon, entender, TITULO_CCYC } from '@/lib/busquedaBiblioteca';
+import { ULTIMO_ARTICULO } from '@/lib/ccyc';
 import { veoLaPrueba } from '@/lib/fallosPrueba';
 import { formatoCorto } from '@/lib/fechas';
 import { useEsEditor } from '@/lib/editor';
+import { NOMBRE_CORTO, PROVINCIAS, valeEn, type Lugar } from '@/lib/gruposNormas';
 import { normalizar } from '@/lib/tesauro';
 import { buscarVoces, useVoces, vozPorNombre } from '@/lib/voces';
 import { useCarga } from '@/lib/useCarga';
+import { useJurisdiccion } from '@/lib/useJurisdiccion';
 
 type Vista = 'general' | 'mias';
 
 const TIPOS = Object.keys(NOMBRE_TIPO_BIBLIOTECA) as TipoBiblioteca[];
 const POR_PAGINA = 40;
+/** Normas en las que se busca un artículo cuando se escribe su número. */
+const NORMAS_POR_ARTICULO = 6;
+
+const OPCIONES_JURISDICCION: { valor: Lugar | 'todas'; etiqueta: string }[] = [
+  { valor: 'todas', etiqueta: 'Todas' },
+  { valor: 'nacion', etiqueta: 'Nación' },
+  ...PROVINCIAS.map((p) => ({ valor: p, etiqueta: NOMBRE_CORTO[p] })),
+];
 
 export default function Biblioteca() {
   // La voz elegida va en la dirección, así los chips de una ficha llevan a la búsqueda.
@@ -33,13 +46,18 @@ export default function Biblioteca() {
   const vozActual = voz ? vozPorNombre(tesauro, voz) : null;
   const [busqueda, setBusqueda] = useState('');
   const [tipo, setTipo] = useState<TipoBiblioteca | null>(null);
+  /** Solo las normas citadas en las fuentes, que tienen resumen o enlace y no el texto por artículo. */
+  const [sueltas, setSueltas] = useState(false);
   const [mostrar, setMostrar] = useState(POR_PAGINA);
 
   const q = normalizar(busqueda);
-  const todos = useMemo(() => datos ?? [], [datos]);
+  const [elegida, elegir] = useJurisdiccion();
+  const buscado = useMemo(() => entender(busqueda), [busqueda]);
+  const todos = useMemo(() => (datos ?? []).filter((i) => valeEn(i.lugar, elegida)), [datos, elegida]);
   const porVoz = voz ? todos.filter((i) => i.voces.some((v) => v.nombre === voz)) : todos;
-  const porTexto = q ? porVoz.filter((i) => coincide(i, q)) : porVoz;
-  const lista = tipo ? porTexto.filter((i) => i.tipo === tipo) : porTexto;
+  const porTexto = q ? porVoz.filter((i) => coincide(i, buscado.palabras)) : porVoz;
+  const porTipo = tipo ? porTexto.filter((i) => i.tipo === tipo) : porTexto;
+  const lista = sueltas ? porTipo.filter((i) => i.id.startsWith('r-')) : porTipo;
 
   // Cantidades por tipo y por voz, sobre lo que queda con los otros filtros.
   const cantidadTipo = contar(porTexto.map((i) => i.tipo));
@@ -70,9 +88,15 @@ export default function Biblioteca() {
   }, [q, busqueda, todasLasVoces, voz, tesauro]);
 
   const hayFiltro = !!(q || tipo || voz);
+  const fallosPorLugar = contar(todos.filter((i) => i.tipo === 'fallo').map((i) => i.lugar));
+  const verTipo = (t: TipoBiblioteca | null, citadas = false) => {
+    setTipo(t);
+    setSueltas(citadas);
+    setMostrar(POR_PAGINA);
+  };
 
   return (
-    <Pantalla doble titulo="Biblioteca">
+    <Pantalla doble titulo="Biblioteca" vista={hayFiltro ? 'lista' : 'indice'}>
       <Selector<Vista>
         opciones={[
           { valor: 'general', etiqueta: 'Normas, fallos y dictámenes' },
@@ -86,50 +110,6 @@ export default function Biblioteca() {
         <MisFuentes />
       ) : (
         <>
-          <Lista>
-            <Fila onPress={() => router.push({ pathname: '/biblioteca/ccyc/[articulo]', params: { articulo: '1' } })}>
-              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-                <InsigniaTipo tipo="norma" chica />
-                <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>
-                  Código Civil y Comercial comentado
-                </Text>
-              </View>
-              <TextoSuave chico>Texto oficial de la Ley 26.994 y el comentario de Infojus (ed. 2022), artículo por artículo.</TextoSuave>
-            </Fila>
-            <Fila onPress={() => router.push('/biblioteca/leyes-tdf')}>
-              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-                <InsigniaTipo tipo="norma" chica />
-                <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>Leyes de Tierra del Fuego</Text>
-              </View>
-              <TextoSuave chico>Todas las leyes provinciales y territoriales, por número o tema, y si están vigentes.</TextoSuave>
-            </Fila>
-            <Fila onPress={() => router.push('/biblioteca/otras-provincias')}>
-              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-                <InsigniaTipo tipo="norma" chica />
-                <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>Leyes de otras provincias</Text>
-              </View>
-              <TextoSuave chico>Las principales de Mendoza, Buenos Aires, CABA y Córdoba, con su texto por artículo.</TextoSuave>
-            </Fila>
-            <Fila onPress={() => router.push('/biblioteca/fallos')}>
-              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-                <InsigniaTipo tipo="fallo" chica />
-                <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>Fallos de Tierra del Fuego</Text>
-              </View>
-              <TextoSuave chico>Índice propio de los fallos que publica el Poder Judicial, con sumario y enlace oficial.</TextoSuave>
-            </Fila>
-            {enPrueba ? (
-              <Fila onPress={() => router.push('/biblioteca/fallos-prueba')}>
-                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-                  <InsigniaTipo tipo="fallo" chica />
-                  <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>Fallos de despido (prueba)</Text>
-                </View>
-                <TextoSuave chico>Fallos de Córdoba con su texto completo. Se buscan por nombre, aunque esté mal escrito, o por palabras.</TextoSuave>
-              </Fila>
-            ) : null}
-          </Lista>
-          {editor ? (
-            <Boton titulo="Revisar voces sugeridas" variante="secundario" onPress={() => router.push('/biblioteca/revisar')} />
-          ) : null}
           <Campo
             etiqueta="Buscar"
             value={busqueda}
@@ -137,8 +117,17 @@ export default function Biblioteca() {
               setBusqueda(t);
               setMostrar(POR_PAGINA);
             }}
-            placeholder="Palabra, carátula o voz del tesauro"
+            placeholder="Ej.: 24.240, ley de consumidor, art. 1757 código civil"
             autoCorrect={false}
+          />
+          <Selector<Lugar | 'todas'>
+            etiqueta="Jurisdicción"
+            opciones={OPCIONES_JURISDICCION}
+            valor={elegida ?? 'todas'}
+            onCambio={(l) => {
+              elegir(l === 'todas' ? null : l);
+              setMostrar(POR_PAGINA);
+            }}
           />
           {sugeridas.length > 0 ? (
             <View style={{ gap: 6 }}>
@@ -174,20 +163,39 @@ export default function Biblioteca() {
             </View>
           ) : null}
 
-          {datos ? (
+          {hayFiltro ? (
+            <Boton
+              titulo="‹ Volver al índice"
+              variante="texto"
+              onPress={() => {
+                setBusqueda('');
+                setVoz(null);
+                verTipo(null);
+              }}
+            />
+          ) : null}
+          {q ? <Directos {...buscado} normas={lista.filter((i) => i.id.startsWith('n-'))} /> : null}
+          {datos && hayFiltro ? (
             <Selector<TipoBiblioteca>
-              opciones={TIPOS.map((t) => ({
+              opciones={TIPOS.filter((t) => t === tipo || cantidadTipo.get(t)).map((t) => ({
                 valor: t,
                 etiqueta: `${NOMBRE_TIPO_BIBLIOTECA[t]} · ${cantidadTipo.get(t) ?? 0}`,
               }))}
               valor={tipo}
-              onCambio={(t) => {
-                setTipo(t);
-                setMostrar(POR_PAGINA);
-              }}
+              onCambio={(t) => verTipo(t)}
               permitirVacio
             />
           ) : null}
+
+          {hayFiltro ? null : (
+            <SeccionesBiblioteca
+              elegida={elegida}
+              cantidadTipo={cantidadTipo}
+              fallosPorLugar={fallosPorLugar}
+              fallosEnPrueba={!!enPrueba}
+              verTipo={verTipo}
+            />
+          )}
 
           {vocesFrecuentes.length > 0 ? (
             <View style={{ gap: 6 }}>
@@ -203,14 +211,13 @@ export default function Biblioteca() {
           {error ? <Aviso texto={`No se pudo cargar la biblioteca: ${error}`} /> : null}
           {cargando && !datos ? <Cargando /> : null}
 
-          {datos ? (
+          {datos && hayFiltro ? (
             <TextoSuave chico>
-              {hayFiltro ? `${lista.length} de ${todos.length}` : todos.length}{' '}
-              {todos.length === 1 ? 'fuente' : 'fuentes'}
+              {lista.length} de {todos.length} {todos.length === 1 ? 'fuente' : 'fuentes'}
             </TextoSuave>
           ) : null}
 
-          {datos && lista.length === 0 ? (
+          {datos && hayFiltro && lista.length === 0 ? (
             <Tarjeta>
               <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>No hay fuentes que coincidan</Text>
               {tipo === 'plenaria' ? (
@@ -219,7 +226,7 @@ export default function Biblioteca() {
             </Tarjeta>
           ) : null}
 
-          {lista.length > 0 ? (
+          {hayFiltro && lista.length > 0 ? (
             <Lista>
               {lista.slice(0, mostrar).map((i) => (
                 <Fila key={i.id} onPress={() => router.push({ pathname: '/biblioteca/[id]', params: { id: i.id } })}>
@@ -241,8 +248,11 @@ export default function Biblioteca() {
               ))}
             </Lista>
           ) : null}
-          {lista.length > mostrar ? (
+          {hayFiltro && lista.length > mostrar ? (
             <Boton titulo={`Mostrar más (${lista.length - mostrar})`} variante="secundario" onPress={() => setMostrar(mostrar + POR_PAGINA)} />
+          ) : null}
+          {editor ? (
+            <Boton titulo="Revisar voces sugeridas" variante="secundario" onPress={() => router.push('/biblioteca/revisar')} />
           ) : null}
         </>
       )}
@@ -281,6 +291,36 @@ function contar<T>(valores: T[]) {
   return m;
 }
 
-function coincide(i: ItemBiblioteca, q: string) {
-  return [i.titulo, i.categoria, ...i.voces.map((v) => v.nombre)].some((t) => normalizar(t).includes(q));
+function coincide(i: ItemBiblioteca, palabras: string[]) {
+  return coincideCon(palabras, [i.titulo, i.categoria, ...i.voces.map((v) => v.nombre)]);
+}
+
+/** Lo que se nombra de forma exacta: el Civil y Comercial, o un artículo de una norma. */
+function Directos({ palabras, articulo, normas }: { palabras: string[]; articulo: string | null; normas: ItemBiblioteca[] }) {
+  const ids = articulo && palabras.length > 0 ? normas.slice(0, NORMAS_POR_ARTICULO).map((n) => n.id.slice(2)) : [];
+  const { datos } = useCarga(() => buscarArticulo(articulo ?? '', ids), `${articulo}|${ids.join()}`);
+  const enCcyc = coincideCon(palabras, [TITULO_CCYC]) && (articulo ? Number(articulo) <= ULTIMO_ARTICULO : palabras.length > 0);
+  const hallados = ids.flatMap((id) => (datos ?? []).filter((a) => a.norma_id === id));
+  if (!enCcyc && hallados.length === 0) return null;
+  return (
+    <Lista>
+      {enCcyc ? (
+        <Fila onPress={() => router.push({ pathname: '/biblioteca/ccyc/[articulo]', params: { articulo: articulo ?? '1' } })}>
+          <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>
+            {articulo ? `Art. ${articulo} · ` : ''}
+            {TITULO_CCYC}
+          </Text>
+          <TextoSuave chico>Con el comentario de Infojus, artículo por artículo.</TextoSuave>
+        </Fila>
+      ) : null}
+      {hallados.map((a) => (
+        <Fila key={a.id} onPress={() => router.push({ pathname: '/biblioteca/[id]', params: { id: `n-${a.norma_id}`, articulo: a.id } })}>
+          <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>
+            Art. {a.numero} · {normas.find((n) => n.id === `n-${a.norma_id}`)?.titulo}
+          </Text>
+          {a.epigrafe ? <TextoSuave chico>{a.epigrafe}</TextoSuave> : null}
+        </Fila>
+      ))}
+    </Lista>
+  );
 }

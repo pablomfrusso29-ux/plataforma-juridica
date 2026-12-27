@@ -8,6 +8,7 @@ import { Aviso, Boton, Campo, Cargando, Fila, Lista, Pantalla, Selector, TextoSu
 import { listarCatalogo } from '@/lib/catalogo';
 import { estadoDe, filtrarCatalogo, NOMBRE_ESTADO, nombreDe, type EstadoNorma } from '@/lib/catalogoFiltros';
 import { formatoCorto } from '@/lib/fechas';
+import { grupoDe } from '@/lib/gruposNormas';
 import { useCarga } from '@/lib/useCarga';
 
 const ESTADOS = Object.keys(NOMBRE_ESTADO) as EstadoNorma[];
@@ -19,7 +20,13 @@ export default function LeyesTdf() {
   const [busqueda, setBusqueda] = useState('');
   const [estado, setEstado] = useState<EstadoNorma | null>(null);
   const [mostrar, setMostrar] = useState(POR_PAGINA);
-  const lista = useMemo(() => filtrarCatalogo(datos ?? [], busqueda, estado), [datos, busqueda, estado]);
+  // Los códigos y la Constitución que tienen texto van en su propio grupo.
+  const leyes = useMemo(() => (datos ?? []).filter((n) => !n.norma_id || grupoDe(n) === 'leyes'), [datos]);
+  const lista = useMemo(() => filtrarCatalogo(leyes, busqueda, estado), [leyes, busqueda, estado]);
+  const enOtroGrupo = useMemo(
+    () => (busqueda.trim() ? filtrarCatalogo((datos ?? []).filter((n) => !leyes.includes(n)), busqueda, estado) : []),
+    [datos, leyes, busqueda, estado],
+  );
 
   return (
     <Pantalla
@@ -53,7 +60,17 @@ export default function LeyesTdf() {
       />
       {error ? <Aviso texto={`No se pudo cargar el índice: ${error}`} /> : null}
       {cargando && !datos ? <Cargando /> : null}
-      {datos ? <TextoSuave chico>{lista.length} de {datos.length} normas</TextoSuave> : null}
+      {datos ? <TextoSuave chico>{lista.length} de {leyes.length} leyes</TextoSuave> : null}
+      {enOtroGrupo.length > 0 ? (
+        <Lista titulo="En Códigos y Constituciones">
+          {enOtroGrupo.map((n) => (
+            <Fila key={n.saij_id} onPress={() => router.push({ pathname: '/biblioteca/[id]', params: { id: `n-${n.norma_id}` } })}>
+              <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>{nombreDe(n)}</Text>
+              <Text style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>{n.titulo}</Text>
+            </Fila>
+          ))}
+        </Lista>
+      ) : null}
       {lista.length > 0 ? (
         <Lista>
           {lista.slice(0, mostrar).map((n) => (
