@@ -103,6 +103,13 @@ export default function Biblioteca() {
               </View>
               <TextoSuave chico>Todas las leyes provinciales y territoriales, por número o tema, y si están vigentes.</TextoSuave>
             </Fila>
+            <Fila onPress={() => router.push('/biblioteca/otras-provincias')}>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                <InsigniaTipo tipo="norma" chica />
+                <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: color.texto }}>Leyes de otras provincias</Text>
+              </View>
+              <TextoSuave chico>Las principales de Mendoza, Buenos Aires, CABA y Córdoba, con su texto por artículo.</TextoSuave>
+            </Fila>
             <Fila onPress={() => router.push('/biblioteca/fallos')}>
               <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
                 <InsigniaTipo tipo="fallo" chica />

@@ -44,8 +44,8 @@ LEY_1070 = '1070'
 PROVINCIA_DESDE = '1992-01-01'
 
 ARTICULO = re.compile(
-    r'^\s*\(?(\*?)\)?\s*["“”«]?\s*(?:art[íi]{0,2}(?:culo)?s?|a[rtiíucl]{4,8}o|rt[íi]culo)\.?\s*(\d+|la(?=\.-))\s*(?:[°ºª]|[oO](?=[\s.\-]))?\s*(bis|ter|qu[aá]ter|quinquies|sexies)?\s*[°º]?'
-    r'(?:\s*[.:,;\-–][\s.:\-–]*|\s+(?!(?:de|del|de la|inc\w*|in|y|e|a|al|que|se)\b))(.*)$',
+    r'^\s*\(?(\*?)\)?\s*["“”«]?\s*(?:art[íi]{0,2}(?:culo)?[sl]?|a[rtiíucl]{4,8}o|rt[íi]culo)\.?\s*(\d+|la(?=\.-))\s*(?:[°ºª]|[oO](?=[\s.\-]))?\s*(bis|ter|qu[aá]ter|quinquies|sexies)?\s*[°º]?'
+    r'(?:\s*[.:,;\-–][\s.:\-–]*|\s+(?!(?:de|del|de la|inc\w*|in|y|e|a|al|que|se|cpp)\b(?!\))))(.*)$',
     re.I | re.S,
 )
 # «Objeto Artículo 1°.- …»: el epígrafe pegado al artículo.
@@ -193,6 +193,8 @@ def leer(pagina):
     parrafos = [(m[1] or '', limpio(m[2])) for m in re.finditer(r"<p(?: class='([^']*)')?>(.*?)</p>", a, re.S)]
     parrafos = [(c, t) for c, t in parrafos if t and 'firmantes' not in c]
     parrafos = [(c, descruzar(t)) for c, t in parrafos]
+    # «Artículo 72º DE LA FORMA…»: el epígrafe en mayúsculas, sin punto antes.
+    parrafos = [(c, re.sub(r'^(Art[íi]culo \d+ ?[°º]) (?=[A-ZÁÉÍÓÚÑ]{2,} )', r'\1.- ', t)) for c, t in parrafos]
     parrafos = [('titulo-particion' if c == 'texto-articulo' and re.match(r'CAPÍTULO [IVX]+ [A-ZÁ ]+$', t) else c, t) for c, t in parrafos]
     # «ARTICULO.- …»: al primer artículo le falta el número.
     primero = next((i for i, (c, t) in enumerate(parrafos) if c == 'texto-articulo'), None)
@@ -262,7 +264,10 @@ def leer(pagina):
         if k:
             n, suf, m = k
             despues = [j for j, q in cands.items() if j > i and q[:2] == k[:2]]
-            if comillas[i] and any(not comillas[j] for j in despues):
+            # Una comilla suelta en el articulado: el que sigue continúa la cuenta.
+            siguiente = next((q[0] for j, q in cands.items() if j > i and not comillas[j]), None)
+            suelta = n == ultimo + 1 and siguiente == n + 1
+            if comillas[i] and not suelta and any(not comillas[j] for j in despues):
                 avisos.append(f'«Artículo {n}» quedó dentro del art. {ultimo}')
             elif ajeno is not None and n == ajeno + 1 and despues:
                 ajeno = n

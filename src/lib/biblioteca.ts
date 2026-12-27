@@ -4,6 +4,7 @@
 // editor y solo se muestran los validados.
 
 import { formatoCorto } from './fechas';
+import { ambitoDe, PROVINCIAS, type LeyProvincial } from './leyesProvincias';
 import { supabase } from './supabase';
 import type { TipoFuente } from './tipos';
 import { vocesDeFuente, vocesDeFuentes, type VozDeFuente } from './voces';
@@ -211,6 +212,17 @@ export async function todasLasNormas<T>(columnas: string): Promise<T[]> {
     filas.push(...lote);
     if (lote.length < pagina) return filas;
   }
+}
+
+/** Las leyes principales de otras provincias, en el orden en que se eligieron. */
+export async function listarLeyesDeProvincias(): Promise<LeyProvincial[]> {
+  const r = await supabase
+    .from('biblioteca_normas')
+    .select('id, titulo, ambito, sancion')
+    .in('ambito', PROVINCIAS.map(ambitoDe))
+    .order('orden');
+  if (r.error) throw new Error(r.error.message);
+  return r.data as LeyProvincial[];
 }
 
 /** Todo lo que se puede listar: normas primero, después las referencias. */
