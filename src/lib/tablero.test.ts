@@ -287,6 +287,25 @@ test('el informe trae todas las secciones, la leyenda y Â«sin fuente encontradaÂ
   assert.ok(!html.includes('<script'));
 });
 
+test('en el informe, un contraargumento ya llevado a los argumentos no se repite', () => {
+  const p = problema({ contraargumentos: [{ argumento: 'Falta reclamo previo.', respuesta: 'Hubo tres.' }, { argumento: 'Es menor.', respuesta: 'No lo es.' }] });
+  const texto = armarInforme({
+    consulta: { titulo: 'Filtraciones', fecha: '2026-12-20', analisis_resumen: null },
+    problemas: [p],
+    fuentes: [],
+    voces: {},
+    argumentos: [
+      { id: 'a', problema_id: p.id, orden: 1, titulo: 'Responde el consorcio', fundamento: '', objecion: 'Falta reclamo previo.', respuesta: 'Hubo tres.', argumento_fuentes: [] },
+      { id: 'b', problema_id: 'otro', orden: 1, titulo: 'De otro problema', fundamento: '', objecion: '', respuesta: '', argumento_fuentes: [] },
+    ],
+    hoy: '2026-12-20',
+  });
+  assert.ok(texto.includes('### Argumentos\n\n1. Responde el consorcio'));
+  assert.ok(!texto.includes('De otro problema'));
+  assert.equal(texto.split('Falta reclamo previo.').length, 2);
+  assert.ok(texto.includes('- Es menor. Respuesta: No lo es.'));
+});
+
 test('el escrito vuelca hechos y citas, y marca lo que falta', () => {
   const e = ESCRITOS.find((x) => x.id === 'carta-documento-intimacion')!;
   const t = armarEscrito(e, problema(), [fuente(), fuente({ posicion: 'en_contra' })], '2026-12-20');
