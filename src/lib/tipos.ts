@@ -379,6 +379,8 @@ export type Fuente = {
   texto: string | null;
   voces: string[];
   verificada: boolean;
+  /** Cuándo se cotejó. Falta si la base no tiene la migración, y es null si se cotejó antes. */
+  verificada_el?: string | null;
   created_at: string;
   updated_at: string;
 };

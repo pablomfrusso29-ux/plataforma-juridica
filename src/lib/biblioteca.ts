@@ -4,9 +4,9 @@
 // editor y solo se muestran los validados.
 
 import { formatoCorto } from './fechas';
-import { lugarDe, lugarDeFallo, type Lugar, type NormaListada } from './gruposNormas';
+import { lugarDe, lugarDeFallo, type Lugar } from './gruposNormas';
 import { supabase } from './supabase';
-import type { TipoFuente } from './tipos';
+import type { PosicionFuente, TipoFuente } from './tipos';
 import { vocesDeFuente, vocesDeFuentes, type VozDeFuente } from './voces';
 
 export type TipoBiblioteca = 'norma' | 'fallo' | 'plenaria' | 'dictamen' | 'doctrina';
@@ -58,6 +58,8 @@ export type ItemBiblioteca = {
   url: string | null;
   /** La Nación o la provincia de la norma o del tribunal, si se sabe. */
   lugar: Lugar | null;
+  /** Dónde rige, como figura en la carga. Solo en las normas. */
+  ambito: string | null;
 };
 
 export type Sumario = {
@@ -182,6 +184,7 @@ function itemDeReferencia(r: FilaReferencia, voces: VozDeFuente[]): ItemBibliote
     voces,
     url: enlacePublico(r.url),
     lugar: tipoDeCategoria(r.categoria) === 'fallo' ? lugarDeFallo(r.titulo) : null,
+    ambito: null,
   };
 }
 
@@ -195,6 +198,7 @@ function itemDeNorma(n: FilaNorma, voces: VozDeFuente[]): ItemBiblioteca {
     voces,
     url: enlacePublico(n.url),
     lugar: lugarDe(n.ambito),
+    ambito: n.ambito,
   };
 }
 
@@ -218,19 +222,6 @@ export async function todasLasNormas<T>(columnas: string): Promise<T[]> {
   }
 }
 
-/** Todas las normas con texto, para ubicarlas por grupo y jurisdicción. */
-export const listarNormas = () => todasLasNormas<NormaListada>('id, tipo, titulo, ambito, sancion');
-
-/** Los fallos citados en las normas, con el lugar de su tribunal. */
-export async function listarFallosCitados(): Promise<ItemBiblioteca[]> {
-  const r = await referenciasVisibles(COLUMNAS_LISTA)
-    .ilike('categoria', 'jurisprudencia%')
-    .order('fecha', { ascending: false, nullsFirst: false })
-    .order('id');
-  if (r.error) throw new Error(r.error.message);
-  return (r.data as unknown as FilaReferencia[]).map((f) => itemDeReferencia(f, []));
-}
-
 export type ArticuloHallado = { id: string; numero: string; epigrafe: string | null; norma_id: string };
 
 /** El artículo de ese número en cada una de esas normas, si existe. */
@@ -243,6 +234,13 @@ export async function buscarArticulo(numero: string, normaIds: string[]): Promis
     .ilike('numero', numero);
   if (r.error) throw new Error(r.error.message);
   return r.data as ArticuloHallado[];
+}
+
+/** La última lista cargada, para que una ficha no la vuelva a pedir entera. */
+let enMemoria: ItemBiblioteca[] | null = null;
+
+export async function bibliotecaEnMemoria(): Promise<ItemBiblioteca[]> {
+  return enMemoria ?? listarBiblioteca();
 }
 
 /** Todo lo que se puede listar: normas primero, después las referencias. */
@@ -263,10 +261,11 @@ export async function listarBiblioteca(): Promise<ItemBiblioteca[]> {
     if (filas.length < pagina) break;
   }
   const [vocesNormas, vocesReferencias] = await Promise.all([vocesDeFuentes('norma'), vocesDeFuentes('referencia')]);
-  return [
+  enMemoria = [
     ...normas.map((n) => itemDeNorma(n, vocesNormas.get(n.id) ?? [])),
     ...referencias.map((r) => itemDeReferencia(r, vocesReferencias.get(String(r.id)) ?? [])),
   ];
+  return enMemoria;
 }
 
 /** Tribunal u organismo, deducido de la categoría y del título. */
@@ -352,9 +351,7 @@ async function sumariosValidados(refId: number): Promise<Sumario[]> {
 }
 
 async function fichaDeNorma(normaId: string): Promise<Ficha | null> {
-  const n = await supabase.from('biblioteca_normas').select(COLUMNAS_NORMA).eq('id', normaId).maybeSingle();
-  if (n.error) throw new Error(n.error.message);
-  const fila = n.data as FilaNorma | null;
+  const fila = await filaDeNorma(normaId);
   if (!fila) return null;
   // El servidor devuelve hasta 1000 filas por pedido, y el Código Aduanero tiene más.
   const articulos: Articulo[] = [];
@@ -369,7 +366,16 @@ async function fichaDeNorma(normaId: string): Promise<Ficha | null> {
     articulos.push(...(a.data as Articulo[]));
     if (a.data.length < 1000) break;
   }
-  const voces = await vocesDeFuente('norma', normaId);
+  return armarFichaDeNorma(fila, await vocesDeFuente('norma', normaId), articulos);
+}
+
+async function filaDeNorma(normaId: string): Promise<FilaNorma | null> {
+  const n = await supabase.from('biblioteca_normas').select(COLUMNAS_NORMA).eq('id', normaId).maybeSingle();
+  if (n.error) throw new Error(n.error.message);
+  return n.data as FilaNorma | null;
+}
+
+function armarFichaDeNorma(fila: FilaNorma, voces: VozDeFuente[], articulos: Articulo[]): Ficha {
   const fechas = [
     fila.sancion && `Sanción ${fila.sancion}`,
     fila.promulgacion && `promulgación ${fila.promulgacion}`,
@@ -388,6 +394,101 @@ async function fichaDeNorma(normaId: string): Promise<Ficha | null> {
   };
 }
 
+/** Lo que muestra la ficha lateral: sin todo el articulado, para que abra rápido. */
+export type Resumen = {
+  ficha: Ficha;
+  cantidadArticulos: number;
+  /** De qué texto salió y cuándo se consultó. */
+  vigenteSegun: string | null;
+};
+
+export async function obtenerResumen(id: string): Promise<Resumen | null> {
+  if (!id.startsWith('n-')) {
+    const ficha = await obtenerFicha(id);
+    return ficha ? { ficha, cantidadArticulos: 0, vigenteSegun: null } : null;
+  }
+  const normaId = id.slice(2);
+  const [fila, voces, a] = await Promise.all([
+    filaDeNorma(normaId),
+    vocesDeFuente('norma', normaId),
+    supabase
+      .from('biblioteca_articulos')
+      .select('id, orden, numero, epigrafe, ubicacion, texto_vigente, derogado, vigente_segun', { count: 'exact' })
+      .eq('norma_id', normaId)
+      .gt('orden', 0)
+      .order('orden')
+      .limit(1),
+  ]);
+  if (a.error) throw new Error(a.error.message);
+  if (!fila) return null;
+  const primeros = a.data as (Articulo & { vigente_segun: string | null })[];
+  return {
+    ficha: armarFichaDeNorma(fila, voces, primeros),
+    cantidadArticulos: a.count ?? primeros.length,
+    vigenteSegun: primeros[0]?.vigente_segun ?? null,
+  };
+}
+
+/** Un problema del abogado que usa la fuente. */
+export type ProblemaConFuente = {
+  id: string;
+  titulo: string;
+  posicion: PosicionFuente;
+  consultaId: string;
+  clienteId: string;
+  cliente: string | null;
+};
+
+export type UsoDeFuente = {
+  problemas: ProblemaConFuente[];
+  /** La copia en «Mis fuentes», si está guardada. */
+  mia: { id: string; verificada: boolean; verificada_el?: string | null } | null;
+};
+
+type FilaUso = {
+  posicion: PosicionFuente;
+  problemas: {
+    id: string;
+    titulo: string;
+    consulta_id: string;
+    consultas: { cliente_id: string; clientes: { nombre: string } | null } | null;
+  } | null;
+};
+
+/** Dónde usa el abogado una fuente de la Biblioteca y si la tiene guardada. */
+export async function usoDeFuente(id: string, url: string | null): Promise<UsoDeFuente> {
+  const deProblemas = supabase
+    .from('problema_fuentes')
+    .select('posicion, problemas!inner(id, titulo, consulta_id, consultas(cliente_id, clientes(nombre)))')
+    .eq('origen', 'biblioteca')
+    .or('decision.is.null,decision.neq.descartada')
+    .order('orden');
+  const [p, m] = await Promise.all([
+    id.startsWith('n-')
+      ? // Una norma se usa por sus artículos; las referencias que cuelgan de ella no cuentan.
+        deProblemas.eq('norma_id', id.slice(2)).in('fuente_tipo', ['norma', 'articulo', 'reglamentacion'])
+      : deProblemas.eq('fuente_tipo', 'referencia').eq('fuente_id', id.slice(2)),
+    url ? supabase.from('fuentes').select('*').eq('url', url).limit(1) : Promise.resolve({ data: [], error: null }),
+  ]);
+  const error = p.error ?? m.error;
+  if (error) throw new Error(error.message);
+  const problemas = new Map<string, ProblemaConFuente>();
+  for (const f of p.data as unknown as FilaUso[]) {
+    const x = f.problemas;
+    // Varios artículos de la misma norma en un problema cuentan una sola vez.
+    if (!x?.consultas || problemas.has(x.id)) continue;
+    problemas.set(x.id, {
+      id: x.id,
+      titulo: x.titulo,
+      posicion: f.posicion,
+      consultaId: x.consulta_id,
+      clienteId: x.consultas.cliente_id,
+      cliente: x.consultas.clientes?.nombre ?? null,
+    });
+  }
+  return { problemas: [...problemas.values()], mia: (m.data as UsoDeFuente['mia'][])[0] ?? null };
+}
+
 /** Cita formal para pegar en un escrito. */
 export function citaFormal(f: Ficha): string {
   const partes = [f.organo && f.organo !== f.categoria ? f.organo : null, `«${f.titulo}»`, f.identificacion];
@@ -399,36 +500,38 @@ export function citaFormal(f: Ficha): string {
 }
 
 /**
- * Agrega la fuente a un caso. La biblioteca personal (tabla fuentes) guarda
- * una copia con su enlace; si ya estaba, se reusa. Devuelve false si ya
- * estaba vinculada a ese caso.
+ * Guarda la fuente en la biblioteca personal (tabla fuentes), con su enlace.
+ * Si ya estaba, la reusa. Devuelve su id.
  */
-export async function agregarAlCaso(f: Ficha, casoId: string, nota: string | null): Promise<boolean> {
+export async function guardarEnMisFuentes(f: Ficha): Promise<string> {
   const url = enlacePublico(f.url);
-  if (!url) throw new Error('Esta fuente no tiene enlace público, así que no se puede agregar al caso.');
+  if (!url) throw new Error('Esta fuente no tiene enlace público, así que no se puede guardar.');
 
   const ya = await supabase.from('fuentes').select('id').eq('url', url).limit(1);
   if (ya.error) throw new Error(ya.error.message);
-  let fuenteId = (ya.data as { id: string }[])[0]?.id;
-  if (!fuenteId) {
-    const nueva = await supabase
-      .from('fuentes')
-      .insert({
-        tipo: TIPO_FUENTE[f.tipo],
-        titulo: citaFormal(f).replace(/\. Disponible en: .*$/, ''),
-        organismo: f.organo,
-        fecha: f.fecha,
-        identificador: f.identificacion,
-        url,
-        sumario: f.sumarios[0]?.regla ?? null,
-        voces: f.voces.filter((v) => !v.sugerida).map((v) => v.nombre),
-      })
-      .select('id')
-      .single();
-    if (nueva.error) throw new Error(nueva.error.message);
-    fuenteId = (nueva.data as { id: string }).id;
-  }
+  const guardada = (ya.data as { id: string }[])[0]?.id;
+  if (guardada) return guardada;
+  const nueva = await supabase
+    .from('fuentes')
+    .insert({
+      tipo: TIPO_FUENTE[f.tipo],
+      titulo: citaFormal(f).replace(/\. Disponible en: .*$/, ''),
+      organismo: f.organo,
+      fecha: f.fecha,
+      identificador: f.identificacion,
+      url,
+      sumario: f.sumarios[0]?.regla ?? null,
+      voces: f.voces.filter((v) => !v.sugerida).map((v) => v.nombre),
+    })
+    .select('id')
+    .single();
+  if (nueva.error) throw new Error(nueva.error.message);
+  return (nueva.data as { id: string }).id;
+}
 
+/** Agrega la fuente a un caso. Devuelve false si ya estaba vinculada a ese caso. */
+export async function agregarAlCaso(f: Ficha, casoId: string, nota: string | null): Promise<boolean> {
+  const fuenteId = await guardarEnMisFuentes(f);
   const v = await supabase.from('caso_fuentes').insert({ caso_id: casoId, fuente_id: fuenteId, nota });
   if (v.error) {
     // 23505: ya estaba vinculada a ese caso.
