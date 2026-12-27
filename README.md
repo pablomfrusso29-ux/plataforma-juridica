@@ -395,10 +395,11 @@ paso dice qué regímenes especiales toca el problema (`REGIMENES`) y se leen
 solo sus normas y, si hace falta,
 se recortan los textos más largos (`LARGO_PEDIDO`).
 
-Supabase apaga cada corrida a los 150 segundos (400 en el plan Pro). Un escrito
-largo no entra en una: `redactar` guarda los párrafos completos y pide otra
+Supabase apaga cada corrida a los 400 segundos (150 en el plan gratis: si se
+vuelve a ese plan, hay que bajar `FIN_DE_LA_CORRIDA`). Si un escrito no entra, `redactar` guarda los párrafos completos y pide otra
 corrida (`redactar_seguir`) que sigue desde ahí, y descuenta del cupo una sola
-vez, al terminar.
+vez, al terminar. El análisis, el reparto de respuestas y el resumen de una
+entrevista se repiten en otra corrida, hasta tres veces, con la IA pensando menos.
 
 Dos de sus acciones:
 

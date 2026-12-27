@@ -34,7 +34,7 @@ export function estadoDeFaltaSaber(
 }
 
 /** Un reparto que lleva más que esto se da por cortado (igual que en el servidor). */
-const SEGUNDOS_DEL_REPARTO = 180;
+const SEGUNDOS_DEL_REPARTO = 420;
 
 export type PasoDeCarga =
   /** Hay que pedirle al servidor el próximo paso. */

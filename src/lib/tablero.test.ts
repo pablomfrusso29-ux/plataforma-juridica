@@ -184,7 +184,7 @@ test('el avance dice en qué paso va, cuánto falta y avisa si se demora', () =>
   assert.match(demorado?.falta ?? '', /sigue en marcha/);
   assert.ok((demorado?.fraccion ?? 1) < 1);
   assert.equal(avanceDelTablero({ tablero_estado: 'listo', tablero_iniciado_at: hace(5) }, ahora), null);
-  assert.equal(avanceDelTablero({ tablero_estado: 'web', tablero_iniciado_at: hace(300) }, ahora), null);
+  assert.equal(avanceDelTablero({ tablero_estado: 'web', tablero_iniciado_at: hace(450) }, ahora), null);
 });
 
 test('un armado cortado muestra el error y conserva lo que ya se encontró', () => {
@@ -192,8 +192,8 @@ test('un armado cortado muestra el error y conserva lo que ya se encontró', () 
   const enCurso = { tablero_estado: 'web' as const, tablero_error: null, tablero_iniciado_at: '2026-12-20T11:58:00Z' };
   assert.equal(errorDelTablero(enCurso, ahora), null);
   assert.equal(tableroEnCurso(enCurso, ahora), true);
-  // Supabase corta a los 150 segundos sin avisar: pasados los 180, se da por cortado.
-  const cortado = { ...enCurso, tablero_iniciado_at: '2026-12-20T11:56:50Z' };
+  // Supabase corta a los 400 segundos sin avisar: pasados los 420, se da por cortado.
+  const cortado = { ...enCurso, tablero_iniciado_at: '2026-12-20T11:52:50Z' };
   assert.match(errorDelTablero(cortado, ahora) ?? '', /se cortó/);
   assert.equal(tableroEnCurso(cortado, ahora), false);
   assert.equal(estadoSeccion(cortado, 'Fallos', ahora).tipo, 'error');
@@ -501,7 +501,7 @@ test('los problemas de la consulta se separan con Haiku, y con el otro modelo so
   const fn = leer('supabase/functions/analizar-consulta/index.ts');
   const analizar = fn.slice(fn.indexOf('async function analizar('), fn.indexOf('// --- Búsqueda de fuentes'));
   assert.match(fn, /MODELO_PROBLEMAS = MODELOS_TABLERO\.haiku/);
-  assert.match(analizar, /await pedir\(MODELO_PROBLEMAS\);\s*if \(respuesta\.stop_reason === 'refusal'\)/);
+  assert.match(analizar, /await pedir\(MODELO_PROBLEMAS\);\s*if \(respuesta\?\.stop_reason === 'refusal'\)/);
   assert.equal(analizar.match(/pedir\(MODELO\)/g)?.length, 1);
 });
 

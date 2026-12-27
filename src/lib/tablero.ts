@@ -84,7 +84,7 @@ export type EstadoSeccion =
 export const MINUTOS_REINTENTO = 10;
 
 /** Cada paso del tablero dura menos que esto; si lo pasa, se cortó (igual que en el servidor). */
-export const SEGUNDOS_POR_PASO = 180;
+export const SEGUNDOS_POR_PASO = 420;
 
 export function tableroTrabado(p: Pick<Problema, 'tablero_estado' | 'tablero_iniciado_at'>, ahora: number): boolean {
   return (
