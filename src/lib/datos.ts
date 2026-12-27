@@ -31,6 +31,7 @@ import type {
   DocumentoConsulta,
   EscritoProblema,
   Argumento,
+  CampoSugerido,
   CargaRespuestas,
   FuenteProblema,
   PapelFuente,
@@ -777,7 +778,7 @@ export async function marcarFuentePorVoces(
 async function listarArgumentos(problemaIds: string[]): Promise<Argumento[] | null> {
   const r = await supabase
     .from('problema_argumentos')
-    .select('id, problema_id, orden, titulo, fundamento, objecion, respuesta, argumento_fuentes(fuente_id, papel)')
+    .select('id, problema_id, orden, titulo, fundamento, objecion, respuesta, sugeridos, argumento_fuentes(fuente_id, papel)')
     .in('problema_id', problemaIds)
     .order('orden')
     .order('created_at');
@@ -824,6 +825,16 @@ export async function crearArgumentos(problemaId: string, textos: Partial<Textos
 export async function guardarArgumento(id: string, cambios: Partial<TextosArgumento>) {
   const r = o(await supabase.from('problema_argumentos').update(cambios).eq('id', id).select('id')) as { id: string }[];
   if (r.length === 0) throw new Error('El argumento ya no existe.');
+}
+
+/** Pide a la IA el título y el fundamento que les faltan. No usa el cupo ni pisa lo escrito. */
+export async function proponerArgumentos(problemaId: string, ids: string[]) {
+  await llamarServidor({ problema_id: problemaId, argumentos: ids, accion: 'proponer_argumentos' }, 'analizar-consulta');
+}
+
+/** Da por bueno lo que propuso la IA; `quedan` es lo que falta revisar. */
+export async function aprobarSugeridos(id: string, quedan: CampoSugerido[]) {
+  o(await supabase.from('problema_argumentos').update({ sugeridos: quedan }).eq('id', id).select('id'));
 }
 
 export async function borrarArgumento(id: string) {

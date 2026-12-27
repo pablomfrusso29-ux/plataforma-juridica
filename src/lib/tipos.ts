@@ -645,6 +645,8 @@ export type MarcaDeFuente = 'a_favor' | 'en_contra' | 'descartada';
 
 export type PapelFuente = 'fundamento' | 'objecion';
 
+export type CampoSugerido = 'titulo' | 'fundamento';
+
 export type TextosArgumento = { titulo: string; fundamento: string; objecion: string; respuesta: string };
 
 /** Un renglón de la matriz de argumentos (tabla problema_argumentos), con sus fuentes. */
@@ -652,6 +654,8 @@ export type Argumento = TextosArgumento & {
   id: string;
   problema_id: string;
   orden: number;
+  /** Lo que propuso la IA y el abogado todavía no revisó. */
+  sugeridos: CampoSugerido[];
   argumento_fuentes: { fuente_id: string; papel: PapelFuente }[];
 };
 

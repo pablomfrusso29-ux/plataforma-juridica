@@ -198,3 +198,9 @@ export function nombreCorto(titulo: string): { corto: string; resto: string | nu
   const m = /^(Ley|Decreto)\b(?:\s+(?:provincial|nacional|territorial))?\s+(?:N\.?\s?[º°]\s*)?(\d[\d./]*)\s+[—–-]\s+(.+),\s+(arts?\.\s.+)$/i.exec(titulo.trim());
   return m ? { corto: `${m[1]} ${m[2]}, ${m[4]}`, resto: m[3] } : { corto: titulo, resto: null };
 }
+
+/** El nombre corto y, en los fallos, la fecha: un mismo expediente puede tener más de uno. */
+export function nombreConFecha(f: Pick<FuenteProblema, 'titulo' | 'clase' | 'fecha'>): string {
+  const { corto } = nombreCorto(f.titulo);
+  return f.clase === 'Fallos' && f.fecha ? `${corto} (${f.fecha.slice(0, 10).split('-').reverse().join('/')})` : corto;
+}

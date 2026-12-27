@@ -1,7 +1,7 @@
 // Matriz de argumentos del tablero y cotejo de citas: qué le falta a cada
 // argumento, cuántas citas se cotejaron y qué trae el análisis para empezar.
 import { agruparPorClase } from './tablero';
-import { nombreCorto } from './citas';
+import { nombreConFecha } from './citas';
 import { MARCA_FALTA } from './redaccion';
 import {
   CLASES_FUENTE,
@@ -41,9 +41,28 @@ export function estadoDelArgumento(a: Argumento, fuentes: FuenteProblema[]): Est
   if (fundamento.length === 0) return falta('Falta una fuente que lo sostenga');
   if (!a.objecion.trim() && objecion.length === 0) return falta('Falta prever la objeción');
   if (!a.respuesta.trim()) return falta('Falta la respuesta');
+  if (a.sugeridos.length > 0) return falta('Falta revisar lo sugerido');
   const sinCotejar = [...fundamento, ...objecion].filter((f) => !f.cotejada_el).length;
   if (sinCotejar > 0) return falta(`${citas(sinCotejar)} sin cotejar`);
   return { texto: 'Listo', listo: true };
+}
+
+export function recorte(t: string): string {
+  const limpio = t.trim().replace(/\s+/g, ' ').replace(/\.$/, '');
+  return limpio.length > 110 ? `${limpio.slice(0, 110).replace(/\s\S*$/, '')}…` : limpio;
+}
+
+/** Cómo se nombra en una lista: sin título, por la objeción que contesta, para no confundirlo con otro. */
+export function nombreDeArgumento(a: Argumento, n: number): string {
+  if (a.titulo.trim()) return a.titulo.trim();
+  return `Argumento ${n} (sin título)${a.objecion.trim() ? `. Contesta: «${recorte(a.objecion)}»` : ''}`;
+}
+
+/** Le falta título o fundamento, y hay algo cargado de donde proponerlos. */
+export function sePuedeProponer(a: Argumento, fuentes: FuenteProblema[]): boolean {
+  const [titulo, fundamento] = [a.titulo.trim(), a.fundamento.trim()];
+  if (titulo && fundamento) return false;
+  return !!(titulo || fundamento || a.objecion.trim() || a.respuesta.trim() || fuentesDeArgumento(a, fuentes, 'fundamento').length);
 }
 
 /** Citas a la vista en el tablero (sin descartadas ni las que no tienen respaldo) y cuántas se cotejaron. */
@@ -208,7 +227,7 @@ const MARCA_SOLA = /^\[completar:[^\]]*\]$/i;
 /** La sección «Argumentos» del informe: van todos, también los incompletos. */
 export function argumentosParaInforme(argumentos: Argumento[], fuentes: FuenteProblema[]): string[] {
   return argumentos.flatMap((a, i) => {
-    const nombres = (papel: PapelFuente) => fuentesDeArgumento(a, fuentes, papel).map((f) => nombreCorto(f.titulo).corto).join('; ');
+    const nombres = (papel: PapelFuente) => fuentesDeArgumento(a, fuentes, papel).map(nombreConFecha).join('; ');
     const enContra = nombres('objecion');
     return [
       `${i + 1}. ${a.titulo.trim() || 'Argumento sin título'}`,

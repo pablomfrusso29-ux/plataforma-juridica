@@ -295,8 +295,8 @@ test('en el informe, un contraargumento ya llevado a los argumentos no se repite
     fuentes: [],
     voces: {},
     argumentos: [
-      { id: 'a', problema_id: p.id, orden: 1, titulo: 'Responde el consorcio', fundamento: '', objecion: 'Falta reclamo previo.', respuesta: 'Hubo tres.', argumento_fuentes: [] },
-      { id: 'b', problema_id: 'otro', orden: 1, titulo: 'De otro problema', fundamento: '', objecion: '', respuesta: '', argumento_fuentes: [] },
+      { id: 'a', problema_id: p.id, orden: 1, sugeridos: [], titulo: 'Responde el consorcio', fundamento: '', objecion: 'Falta reclamo previo.', respuesta: 'Hubo tres.', argumento_fuentes: [] },
+      { id: 'b', problema_id: 'otro', orden: 1, sugeridos: [], titulo: 'De otro problema', fundamento: '', objecion: '', respuesta: '', argumento_fuentes: [] },
     ],
     hoy: '2026-12-20',
   });

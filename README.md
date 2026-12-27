@@ -68,7 +68,7 @@ Al cargarle un expediente, pasa solo a «Juicio o trámite».
 | `clientes` | Persona o empresa: nombre o razón social, DNI/CUIT, teléfono, correo, domicilio, contacto |
 | `consultas` | Cada consulta del cliente: título, fecha, relato escrito y el estado y resumen del análisis |
 | `problemas` | Problemas jurídicos propuestos por el análisis: hechos, pretensión, camino, urgencia, plazos, documentos, preguntas, estado (propuesto, aceptado, descartado), caso que abrió y normas y fallos encontrados con su enlace |
-| `problema_argumentos` y `argumento_fuentes` | Matriz de argumentos del tablero: argumento, fundamento, objeción y respuesta, con las fuentes que lo sostienen o juegan en contra. El cotejo de cada cita está en `problema_fuentes.cotejada_el`. «Reanalizar» conserva las citas decididas, cotejadas o usadas en un argumento |
+| `problema_argumentos` y `argumento_fuentes` | Matriz de argumentos del tablero: argumento, fundamento, objeción y respuesta, con las fuentes que lo sostienen o juegan en contra. La IA puede proponer el título y el fundamento vacíos (`proponer_argumentos`, Haiku, sin usar el cupo); `sugeridos` dice cuáles faltan revisar. El cotejo de cada cita está en `problema_fuentes.cotejada_el`. «Reanalizar» conserva las citas decididas, cotejadas o usadas en un argumento |
 | `tareas` | Próximos pasos de cada caso |
 | `casos` | Cada asunto del cliente: título, materia, contraparte, etapa, resultado y fechas |
 | `expedientes` | Del caso. Carátula, número, tipo (judicial o administrativo), organismo, jurisdicción, fuero, rol del cliente, estado, enlace al portal judicial |
@@ -393,7 +393,14 @@ la acción `tablero`); lo demás usa Claude Opus 5.5. Para que los pedidos quede
 por debajo de los 100.000 tokens, donde Haiku cuesta la quinta parte, el primer
 paso dice qué regímenes especiales toca el problema (`REGIMENES`) y se leen
 solo sus normas y, si hace falta,
-se recortan los textos más largos (`LARGO_PEDIDO`). Dos de sus acciones:
+se recortan los textos más largos (`LARGO_PEDIDO`).
+
+Supabase apaga cada corrida a los 150 segundos (400 en el plan Pro). Un escrito
+largo no entra en una: `redactar` guarda los párrafos completos y pide otra
+corrida (`redactar_seguir`) que sigue desde ahí, y descuenta del cupo una sola
+vez, al terminar.
+
+Dos de sus acciones:
 
 - `analizar`: lee el relato, las transcripciones y los apuntes de la consulta y
   propone los problemas jurídicos. No cita normas ni fallos en este paso.
