@@ -703,7 +703,18 @@ export type EscritoProblema = {
   redactado_at: string | null;
   editado_at: string | null;
   created_at: string;
+  /** Con qué argumentos se redactó. Null si se pidió sin ellos; falta si la base no tiene la migración. */
+  argumentos?: ArgumentosDelEscrito | null;
 } & Presentacion;
+
+/** Lo que se le pide al servidor: argumentos en orden y si se contesta la objeción de cada uno. */
+export type PedidoArgumentos = { otras_fuentes: boolean; lista: { id: string; contesta: boolean }[] };
+
+/** Lo que quedó guardado con el escrito, con los párrafos que salieron de cada argumento. */
+export type ArgumentosDelEscrito = {
+  otras_fuentes: boolean;
+  lista: { id: string; titulo: string; contesta: boolean; parrafos: { papel: 'argumento' | 'objecion'; texto: string }[] }[];
+};
 
 /** Cuándo se presentó un escrito y con qué movimiento del expediente quedó. */
 export type Presentacion = {

@@ -1,6 +1,7 @@
 // Redactar un escrito desde el tablero: el abogado elige el tipo y el lado,
-// suma indicaciones si quiere, y recién al confirmar el servidor redacta el
-// proyecto (consume IA) con los hechos del problema y las fuentes del tablero.
+// tilda qué argumentos suyos van, suma indicaciones si quiere, y recién al
+// confirmar el servidor redacta el proyecto (consume IA) con los hechos del
+// problema, esos argumentos y las fuentes del tablero.
 // Después se edita, se exporta a Word o PDF, o se copia.
 import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
@@ -9,10 +10,13 @@ import { Modal, Pressable, Text, TextInput, useWindowDimensions, View } from 're
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PanelDocumento } from '@/components/CitaVerificable';
+import { ElegirArgumentos } from '@/components/ElegirArgumentos';
+import { LeerEscrito } from '@/components/LeerEscrito';
 import { Presentar } from '@/components/Presentar';
 import { Desplegable, Enlace, Item, Seccion } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Aviso, BotonBorrar, Boton, Campo, Cargando, Columnas, Pantalla, Selector, Tarjeta, TextoSuave, estilos, useEscritorio } from '@/components/ui';
+import { fuentesDelPedido, pedidoDeArgumentos, seleccionInicial, type Seleccion } from '@/lib/argumentos';
 import { nombreCorto } from '@/lib/citas';
 import { useAuth } from '@/lib/auth';
 import {
@@ -37,16 +41,17 @@ import {
 } from '@/lib/redaccion';
 import { hoyISO } from '@/lib/fechas';
 import { armarEscrito, escritoDelProblema } from '@/lib/tablero';
-import { NOMBRE_POSICION, type FuenteProblema, type Problema } from '@/lib/tipos';
+import { NOMBRE_POSICION, type Argumento, type FuenteProblema, type PedidoArgumentos, type Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
-type Params = { clienteId: string; consultaId: string; problemaId: string; tipo?: string; paso?: string; escritoId?: string };
+type Params = { clienteId: string; consultaId: string; problemaId: string; tipo?: string; paso?: string; escritoId?: string; con?: string };
 
 export default function Redactar() {
-  const { clienteId, consultaId, problemaId, tipo: tipoParam, paso, escritoId } = useLocalSearchParams<Params>();
+  const { clienteId, consultaId, problemaId, tipo: tipoParam, paso, escritoId, con } = useLocalSearchParams<Params>();
   const tablero = useCarga(() => obtenerTablero(consultaId), consultaId);
   const p = tablero.datos?.problemas.find((x) => x.id === problemaId) ?? null;
   const fuentes = tablero.datos?.fuentes.filter((f) => f.problema_id === problemaId) ?? [];
+  const argumentos = tablero.datos?.argumentos?.filter((a) => a.problema_id === problemaId) ?? [];
 
   if (tablero.cargando && !tablero.datos) {
     return (
@@ -71,6 +76,8 @@ export default function Redactar() {
       tipoInicial={tipoParam ?? null}
       paso={paso ?? null}
       fuentes={fuentes}
+      argumentos={argumentos}
+      anterior={pedidoAnterior(con)}
       onCreado={(id) =>
         router.replace({
           pathname: '/clientes/[clienteId]/consultas/[consultaId]/redactar',
@@ -81,12 +88,25 @@ export default function Redactar() {
   );
 }
 
+/** «Volver a redactar» trae lo que se había elegido. */
+function pedidoAnterior(con: string | undefined): PedidoArgumentos | null {
+  if (!con) return null;
+  try {
+    const x = JSON.parse(con) as PedidoArgumentos;
+    return Array.isArray(x?.lista) ? x : null;
+  } catch {
+    return null;
+  }
+}
+
 function Pedido({
   problema,
   ladoInicial,
   tipoInicial,
   paso,
   fuentes,
+  argumentos,
+  anterior,
   onCreado,
 }: {
   problema: Problema;
@@ -94,16 +114,22 @@ function Pedido({
   tipoInicial: string | null;
   paso: string | null;
   fuentes: FuenteProblema[];
+  argumentos: Argumento[];
+  anterior: PedidoArgumentos | null;
   onCreado: (id: string) => void;
 }) {
   const [lado, setLado] = useState<Lado>(ladoInicial);
   const [tipo, setTipo] = useState<string | null>(tipoInicial);
   const [indicaciones, setIndicaciones] = useState('');
+  const [cambiada, setCambiada] = useState<Seleccion | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const opciones = redaccionesDelLado(lado);
   const elegido = buscarRedaccion(tipo);
-  const citables = fuentesParaRedactar(fuentes);
+  const seleccion = cambiada ?? seleccionInicial(argumentos, fuentes, anterior);
+  const pedido = pedidoDeArgumentos(seleccion, argumentos);
+  const conArgumentos = pedido?.lista.length ?? 0;
+  const citables = fuentesDelPedido(fuentesParaRedactar(fuentes), argumentos, pedido);
   const sinCotejar = citables.filter((f) => f.cotejada_el === null).length;
   const sugerida = escritoDelProblema(problema);
   const plantillas = sugerida ? [sugerida, ...ESCRITOS.filter((x) => x !== sugerida)] : ESCRITOS;
@@ -143,6 +169,11 @@ function Pedido({
               valor={tipo}
               onCambio={setTipo}
             />
+            {argumentos.length > 0 ? (
+              <ElegirArgumentos argumentos={argumentos} fuentes={fuentes} seleccion={seleccion} onCambio={setCambiada} />
+            ) : (
+              <TextoSuave chico>Si escribís tus argumentos en el análisis, acá elegís con cuáles se arma el escrito.</TextoSuave>
+            )}
             <Campo
               etiqueta="Indicaciones para la redacción (opcional)"
               value={indicaciones}
@@ -152,7 +183,13 @@ function Pedido({
             />
             {error ? <Aviso texto={error} /> : null}
             <Boton
-              titulo={elegido ? elegido.boton.replace(/^Redactar/, 'Redactar proyecto de') : 'Elegí un escrito'}
+              titulo={
+                !elegido
+                  ? 'Elegí un escrito'
+                  : conArgumentos > 0
+                    ? `Redactar con ${conArgumentos === 1 ? '1 argumento' : `${conArgumentos} argumentos`}`
+                    : elegido.boton.replace(/^Redactar/, 'Redactar proyecto de')
+              }
               deshabilitado={!elegido}
               cargando={enviando}
               onPress={async () => {
@@ -160,7 +197,7 @@ function Pedido({
                 setEnviando(true);
                 setError(null);
                 try {
-                  onCreado(await pedirRedaccion({ problemaId: problema.id, tipo: elegido.id, lado, paso, indicaciones }));
+                  onCreado(await pedirRedaccion({ problemaId: problema.id, tipo: elegido.id, lado, paso, indicaciones, argumentos: pedido }));
                 } catch (e) {
                   setError(e instanceof Error ? e.message : String(e));
                   setEnviando(false);
@@ -204,10 +241,12 @@ function Pedido({
                 <Text style={{ fontSize: 15, lineHeight: 22, color: color.texto }}>{paso}</Text>
               </Seccion>
             ) : null}
-            <Seccion titulo={citables.length ? `Fuentes que va a citar (${citables.length})` : 'Fuentes que va a citar'}>
+            <Seccion titulo={citables.length ? `Fuentes que puede citar (${citables.length})` : 'Fuentes que puede citar'}>
               <TextoSuave>
                 {citables.length
-                  ? 'Solo las del tablero que no descartaste, con su pasaje verificado.'
+                  ? pedido && !pedido.otras_fuentes
+                    ? 'Solo las de los argumentos que tildaste.'
+                    : 'Solo las del tablero que no descartaste, con su pasaje verificado.'
                   : 'El tablero no tiene fuentes: el proyecto va a dejar los fundamentos para completar.'}
               </TextoSuave>
               {sinCotejar > 0 ? (
@@ -252,6 +291,7 @@ function Proyecto({
   const [aviso, setAviso] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [vista, setVista] = useState<FuenteProblema | null>(null);
+  const [modo, setModo] = useState<'leer' | 'editar'>('leer');
   const { height } = useWindowDimensions();
   const ancho = useEscritorio();
 
@@ -286,8 +326,8 @@ function Proyecto({
   const renglones = actual.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / porRenglon)), 0);
   const faltan = pendientesDelTexto(actual);
   const sinCargar = e.presentado_el ? [] : completado.sinCargar;
-  // El servidor avisa aparte las citas que no pudo verificar.
-  const avisosDeCitas = e.faltantes.filter((x) => x.startsWith('La IA marcó una cita'));
+  // El servidor avisa aparte las citas que no pudo verificar y lo que falta de los argumentos.
+  const avisosDelServidor = e.faltantes.filter((x) => x.startsWith('La IA marcó una cita') || x.startsWith('Revisá los argumentos'));
   const citadas = fuentes.filter((f) => e.fuentes_ids.includes(f.id));
 
   const conCambios = actual !== (e.texto ?? '');
@@ -358,25 +398,39 @@ function Proyecto({
                   texto={`${completado.completadas === 1 ? 'Se completó 1 dato' : `Se completaron ${completado.completadas} datos`} con lo que ya tenías cargado. Revisalos antes de presentar.`}
                 />
               ) : null}
-              <TextInput
-                value={actual}
-                onChangeText={setTexto}
-                editable={!e.presentado_el}
-                multiline
-                accessibilityLabel="Texto del escrito"
-                style={{
-                  minHeight: Math.max(420, renglones * 24 + 60),
-                  borderWidth: 1,
-                  borderColor: color.bordeFuerte,
-                  borderRadius: radio.chico,
-                  padding: 16,
-                  fontSize: 16,
-                  lineHeight: 24,
-                  color: color.texto,
-                  backgroundColor: color.superficie,
-                  textAlignVertical: 'top',
-                }}
-              />
+              {e.modelo ? (
+                <Selector
+                  opciones={[
+                    { valor: 'leer', etiqueta: 'Leer' },
+                    { valor: 'editar', etiqueta: 'Editar' },
+                  ]}
+                  valor={modo}
+                  onCambio={(v) => v && setModo(v)}
+                />
+              ) : null}
+              {e.modelo && modo === 'leer' ? (
+                <LeerEscrito texto={actual} citadas={citadas} argumentos={e.argumentos} onVer={setVista} />
+              ) : (
+                <TextInput
+                  value={actual}
+                  onChangeText={setTexto}
+                  editable={!e.presentado_el}
+                  multiline
+                  accessibilityLabel="Texto del escrito"
+                  style={{
+                    minHeight: Math.max(420, renglones * 24 + 60),
+                    borderWidth: 1,
+                    borderColor: color.bordeFuerte,
+                    borderRadius: radio.chico,
+                    padding: 16,
+                    fontSize: 16,
+                    lineHeight: 24,
+                    color: color.texto,
+                    backgroundColor: color.superficie,
+                    textAlignVertical: 'top',
+                  }}
+                />
+              )}
             </Tarjeta>
           }
           derecha={
@@ -386,10 +440,10 @@ function Proyecto({
               </Tarjeta>
             ) : (
               <>
-                {!e.presentado_el && (faltan.length > 0 || avisosDeCitas.length > 0) ? (
+                {!e.presentado_el && (faltan.length > 0 || avisosDelServidor.length > 0) ? (
                   <Seccion titulo="Para completar antes de presentar">
                     <TextoSuave chico>Están marcados «[completar: …]» en el texto.</TextoSuave>
-                    {[...faltan, ...avisosDeCitas].map((x, i) => (
+                    {[...faltan, ...avisosDelServidor].map((x, i) => (
                       <Item key={i}>
                         <Text style={{ fontSize: 15, lineHeight: 21, color: color.texto }}>{x}</Text>
                       </Item>
@@ -420,7 +474,17 @@ function Proyecto({
             variante="secundario"
             chico
             onPress={() =>
-              router.setParams({ escritoId: '', tipo: e.tipo, ...(e.paso ? { paso: e.paso } : {}) })
+              router.setParams({
+                escritoId: '',
+                tipo: e.tipo,
+                ...(e.paso ? { paso: e.paso } : {}),
+                con: e.argumentos
+                  ? JSON.stringify({
+                      otras_fuentes: e.argumentos.otras_fuentes,
+                      lista: e.argumentos.lista.map(({ id, contesta }) => ({ id, contesta })),
+                    })
+                  : '',
+              })
             }
           />
         ) : null}

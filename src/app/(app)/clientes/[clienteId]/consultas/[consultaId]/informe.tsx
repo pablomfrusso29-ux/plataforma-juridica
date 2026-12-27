@@ -31,6 +31,7 @@ export default function Informe() {
       fuentes: datos.fuentes,
       voces,
       respuestas: datos.respuestas,
+      argumentos: datos.argumentos,
       hoy: hoyISO(),
     });
   }

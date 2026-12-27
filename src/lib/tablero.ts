@@ -1,6 +1,7 @@
 // Lógica del Tablero de análisis: arma lo que muestra cada sección a partir
 // de lo que guardó el servidor. Sin React ni Supabase, para poder probarla.
 
+import { argumentosParaInforme, contraargumentosPorTraer } from './argumentos';
 import { buscarEscrito, escritoPorCamino, type Escrito } from './escritos/catalogo';
 import { plazoCortoPorConfirmar, plazoDelProblema } from './plazo-problema';
 import { NOMBRE_TIPO_DIAS, verboPlazo, type Regla } from './plazos';
@@ -12,6 +13,7 @@ import {
   NOMBRE_FUERZA,
   NOMBRE_ORIGEN,
   NOMBRE_POSICION,
+  type Argumento,
   type ClaseFuente,
   type Consulta,
   type EstadoTablero,
@@ -455,9 +457,10 @@ export function armarInforme(args: {
   fuentes: FuenteProblema[];
   voces: Record<string, string[]>;
   respuestas?: RespuestaProblema[] | null;
+  argumentos?: Argumento[] | null;
   hoy: string;
 }): string {
-  const { consulta, problemas, fuentes, voces, respuestas, hoy } = args;
+  const { consulta, problemas, fuentes, voces, respuestas, argumentos, hoy } = args;
   const l: string[] = [];
   l.push(`# Informe de análisis: ${consulta.titulo}`);
   l.push(`Fecha de la consulta: ${fechaDDMMAAAA(consulta.fecha)} · Informe: ${fechaDDMMAAAA(hoy)}`);
@@ -511,9 +514,16 @@ export function armarInforme(args: {
           );
         }
       }
-      if (p.contraargumentos.length) {
+      const suyos = (argumentos ?? []).filter((a) => a.problema_id === p.id);
+      if (suyos.length) {
+        l.push('### Argumentos');
+        l.push(...argumentosParaInforme(suyos, fuentes));
+      }
+      // Los que el abogado ya llevó a sus argumentos no se repiten.
+      const contra = contraargumentosPorTraer(p, suyos);
+      if (contra.length) {
         l.push('### Contraargumentos y respuesta');
-        p.contraargumentos.forEach((c) => l.push(`- ${c.argumento} Respuesta: ${c.respuesta}`));
+        contra.forEach((c) => l.push(`- ${c.objecion} Respuesta: ${c.respuesta}`));
       }
       const pasos = pasosEnOrden(ordenarQueHacer(p, hoy));
       if (pasos.length || p.por_que_camino) {

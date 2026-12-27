@@ -34,6 +34,7 @@ import type {
   CargaRespuestas,
   FuenteProblema,
   PapelFuente,
+  PedidoArgumentos,
   TextosArgumento,
   FuentePorVoces,
   MarcaDeFuente,
@@ -667,6 +668,7 @@ export async function pedirRedaccion(datos: {
   lado: 'particular' | 'administracion';
   paso?: string | null;
   indicaciones?: string | null;
+  argumentos?: PedidoArgumentos | null;
 }): Promise<string> {
   const { data, error } = await supabase.functions.invoke('analizar-consulta', {
     body: {
@@ -676,6 +678,7 @@ export async function pedirRedaccion(datos: {
       lado: datos.lado,
       paso: datos.paso ?? null,
       indicaciones: datos.indicaciones ?? null,
+      argumentos: datos.argumentos ?? null,
     },
   });
   if (error) {
