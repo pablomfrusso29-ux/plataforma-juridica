@@ -14,7 +14,7 @@ do $$ begin
   assert exists (select 1 from voz_relaciones r join lote_e4_08 v on v.id = r.version_id where r.tipo = 'TR' and (v.voz_id, r.voz_id) in ((1125, 1126), (1126, 1125))), 'caso fortuito y eximentes: asociación';
   assert (select count(*) from voz_materias m join lote_e4_08 v on v.id = m.version_id where m.principal and (v.voz_id, m.materia_id) in ((1124, 5), (1128, 25), (1164, 38))) = 3, 'materias principales nuevas';
   assert (select count(*) from voz_materias m join lote_e4_08 v on v.id = m.version_id where not m.principal and (v.voz_id, m.materia_id) in ((1124, 4), (1128, 4), (1164, 6))) = 3, 'la materia anterior sigue como relacionada';
-  assert (select count(*) from voz_terminos t join lote_e4_08 v on v.id = t.version_id where t.ambiguo) = 2, 'términos ambiguos';
+  assert (select count(*) from voz_terminos t join lote_e4_08 v on v.id = t.version_id where t.ambiguo and t.termino <> 'derecho de propiedad') = 2, 'términos ambiguos (el de 1151 lo marca el lote E4-10)';
   assert (select count(*) from historial_registros where fundamento like 'Lote E4-08: términos%') = 44, 'lo anterior quedó guardado';
 end $$;
 rollback;
