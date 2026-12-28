@@ -16,6 +16,7 @@ import { useAuth } from '@/lib/auth';
 import {
   borrarEscrito,
   casoParaPreguntar,
+  datosDeOtroEscrito,
   datosParaCompletar,
   datosParaEscrito,
   guardarEscrito,
@@ -42,10 +43,11 @@ export function ArmadorPorBloques({ definicion }: { definicion: EscritoPorBloque
       if (!escrito) throw new Error('El escrito no existe o no tenés acceso.');
       return { escrito, cargados: {} };
     }
-    const [caso, ficha, expediente] = await Promise.all([
+    const [caso, ficha, expediente, otro] = await Promise.all([
       casoParaPreguntar(casoId),
       datosParaCompletar(clienteId, casoId, sesion.user.id),
       expedienteId ? datosParaEscrito(expedienteId, sesion.user.id) : ({} as Valores),
+      definicion.tomaDatosDe ? datosDeOtroEscrito(casoId, definicion.tomaDatosDe) : ({} as Valores),
     ]);
     const problema = caso.problemas[0];
     const cargados: Valores = {
@@ -59,6 +61,8 @@ export function ArmadorPorBloques({ definicion }: { definicion: EscritoPorBloque
       domicilio: ficha.domicilio_constituido ?? '',
       hechos: problema?.hechos ?? '',
     };
+    // Lo que ya se completó en el escrito anterior del caso no se vuelve a pedir.
+    for (const { clave } of definicion.campos) if (otro[clave]) cargados[clave] = otro[clave];
     return { escrito: null, cargados };
   }, `${casoId}-${expedienteId ?? ''}`);
 
@@ -204,23 +208,25 @@ function Armador({
 
   const formulario = (
     <View style={{ gap: 12 }}>
-      <Tarjeta style={{ gap: 10 }}>
-        <Subtitulo>Qué va en el escrito</Subtitulo>
-        <TextoSuave>Se propone según los datos del caso. Podés sacar o sumar lo que quieras.</TextoSuave>
-        {d.bloques.map((b) => (
-          <BloqueElegible
-            key={b.id}
-            bloque={b}
-            marcado={seleccion[b.id]}
-            porque={b.porque(valores, hoy)}
-            aviso={enDatos.has(b.id) ? null : (avisoDe(b.id)[0] ?? null)}
-            onCambio={(va) => elegir(b.id, va)}
-          />
-        ))}
-        <View style={{ borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 10 }}>
-          <TextoSuave>Van siempre: {d.siempre}.</TextoSuave>
-        </View>
-      </Tarjeta>
+      {d.bloques.length > 0 ? (
+        <Tarjeta style={{ gap: 10 }}>
+          <Subtitulo>Qué va en el escrito</Subtitulo>
+          <TextoSuave>Se propone según los datos del caso. Podés sacar o sumar lo que quieras.</TextoSuave>
+          {d.bloques.map((b) => (
+            <BloqueElegible
+              key={b.id}
+              bloque={b}
+              marcado={seleccion[b.id]}
+              porque={b.porque(valores, hoy)}
+              aviso={enDatos.has(b.id) ? null : (avisoDe(b.id)[0] ?? null)}
+              onCambio={(va) => elegir(b.id, va)}
+            />
+          ))}
+          <View style={{ borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 10 }}>
+            <TextoSuave>Van siempre: {d.siempre}.</TextoSuave>
+          </View>
+        </Tarjeta>
+      ) : null}
       <Tarjeta style={{ gap: 10 }}>
         <Subtitulo>Datos del caso</Subtitulo>
         <TextoSuave>

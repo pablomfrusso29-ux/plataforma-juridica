@@ -10,15 +10,16 @@
 import { hoyISO, leerFecha } from '../fechas';
 import {
   avisosDeFechas,
+  CAMPOS_PRUEBA,
   camposQueFaltan,
-  componer,
   delCodigo,
   escribirMonto,
+  hoja,
   lector,
   leerMonto,
   limpio,
-  listaDeDocumentos,
-  testigosDe,
+  pruebaOfrecida,
+  pruebaVisible,
   textoPlano,
   type Armado,
   type AvisoEscrito,
@@ -28,7 +29,6 @@ import {
   type EscritoPorBloques,
   type Grupo,
   type NormaCitada,
-  type Renglon,
   type Valores,
 } from './bloques';
 
@@ -109,10 +109,7 @@ export const CAMPOS: CampoEscrito[] = [
   { clave: 'comp_monto', grupo: 'com', etiqueta: 'Compensación que se propone', ayuda: 'Lo decidís vos: la app no recomienda un monto.' },
   { clave: 'comp_pago', grupo: 'com', etiqueta: 'Cómo se paga', marca: 'forma de pago', ayuda: 'Ej.: en una vez, o en cuotas durante tres años' },
 
-  { clave: 'oficio_a', grupo: 'prueba', etiqueta: 'A quién se piden informes (opcional)', ayuda: 'Ej.: el Registro de la Propiedad, o su empleador' },
-  { clave: 'oficio_sobre', grupo: 'prueba', etiqueta: 'Qué tienen que informar', marca: 'qué se pide informar', ayuda: 'Ej.: los bienes a su nombre' },
-  { clave: 'testigos', grupo: 'prueba', etiqueta: 'Testigos (opcional)', ayuda: 'Nombre y domicilio, uno por renglón', largo: true },
-  { clave: 'testigos_sobre', grupo: 'prueba', etiqueta: 'Sobre qué declaran', marca: 'sobre qué declaran' },
+  ...CAMPOS_PRUEBA,
 ];
 
 const CAMPO = new Map(CAMPOS.map((c) => [c.clave, c]));
@@ -121,9 +118,7 @@ const CAMPO = new Map(CAMPOS.map((c) => [c.clave, c]));
 function campoVisible(c: CampoEscrito, v: Valores): boolean {
   if (c.clave === 'hijos' || c.clave === 'hijos_como') return v.hijos_menores !== NO_TIENEN;
   if (['bienes', 'adjudicacion', 'prueba_bienes'].includes(c.clave)) return v.hay_bienes !== NO_HAY;
-  if (c.clave === 'oficio_sobre') return !!limpio(v, 'oficio_a');
-  if (c.clave === 'testigos_sobre') return !!limpio(v, 'testigos');
-  return true;
+  return pruebaVisible(c.clave, v);
 }
 
 // --- Bloques --------------------------------------------------------------------
@@ -243,7 +238,6 @@ const CALCULADOS = {
 };
 
 const DEL = 'del Código Civil y Comercial';
-const ROMANOS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 
 type Texto = string | { item: string };
 
@@ -280,12 +274,7 @@ function efecto(id: Exclude<BloqueId, 'sep'>, v: Valores): Texto[] {
 
 export function armarDemanda(v: Valores, s: Seleccion): Armado {
   const dato = lector(v, { campos: CAMPO, montos: MONTOS, derivados: DERIVADOS, calculados: CALCULADOS });
-  const renglones: Renglon[] = [];
-  const poner = (clase: Renglon['clase'], texto: string, bloque?: string) =>
-    renglones.push({ clase, partes: componer(texto, dato), ...(bloque ? { bloque } : {}) });
-  const lista = (textos: string[]) => textos.forEach((t, i) => poner('item', `${i + 1}. ${t}`));
-  let seccion = 0;
-  const titulo = (t: string, bloque?: string) => poner('titulo', `${ROMANOS[seccion++]}. ${t}`, bloque);
+  const { renglones, poner, titulo, lista } = hoja(dato);
 
   poner('parrafo', 'Señor juez o señora jueza de Familia:');
   poner(
@@ -327,11 +316,10 @@ export function armarDemanda(v: Valores, s: Seleccion): Armado {
     }
   }
 
-  const testigos = testigosDe(v);
   titulo('PRUEBA');
   poner('parrafo', `Se acompañan los elementos en que se funda la propuesta ([[c438|art. 438 ${DEL}]]):`);
-  lista([
-    `Documental: ${listaDeDocumentos([
+  lista(
+    pruebaOfrecida(v, [
       'partida de matrimonio',
       ...(v.hijos_menores === TIENEN ? ['partidas de nacimiento'] : []),
       ...(s.sep ? [limpio(v, 'prueba_separacion')] : []),
@@ -340,10 +328,8 @@ export function armarDemanda(v: Valores, s: Seleccion): Armado {
       ...(s.ali ? [limpio(v, 'prueba_alimentos')] : []),
       ...(s.bie && v.hay_bienes !== NO_HAY ? [limpio(v, 'prueba_bienes')] : []),
       ...(s.com ? [limpio(v, 'prueba_compensacion')] : []),
-    ])}.`,
-    ...(limpio(v, 'oficio_a') ? ['Informativa: se libre oficio a {{oficio_a}} para que informe {{oficio_sobre}}.'] : []),
-    ...(testigos.length ? [`Testimonial: ${testigos.join('; ')}, para que ${testigos.length > 1 ? 'declaren' : 'declare'} sobre {{testigos_sobre}}.`] : []),
-  ]);
+    ]),
+  );
 
   titulo('PETITORIO');
   poner('parrafo', 'Por lo expuesto, se solicita que:');
