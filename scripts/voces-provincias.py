@@ -35,6 +35,7 @@ POR_ARTICULO = 3
 # Voces de cada ley.
 LEYES = {
     # Mendoza
+    'ley-mza-4362': '1296 1310 1305 1306', 'ley-mza-560': '1423 1425',
     'cp-mza': '1452 1447 1399 1430', 'ley-mza-552': '1312', 'ley-mza-9001': '1344 1326 1332 1320', 'ley-mza-9003': '1407 1400 1409',
     'ley-mza-3918': '1435 1437', 'ley-mza-2144': '1252', 'ley-mza-9120': '1195 1188', 'ley-mza-6730': '1367 1387 1389', 'ley-mza-9099': '1396',
     'ley-mza-9131': '1353', 'ley-mza-4976': '1317', 'ley-mza-5059': '1255 1257', 'ley-mza-9139': '1006 1191', 'ley-mza-8008': '1367',
@@ -47,6 +48,7 @@ LEYES = {
     'ley-mza-3043': '1349', 'ley-mza-7372': '', 'ley-mza-7722': '1460', 'ley-mza-9529': '1407', 'ley-mza-5126': '1423', 'ley-mza-9103': '1424 1423',
     'ley-mza-8990': '1251', 'ley-mza-7363': '1142', 'ley-mza-9625': '1407 1025', 'ley-mza-9292': '1432 1433',
     # Córdoba
+    'ley-cba-10155': '1417 1418',
     'cp-cba': '1452 1447 1399 1430', 'ley-cba-8465': '1344 1326 1332 1320', 'ley-cba-8435': '1312', 'ley-cba-7987': '1252', 'ley-cba-7182': '1435 1437',
     'ley-cba-5350': '1407 1400 1409', 'ley-cba-4915': '1447', 'ley-cba-8508': '1444', 'ley-cba-8123': '1367 1387 1389', 'ley-cba-10326': '1396', 'ley-cba-11117': '1396',
     'ley-cba-10543': '1318', 'ley-cba-10305': '1195', 'ley-cba-9283': '1188 1190', 'ley-cba-9944': '1006 1191 1397', 'ley-cba-9459': '1353',
@@ -74,6 +76,7 @@ LEYES = {
     'ley-pba-14543': '1367', 'ley-pba-15000': '1431', 'ley-pba-14449': '1457', 'ley-pba-14326': '1461', 'ley-pba-15184': '',
     # Ciudad de Buenos Aires
     'cp-caba': '1452 1447 1399', 'ley-caba-7': '1312', 'ley-caba-12': '1396', 'ley-caba-104': '1416', 'ley-caba-114': '1006 1191', 'ley-caba-123': '1460',
+    'ley-caba-1510-97': '1407 1400 1409',
     'ley-caba-189': '1435 1437 1320', 'ley-caba-238': '1428', 'ley-caba-265': '1251 1427', 'ley-caba-269': '1187', 'ley-caba-327': '1308',
     'ley-caba-402': '1359 1451', 'ley-caba-404': '1024', 'ley-caba-448': '1456 1004', 'ley-caba-451': '1396', 'ley-caba-471': '1423',
     'ley-caba-757': '1142', 'ley-caba-941': '1153', 'ley-caba-1217': '1396', 'ley-caba-1225': '1244 1423', 'ley-caba-1265': '1188 1190',
@@ -118,9 +121,9 @@ CIVIL = set('mza-9001 cba-8465 pba-7425 caba-189 caba-6407 mza-9120 cba-10305 cb
 CONTENCIOSO = set('mza-3918 cba-7182 pba-12008 caba-189'.split())
 LABORAL = set('mza-2144 cba-7987 pba-15057 caba-6790'.split())
 PENAL = set('nac-27063 nac-23984 mza-6730 cba-8123 pba-11922 caba-2303 caba-2451 mza-8465 cba-8878 pba-12256 mza-9106 cba-9182 pba-14543 caba-6451 pba-13634 cba-9944'.split())
-ADMINISTRATIVO = set('mza-9003 cba-5350 pba-7647'.split())
-CONTRATOS_PUBLICOS = set('mza-8706 mza-4416 cba-8614 pba-6021 pba-13981 caba-2095 mza-1079 cba-8102 pba-6769'.split())
-FISCAL = set('nac-22415 mza-9001 cba-6006 pba-10397 caba-6505 pba-13406 pba-9122 caba-189 cba-9024'.split())
+ADMINISTRATIVO = set('caba-1510-97 mza-9003 cba-5350 pba-7647'.split())
+CONTRATOS_PUBLICOS = set('cba-10155 mza-8706 mza-4416 cba-8614 pba-6021 pba-13981 caba-2095 mza-1079 cba-8102 pba-6769'.split())
+FISCAL = set('mza-4362 nac-22415 mza-9001 cba-6006 pba-10397 caba-6505 pba-13406 pba-9122 caba-189 cba-9024'.split())
 EMPLEO = set('mza-560 mza-5892 mza-9103 mza-5126 cba-7233 pba-10430 pba-14656 caba-471'.split())
 PREVISIONAL = set('mza-5059 cba-6468 cba-8024 pba-6716 pba-9650'.split())
 FAMILIA = set('nac-17454 mza-9120 cba-10305 pba-7425 pba-11453 cba-8922 pba-14528'.split())
