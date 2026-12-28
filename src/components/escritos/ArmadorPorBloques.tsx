@@ -2,7 +2,7 @@
 // completan los datos; al otro se ve el escrito armarse. Lo que ya está cargado
 // en la app (cliente, contraparte, hechos, abogado) se completa solo.
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { BloqueElegible } from '@/components/escritos/BloqueElegible';
@@ -25,6 +25,7 @@ import {
   type Escrito,
 } from '@/lib/datos';
 import { CON_PATROCINIO, guardarSeleccion, leerSeleccion, type CampoEscrito, type EscritoPorBloques, type Seleccion, type Valores } from '@/lib/escritos/bloques';
+import { clavesDeLosHechos, conDatosDeLosHechos, datosDeLosHechos, faltantesDeLosHechos } from '@/lib/escritos/de-los-hechos';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { hoyISO } from '@/lib/fechas';
 import type { Presentacion } from '@/lib/tipos';
@@ -74,7 +75,9 @@ export function ArmadorPorBloques({ definicion }: { definicion: EscritoPorBloque
       const valor = previos[clave] || (cargados[clave] ? '' : expediente[clave]);
       if (valor && (!opciones || opciones.includes(valor))) cargados[clave] = valor;
     }
-    return { escrito: null, cargados };
+    // Y lo que ya está contado en los hechos, tampoco.
+    const contados = datosDeLosHechos([problema?.hechos, caso.descripcion, problema?.pretension], definicion, cargados);
+    return { escrito: null, cargados: conDatosDeLosHechos(cargados, faltantesDeLosHechos(contados, cargados, definicion.inicial)) };
   }, `${casoId}-${expedienteId ?? ''}`);
 
   if (cargando && !datos) return <Pantalla arriba={false}><Cargando /></Pantalla>;
@@ -136,6 +139,13 @@ function Armador({
   const seleccion: Seleccion = { ...d.propuesta(valores, hoy, elegidos), ...elegidos };
   const armado = d.armar(valores, seleccion);
   const presentado = !!presentacion.presentado_el;
+  // Si los hechos se escribieron o corrigieron acá, se puede completar con lo que dicen.
+  const { hechos = '', cliente, otra_parte } = valores;
+  const contados = useMemo(() => datosDeLosHechos([hechos], d, { cliente, otra_parte }), [hechos, cliente, otra_parte, d]);
+  const visible = (clave: string) => d.campos.some((c) => c.clave === clave && d.campoVisible(c, { ...valores, ...contados }));
+  const porCompletar = Object.fromEntries(Object.entries(faltantesDeLosHechos(contados, valores, d.inicial)).filter(([c]) => visible(c)));
+  const cuantosPorCompletar = Object.keys(porCompletar).length;
+  const deHechos = clavesDeLosHechos(valores).filter((c) => valores[c]?.trim() && visible(c));
   const { sumilla, cuerpo } = aMano ?? armado;
   const faltanEnTexto = cuerpo.match(/\[completar: [^\]]+\]/g)?.length ?? 0;
   const avisos = d.avisos(valores, seleccion, hoy);
@@ -147,7 +157,8 @@ function Armador({
 
   function poner(clave: string, valor: string) {
     setMensaje(null);
-    setValores((v) => ({ ...v, [clave]: valor }));
+    // Lo que corrige el abogado ya no va señalado.
+    setValores((v) => ({ ...v, [clave]: valor, ...(v.de_hechos ? { de_hechos: clavesDeLosHechos(v).filter((c) => c !== clave).join(',') } : {}) }));
   }
 
   function elegir(id: string, va: boolean) {
@@ -246,6 +257,25 @@ function Armador({
             ? 'Están todos los datos.'
             : `${armado.faltan.length === 1 ? 'Falta 1 dato' : `Faltan ${armado.faltan.length} datos`}. Lo que ya estaba cargado en la app se completó solo.`}
         </TextoSuave>
+        {deHechos.length > 0 ? (
+          <Aviso
+            tono="primario"
+            texto={`${deHechos.length === 1 ? 'Un dato salió' : `${deHechos.length} datos salieron`} de los hechos, sin IA. Están señalados en cada tema para que los revises.`}
+          />
+        ) : null}
+        {cuantosPorCompletar > 0 ? (
+          <View style={{ flexDirection: 'row' }}>
+            <Boton
+              titulo={cuantosPorCompletar === 1 ? 'Completar 1 dato con los hechos' : `Completar ${cuantosPorCompletar} datos con los hechos`}
+              variante="secundario"
+              chico
+              onPress={() => {
+                setMensaje(null);
+                setValores((v) => conDatosDeLosHechos(v, porCompletar));
+              }}
+            />
+          </View>
+        ) : null}
         {grupos.map((g) => (
           <Grupo
             key={g.id}
@@ -256,6 +286,7 @@ function Armador({
             opcional={d.opcionales.includes(g.id)}
             campos={d.campos.filter((c) => c.grupo === g.id && d.campoVisible(c, valores))}
             valores={valores}
+            deHechos={deHechos}
             onAbrir={() => setAbierto(abierto === g.id ? null : g.id)}
             onCambio={poner}
           />
@@ -404,6 +435,7 @@ function Grupo({
   opcional,
   campos,
   valores,
+  deHechos,
   onAbrir,
   onCambio,
 }: {
@@ -414,10 +446,12 @@ function Grupo({
   opcional: boolean;
   campos: CampoEscrito[];
   valores: Valores;
+  deHechos: string[];
   onAbrir: () => void;
   onCambio: (clave: string, valor: string) => void;
 }) {
   const estado = faltan > 0 ? (faltan === 1 ? 'Falta 1' : `Faltan ${faltan}`) : opcional ? 'Opcional' : 'Completo';
+  const senalados = campos.filter((c) => deHechos.includes(c.clave)).length;
   return (
     <View style={{ borderTopWidth: 1, borderTopColor: color.linea, gap: 10, paddingBottom: abierto ? 10 : 0 }}>
       <Pressable
@@ -428,6 +462,7 @@ function Grupo({
         style={{ minHeight: toque, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Text style={{ width: 14, fontSize: 14, color: color.textoSuave }}>{abierto ? '▾' : '▸'}</Text>
         <Text style={{ flex: 1, fontSize: 16, lineHeight: 22, fontWeight: '600', color: color.texto }}>{titulo}</Text>
+        {senalados ? <Text style={{ fontSize: 14, color: color.primario }}>{`${senalados} de los hechos`}</Text> : null}
         <Text style={{ fontSize: 14, color: faltan > 0 ? color.urgente : opcional ? color.textoSuave : color.ok }}>{estado}</Text>
       </Pressable>
       {avisos.map((a) => (
@@ -441,7 +476,7 @@ function Grupo({
             ) : c.opciones ? (
               <Selector
                 key={c.clave}
-                etiqueta={c.etiqueta}
+                etiqueta={deHechos.includes(c.clave) ? `${c.etiqueta} · De los hechos` : c.etiqueta}
                 opciones={c.opciones.map((o) => ({ valor: o, etiqueta: o }))}
                 valor={valores[c.clave] || null}
                 onCambio={(v) => onCambio(c.clave, v ?? '')}
@@ -450,7 +485,7 @@ function Grupo({
               <Campo
                 key={c.clave}
                 etiqueta={c.etiqueta}
-                ayuda={c.ayuda}
+                ayuda={deHechos.includes(c.clave) ? 'Salió de los hechos. Revisalo.' : c.ayuda}
                 multiline={c.largo}
                 placeholder={c.fecha ? 'dd/mm/aaaa' : undefined}
                 keyboardType={c.fecha ? 'numbers-and-punctuation' : undefined}
