@@ -3,7 +3,7 @@
 
 import { supabase } from './supabase';
 
-export const LUGARES = ['Córdoba', 'Mendoza', 'Buenos Aires'] as const;
+export const LUGARES = ['Nación', 'Córdoba', 'Mendoza', 'Buenos Aires'] as const;
 export type Lugar = (typeof LUGARES)[number];
 
 export type FalloEncontrado = {
@@ -12,7 +12,7 @@ export type FalloEncontrado = {
   tribunal: string;
   fecha: string;
   tipo: string;
-  /** Mendoza y Buenos Aires identifican el fallo por expediente. */
+  /** Mendoza, Buenos Aires y la Nación identifican el fallo por expediente. */
   numero: number | null;
   jurisdiccion: Lugar;
   /** false: la fuente no numera páginas y el texto va dividido en partes. */
@@ -35,6 +35,8 @@ export type FalloPrueba = Omit<FalloEncontrado, 'por' | 'pagina' | 'extracto' | 
   url: string;
   enlace_propio: boolean;
   resumen_oficial: string | null;
+  /** Lo que resolvió según la fuente, cuando no publica un resumen. */
+  resultado_oficial: string | null;
   resultado: string | null;
   paginas: string[];
   voces: { id: number; nombre: string }[];
@@ -52,9 +54,9 @@ export async function buscarFallosPrueba(texto: string, voz: number | null, luga
   return (r.data ?? []) as FalloEncontrado[];
 }
 
-/** Las voces que tienen fallos en la prueba, de la más usada a la menos. */
-export async function vocesDeLaPrueba(): Promise<VozConFallos[]> {
-  const r = await supabase.rpc('voces_fallos_prueba');
+/** Las voces que tienen fallos en la prueba, en un lugar o en todos, de la más usada a la menos. */
+export async function vocesDeLaPrueba(lugar: Lugar | null): Promise<VozConFallos[]> {
+  const r = await supabase.rpc('voces_fallos_prueba', { lugar });
   if (r.error) throw new Error(r.error.message);
   return (r.data ?? []) as VozConFallos[];
 }
@@ -67,7 +69,7 @@ export async function obtenerFalloPrueba(id: string): Promise<FalloPrueba | null
     supabase
       .from('fallos_prueba')
       .select(
-        'id, caratula, tribunal, fecha, tipo, numero, jurisdiccion, con_paginas, expediente, cita, url, enlace_propio, tema, resultado, voces_oficiales, resumen_oficial',
+        'id, caratula, tribunal, fecha, tipo, numero, jurisdiccion, con_paginas, expediente, cita, url, enlace_propio, tema, resultado, voces_oficiales, resumen_oficial, resultado_oficial',
       )
       .eq('id', id)
       .maybeSingle(),

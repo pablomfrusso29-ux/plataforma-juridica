@@ -14,11 +14,12 @@ import { marcarPalabras } from '@/lib/marcas';
 import { useCarga } from '@/lib/useCarga';
 
 const PUBLICADO: Record<Lugar, string> = {
+  Nación: 'la Cámara Contencioso Administrativo Federal, en su boletín',
   Córdoba: 'el Tribunal Superior de Justicia de Córdoba',
   Mendoza: 'el Poder Judicial de Mendoza',
   'Buenos Aires': 'la Suprema Corte de Justicia de Buenos Aires',
 };
-const EXPEDIENTE: Record<Lugar, string> = { Córdoba: 'Expte. SAC', Mendoza: 'Expte.', 'Buenos Aires': 'Causa' };
+const EXPEDIENTE: Record<Lugar, string> = { Nación: 'Expte.', Córdoba: 'Expte. SAC', Mendoza: 'Expte.', 'Buenos Aires': 'Causa' };
 
 /** Un fallo de la prueba, con su resumen, sus voces y el texto por página. */
 export default function FalloDePrueba() {
@@ -83,7 +84,7 @@ function Resumen({ f }: { f: FalloPrueba }) {
   const parrafo = { fontSize: 15, lineHeight: 22, color: color.texto };
   const voces = f.voces_oficiales?.split(' || ') ?? [];
   const resumenes = f.resumen_oficial?.split(/\n+/) ?? [];
-  // Mendoza y Buenos Aires publican varios resúmenes, cada uno con sus voces.
+  // Mendoza, Buenos Aires y el boletín federal publican varios resúmenes, cada uno con sus voces.
   const deAPares = f.jurisdiccion !== 'Córdoba' && voces.length === resumenes.length;
   const tramos = deAPares
     ? voces.flatMap((v, i) => [{ t: v, voz: true }, { t: resumenes[i], voz: false }])
@@ -100,7 +101,26 @@ function Resumen({ f }: { f: FalloPrueba }) {
           ))}
           <TextoSuave chico>{`Publicado por ${PUBLICADO[f.jurisdiccion]}.`}</TextoSuave>
         </Tarjeta>
-      ) : null}
+      ) : (
+        <Tarjeta style={{ gap: 10 }}>
+          <Subtitulo>Sin resumen oficial</Subtitulo>
+          {tramos.map(({ t }, i) => (
+            <Text key={i} selectable style={[parrafo, { fontWeight: '600' }]}>
+              {t}
+            </Text>
+          ))}
+          {f.resultado_oficial ? (
+            <Text selectable style={parrafo}>
+              {f.resultado_oficial}
+            </Text>
+          ) : null}
+          <TextoSuave chico>
+            {tramos.length || f.resultado_oficial
+              ? `Es todo lo que publicó ${PUBLICADO[f.jurisdiccion]}. Para saber qué dice, leé el texto.`
+              : 'La fuente no publicó un resumen. Para saber qué dice, leé el texto.'}
+          </TextoSuave>
+        </Tarjeta>
+      )}
       {f.tema || f.resultado ? (
         <Tarjeta style={{ gap: 10 }}>
           <Subtitulo>De qué trata</Subtitulo>
@@ -111,12 +131,14 @@ function Resumen({ f }: { f: FalloPrueba }) {
       ) : null}
       <Tarjeta style={{ gap: 10 }}>
         <Subtitulo>Voces</Subtitulo>
-        <View style={estilos.fila}>
-          {f.voces.map((v) => (
-            <ChipVoz key={v.id} voz={v.nombre} vozId={v.id} sugerida />
-          ))}
-        </View>
-        <TextoSuave chico>Son propuestas: todavía no las validaste.</TextoSuave>
+        {f.voces.length ? (
+          <View style={estilos.fila}>
+            {f.voces.map((v) => (
+              <ChipVoz key={v.id} voz={v.nombre} vozId={v.id} sugerida />
+            ))}
+          </View>
+        ) : null}
+        <TextoSuave chico>{f.voces.length ? 'Son sugeridas: todavía no las validaste.' : 'Todavía no tiene voces.'}</TextoSuave>
       </Tarjeta>
       <Tarjeta style={{ gap: 6 }}>
         <Subtitulo>Cita</Subtitulo>

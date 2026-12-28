@@ -140,13 +140,16 @@ export default function Biblioteca() {
         },
         ...(enPrueba
           ? LUGARES_DE_LA_PRUEBA.flatMap((nombre) => {
-              const l = PROVINCIAS.find((p) => NOMBRE_CORTO[p] === nombre);
+              const l = nombre === 'Nación' ? ('nacion' as const) : PROVINCIAS.find((p) => NOMBRE_CORTO[p] === nombre);
               return l
                 ? [
                     {
                       seccion: 'fallos' as const,
                       lugar: l,
-                      titulo: 'Fallos de despido (prueba, los ves solo vos)',
+                      titulo:
+                        l === 'nacion'
+                          ? 'Corte Suprema y Cámara Contencioso Administrativo Federal (prueba, los ves solo vos)'
+                          : 'Fallos de despido (prueba, los ves solo vos)',
                       onPress: () => router.push({ pathname: '/biblioteca/fallos-prueba', params: { lugar: nombre } }),
                     },
                   ]
