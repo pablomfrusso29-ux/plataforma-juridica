@@ -322,11 +322,12 @@ La primera lectura, de 72 fallos, costó US$7,18 con las dos pasadas. El tope de
 
 ## Fallos con texto completo y búsqueda por nombre (prueba)
 
-Tiene un tema, «Despido»: 974 fallos laborales de Córdoba (44), Mendoza (821) y Buenos Aires (109). La pantalla (`src/app/(app)/biblioteca/fallos-prueba/`) aparece en la Biblioteca solo para las cuentas anotadas en `fallos_prueba_lectores`; lo asegura la base. Va aparte de `fallos`, así que no cambia lo que cita el tablero. Mendoza y Buenos Aires no numeran páginas: su texto va en partes (`con_paginas` en false). Migraciones `20270206000000_fallos_de_prueba.sql` y `20270209000000_mas_fallos_de_prueba.sql`, prueba `supabase/tests/99zc-fallos-de-prueba.sql`.
+Tiene 974 fallos de «Despido» de Córdoba (44), Mendoza (821) y Buenos Aires (109), y está preparada para 2.435 de la Corte Suprema y la Cámara Contencioso Administrativo Federal (`jurisdiccion` «Nación»), tomados de los boletines de la Cámara entre febrero de 2022 y octubre de 2026. La pantalla (`src/app/(app)/biblioteca/fallos-prueba/`) aparece en la Biblioteca solo para las cuentas anotadas en `fallos_prueba_lectores`; lo asegura la base. Va aparte de `fallos`, así que no cambia lo que cita el tablero. Mendoza y Buenos Aires no numeran páginas: su texto va en partes (`con_paginas` en false). Migraciones `20270206000000_fallos_de_prueba.sql`, `20270209000000_mas_fallos_de_prueba.sql` y `20270223000000_fallos_nacionales_de_prueba.sql` (va antes de publicar la web: las pantallas la necesitan), prueba `supabase/tests/99zc-fallos-de-prueba.sql`.
 
 - **Por nombre:** `buscar_fallos_prueba` compara cómo suenan las palabras (`clave_de_nombre`: «vizotti», «Vizzotti» y «Vizzoti» son lo mismo) y tolera una o dos letras cambiadas en las palabras largas. También busca iniciales («V., J. E.») y el nombre conocido (`nombres`), si no sale de la carátula. Suma los fallos que lo nombran en su texto.
 - **Por palabras:** en el texto completo, con la página donde aparece.
-- **Carátulas:** quedan como las publicó el tribunal. En familia, menores, violencia y penal, `por_nombre` va en `false`.
+- **Carátulas:** quedan como las publicó el tribunal. En familia, menores, violencia, penal, salud, migraciones y las publicadas con iniciales de la Nación, `por_nombre` va en `false`.
+- **Sin resumen:** si la fuente solo dice cómo se resolvió, va en `resultado_oficial` y la pantalla lo avisa.
 - **Qué se carga:** solo lo que coincide en el control contra la fuente. Las voces son propuestas sin validar.
 
 Los textos y la lista de cuentas no van al repositorio. Para sumar una cuenta: `insert into fallos_prueba_lectores values ('<id del usuario>');`

@@ -10,7 +10,7 @@ import { formatoCorto } from '@/lib/fechas';
 import { palabrasMarcadas, partirExtracto } from '@/lib/marcas';
 import { useCarga } from '@/lib/useCarga';
 
-/** Prueba: fallos de «Despido» con texto completo, por nombre o por palabras. */
+/** Prueba: fallos con texto completo, por nombre o por palabras. */
 export default function FallosDePrueba() {
   const params = useLocalSearchParams<{ lugar?: string }>();
   const [texto, setTexto] = useState('');
@@ -24,13 +24,13 @@ export default function FallosDePrueba() {
     return () => clearTimeout(t);
   }, [texto]);
 
-  const { datos: voces } = useCarga(vocesDeLaPrueba);
+  const { datos: voces } = useCarga(() => vocesDeLaPrueba(lugar), lugar ?? '');
   const { datos, error, cargando } = useCarga(
     () => buscarFallosPrueba(buscado, voz ? Number(voz) : null, lugar),
     `${buscado}|${voz ?? ''}|${lugar ?? ''}`,
   );
-  // Solo las de trabajo: «Prueba» o «Recursos» aparecen en casi todos y no ayudan a elegir.
-  const opciones = (voces ?? []).filter((v) => v.codigo.startsWith('LAB-')).slice(0, 6);
+  // Los de las provincias son todos de despido: ahí «Prueba» o «Recursos» no ayudan a elegir.
+  const opciones = (voces ?? []).filter((v) => lugar === 'Nación' || !v.codigo.startsWith('PCI-')).slice(0, 8);
   const lista = datos ?? [];
   const deNombre = lista.filter((f) => f.por === 'nombre');
   const deTexto = lista.filter((f) => f.por === 'texto');
@@ -40,8 +40,13 @@ export default function FallosDePrueba() {
   return (
     <Pantalla
       arriba={false}
-      titulo="Fallos de despido"
-      detalle={<TextoSuave>Prueba con fallos de Córdoba, Mendoza y Buenos Aires, con su texto completo. Por ahora los ves solo vos.</TextoSuave>}>
+      titulo="Fallos con texto completo"
+      detalle={
+        <TextoSuave>
+          Prueba con fallos de la Corte Suprema y la Cámara Contencioso Administrativo Federal, y de despido de Córdoba, Mendoza y Buenos Aires. Por
+          ahora los ves solo vos.
+        </TextoSuave>
+      }>
       <Campo
         etiqueta="Buscar"
         value={texto}
@@ -62,10 +67,13 @@ export default function FallosDePrueba() {
         />
       ) : null}
       <Selector
-        etiqueta="Provincia"
+        etiqueta="Jurisdicción"
         opciones={LUGARES.map((l) => ({ valor: l, etiqueta: l }))}
         valor={lugar}
-        onCambio={setLugar}
+        onCambio={(l) => {
+          setLugar(l);
+          setVoz(null);
+        }}
         permitirVacio
       />
       {error ? <Aviso texto={`No se pudo buscar: ${error}`} /> : null}
