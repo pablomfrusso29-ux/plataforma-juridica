@@ -196,14 +196,21 @@ export function plazoParaAgendar(
 }
 
 /**
- * El vencimiento que se agenda al pasar un paso a «Tareas y plazos»: la próxima
- * fecha límite o, si ya vencieron todas o no hay ninguna, hoy. Lleva la norma
- * solo el paso que cumple el plazo.
+ * Lo que se guarda al pasar un paso a «Tareas y plazos». Con una fecha límite
+ * por venir, el paso vence ese día. Si ya vencieron todas, el que cumple el
+ * plazo queda con la última que venció, la misma del encabezado: nunca con la
+ * de hoy, que taparía el vencimiento. Sin fecha que corresponda devuelve
+ * `fecha: null` y va como tarea. Lleva la norma solo el paso que cumple el plazo.
  */
-export function paraAgendar(x: PasoAMostrar, p: ConPlazo, hoy: string): ParaAgendar {
-  const f = fechasLimite(p, hoy).find((y) => !y.vencida);
+export function paraAgendar(x: PasoAMostrar, p: ConPlazo, hoy: string): ParaAgendar | { titulo: string; fecha: null } {
+  const fechas = fechasLimite(p, hoy);
+  const f = fechas.find((y) => !y.vencida) ?? (x.vence ? fechas.at(-1) : undefined);
   const titulo = loQueSigue(x).paso;
-  if (!f) return { titulo, fecha: hoy, calculado: null };
-  const calculado = x.vence && f.regla ? { plazo_dias: f.regla.dias, tipo_dias: f.regla.tipoDias, norma: f.regla.norma } : null;
-  return { titulo, fecha: f.fecha, calculado };
+  if (!f) return { titulo, fecha: null };
+  if (!x.vence) return { titulo, fecha: f.fecha, calculado: null };
+  return {
+    titulo: `${titulo}${f.porConfirmar ? POR_CONFIRMAR : ''}`,
+    fecha: f.fecha,
+    calculado: f.regla ? { plazo_dias: f.regla.dias, tipo_dias: f.regla.tipoDias, norma: f.regla.norma } : null,
+  };
 }
