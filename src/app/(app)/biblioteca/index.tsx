@@ -139,6 +139,16 @@ export default function Biblioteca() {
           onPress: () => router.push('/biblioteca/fallos'),
         },
         ...(enPrueba
+          ? [
+              {
+                seccion: 'fallos' as const,
+                lugar: 'nacion' as const,
+                titulo: 'Doctrina de la Corte por tema: recurso extraordinario (la ves solo vos)',
+                onPress: () => router.push('/biblioteca/doctrina'),
+              },
+            ]
+          : []),
+        ...(enPrueba
           ? LUGARES_DE_LA_PRUEBA.flatMap((nombre) => {
               const l = nombre === 'Nación' ? ('nacion' as const) : PROVINCIAS.find((p) => NOMBRE_CORTO[p] === nombre);
               return l
