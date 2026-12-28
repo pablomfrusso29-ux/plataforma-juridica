@@ -322,9 +322,19 @@ La arma la función `leer-fallos`, que no hace nada sin una orden en `fallo_orde
 
 La primera lectura, de 72 fallos, costó US$7,18 con las dos pasadas. El tope de US$15 cuenta todo lo gastado desde el principio.
 
-## Fallos con texto completo y búsqueda por nombre (prueba)
+## Fallos con texto completo
 
-Tiene 974 fallos de «Despido» de Córdoba (44), Mendoza (821) y Buenos Aires (109), y está preparada para 2.435 de la Corte Suprema y la Cámara Contencioso Administrativo Federal (`jurisdiccion` «Nación»), tomados de los boletines de la Cámara entre febrero de 2022 y octubre de 2026. La pantalla (`src/app/(app)/biblioteca/fallos-prueba/`) aparece en la Biblioteca solo para las cuentas anotadas en `fallos_prueba_lectores`; lo asegura la base. Va aparte de `fallos`, así que no cambia lo que cita el tablero. Mendoza y Buenos Aires no numeran páginas: su texto va en partes (`con_paginas` en false). Migraciones `20270206000000_fallos_de_prueba.sql`, `20270209000000_mas_fallos_de_prueba.sql` y `20270223000000_fallos_nacionales_de_prueba.sql` (va antes de publicar la web: las pantallas la necesitan), prueba `supabase/tests/99zc-fallos-de-prueba.sql`.
+La pantalla «Fallos» (`src/app/(app)/biblioteca/fallos/`) reúne los de Tierra del Fuego, la Corte Suprema y la Cámara Contencioso Administrativo Federal, Buenos Aires, la Ciudad de Buenos Aires, Mendoza y Córdoba. Las tablas conservan el nombre con el que nacieron (`fallos_prueba`, `fallos_prueba_paginas`, `fallos_prueba_voces`). Los ven solo las cuentas anotadas en `fallos_prueba_lectores`; lo asegura la base. Mendoza, Buenos Aires y la Ciudad no numeran páginas: su texto va en partes (`con_paginas` en false).
+
+El análisis también los consulta (migración `20270225000000_fallos_en_una_sola_biblioteca.sql`, prueba `supabase/tests/99zm-fallos-en-una-sola-biblioteca.sql`; va antes de publicar la web y la función `analizar-consulta`):
+
+- **`buscar_fallos_de_la_base`:** solo para el servidor. Busca con la cuenta de quien pide el análisis: si no puede leerlos, no trae nada. Separa los de la jurisdicción del caso, los de la Nación y los de otras provincias.
+- **Lugares:** de los 15 fallos candidatos, hasta 4 son de la Nación y hasta 3 de otras provincias. El resto es para los de la jurisdicción del caso.
+- **Peso:** un fallo de otra provincia o de una cámara nacional queda siempre como «orientadora», y la cita dice de dónde es. No lo decide la IA.
+- **Cita:** se guarda la página, así se lee con el pasaje marcado sin salir de la app.
+- **`fallos`:** sus fallos están copiados acá para leerlos y buscarlos. El análisis los sigue tomando de `fallos`, donde tienen la ficha.
+
+Cómo busca la pantalla:
 
 - **Por nombre:** `buscar_fallos_prueba` compara cómo suenan las palabras (`clave_de_nombre`: «vizotti», «Vizzotti» y «Vizzoti» son lo mismo) y tolera una o dos letras cambiadas en las palabras largas. También busca iniciales («V., J. E.») y el nombre conocido (`nombres`), si no sale de la carátula. Suma los fallos que lo nombran en su texto.
 - **Por palabras:** en el texto completo, con la página donde aparece.
@@ -336,7 +346,7 @@ Los textos y la lista de cuentas no van al repositorio. Para sumar una cuenta: `
 
 ## Índice de fallos de Tierra del Fuego
 
-Tabla `fallos_tdf` (migración `20261231000000_fallos_tdf.sql`, prueba `supabase/tests/97-fallos.sql`): por cada fallo publicado en el sitio oficial del Poder Judicial se guardan la cita, el enlace oficial, un sumario propio y voces del tesauro; el texto completo no se copia. Los usuarios con cuenta ven solo los indexados y buscan en Biblioteca → Fallos de Tierra del Fuego (búsqueda en español sobre carátula, tribunal, materia y sumario).
+Tabla `fallos_tdf` (migración `20261231000000_fallos_tdf.sql`, prueba `supabase/tests/97-fallos.sql`): por cada fallo publicado en el sitio oficial del Poder Judicial se guardan la cita, el enlace oficial, un sumario propio y voces del tesauro; el texto completo no se copia. Hoy está vacía y ninguna pantalla la usa: los fallos de la provincia se buscan en «Fallos».
 
 Lo carga la función `indexar-fallos`, solo para el administrador (encabezado `x-indexar-token` igual al secreto `INDEXAR_TOKEN`):
 - `{ "accion": "descubrir" }` lista los PDF del sitio (API de medios de WordPress) y los deja pendientes; descarta por nombre las acordadas, resoluciones y leyes.

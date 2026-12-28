@@ -2,16 +2,17 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 
+import { miles } from '@/components/biblioteca/Filtros';
 import { color } from '@/components/tema';
 import { TextoMarcado } from '@/components/TextoMarcado';
 import { Aviso, Campo, Cargando, Fila, Lista, Pantalla, Selector, Tarjeta, TextoSuave } from '@/components/ui';
-import { LUGARES, buscarFallosPrueba, tipoYNumero, vocesDeLaPrueba, type FalloEncontrado, type Lugar } from '@/lib/fallosPrueba';
+import { LUGARES, buscarFallos, tipoYNumero, vocesDeFallos, type FalloEncontrado, type Lugar } from '@/lib/fallos';
 import { formatoCorto } from '@/lib/fechas';
 import { palabrasMarcadas, partirExtracto } from '@/lib/marcas';
 import { useCarga } from '@/lib/useCarga';
 
-/** Prueba: fallos con texto completo, por nombre o por palabras. */
-export default function FallosDePrueba() {
+/** Fallos con texto completo de todas las jurisdicciones, por nombre o por palabras. */
+export default function Fallos() {
   const params = useLocalSearchParams<{ lugar?: string }>();
   const [texto, setTexto] = useState('');
   const [buscado, setBuscado] = useState('');
@@ -24,13 +25,12 @@ export default function FallosDePrueba() {
     return () => clearTimeout(t);
   }, [texto]);
 
-  const { datos: voces } = useCarga(() => vocesDeLaPrueba(lugar), lugar ?? '');
+  const { datos: voces } = useCarga(() => vocesDeFallos(lugar), lugar ?? '');
   const { datos, error, cargando } = useCarga(
-    () => buscarFallosPrueba(buscado, voz ? Number(voz) : null, lugar),
+    () => buscarFallos(buscado, voz ? Number(voz) : null, lugar),
     `${buscado}|${voz ?? ''}|${lugar ?? ''}`,
   );
-  // Los de las provincias son todos de despido: ahí «Prueba» o «Recursos» no ayudan a elegir.
-  const opciones = (voces ?? []).filter((v) => lugar === 'Nación' || !v.codigo.startsWith('PCI-')).slice(0, 8);
+  const opciones = (voces ?? []).slice(0, 8);
   const lista = datos ?? [];
   const deNombre = lista.filter((f) => f.por === 'nombre');
   const deTexto = lista.filter((f) => f.por === 'texto');
@@ -40,11 +40,11 @@ export default function FallosDePrueba() {
   return (
     <Pantalla
       arriba={false}
-      titulo="Fallos con texto completo"
+      titulo="Fallos"
       detalle={
         <TextoSuave>
-          Prueba con fallos de la Corte Suprema y la Cámara Contencioso Administrativo Federal, y de despido de Córdoba, Mendoza y Buenos Aires. Por
-          ahora los ves solo vos.
+          De la Corte Suprema, la Cámara Contencioso Administrativo Federal y los tribunales de las provincias, con el texto completo y el enlace
+          oficial.
         </TextoSuave>
       }>
       <Campo
@@ -60,7 +60,7 @@ export default function FallosDePrueba() {
       {opciones.length > 0 && (!texto.trim() || voz) ? (
         <Selector
           etiqueta="Voz"
-          opciones={opciones.map((v) => ({ valor: String(v.id), etiqueta: `${v.nombre} · ${v.cantidad}` }))}
+          opciones={opciones.map((v) => ({ valor: String(v.id), etiqueta: `${v.nombre} · ${miles(v.cantidad)}` }))}
           valor={voz}
           onCambio={setVoz}
           permitirVacio
@@ -85,11 +85,11 @@ export default function FallosDePrueba() {
         </Tarjeta>
       ) : null}
       <Grupo titulo={`Por el nombre · ${deNombre.length}`} fallos={deNombre} />
-      <Grupo titulo={`En el texto del fallo · ${total - deNombre.length}`} fallos={deTexto} />
-      <Grupo titulo={total === 1 ? '1 fallo' : `${total} fallos`} fallos={todos} />
+      <Grupo titulo={`En el texto del fallo · ${miles(total - deNombre.length)}`} fallos={deTexto} />
+      <Grupo titulo={total === 1 ? '1 fallo' : `${miles(total)} fallos`} fallos={todos} />
       {total > lista.length ? (
         <TextoSuave chico>
-          {todos.length ? `Son los ${lista.length} más nuevos.` : `Mostramos los ${lista.length} que mejor coinciden, de ${total}.`} Escribí algo más
+          {todos.length ? `Son los ${lista.length} más nuevos.` : `Mostramos los ${lista.length} que mejor coinciden, de ${miles(total)}.`} Escribí algo más
           para acotar.
         </TextoSuave>
       ) : null}
@@ -106,7 +106,7 @@ function Grupo({ titulo, fallos }: { titulo: string; fallos: FalloEncontrado[] }
           key={f.id}
           onPress={() =>
             router.push({
-              pathname: '/biblioteca/fallos-prueba/[id]',
+              pathname: '/biblioteca/fallos/[id]',
               params: { id: f.id, ...(f.pagina ? { pagina: String(f.pagina), marcas: palabrasMarcadas(f.extracto).join(',') } : {}) },
             })
           }>

@@ -110,9 +110,11 @@ export type ModoVisor =
  * prefiere el documento oficial; si no, el texto de nuestra base, y si no hay,
  * el enlace para abrirlo aparte.
  */
-export function modoVisor(f: Pick<FuenteProblema, 'url' | 'texto' | 'regla' | 'origen' | 'pagina'>, web: boolean): ModoVisor {
+export function modoVisor(f: Pick<FuenteProblema, 'url' | 'texto' | 'regla' | 'origen' | 'pagina'> & Partial<Pick<FuenteProblema, 'fuente_tipo'>>, web: boolean): ModoVisor {
   const sitio = sitioDe(f.url);
   const url = f.url ? urlEnPagina(f.url, f.pagina ?? paginaDe(f.url), sitio) : null;
+  // Con la página del fallo guardada, se ve el pasaje marcado ahí mismo; el original queda en su botón.
+  if (f.fuente_tipo === 'fallo' && f.texto) return { tipo: 'texto', texto: f.texto };
   if (url && sitio?.embebible && web) return { tipo: 'embebido', url, sitio };
   const texto = f.texto ?? (f.origen !== 'web' ? f.regla : null);
   if (texto) return { tipo: 'texto', texto };

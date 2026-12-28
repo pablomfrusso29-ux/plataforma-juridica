@@ -323,6 +323,8 @@ export function rutaFicha(
   if ((f.fuente_tipo === 'articulo' || f.fuente_tipo === 'reglamentacion') && f.norma_id) {
     return `/biblioteca/norma/${encodeURIComponent(f.norma_id)}`;
   }
+  // Los de la tabla «fallos» (juris-…) no tienen una ficha que puedan ver todas las cuentas.
+  if (f.fuente_tipo === 'fallo' && /^(nac|tdf|ba|caba|mza|cba)-/.test(f.fuente_id)) return `/biblioteca/fallos/${id}`;
   return null;
 }
 

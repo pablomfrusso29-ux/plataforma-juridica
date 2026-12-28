@@ -1662,9 +1662,13 @@ const MAXIMO_POR_CLASE: Record<Clase, number> = { Normativa: 12, Precedentes: 5,
 const MAXIMO_CITADAS = 8;
 /** Páginas de fallos de la base propia que lee la IA, y cuánto de cada una. */
 const PAGINAS_DE_FALLOS = 12;
-const LARGO_PAGINA_FALLO = 5000;
+const LARGO_PAGINA_FALLO = 8000;
 /** Fallos distintos entre los que elige la IA, sumando todas las búsquedas. */
 const MAXIMO_FALLOS_CANDIDATOS = 15;
+/** De esos, cuántos lugares se guardan para los de la Nación y los de otras provincias, si los hay. */
+const LUGAR_PARA_NACION = 4;
+const LUGAR_PARA_OTRAS_PROVINCIAS = 3;
+const LARGO_RESUMEN_FALLO = 900;
 /** La resolución está al final: se lee de estas últimas páginas. */
 const PAGINAS_DEL_FINAL = 3;
 const LARGO_DESENLACE = 1200;
@@ -1724,6 +1728,8 @@ type Candidata = {
   aviso?: string;
   /** Cómo terminó el fallo. Va aparte de «contenido»: es de otra página y no se cita de acá. */
   desenlace?: string;
+  /** Un fallo que no obliga en este caso: su peso no lo decide la IA. */
+  solo_orienta?: boolean;
 };
 
 /** Lo que devuelve buscar_fallos: una fila por página del fallo. */
@@ -1742,6 +1748,13 @@ type FilaFallo = {
   lado: string | null;
   verificado: boolean | null;
   texto_calidad: string | null;
+  /** Lo que sigue lo traen solo los de la base con texto completo. */
+  jurisdiccion?: string | null;
+  grupo?: 'local' | 'nacion' | 'otra';
+  /** false: la fuente no numera páginas y el texto va en partes. */
+  con_paginas?: boolean;
+  /** Publicado por el tribunal. */
+  resumen?: string | null;
 };
 
 type FilaBuscar = {
@@ -1796,6 +1809,7 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - Si el pasaje es una cita de otro tribunal, decilo en por_que con el nombre de ese tribunal y del precedente: su peso es el de quien lo dijo. No lo presentes como criterio propio del fallo que lo cita.
    - No tomes como criterio del tribunal lo que la página atribuye a una de las partes o a la sentencia apelada.
    - Si el tribunal lo dijo de paso, no lo presentes como lo que decidió. Entre varios pasajes del mismo fallo, elegí uno solo: el que más pesa para este caso, a favor o en contra.
+   - Mirá de qué tribunal es. Primero los del Superior Tribunal y las cámaras de la jurisdicción del caso y los de la Corte Suprema. Los que dicen «otra jurisdicción» y los de cámaras nacionales no obligan: usalos si aportan algo que los otros no dicen, y decí en por_que de dónde son. No los presentes como criterio de los tribunales de acá.
    por_que puede tener dos oraciones en estos fallos.
    No elijas una norma de otra materia para apoyar una idea que ya está en la norma propia del caso. Un contenido que termina en «…» está cortado: no afirmes nada de lo que falta.
    Ordenalas por importancia: hasta ${MAXIMO_POR_CLASE.Normativa} de Normativa y hasta ${MAXIMO_POR_CLASE.Fallos} de cada una de las otras clases; las que pasen de ahí se pierden. No gastes lugar en artículos que digan lo mismo. Si están en la lista y aplican, no pueden faltar las normas que fijan el plazo para actuar, lo que lo suspende o interrumpe, la vía y el tribunal competente, y las medidas urgentes, además de las de fondo.
@@ -2576,7 +2590,7 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
   // Una búsqueda por cuestión: en una sola, las palabras de los hechos (el objeto,
   // el rubro) no están en ningún fallo y bajan el parecido de todos.
   const cuestiones = s1.cuestiones.map((c) => c.trim()).filter(Boolean).slice(0, 5);
-  candidatas.push(...(await candidatasDeFallos(admin, [...cuestiones, q], vozIds, await fallosYaElegidos(admin, problemaId))));
+  candidatas.push(...(await candidatasDeFallos(admin, { problemaId, userId }, [...cuestiones, q], vozIds, await fallosYaElegidos(admin, problemaId))));
 
   // Biblioteca personal del abogado (con enlace).
   const { data: propias } = await admin
@@ -2618,7 +2632,7 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
 async function fallosYaElegidos(admin: SupabaseClient, problemaId: string): Promise<FilaFallo[]> {
   const { data: previos, error } = await admin
     .from('problema_fuentes')
-    .select('fuente_id, cita, pagina')
+    .select('fuente_id, cita, pagina, pasaje')
     .eq('problema_id', problemaId)
     .eq('fuente_tipo', 'fallo')
     .or('decision.is.null,decision.eq.aceptada')
@@ -2626,18 +2640,58 @@ async function fallosYaElegidos(admin: SupabaseClient, problemaId: string): Prom
   if (error) console.error('fallos ya elegidos', error.message);
   const ids = ((previos ?? []) as { fuente_id: string }[]).map((f) => f.fuente_id);
   if (ids.length === 0) return [];
-  const [{ data: fallos, error: errorFallos }, { data: paginas, error: errorPaginas }] = await Promise.all([
-    admin.from('fallos').select('id, tribunal, fecha, caratula, url, texto_calidad').in('id', ids).not('controlado_el', 'is', null),
-    admin.from('fallo_paginas').select('fallo_id, pagina, texto').in('fallo_id', ids).in('pagina', previos!.map((f) => f.pagina ?? 1)),
-  ]);
-  if (errorFallos || errorPaginas) console.error('fallos ya elegidos', errorFallos?.message, errorPaginas?.message);
-  return (previos as { fuente_id: string; cita: string | null; pagina: number | null }[]).flatMap((p) => {
+  // Los que no numeran páginas no la tienen guardada: se busca la parte donde está el pasaje.
+  const sinPagina = (previos as { fuente_id: string; pagina: number | null }[]).filter((f) => !f.pagina).map((f) => f.fuente_id);
+  const [{ data: fallos, error: errorFallos }, { data: paginas, error: errorPaginas }, { data: partes, error: errorPartes }, { data: ajenos, error: errorAjenos }] =
+    await Promise.all([
+      admin.from('fallos_todos').select('id, tribunal, fecha, caratula, url, texto_calidad, jurisdiccion, con_paginas, resumen').in('id', ids),
+      admin.from('fallos_todos_paginas').select('fallo_id, pagina, texto').in('fallo_id', ids).in('pagina', previos!.map((f) => f.pagina ?? 1)),
+      sinPagina.length
+        ? admin.from('fallos_todos_paginas').select('fallo_id, pagina, texto').in('fallo_id', sinPagina).order('pagina')
+        : Promise.resolve({ data: [], error: null }),
+      admin.rpc('ambitos_ajenos', { p_problema_id: problemaId }),
+    ]);
+  const fallas = [errorFallos, errorPaginas, errorPartes, errorAjenos].filter(Boolean);
+  if (fallas.length) console.error('fallos ya elegidos', ...fallas.map((e) => e!.message));
+  return (previos as { fuente_id: string; cita: string | null; pagina: number | null; pasaje: string | null }[]).flatMap((p) => {
     const f = fallos?.find((x) => x.id === p.fuente_id);
     if (!f) return [];
-    const pagina = p.pagina ?? 1;
-    const texto = paginas?.find((x) => x.fallo_id === f.id && x.pagina === pagina)?.texto ?? null;
-    return [{ fallo_id: f.id, tribunal: f.tribunal, fecha: f.fecha, caratula: f.caratula, cita: p.cita, url: f.url, pagina, texto, pasaje: null, regla: null, lado: null, verificado: false, texto_calidad: f.texto_calidad }];
+    const hoja =
+      (!p.pagina && p.pasaje ? partes?.find((x) => x.fallo_id === f.id && pasajeEstaEn(p.pasaje, [x.texto])) : undefined) ??
+      paginas?.find((x) => x.fallo_id === f.id && x.pagina === (p.pagina ?? 1));
+    return [
+      {
+        fallo_id: f.id,
+        tribunal: f.tribunal,
+        fecha: f.fecha,
+        caratula: f.caratula,
+        cita: p.cita,
+        url: f.url,
+        pagina: hoja?.pagina ?? p.pagina ?? 1,
+        texto: hoja?.texto ?? null,
+        pasaje: null,
+        regla: null,
+        lado: null,
+        verificado: false,
+        texto_calidad: f.texto_calidad,
+        ...deDonde(f.jurisdiccion, (ajenos ?? []) as string[]),
+        con_paginas: f.con_paginas,
+        resumen: f.resumen,
+      },
+    ];
   });
+}
+
+/**
+ * De dónde es un fallo respecto del caso, con el mismo criterio que
+ * es_de_otra_jurisdiccion en la base. Los de la tabla «fallos» no traen
+ * jurisdicción: son todos de Tierra del Fuego.
+ */
+function deDonde(jurisdiccion: string | null, ajenos: string[]): Pick<FilaFallo, 'jurisdiccion' | 'grupo'> {
+  if (jurisdiccion === 'Nación') return { jurisdiccion, grupo: 'nacion' };
+  const nombre = jurisdiccion ?? 'Tierra del Fuego';
+  if (ajenos.includes(nombre === 'Buenos Aires' ? 'Provincia de Buenos Aires' : nombre)) return { jurisdiccion: nombre, grupo: 'otra' };
+  return { jurisdiccion, grupo: 'local' };
 }
 
 /**
@@ -2661,16 +2715,38 @@ function juntarFallos<F extends { fallo_id: string }>(previos: F[], busquedas: F
   return [...elegidos.values()].flat();
 }
 
-/** Fallos de la base propia, con el enlace a la página justa. Si no hay, el tablero lo dice. */
-async function candidatasDeFallos(admin: SupabaseClient, consultas: string[], voces: number[], previos: FilaFallo[]): Promise<Candidata[]> {
-  const busquedas = await Promise.all(
-    consultas.map(async (q) => {
-      const { data, error } = await admin.rpc('buscar_fallos', { q, voces: voces.length ? voces : null, limite: PAGINAS_DE_FALLOS });
-      if (error) console.error('buscar_fallos', error.message);
-      return ((data ?? []) as FilaFallo[]).filter((f) => f.url && !esDelTribunalDeCuentas(f.url));
-    }),
-  );
-  const filas = juntarFallos(previos, busquedas, MAXIMO_FALLOS_CANDIDATOS);
+/**
+ * Fallos de la base propia, con el enlace a la página justa. Si no hay, el
+ * tablero lo dice. La base con texto completo se consulta con la cuenta de
+ * quien pide el análisis: a quien no puede verla no le trae nada.
+ */
+async function candidatasDeFallos(
+  admin: SupabaseClient,
+  de: { problemaId: string; userId: string },
+  consultas: string[],
+  voces: number[],
+  previos: FilaFallo[],
+): Promise<Candidata[]> {
+  const buscar = async (nombre: string, q: string, mas: Record<string, unknown>) => {
+    const { data, error } = await admin.rpc(nombre, { q, voces: voces.length ? voces : null, ...mas });
+    if (error) console.error(nombre, error.message);
+    return ((data ?? []) as FilaFallo[]).filter((f) => f.url && !esDelTribunalDeCuentas(f.url));
+  };
+  const [{ data: ajenos, error: errorAjenos }, sinLugar, base] = await Promise.all([
+    admin.rpc('ambitos_ajenos', { p_problema_id: de.problemaId }),
+    Promise.all(consultas.map((q) => buscar('buscar_fallos', q, { limite: PAGINAS_DE_FALLOS }))),
+    Promise.all(consultas.map((q) => buscar('buscar_fallos_de_la_base', q, { p_usuario: de.userId, p_problema_id: de.problemaId }))),
+  ]);
+  if (errorAjenos) console.error('ambitos_ajenos', errorAjenos.message);
+  const propios = sinLugar.map((filas) => filas.map((f) => ({ ...f, ...deDonde(null, (ajenos ?? []) as string[]) })));
+  const yaEstan = new Set(previos.map((f) => f.fallo_id));
+  const deGrupo = (grupo: FilaFallo['grupo']) => [...propios, ...base].map((filas) => filas.filter((f) => f.grupo === grupo && !yaEstan.has(f.fallo_id)));
+  const cuantos = (filas: FilaFallo[]) => new Set(filas.map((f) => f.fallo_id)).size;
+  // Cada jurisdicción compite con las suyas: los de otra provincia no le sacan el lugar a los que obligan.
+  const nacion = juntarFallos([], deGrupo('nacion'), LUGAR_PARA_NACION);
+  const otras = juntarFallos([], deGrupo('otra'), LUGAR_PARA_OTRAS_PROVINCIAS);
+  const locales = juntarFallos(previos, deGrupo('local'), MAXIMO_FALLOS_CANDIDATOS - cuantos(nacion) - cuantos(otras));
+  const filas = [...locales, ...nacion, ...otras];
   const ids = [...new Set(filas.map((f) => f.fallo_id))];
   const fichas = await fichasDe(admin, ids);
   const desenlaces = await desenlacesDe(admin, ids.filter((id) => !fichas.has(id)));
@@ -2687,14 +2763,22 @@ async function candidatasDeFallos(admin: SupabaseClient, consultas: string[], vo
       cita: f.cita?.trim() || [f.tribunal, f.caratula, f.fecha].filter(Boolean).join(', '),
       organo: f.tribunal,
       fecha: f.fecha,
-      url: pagina ? `${f.url!.replace(/#.*$/, '')}#page=${pagina}` : f.url,
+      url: pagina && f.con_paginas !== false ? `${f.url!.replace(/#.*$/, '')}#page=${pagina}` : f.url,
       enlace_publico: true,
       regla: null,
-      texto: null,
+      // De la base con texto completo se guarda la página: se lee al lado de la cita, con el pasaje marcado.
+      texto: f.jurisdiccion ? f.texto : null,
       ccyc_articulo: null,
       jerarquia: null,
-      contenido,
-      aviso: f.texto_calidad === 'ocr' ? 'El texto sale de un PDF escaneado: controlá el pasaje contra el documento.' : undefined,
+      contenido: [f.grupo === 'otra' && `Tribunal de otra jurisdicción (${f.jurisdiccion}): no obliga en este caso, solo orienta.`, contenido].filter(Boolean).join('\n'),
+      aviso:
+        [
+          f.grupo === 'otra' && `Es un fallo de ${f.jurisdiccion}: orienta, no obliga.`,
+          f.texto_calidad === 'ocr' && 'El texto sale de un PDF escaneado: controlá el pasaje contra el documento.',
+        ]
+          .filter(Boolean)
+          .join(' ') || undefined,
+      solo_orienta: f.grupo === 'otra' || (f.grupo === 'nacion' && !/^Corte Suprema/.test(f.tribunal ?? '')),
       desenlace,
     });
   for (const id of ids) {
@@ -2721,7 +2805,8 @@ async function candidatasDeFallos(admin: SupabaseClient, consultas: string[], vo
         f,
         f.pagina,
         [
-          f.pagina && `Página ${f.pagina}.`,
+          f.pagina && `${f.con_paginas === false ? 'Parte' : 'Página'} ${f.pagina}.`,
+          i === 0 && f.resumen && `Resumen publicado por el tribunal (para ubicarte; no copies el pasaje de acá): ${recortar(f.resumen, LARGO_RESUMEN_FALLO)}`,
           f.verificado && f.regla && `Regla: ${f.regla}`,
           f.verificado && f.pasaje && `Pasaje: ${f.pasaje}`,
           recortar(f.texto, LARGO_PAGINA_FALLO),
@@ -2795,17 +2880,17 @@ function bloqueDeFicha(f: FichaFallo, conReglas = false): string {
 async function desenlacesDe(admin: SupabaseClient, ids: string[]): Promise<Map<string, string>> {
   const salida = new Map<string, string>();
   if (ids.length === 0) return salida;
-  const { data: fallos, error } = await admin.from('fallos').select('id, paginas').in('id', ids);
+  const { data: fallos, error } = await admin.from('fallos_todos').select('id, paginas').in('id', ids);
   if (error || !fallos?.length) {
-    if (error) console.error('fallos', error.message);
+    if (error) console.error('fallos_todos', error.message);
     return salida;
   }
   const { data: finales, error: errorFinales } = await admin
-    .from('fallo_paginas')
+    .from('fallos_todos_paginas')
     .select('fallo_id, pagina, texto')
     .or(fallos.map((f) => `and(fallo_id.eq.${f.id},pagina.gt.${f.paginas - PAGINAS_DEL_FINAL})`).join(','))
     .order('pagina');
-  if (errorFinales) console.error('fallo_paginas', errorFinales.message);
+  if (errorFinales) console.error('fallos_todos_paginas', errorFinales.message);
   for (const { id } of fallos) {
     const texto = (finales ?? [])
       .filter((x) => x.fallo_id === id)
@@ -2984,7 +3069,7 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
   const agregar = (c: Candidata, clase: Clase, f: SalidaTablero['fuentes'][number], extra?: Partial<Candidata>) => {
     if (cuenta[clase] >= MAXIMO_POR_CLASE[clase]) return;
     cuenta[clase]++;
-    const fuerza = ['vinculante', 'orientadora', 'doctrinaria'].includes(f.fuerza) ? f.fuerza : fuerzaPorDefecto(clase);
+    const fuerza = c.solo_orienta ? 'orientadora' : ['vinculante', 'orientadora', 'doctrinaria'].includes(f.fuerza) ? f.fuerza : fuerzaPorDefecto(clase);
     const final = { ...c, ...extra };
     filasFuentes.push({
       user_id: userId,
@@ -3007,7 +3092,8 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
       ccyc_articulo: final.ccyc_articulo,
       jerarquia: final.jerarquia,
       // Siempre es texto real de la fuente; si no aparece ahí, queda sin pasaje.
-      pasaje: pasajeLiteral(f.pasaje, extra ? [final.texto, final.regla] : [final.texto, final.regla, c.contenido]),
+      // De un fallo con su página guardada vale solo la página: el contenido trae además el resumen.
+      pasaje: pasajeLiteral(f.pasaje, extra || (c.fuente_tipo === 'fallo' && c.texto) ? [final.texto, final.regla] : [final.texto, final.regla, c.contenido]),
       pagina: paginaDe(final.url),
       por_que: [f.por_que.trim(), final.aviso].filter(Boolean).join(' '),
       posicion: ['a_favor', 'en_contra', 'neutra'].includes(f.posicion) ? f.posicion : 'neutra',
