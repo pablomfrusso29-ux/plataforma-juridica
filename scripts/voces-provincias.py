@@ -475,7 +475,7 @@ def main():
     articulos = json.loads((carpeta / 'articulos.json').read_text(encoding='utf-8'))
     filas = []
     for n in normas:
-        if n['id'] not in LEYES and n.get('descriptores'):
+        if n['id'] not in LEYES and 'descriptores' in n:
             elegidas = voces_de_la_ley(n)
             for v, familia in FAMILIA_POR_VOZ:
                 if v in {x for x, _ in elegidas}:
