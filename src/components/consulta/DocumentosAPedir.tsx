@@ -25,7 +25,7 @@ export function DocumentosAPedir({ p, accion }: { p: Problema; accion: (f: () =>
 
   return (
     <Seccion titulo="Documentos">
-      {!tiene && !nota && aPedir.length === 0 ? <TextoSuave>El análisis no marcó documentos para pedir.</TextoSuave> : null}
+      {!tiene && !nota && aPedir.length === 0 ? <TextoSuave>{p.sin_ia ? 'Para este tema todavía no hay una lista de documentos.' : 'El análisis no marcó documentos para pedir.'}</TextoSuave> : null}
       {aPedir.map((d) => (
         <Item key={d}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, columnGap: 14 }}>
