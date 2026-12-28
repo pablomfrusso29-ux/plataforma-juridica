@@ -24,7 +24,7 @@ import {
   obtenerEscrito,
   type Escrito,
 } from '@/lib/datos';
-import { guardarSeleccion, leerSeleccion, type CampoEscrito, type EscritoPorBloques, type Seleccion, type Valores } from '@/lib/escritos/bloques';
+import { CON_PATROCINIO, guardarSeleccion, leerSeleccion, type CampoEscrito, type EscritoPorBloques, type Seleccion, type Valores } from '@/lib/escritos/bloques';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { hoyISO } from '@/lib/fechas';
 import type { Presentacion } from '@/lib/tipos';
@@ -62,7 +62,10 @@ export function ArmadorPorBloques({ definicion }: { definicion: EscritoPorBloque
       letrado: ficha.letrado ?? '',
       matricula: ficha.matricula ?? '',
       domicilio: ficha.domicilio_constituido ?? '',
-      hechos: problema?.hechos ?? '',
+      domicilio_electronico: ficha.domicilio_electronico ?? '',
+      presentacion: CON_PATROCINIO,
+      // Los del análisis, si se hizo; si no, lo que contó el cliente al cargar el caso.
+      hechos: problema?.hechos?.trim() || caso.descripcion?.trim() || '',
     };
     // Lo que ya se completó en el escrito anterior del caso no se vuelve a pedir.
     const previos = definicion.adaptar?.(otro) ?? otro;

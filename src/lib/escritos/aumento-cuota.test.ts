@@ -36,12 +36,12 @@ test('todo campo obligatorio se usa, y todo faltante tiene su campo', () => {
   for (const s of COMBINACIONES)
     for (const v of [{}, { hubo_mediacion: 'Sí', vig_actualiza: 'Sí', oficio_a: 'x', testigos: 'x' }] as Valores[]) for (const f of armarPedido(v, s).faltan) usados.add(f);
   assert.deepEqual([...usados].filter((f) => !CAMPOS.some((c) => c.clave === f)), []);
-  assert.deepEqual(CAMPOS.filter((c) => !/opcional/.test(c.etiqueta) && !usados.has(c.clave)).map((c) => c.clave), ['hubo_mediacion']);
+  assert.deepEqual(CAMPOS.filter((c) => !/opcional|Cómo te presentás/.test(c.etiqueta) && !usados.has(c.clave)).map((c) => c.clave), ['hubo_mediacion']);
 });
 
 test('solo cita normas de la lista cotejada, y cita todas', () => {
   const vistas = new Set<string>();
-  for (const p of COMBINACIONES.flatMap((s) => armarPedido({ ...CASO, hubo_mediacion: 'Sí' }, s).renglones.flatMap((r) => r.partes))) {
+  for (const p of COMBINACIONES.flatMap((s) => armarPedido({ ...CASO, hubo_mediacion: 'Sí', presentacion: 'Como apoderado' }, s).renglones.flatMap((r) => r.partes))) {
     if (p.tipo === 'texto') assert.doesNotMatch(p.texto, /\barts?\./);
     if (p.tipo !== 'norma') continue;
     vistas.add(p.norma);

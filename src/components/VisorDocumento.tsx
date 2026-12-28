@@ -11,7 +11,8 @@ const ESPERA_MS = 4000;
  * Muestra el documento embebido en un <iframe>. Solo en la web: en el
  * celular el documento se abre aparte con «Ver documento».
  * Muchos sitios oficiales no se dejan embeber; si no carga en 4 segundos se
- * reemplaza por una tarjeta para abrirlo en una pestaña nueva.
+ * reemplaza por una tarjeta para abrirlo en una pestaña nueva. Lo mismo si el
+ * sitio está caído.
  * Si cambia el documento, usarlo con key={url} para empezar de cero.
  */
 export function VisorDocumento({
@@ -22,12 +23,27 @@ export function VisorDocumento({
   /** Texto del botón para abrir el documento aparte. */
   textoAbrir?: string;
 }) {
-  const [estado, setEstado] = useState<'cargando' | 'listo' | 'bloqueado'>('cargando');
+  const [estado, setEstado] = useState<'cargando' | 'listo' | 'bloqueado' | 'caido'>('cargando');
 
   useEffect(() => {
     if (!url) return;
-    const t = setTimeout(() => setEstado((e) => (e === 'cargando' ? 'bloqueado' : e)), ESPERA_MS);
-    return () => clearTimeout(t);
+    // Un documento de la propia app siempre se deja ver: si tarda, es la conexión.
+    const propio = Platform.OS === 'web' && url.startsWith(`${window.location.origin}/`);
+    const t = propio ? undefined : setTimeout(() => setEstado((e) => (e === 'cargando' ? 'bloqueado' : e)), ESPERA_MS);
+    // Si el sitio está caído, el navegador muestra su página de error dentro del
+    // recuadro y avisa que cargó igual: por eso se prueba la conexión aparte.
+    const corte = new AbortController();
+    if (Platform.OS === 'web') {
+      fetch(url, { mode: 'no-cors', signal: corte.signal })
+        .then(() => corte.abort())
+        .catch(() => {
+          if (!corte.signal.aborted) setEstado('caido');
+        });
+    }
+    return () => {
+      clearTimeout(t);
+      corte.abort();
+    };
   }, [url]);
 
   if (Platform.OS !== 'web') return null;
@@ -39,6 +55,14 @@ export function VisorDocumento({
   }
 
   const abrir = () => Linking.openURL(url);
+
+  if (estado === 'caido') {
+    return (
+      <Tarjetita titulo="El sitio no responde" texto="No se pudo abrir el documento en el sitio que lo publica. Puede ser un problema momentáneo.">
+        <Boton titulo="Probar en una pestaña nueva" onPress={abrir} />
+      </Tarjetita>
+    );
+  }
 
   if (estado === 'bloqueado') {
     return (

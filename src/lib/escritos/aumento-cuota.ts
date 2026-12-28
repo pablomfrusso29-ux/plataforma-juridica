@@ -10,6 +10,9 @@
 
 import { leerFecha } from '../fechas';
 import {
+  camposDelLetrado,
+  encabezado,
+  NORMA_DEL_PODER,
   avisosDeFechas,
   CAMPOS_PRUEBA,
   camposQueFaltan,
@@ -63,6 +66,7 @@ const LOCAL = {
 
 /** Las únicas normas que el escrito puede citar. */
 export const NORMAS: Record<string, NormaCitada> = {
+  ...NORMA_DEL_PODER,
   ...Object.fromEntries([544, 554, 659, 660].map((n) => [`c${n}`, delCodigo(n)])),
   ...LOCAL.normas,
 };
@@ -84,9 +88,7 @@ export const CAMPOS: CampoEscrito[] = [
   { clave: 'documento', grupo: 'partes', etiqueta: 'DNI de quien reclama' },
   { clave: 'domicilio_real', grupo: 'partes', etiqueta: 'Domicilio real de quien reclama' },
   { clave: 'otra_parte', grupo: 'partes', etiqueta: 'El otro progenitor (nombre completo)', marca: 'el otro progenitor' },
-  { clave: 'letrado', grupo: 'partes', etiqueta: 'Abogado o abogada' },
-  { clave: 'matricula', grupo: 'partes', etiqueta: 'Matrícula' },
-  { clave: 'domicilio', grupo: 'partes', etiqueta: 'Domicilio constituido' },
+  ...camposDelLetrado({ enExpediente: true }),
 
   { clave: 'hijos', grupo: 'hijos', etiqueta: 'Nombre, DNI y edad de cada uno', marca: 'nombre, DNI y edad de los hijos', ayuda: 'Ej.: Niña Ejemplo, DNI 00.000.000, de 9 años' },
   { clave: 'hijos_como', grupo: 'hijos', etiqueta: 'Cómo nombrarlos en el escrito', marca: 'el hijo o la hija', opciones: ['el hijo', 'la hija', 'los hijos', 'las hijas'] },
@@ -253,7 +255,7 @@ export function armarPedido(v: Valores, s: Seleccion): Armado {
   poner('parrafo', 'Señor juez o señora jueza de Familia:');
   poner(
     'parrafo',
-    '{{cliente}}, DNI {{documento}}, con domicilio real en {{domicilio_real}}, con el patrocinio de {{letrado}} (matrícula {{matricula}}) y domicilio constituido en {{domicilio}}, se presenta y dice:',
+    encabezado(v),
   );
 
   titulo('OBJETO');

@@ -9,6 +9,11 @@
 
 import { hoyISO, leerFecha } from '../fechas';
 import {
+  esApoderado,
+  camposDelLetrado,
+  encabezado,
+  NORMA_DEL_PODER,
+  enNombre,
   avisosDeFechas,
   CAMPOS_PRUEBA,
   camposQueFaltan,
@@ -38,9 +43,10 @@ const VERSION_TEXTOS = '2026-12-28';
 export const esDeDivorcio = (caso: { titulo: string; materia: string | null }) => /\bdivorcio/i.test(`${caso.materia ?? ''} ${caso.titulo}`);
 
 /** Las únicas normas que el escrito puede citar. */
-export const NORMAS: Record<string, NormaCitada> = Object.fromEntries(
-  [437, 438, 441, 442, 443, 480, 498, 650, 651, 655, 658, 659, 717].map((n) => [`c${n}`, delCodigo(n)]),
-);
+export const NORMAS: Record<string, NormaCitada> = {
+  ...Object.fromEntries([437, 438, 441, 442, 443, 480, 498, 650, 651, 655, 658, 659, 717].map((n) => [`c${n}`, delCodigo(n)])),
+  ...NORMA_DEL_PODER,
+};
 
 // --- Datos --------------------------------------------------------------------
 
@@ -63,9 +69,7 @@ export const CAMPOS: CampoEscrito[] = [
   { clave: 'domicilio_real', grupo: 'partes', etiqueta: 'Domicilio real de quien pide' },
   { clave: 'otra_parte', grupo: 'partes', etiqueta: 'El otro cónyuge (nombre completo)', marca: 'el otro cónyuge' },
   { clave: 'domicilio_otra', grupo: 'partes', etiqueta: 'Domicilio del otro cónyuge' },
-  { clave: 'letrado', grupo: 'partes', etiqueta: 'Abogado o abogada' },
-  { clave: 'matricula', grupo: 'partes', etiqueta: 'Matrícula' },
-  { clave: 'domicilio', grupo: 'partes', etiqueta: 'Domicilio constituido' },
+  ...camposDelLetrado(),
 
   { clave: 'matrimonio_fecha', grupo: 'matrimonio', etiqueta: 'Fecha del matrimonio', fecha: true },
   { clave: 'matrimonio_lugar', grupo: 'matrimonio', etiqueta: 'Lugar del matrimonio' },
@@ -279,13 +283,13 @@ export function armarDemanda(v: Valores, s: Seleccion): Armado {
   poner('parrafo', 'Señor juez o señora jueza de Familia:');
   poner(
     'parrafo',
-    '{{cliente}}, DNI {{documento}}, con domicilio real en {{domicilio_real}}, con el patrocinio de {{letrado}} (matrícula {{matricula}}) y domicilio constituido en {{domicilio}}, se presenta y dice:',
+    encabezado(v),
   );
 
   titulo('OBJETO');
   poner(
     'parrafo',
-    `Pide el divorcio de {{otra_parte}}, con domicilio en {{domicilio_otra}}. La ley permite que lo pida uno solo de los cónyuges ([[c437|art. 437 ${DEL}]]). Junto con esta petición presenta la propuesta que regula sus efectos ([[c438|art. 438 del mismo Código]]).`,
+    `${enNombre(v, 'Pide')} el divorcio de {{otra_parte}}, con domicilio en {{domicilio_otra}}. La ley permite que lo pida uno solo de los cónyuges ([[c437|art. 437 ${DEL}]]). Junto con esta petición presenta la propuesta que regula sus efectos ([[c438|art. 438 del mismo Código]]).`,
   );
 
   titulo('MATRIMONIO Y COMPETENCIA');
@@ -356,6 +360,7 @@ export function armarDemanda(v: Valores, s: Seleccion): Armado {
 
 export function avisosDeLaDemanda(v: Valores, s: Seleccion, hoy = hoyISO()): AvisoEscrito[] {
   const avisos = avisosDeFechas(CAMPOS, v);
+  if (esApoderado(v)) avisos.push({ grupo: 'partes', texto: 'Para pedir el divorcio, el poder tiene que dar facultades expresas (art. 375, inc. a, del Código Civil y Comercial).' });
   const sumar = (grupo: string, texto: string) => avisos.push({ grupo, texto });
 
   if (!BLOQUES.some((b) => b.id !== 'sep' && s[b.id])) {

@@ -32,12 +32,12 @@ test('con todos los datos no queda nada por completar ni restos de la plantilla'
 
 test('todo campo obligatorio se usa', () => {
   const usados = new Set([{}, { vig_actualiza: 'Sí', emb_conoce: 'Sí', cuotas: '10/2026|100|' }].flatMap((v) => armarLiquidacion(v as Valores, TODO).faltan));
-  assert.deepEqual(CAMPOS.filter((c) => !/opcional/.test(c.etiqueta) && !usados.has(c.clave)).map((c) => c.clave), []);
+  assert.deepEqual(CAMPOS.filter((c) => !/opcional|Cómo te presentás/.test(c.etiqueta) && !usados.has(c.clave)).map((c) => c.clave), []);
 });
 
 test('solo cita normas de la lista cotejada, y cita todas', () => {
   const vistas = new Set<string>();
-  for (const p of [CASO, { ...CASO, emb_conoce: 'No' }].flatMap((v) => armarLiquidacion(v, TODO).renglones.flatMap((r) => r.partes))) {
+  for (const p of [CASO, { ...CASO, emb_conoce: 'No', presentacion: 'Como apoderado' }].flatMap((v) => armarLiquidacion(v, TODO).renglones.flatMap((r) => r.partes))) {
     if (p.tipo === 'texto') assert.doesNotMatch(p.texto, /\barts?\./);
     if (p.tipo !== 'norma') continue;
     vistas.add(p.norma);

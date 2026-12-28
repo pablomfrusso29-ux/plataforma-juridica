@@ -10,6 +10,14 @@
 
 import { diasEntre, formatoCorto, hoyISO, leerFecha } from '../fechas';
 import {
+  diceParaQue,
+  pedidoDeInformes,
+  pruebaVisible,
+  camposDelLetrado,
+  encabezado,
+  NORMA_DEL_PODER,
+  enNombre,
+  elPoder,
   avisosDeFechas,
   camposQueFaltan,
   componer,
@@ -46,6 +54,7 @@ const CCYC = 'Código Civil y Comercial';
 
 /** Las únicas normas que el escrito puede citar. */
 export const NORMAS: Record<string, NormaCitada> = {
+  ...NORMA_DEL_PODER,
   c544: delCodigo(544),
   c658: delCodigo(658),
   c659: delCodigo(659),
@@ -54,6 +63,7 @@ export const NORMAS: Record<string, NormaCitada> = {
   c662: delCodigo(662),
   c663: delCodigo(663),
   c669: delCodigo(669),
+  c894: delCodigo(894, ', inc. a'),
   c716: delCodigo(716),
   l147_586_1: deLaLey(147, 586, '.1'),
   l147_586_2: deLaLey(147, 586, '.2'),
@@ -118,9 +128,7 @@ export const CAMPOS: CampoEscrito[] = [
   { clave: 'otra_parte', grupo: 'partes', etiqueta: 'La otra parte (nombre completo)' },
   { clave: 'otra_como', grupo: 'partes', etiqueta: 'Cómo nombrar a la otra parte', marca: 'demandado o demandada', opciones: ['el demandado', 'la demandada'] },
   { clave: 'domicilio_otra', grupo: 'partes', etiqueta: 'Domicilio de la otra parte' },
-  { clave: 'letrado', grupo: 'partes', etiqueta: 'Abogado o abogada' },
-  { clave: 'matricula', grupo: 'partes', etiqueta: 'Matrícula' },
-  { clave: 'domicilio', grupo: 'partes', etiqueta: 'Domicilio constituido' },
+  ...camposDelLetrado(),
 
   { clave: 'cuantos', grupo: 'hijo', etiqueta: '¿Por cuántos hijos se reclama?', opciones: CUANTOS },
   ...camposDelHijo(0),
@@ -148,8 +156,8 @@ export const CAMPOS: CampoEscrito[] = [
 
   { clave: 'aporta', grupo: 'obl', etiqueta: '¿La otra parte aporta algo?', marca: 'si aporta algo', opciones: [NO_APORTA, APORTA_PARTE] },
   { clave: 'aporte_monto', grupo: 'obl', etiqueta: 'Cuánto aporta por mes' },
-  { clave: 'aporte_desde', grupo: 'obl', etiqueta: 'Desde cuándo', marca: 'desde cuándo aporta así', ayuda: 'Ej.: marzo de 2026' },
-  { clave: 'prueba_aporte', grupo: 'obl', etiqueta: 'Con qué se prueba', marca: 'prueba de los pagos', ayuda: 'Ej.: los comprobantes de transferencia' },
+  { clave: 'aporte_desde', grupo: 'obl', etiqueta: 'Desde cuándo', marca: 'desde cuándo aporta así', ayuda: 'Ej.: marzo de 2026. Si nunca aportó nada, dejalo vacío.' },
+  { clave: 'prueba_aporte', grupo: 'obl', etiqueta: 'Comprobantes que se acompañan (opcional)', ayuda: 'Ej.: los comprobantes de transferencia. Si solo querés decirlo, dejalo vacío.' },
 
   ...RUBROS.map((r): CampoEscrito => ({ clave: r.clave, grupo: 'nec', etiqueta: `${r.nombre} ($ por mes)` })),
   ...NUMEROS.flatMap((i) => PROPIOS.map((r): CampoEscrito => ({ clave: `${r.clave}_${i + 1}`, grupo: `gastos_${i + 1}`, etiqueta: `${r.nombre} ($ por mes)` }))),
@@ -160,6 +168,7 @@ export const CAMPOS: CampoEscrito[] = [
   { clave: 'bienes', grupo: 'pos', etiqueta: 'Bienes u otros ingresos (opcional)', ayuda: 'Ej.: un automóvil y un local alquilado' },
   { clave: 'prueba_ingresos', grupo: 'pos', etiqueta: 'Documentos que lo muestran (opcional)' },
   { clave: 'oficio_a', grupo: 'pos', etiqueta: 'A quién se piden informes', marca: 'a quién se piden informes', ayuda: 'Ej.: su empleador, o ARCA y ANSES' },
+  { clave: 'oficio_sobre', grupo: 'pos', etiqueta: 'Qué tienen que informar (opcional)', marca: 'qué se pide informar', ayuda: 'Si lo dejás vacío, se piden sus ingresos.' },
 
   { clave: 'tareas', grupo: 'cui', etiqueta: 'De qué se ocupa quien reclama', marca: 'tareas de cuidado', ayuda: 'Ej.: llevarlo a la escuela, los turnos médicos y las comidas' },
   { clave: 'prueba_cuidado', grupo: 'cui', etiqueta: 'Documentos que lo muestran', marca: 'prueba del cuidado', ayuda: 'Ej.: la constancia de la escuela. Si solo hay testigos, dejalo vacío.' },
@@ -186,7 +195,9 @@ function campoVisible(c: CampoEscrito, v: Valores): boolean {
   if (PROPIOS.some((r) => r.clave === c.clave)) return !varios;
   const estudio = c.clave.match(/^(?:estudio|institucion|carga|prueba_estudio)(?:_(\d))?$/);
   if (estudio) return deVeintiuno(hijosDe(v)[Number(estudio[1] ?? 1) - 1]?.edad);
-  if (c.clave === 'aporte_monto') return v.aporta !== NO_APORTA;
+  // Que no aporta es un hecho negativo: no se pide con qué probarlo.
+  if (c.clave === 'aporte_monto' || c.clave === 'prueba_aporte') return v.aporta !== NO_APORTA;
+  if (c.clave === 'oficio_sobre') return pruebaVisible(c.clave, v);
   if (c.clave === 'testigos_sobre') return !!v.testigos?.trim();
   return true;
 }
@@ -459,9 +470,12 @@ function fundamento(id: Exclude<BloqueId, 'int'>, v: Valores, hijos: Hijo[]): Te
   const ref = varios ? 'los_hijos' : 'hijo_como';
   switch (id) {
     case 'obl': {
-      const aporte = v.aporta === NO_APORTA ? 'no aporta' : v.aporta === APORTA_PARTE ? 'aporta solo {{aporte_monto}} por mes' : '{{aporta}}';
+      const aporte =
+        v.aporta === NO_APORTA
+          ? `no aporta nada${limpio(v, 'aporte_desde') ? ' desde {{aporte_desde}}' : ''}. Si sostiene que pagó, le corresponde probarlo ([[c894|art. 894, inc. a, del mismo Código]])`
+          : `${v.aporta === APORTA_PARTE ? 'aporta solo {{aporte_monto}} por mes' : '{{aporta}}'} desde {{aporte_desde}}${limpio(v, 'prueba_aporte') ? ', según surge de {{prueba_aporte}}' : ''}`;
       return [
-        `Ambos progenitores tienen la obligación de criar a sus hijos, alimentarlos y educarlos conforme a su condición y fortuna, aunque el cuidado personal esté a cargo de uno de ellos ([[c658|art. 658 ${DEL_CODIGO}]]). En este caso, {{otra_parte}} ${aporte} desde {{aporte_desde}}, según surge de {{prueba_aporte}}. Que {{${ref}}} ${varios ? 'vivan' : 'viva'} con {{cliente}} no {{libera}} libera de esa obligación.`,
+        `Ambos progenitores tienen la obligación de criar a sus hijos, alimentarlos y educarlos conforme a su condición y fortuna, aunque el cuidado personal esté a cargo de uno de ellos ([[c658|art. 658 ${DEL_CODIGO}]]). En este caso, {{otra_parte}} ${aporte}. Que {{${ref}}} ${varios ? 'vivan' : 'viva'} con {{cliente}} no {{libera}} libera de esa obligación.`,
       ];
     }
     case 'may': {
@@ -496,7 +510,7 @@ function fundamento(id: Exclude<BloqueId, 'int'>, v: Valores, hijos: Hijo[]): Te
     }
     case 'pos':
       return [
-        `La cuota debe ser proporcional a las posibilidades económicas de quien la debe y a las necesidades de quien la recibe ([[c659|art. 659 ${DEL_CODIGO}]]). {{otra_parte}} trabaja en {{trabajo}} y percibe alrededor de {{ingresos}} por mes${limpio(v, 'prueba_ingresos') ? ', según surge de {{prueba_ingresos}}' : ''}.${limpio(v, 'bienes') ? ' Además, tiene {{bienes}}.' : ''} Se denuncia así su caudal en forma aproximada ([[l147_586_2|art. 586.2 de la Ley 147]]) y se pide informe a {{oficio_a}}.`,
+        `La cuota debe ser proporcional a las posibilidades económicas de quien la debe y a las necesidades de quien la recibe ([[c659|art. 659 ${DEL_CODIGO}]]). {{otra_parte}} trabaja en {{trabajo}} y percibe alrededor de {{ingresos}} por mes${limpio(v, 'prueba_ingresos') ? ', según surge de {{prueba_ingresos}}' : ''}.${limpio(v, 'bienes') ? ' Además, tiene {{bienes}}.' : ''} Se denuncia así su caudal en forma aproximada ([[l147_586_2|art. 586.2 de la Ley 147]]) y ${diceParaQue(v) ? 'se piden informes para conocerlo' : 'se pide informe a {{oficio_a}}'}.`,
       ];
     case 'cui': {
       const testigos = testigosDe(v).length > 0;
@@ -530,7 +544,7 @@ export function armarDemanda(v: Valores, s: Seleccion, hoy = hoyISO()): Armado {
   poner('parrafo', 'Señor juez o señora jueza de Familia:');
   poner(
     'parrafo',
-    '{{cliente}}, DNI {{documento}}, con domicilio real en {{domicilio_real}}, con el patrocinio de {{letrado}} (matrícula {{matricula}}) y domicilio constituido en {{domicilio}}, se presenta y dice:',
+    encabezado(v),
   );
 
   // Lo que sigue a «una cuota mensual de» y a «una cuota definitiva de».
@@ -545,7 +559,7 @@ export function armarDemanda(v: Valores, s: Seleccion, hoy = hoyISO()): Armado {
   poner('titulo', 'I. OBJETO');
   poner(
     'parrafo',
-    `Promueve demanda de alimentos contra {{otra_parte}}, con domicilio en {{domicilio_otra}}, a favor de ${varios ? `sus ${hijosComo(hijos).startsWith('las') ? 'hijas' : 'hijos'}: ${enLista(hijos.map(nombreDe))}` : '{{su_hijo}}, {{hijo}}'}. Pide una cuota mensual${varios && !cadaUno ? ' única' : ''} de ${laCuota}, que se actualice {{actualizacion}}${s.pro ? ', y una cuota provisoria de {{cuota_provisoria}} hasta la sentencia' : ''}.`,
+    `${enNombre(v, 'Promueve')} demanda de alimentos contra {{otra_parte}}, con domicilio en {{domicilio_otra}}, a favor de ${varios ? `sus ${hijosComo(hijos).startsWith('las') ? 'hijas' : 'hijos'}: ${enLista(hijos.map(nombreDe))}` : '{{su_hijo}}, {{hijo}}'}. Pide una cuota mensual${varios && !cadaUno ? ' única' : ''} de ${laCuota}, que se actualice {{actualizacion}}${s.pro ? ', y una cuota provisoria de {{cuota_provisoria}} hasta la sentencia' : ''}.`,
   );
   poner(
     'parrafo',
@@ -601,11 +615,12 @@ export function armarDemanda(v: Valores, s: Seleccion, hoy = hoyISO()): Armado {
 
   // La prueba reúne lo que cada fundamento invocó.
   const documentos = [
+    ...elPoder(v),
     varios ? 'partidas de nacimiento' : 'partida de nacimiento',
     'constancia de mediación',
     ...(s.may && hijos.some((h) => deDieciocho(h.edad)) ? ['certificado de domicilio'] : []),
     ...(s.est ? hijos.filter((h) => deVeintiuno(h.edad)).map((h) => limpio(v, con('prueba_estudio', h.i))) : []),
-    ...(s.obl ? [limpio(v, 'prueba_aporte')] : []),
+    ...(s.obl && v.aporta !== NO_APORTA ? [limpio(v, 'prueba_aporte')] : []),
     ...(s.nec ? [limpio(v, 'prueba_gastos')] : []),
     ...(s.pos ? [limpio(v, 'prueba_ingresos')] : []),
     ...(s.cui ? [limpio(v, 'prueba_cuidado')] : []),
@@ -617,7 +632,7 @@ export function armarDemanda(v: Valores, s: Seleccion, hoy = hoyISO()): Armado {
   poner('parrafo', 'Se ofrece la siguiente prueba ([[l147_586_3|art. 586.3 de la Ley 147]]):');
   lista([
     `Documental: ${listaDeDocumentos(documentos)}.`,
-    ...(s.pos ? ['Informativa: se libre oficio a {{oficio_a}} para que informe los ingresos de {{otra_como}}.'] : []),
+    ...(s.pos ? [pedidoDeInformes(v, limpio(v, 'oficio_sobre') ? undefined : 'los ingresos de {{otra_como}}')] : []),
     ...(testigos.length ? [`Testimonial: ${testigos.join('; ')}, para que ${testigos.length > 1 ? 'declaren' : 'declare'} sobre {{testigos_sobre}}.`] : []),
   ]);
 

@@ -3,7 +3,10 @@
 // en InfoLEG (tabla ccyc_articulos); el índice dice en qué tomo y página
 // empieza su comentario (tabla ccyc_indice, arts. 1 a 2276).
 
+import { Platform } from 'react-native';
+
 import { enlacePublico, tipoDeCategoria, type ItemBiblioteca } from './biblioteca';
+import { WEB } from './clave';
 import { supabase } from './supabase';
 import { vocesDeFuente, vocesDeFuentes, type VozDeFuente } from './voces';
 
@@ -26,7 +29,7 @@ export type ArticuloCcyc = {
   fuente_url: string;
 };
 
-export type Comentario = { tomo: number; pagina: number; url: string };
+export type Comentario = { tomo: number; pagina: number };
 
 export type VistaArticulo = {
   numero: number;
@@ -42,30 +45,28 @@ export function esNumeroValido(n: number) {
 }
 
 /**
- * Los PDF del índice están en http; la app web se sirve por https y el
- * navegador no deja embeber http adentro. El mismo sitio responde por https.
+ * El comentario se sirve desde la propia app (public/codigo-comentado): el sitio
+ * que lo publica, bibliotecadigital.gob.ar, falla por https. Es la edición de
+ * 2022, de «libre reproducción en todo o en parte, citando la fuente», y las
+ * páginas son las del índice.
  */
-function aHttps(url: string) {
-  return url.replace(/^http:\/\//i, 'https://');
-}
-
 export function enlaceComentario(c: Comentario) {
-  return `${c.url}#page=${c.pagina}`;
+  const origen = Platform.OS === 'web' ? window.location.origin : WEB;
+  return `${origen}/codigo-comentado/tomo-${c.tomo}.pdf#page=${c.pagina}`;
 }
 
 export async function obtenerArticulo(numero: number): Promise<VistaArticulo> {
   const [art, indice, refs, propias] = await Promise.all([
     supabase.from('ccyc_articulos').select('*').eq('articulo', numero).maybeSingle(),
-    supabase.from('ccyc_indice').select('tomo, pagina, url_pdf').eq('articulo', numero).maybeSingle(),
+    supabase.from('ccyc_indice').select('tomo, pagina').eq('articulo', numero).maybeSingle(),
     referenciasDelCodigo(),
     vocesDeFuente('ccyc', String(numero)).catch(() => [] as VozDeFuente[]),
   ]);
   // Si la tabla del texto todavía no existe, la pantalla igual muestra el comentario.
   const articulo = art.error ? null : ((art.data as ArticuloCcyc | null) ?? null);
   if (indice.error) throw new Error(indice.error.message);
-  const i = indice.data as { tomo: number; pagina: number; url_pdf: string } | null;
-  const comentario =
-    i && numero <= ULTIMO_COMENTADO && i.url_pdf ? { tomo: i.tomo, pagina: i.pagina, url: aHttps(i.url_pdf) } : null;
+  const i = indice.data as Comentario | null;
+  const comentario = numero <= ULTIMO_COMENTADO ? i : null;
 
   const referencias = refs.filter((r) => r.rangos.some(([a, b]) => numero >= a && numero <= b)).map((r) => r.item);
   const deReferencias = new Map<number, VozDeFuente>();

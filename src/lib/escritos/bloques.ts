@@ -51,8 +51,11 @@ export function componer(plantilla: string, dato: (clave: string) => Dato): Part
       continue;
     }
     let valor = m[1] ? conMayuscula(d.valor) : d.valor;
-    // «de el niño» se escribe «del niño», y «a el empleador», «al empleador».
     const anterior = partes.at(-1);
+    // Si el dato empieza con la palabra que ya está escrita («desde desde marzo»), va una sola vez.
+    const ultima = anterior?.tipo === 'texto' ? anterior.texto.match(/(?:^|\s)([a-záéíóúñ]+) $/)?.[1] : undefined;
+    if (ultima && valor.toLowerCase().startsWith(`${ultima} `)) valor = valor.slice(ultima.length).trimStart();
+    // «de el niño» se escribe «del niño», y «a el empleador», «al empleador».
     if (anterior?.tipo === 'texto' && /(^|\s)(de|a) $/i.test(anterior.texto) && valor.startsWith('el ')) {
       anterior.texto = `${anterior.texto.slice(0, -1)}l `;
       valor = valor.slice(3);
@@ -194,8 +197,8 @@ export function leerSeleccion(bloques: Bloque[], texto: string | undefined): Sel
 
 export const limpio = (v: Valores, clave: string) => (v[clave] ?? '').trim();
 
-/** Un renglón por testigo, sin el punto final. */
-export const testigosDe = (v: Valores) => limpio(v, 'testigos').split('\n').map((t) => t.trim().replace(/[.;,]$/, '')).filter(Boolean);
+/** Un renglón por testigo, sin el «; y» ni el punto con que se separan en una lista. */
+export const testigosDe = (v: Valores) => limpio(v, 'testigos').split('\n').map((t) => t.trim().replace(/(?:\s*[.;,]+(?:\s*y)?[.;,\s]*)$/, '').replace(/^[;,\s]*(?:y\s+)?/, '')).filter(Boolean);
 
 /** «los comprobantes» → «comprobantes», para la lista de prueba documental. */
 const sinArticulo = (t: string) => t.replace(/^(el|la|los|las|un|una|unos|unas) /i, '').replace(/[.;,]$/, '');
@@ -207,6 +210,9 @@ export type Derivados = Record<string, { de: string; armar: (valor: string, v: V
 
 /** La forma que concuerda con «el hijo», «la hija», «los hijos» o «las hijas». */
 export const segunHijos = (uno: string, varios: string) => ({ de: 'hijos_como', armar: (c: string) => (/^l[oa]s /.test(c) ? varios : uno) });
+
+/** «Matrícula N.º 100 (Colegio)» → «N.º 100, Colegio»: la palabra y los paréntesis ya están en el escrito. */
+const soloMatricula = (t: string) => t.replace(/^(?:matr[ií]cula|mat\.)\s*/i, '').replace(/\s*\(([^()]*)\)/g, ', $1').replace(/^, /, '') || t;
 
 /** Lee los datos del caso para las plantillas de un escrito. */
 export function lector(
@@ -228,6 +234,7 @@ export function lector(
     // Una fecha mal escrita no entra en el escrito.
     if (!valor || (campo.fecha && !leerFecha(valor))) return { falta: origen, etiqueta: campo.marca ?? campo.etiqueta };
     if (derivado) return { valor: derivado.armar(valor, v) };
+    if (clave.startsWith('matricula')) return { valor: soloMatricula(valor) };
     if (campo.fecha) return { valor: formatoCorto(leerFecha(valor)) };
     return { valor: montos.has(clave) ? escribirMonto(valor) : valor };
   };
@@ -262,17 +269,70 @@ export function hoja(dato: (clave: string) => Dato) {
   };
 }
 
+// --- Quién se presenta: el cliente con patrocinio, o su apoderado --------------------
+
+export const CON_PATROCINIO = 'Con patrocinio';
+export const APODERADO = 'Como apoderado';
+/** En un expediente que ya existe, el poder puede estar presentado. */
+export const PODER_PRESENTADO = 'Como apoderado, con el poder ya presentado';
+
+export const NORMA_DEL_PODER = { l147_65: deLaLey(147, 65) };
+
+export const DOMICILIO_ELECTRONICO: CampoEscrito = {
+  clave: 'domicilio_electronico',
+  grupo: 'partes',
+  etiqueta: 'Domicilio electrónico (opcional)',
+  ayuda: 'Se completa solo si lo cargaste en Cuenta.',
+};
+
+export const camposDelLetrado = ({ enExpediente = false } = {}): CampoEscrito[] => [
+  {
+    clave: 'presentacion',
+    grupo: 'partes',
+    etiqueta: 'Cómo te presentás',
+    ayuda: 'Con patrocinio firman los dos. Como apoderado firmás vos, en nombre de tu cliente.',
+    opciones: enExpediente ? [CON_PATROCINIO, APODERADO, PODER_PRESENTADO] : [CON_PATROCINIO, APODERADO],
+  },
+  { clave: 'letrado', grupo: 'partes', etiqueta: 'Abogado o abogada' },
+  { clave: 'matricula', grupo: 'partes', etiqueta: 'Matrícula' },
+  { clave: 'domicilio', grupo: 'partes', etiqueta: 'Domicilio constituido' },
+  DOMICILIO_ELECTRONICO,
+];
+
+/** Sin respuesta, se entiende que va con patrocinio. */
+export const esApoderado = (v: Valores) => v.presentacion === APODERADO || v.presentacion === PODER_PRESENTADO;
+
+/** El poder, para la prueba documental, si se acompaña con el escrito. */
+export const elPoder = (v: Valores) => (v.presentacion === APODERADO ? ['poder'] : []);
+
+export const domicilios = (v: Valores, constituido = 'domicilio', electronico = 'domicilio_electronico') =>
+  `domicilio constituido en {{${constituido}}}${limpio(v, electronico) ? ` y domicilio electrónico en {{${electronico}}}` : ''}`;
+
+export function encabezado(v: Valores): string {
+  const cliente = '{{cliente}}, DNI {{documento}}, con domicilio real en {{domicilio_real}}';
+  if (!esApoderado(v)) return `${cliente}, con el patrocinio de {{letrado}} (matrícula {{matricula}}) y ${domicilios(v)}, se presenta y dice:`;
+  const poder = v.presentacion === APODERADO ? 'el poder que se acompaña' : 'el poder ya presentado';
+  return `{{letrado}} (matrícula {{matricula}}), con ${domicilios(v)}, se presenta en representación de ${cliente}, según ${poder} ([[l147_65|art. 65 de la Ley 147]]), y dice:`;
+}
+
+/** «Pide» → «En nombre de …, pide», para que se entienda quién demanda cuando firma el apoderado. */
+export const enNombre = (v: Valores, verbo: string) => (esApoderado(v) ? `En nombre de {{cliente}}, ${verbo.toLowerCase()}` : verbo);
+
 // --- Informes y testigos: los mismos campos en todos los que ofrecen prueba ---------
 
 export const CAMPOS_PRUEBA: CampoEscrito[] = [
   { clave: 'oficio_a', grupo: 'prueba', etiqueta: 'A quién se piden informes (opcional)', ayuda: 'Ej.: la escuela, el Registro de la Propiedad o un empleador' },
-  { clave: 'oficio_sobre', grupo: 'prueba', etiqueta: 'Qué tienen que informar', marca: 'qué se pide informar' },
+  { clave: 'oficio_sobre', grupo: 'prueba', etiqueta: 'Qué tienen que informar', marca: 'qué se pide informar', ayuda: 'Ej.: los ingresos de la otra parte' },
   { clave: 'testigos', grupo: 'prueba', etiqueta: 'Testigos (opcional)', ayuda: 'Nombre y domicilio, uno por renglón', largo: true },
   { clave: 'testigos_sobre', grupo: 'prueba', etiqueta: 'Sobre qué declaran', marca: 'sobre qué declaran' },
 ];
 
+/** Si junto al destinatario ya se escribió «para que remita…», no se repite. */
+export const diceParaQue = (v: Valores) => /\bpara que\b/i.test(limpio(v, 'oficio_a'));
+export const pedidoDeInformes = (v: Valores, sobre = '{{oficio_sobre}}') => `Informativa: se libre oficio a {{oficio_a}}${diceParaQue(v) ? '' : ` para que informe ${sobre}`}.`;
+
 export function pruebaVisible(clave: string, v: Valores): boolean {
-  if (clave === 'oficio_sobre') return !!limpio(v, 'oficio_a');
+  if (clave === 'oficio_sobre') return !!limpio(v, 'oficio_a') && !diceParaQue(v);
   if (clave === 'testigos_sobre') return !!limpio(v, 'testigos');
   return true;
 }
@@ -280,8 +340,8 @@ export function pruebaVisible(clave: string, v: Valores): boolean {
 export function pruebaOfrecida(v: Valores, documentos: string[]): string[] {
   const testigos = testigosDe(v);
   return [
-    `Documental: ${listaDeDocumentos(documentos)}.`,
-    ...(limpio(v, 'oficio_a') ? ['Informativa: se libre oficio a {{oficio_a}} para que informe {{oficio_sobre}}.'] : []),
+    `Documental: ${listaDeDocumentos([...elPoder(v), ...documentos])}.`,
+    ...(limpio(v, 'oficio_a') ? [pedidoDeInformes(v)] : []),
     ...(testigos.length ? [`Testimonial: ${testigos.join('; ')}, para que ${testigos.length > 1 ? 'declaren' : 'declare'} sobre {{testigos_sobre}}.`] : []),
   ];
 }
