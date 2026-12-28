@@ -1,0 +1,82 @@
+// Un bloque de la lista «Qué va en el escrito»: la casilla, por qué se propone
+// y, si se pide, qué exige la norma y cuándo no conviene usarlo.
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+
+import { Enlace } from '@/components/secciones';
+import { color, radio } from '@/components/tema';
+import { Aviso, TextoSuave } from '@/components/ui';
+import type { Bloque } from '@/lib/escritos/demanda-alimentos';
+
+export function BloqueElegible({
+  bloque: b,
+  marcado,
+  porque,
+  aviso,
+  onCambio,
+}: {
+  bloque: Bloque;
+  marcado: boolean;
+  porque: string;
+  aviso: string | null;
+  onCambio: (v: boolean) => void;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  return (
+    <View style={{ borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 10, gap: 6 }}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: marcado }}
+        aria-checked={marcado}
+        accessibilityLabel={`${b.titulo}. ${porque}`}
+        onPress={() => onCambio(!marcado)}
+        style={{ flexDirection: 'row', gap: 10, minHeight: 44 }}>
+        <View
+          style={{
+            width: 22,
+            height: 22,
+            marginTop: 1,
+            borderRadius: 5,
+            borderWidth: 2,
+            borderColor: marcado ? color.primario : color.bordeFuerte,
+            backgroundColor: marcado ? color.primario : color.superficie,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          {marcado ? <Text style={{ color: '#FFFFFF', fontSize: 14, lineHeight: 18, fontWeight: '700' }}>✓</Text> : null}
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '600', color: color.texto }}>{b.titulo}</Text>
+          <TextoSuave>{porque}</TextoSuave>
+        </View>
+      </Pressable>
+      {aviso ? <Aviso texto={aviso} /> : null}
+      <View style={{ paddingLeft: 32, gap: 6 }}>
+        <Enlace texto={abierto ? 'Ocultar' : 'Cuándo usarlo'} onPress={() => setAbierto(!abierto)} />
+        {abierto ? (
+          <View style={{ gap: 8, padding: 12, borderRadius: radio.chico, backgroundColor: color.neutroSuave }}>
+            <Dato titulo="Qué exige la norma" texto={b.exige} />
+            <Dato titulo="Con qué se prueba" texto={b.prueba} />
+            <Dato titulo="Cuándo no usarlo" texto={b.cuandoNo} />
+            {b.fallos.map((f) => (
+              <View key={f.id + f.dice} style={{ gap: 2 }}>
+                <Dato titulo="Fallo que podés citar" texto={f.dice} />
+                <Enlace texto={f.cita} onPress={() => router.push({ pathname: '/biblioteca/fallos/[id]', params: { id: f.id } })} />
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function Dato({ titulo, texto }: { titulo: string; texto: string }) {
+  return (
+    <Text style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>
+      <Text style={{ fontWeight: '700' }}>{titulo}: </Text>
+      {texto}
+    </Text>
+  );
+}

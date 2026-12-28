@@ -10,6 +10,7 @@ import { color } from '@/components/tema';
 import { Boton, Columnas, Etiqueta, TextoSuave } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import type { VistaCaso } from '@/lib/caso';
+import { esDeAlimentos } from '@/lib/escritos/demanda-alimentos';
 import { enlaceDocumento, MAX_BYTES_DOCUMENTO, MIMES_DOCUMENTO, subirDocumento } from '@/lib/datos';
 import { fechaDeInstante, formatoCorto } from '@/lib/fechas';
 import { avisoSinLeer } from '@/lib/respuestas';
@@ -161,6 +162,14 @@ function Escritos({ datos }: { datos: DatosFicha }) {
       params: { clienteId, consultaId: problema.consulta_id, problemaId: problema.id, ...(escritoId ? { escritoId } : {}) },
     });
 
+  const demanda = (escritoId?: string) =>
+    router.push({
+      pathname: '/clientes/[clienteId]/casos/[casoId]/demanda-alimentos',
+      params: { clienteId, casoId, ...(escritoId ? { escritoId } : {}) },
+    });
+  // Cita normas de Tierra del Fuego: no se ofrece si el juicio es de otro lado.
+  const conDemanda = esDeAlimentos(caso) && expedientes.every((e) => e.jurisdiccion === 'tdf');
+
   return (
     <Seccion titulo="Escritos">
       {proyectos.length === 0 && escritos.length === 0 ? <TextoSuave>Todavía no hay escritos.</TextoSuave> : null}
@@ -182,19 +191,20 @@ function Escritos({ datos }: { datos: DatosFicha }) {
             titulo={e.titulo}
             presentado={e.presentado_el}
             detalle={`Desde un modelo · ${formatoCorto(fechaDeInstante(e.updated_at))}`}
-            onPress={
+            // Sin expediente solo se arma la demanda por bloques.
+            onPress={() =>
               id
-                ? () =>
-                    router.push({
-                      pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]/escritos/[escritoId]',
-                      params: { clienteId, casoId, id, escritoId: e.id },
-                    })
-                : undefined
+                ? router.push({
+                    pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]/escritos/[escritoId]',
+                    params: { clienteId, casoId, id, escritoId: e.id },
+                  })
+                : demanda(e.id)
             }
           />
         );
       })}
       {problema ? <Boton titulo="Redactar escrito" variante="secundario" chico onPress={() => redactar()} /> : null}
+      {conDemanda ? <Boton titulo="Armar la demanda de alimentos" variante="secundario" chico onPress={() => demanda()} /> : null}
       {/* Sin análisis se redacta desde los modelos del expediente. */}
       {(problema ? [] : expedientes).map((e) => (
         <Boton
@@ -210,7 +220,7 @@ function Escritos({ datos }: { datos: DatosFicha }) {
           }
         />
       ))}
-      {!problema && expedientes.length === 0 ? (
+      {!problema && expedientes.length === 0 && !conDemanda ? (
         <TextoSuave chico>Para redactar uno hace falta el análisis del caso o un expediente.</TextoSuave>
       ) : null}
     </Seccion>
