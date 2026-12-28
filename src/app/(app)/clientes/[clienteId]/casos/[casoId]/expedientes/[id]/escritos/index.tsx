@@ -5,6 +5,7 @@ import { Item, Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Aviso, Cargando, Pantalla, TextoSuave } from '@/components/ui';
 import { listarEscritos, obtenerExpediente } from '@/lib/datos';
+import { TITULO_DEMANDA } from '@/lib/escritos/demanda-alimentos';
 import { MODELOS } from '@/lib/escritos/modelos';
 import { formatoCorto } from '@/lib/fechas';
 import { NOMBRE_FUERO } from '@/lib/plazos';
@@ -59,6 +60,19 @@ export default function EscritosDelExpediente() {
         {grupos.map((g) => (
           <Item key={g.titulo}>
             <Text style={{ fontSize: 13, fontWeight: '600', color: color.textoSuave }}>{g.titulo}</Text>
+            {g.modelos.some((m) => m.materia === 'alimentos') ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  router.push({
+                    pathname: '/clientes/[clienteId]/casos/[casoId]/demanda-alimentos',
+                    params: { clienteId, casoId, expedienteId: id },
+                  })
+                }
+                style={{ paddingVertical: 6 }}>
+                <Text style={{ fontSize: 15, color: color.primario }}>{TITULO_DEMANDA}</Text>
+              </Pressable>
+            ) : null}
             {g.modelos.map((m) => (
               <Pressable key={m.id} accessibilityRole="button" onPress={() => abrir('nuevo', m.id)} style={{ paddingVertical: 6 }}>
                 <Text style={{ fontSize: 15, color: color.primario }}>{m.titulo}</Text>

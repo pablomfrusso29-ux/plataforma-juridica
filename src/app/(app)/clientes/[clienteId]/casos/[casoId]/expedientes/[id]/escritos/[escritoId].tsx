@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -8,6 +8,7 @@ import { Aviso, Boton, BotonBorrar, Campo, Cargando, Pantalla, TextoSuave } from
 import { useAuth } from '@/lib/auth';
 import { borrarEscrito, datosDeCaducidad, datosParaEscrito, guardarEscrito, obtenerEscrito, obtenerExpediente, type Escrito } from '@/lib/datos';
 import type { Expediente, Presentacion } from '@/lib/tipos';
+import { MODELO_DEMANDA } from '@/lib/escritos/demanda-alimentos';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { CAMPOS_COMUNES, MODELOS, NORMA_SIN_REGLA, reglaDelModelo, valoresDesdeCedula, type Modelo } from '@/lib/escritos/modelos';
 import { formatoCorto } from '@/lib/fechas';
@@ -45,6 +46,17 @@ export default function EditorEscrito() {
 
   if (cargando && !datos) return <Pantalla><Cargando /></Pantalla>;
   if (error) return <Pantalla><Aviso texto={error} /></Pantalla>;
+  // La demanda por bloques tiene su propia pantalla.
+  if (modeloId === MODELO_DEMANDA && datos?.escrito) {
+    return (
+      <Redirect
+        href={{
+          pathname: '/clientes/[clienteId]/casos/[casoId]/demanda-alimentos',
+          params: { clienteId, casoId: datos.escrito.caso_id, expedienteId: id, escritoId },
+        }}
+      />
+    );
+  }
   if (!modelo || !datos?.expediente) return <Pantalla><Aviso texto="No se encontró el modelo o el expediente." /></Pantalla>;
 
   return (

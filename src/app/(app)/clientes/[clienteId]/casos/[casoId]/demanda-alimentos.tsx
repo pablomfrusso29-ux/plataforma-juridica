@@ -1,0 +1,481 @@
+// Demanda de alimentos por bloques, sin IA: a un lado se elige qué va y se
+// completan los datos; al otro se ve el escrito armarse. Lo que ya está cargado
+// en la app (cliente, contraparte, hechos, abogado) se completa solo.
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+
+import { BloqueElegible } from '@/components/escritos/BloqueElegible';
+import { HojaDelEscrito } from '@/components/escritos/HojaDelEscrito';
+import { VerNorma } from '@/components/escritos/VerNorma';
+import { Pestanas } from '@/components/Pestanas';
+import { Presentar } from '@/components/Presentar';
+import { color, radio, toque } from '@/components/tema';
+import { Aviso, Boton, BotonBorrar, Campo, Cargando, Columnas, Pantalla, Selector, Subtitulo, Tarjeta, TextoSuave, useEscritorio } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
+import {
+  borrarEscrito,
+  casoParaPreguntar,
+  datosParaCompletar,
+  datosParaEscrito,
+  guardarEscrito,
+  obtenerEscrito,
+  type Escrito,
+} from '@/lib/datos';
+import {
+  armarDemanda,
+  avisosDeLaDemanda,
+  BLOQUES,
+  CAMPO,
+  CAMPOS,
+  campoVisible,
+  gruposDeDatos,
+  guardarSeleccion,
+  leerSeleccion,
+  MODELO_DEMANDA,
+  seleccionPropuesta,
+  TEXTOS_VALIDADOS,
+  TITULO_DEMANDA,
+  VERSION_TEXTOS,
+  type BloqueId,
+  type CampoDemanda,
+  type GrupoId,
+  type Seleccion,
+  type Valores,
+} from '@/lib/escritos/demanda-alimentos';
+import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
+import { hoyISO } from '@/lib/fechas';
+import type { Presentacion } from '@/lib/tipos';
+import { useCarga } from '@/lib/useCarga';
+
+type Params = { clienteId: string; casoId: string; expedienteId?: string; escritoId?: string };
+type Vista = 'elegir' | 'escrito';
+type Fijo = { sumilla: string; cuerpo: string };
+
+export default function DemandaDeAlimentos() {
+  const { clienteId, casoId, expedienteId, escritoId } = useLocalSearchParams<Params>();
+  const { sesion } = useAuth();
+  const { datos, error, cargando } = useCarga(async () => {
+    if (!sesion) return null;
+    if (escritoId) {
+      const escrito = await obtenerEscrito(escritoId);
+      if (!escrito) throw new Error('El escrito no existe o no tenés acceso.');
+      return { escrito, cargados: {} };
+    }
+    const [caso, ficha, expediente] = await Promise.all([
+      casoParaPreguntar(casoId),
+      datosParaCompletar(clienteId, casoId, sesion.user.id),
+      expedienteId ? datosParaEscrito(expedienteId, sesion.user.id) : ({} as Valores),
+    ]);
+    const problema = caso.problemas[0];
+    const cargados: Valores = {
+      cliente: expediente.cliente || ficha.cliente || '',
+      // La ficha puede tener un CUIT: donde se pide el DNI, no va.
+      documento: /^\d{7,8}$/.test((ficha.documento ?? '').replace(/\D/g, '')) ? ficha.documento! : '',
+      domicilio_real: ficha.domicilio_real ?? '',
+      otra_parte: expediente.otra_parte || caso.contraparte || '',
+      letrado: ficha.letrado ?? '',
+      matricula: ficha.matricula ?? '',
+      domicilio: ficha.domicilio_constituido ?? '',
+      hechos: problema?.hechos ?? '',
+    };
+    return { escrito: null, cargados };
+  }, `${casoId}-${expedienteId ?? ''}`);
+
+  if (cargando && !datos) return <Pantalla arriba={false}><Cargando /></Pantalla>;
+  // Si falla al volver de otra pantalla, no se pierde lo que se estaba completando.
+  if (!datos) return <Pantalla arriba={false}><Aviso texto={error ?? 'La sesión venció. Volvé a ingresar.'} /></Pantalla>;
+  return (
+    <Armador
+      clienteId={clienteId}
+      casoId={casoId}
+      expedienteId={datos.escrito?.expediente_id ?? expedienteId ?? null}
+      escrito={datos.escrito}
+      cargados={datos.cargados}
+    />
+  );
+}
+
+/** El texto guardado que no se vuelve a armar: presentado, corregido a mano, o hecho con otra versión de los bloques. */
+function textoFijo(e: Escrito | null): Fijo | null {
+  if (!e) return null;
+  return e.presentado_el || e.valores.a_mano === 'si' || e.valores.version_textos !== VERSION_TEXTOS ? { sumilla: e.sumilla, cuerpo: e.cuerpo } : null;
+}
+
+function Armador({
+  clienteId,
+  casoId,
+  expedienteId,
+  escrito,
+  cargados,
+}: {
+  clienteId: string;
+  casoId: string;
+  expedienteId: string | null;
+  escrito: Escrito | null;
+  cargados: Valores;
+}) {
+  const ancho = useEscritorio();
+  const { height } = useWindowDimensions();
+  const [hoy] = useState(hoyISO);
+  const [valores, setValores] = useState<Valores>(escrito?.valores ?? cargados);
+  // Lo que el abogado marcó o sacó; el resto sigue la propuesta.
+  const [elegidos, setElegidos] = useState<Partial<Seleccion>>(() => leerSeleccion(escrito?.valores.bloques) ?? {});
+  const [aMano, setAMano] = useState<Fijo | null>(() => textoFijo(escrito));
+  const [vista, setVista] = useState<Vista>('elegir');
+  const [abierto, setAbierto] = useState<GrupoId | null>(null);
+  const [senalado, setSenalado] = useState<{ bloque: string; vez: number } | null>(null);
+  const [norma, setNorma] = useState<string | null>(null);
+  const [guardadoId, setGuardadoId] = useState<string | null>(escrito?.id ?? null);
+  const [presentacion, setPresentacion] = useState<Presentacion>({
+    presentado_el: escrito ? escrito.presentado_el : null,
+    presentado_en: escrito?.presentado_en ?? null,
+  });
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  const [mensaje, setMensaje] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const seleccion: Seleccion = { ...seleccionPropuesta(valores, hoy), ...elegidos };
+  const armado = armarDemanda(valores, seleccion);
+  const presentado = !!presentacion.presentado_el;
+  const { sumilla, cuerpo } = aMano ?? armado;
+  const faltanEnTexto = cuerpo.match(/\[completar: [^\]]+\]/g)?.length ?? 0;
+  const avisos = avisosDeLaDemanda(valores, seleccion, hoy);
+  const avisoDe = (g: GrupoId) => avisos.filter((a) => a.grupo === g).map((a) => a.texto);
+
+  function poner(clave: string, valor: string) {
+    setMensaje(null);
+    setValores((v) => ({ ...v, [clave]: valor }));
+  }
+
+  function elegir(id: BloqueId, va: boolean) {
+    setMensaje(null);
+    setElegidos((s) => ({ ...s, [id]: va }));
+    // «Desde cuándo se debe» queda siempre: cambia la fecha.
+    setSenalado((s) => (va || id === 'int' ? { bloque: id, vez: (s?.vez ?? 0) + 1 } : null));
+  }
+
+  function completar(clave: string) {
+    setAbierto(CAMPO.get(clave)?.grupo ?? null);
+    setVista('elegir');
+  }
+
+  async function hacer(nombre: string, f: () => Promise<void>) {
+    setError(null);
+    setMensaje(null);
+    setOcupado(nombre);
+    try {
+      await f();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  async function guardar() {
+    const { a_mano: _, ...resto } = valores;
+    const id = await guardarEscrito({
+      id: guardadoId ?? undefined,
+      caso_id: casoId,
+      expediente_id: expedienteId,
+      modelo: MODELO_DEMANDA,
+      titulo: 'Demanda de alimentos',
+      sumilla,
+      cuerpo,
+      valores: { ...resto, bloques: guardarSeleccion(seleccion), version_textos: VERSION_TEXTOS, ...(aMano === null ? {} : { a_mano: 'si' }) },
+    });
+    setGuardadoId(id);
+    // Al recargar la página se vuelve a este escrito.
+    if (!guardadoId) router.setParams({ escritoId: id });
+    setMensaje('Guardado.');
+  }
+
+  const acciones = (
+    <>
+      {presentado ? null : <Boton titulo="Guardar" chico cargando={ocupado === 'guardar'} onPress={() => hacer('guardar', guardar)} />}
+      <Boton
+        titulo="Word"
+        accesible="Descargar en Word"
+        variante="secundario"
+        chico
+        cargando={ocupado === 'word'}
+        onPress={() => hacer('word', () => descargarWord('Demanda de alimentos', sumilla, cuerpo))}
+      />
+      <Boton
+        titulo="PDF"
+        accesible="Descargar en PDF"
+        variante="secundario"
+        chico
+        cargando={ocupado === 'pdf'}
+        onPress={() => hacer('pdf', () => descargarPdf('Demanda de alimentos', sumilla, cuerpo))}
+      />
+    </>
+  );
+
+  // En la computadora cada lado se desliza por separado: el escrito queda a la vista mientras se completa.
+  const alto = ancho ? Math.max(420, height - 250) : undefined;
+
+  const formulario = (
+    <View style={{ gap: 12 }}>
+      <Tarjeta style={{ gap: 10 }}>
+        <Subtitulo>Qué va en el escrito</Subtitulo>
+        <TextoSuave>Se propone según los datos del caso. Podés sacar o sumar lo que quieras.</TextoSuave>
+        {BLOQUES.map((b) => (
+          <BloqueElegible
+            key={b.id}
+            bloque={b}
+            marcado={seleccion[b.id]}
+            porque={b.porque(valores, hoy)}
+            aviso={seleccion[b.id] && b.id !== 'int' ? null : (avisoDe(b.id)[0] ?? null)}
+            onCambio={(va) => elegir(b.id, va)}
+          />
+        ))}
+        <View style={{ borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 10 }}>
+          <TextoSuave>Van siempre: objeto, vínculo, mediación, hechos, prueba y petitorio.</TextoSuave>
+        </View>
+      </Tarjeta>
+      <Tarjeta style={{ gap: 10 }}>
+        <Subtitulo>Datos del caso</Subtitulo>
+        <TextoSuave>
+          {armado.faltan.length === 0
+            ? 'Están todos los datos.'
+            : `${armado.faltan.length === 1 ? 'Falta 1 dato' : `Faltan ${armado.faltan.length} datos`}. Lo que ya estaba cargado en la app se completó solo.`}
+        </TextoSuave>
+        {gruposDeDatos(seleccion).map((g) => (
+          <Grupo
+            key={g.id}
+            titulo={g.titulo}
+            abierto={abierto === g.id}
+            faltan={armado.faltan.filter((c) => CAMPO.get(c)?.grupo === g.id).length}
+            avisos={g.id === 'int' ? [] : avisoDe(g.id)}
+            opcional={g.id === 'prueba'}
+            campos={CAMPOS.filter((c) => c.grupo === g.id && campoVisible(c, valores))}
+            valores={valores}
+            onAbrir={() => setAbierto(abierto === g.id ? null : g.id)}
+            onCambio={poner}
+          />
+        ))}
+      </Tarjeta>
+    </View>
+  );
+
+  const texto = (
+    <Tarjeta style={{ gap: 12 }}>
+      {error ? <Aviso texto={error} /> : null}
+      {mensaje ? <TextoSuave>{mensaje}</TextoSuave> : null}
+      {presentado ? (
+        <Text selectable style={{ fontSize: 16, lineHeight: 26, color: color.texto }}>{`${sumilla}\n\n${cuerpo}`}</Text>
+      ) : aMano !== null ? (
+        <>
+          <Aviso
+            tono="primario"
+            texto="Este texto quedó fijo: lo que cambies en los bloques o en los datos no lo modifica."
+          />
+          <TextInput
+            value={aMano.cuerpo}
+            onChangeText={(t) => {
+              setMensaje(null);
+              setAMano({ ...aMano, cuerpo: t });
+            }}
+            multiline
+            accessibilityLabel="Texto del escrito"
+            style={{
+              height: Math.max(420, (alto ?? 560) - 110),
+              padding: 16,
+              borderWidth: 1,
+              borderColor: color.bordeFuerte,
+              borderRadius: radio.chico,
+              fontSize: 16,
+              lineHeight: 26,
+              color: color.texto,
+              backgroundColor: color.superficie,
+              textAlignVertical: 'top',
+            }}
+          />
+          <VolverAArmar onConfirmar={() => setAMano(null)} />
+        </>
+      ) : (
+        <>
+          <HojaDelEscrito
+            sumilla={armado.sumilla}
+            renglones={armado.renglones}
+            senalado={senalado}
+            alto={alto ? alto - 90 : undefined}
+            onFalta={completar}
+            onNorma={setNorma}
+          />
+          <View style={{ flexDirection: 'row' }}>
+            <Boton titulo="Corregir el texto a mano" variante="secundario" chico onPress={() => setAMano({ sumilla: armado.sumilla, cuerpo: armado.cuerpo })} />
+          </View>
+        </>
+      )}
+    </Tarjeta>
+  );
+
+  return (
+    <Pantalla
+      arriba={false}
+      doble
+      titulo={TITULO_DEMANDA}
+      vista={vista}
+      detalle={<TextoSuave>Para Tierra del Fuego y un hijo menor de edad. No usa IA.</TextoSuave>}
+      acciones={acciones}
+      pestanas={
+        ancho || presentado ? undefined : (
+          <Pestanas
+            items={[
+              { id: 'elegir', titulo: 'Elegir y completar' },
+              { id: 'escrito', titulo: 'Ver el escrito' },
+            ]}
+            valor={vista}
+            onCambio={(v: Vista) => setVista(v)}
+          />
+        )
+      }>
+      <Stack.Screen options={{ title: 'Demanda de alimentos' }} />
+      {TEXTOS_VALIDADOS || presentado ? null : (
+        <Aviso texto="Los textos de los bloques son un borrador y todavía no fueron validados. Revisalos antes de presentar el escrito." />
+      )}
+      {presentado ? (
+        texto
+      ) : ancho ? (
+        <Columnas
+          izquierda={
+            <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{ height: alto }}>
+              {formulario}
+            </ScrollView>
+          }
+          derecha={texto}
+          proporcion={0.85}
+        />
+      ) : vista === 'elegir' ? (
+        <>
+          {/* Los errores de guardar o descargar se ven en las dos pestañas. */}
+          {error ? <Aviso texto={error} /> : null}
+          {mensaje ? <TextoSuave>{mensaje}</TextoSuave> : null}
+          {formulario}
+        </>
+      ) : (
+        texto
+      )}
+      {guardadoId ? (
+        <Tarjeta style={{ gap: 10 }}>
+          <Presentar
+            origen="modelo"
+            escrito={{ id: guardadoId, ...presentacion }}
+            clienteId={clienteId}
+            casoId={casoId}
+            expedienteId={expedienteId}
+            faltan={faltanEnTexto}
+            antes={guardar}
+            onCambio={async () => {
+              const e = await obtenerEscrito(guardadoId);
+              if (!e) return;
+              setPresentacion(e);
+              setMensaje(null);
+            }}
+          />
+          <BotonBorrar
+            titulo="Borrar escrito"
+            onConfirmar={() =>
+              hacer('borrar', async () => {
+                await borrarEscrito(guardadoId);
+                router.back();
+              })
+            }
+          />
+        </Tarjeta>
+      ) : null}
+      {norma ? <VerNorma norma={norma} onCerrar={() => setNorma(null)} /> : null}
+    </Pantalla>
+  );
+}
+
+function Grupo({
+  titulo,
+  abierto,
+  faltan,
+  avisos,
+  opcional,
+  campos,
+  valores,
+  onAbrir,
+  onCambio,
+}: {
+  titulo: string;
+  abierto: boolean;
+  faltan: number;
+  avisos: string[];
+  opcional: boolean;
+  campos: CampoDemanda[];
+  valores: Valores;
+  onAbrir: () => void;
+  onCambio: (clave: string, valor: string) => void;
+}) {
+  const estado = faltan > 0 ? (faltan === 1 ? 'Falta 1' : `Faltan ${faltan}`) : opcional ? 'Opcional' : 'Completo';
+  return (
+    <View style={{ borderTopWidth: 1, borderTopColor: color.linea, gap: 10, paddingBottom: abierto ? 10 : 0 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: abierto }}
+        aria-expanded={abierto}
+        onPress={onAbrir}
+        style={{ minHeight: toque, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Text style={{ width: 14, fontSize: 14, color: color.textoSuave }}>{abierto ? '▾' : '▸'}</Text>
+        <Text style={{ flex: 1, fontSize: 16, lineHeight: 22, fontWeight: '600', color: color.texto }}>{titulo}</Text>
+        <Text style={{ fontSize: 14, color: faltan > 0 ? color.urgente : opcional ? color.textoSuave : color.ok }}>{estado}</Text>
+      </Pressable>
+      {avisos.map((a) => (
+        <Aviso key={a} texto={a} />
+      ))}
+      {abierto ? (
+        <View style={{ gap: 14 }}>
+          {campos.map((c) =>
+            c.opciones ? (
+              <Selector
+                key={c.clave}
+                etiqueta={c.etiqueta}
+                opciones={c.opciones.map((o) => ({ valor: o, etiqueta: o }))}
+                valor={valores[c.clave] || null}
+                onCambio={(v) => onCambio(c.clave, v ?? '')}
+              />
+            ) : (
+              <Campo
+                key={c.clave}
+                etiqueta={c.etiqueta}
+                ayuda={c.ayuda}
+                multiline={c.largo}
+                placeholder={c.fecha ? 'dd/mm/aaaa' : undefined}
+                keyboardType={c.fecha ? 'numbers-and-punctuation' : undefined}
+                value={valores[c.clave] ?? ''}
+                onChangeText={(t) => onCambio(c.clave, t)}
+              />
+            ),
+          )}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Pide confirmar: se pierde lo corregido a mano. */
+function VolverAArmar({ onConfirmar }: { onConfirmar: () => void }) {
+  const [confirmando, setConfirmando] = useState(false);
+  if (!confirmando) {
+    return (
+      <View style={{ flexDirection: 'row' }}>
+        <Boton titulo="Volver a armar con los bloques" variante="secundario" chico onPress={() => setConfirmando(true)} />
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: 8 }}>
+      <Aviso texto="Se pierde lo que corregiste a mano en este texto." />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Boton titulo="Volver a armar" variante="peligro" chico onPress={onConfirmar} />
+        <Boton titulo="Cancelar" variante="texto" chico onPress={() => setConfirmando(false)} />
+      </View>
+    </View>
+  );
+}
