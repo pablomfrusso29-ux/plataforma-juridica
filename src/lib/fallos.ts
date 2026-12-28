@@ -2,6 +2,7 @@
 // Los ven solo las cuentas anotadas en fallos_prueba_lectores: lo controla la
 // base, no la app.
 
+import { ordenarFallos, type FalloDelBloque } from './escritos/fallos-del-bloque';
 import { supabase } from './supabase';
 
 export const LUGARES = ['Tierra del Fuego', 'Nación', 'Buenos Aires', 'Ciudad de Buenos Aires', 'Mendoza', 'Córdoba'] as const;
@@ -87,4 +88,20 @@ export async function obtenerFallo(id: string): Promise<Fallo | null> {
     paginas: (p.data as { texto: string }[]).map((x) => x.texto),
     voces: (v.data as unknown as { voces: { id: number; nombre: string } | null }[]).flatMap((x) => (x.voces ? [x.voces] : [])),
   };
+}
+
+/** Los que tienen alguna de esas voces, para citarlos en un bloque de un escrito. */
+export async function fallosDelBloque(b: { voces: string[]; antes?: RegExp }): Promise<FalloDelBloque[]> {
+  const r = await supabase
+    .from('fallos_prueba_voces')
+    .select('voces!inner(nombre), fallos_prueba!inner(id, cita, jurisdiccion, fecha, tema, voces_oficiales, resumen_oficial)')
+    .in('voces.nombre', b.voces);
+  if (r.error) throw new Error(r.error.message);
+  const porId = new Map<string, FalloDelBloque>();
+  for (const x of r.data as unknown as { voces: { nombre: string }; fallos_prueba: Omit<FalloDelBloque, 'voces'> }[]) {
+    const ya = porId.get(x.fallos_prueba.id);
+    if (ya) ya.voces.push(x.voces.nombre);
+    else porId.set(x.fallos_prueba.id, { ...x.fallos_prueba, voces: [x.voces.nombre] });
+  }
+  return ordenarFallos([...porId.values()], b);
 }

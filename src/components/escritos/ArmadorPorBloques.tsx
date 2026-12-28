@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { BloqueElegible } from '@/components/escritos/BloqueElegible';
+import { FallosDelBloque } from '@/components/escritos/FallosDelBloque';
 import { HojaDelEscrito } from '@/components/escritos/HojaDelEscrito';
 import { PlanillaDeCuotas } from '@/components/escritos/PlanillaDeCuotas';
 import { VerNorma } from '@/components/escritos/VerNorma';
@@ -27,6 +28,7 @@ import {
 import { CON_PATROCINIO, guardarSeleccion, leerSeleccion, type CampoEscrito, type EscritoPorBloques, type Seleccion, type Valores } from '@/lib/escritos/bloques';
 import { clavesDeLosHechos, conDatosDeLosHechos, datosDeLosHechos, faltantesDeLosHechos } from '@/lib/escritos/de-los-hechos';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
+import { conCitas, guardarCitas, leerCitas, VOCES_POR_BLOQUE } from '@/lib/escritos/fallos-del-bloque';
 import { hoyISO } from '@/lib/fechas';
 import type { Presentacion } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
@@ -126,6 +128,7 @@ function Armador({
   const [vista, setVista] = useState<Vista>('elegir');
   const [abierto, setAbierto] = useState<string | null>(null);
   const [senalado, setSenalado] = useState<{ bloque: string; vez: number } | null>(null);
+  const [fallosDe, setFallosDe] = useState<string | null>(null);
   const [norma, setNorma] = useState<string | null>(null);
   const [guardadoId, setGuardadoId] = useState<string | null>(escrito?.id ?? null);
   const [presentacion, setPresentacion] = useState<Presentacion>({
@@ -137,7 +140,9 @@ function Armador({
   const [error, setError] = useState<string | null>(null);
 
   const seleccion: Seleccion = { ...d.propuesta(valores, hoy, elegidos), ...elegidos };
-  const armado = d.armar(valores, seleccion);
+  const citas = leerCitas(valores);
+  const armado = conCitas(d.armar(valores, seleccion), citas);
+  const bloqueConFallos = d.bloques.find((b) => b.id === fallosDe);
   const presentado = !!presentacion.presentado_el;
   // Si los hechos se escribieron o corrigieron acá, se puede completar con lo que dicen.
   const { hechos = '', cliente, otra_parte } = valores;
@@ -243,6 +248,8 @@ function Armador({
               porque={b.porque(valores, hoy)}
               aviso={enDatos.has(b.id) ? null : (avisoDe(b.id)[0] ?? null)}
               onCambio={(va) => elegir(b.id, va)}
+              citados={citas.filter((c) => c.bloque === b.id).length}
+              onFallos={VOCES_POR_BLOQUE[d.modelo]?.[b.id] ? () => setFallosDe(b.id) : undefined}
             />
           ))}
           <View style={{ borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 10 }}>
@@ -421,6 +428,21 @@ function Armador({
             }
           />
         </Tarjeta>
+      ) : null}
+      {bloqueConFallos ? (
+        <FallosDelBloque
+          modelo={d.modelo}
+          bloque={bloqueConFallos}
+          citas={citas.filter((c) => c.bloque === fallosDe)}
+          onCitas={(suyas) => {
+            setMensaje(null);
+            setValores((v) => guardarCitas(v, [...leerCitas(v).filter((c) => c.bloque !== fallosDe), ...suyas]));
+          }}
+          onCerrar={() => {
+            setSenalado((s) => ({ bloque: bloqueConFallos.id, vez: (s?.vez ?? 0) + 1 }));
+            setFallosDe(null);
+          }}
+        />
       ) : null}
       {norma ? <VerNorma norma={d.normas[norma]} onCerrar={() => setNorma(null)} /> : null}
     </Pantalla>
