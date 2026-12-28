@@ -222,7 +222,7 @@ function Cita({ x }: { x: CitaDoctrina }) {
         accessibilityRole="link"
         accessibilityLabel={x.fallo_id ? `${nombre}, abrir el texto completo` : `${nombre}, abrir la ficha en el sitio de la Corte`}
         onPress={() =>
-          x.fallo_id ? router.push({ pathname: '/biblioteca/fallos-prueba/[id]', params: { id: x.fallo_id } }) : abrirAparte(x.url)
+          x.fallo_id ? router.push({ pathname: '/biblioteca/fallos/[id]', params: { id: x.fallo_id } }) : abrirAparte(x.url)
         }
         style={({ pressed }) => [parteDeCita, { flexShrink: 1 }, pressed && { backgroundColor: color.primarioBorde }]}>
         <Text style={{ fontSize: 14, lineHeight: 20, color: color.primario }}>{x.fallo_id ? `${nombre} · texto completo` : nombre}</Text>

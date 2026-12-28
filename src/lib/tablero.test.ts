@@ -254,6 +254,8 @@ test('ruta de la ficha según el origen', () => {
   );
   assert.equal(rutaFicha({ origen: 'biblioteca', fuente_tipo: 'referencia', fuente_id: '42' }), '/biblioteca/referencia/42');
   assert.equal(rutaFicha({ origen: 'biblioteca', fuente_tipo: 'norma', fuente_id: 'ley-141' }), '/biblioteca/norma/ley-141');
+  assert.equal(rutaFicha({ origen: 'biblioteca', fuente_tipo: 'fallo', fuente_id: 'mza-sc1' }), '/biblioteca/fallos/mza-sc1');
+  assert.equal(rutaFicha({ origen: 'biblioteca', fuente_tipo: 'fallo', fuente_id: 'juris-1' }), null);
   assert.equal(rutaFicha({ origen: 'web', fuente_tipo: null, fuente_id: null }), null);
 });
 

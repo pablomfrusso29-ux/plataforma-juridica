@@ -15,8 +15,8 @@ import { enlacePublico, listarBiblioteca, type ItemBiblioteca } from '@/lib/bibl
 import { coincideCon, entender, TITULO_CCYC } from '@/lib/busquedaBiblioteca';
 import { listarFuentes } from '@/lib/datos';
 import { useEsEditor } from '@/lib/editor';
-import { LUGARES as LUGARES_DE_LA_PRUEBA, veoLaPrueba } from '@/lib/fallosPrueba';
-import { NOMBRE_CORTO, PROVINCIAS } from '@/lib/gruposNormas';
+import { LUGARES as LUGARES_CON_FALLOS, veoLosFallos } from '@/lib/fallos';
+import { NOMBRE_CORTO, NOMBRE_LUGAR, PROVINCIAS } from '@/lib/gruposNormas';
 import { filtrar, ID_CCYC, ordenar, SECCIONES, type Filtros, type Fuente } from '@/lib/ordenBiblioteca';
 import { normalizar } from '@/lib/tesauro';
 import { useCarga } from '@/lib/useCarga';
@@ -52,7 +52,7 @@ export default function Biblioteca() {
   const editor = useEsEditor();
 
   const { datos, error, cargando } = useCarga(listarBiblioteca);
-  const { datos: enPrueba } = useCarga(veoLaPrueba);
+  const { datos: veoFallos } = useCarga(veoLosFallos);
   const { datos: mias, recargar: recargarMias } = useCarga(listarFuentes);
   const { voces: tesauro } = useVoces();
 
@@ -132,35 +132,26 @@ export default function Biblioteca() {
           titulo: 'Índice completo, con las derogadas',
           onPress: () => router.push('/biblioteca/leyes-tdf'),
         },
-        {
-          seccion: 'fallos' as const,
-          lugar: 'tdf' as const,
-          titulo: 'Buscar en el índice del Poder Judicial',
-          onPress: () => router.push('/biblioteca/fallos'),
-        },
-        ...(enPrueba
+        ...(veoFallos
           ? [
               {
                 seccion: 'fallos' as const,
                 lugar: 'nacion' as const,
-                titulo: 'Doctrina de la Corte por tema: recurso extraordinario (la ves solo vos)',
+                titulo: 'Doctrina de la Corte por tema: recurso extraordinario',
                 onPress: () => router.push('/biblioteca/doctrina'),
               },
             ]
           : []),
-        ...(enPrueba
-          ? LUGARES_DE_LA_PRUEBA.flatMap((nombre) => {
-              const l = nombre === 'Nación' ? ('nacion' as const) : PROVINCIAS.find((p) => NOMBRE_CORTO[p] === nombre);
+        ...(veoFallos
+          ? LUGARES_CON_FALLOS.flatMap((nombre) => {
+              const l = nombre === 'Nación' ? ('nacion' as const) : PROVINCIAS.find((p) => NOMBRE_LUGAR[p] === nombre || NOMBRE_CORTO[p] === nombre);
               return l
                 ? [
                     {
                       seccion: 'fallos' as const,
                       lugar: l,
-                      titulo:
-                        l === 'nacion'
-                          ? 'Corte Suprema y Cámara Contencioso Administrativo Federal (prueba, los ves solo vos)'
-                          : 'Fallos de despido (prueba, los ves solo vos)',
-                      onPress: () => router.push({ pathname: '/biblioteca/fallos-prueba', params: { lugar: nombre } }),
+                      titulo: l === 'nacion' ? 'Buscar en los fallos de la Corte Suprema y la Cámara Federal' : 'Buscar en los fallos con texto completo',
+                      onPress: () => router.push({ pathname: '/biblioteca/fallos', params: { lugar: nombre } }),
                     },
                   ]
                 : [];

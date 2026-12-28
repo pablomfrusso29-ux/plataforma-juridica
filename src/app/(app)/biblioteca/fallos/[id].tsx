@@ -8,23 +8,32 @@ import { ChipVoz } from '@/components/SelectorVoces';
 import { color } from '@/components/tema';
 import { TextoMarcado } from '@/components/TextoMarcado';
 import { Aviso, Boton, Cargando, Columnas, Etiqueta, Pantalla, Subtitulo, Tarjeta, TextoSuave, estilos } from '@/components/ui';
-import { obtenerFalloPrueba, tipoYNumero, type FalloPrueba, type Lugar } from '@/lib/fallosPrueba';
+import { obtenerFallo, tipoYNumero, type Fallo, type Lugar } from '@/lib/fallos';
 import { formatoCorto } from '@/lib/fechas';
 import { marcarPalabras } from '@/lib/marcas';
 import { useCarga } from '@/lib/useCarga';
 
 const PUBLICADO: Record<Lugar, string> = {
-  Nación: 'la Cámara Contencioso Administrativo Federal, en su boletín',
+  'Tierra del Fuego': 'el Poder Judicial de Tierra del Fuego',
+  Nación: 'la Corte Suprema o la Cámara Contencioso Administrativo Federal, en sus publicaciones',
   Córdoba: 'el Tribunal Superior de Justicia de Córdoba',
   Mendoza: 'el Poder Judicial de Mendoza',
   'Buenos Aires': 'la Suprema Corte de Justicia de Buenos Aires',
+  'Ciudad de Buenos Aires': 'el Tribunal Superior de Justicia de la Ciudad de Buenos Aires',
 };
-const EXPEDIENTE: Record<Lugar, string> = { Nación: 'Expte.', Córdoba: 'Expte. SAC', Mendoza: 'Expte.', 'Buenos Aires': 'Causa' };
+const EXPEDIENTE: Record<Lugar, string> = {
+  'Tierra del Fuego': 'Expte.',
+  Nación: 'Expte.',
+  Córdoba: 'Expte. SAC',
+  Mendoza: 'Expte.',
+  'Buenos Aires': 'Causa',
+  'Ciudad de Buenos Aires': 'Expte.',
+};
 
-/** Un fallo de la prueba, con su resumen, sus voces y el texto por página. */
-export default function FalloDePrueba() {
+/** Un fallo, con su resumen, sus voces y el texto por página. */
+export default function FichaFallo() {
   const { id, pagina, marcas } = useLocalSearchParams<{ id: string; pagina?: string; marcas?: string }>();
-  const { datos: f, error, cargando } = useCarga(() => obtenerFalloPrueba(id), id);
+  const { datos: f, error, cargando } = useCarga(() => obtenerFallo(id), id);
 
   if (!f) {
     return (
@@ -53,7 +62,7 @@ export default function FalloDePrueba() {
   );
 }
 
-function Acciones({ f }: { f: FalloPrueba }) {
+function Acciones({ f }: { f: Fallo }) {
   const [aviso, setAviso] = useState<string | null>(null);
   return (
     <>
@@ -80,7 +89,7 @@ function Acciones({ f }: { f: FalloPrueba }) {
   );
 }
 
-function Resumen({ f }: { f: FalloPrueba }) {
+function Resumen({ f }: { f: Fallo }) {
   const parrafo = { fontSize: 15, lineHeight: 22, color: color.texto };
   const voces = f.voces_oficiales?.split(' || ') ?? [];
   const resumenes = f.resumen_oficial?.split(/\n+/) ?? [];
@@ -153,7 +162,7 @@ function Resumen({ f }: { f: FalloPrueba }) {
   );
 }
 
-function Texto({ f, desde, marcas }: { f: FalloPrueba; desde: number; marcas: string[] }) {
+function Texto({ f, desde, marcas }: { f: Fallo; desde: number; marcas: string[] }) {
   const total = f.paginas.length;
   const hoja = f.con_paginas ? 'Página' : 'Parte';
   const [pagina, setPagina] = useState(Math.min(Math.max(desde, 1), total));
@@ -168,6 +177,9 @@ function Texto({ f, desde, marcas }: { f: FalloPrueba; desde: number; marcas: st
   return (
     <Tarjeta style={{ gap: 12 }}>
       <Subtitulo>Texto del fallo</Subtitulo>
+      {f.texto_calidad === 'ocr' ? (
+        <TextoSuave chico>Se leyó de un PDF escaneado y puede tener errores: antes de citar, controlalo con el fallo oficial.</TextoSuave>
+      ) : null}
       {pasar}
       {texto.trim() ? (
         texto.split('\n').map((p, i) => (

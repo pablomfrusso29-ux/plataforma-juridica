@@ -177,7 +177,7 @@ export function PanelDocumento({
         <View style={{ padding: 14, gap: 8 }}>
           <TextoConMarca texto={modo.texto} pasaje={f.pasaje} />
           <TextoSuave chico>
-            {f.origen === 'ccyc' ? 'Texto oficial del artículo.' : 'Texto de la Biblioteca.'}
+            {f.origen === 'ccyc' ? 'Texto oficial del artículo.' : f.fuente_tipo === 'fallo' ? 'La parte del fallo donde está el pasaje. El fallo entero está en «Ver ficha».' : 'Texto de la Biblioteca.'}
             {f.pasaje ? ' El resaltado amarillo es agregado.' : ''}
           </TextoSuave>
         </View>
