@@ -9,34 +9,38 @@
 // cita lo decide el abogado.
 
 import { diasEntre, formatoCorto, leerFecha } from '../fechas';
-import { componer, camposQueFaltan, escribirMonto, leerMonto, textoPlano, type Dato, type Renglon } from './bloques';
+import {
+  avisosDeFechas,
+  camposQueFaltan,
+  componer,
+  deLaLey,
+  delCodigo,
+  escribirMonto,
+  lector,
+  leerMonto,
+  limpio,
+  listaDeDocumentos,
+  testigosDe,
+  textoPlano,
+  type Armado,
+  type AvisoEscrito,
+  type Bloque,
+  type CampoEscrito,
+  type Dato,
+  type Derivados,
+  type EscritoPorBloques,
+  type NormaCitada,
+  type Renglon,
+  type Valores,
+} from './bloques';
 
-export const MODELO_DEMANDA = 'alim-demanda-bloques';
-export const TITULO_DEMANDA = 'Demanda de alimentos por bloques';
-/** Queda guardada con cada escrito, para saber con qué textos se armó. */
-export const VERSION_TEXTOS = '2026-12-28';
-/** En false, la pantalla avisa que los textos son un borrador. */
-export const TEXTOS_VALIDADOS: boolean = true;
-
+const VERSION_TEXTOS = '2026-12-28';
 /** Si el caso, por su materia o su título, es de alimentos. */
 export const esDeAlimentos = (caso: { titulo: string; materia: string | null }) => /\baliment|\bcuota alimentaria/i.test(`${caso.materia ?? ''} ${caso.titulo}`);
 
 // --- Normas -------------------------------------------------------------------
 
 const CCYC = 'Código Civil y Comercial';
-
-export type NormaCitada = {
-  nombre: string;
-  /** Dónde está en la Biblioteca: el artículo del Código o el de la ley provincial. */
-  ccyc?: number;
-  ley?: { norma: string; articulo: string };
-};
-
-const delCodigo = (articulo: number, inciso = ''): NormaCitada => ({ nombre: `${CCYC}, art. ${articulo}${inciso}`, ccyc: articulo });
-const deLaLey = (ley: number, articulo: number, detalle = ''): NormaCitada => ({
-  nombre: `Ley provincial ${ley}, art. ${articulo}${detalle}`,
-  ley: { norma: `ley-tdf-${ley}`, articulo: `ley-tdf-${ley}-${String(articulo).padStart(3, '0')}` },
-});
 
 /** Las únicas normas que el escrito puede citar. */
 export const NORMAS: Record<string, NormaCitada> = {
@@ -63,18 +67,6 @@ export const NORMAS: Record<string, NormaCitada> = {
 
 export type GrupoId = 'partes' | 'hijo' | 'cuota' | 'fechas' | 'hechos' | 'prueba' | BloqueId;
 
-export type CampoDemanda = {
-  clave: string;
-  grupo: GrupoId;
-  etiqueta: string;
-  /** Cómo se marca en el texto si falta; sin esto, con la etiqueta. */
-  marca?: string;
-  ayuda?: string;
-  largo?: boolean;
-  fecha?: boolean;
-  opciones?: string[];
-};
-
 export const RUBROS = [
   { clave: 'gasto_comida', nombre: 'Comida' },
   { clave: 'gasto_vivienda', nombre: 'Vivienda y servicios' },
@@ -88,7 +80,7 @@ export const RUBROS = [
 const NO_APORTA = 'No aporta nada';
 const APORTA_PARTE = 'Aporta una parte';
 
-export const CAMPOS: CampoDemanda[] = [
+export const CAMPOS: CampoEscrito[] = [
   { clave: 'cliente', grupo: 'partes', etiqueta: 'Quién reclama', marca: 'quien reclama' },
   { clave: 'documento', grupo: 'partes', etiqueta: 'DNI de quien reclama' },
   { clave: 'domicilio_real', grupo: 'partes', etiqueta: 'Domicilio real de quien reclama' },
@@ -126,7 +118,7 @@ export const CAMPOS: CampoDemanda[] = [
   { clave: 'aporte_desde', grupo: 'obl', etiqueta: 'Desde cuándo', marca: 'desde cuándo aporta así', ayuda: 'Ej.: marzo de 2026' },
   { clave: 'prueba_aporte', grupo: 'obl', etiqueta: 'Con qué se prueba', marca: 'prueba de los pagos', ayuda: 'Ej.: los comprobantes de transferencia' },
 
-  ...RUBROS.map((r): CampoDemanda => ({ clave: r.clave, grupo: 'nec', etiqueta: `${r.nombre} ($ por mes)` })),
+  ...RUBROS.map((r): CampoEscrito => ({ clave: r.clave, grupo: 'nec', etiqueta: `${r.nombre} ($ por mes)` })),
   { clave: 'prueba_gastos', grupo: 'nec', etiqueta: 'Con qué se prueban', marca: 'prueba de los gastos', ayuda: 'Ej.: las facturas y el contrato de alquiler' },
 
   { clave: 'trabajo', grupo: 'pos', etiqueta: 'En qué trabaja la otra parte', marca: 'trabajo de la otra parte', ayuda: 'Ej.: un comercio, con empleo registrado. Si es informal, poné cuántos días por mes y cuánto por día.' },
@@ -147,10 +139,10 @@ export const CAMPOS: CampoDemanda[] = [
 ];
 
 /** Cada campo por su clave. */
-export const CAMPO = new Map(CAMPOS.map((c) => [c.clave, c]));
+const CAMPO = new Map(CAMPOS.map((c) => [c.clave, c]));
 
 /** Los campos que no hacen falta con lo ya contestado no se piden. */
-export function campoVisible(c: CampoDemanda, v: Valores): boolean {
+function campoVisible(c: CampoEscrito, v: Valores): boolean {
   if (c.clave === 'aporte_monto') return v.aporta !== NO_APORTA;
   if (c.clave === 'testigos_sobre') return !!v.testigos?.trim();
   return true;
@@ -168,29 +160,15 @@ const GRUPOS_FIJOS: { id: GrupoId; titulo: string }[] = [
 // --- Bloques --------------------------------------------------------------------
 
 export type BloqueId = 'obl' | 'nec' | 'pos' | 'cui' | 'pro' | 'int';
-export type Valores = Record<string, string>;
 export type Seleccion = Record<BloqueId, boolean>;
 
-type Fallo = { id: string; cita: string; dice: string };
-
-export type Bloque = {
-  id: BloqueId;
-  titulo: string;
-  exige: string;
-  prueba: string;
-  cuandoNo: string;
-  fallos: Fallo[];
-  /** Por qué se propone, con lo que ya se sabe del caso. */
-  porque: (v: Valores, hoy: string) => string;
-  /** Lo que se pierde si se saca. */
-  siFalta?: string;
-};
+type Fallo = Bloque['fallos'][number];
 
 const CAMARA_11400: Omit<Fallo, 'dice'> = { id: 'juris-111913', cita: 'Cámara de Apelaciones de Río Grande, expte. 11400/2025, 27/08/2025' };
 const CAMARA_11417: Omit<Fallo, 'dice'> = { id: 'juris-112483', cita: 'Cámara de Apelaciones de Río Grande, expte. 11417/2025, 03/09/2025' };
 const CAMARA_11299: Omit<Fallo, 'dice'> = { id: 'juris-111923', cita: 'Cámara de Apelaciones de Río Grande, expte. 11299/2025, 21/08/2025' };
 
-export const BLOQUES: Bloque[] = [
+export const BLOQUES: (Bloque & { id: BloqueId })[] = [
   {
     id: 'obl',
     titulo: 'Obligación de ambos progenitores',
@@ -295,63 +273,32 @@ export function seleccionPropuesta(v: Valores, hoy: string): Seleccion {
   return { obl: true, nec: true, pos: true, cui: true, pro: true, int: intimacion(v, hoy)?.aTiempo ?? false };
 }
 
-export function guardarSeleccion(s: Seleccion): string {
-  return BLOQUES.filter((b) => s[b.id]).map((b) => b.id).join(',');
-}
-
-export function leerSeleccion(texto: string | undefined): Seleccion | null {
-  if (texto === undefined) return null;
-  const ids = texto.split(',');
-  return Object.fromEntries(BLOQUES.map((b) => [b.id, ids.includes(b.id)])) as Seleccion;
-}
-
 /** Los datos que hay que tener, por tema: los de los bloques solo si van. */
-export function gruposDeDatos(s: Seleccion): { id: GrupoId; titulo: string }[] {
+function gruposDeDatos(s: Seleccion): { id: GrupoId; titulo: string }[] {
   const deBloques = BLOQUES.filter((b) => s[b.id] && CAMPOS.some((c) => c.grupo === b.id)).map(({ id, titulo }) => ({ id, titulo }));
   return [...GRUPOS_FIJOS.filter((g) => g.id !== 'prueba'), ...deBloques, ...GRUPOS_FIJOS.filter((g) => g.id === 'prueba')];
 }
 
 // --- Datos que salen de otros ----------------------------------------------------
 
-const limpio = (v: Valores, clave: string) => (v[clave] ?? '').trim();
-
 function gastosCargados(v: Valores) {
   return RUBROS.flatMap((r) => (limpio(v, r.clave) ? [{ ...r, texto: limpio(v, r.clave), monto: leerMonto(v[r.clave]) }] : []));
 }
 
-const testigosDe = (v: Valores) => limpio(v, 'testigos').split('\n').map((t) => t.trim().replace(/[.;,]$/, '')).filter(Boolean);
-
-/** «los comprobantes» → «comprobantes», para la lista de prueba documental. */
-const sinArticulo = (t: string) => t.replace(/^(el|la|los|las|un|una|unos|unas) /i, '').replace(/[.;,]$/, '');
-
 const MONTOS = new Set(['cuota', 'cuota_provisoria', 'aporte_monto', 'ingresos']);
 
-/** Datos que se arman con otro campo: si ese falta, lo que se pide es ese. */
-const DERIVADOS: Record<string, { de: string; armar: (valor: string) => string }> = {
+const DERIVADOS: Derivados = {
   hijo_de: { de: 'hijo_como', armar: (c) => (c.startsWith('la ') ? 'hija' : 'hijo') },
   su_hijo: { de: 'hijo_como', armar: (c) => (c.startsWith('la ') ? 'su hija' : 'su hijo') },
   libera: { de: 'otra_como', armar: (c) => (c.startsWith('la ') ? 'la' : 'lo') },
   intimado: { de: 'otra_como', armar: (c) => (c.startsWith('la ') ? 'intimada' : 'intimado') },
 };
 
-function lector(v: Valores): (clave: string) => Dato {
-  return (clave) => {
-    if (clave === 'total') {
-      const gastos = gastosCargados(v);
-      const malo = gastos.find((g) => g.monto === null);
-      if (gastos.length === 0 || malo) return { falta: malo?.clave ?? RUBROS[0].clave, etiqueta: 'total de los gastos' };
-      return { valor: escribirMonto(gastos.reduce((s, g) => s + g.monto!, 0)) };
-    }
-    const derivado = DERIVADOS[clave];
-    const origen = derivado?.de ?? clave;
-    const valor = limpio(v, origen);
-    const campo = CAMPO.get(origen)!;
-    // Una fecha mal escrita no entra en el escrito.
-    if (!valor || (campo.fecha && !leerFecha(valor))) return { falta: origen, etiqueta: campo.marca ?? campo.etiqueta };
-    if (derivado) return { valor: derivado.armar(valor) };
-    if (campo.fecha) return { valor: formatoCorto(leerFecha(valor)) };
-    return { valor: MONTOS.has(clave) ? escribirMonto(valor) : valor };
-  };
+function total(v: Valores): Dato {
+  const gastos = gastosCargados(v);
+  const malo = gastos.find((g) => g.monto === null);
+  if (gastos.length === 0 || malo) return { falta: malo?.clave ?? RUBROS[0].clave, etiqueta: 'total de los gastos' };
+  return { valor: escribirMonto(gastos.reduce((s, g) => s + g.monto!, 0)) };
 }
 
 // --- Armado ---------------------------------------------------------------------
@@ -397,10 +344,8 @@ const DESDE_MEDIACION =
   'La cuota debe abonarse desde la fecha en que se presentó el formulario de mediación, el {{mediacion_fecha}} ([[l147_592_1|art. 592.1 de la Ley 147]]), según la constancia que se acompaña. Las cuotas atrasadas devengan intereses ([[l147_592_2|art. 592.2 de la misma ley]]).';
 const DESDE_INTIMACION = `{{otra_parte}} fue {{intimado}} por medio fehaciente el {{intimacion_fecha}}, y esta demanda se presenta dentro de los seis meses. Por eso la cuota se debe desde ese día ([[c669|art. 669 ${DEL_CODIGO}]]).`;
 
-export type Armado = { sumilla: string; renglones: Renglon[]; cuerpo: string; faltan: string[] };
-
 export function armarDemanda(v: Valores, s: Seleccion): Armado {
-  const dato = lector(v);
+  const dato = lector(v, { campos: CAMPO, montos: MONTOS, derivados: DERIVADOS, calculados: { total } });
   const renglones: Renglon[] = [];
   const poner = (clase: Renglon['clase'], texto: string, bloque?: string) =>
     renglones.push({ clase, partes: componer(texto, dato), ...(bloque ? { bloque } : {}) });
@@ -459,12 +404,12 @@ export function armarDemanda(v: Valores, s: Seleccion): Armado {
     ...(s.cui ? [limpio(v, 'prueba_cuidado')] : []),
     ...(s.pro ? [limpio(v, 'prueba_urgencia')] : []),
     ...(s.int ? ['carta documento con aviso de recibo'] : []),
-  ].filter(Boolean).map(sinArticulo);
+  ];
   const testigos = testigosDe(v);
   poner('titulo', 'VI. PRUEBA');
   poner('parrafo', 'Se ofrece la siguiente prueba ([[l147_586_3|art. 586.3 de la Ley 147]]):');
   lista([
-    `Documental: ${[...new Set(documentos)].join('; ')}.`,
+    `Documental: ${listaDeDocumentos(documentos)}.`,
     ...(s.pos ? ['Informativa: se libre oficio a {{oficio_a}} para que informe los ingresos de {{otra_como}}.'] : []),
     ...(testigos.length ? [`Testimonial: ${testigos.join('; ')}, para que ${testigos.length > 1 ? 'declaren' : 'declare'} sobre {{testigos_sobre}}.`] : []),
   ]);
@@ -492,15 +437,11 @@ export function armarDemanda(v: Valores, s: Seleccion): Armado {
 
 // --- Avisos -----------------------------------------------------------------------
 
-export type AvisoDemanda = { grupo: GrupoId; texto: string };
-
-export function avisosDeLaDemanda(v: Valores, s: Seleccion, hoy: string): AvisoDemanda[] {
-  const avisos: AvisoDemanda[] = BLOQUES.flatMap((b) => (b.siFalta && !s[b.id] ? [{ grupo: b.id, texto: b.siFalta }] : []));
+export function avisosDeLaDemanda(v: Valores, s: Seleccion, hoy: string): AvisoEscrito[] {
+  const avisos: AvisoEscrito[] = BLOQUES.flatMap((b) => (b.siFalta && !s[b.id] ? [{ grupo: b.id, texto: b.siFalta }] : []));
   const sumar = (grupo: GrupoId, texto: string) => avisos.push({ grupo, texto });
 
-  for (const c of CAMPOS) {
-    if (c.fecha && limpio(v, c.clave) && !leerFecha(v[c.clave])) sumar(c.grupo, `${c.etiqueta}: la fecha no es válida. Usá dd/mm/aaaa.`);
-  }
+  avisos.push(...avisosDeFechas(CAMPOS, v));
 
   const nacio = leerFecha(v.nacimiento ?? '');
   if (nacio) {
@@ -529,3 +470,24 @@ export function avisosDeLaDemanda(v: Valores, s: Seleccion, hoy: string): AvisoD
   if (testigosDe(v).length > 3) sumar('prueba', 'Son más de tres testigos, que es el máximo (art. 587.1 de la Ley 147).');
   return avisos;
 }
+
+export const DEMANDA_ALIMENTOS: EscritoPorBloques = {
+  modelo: 'alim-demanda-bloques',
+  titulo: 'Demanda de alimentos por bloques',
+  nombre: 'Demanda de alimentos',
+  detalle: 'Para Tierra del Fuego y un hijo menor de edad. No usa IA.',
+  siempre: 'objeto, vínculo, mediación, hechos, prueba y petitorio',
+  version: VERSION_TEXTOS,
+  validado: true,
+  normas: NORMAS,
+  campos: CAMPOS,
+  bloques: BLOQUES,
+  // «Desde cuándo se debe» queda siempre: cambia la fecha.
+  siempreEnLaHoja: ['int'],
+  campoVisible,
+  grupos: (s) => gruposDeDatos(s as Seleccion),
+  opcionales: ['prueba'],
+  propuesta: seleccionPropuesta,
+  armar: (v, s) => armarDemanda(v, s as Seleccion),
+  avisos: (v, s, hoy) => avisosDeLaDemanda(v, s as Seleccion, hoy),
+};

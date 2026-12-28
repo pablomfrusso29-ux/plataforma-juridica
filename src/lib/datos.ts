@@ -337,7 +337,7 @@ export type DetalleCaso = {
   citas: FuenteProblema[];
   argumentos: Argumento[];
   /** Escritos armados con los modelos desde un expediente (sin el cuerpo). */
-  escritos: Pick<Escrito, 'id' | 'expediente_id' | 'titulo' | 'updated_at' | 'presentado_el' | 'presentado_en'>[];
+  escritos: Pick<Escrito, 'id' | 'expediente_id' | 'modelo' | 'titulo' | 'updated_at' | 'presentado_el' | 'presentado_en'>[];
   /** Lo que se le avisó al cliente; nulo si la base no tiene la migración. */
   avisos: AvisoCliente[] | null;
 };
@@ -356,7 +356,7 @@ export async function detalleCaso(id: string): Promise<DetalleCaso> {
       .order('fecha', { ascending: false }),
     supabase
       .from('escritos')
-      .select('id, expediente_id, titulo, updated_at, presentado_el, presentado_en')
+      .select('id, expediente_id, modelo, titulo, updated_at, presentado_el, presentado_en')
       .eq('caso_id', id)
       .order('updated_at', { ascending: false }),
   ]);

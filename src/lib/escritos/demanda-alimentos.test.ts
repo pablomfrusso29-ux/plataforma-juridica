@@ -1,19 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { componer, escribirMonto, leerMonto } from './bloques';
+import { componer, escribirMonto, guardarSeleccion, leerMonto, leerSeleccion, type Valores } from './bloques';
 import {
   armarDemanda,
   avisosDeLaDemanda,
   BLOQUES,
   CAMPOS,
-  guardarSeleccion,
-  leerSeleccion,
   NORMAS,
   seisMesesDespues,
   seleccionPropuesta,
   type Seleccion,
-  type Valores,
 } from './demanda-alimentos';
 import { MODELOS } from './modelos';
 
@@ -154,8 +151,8 @@ test('contracciones, puntos repetidos y montos', () => {
 });
 
 test('la selección se guarda y se lee igual', () => {
-  for (const s of COMBINACIONES) assert.deepEqual(leerSeleccion(guardarSeleccion(s)), s);
-  assert.equal(leerSeleccion(undefined), null);
+  for (const s of COMBINACIONES) assert.deepEqual(leerSeleccion(BLOQUES, guardarSeleccion(BLOQUES, s)), s);
+  assert.equal(leerSeleccion(BLOQUES, undefined), null);
 });
 
 test('el identificador no choca con los modelos que ya existen', () => {

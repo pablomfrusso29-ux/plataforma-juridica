@@ -5,11 +5,10 @@ import { Modal, ScrollView, Text, View } from 'react-native';
 
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, Cargando } from '@/components/ui';
-import { NORMAS } from '@/lib/escritos/demanda-alimentos';
+import type { NormaCitada } from '@/lib/escritos/bloques';
 import { textoDeNorma } from '@/lib/escritos/texto-norma';
 
-export function VerNorma({ norma, onCerrar }: { norma: string; onCerrar: () => void }) {
-  const n = NORMAS[norma];
+export function VerNorma({ norma: n, onCerrar }: { norma: NormaCitada; onCerrar: () => void }) {
   const [texto, setTexto] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
