@@ -2,7 +2,8 @@
 // edad. El abogado elige qué fundamentos van y el resto del escrito se ajusta:
 // la sumilla, el objeto, la numeración, la prueba y el petitorio.
 //
-// Los textos son un borrador que Pablo todavía no validó: ver TEXTOS_VALIDADOS.
+// Pablo leyó y aprobó los nueve bloques el 28/12/2026. Si se cambia un texto,
+// hay que cambiar VERSION_TEXTOS y volver a pasarlo por su revisión.
 // Las normas se cotejaron el 28/12/2026 con la Biblioteca. Los fallos son de la
 // provincia, se leyeron completos y no entran solos en el escrito: qué fallo se
 // cita lo decide el abogado.
@@ -14,8 +15,8 @@ export const MODELO_DEMANDA = 'alim-demanda-bloques';
 export const TITULO_DEMANDA = 'Demanda de alimentos por bloques';
 /** Queda guardada con cada escrito, para saber con qué textos se armó. */
 export const VERSION_TEXTOS = '2026-12-28';
-/** Pasa a true cuando Pablo corrija y apruebe los nueve bloques. */
-export const TEXTOS_VALIDADOS = false;
+/** En false, la pantalla avisa que los textos son un borrador. */
+export const TEXTOS_VALIDADOS: boolean = true;
 
 /** Si el caso, por su materia o su título, es de alimentos. */
 export const esDeAlimentos = (caso: { titulo: string; materia: string | null }) => /\baliment|\bcuota alimentaria/i.test(`${caso.materia ?? ''} ${caso.titulo}`);
