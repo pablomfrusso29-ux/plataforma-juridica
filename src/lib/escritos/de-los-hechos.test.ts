@@ -81,6 +81,46 @@ test('demanda el padre: los domicilios y el contacto se leen al revés', () => {
   });
 });
 
+const PADRE = `El cliente, Persona C de Ejemplo, consulta porque la madre no le deja ver a su hijo. Convivió con Persona D de Ejemplo sin casarse, en Río Grande. Tienen un hijo, Niño Ejemplo, nacido el 20 de mayo de 2019, DNI 50.000.002, que tiene 7 años y va a la escuela primaria en Río Grande.
+
+Se separaron el 15 de enero de 2026. Desde ese día el niño vive con la madre en Calle Cuatro 400, Río Grande. El cliente vive en Calle Cinco 500, Río Grande, a diez cuadras, y tiene una habitación preparada para el niño.
+
+Hasta julio de 2026 el niño pasaba con él los martes y jueves después de la escuela, y fines de semana por medio. No lo ve desde agosto de 2026. La madre le contestó por mensajes que el niño está mejor sin verlo. No hay ninguna prohibición de contacto ni denuncias.
+
+La madre lo lleva a la escuela. El cliente trabaja en un taller mecánico, de lunes a viernes de 8 a 16. Le transfiere a la madre $ 250.000 por mes para los gastos del niño.
+
+El 10 de septiembre de 2026 presentó el formulario de mediación. La mediación terminó sin acuerdo el 13 de octubre de 2026.
+
+Quiere un régimen de comunicación de los martes y jueves de 17 a 20, y fines de semana por medio. Quiere hablar con él los demás días por videollamada, a las 19. Pide que las vacaciones, los feriados y los cumpleaños se repartan por mitades y de manera alternada. Mientras dure el juicio pide un régimen de comunicación provisorio de los sábados de 10 a 18.
+
+Tiene los mensajes, los comprobantes de transferencia, la constancia de la escuela y la constancia de mediación. La abuela paterna y un vecino pueden declarar cómo era el contacto.`;
+
+test('el régimen de comunicación que pide un padre', () => {
+  assert.deepEqual(leer('cuidado-demanda-bloques', PADRE, { cliente: 'Persona C de Ejemplo' }), {
+    domicilio_real: 'Calle Cinco 500, Río Grande',
+    otra_parte: 'Persona D de Ejemplo',
+    domicilio_otra: 'Calle Cuatro 400, Río Grande',
+    convivencia: 'Convivieron sin casarse',
+    separados_desde: 'el 15 de enero de 2026',
+    hijos: 'Niño Ejemplo, DNI 50.000.002, de 7 años',
+    hijos_como: 'el hijo',
+    ciudad: 'Río Grande',
+    mediacion_fecha: '10/09/2026',
+    mediacion_fin: 'sin acuerdo el 13/10/2026',
+    vive_con: 'El otro progenitor',
+    vive_domicilio: 'Calle Cuatro 400, Río Grande',
+    rutina: 'Su madre lo lleva a la escuela',
+    ve_al_otro: 'No tienen contacto',
+    sin_contacto: 'agosto de 2026',
+    prueba_actual: 'la constancia de la escuela',
+    prohibicion: 'No',
+    reg_dias: 'los martes y jueves de 17 a 20, y fines de semana por medio',
+    reg_fechas: 'por mitades y de manera alternada',
+    reg_medio: 'videollamada, a las 19',
+    pro_que: 'un régimen de comunicación los sábados de 10 a 18',
+  });
+});
+
 test('la cuota que ya se fijó no se confunde con la que se pide', () => {
   incluye(leer('alim-aumento-bloques', 'La clienta tiene una hija, Niña Ejemplo, de 9 años. El 3 de marzo de 2023 se fijó por sentencia una cuota de $ 80.000 por mes a cargo del padre. Quiere aumentar la cuota a $ 400.000.'), {
     cuota_actual: '$ 80.000', vig_origen: 'sentencia', vig_fecha: '03/03/2023', cuota: '$ 400.000', edad_ahora: '9',
