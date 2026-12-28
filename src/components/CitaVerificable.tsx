@@ -4,12 +4,12 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 
 import { dondeLeer, modoVisor, nombreCorto, paginaDe, partirPorPasaje, urlParaVisor } from '@/lib/citas';
+import { useCopiaDelFallo } from '@/lib/copiaFallo';
 import { citaParaCopiar, rutaFicha } from '@/lib/tablero';
-import { supabase } from '@/lib/supabase';
 import { NOMBRE_POSICION, type FuenteProblema } from '@/lib/tipos';
 
 import { color, radio } from './tema';
@@ -65,38 +65,6 @@ function Tarjetita({ titulo, texto, children }: { titulo: string; texto: string;
 }
 
 /**
- * La copia propia del PDF de un fallo, para leerlo al lado en la página citada.
- * Solo en la web y solo para quien tiene permiso (tabla fallos_lectores); si
- * no, queda en null y se ofrece el enlace oficial, como siempre.
- */
-function useCopiaDelFallo(f: FuenteProblema): { cargando: boolean; url: string | null } {
-  const id = Platform.OS === 'web' && f.fuente_tipo === 'fallo' ? f.fuente_id : null;
-  const [copia, setCopia] = useState<{ id: string; url: string | null } | null>(null);
-  useEffect(() => {
-    if (!id) return;
-    let vigente = true;
-    let url: string | null = null;
-    supabase.storage
-      .from('fallos')
-      .download(`${id}.pdf`)
-      .then(({ data }) => {
-        if (!vigente) return;
-        url = data ? URL.createObjectURL(data) : null;
-        setCopia({ id, url });
-      })
-      .catch(() => {
-        if (vigente) setCopia({ id, url: null });
-      });
-    return () => {
-      vigente = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [id]);
-  const lista = copia && copia.id === id ? copia : null;
-  return { cargando: !!id && !lista, url: lista?.url ?? null };
-}
-
-/**
  * El documento de una fuente con su pasaje marcado. `onCerrar` muestra el
  * botón para volver a las citas.
  */
@@ -116,7 +84,8 @@ export function PanelDocumento({
   const web = Platform.OS === 'web';
   const modo = modoVisor(f, web);
   const pagina = f.pagina ?? paginaDe(f.url);
-  const copia = useCopiaDelFallo(f);
+  // Solo en la web, donde se lee al lado de la cita.
+  const copia = useCopiaDelFallo(web && f.fuente_tipo === 'fallo' ? `${f.fuente_id}.pdf` : null);
   const ficha = rutaFicha(f);
   const donde = dondeLeer(f);
   const urlOriginal = modo.tipo === 'embebido' || modo.tipo === 'externo' ? modo.url : f.url;
