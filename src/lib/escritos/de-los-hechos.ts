@@ -85,7 +85,7 @@ export function leerHechos(texto: string, conocidos: Conocidos = {}, hoy = hoyIS
 
   const nombreOtra = (() => {
     if (conocidos.otra_parte?.trim()) return conocidos.otra_parte.trim();
-    const pareja = texto.match(new RegExp(`(?:casó|casé|casad[oa]|matrimonio|convivió|conviví|pareja|unión convivencial|divorciarse|separó|separé|hij[oa]s?|hij[oa]s? en común) (?:con|de) (${NOMBRE})`))?.[1];
+    const pareja = texto.match(new RegExp(`(?:casó|casé|casad[oa]|matrimonio|[Cc]onvivió|[Cc]onviví|pareja|unión convivencial|divorciarse|separó|separé|hij[oa]s?|hij[oa]s? en común) (?:con|de) (${NOMBRE})`))?.[1];
     const rol = otro && texto.match(new RegExp(`${suelta(alInicio(otro === 'm' ? 'el padre|el progenitor|el demandado|su marido|su esposo' : 'la madre|la progenitora|la demandada|su esposa'))}(?:,| es)? (${NOMBRE})`))?.[1];
     return pareja || rol || '';
   })();
@@ -193,7 +193,7 @@ export function leerHechos(texto: string, conocidos: Conocidos = {}, hoy = hoyIS
       poner('matrimonio_lugar', resto.match(new RegExp(` en (${LUGAR}(?:, ${LUGAR})*)`))?.[1]);
     }
     if (/(?:nunca|no) (?:convivieron|convivimos)/i.test(o)) poner('convivencia', 'No convivieron');
-    if (/convivieron|convivimos|conviviente|unión convivencial/i.test(o) && /(?:sin|no|nunca)(?: se)? (?:casarse|casaron|casarnos)/i.test(o)) poner('convivencia', 'Convivieron sin casarse');
+    if (/convivieron|convivimos|convivió|conviví|conviviente|unión convivencial/i.test(o) && /(?:sin|no|nunca)(?: se)? (?:casarse|casaron|casarnos)/i.test(o)) poner('convivencia', 'Convivieron sin casarse');
     const separados = o.match(/(?:se|nos) separ(?:aron|amos|ó|é)|(?:están|estamos) separad|se fue de (?:la|su) (?:casa|vivienda|hogar)|se (?:fue|retiró) del hogar|dejaron de convivir|no conviven/i);
     if (separados) {
       const m = o.slice(separados.index).match(new RegExp(DESDE, 'i')) ?? o.match(new RegExp(`^(?:Desde |En )?${DESDE}`, 'i'));
@@ -206,7 +206,7 @@ export function leerHechos(texto: string, conocidos: Conocidos = {}, hoy = hoyIS
   else if (losHijos.some((h) => h.edad !== null && h.edad < 18)) poner('hijos_menores', 'Tienen');
 
   // --- Dónde vive cada uno ------------------------------------------------------------
-  const direccion = (t: string) => recortar(t.split(/;|, (?:que|donde|con|y|desde|pero|junto)\b| (?:desde|donde|junto|con|y (?!\d)|pero|hace)\s/)[0]);
+  const direccion = (t: string) => recortar(t.split(/;|, (?:que|donde|con|y|desde|pero|junto|a|cerca|en una?)\b| (?:desde|donde|junto|con|y (?!\d)|pero|hace)\s/)[0]);
   const ciudadDe = (d: string) => {
     const ultima = d.split(',').at(-1)!.trim();
     const antes = d.split(',').at(-2)?.trim();
@@ -214,6 +214,7 @@ export function leerHechos(texto: string, conocidos: Conocidos = {}, hoy = hoyIS
     return !/\d/.test(c) && new RegExp(`^${LUGAR}$`).test(c) ? c : '';
   };
   let escuela = '';
+  const rutina: string[] = [];
   for (const { o, quien: q } of conQuien) {
     const m = o.match(new RegExp(`(?:vive[n]?|reside[n]?|vivo|vivimos)(?: sol[oa]| actualmente| hoy| principalmente)?(?: con (${refCliente}|${refOtro}|conmigo))? en ([^\\n]+)`));
     const d = m ? direccion(m[2]) : '';
@@ -238,12 +239,21 @@ export function leerHechos(texto: string, conocidos: Conocidos = {}, hoy = hoyIS
       poner('ve_al_otro', 'Tienen contacto');
       poner('ve_dias', recortar(contacto[1]));
     }
+    if (/(?:no hay|no existe|nunca hubo|sin)[^.]*(?:prohibición|restricción)(?: vigente)? de (?:contacto|acercamiento)/i.test(o)) poner('prohibicion', 'No');
+    else if (/(?:hay|rige|dictó|dictaron|tiene)[^.]*(?:prohibición|restricción) de (?:contacto|acercamiento)/i.test(o) && !/vencid|venció|cesó|no rige/i.test(o)) poner('prohibicion', 'Sí');
+    // «La madre lo lleva a la escuela» pasa al escrito como «Su madre lo lleva a la escuela».
+    if ((q === 'cliente' || q === 'otro') && /(?<![a-z])(?:lo|la|los|las) (?:lleva|busca|acompaña|retira)(?![a-z])/.test(o)) {
+      const elCliente = esClienta ? 'Su madre' : esCliente ? 'Su padre' : '';
+      const frase = recortar(o).replace(/^(?:El cliente|La clienta)(?= )/, (x) => elCliente || x).replace(/^El padre(?= )/, 'Su padre').replace(/^La madre(?= )/, 'Su madre');
+      if (/^Su /.test(frase)) rutina.push(frase);
+    }
     const sin = o.match(new RegExp(`(?:no (?:la|lo|las|los) ve|no (?:tiene|tienen) contacto)[^.]*? desde ${DESDE}`, 'i')) ?? o.match(new RegExp(`desde ${DESDE}[^.]*?(?:no (?:la|lo|las|los) ve|no (?:tiene|tienen) contacto)`, 'i'));
     if (sin) {
       poner('ve_al_otro', 'No tienen contacto');
       poner('sin_contacto', desde(sin));
     }
   }
+  poner('rutina', rutina.join('. '));
   if (!v.ciudad) poner('ciudad', (v.vive_con === 'Quien demanda' && v.domicilio_real && ciudadDe(v.domicilio_real)) || (v.vive_con === 'El otro progenitor' && v.domicilio_otra && ciudadDe(v.domicilio_otra)) || escuela);
 
   // --- Lo que aporta, lo que gana y lo que se gasta ---------------------------------------
@@ -298,7 +308,9 @@ export function leerHechos(texto: string, conocidos: Conocidos = {}, hoy = hoyIS
         const documentos = recortar(tiene[1]).split(/, (?:y )?| y (?=el |la |los |las )/).map((d) => d.trim());
         const juntos = (r: RegExp, no = /(?!)/) => documentos.filter((d) => r.test(d) && !no.test(d)).join(', ').replace(/, ([^,]+)$/, ' y $1');
         poner('prueba_gastos', juntos(/recibo|factura|ticket|comprobante|contrato de (?:alquiler|locación)/i, /sueldo|transferencia|haberes/i));
-        poner('prueba_cuidado', juntos(/(?:constancia|informe|nota|cuaderno)[^,]*(?:escuela|colegio|jardín|pediatra)/i));
+        const delCuidado = juntos(/(?:constancia|informe|nota|cuaderno)[^,]*(?:escuela|colegio|jardín|pediatra)/i);
+        poner('prueba_cuidado', delCuidado);
+        poner('prueba_actual', delCuidado);
       }
     }
   }
@@ -321,6 +333,12 @@ export function leerHechos(texto: string, conocidos: Conocidos = {}, hoy = hoyIS
       const provisoria = o.match(new RegExp(`(?:cuota provisoria|alimentos provisorios)(?: mensual)?(?: de)(?: unos)? (${MONTO})`));
       if (provisoria) poner('cuota_provisoria', aMonto(provisoria[1]));
       poner('actualizacion', recortar(o.match(/se actualice ((?:cada|por|una vez|todos|de manera|según|con) [^.,;]+)/)?.[1] ?? ''));
+    }
+    if (/pedir|pide|solicit|quiere|propone/i.test(o)) {
+      const regimen = o.match(/régimen de comunicación (provisorio )?(?:con|de|para) ((?:los|las|un|una|dos|tres|cada|todos|fines)\s[^.;]+)/i);
+      if (regimen) poner(regimen[1] ? 'pro_que' : 'reg_dias', regimen[1] ? `un régimen de comunicación ${recortar(regimen[2])}` : recortar(regimen[2]));
+      if (/vacaciones/i.test(o)) poner('reg_fechas', o.match(/(por mitades(?:[, ]+(?:y )?de manera alternada)?|de manera alternada|un año cada uno)/i)?.[1]);
+      poner('reg_medio', recortar(o.match(/por (videollamadas?[^.;]*|teléfono[^.;]*)/i)?.[1] ?? ''));
     }
     if (/mediación/i.test(o)) {
       const inicio = o.match(new RegExp(`(?:present|inici|ped|solicit)[^.]*?(${FECHA})`, 'i')) ?? (/present|inici|solicit/i.test(o) ? o.match(new RegExp(`^(?:El |Con fecha )(${FECHA})`, 'i')) : null);
