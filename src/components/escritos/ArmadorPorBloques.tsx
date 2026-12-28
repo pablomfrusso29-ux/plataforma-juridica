@@ -62,7 +62,11 @@ export function ArmadorPorBloques({ definicion }: { definicion: EscritoPorBloque
       hechos: problema?.hechos ?? '',
     };
     // Lo que ya se completó en el escrito anterior del caso no se vuelve a pedir.
-    for (const { clave } of definicion.campos) if (otro[clave]) cargados[clave] = otro[clave];
+    const previos = definicion.adaptar?.(otro) ?? otro;
+    for (const { clave, opciones } of definicion.campos) {
+      const valor = previos[clave];
+      if (valor && (!opciones || opciones.includes(valor))) cargados[clave] = valor;
+    }
     return { escrito: null, cargados };
   }, `${casoId}-${expedienteId ?? ''}`);
 
@@ -122,7 +126,7 @@ function Armador({
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const seleccion: Seleccion = { ...d.propuesta(valores, hoy), ...elegidos };
+  const seleccion: Seleccion = { ...d.propuesta(valores, hoy, elegidos), ...elegidos };
   const armado = d.armar(valores, seleccion);
   const presentado = !!presentacion.presentado_el;
   const { sumilla, cuerpo } = aMano ?? armado;
@@ -141,7 +145,8 @@ function Armador({
 
   function elegir(id: string, va: boolean) {
     setMensaje(null);
-    setElegidos((s) => ({ ...s, [id]: va }));
+    const fuera = va ? (d.excluye?.[id] ?? []) : [];
+    setElegidos((s) => ({ ...s, ...Object.fromEntries(fuera.map((x) => [x, false])), [id]: va }));
     setSenalado((s) => (va || d.siempreEnLaHoja?.includes(id) ? { bloque: id, vez: (s?.vez ?? 0) + 1 } : null));
   }
 

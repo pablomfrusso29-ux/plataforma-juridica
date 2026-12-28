@@ -162,11 +162,16 @@ export type EscritoPorBloques = {
   siempreEnLaHoja?: string[];
   campoVisible: (c: CampoEscrito, v: Valores) => boolean;
   grupos: (s: Seleccion) => Grupo[];
-  /** El modelo por bloques del mismo caso cuyos datos se cargan solos en este. */
-  tomaDatosDe?: string;
+  /** Los modelos del mismo caso cuyos datos se cargan solos en este: se usa el último que se guardó. */
+  tomaDatosDe?: string[];
+  /** Adapta esos datos cuando el otro escrito los pide de otra manera. */
+  adaptar?: (otro: Valores) => Valores;
+  /** Al elegir un bloque se sacan los que no pueden ir con él. */
+  excluye?: Record<string, string[]>;
   /** Los grupos que se pueden dejar vacíos. */
   opcionales: string[];
-  propuesta: (v: Valores, hoy: string) => Seleccion;
+  /** Lo que conviene incluir; `elegidos` es lo que el abogado ya marcó o sacó. */
+  propuesta: (v: Valores, hoy: string, elegidos: Seleccion) => Seleccion;
   armar: (v: Valores, s: Seleccion) => Armado;
   avisos: (v: Valores, s: Seleccion, hoy: string) => AvisoEscrito[];
 };
