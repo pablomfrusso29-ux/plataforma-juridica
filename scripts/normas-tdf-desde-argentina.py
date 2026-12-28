@@ -45,7 +45,7 @@ PROVINCIA_DESDE = '1992-01-01'
 
 ARTICULO = re.compile(
     r'^\s*\(?(\*?)\)?\s*["“”«]?\s*(?:art[íi]{0,2}(?:culo)?[sl]?|a[rtiíucl]{4,8}o|rt[íi]culo)\.?\s*(\d+|la(?=\.-))\s*(?:[°ºª]|[oO](?=[\s.\-]))?\s*(bis|ter|qu[aá]ter|quinquies|sexies)?\s*[°º]?'
-    r'(?:\s*[.:,;\-–][\s.:\-–]*|\s+(?!(?:de|del|de la|inc\w*|in|y|e|a|al|que|se|cpp)\b(?!\))))(.*)$',
+    r'(?:\s*[.:,;\-–][\s.:\-–]*|\s+(?!(?:de|del|de la|inc\w*|in|y|e|(?-i:a)|al|que|se|cpp)\b(?!\))))(.*)$',
     re.I | re.S,
 )
 # «Objeto Artículo 1°.- …»: el epígrafe pegado al artículo.
