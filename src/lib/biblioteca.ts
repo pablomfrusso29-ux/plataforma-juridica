@@ -88,6 +88,8 @@ export type Ficha = ItemBiblioteca & {
   identificacion: string | null;
   texto: string | null;
   consultadaEl: string | null;
+  /** Archivo de la sentencia en el depósito «fallos», si hay copia propia. */
+  copia: string | null;
   sumarios: Sumario[];
   /** Solo en las normas: de dónde sale el texto y qué controlar antes de citarla. */
   nota: string | null;
@@ -106,6 +108,7 @@ type FilaReferencia = {
   url: string | null;
   fecha: string | null;
   consultada_el?: string | null;
+  copia_ruta?: string | null;
 };
 
 type FilaNorma = {
@@ -273,6 +276,7 @@ function organoDe(r: FilaReferencia): string | null {
   const t = r.titulo.trim();
   if (/^STJ\b/i.test(t)) return 'Superior Tribunal de Justicia de Tierra del Fuego';
   if (/^CSJN\b/i.test(t)) return 'Corte Suprema de Justicia de la Nación';
+  if (/^CPCA MAR DEL PLATA\b/i.test(t)) return 'Cámara de Apelación en lo Contencioso Administrativo de Mar del Plata';
   const c = r.categoria.toLowerCase();
   if (c.includes('ptn') || c.includes('procuración del tesoro')) return 'Procuración del Tesoro de la Nación';
   if (c.startsWith('fiscalía') || c.includes('fiscalía de estado')) return 'Fiscalía de Estado de Tierra del Fuego';
@@ -293,7 +297,7 @@ function identificacionDe(r: FilaReferencia): string | null {
 /** Título sin el prefijo del tribunal ni el expediente (ya van en sus líneas). */
 function tituloLimpio(r: FilaReferencia): string {
   return r.titulo
-    .replace(/^(STJ|CSJN)\s+/i, '')
+    .replace(/^(STJ|CSJN|CPCA MAR DEL PLATA)\s+/i, '')
     .replace(/\.?\s*EXPTE\.?\s*N[°ºo]?\.?\s*[\w./-]+(?:\s+[A-Z]{2,4})?\s*$/i, '')
     .replace(/^Dictámenes\s+\d+:\d+\s+—\s+/i, '')
     .replace(/^"(.*)"$/, '$1')
@@ -328,6 +332,7 @@ async function fichaDeReferencia(refId: number): Promise<Ficha | null> {
     identificacion: identificacionDe(fila),
     texto: fila.texto?.trim() || null,
     consultadaEl: fila.consultada_el ?? null,
+    copia: fila.copia_ruta ?? null,
     sumarios,
     nota: null,
     articulos: [],
@@ -387,6 +392,7 @@ function armarFichaDeNorma(fila: FilaNorma, voces: VozDeFuente[], articulos: Art
     identificacion: fechas.length ? fechas.join(' · ') : null,
     texto: null,
     consultadaEl: null,
+    copia: null,
     sumarios: [],
     nota: fila.nota,
     articulos,

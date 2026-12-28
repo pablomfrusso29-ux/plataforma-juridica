@@ -15,6 +15,7 @@ import { Aviso, Boton, Cargando, Etiqueta, Pantalla, TextoSuave } from '@/compon
 import { VisorDocumento } from '@/components/VisorDocumento';
 import { agregarAlCaso, citaFormal, obtenerFicha, sitioDe, type Articulo, type Ficha } from '@/lib/biblioteca';
 import { seVeAdentro } from '@/lib/citas';
+import { descargarCopia, useCopiaDelFallo, type CopiaDelFallo } from '@/lib/copiaFallo';
 import { formatoCorto } from '@/lib/fechas';
 import { tieneCopia } from '@/lib/ubicarArticulos';
 import { useCarga } from '@/lib/useCarga';
@@ -28,6 +29,7 @@ const ANCHO_LECTURA = 1100;
 export default function FichaDeFuente() {
   const { id, articulo } = useLocalSearchParams<{ id: string; articulo?: string }>();
   const { datos: f, error, cargando } = useCarga(() => obtenerFicha(id), id);
+  const copia = useCopiaDelFallo(f?.copia ?? null);
   const { width, height } = useWindowDimensions();
   const dosColumnas = Platform.OS === 'web' && width >= ANCHO_DOS_COLUMNAS;
   const [vista, setVista] = useState<'articulado' | 'original'>('articulado');
@@ -61,7 +63,7 @@ export default function FichaDeFuente() {
     return (
       <Pantalla arriba={false}>
         {titulo}
-        <Encabezado f={f} />
+        <Encabezado f={f} copia={copia} />
         {original ? (
           <Pestanas
             items={[
@@ -95,7 +97,7 @@ export default function FichaDeFuente() {
   }
 
   // Sin documento también va el visor: avisa que la fuente no tiene enlace.
-  const conVisor = conCopia || !f.url || seVeAdentro(f.url);
+  const conVisor = conCopia || copia.cargando || !!copia.url || !f.url || seVeAdentro(f.url);
 
   return (
     <View style={{ flex: 1, backgroundColor: color.fondo }}>
@@ -108,7 +110,7 @@ export default function FichaDeFuente() {
           borderBottomWidth: 1,
           borderBottomColor: color.borde,
         }}>
-        <Encabezado f={f} />
+        <Encabezado f={f} copia={copia} />
       </View>
       <View style={{ flex: 1, flexDirection: 'row', gap: 16, minHeight: 0, padding: 16, paddingHorizontal: 24 }}>
         <ScrollView
@@ -118,7 +120,14 @@ export default function FichaDeFuente() {
         </ScrollView>
         {conVisor ? (
           <View style={{ flex: 6 }}>
-            {original ?? <VisorDocumento key={f.url ?? 'sin-url'} url={f.url} />}
+            {original ??
+              (copia.cargando ? (
+                <TextoSuave>Abriendo la sentencia…</TextoSuave>
+              ) : copia.url ? (
+                <VisorDocumento key={copia.url} url={`${copia.url}#navpanes=0&view=FitH`} />
+              ) : (
+                <VisorDocumento key={f.url ?? 'sin-url'} url={f.url} />
+              ))}
           </View>
         ) : null}
       </View>
@@ -126,7 +135,7 @@ export default function FichaDeFuente() {
   );
 }
 
-function Encabezado({ f }: { f: Ficha }) {
+function Encabezado({ f, copia }: { f: Ficha; copia: CopiaDelFallo }) {
   const [aviso, setAviso] = useState<{ texto: string; tono: 'primario' | 'urgente' } | null>(null);
   const [eligiendo, setEligiendo] = useState(false);
 
@@ -161,11 +170,23 @@ function Encabezado({ f }: { f: Ficha }) {
       ) : null}
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
-        <Boton
-          titulo="Ver documento"
-          deshabilitado={!f.url}
-          onPress={() => f.url && abrirAparte(f.url)}
-        />
+        {f.copia && (copia.cargando || copia.url) ? (
+          <>
+            <Boton titulo="Abrir la sentencia" cargando={copia.cargando} onPress={() => copia.url && abrirAparte(copia.url)} />
+            {Platform.OS === 'web' ? (
+              <Boton
+                titulo="Descargar"
+                accesible="Descargar la sentencia"
+                variante="secundario"
+                deshabilitado={!copia.url}
+                onPress={() => copia.url && descargarCopia(copia.url, f.titulo)}
+              />
+            ) : null}
+            {f.url ? <Boton titulo="Ver en el sitio oficial" variante="secundario" onPress={() => f.url && abrirAparte(f.url)} /> : null}
+          </>
+        ) : (
+          <Boton titulo="Ver documento" deshabilitado={!f.url} onPress={() => f.url && abrirAparte(f.url)} />
+        )}
         <Boton
           titulo="Copiar cita"
           variante="secundario"
@@ -185,7 +206,9 @@ function Encabezado({ f }: { f: Ficha }) {
           onPress={() => setEligiendo(!eligiendo)}
         />
       </View>
-      {!f.url ? <TextoSuave chico>Esta fuente no tiene enlace público: no se puede abrir ni agregar a un caso.</TextoSuave> : null}
+      {!f.url ? <TextoSuave chico>{copia.url
+            ? 'Esta fuente no tiene enlace público: no se puede agregar a un caso.'
+            : 'Esta fuente no tiene enlace público: no se puede abrir ni agregar a un caso.'}</TextoSuave> : null}
       {aviso ? <Aviso texto={aviso.texto} tono={aviso.tono} /> : null}
       {eligiendo ? (
         <View style={{ gap: 10, backgroundColor: color.neutroSuave, borderRadius: radio.medio, padding: 12 }}>
