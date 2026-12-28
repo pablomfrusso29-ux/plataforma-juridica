@@ -1855,9 +1855,9 @@ export async function obtenerEscrito(id: string): Promise<Escrito | null> {
   return o(await supabase.from('escritos').select('*').eq('id', id).maybeSingle());
 }
 
-/** Lo que se completó en el último escrito de ese modelo en el caso; vacío si no hay. */
-export async function datosDeOtroEscrito(casoId: string, modelo: string): Promise<Escrito['valores']> {
-  const r = await supabase.from('escritos').select('valores').eq('caso_id', casoId).eq('modelo', modelo).order('updated_at', { ascending: false }).limit(1).maybeSingle();
+/** Lo que se completó en el último escrito de esos modelos en el caso; vacío si no hay. */
+export async function datosDeOtroEscrito(casoId: string, modelos: string[]): Promise<Escrito['valores']> {
+  const r = await supabase.from('escritos').select('valores').eq('caso_id', casoId).in('modelo', modelos).order('updated_at', { ascending: false }).limit(1).maybeSingle();
   return (o(r) as Pick<Escrito, 'valores'> | null)?.valores ?? {};
 }
 

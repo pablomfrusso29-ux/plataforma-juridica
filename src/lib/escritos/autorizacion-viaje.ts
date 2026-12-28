@@ -460,7 +460,7 @@ export const AUTORIZACION_VIAJE: EscritoPorBloques = {
   bloques: BLOQUES,
   campoVisible,
   grupos: (s) => gruposDeDatos(s as Seleccion),
-  tomaDatosDe: NOTA_VIAJE.modelo,
+  tomaDatosDe: [NOTA_VIAJE.modelo],
   opcionales: ['prueba'],
   propuesta: seleccionPropuesta,
   armar: (v, s) => armarPedido(v, s as Seleccion),

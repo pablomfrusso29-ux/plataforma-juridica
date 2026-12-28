@@ -1,6 +1,7 @@
 // Los escritos que se arman por bloques y dónde está la pantalla de cada uno.
 import { AUTORIZACION_VIAJE, esDeViaje, NOTA_VIAJE } from './autorizacion-viaje';
 import { DEMANDA_ALIMENTOS, esDeAlimentos } from './demanda-alimentos';
+import { DEMANDA_CUIDADO, esDeCuidado } from './demanda-cuidado';
 import { DEMANDA_DIVORCIO, esDeDivorcio } from './demanda-divorcio';
 
 export const ESCRITOS_POR_BLOQUES = [
@@ -15,6 +16,12 @@ export const ESCRITOS_POR_BLOQUES = [
     boton: 'Armar la demanda de divorcio',
     ruta: '/clientes/[clienteId]/casos/[casoId]/demanda-divorcio',
     corresponde: esDeDivorcio,
+  },
+  {
+    ...DEMANDA_CUIDADO,
+    boton: 'Armar la demanda de cuidado y comunicación',
+    ruta: '/clientes/[clienteId]/casos/[casoId]/demanda-cuidado',
+    corresponde: esDeCuidado,
   },
   {
     ...NOTA_VIAJE,
