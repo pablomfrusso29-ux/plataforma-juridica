@@ -150,7 +150,7 @@ export default function Biblioteca() {
                     {
                       seccion: 'fallos' as const,
                       lugar: l,
-                      titulo: l === 'nacion' ? 'Buscar en los fallos de la Corte Suprema y la Cámara Federal' : 'Buscar en los fallos con texto completo',
+                      titulo: l === 'nacion' ? 'Buscar en la Corte Suprema y la Cámara Federal' : 'Buscar en los fallos con texto completo',
                       onPress: () => router.push({ pathname: '/biblioteca/fallos', params: { lugar: nombre } }),
                     },
                   ]

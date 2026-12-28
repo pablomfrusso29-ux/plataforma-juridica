@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 
+import { miles } from '@/components/biblioteca/Filtros';
 import { color } from '@/components/tema';
 import { TextoMarcado } from '@/components/TextoMarcado';
 import { Aviso, Campo, Cargando, Fila, Lista, Pantalla, Selector, Tarjeta, TextoSuave } from '@/components/ui';
@@ -59,7 +60,7 @@ export default function Fallos() {
       {opciones.length > 0 && (!texto.trim() || voz) ? (
         <Selector
           etiqueta="Voz"
-          opciones={opciones.map((v) => ({ valor: String(v.id), etiqueta: `${v.nombre} · ${v.cantidad}` }))}
+          opciones={opciones.map((v) => ({ valor: String(v.id), etiqueta: `${v.nombre} · ${miles(v.cantidad)}` }))}
           valor={voz}
           onCambio={setVoz}
           permitirVacio
@@ -84,11 +85,11 @@ export default function Fallos() {
         </Tarjeta>
       ) : null}
       <Grupo titulo={`Por el nombre · ${deNombre.length}`} fallos={deNombre} />
-      <Grupo titulo={`En el texto del fallo · ${total - deNombre.length}`} fallos={deTexto} />
-      <Grupo titulo={total === 1 ? '1 fallo' : `${total} fallos`} fallos={todos} />
+      <Grupo titulo={`En el texto del fallo · ${miles(total - deNombre.length)}`} fallos={deTexto} />
+      <Grupo titulo={total === 1 ? '1 fallo' : `${miles(total)} fallos`} fallos={todos} />
       {total > lista.length ? (
         <TextoSuave chico>
-          {todos.length ? `Son los ${lista.length} más nuevos.` : `Mostramos los ${lista.length} que mejor coinciden, de ${total}.`} Escribí algo más
+          {todos.length ? `Son los ${lista.length} más nuevos.` : `Mostramos los ${lista.length} que mejor coinciden, de ${miles(total)}.`} Escribí algo más
           para acotar.
         </TextoSuave>
       ) : null}
