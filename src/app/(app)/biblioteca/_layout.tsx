@@ -10,13 +10,12 @@ export default function BibliotecaLayout() {
     <Stack screenOptions={opciones}>
       <Stack.Screen name="index" options={{ headerShown: false, title: 'Biblioteca' }} />
       <Stack.Screen name="[id]" options={{ title: 'Ficha de fuente' }} />
+      <Stack.Screen name="ficha/[id]" options={{ title: 'Ficha de fuente' }} />
       <Stack.Screen name="voz/[id]" options={{ title: 'Voz' }} />
       <Stack.Screen name="revisar" options={{ title: 'Revisar voces' }} />
       <Stack.Screen name="fallos" options={{ title: 'Fallos' }} />
       <Stack.Screen name="fallos-prueba/index" options={{ title: 'Fallos de despido' }} />
       <Stack.Screen name="fallos-prueba/[id]" options={{ title: 'Fallo' }} />
-      <Stack.Screen name="normas/[grupo]/[lugar]" options={{ title: 'Normas' }} />
-      <Stack.Screen name="jurisprudencia/[lugar]" options={{ title: 'Fallos' }} />
       <Stack.Screen name="leyes-tdf" options={{ title: 'Leyes de Tierra del Fuego' }} />
       <Stack.Screen name="ccyc/[articulo]" options={{ title: 'Código Civil y Comercial' }} />
       <Stack.Screen name="mias/nueva" options={{ title: 'Nueva fuente' }} />
