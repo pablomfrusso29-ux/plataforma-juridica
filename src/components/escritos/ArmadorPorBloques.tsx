@@ -7,6 +7,7 @@ import { Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } fro
 
 import { BloqueElegible } from '@/components/escritos/BloqueElegible';
 import { HojaDelEscrito } from '@/components/escritos/HojaDelEscrito';
+import { PlanillaDeCuotas } from '@/components/escritos/PlanillaDeCuotas';
 import { VerNorma } from '@/components/escritos/VerNorma';
 import { Pestanas } from '@/components/Pestanas';
 import { Presentar } from '@/components/Presentar';
@@ -432,7 +433,9 @@ function Grupo({
       {abierto ? (
         <View style={{ gap: 14 }}>
           {campos.map((c) =>
-            c.opciones ? (
+            c.planilla ? (
+              <PlanillaDeCuotas key={c.clave} etiqueta={c.etiqueta} ayuda={c.ayuda} valor={valores[c.clave] ?? ''} onCambio={(t) => onCambio(c.clave, t)} />
+            ) : c.opciones ? (
               <Selector
                 key={c.clave}
                 etiqueta={c.etiqueta}

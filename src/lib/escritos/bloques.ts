@@ -122,6 +122,8 @@ export type CampoEscrito = {
   largo?: boolean;
   fecha?: boolean;
   opciones?: string[];
+  /** Una planilla de cuotas por mes, que se guarda como la escribe `liquidacion.ts`. */
+  planilla?: boolean;
 };
 
 export type Bloque = {

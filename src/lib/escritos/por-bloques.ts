@@ -1,9 +1,11 @@
 // Los escritos que se arman por bloques y dónde está la pantalla de cada uno.
 import { AUMENTO_CUOTA } from './aumento-cuota';
 import { AUTORIZACION_VIAJE, esDeViaje, NOTA_VIAJE } from './autorizacion-viaje';
+import { CUOTAS_IMPAGAS } from './cuotas-impagas';
 import { DEMANDA_ALIMENTOS, esDeAlimentos } from './demanda-alimentos';
 import { DEMANDA_CUIDADO, esDeCuidado } from './demanda-cuidado';
 import { DEMANDA_DIVORCIO, esDeDivorcio } from './demanda-divorcio';
+import { DIVORCIO_CONJUNTO } from './divorcio-conjunto';
 
 export const ESCRITOS_POR_BLOQUES = [
   {
@@ -19,9 +21,21 @@ export const ESCRITOS_POR_BLOQUES = [
     corresponde: esDeAlimentos,
   },
   {
+    ...CUOTAS_IMPAGAS,
+    boton: 'Armar el cobro de cuotas impagas',
+    ruta: '/clientes/[clienteId]/casos/[casoId]/cuotas-impagas',
+    corresponde: esDeAlimentos,
+  },
+  {
     ...DEMANDA_DIVORCIO,
     boton: 'Armar la demanda de divorcio',
     ruta: '/clientes/[clienteId]/casos/[casoId]/demanda-divorcio',
+    corresponde: esDeDivorcio,
+  },
+  {
+    ...DIVORCIO_CONJUNTO,
+    boton: 'Armar el divorcio de común acuerdo',
+    ruta: '/clientes/[clienteId]/casos/[casoId]/divorcio-conjunto',
     corresponde: esDeDivorcio,
   },
   {
