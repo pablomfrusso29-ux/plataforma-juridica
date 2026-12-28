@@ -26,3 +26,12 @@ export function contarEnTema(cantidades: Map<string, number>, codigo: string | n
 
 /** «7.5 Depósito previo». Progresividad no lleva número: es de otra recopilación. */
 export const nombreDeTema = (t: TemaDoctrina) => (t.codigo.startsWith('P') ? t.titulo : `${t.codigo} ${t.titulo}`);
+
+/**
+ * El PDF del fallo, que tiene el mismo número que su ficha en el sitio de la
+ * Corte. Los demás enlaces (sumarios, análisis) usan otro número: devuelve null.
+ */
+export function enlacePdf(url: string): string | null {
+  const id = url.match(/^https:\/\/sjconsulta\.csjn\.gov\.ar\/sjconsulta\/documentos\/verDocumentoByIdLinksJSP\.html\?idDocumento=(\d+)$/)?.[1];
+  return id ? `https://sjconsulta.csjn.gov.ar/sjconsulta/documentos/verDocumentoById.html?idDocumento=${id}` : null;
+}

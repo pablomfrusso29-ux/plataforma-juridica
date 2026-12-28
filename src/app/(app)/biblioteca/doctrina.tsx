@@ -5,10 +5,10 @@ import { Pressable, Text, View } from 'react-native';
 import { abrirAparte } from '@/components/CitaVerificable';
 import { color, radio, toque } from '@/components/tema';
 import { TextoMarcado } from '@/components/TextoMarcado';
-import { Aviso, Boton, Campo, Cargando, Columnas, Etiqueta, Fila, Lista, Pantalla, Selector, Subtitulo, Tarjeta, TextoSuave, estilos } from '@/components/ui';
+import { Aviso, Boton, Campo, Cargando, Columnas, Etiqueta, Fila, Lista, Pantalla, Selector, Subtitulo, Tarjeta, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { buscarDoctrina, contarDoctrina, temasDeDoctrina, type CitaDoctrina, type CriterioDoctrina, type OrigenDoctrina } from '@/lib/doctrina';
 import { partirExtracto } from '@/lib/marcas';
-import { contarEnTema, nombreDeTema, rutaDeTema, subtemas, type TemaDoctrina } from '@/lib/temasDoctrina';
+import { contarEnTema, enlacePdf, nombreDeTema, rutaDeTema, subtemas, type TemaDoctrina } from '@/lib/temasDoctrina';
 import { useCarga } from '@/lib/useCarga';
 
 const POR_VEZ = 30;
@@ -18,6 +18,7 @@ const miles = (n: number) => n.toLocaleString('es-AR');
 export default function Doctrina() {
   // El tema va en la dirección, así «volver» y un enlace guardado funcionan.
   const params = useLocalSearchParams<{ tema?: string }>();
+  const escritorio = useEscritorio();
   const tema = params.tema || null;
   const elegir = (codigo: string | null) => {
     setLimite(POR_VEZ);
@@ -83,7 +84,8 @@ export default function Doctrina() {
         actual ? undefined : (
           <TextoSuave>
             Recurso extraordinario, según la recopilación de la Corte al 22/12/2026, y principio de progresividad, a septiembre de 2021. Por ahora la ves
-            solo vos. Cada cita abre la ficha del fallo en el sitio de la Corte, donde se baja en PDF o Word.
+            solo vos. Cada cita abre la ficha
+            del fallo en el sitio de la Corte{escritorio ? ', con el texto al lado.' : '. Con «PDF» vas directo al texto.'}
           </TextoSuave>
         )
       }>
@@ -205,25 +207,41 @@ function Criterio({
   );
 }
 
-/** Lleva al fallo si está en la app; si no, a su ficha en el sitio de la Corte, que no muestra el texto. */
+/**
+ * Lleva al fallo si está en la app; si no, a su ficha en el sitio de la Corte.
+ * En la computadora la ficha muestra el texto al lado; en el celular no, y por
+ * eso ahí se suma el PDF.
+ */
 function Cita({ x }: { x: CitaDoctrina }) {
+  const escritorio = useEscritorio();
   const nombre = [x.cita, x.aclaracion, x.cita ? null : 'sin cita'].filter(Boolean).join(' · ');
+  const pdf = escritorio || x.fallo_id ? null : enlacePdf(x.url);
   return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={x.fallo_id ? `${nombre}, abrir el texto completo` : `${nombre}, abrir la ficha en el sitio de la Corte`}
-      onPress={() =>
-        x.fallo_id ? router.push({ pathname: '/biblioteca/fallos-prueba/[id]', params: { id: x.fallo_id } }) : abrirAparte(x.url)
-      }
-      style={({ pressed }) => ({
-        minHeight: toque - 8,
-        justifyContent: 'center',
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: radio.chico,
-        backgroundColor: pressed ? color.primarioBorde : color.primarioSuave,
-      })}>
-      <Text style={{ fontSize: 14, lineHeight: 20, color: color.primario }}>{x.fallo_id ? `${nombre} · texto completo` : nombre}</Text>
-    </Pressable>
+    <View style={{ flexDirection: 'row', maxWidth: '100%', borderRadius: radio.chico, overflow: 'hidden', backgroundColor: color.primarioSuave }}>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={x.fallo_id ? `${nombre}, abrir el texto completo` : `${nombre}, abrir la ficha en el sitio de la Corte`}
+        onPress={() =>
+          x.fallo_id ? router.push({ pathname: '/biblioteca/fallos-prueba/[id]', params: { id: x.fallo_id } }) : abrirAparte(x.url)
+        }
+        style={({ pressed }) => [parteDeCita, { flexShrink: 1 }, pressed && { backgroundColor: color.primarioBorde }]}>
+        <Text style={{ fontSize: 14, lineHeight: 20, color: color.primario }}>{x.fallo_id ? `${nombre} · texto completo` : nombre}</Text>
+      </Pressable>
+      {pdf ? (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`${nombre}, abrir el PDF del fallo`}
+          onPress={() => abrirAparte(pdf)}
+          style={({ pressed }) => [
+            parteDeCita,
+            { minWidth: toque, alignItems: 'center', borderLeftWidth: 1, borderLeftColor: color.primarioBorde },
+            pressed && { backgroundColor: color.primarioBorde },
+          ]}>
+          <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '600', color: color.primario }}>PDF</Text>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
+
+const parteDeCita = { minHeight: toque - 8, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 6 } as const;
