@@ -8,11 +8,11 @@ import { Aviso, Boton, BotonBorrar, Campo, Cargando, Pantalla, TextoSuave } from
 import { useAuth } from '@/lib/auth';
 import { borrarEscrito, datosDeCaducidad, datosParaEscrito, guardarEscrito, obtenerEscrito, obtenerExpediente, type Escrito } from '@/lib/datos';
 import type { Expediente, Presentacion } from '@/lib/tipos';
-import { MODELO_DEMANDA } from '@/lib/escritos/demanda-alimentos';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { CAMPOS_COMUNES, MODELOS, NORMA_SIN_REGLA, reglaDelModelo, valoresDesdeCedula, type Modelo } from '@/lib/escritos/modelos';
 import { formatoCorto } from '@/lib/fechas';
 import { camposUsados, rellenar } from '@/lib/escritos/rellenar';
+import { rutaPorBloques } from '@/lib/escritos/por-bloques';
 import { useCarga } from '@/lib/useCarga';
 
 /** Armar, corregir y descargar un escrito. */
@@ -46,12 +46,13 @@ export default function EditorEscrito() {
 
   if (cargando && !datos) return <Pantalla><Cargando /></Pantalla>;
   if (error) return <Pantalla><Aviso texto={error} /></Pantalla>;
-  // La demanda por bloques tiene su propia pantalla.
-  if (modeloId === MODELO_DEMANDA && datos?.escrito) {
+  // Los escritos por bloques tienen su propia pantalla.
+  const porBloques = rutaPorBloques(modeloId);
+  if (porBloques && datos?.escrito) {
     return (
       <Redirect
         href={{
-          pathname: '/clientes/[clienteId]/casos/[casoId]/demanda-alimentos',
+          pathname: porBloques,
           params: { clienteId, casoId: datos.escrito.caso_id, expedienteId: id, escritoId },
         }}
       />

@@ -10,8 +10,8 @@ import { color } from '@/components/tema';
 import { Boton, Columnas, Etiqueta, TextoSuave } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import type { VistaCaso } from '@/lib/caso';
-import { esDeAlimentos } from '@/lib/escritos/demanda-alimentos';
 import { enlaceDocumento, MAX_BYTES_DOCUMENTO, MIMES_DOCUMENTO, subirDocumento } from '@/lib/datos';
+import { ESCRITOS_POR_BLOQUES, rutaPorBloques } from '@/lib/escritos/por-bloques';
 import { fechaDeInstante, formatoCorto } from '@/lib/fechas';
 import { avisoSinLeer } from '@/lib/respuestas';
 import { NOMBRE_TIPO_MOVIMIENTO } from '@/lib/tipos';
@@ -162,13 +162,20 @@ function Escritos({ datos }: { datos: DatosFicha }) {
       params: { clienteId, consultaId: problema.consulta_id, problemaId: problema.id, ...(escritoId ? { escritoId } : {}) },
     });
 
-  const demanda = (escritoId?: string) =>
-    router.push({
-      pathname: '/clientes/[clienteId]/casos/[casoId]/demanda-alimentos',
-      params: { clienteId, casoId, ...(escritoId ? { escritoId } : {}) },
-    });
-  // Cita normas de Tierra del Fuego: no se ofrece si el juicio es de otro lado.
-  const conDemanda = esDeAlimentos(caso) && expedientes.every((e) => e.jurisdiccion === 'tdf');
+  // Citan normas de Tierra del Fuego: no se ofrecen si el juicio es de otro lado.
+  const porBloques = expedientes.every((e) => e.jurisdiccion === 'tdf') ? ESCRITOS_POR_BLOQUES.filter((e) => e.corresponde(caso)) : [];
+
+  /** Los escritos por bloques tienen su pantalla y pueden no tener expediente. */
+  function abrirEscrito(e: DatosFicha['escritos'][number]) {
+    const ruta = rutaPorBloques(e.modelo);
+    const id = e.expediente_id;
+    if (ruta) router.push({ pathname: ruta, params: { clienteId, casoId, escritoId: e.id } });
+    else if (id)
+      router.push({
+        pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]/escritos/[escritoId]',
+        params: { clienteId, casoId, id, escritoId: e.id },
+      });
+  }
 
   return (
     <Seccion titulo="Escritos">
@@ -183,28 +190,25 @@ function Escritos({ datos }: { datos: DatosFicha }) {
           onPress={() => redactar(p.id)}
         />
       ))}
-      {escritos.map((e) => {
-        const id = e.expediente_id;
-        return (
-          <FilaEscrito
-            key={e.id}
-            titulo={e.titulo}
-            presentado={e.presentado_el}
-            detalle={`Desde un modelo · ${formatoCorto(fechaDeInstante(e.updated_at))}`}
-            // Sin expediente solo se arma la demanda por bloques.
-            onPress={() =>
-              id
-                ? router.push({
-                    pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]/escritos/[escritoId]',
-                    params: { clienteId, casoId, id, escritoId: e.id },
-                  })
-                : demanda(e.id)
-            }
-          />
-        );
-      })}
+      {escritos.map((e) => (
+        <FilaEscrito
+          key={e.id}
+          titulo={e.titulo}
+          presentado={e.presentado_el}
+          detalle={`Desde un modelo · ${formatoCorto(fechaDeInstante(e.updated_at))}`}
+          onPress={() => abrirEscrito(e)}
+        />
+      ))}
       {problema ? <Boton titulo="Redactar escrito" variante="secundario" chico onPress={() => redactar()} /> : null}
-      {conDemanda ? <Boton titulo="Armar la demanda de alimentos" variante="secundario" chico onPress={() => demanda()} /> : null}
+      {porBloques.map((e) => (
+        <Boton
+          key={e.modelo}
+          titulo={e.boton}
+          variante="secundario"
+          chico
+          onPress={() => router.push({ pathname: e.ruta, params: { clienteId, casoId } })}
+        />
+      ))}
       {/* Sin análisis se redacta desde los modelos del expediente. */}
       {(problema ? [] : expedientes).map((e) => (
         <Boton
@@ -220,7 +224,7 @@ function Escritos({ datos }: { datos: DatosFicha }) {
           }
         />
       ))}
-      {!problema && expedientes.length === 0 && !conDemanda ? (
+      {!problema && expedientes.length === 0 && porBloques.length === 0 ? (
         <TextoSuave chico>Para redactar uno hace falta el análisis del caso o un expediente.</TextoSuave>
       ) : null}
     </Seccion>

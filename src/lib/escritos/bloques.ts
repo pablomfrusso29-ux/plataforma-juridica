@@ -6,6 +6,8 @@
 //   {{clave}}        un dato del caso ({{^clave}} lo pone con mayúscula inicial)
 //   [[norma|texto]]  la cita de una norma, que se puede abrir
 
+import { formatoCorto, leerFecha } from '../fechas';
+
 export type Parte =
   | { tipo: 'texto'; texto: string }
   | { tipo: 'dato'; texto: string }
@@ -87,4 +89,137 @@ export function escribirMonto(texto: string | number): string {
   if (n === null) return String(texto).trim();
   const [entero, centavos] = n.toFixed(2).split('.');
   return `$ ${entero.replace(/\B(?=(\d{3})+$)/g, '.')}${centavos === '00' ? '' : `,${centavos}`}`;
+}
+
+// --- Lo que comparten los escritos por bloques -------------------------------------
+
+export type Valores = Record<string, string>;
+export type Seleccion = Record<string, boolean>;
+
+const CCYC = 'Código Civil y Comercial';
+
+export type NormaCitada = {
+  nombre: string;
+  /** Dónde está en la Biblioteca: el artículo del Código o el de la ley provincial. */
+  ccyc?: number;
+  ley?: { norma: string; articulo: string };
+};
+
+export const delCodigo = (articulo: number, inciso = ''): NormaCitada => ({ nombre: `${CCYC}, art. ${articulo}${inciso}`, ccyc: articulo });
+export const deLaLey = (ley: number, articulo: number, detalle = ''): NormaCitada => ({
+  nombre: `Ley provincial ${ley}, art. ${articulo}${detalle}`,
+  ley: { norma: `ley-tdf-${ley}`, articulo: `ley-tdf-${ley}-${String(articulo).padStart(3, '0')}` },
+});
+
+export type CampoEscrito = {
+  clave: string;
+  /** El tema bajo el que se pide; los de un bloque llevan su id. */
+  grupo: string;
+  etiqueta: string;
+  /** Cómo se marca en el texto si falta; sin esto, con la etiqueta. */
+  marca?: string;
+  ayuda?: string;
+  largo?: boolean;
+  fecha?: boolean;
+  opciones?: string[];
+};
+
+export type Bloque = {
+  id: string;
+  titulo: string;
+  exige: string;
+  prueba: string;
+  cuandoNo: string;
+  fallos: { id: string; cita: string; dice: string }[];
+  /** Por qué se propone, con lo que ya se sabe del caso. */
+  porque: (v: Valores, hoy: string) => string;
+  /** Lo que se pierde si se saca. */
+  siFalta?: string;
+};
+
+export type Grupo = { id: string; titulo: string };
+export type AvisoEscrito = { grupo: string; texto: string };
+export type Armado = { sumilla: string; renglones: Renglon[]; cuerpo: string; faltan: string[] };
+
+/** Todo lo que la pantalla necesita para armar un escrito por bloques. */
+export type EscritoPorBloques = {
+  /** Con qué identificador se guarda. */
+  modelo: string;
+  titulo: string;
+  /** El título con que queda guardado y el nombre del archivo. */
+  nombre: string;
+  detalle: string;
+  /** Qué partes no se eligen. */
+  siempre: string;
+  /** Queda guardada con cada escrito, para saber con qué textos se armó. */
+  version: string;
+  /** En false, la pantalla avisa que los textos son un borrador. */
+  validado: boolean;
+  normas: Record<string, NormaCitada>;
+  campos: CampoEscrito[];
+  bloques: Bloque[];
+  /** Los que se marcan en la hoja aunque se saquen, porque su parte queda con otro texto. */
+  siempreEnLaHoja?: string[];
+  campoVisible: (c: CampoEscrito, v: Valores) => boolean;
+  grupos: (s: Seleccion) => Grupo[];
+  /** Los grupos que se pueden dejar vacíos. */
+  opcionales: string[];
+  propuesta: (v: Valores, hoy: string) => Seleccion;
+  armar: (v: Valores, s: Seleccion) => Armado;
+  avisos: (v: Valores, s: Seleccion, hoy: string) => AvisoEscrito[];
+};
+
+export function guardarSeleccion(bloques: Bloque[], s: Seleccion): string {
+  return bloques.filter((b) => s[b.id]).map((b) => b.id).join(',');
+}
+
+export function leerSeleccion(bloques: Bloque[], texto: string | undefined): Seleccion | null {
+  if (texto === undefined) return null;
+  const ids = texto.split(',');
+  return Object.fromEntries(bloques.map((b) => [b.id, ids.includes(b.id)]));
+}
+
+export const limpio = (v: Valores, clave: string) => (v[clave] ?? '').trim();
+
+/** Un renglón por testigo, sin el punto final. */
+export const testigosDe = (v: Valores) => limpio(v, 'testigos').split('\n').map((t) => t.trim().replace(/[.;,]$/, '')).filter(Boolean);
+
+/** «los comprobantes» → «comprobantes», para la lista de prueba documental. */
+const sinArticulo = (t: string) => t.replace(/^(el|la|los|las|un|una|unos|unas) /i, '').replace(/[.;,]$/, '');
+
+export const listaDeDocumentos = (documentos: string[]) => [...new Set(documentos.filter(Boolean).map(sinArticulo))].join('; ');
+
+/** Datos que se arman con otro campo: si ese falta, lo que se pide es ese. */
+export type Derivados = Record<string, { de: string; armar: (valor: string, v: Valores) => string }>;
+
+/** Lee los datos del caso para las plantillas de un escrito. */
+export function lector(
+  v: Valores,
+  { campos, montos, derivados, calculados = {} }: {
+    campos: Map<string, CampoEscrito>;
+    montos: Set<string>;
+    derivados: Derivados;
+    calculados?: Record<string, (v: Valores) => Dato>;
+  },
+): (clave: string) => Dato {
+  return (clave) => {
+    if (calculados[clave]) return calculados[clave](v);
+    const derivado = derivados[clave];
+    const origen = derivado?.de ?? clave;
+    const valor = limpio(v, origen);
+    const campo = campos.get(origen);
+    if (!campo) throw new Error(`La plantilla usa un dato sin declarar: ${clave}`);
+    // Una fecha mal escrita no entra en el escrito.
+    if (!valor || (campo.fecha && !leerFecha(valor))) return { falta: origen, etiqueta: campo.marca ?? campo.etiqueta };
+    if (derivado) return { valor: derivado.armar(valor, v) };
+    if (campo.fecha) return { valor: formatoCorto(leerFecha(valor)) };
+    return { valor: montos.has(clave) ? escribirMonto(valor) : valor };
+  };
+}
+
+/** Las fechas que no se entienden, con su campo. */
+export function avisosDeFechas(campos: CampoEscrito[], v: Valores): AvisoEscrito[] {
+  return campos
+    .filter((c) => c.fecha && limpio(v, c.clave) && !leerFecha(v[c.clave]))
+    .map((c) => ({ grupo: c.grupo, texto: `${c.etiqueta}: la fecha no es válida. Usá dd/mm/aaaa.` }));
 }

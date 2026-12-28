@@ -7,7 +7,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Enlace } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Aviso, TextoSuave } from '@/components/ui';
-import type { Bloque } from '@/lib/escritos/demanda-alimentos';
+import type { Bloque } from '@/lib/escritos/bloques';
 
 export function BloqueElegible({
   bloque: b,

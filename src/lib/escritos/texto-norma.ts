@@ -1,6 +1,6 @@
 // El texto de una norma citada en un escrito, tal como está en la Biblioteca.
 import { supabase } from '../supabase';
-import type { NormaCitada } from './demanda-alimentos';
+import type { NormaCitada } from './bloques';
 
 export async function textoDeNorma(n: NormaCitada): Promise<string | null> {
   if (n.ccyc) {
