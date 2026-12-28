@@ -2732,10 +2732,19 @@ async function candidatasDeFallos(
     if (error) console.error(nombre, error.message);
     return ((data ?? []) as FilaFallo[]).filter((f) => f.url && !esDelTribunalDeCuentas(f.url));
   };
+  // De a dos: todas juntas se demoran entre sí y el servidor corta las que pasan los 8 segundos.
+  const buscarEnLaBase = async () => {
+    const filas: FilaFallo[][] = [];
+    for (let i = 0; i < consultas.length; i += 2) {
+      const dos = consultas.slice(i, i + 2);
+      filas.push(...(await Promise.all(dos.map((q) => buscar('buscar_fallos_de_la_base', q, { p_usuario: de.userId, p_problema_id: de.problemaId })))));
+    }
+    return filas;
+  };
   const [{ data: ajenos, error: errorAjenos }, sinLugar, base] = await Promise.all([
     admin.rpc('ambitos_ajenos', { p_problema_id: de.problemaId }),
     Promise.all(consultas.map((q) => buscar('buscar_fallos', q, { limite: PAGINAS_DE_FALLOS }))),
-    Promise.all(consultas.map((q) => buscar('buscar_fallos_de_la_base', q, { p_usuario: de.userId, p_problema_id: de.problemaId }))),
+    buscarEnLaBase(),
   ]);
   if (errorAjenos) console.error('ambitos_ajenos', errorAjenos.message);
   const propios = sinLugar.map((filas) => filas.map((f) => ({ ...f, ...deDonde(null, (ajenos ?? []) as string[]) })));
