@@ -12,6 +12,9 @@ do $$ begin
   assert (select count(*) from historial_registros where fundamento like 'Lote E5-02%') = 49, 'lo anterior de las 49 ajustadas queda en el historial';
   assert (select nombre from voz_versiones where voz_id = 2051) = 'Concurso como procedimiento de contratación', 'el concurso es una voz propia';
   assert (select count(*) from voz_relaciones r join voz_versiones v on v.id = r.version_id where r.tipo = 'TG' and r.clase = 'todo_parte' and v.voz_id in (1418, 1419, 2051) and r.voz_id = 1417) = 3, 'los tres procedimientos de contratación';
+  assert (select r.clase from voz_relaciones r join voz_versiones v on v.id = r.version_id where v.voz_id = 2020 and r.voz_id = 1400 and r.tipo = 'TG') = 'genero_especie', 'la adjudicación es un acto administrativo';
+  assert (select array_agg(v.voz_id) from voz_terminos t join voz_versiones v on v.id = t.version_id where t.termino = 'preadjudicación') = array[1417], 'la preadjudicación no es la adjudicación';
+  assert (select array_agg(v.voz_id order by v.voz_id) from voz_terminos t join voz_versiones v on v.id = t.version_id where t.termino = 'permiso y concesión de uso de bienes públicos' and t.ambiguo) = array[1429, 2035], 'el nombre anterior no lleva solo a Dominio público';
   assert not exists (select 1 from voz_relaciones r join voz_versiones v on v.id = r.version_id
                      join voz_versiones e on e.nombre = 'Estabilidad en el empleo público'
                      where (v.voz_id = e.voz_id and r.voz_id = 1425) or (v.voz_id = 1425 and r.voz_id = e.voz_id)), 'una oposición no es una relación';
