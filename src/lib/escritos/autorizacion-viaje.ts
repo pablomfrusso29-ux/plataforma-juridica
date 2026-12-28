@@ -8,6 +8,10 @@
 
 import { diasEntre, hoyISO, leerFecha } from '../fechas';
 import {
+  camposDelLetrado,
+  encabezado,
+  NORMA_DEL_PODER,
+  enNombre,
   avisosDeFechas,
   CAMPOS_PRUEBA,
   camposQueFaltan,
@@ -40,6 +44,7 @@ export const esDeViaje = (caso: { titulo: string; materia: string | null }) =>
 
 /** Las únicas normas que los dos escritos pueden citar. */
 export const NORMAS: Record<string, NormaCitada> = {
+  ...NORMA_DEL_PODER,
   c642: delCodigo(642),
   c645: delCodigo(645),
   c645c: delCodigo(645, ', inc. c'),
@@ -100,9 +105,7 @@ export const CAMPOS: CampoEscrito[] = [
   { clave: 'domicilio_real', grupo: 'partes', etiqueta: 'Domicilio real de quien pide' },
   { clave: 'otra_parte', grupo: 'partes', etiqueta: 'El otro progenitor (nombre completo)', marca: 'el otro progenitor' },
   { clave: 'domicilio_otra', grupo: 'partes', etiqueta: 'Domicilio del otro progenitor' },
-  { clave: 'letrado', grupo: 'partes', etiqueta: 'Abogado o abogada' },
-  { clave: 'matricula', grupo: 'partes', etiqueta: 'Matrícula' },
-  { clave: 'domicilio', grupo: 'partes', etiqueta: 'Domicilio constituido' },
+  ...camposDelLetrado(),
 
   { clave: 'hijo', grupo: 'hijo', etiqueta: 'Nombre completo del hijo o la hija' },
   { clave: 'hijo_dni', grupo: 'hijo', etiqueta: 'DNI del hijo o la hija' },
@@ -283,13 +286,13 @@ export function armarPedido(v: Valores, s: Seleccion, hoy = hoyISO()): Armado {
   poner('parrafo', 'Señor juez o señora jueza de Familia:');
   poner(
     'parrafo',
-    '{{cliente}}, DNI {{documento}}, con domicilio real en {{domicilio_real}}, con el patrocinio de {{letrado}} (matrícula {{matricula}}) y domicilio constituido en {{domicilio}}, se presenta y dice:',
+    encabezado(v),
   );
 
   titulo('OBJETO');
   poner(
     'parrafo',
-    `Pide que se autorice a {{hijo}}, DNI {{hijo_dni}}, a salir del país. Falta el consentimiento de {{otra_parte}}, ${sinDomicilio ? 'cuyo domicilio se ignora' : 'con domicilio en {{domicilio_otra}}'}.`,
+    `${enNombre(v, 'Pide')} que se autorice a {{hijo}}, DNI {{hijo_dni}}, a salir del país. Falta el consentimiento de {{otra_parte}}, ${sinDomicilio ? 'cuyo domicilio se ignora' : 'con domicilio en {{domicilio_otra}}'}.`,
   );
 
   titulo('VÍNCULO Y COMPETENCIA');

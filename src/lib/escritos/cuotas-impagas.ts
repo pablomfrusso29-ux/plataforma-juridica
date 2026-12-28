@@ -10,6 +10,10 @@
 
 import { leerFecha } from '../fechas';
 import {
+  camposDelLetrado,
+  encabezado,
+  NORMA_DEL_PODER,
+  elPoder,
   avisosDeFechas,
   camposQueFaltan,
   deLaLey,
@@ -61,6 +65,7 @@ const LOCAL = {
 
 /** Las únicas normas que el escrito puede citar. */
 export const NORMAS: Record<string, NormaCitada> = {
+  ...NORMA_DEL_PODER,
   ...Object.fromEntries([550, 551, 552, 553].map((n) => [`c${n}`, delCodigo(n)])),
   ...LOCAL.normas,
 };
@@ -81,9 +86,7 @@ export const CAMPOS: CampoEscrito[] = [
   { clave: 'documento', grupo: 'partes', etiqueta: 'DNI de quien reclama' },
   { clave: 'domicilio_real', grupo: 'partes', etiqueta: 'Domicilio real de quien reclama' },
   { clave: 'otra_parte', grupo: 'partes', etiqueta: 'El otro progenitor (nombre completo)', marca: 'el otro progenitor' },
-  { clave: 'letrado', grupo: 'partes', etiqueta: 'Abogado o abogada' },
-  { clave: 'matricula', grupo: 'partes', etiqueta: 'Matrícula' },
-  { clave: 'domicilio', grupo: 'partes', etiqueta: 'Domicilio constituido' },
+  ...camposDelLetrado({ enExpediente: true }),
 
   { clave: 'cuota_actual', grupo: 'vigente', etiqueta: 'Cuota fijada', ayuda: 'Monto o porcentaje' },
   { clave: 'vig_origen', grupo: 'vigente', etiqueta: 'Dónde se fijó', marca: 'dónde se fijó la cuota', opciones: ['sentencia', 'convenio homologado'] },
@@ -224,7 +227,7 @@ export function armarLiquidacion(v: Valores, s: Seleccion): Armado {
   poner('parrafo', 'Señor juez o señora jueza de Familia:');
   poner(
     'parrafo',
-    '{{cliente}}, DNI {{documento}}, con domicilio real en {{domicilio_real}}, con el patrocinio de {{letrado}} (matrícula {{matricula}}) y domicilio constituido en {{domicilio}}, se presenta y dice:',
+    encabezado(v),
   );
 
   titulo('OBJETO');
@@ -279,6 +282,7 @@ export function armarLiquidacion(v: Valores, s: Seleccion): Armado {
 
   titulo('PRUEBA');
   const docs = listaDeDocumentos([
+    ...elPoder(v),
     v.vig_origen === 'convenio homologado' ? 'copia del convenio homologado' : v.vig_origen ? 'copia de la sentencia' : '',
     limpio(v, 'prueba_pagos'),
     'planilla de intereses',

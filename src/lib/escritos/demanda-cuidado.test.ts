@@ -41,7 +41,7 @@ test('todo campo obligatorio se usa, y todo faltante tiene su campo', () => {
     for (const v of [{}, { convivencia: 'Estuvieron casados', ve_al_otro: 'Tienen contacto', oficio_a: 'x', testigos: 'x' }, { ve_al_otro: 'No tienen contacto' }, { vive_con: 'Quien demanda' }] as Valores[])
       for (const f of armarDemanda(v, s).faltan) usados.add(f);
   assert.deepEqual([...usados].filter((f) => !CAMPOS.some((c) => c.clave === f)), []);
-  assert.deepEqual(CAMPOS.filter((c) => !/opcional/.test(c.etiqueta) && !usados.has(c.clave)).map((c) => c.clave), []);
+  assert.deepEqual(CAMPOS.filter((c) => !/opcional|Cómo te presentás/.test(c.etiqueta) && !usados.has(c.clave)).map((c) => c.clave), []);
 });
 
 test('solo cita normas de la lista cotejada', () => {

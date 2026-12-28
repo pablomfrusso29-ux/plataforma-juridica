@@ -9,6 +9,8 @@
 import { leerFecha } from '../fechas';
 import { adaptar as hijosDeOtroEscrito } from './aumento-cuota';
 import {
+  DOMICILIO_ELECTRONICO,
+  domicilios,
   avisosDeFechas,
   camposQueFaltan,
   delCodigo,
@@ -78,9 +80,11 @@ export const CAMPOS: CampoEscrito[] = [
   { clave: 'letrado', grupo: 'letrados', etiqueta: 'Abogado o abogada' },
   { clave: 'matricula', grupo: 'letrados', etiqueta: 'Matrícula' },
   { clave: 'domicilio', grupo: 'letrados', etiqueta: 'Domicilio constituido' },
+  { ...DOMICILIO_ELECTRONICO, grupo: 'letrados' },
   { clave: 'letrado_otra', grupo: 'letrados', etiqueta: 'Abogado o abogada del cónyuge B' },
   { clave: 'matricula_otra', grupo: 'letrados', etiqueta: 'Matrícula del abogado del cónyuge B' },
   { clave: 'constituido_otra', grupo: 'letrados', etiqueta: 'Domicilio constituido del cónyuge B' },
+  { clave: 'electronico_otra', grupo: 'letrados', etiqueta: 'Domicilio electrónico del cónyuge B (opcional)' },
 
   { clave: 'matrimonio_fecha', grupo: 'matrimonio', etiqueta: 'Fecha del matrimonio', fecha: true },
   { clave: 'matrimonio_lugar', grupo: 'matrimonio', etiqueta: 'Lugar del matrimonio' },
@@ -138,7 +142,7 @@ const CAMPO = new Map(CAMPOS.map((c) => [c.clave, c]));
 
 /** Los campos que solo hacen falta con una respuesta: de qué otro campo dependen y cuál es. */
 const DEPENDE: Record<string, (v: Valores) => boolean> = {
-  ...Object.fromEntries(['letrado_otra', 'matricula_otra', 'constituido_otra'].map((c) => [c, (v: Valores) => v.patrocinio === CADA_UNO])),
+  ...Object.fromEntries(['letrado_otra', 'matricula_otra', 'constituido_otra', 'electronico_otra'].map((c) => [c, (v: Valores) => v.patrocinio === CADA_UNO])),
   ...Object.fromEntries(['hijos', 'hijos_como'].map((c) => [c, (v: Valores) => v.hijos_menores === TIENEN])),
   ...Object.fromEntries(
     ['vivienda_domicilio', 'vivienda_para', 'vivienda_plazo', 'vivienda_vender', 'vivienda_renta'].map((c) => [c, (v: Valores) => v.vivienda_como === SE_QUEDA]),
@@ -354,11 +358,11 @@ export function armarPeticion(v: Valores, s: Seleccion): Armado {
   poner('parrafo', 'Señor juez o señora jueza de Familia:');
   const uno = '{{cliente}}, DNI {{documento}}, con domicilio real en {{domicilio_real}}';
   const otro = '{{otra_parte}}, DNI {{documento_otra}}, con domicilio real en {{domicilio_otra}}';
-  const patrocinio = 'con el patrocinio de {{letrado}} (matrícula {{matricula}}) y domicilio constituido en {{domicilio}}';
+  const patrocinio = 'con el patrocinio de {{letrado}} (matrícula {{matricula}}) y ' + domicilios(v);
   poner(
     'parrafo',
     v.patrocinio === CADA_UNO
-      ? `${uno}, ${patrocinio}; y ${otro}, con el patrocinio de {{letrado_otra}} (matrícula {{matricula_otra}}) y domicilio constituido en {{constituido_otra}}, se presentan y dicen:`
+      ? `${uno}, ${patrocinio}; y ${otro}, con el patrocinio de {{letrado_otra}} (matrícula {{matricula_otra}}) y ${domicilios(v, 'constituido_otra', 'electronico_otra')}, se presentan y dicen:`
       : `${uno}; y ${otro}; ambos ${patrocinio}, se presentan y dicen:`,
   );
 

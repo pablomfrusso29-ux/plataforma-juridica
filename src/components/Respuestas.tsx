@@ -173,7 +173,7 @@ export function SeccionFaltaSaber({
     <View style={{ gap: 14, paddingBottom: 8 }}>
       <View style={{ paddingHorizontal: MARGEN, gap: 10 }}>
         <View style={[estilos.fila, { justifyContent: 'space-between' }]}>
-          <TextoSuave>{total ? `Respondiste ${hechas} de ${total}.` : 'No quedaron preguntas de este análisis. Podés sumar datos.'}</TextoSuave>
+          <TextoSuave>{total ? `Respondiste ${hechas} de ${total}.` : p.sin_ia ? 'No hay preguntas pendientes. Podés sumar datos.' : 'No quedaron preguntas de este análisis. Podés sumar datos.'}</TextoSuave>
           <View style={estilos.fila}>
             {pendientes.length || documentos.length ? (
               <Boton titulo="Pedírselo al cliente" chico variante="secundario" onPress={() => setHoja({ tipo: 'cliente' })} />

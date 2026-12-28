@@ -15,6 +15,7 @@ import type { AvisoPortal } from './portales/avisos';
 import { interpretarMovimiento, type MovimientoIA, type MovimientoPropuesto } from './kayen/movimiento';
 import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
 import { calcularCaducidad, valoresParaEscrito, type EstadoCaducidad, type TipoProceso } from './plazos/caducidad';
+import { conPedidoSinIA } from './pedidoSinIA';
 import { supabase } from './supabase';
 import { NOMBRE_ROL } from './tipos';
 import type {
@@ -466,7 +467,8 @@ export async function borrarConsulta(id: string) {
 }
 
 export async function listarProblemas(consultaId: string): Promise<Problema[]> {
-  return o(await supabase.from('problemas').select('*').eq('consulta_id', consultaId).order('orden'));
+  const problemas = o(await supabase.from('problemas').select('*').eq('consulta_id', consultaId).order('orden')) as Problema[];
+  return problemas.map(conPedidoSinIA);
 }
 
 /** Pide al servidor que analice la consulta y proponga los problemas jurídicos. */

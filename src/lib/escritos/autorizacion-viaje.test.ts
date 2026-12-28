@@ -56,7 +56,7 @@ test('todo campo obligatorio se usa, y todo faltante tiene su campo', () => {
   const revisar = (campos: typeof CAMPOS, armados: Armado[]) => {
     const usados = new Set(armados.flatMap((a) => a.faltan));
     assert.deepEqual([...usados].filter((f) => !campos.some((c) => c.clave === f)), []);
-    assert.deepEqual(campos.filter((c) => !/opcional/.test(c.etiqueta) && !usados.has(c.clave)).map((c) => c.clave), []);
+    assert.deepEqual(campos.filter((c) => !/opcional|Cómo te presentás/.test(c.etiqueta) && !usados.has(c.clave)).map((c) => c.clave), []);
   };
   revisar(CAMPOS_NOTA, [armarNota({})]);
   revisar(CAMPOS, [

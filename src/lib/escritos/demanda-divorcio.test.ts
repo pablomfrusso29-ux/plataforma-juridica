@@ -43,7 +43,7 @@ test('sin datos, cada faltante queda marcado y tiene su campo', () => {
   // Lo que se pide sirve para algo: todo campo obligatorio aparece en el escrito.
   const conDatos = armarDemanda({ hijos_menores: 'Tienen', hay_bienes: 'Hay bienes', oficio_a: 'x', testigos: 'x' }, TODOS).faltan;
   for (const c of CAMPOS) {
-    if (/opcional/.test(c.etiqueta)) continue;
+    if (/opcional|Cómo te presentás/.test(c.etiqueta)) continue;
     assert.ok(usados.has(c.clave) || conDatos.includes(c.clave), `${c.clave} no se usa`);
   }
 });

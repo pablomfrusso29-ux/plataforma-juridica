@@ -8,6 +8,10 @@
 
 import { leerFecha } from '../fechas';
 import {
+  camposDelLetrado,
+  encabezado,
+  NORMA_DEL_PODER,
+  enNombre,
   avisosDeFechas,
   CAMPOS_PRUEBA,
   camposQueFaltan,
@@ -41,6 +45,7 @@ export const esDeCuidado = (caso: { titulo: string; materia: string | null }) =>
 
 /** Las únicas normas que el escrito puede citar. */
 export const NORMAS: Record<string, NormaCitada> = {
+  ...NORMA_DEL_PODER,
   ...Object.fromEntries([557, 650, 651, 652, 653, 655, 656, 707, 716, 723].map((n) => [`c${n}`, delCodigo(n)])),
   c706: delCodigo(706, ', inc. c'),
   c721: delCodigo(721, ', inc. d'),
@@ -70,9 +75,7 @@ export const CAMPOS: CampoEscrito[] = [
   { clave: 'domicilio_otra', grupo: 'partes', etiqueta: 'Domicilio del otro progenitor' },
   { clave: 'convivencia', grupo: 'partes', etiqueta: '¿Convivieron?', marca: 'si convivieron', opciones: [CASADOS, UNION, NUNCA] },
   { clave: 'separados_desde', grupo: 'partes', etiqueta: 'Desde cuándo no conviven', marca: 'desde cuándo no conviven', ayuda: 'Ej.: marzo de 2026' },
-  { clave: 'letrado', grupo: 'partes', etiqueta: 'Abogado o abogada' },
-  { clave: 'matricula', grupo: 'partes', etiqueta: 'Matrícula' },
-  { clave: 'domicilio', grupo: 'partes', etiqueta: 'Domicilio constituido' },
+  ...camposDelLetrado(),
 
   { clave: 'hijos', grupo: 'hijos', etiqueta: 'Nombre, DNI y edad de cada uno', marca: 'nombre, DNI y edad de los hijos', ayuda: 'Ej.: Niña Ejemplo, DNI 00.000.000, de 9 años' },
   { clave: 'hijos_como', grupo: 'hijos', etiqueta: 'Cómo nombrarlos en el escrito', marca: 'el hijo o la hija', opciones: ['el hijo', 'la hija', 'los hijos', 'las hijas'] },
@@ -292,11 +295,11 @@ export function armarDemanda(v: Valores, s: Seleccion): Armado {
   poner('parrafo', 'Señor juez o señora jueza de Familia:');
   poner(
     'parrafo',
-    '{{cliente}}, DNI {{documento}}, con domicilio real en {{domicilio_real}}, con el patrocinio de {{letrado}} (matrícula {{matricula}}) y domicilio constituido en {{domicilio}}, se presenta y dice:',
+    encabezado(v),
   );
 
   titulo('OBJETO');
-  poner('parrafo', `Promueve demanda contra {{otra_parte}}, con domicilio en {{domicilio_otra}}, para que ${objeto} de {{hijos_como}}.`);
+  poner('parrafo', `${enNombre(v, 'Promueve')} demanda contra {{otra_parte}}, con domicilio en {{domicilio_otra}}, para que ${objeto} de {{hijos_como}}.`);
 
   titulo('VÍNCULO Y COMPETENCIA');
   const convivencia =

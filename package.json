@@ -66,7 +66,7 @@
     "test:kayen": "node --import tsx --test src/lib/kayen/*.test.ts",
     "test:portales": "node --import tsx --test src/lib/portales/*.test.ts",
     "test:escritos": "node --import tsx --test src/lib/escritos/*.test.ts src/lib/expediente-sugerido.test.ts",
-    "test:tablero": "node --import tsx --test src/lib/tablero.test.ts src/lib/que-hacer.test.ts src/lib/citas.test.ts src/lib/redaccion.test.ts src/lib/presentar.test.ts src/lib/respuestas.test.ts src/lib/mensajeCliente.test.ts src/lib/recorrido.test.ts"
+    "test:tablero": "node --import tsx --test src/lib/tablero.test.ts src/lib/que-hacer.test.ts src/lib/citas.test.ts src/lib/redaccion.test.ts src/lib/presentar.test.ts src/lib/respuestas.test.ts src/lib/mensajeCliente.test.ts src/lib/recorrido.test.ts src/lib/pedidoSinIA.test.ts"
   },
   "private": true
 }

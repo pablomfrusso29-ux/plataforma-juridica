@@ -428,6 +428,8 @@ export type Problema = {
   fuentes: FuenteEncontrada[];
   /** Preguntas ya averiguadas, por su texto. Falta si la base no tiene la migración. */
   preguntas_averiguadas?: string[];
+  /** El abogado lo definió a mano. Falta si la base no tiene la migración. */
+  sin_ia?: boolean;
   /** Documentos pedidos que ya llegaron, por su texto. Falta si la base no tiene la migración. */
   documentos_recibidos?: string[];
   fuentes_huecos: string | null;

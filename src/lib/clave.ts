@@ -4,7 +4,8 @@ import { Platform } from 'react-native';
 
 import { supabase } from './supabase';
 
-const WEB = 'https://plataforma-juridica.expo.app';
+/** Dónde está publicada la versión web. */
+export const WEB = 'https://plataforma-juridica.expo.app';
 
 export function pedirClaveNueva(correo: string) {
   const origen = Platform.OS === 'web' ? window.location.origin : WEB;
