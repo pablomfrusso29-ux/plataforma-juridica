@@ -15,12 +15,17 @@ export function BloqueElegible({
   porque,
   aviso,
   onCambio,
+  citados,
+  onFallos,
 }: {
   bloque: Bloque;
   marcado: boolean;
   porque: string;
   aviso: string | null;
   onCambio: (v: boolean) => void;
+  /** Cuántos fallos se citan; sin `onFallos`, el bloque no tiene voces donde buscar. */
+  citados: number;
+  onFallos?: () => void;
 }) {
   const [abierto, setAbierto] = useState(false);
   return (
@@ -53,7 +58,10 @@ export function BloqueElegible({
       </Pressable>
       {aviso ? <Aviso texto={aviso} /> : null}
       <View style={{ paddingLeft: 32, gap: 6 }}>
-        <Enlace texto={abierto ? 'Ocultar' : 'Cuándo usarlo'} onPress={() => setAbierto(!abierto)} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18 }}>
+          <Enlace texto={abierto ? 'Ocultar' : 'Cuándo usarlo'} onPress={() => setAbierto(!abierto)} />
+          {onFallos && marcado ? <Enlace texto={citados ? `Fallos (${citados} en el escrito)` : 'Buscar fallos'} onPress={onFallos} /> : null}
+        </View>
         {abierto ? (
           <View style={{ gap: 8, padding: 12, borderRadius: radio.chico, backgroundColor: color.neutroSuave }}>
             <Dato titulo="Qué exige la norma" texto={b.exige} />
