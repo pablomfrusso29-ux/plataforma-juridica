@@ -11,7 +11,7 @@ import { Boton, Columnas, Etiqueta, TextoSuave } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import type { VistaCaso } from '@/lib/caso';
 import { enlaceDocumento, MAX_BYTES_DOCUMENTO, MIMES_DOCUMENTO, subirDocumento } from '@/lib/datos';
-import { ESCRITOS_POR_BLOQUES, rutaPorBloques } from '@/lib/escritos/por-bloques';
+import { porBloquesDe, rutaPorBloques } from '@/lib/escritos/por-bloques';
 import { fechaDeInstante, formatoCorto } from '@/lib/fechas';
 import { avisoSinLeer } from '@/lib/respuestas';
 import { NOMBRE_TIPO_MOVIMIENTO } from '@/lib/tipos';
@@ -163,7 +163,7 @@ function Escritos({ datos }: { datos: DatosFicha }) {
     });
 
   // Citan normas de Tierra del Fuego: no se ofrecen si el juicio es de otro lado.
-  const porBloques = expedientes.every((e) => e.jurisdiccion === 'tdf') ? ESCRITOS_POR_BLOQUES.filter((e) => e.corresponde(caso)) : [];
+  const porBloques = expedientes.every((e) => e.jurisdiccion === 'tdf') ? porBloquesDe(caso) : [];
 
   /** Los escritos por bloques tienen su pantalla y pueden no tener expediente. */
   function abrirEscrito(e: DatosFicha['escritos'][number]) {
@@ -199,7 +199,6 @@ function Escritos({ datos }: { datos: DatosFicha }) {
           onPress={() => abrirEscrito(e)}
         />
       ))}
-      {problema ? <Boton titulo="Redactar escrito" variante="secundario" chico onPress={() => redactar()} /> : null}
       {porBloques.map((e) => (
         <Boton
           key={e.modelo}
@@ -209,6 +208,7 @@ function Escritos({ datos }: { datos: DatosFicha }) {
           onPress={() => router.push({ pathname: e.ruta, params: { clienteId, casoId, ...(e.enExpediente && expedientes.length === 1 ? { expedienteId: expedientes[0].id } : {}) } })}
         />
       ))}
+      {problema ? <Boton titulo={porBloques.length > 0 ? 'Redactar otro escrito' : 'Redactar escrito'} variante="secundario" chico onPress={() => redactar()} /> : null}
       {/* Sin análisis se redacta desde los modelos del expediente. */}
       {(problema ? [] : expedientes).map((e) => (
         <Boton

@@ -59,3 +59,9 @@ export const ESCRITOS_POR_BLOQUES = [
 ] as const;
 
 export const rutaPorBloques = (modelo: string | undefined) => ESCRITOS_POR_BLOQUES.find((e) => e.modelo === modelo)?.ruta;
+
+/** Los que corresponden a un caso, por su materia y su título. */
+export const porBloquesDe = (caso: { titulo: string; materia: string | null }) => ESCRITOS_POR_BLOQUES.filter((e) => e.corresponde(caso));
+
+/** Las plantillas generales que no se ofrecen si el tema tiene su escrito por bloques: serían dos escritos distintos para lo mismo. */
+export const PLANTILLAS_REEMPLAZADAS = ['demanda', 'alim-demanda', 'alim-demanda-provisorios', 'alim-liquidacion', 'alim-intima-embargo', 'alim-registro-deudores'];

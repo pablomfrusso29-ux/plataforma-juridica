@@ -19,10 +19,13 @@ const TAREAS = [
 ];
 
 export function AgregarPaso({
+  sinDemanda,
   tareas,
   onRedactar,
   onTarea,
 }: {
+  /** El tema ya tiene su escrito preparado: la demanda general no se ofrece. */
+  sinDemanda?: boolean;
   /** Las pendientes del caso; null si el problema todavía no tiene caso. */
   tareas: string[] | null;
   onRedactar: (tipo: string) => void;
@@ -42,7 +45,7 @@ export function AgregarPaso({
     <Seccion titulo="Agregar un paso">
       <TextoSuave>Un escrito se redacta con los hechos y las fuentes de este problema.</TextoSuave>
       <View style={estilos.fila}>
-        {ESCRITOS.map((e) => (
+        {ESCRITOS.filter((e) => !sinDemanda || e.id !== 'demanda').map((e) => (
           <Boton key={e.id} titulo={`+ ${e.titulo}`} variante="secundario" chico onPress={() => onRedactar(e.id)} />
         ))}
       </View>
