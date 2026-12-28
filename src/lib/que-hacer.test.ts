@@ -76,11 +76,29 @@ test('los tableros ya armados se ven como siempre, en su orden', () => {
 
 test('al agendar usa la próxima fecha y solo pone la norma si la fija', () => {
   const { primero } = ordenarQueHacer(p(), HOY);
-  assert.deepEqual(paraAgendar(primero!, p(), HOY), { titulo: 'Elegir con la clienta', fecha: '2026-12-24', calculado: null });
+  assert.deepEqual(paraAgendar(primero!, p(), HOY), { titulo: `Elegir con la clienta${POR_CONFIRMAR}`, fecha: '2026-12-24', calculado: null });
   const antes = paraAgendar(primero!, p(), '2026-12-15');
   assert.equal(antes.fecha, '2026-12-17');
-  assert.match(antes.calculado?.norma ?? '', /Ley 962/);
-  assert.equal(paraAgendar(primero!, p(), '2026-12-28').fecha, '2026-12-28');
+  assert.match(antes.fecha ? (antes.calculado?.norma ?? '') : '', /Ley 962/);
+});
+
+test('con todos los plazos vencidos no agenda para hoy', () => {
+  const despues = '2026-12-28';
+  const { primero } = ordenarQueHacer(p(), despues);
+  // La misma fecha que muestra el encabezado del análisis.
+  const agendado = paraAgendar(primero!, p(), despues);
+  assert.deepEqual(agendado, { titulo: `Elegir con la clienta${POR_CONFIRMAR}`, fecha: '2026-12-24', calculado: null });
+  assert.equal(agendado.fecha, fechaDelEncabezado([p()], despues)?.fecha);
+  assert.ok(yaAgendado([agendado.titulo], primero!));
+  // Si la fecha la fija la norma, la lleva aunque haya vencido.
+  const legal = paraAgendar(primero!, p({ plazo_sugerido: { ...plazo, dias_informados: 5 } }), despues);
+  assert.ok(legal.fecha !== null);
+  assert.equal(legal.fecha, '2026-12-17');
+  assert.match(legal.calculado?.norma ?? '', /Ley 962/);
+  // Lo que no cumple el plazo, o no tiene ninguno, va como tarea sin fecha.
+  const reunir = pasosEnOrden(ordenarQueHacer(p(), despues)).find((x) => x.paso.paso === 'Reunir la documentación')!.paso;
+  assert.deepEqual(paraAgendar(reunir, p(), despues), { titulo: 'Reunir la documentación', fecha: null });
+  assert.equal(paraAgendar(primero!, p({ plazo_sugerido: null }), despues).fecha, null);
 });
 
 test('al aceptar el problema se agenda el paso que vence, con su norma', () => {

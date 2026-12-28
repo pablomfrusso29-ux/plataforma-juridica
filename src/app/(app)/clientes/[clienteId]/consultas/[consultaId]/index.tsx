@@ -430,10 +430,12 @@ export default function RecorridoConsulta() {
         onAbrir: (e) => paraRedactar({ problemaId: x.id, escritoId: e.id }),
       }}
       pasos={{
-        agendados: x.caso_id ? datos.agendados.filter((v) => v.caso_id === x.caso_id).map((v) => v.titulo) : null,
+        agendados: x.caso_id ? [...datos.agendados, ...datos.tareas].filter((v) => v.caso_id === x.caso_id).map((v) => v.titulo) : null,
         onAgendar: (cual) =>
           accion(async () => {
-            const { titulo, fecha, calculado } = paraAgendar(cual, x, hoy);
+            const v = paraAgendar(cual, x, hoy);
+            if (v.fecha === null) return agregarTarea(x.caso_id!, v.titulo);
+            const { titulo, fecha, calculado } = v;
             if (calculado) await agregarVencimientoCalculado({ caso_id: x.caso_id!, titulo, fecha, ...calculado });
             else await agregarVencimiento({ caso_id: x.caso_id!, titulo, fecha });
           }),
