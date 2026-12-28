@@ -107,3 +107,9 @@ test('toma los datos del hijo de los otros escritos', () => {
   assert.ok(esDeCuidado({ titulo: 'Régimen de comunicación', materia: null }));
   assert.ok(!esDeCuidado({ titulo: 'Alimentos', materia: 'Familia' }));
 });
+
+test('de una demanda de alimentos con varios hijos toma solo a los menores', () => {
+  const otro = { cuantos: 'Dos', hijo: 'Joven Uno', hijo_como: 'el joven', nacimiento: '01/01/2000', hijo_2: 'Niña Dos', hijo_dni_2: '50.000.002', hijo_como_2: 'la niña' };
+  assert.equal(adaptar(otro).hijos, 'Niña Dos, DNI 50.000.002');
+  assert.equal(adaptar(otro).hijos_como, 'la hija');
+});
