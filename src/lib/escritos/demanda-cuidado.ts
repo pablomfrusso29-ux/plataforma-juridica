@@ -6,19 +6,19 @@
 // Biblioteca. Si se cambia un texto, hay que cambiar VERSION_TEXTOS y volver a pasarlo
 // por su revisión.
 
-import { hoyISO, leerFecha } from '../fechas';
+import { leerFecha } from '../fechas';
 import {
   avisosDeFechas,
   CAMPOS_PRUEBA,
   camposQueFaltan,
   deLaLey,
   delCodigo,
-  edadEn,
   hoja,
   lector,
   limpio,
   pruebaOfrecida,
   pruebaVisible,
+  segunHijos as segun,
   textoPlano,
   type Armado,
   type AvisoEscrito,
@@ -31,6 +31,7 @@ import {
   type NormaCitada,
   type Valores,
 } from './bloques';
+import { hijosComo, hijosDe, hijosEnTexto } from './demanda-alimentos';
 
 const VERSION_TEXTOS = '2026-12-28';
 
@@ -233,8 +234,6 @@ function gruposDeDatos(s: Seleccion): Grupo[] {
 
 // --- Armado ---------------------------------------------------------------------
 
-/** La forma que concuerda con «el hijo», «la hija», «los hijos» o «las hijas». */
-const segun = (uno: string, varios: string) => ({ de: 'hijos_como', armar: (c: string) => (/^l[oa]s /.test(c) ? varios : uno) });
 const conGenero = (elHijo: string, laHija: string, losHijos: string, lasHijas: string) => ({
   de: 'hijos_como',
   armar: (c: string) => ({ 'el hijo': elHijo, 'la hija': laHija, 'los hijos': losHijos, 'las hijas': lasHijas })[c] ?? elHijo,
@@ -450,16 +449,11 @@ export function avisosDeLaDemanda(v: Valores, s: Seleccion, hoy: string): AvisoE
   return avisos;
 }
 
-/** Alimentos y viaje piden los datos de un solo hijo en campos separados. */
+/** Alimentos y viaje piden los datos de cada hijo en campos separados. Acá van los menores de edad. */
 export function adaptar(otro: Valores): Valores {
   if (otro.hijos || !limpio(otro, 'hijo')) return otro;
-  const nacio = leerFecha(otro.nacimiento ?? '');
-  const anios = nacio ? edadEn(nacio, hoyISO()) : 0;
-  return {
-    ...otro,
-    hijos: [limpio(otro, 'hijo'), otro.hijo_dni && `DNI ${limpio(otro, 'hijo_dni')}`, anios > 0 && `de ${anios} ${anios === 1 ? 'año' : 'años'}`].filter(Boolean).join(', '),
-    hijos_como: otro.hijo_como ? (otro.hijo_como.startsWith('la ') ? 'la hija' : 'el hijo') : '',
-  };
+  const menores = hijosDe(otro).filter((h) => h.edad === null || h.edad < 18);
+  return { ...otro, hijos: hijosEnTexto(menores), hijos_como: hijosComo(menores) };
 }
 
 export const DEMANDA_CUIDADO: EscritoPorBloques = {

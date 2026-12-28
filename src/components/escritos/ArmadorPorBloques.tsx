@@ -51,11 +51,13 @@ export function ArmadorPorBloques({ definicion }: { definicion: EscritoPorBloque
     ]);
     const problema = caso.problemas[0];
     const cargados: Valores = {
+      ...definicion.inicial,
       cliente: expediente.cliente || ficha.cliente || '',
       // La ficha puede tener un CUIT: donde se pide el DNI, no va.
       documento: /^\d{7,8}$/.test((ficha.documento ?? '').replace(/\D/g, '')) ? ficha.documento! : '',
       domicilio_real: ficha.domicilio_real ?? '',
-      otra_parte: expediente.otra_parte || caso.contraparte || '',
+      // Sin el rol del cliente, la carátula no alcanza para saber cuál es la otra parte.
+      otra_parte: (expediente.rol_cliente && expediente.otra_parte) || caso.contraparte || '',
       letrado: ficha.letrado ?? '',
       matricula: ficha.matricula ?? '',
       domicilio: ficha.domicilio_constituido ?? '',
@@ -64,7 +66,8 @@ export function ArmadorPorBloques({ definicion }: { definicion: EscritoPorBloque
     // Lo que ya se completó en el escrito anterior del caso no se vuelve a pedir.
     const previos = definicion.adaptar?.(otro) ?? otro;
     for (const { clave, opciones } of definicion.campos) {
-      const valor = previos[clave];
+      // La carátula y el número salen del expediente, si el escrito los pide.
+      const valor = previos[clave] || (cargados[clave] ? '' : expediente[clave]);
       if (valor && (!opciones || opciones.includes(valor))) cargados[clave] = valor;
     }
     return { escrito: null, cargados };
@@ -132,7 +135,7 @@ function Armador({
   const { sumilla, cuerpo } = aMano ?? armado;
   const faltanEnTexto = cuerpo.match(/\[completar: [^\]]+\]/g)?.length ?? 0;
   const avisos = d.avisos(valores, seleccion, hoy);
-  const grupos = d.grupos(seleccion);
+  const grupos = d.grupos(seleccion, valores);
   // El aviso de un bloque va junto a sus datos; si no los pide, junto a su casilla.
   const enDatos = new Set(grupos.map((g) => g.id));
   const grupoDe = (clave: string) => d.campos.find((c) => c.clave === clave)?.grupo ?? null;

@@ -31,6 +31,14 @@ const CASO: Valores = {
   cuota_provisoria: '400000', urgencia: 'se deben dos meses de alquiler', prueba_urgencia: 'la intimación del locador',
   testigos: 'Testigo D, Calle Cuatro 400\nTestigo E, Calle Cinco 500', testigos_sobre: 'quién cuida al niño cada día',
 };
+/** Tres hijos inventados: una menor, uno de 19 y una de 22 que estudia. */
+const TRES: Valores = {
+  ...CASO, cuantos: 'Tres', hijo: 'Niña Uno', hijo_como: 'la niña', cuota_forma: 'Una cuota para cada uno', cuota_1: '300000', cuota_2: '200000', cuota_3: '10%',
+  hijo_2: 'Joven Dos', hijo_dni_2: '48.000.001', hijo_como_2: 'el joven', nacimiento_2: '14/08/2007',
+  hijo_3: 'Joven Tres', hijo_dni_3: '45.000.001', hijo_como_3: 'la joven', nacimiento_3: '14/08/2004',
+  estudio_3: 'Enfermería', institucion_3: 'un instituto de Ushuaia', carga_3: 'cursar de lunes a viernes de 8 a 16', prueba_estudio_3: 'la constancia de alumna regular',
+  gasto_educacion_1: '50000', gasto_salud_2: '30000', gasto_ropa_3: '20000', gasto_ropa_4: '999',
+};
 const TODOS = seleccionPropuesta(CASO, HOY);
 const sin = (...ids: (keyof Seleccion)[]): Seleccion => ({ ...TODOS, ...Object.fromEntries(ids.map((i) => [i, false])) });
 
@@ -48,6 +56,43 @@ test('con todos los datos no queda nada por completar ni restos de la plantilla'
   }
 });
 
+test('con varios hijos cada uno queda con sus datos', () => {
+  const s = seleccionPropuesta(TRES, HOY);
+  assert.deepEqual([s.may, s.est, s.cui], [true, true, true]);
+  for (const c of COMBINACIONES) {
+    const r = armarDemanda({ ...TRES, intimacion_fecha: '10/08/2026' }, c, HOY);
+    assert.deepEqual(r.faltan, []);
+    assert.doesNotMatch(r.cuerpo, /[{}[\]|]|undefined|completar|\b(de|a) el |\.\.|,,| {2}/);
+  }
+  const t = armarDemanda(TRES, s, HOY).cuerpo;
+  assert.match(t, /a favor de sus hijos: Niña Uno, Joven Dos y Joven Tres\. Pide una cuota mensual de \$ 300\.000 para Niña Uno, de \$ 200\.000 para Joven Dos y de 10% para Joven Tres,/);
+  assert.match(t, /porque la niña tiene su centro de vida/);
+  assert.match(t, /3\. Joven Tres, DNI 45\.000\.001, nacida el 14\/08\/2004, de 22 años\./);
+  assert.match(t, /Joven Dos tiene 19 años y vive con Progenitora A/);
+  assert.match(t, /Joven Tres tiene 22 años y estudia Enfermería en un instituto/);
+  assert.match(t, /cuidado personal de la niña tienen/);
+  // La comida y la vivienda se suman una vez, y no entra un hijo que no está.
+  assert.match(t, /Gastos comunes de la casa: comida, \$ 220\.000; vivienda y servicios, \$ 260\.000\.\nGastos de Niña Uno: educación y transporte, \$ 50\.000\./);
+  assert.match(t, /Suman \$ 580\.000 /);
+  assert.match(t, /partidas de nacimiento;.*certificado de domicilio;.*constancia de alumna regular/);
+  assert.match(armarDemanda({ ...TRES, cuota_forma: 'Una cuota para todos' }, s, HOY).cuerpo, /una cuota mensual única de \$ 540\.000 para los tres hijos,/);
+  assert.equal(avisosDeLaDemanda(TRES, s, HOY).length, 0);
+});
+
+test('dos hijas, y dos hijos de 18 a 20', () => {
+  const dos = { ...TRES, cuantos: 'Dos', hijo_como_2: 'la joven', nacimiento: '01/01/2008', hijo: 'Joven Uno' };
+  const s = seleccionPropuesta(dos, HOY);
+  const t = armarDemanda({ ...dos, cuota_forma: 'Una cuota para todos' }, s, HOY).cuerpo;
+  assert.match(t, /a favor de sus hijas: /);
+  assert.match(t, /para las dos hijas/);
+  // La primera cumple 18 el 01/01/2026 y la segunda ya tiene 19.
+  assert.match(t, /Joven Uno y Joven Dos tienen entre 18 y 20 años y viven con/);
+  assert.match(t, /Las hijas no pueden esperar/);
+  assert.doesNotMatch(t, /716|661/);
+  assert.equal(s.cui, false);
+  assert.match(avisosDeLaDemanda(dos, s, HOY).map((a) => a.texto).join(), /revisá con qué norma/);
+});
+
 test('sin datos, cada faltante queda marcado y tiene su campo', () => {
   const claves = new Set(CAMPOS.map((c) => c.clave));
   for (const s of COMBINACIONES) {
@@ -59,7 +104,7 @@ test('sin datos, cada faltante queda marcado y tiene su campo', () => {
 
 test('solo cita normas de la lista cotejada', () => {
   for (const s of COMBINACIONES) {
-    const partes = armarDemanda(CASO, s).renglones.flatMap((r) => r.partes);
+    const partes = [CASO, TRES].flatMap((v) => armarDemanda(v, s, HOY).renglones.flatMap((r) => r.partes));
     for (const p of partes) {
       if (p.tipo === 'texto') assert.doesNotMatch(p.texto, /\barts?\./);
       if (p.tipo !== 'norma') continue;
@@ -69,7 +114,7 @@ test('solo cita normas de la lista cotejada', () => {
       const numero = n.nombre.match(/art\. ([\d.]+)/)![1];
       assert.ok(p.texto.includes(`art. ${numero}`), `${p.texto} no es ${n.nombre}`);
       const ley = n.nombre.match(/^Ley provincial (\d+)/)?.[1];
-      if (!ley) assert.ok(p.texto.includes('Código Civil y Comercial'));
+      if (!ley) assert.ok(/Código Civil y Comercial|del mismo Código$/.test(p.texto));
       else if (!/misma ley|^art\. 5$/.test(p.texto)) assert.ok(p.texto.includes(`Ley ${ley}`));
     }
   }
@@ -122,6 +167,8 @@ test('avisa lo que no corresponde', () => {
   assert.match(textos({ ...CASO, nacimiento: '28/12/2008' }), /cumplió 18/);
   assert.doesNotMatch(textos({ ...CASO, nacimiento: '29/12/2008' }), /cumplió/);
   assert.match(textos({ ...CASO, nacimiento: '01/01/2004' }), /cumplió 21/);
+  assert.match(textos({ ...CASO, nacimiento: '01/01/2001' }), /cumplió 25/);
+  assert.match(textos(CASO, { ...TODOS, may: true }), /Ningún hijo tiene entre 18 y 20/);
   assert.match(textos({ ...CASO, testigos: 'A\nB\nC\nD' }), /tres testigos/);
   assert.match(textos({ ...CASO, mediacion_fecha: '31/02/2026' }), /no es válida/);
   // La fecha mal escrita tampoco entra en el texto.

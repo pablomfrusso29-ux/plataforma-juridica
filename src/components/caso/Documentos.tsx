@@ -206,7 +206,7 @@ function Escritos({ datos }: { datos: DatosFicha }) {
           titulo={e.boton}
           variante="secundario"
           chico
-          onPress={() => router.push({ pathname: e.ruta, params: { clienteId, casoId } })}
+          onPress={() => router.push({ pathname: e.ruta, params: { clienteId, casoId, ...(e.enExpediente && expedientes.length === 1 ? { expedienteId: expedientes[0].id } : {}) } })}
         />
       ))}
       {/* Sin análisis se redacta desde los modelos del expediente. */}

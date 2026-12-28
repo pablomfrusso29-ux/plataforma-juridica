@@ -1,4 +1,5 @@
 // Los escritos que se arman por bloques y dónde está la pantalla de cada uno.
+import { AUMENTO_CUOTA } from './aumento-cuota';
 import { AUTORIZACION_VIAJE, esDeViaje, NOTA_VIAJE } from './autorizacion-viaje';
 import { DEMANDA_ALIMENTOS, esDeAlimentos } from './demanda-alimentos';
 import { DEMANDA_CUIDADO, esDeCuidado } from './demanda-cuidado';
@@ -9,6 +10,12 @@ export const ESCRITOS_POR_BLOQUES = [
     ...DEMANDA_ALIMENTOS,
     boton: 'Armar la demanda de alimentos',
     ruta: '/clientes/[clienteId]/casos/[casoId]/demanda-alimentos',
+    corresponde: esDeAlimentos,
+  },
+  {
+    ...AUMENTO_CUOTA,
+    boton: 'Armar el pedido de aumento de cuota',
+    ruta: '/clientes/[clienteId]/casos/[casoId]/aumento-cuota',
     corresponde: esDeAlimentos,
   },
   {

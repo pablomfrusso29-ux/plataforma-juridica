@@ -25,7 +25,7 @@ export type Renglon = {
 /** El valor de una clave, o cuál es el campo que falta completar para tenerlo. */
 export type Dato = { valor: string } | { falta: string; etiqueta: string };
 
-const LUGAR = /\{\{(\^?)([a-z_]+)\}\}|\[\[([^|\]]+)\|([^\]]+)\]\]/g;
+const LUGAR = /\{\{(\^?)([a-z_\d]+)\}\}|\[\[([^|\]]+)\|([^\]]+)\]\]/g;
 
 const conMayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -151,17 +151,21 @@ export type EscritoPorBloques = {
   detalle: string;
   /** Qué partes no se eligen. */
   siempre: string;
+  /** Se presenta en un expediente que ya existe: toma de ahí la carátula y el número. */
+  enExpediente?: boolean;
   /** Queda guardada con cada escrito, para saber con qué textos se armó. */
   version: string;
   /** En false, la pantalla avisa que los textos son un borrador. */
   validado: boolean;
   normas: Record<string, NormaCitada>;
   campos: CampoEscrito[];
+  /** Lo que viene contestado al empezar. */
+  inicial?: Valores;
   bloques: Bloque[];
   /** Los que se marcan en la hoja aunque se saquen, porque su parte queda con otro texto. */
   siempreEnLaHoja?: string[];
   campoVisible: (c: CampoEscrito, v: Valores) => boolean;
-  grupos: (s: Seleccion) => Grupo[];
+  grupos: (s: Seleccion, v: Valores) => Grupo[];
   /** Los modelos del mismo caso cuyos datos se cargan solos en este: se usa el último que se guardó. */
   tomaDatosDe?: string[];
   /** Adapta esos datos cuando el otro escrito los pide de otra manera. */
@@ -198,6 +202,9 @@ export const listaDeDocumentos = (documentos: string[]) => [...new Set(documento
 
 /** Datos que se arman con otro campo: si ese falta, lo que se pide es ese. */
 export type Derivados = Record<string, { de: string; armar: (valor: string, v: Valores) => string }>;
+
+/** La forma que concuerda con «el hijo», «la hija», «los hijos» o «las hijas». */
+export const segunHijos = (uno: string, varios: string) => ({ de: 'hijos_como', armar: (c: string) => (/^l[oa]s /.test(c) ? varios : uno) });
 
 /** Lee los datos del caso para las plantillas de un escrito. */
 export function lector(
