@@ -13,6 +13,9 @@ queda como «sugerida»: ninguna asociación sale validada.
 - A cada artículo, las voces que nombran su epígrafe, el comienzo de su texto o
   el capítulo en el que está (origen «automatica»). La mayoría de los artículos
   no nombra ninguna voz y queda sin asociar: se llega a ellos por su ley.
+- A las leyes provinciales de la segunda tanda (AMPLIACION), las voces que
+  nombra su título y, si no nombra ninguna, los descriptores de SAIJ (origen
+  «automatica»). Las que no hablan de ningún tema del tesauro quedan sin voz.
 - El Código Penal no tiene epígrafes: sus artículos van elegidos por número.
 
 No se usan las 17 voces que son materias (1001, 1035, 1065…). Renuncia (1237),
@@ -301,6 +304,140 @@ REGLAS = [
 ]
 REGLAS = [(v, re.compile(e), f) for v, e, f in REGLAS if f is None or f]
 
+# Título de la ley, en minúscula y sin acentos: voces. Van en orden de
+# importancia, porque a cada ley le tocan como mucho tres.
+TEMAS = [
+    ('1255 1257 1261', r'(?<!para )jubilaci|jubilad|prevision(al)? (social )?para|caja .{0,30}(prevision|jubilaci|seguridad social)|(regimen|sistema) previsional|prevision social|(retiros?|beneficio)[ ,].{0,20}(jubilaci|pension)|caja notarial|notarial de jubilaciones'),
+    ('1257', r'\bpension(es)?\b'),
+    ('1259', r'pension(es)? (social|no contributiva|graciable)'),
+    ('1263', r'asignaciones familiares'),
+    ('1265', r'obra social|\bobsba\b|\bosep\b|o\.s\.e\.p|\bioma\b|i\.o\.m\.a|obra medico|apross|seguro de salud'),
+    ('1146', r'medicina prepaga'),
+    ('1236', r'maternidad|embaraz|lactancia|gestante|parto'),
+    ('1244', r'(acoso|violencia).{0,25}(laboral|trabajo|empleados)|violencia laboral'),
+    ('1423', r'(estatuto|escalafon|carrera|personal|licencias?|estabilidad|concursos?).{0,60}(docente|personal|empleado|agentes|administracion publica|municipal|vialidad|legislativo|policia|profesional(es)? .{0,20}(salud|hospital)|hospitalari|enfermeria|medica|odontolog|bioquimic|obstetric|dietista|farmaceutic|kinesiolog|psicolog|trabajo social|fonoaudiolog|judicial|penitenciari|aeronautico|investigador)|empleo publico|empleado publico|funcion publica|estatuto del docente|licencias? .{0,40}(agentes|docente|personal)|carrera (docente|medica|hospitalaria|administrativa)|negociacion(es)? colectiva|regimen de la carrera|cargos publicos'),
+    ('1424', r'(control|junta|regimen|tribunal) (de )?disciplin(a|ario)(?!.{0,20}notarial)'),
+    ('1431', r'incompatib|etica|declaracion(es)? juradas?|declaracion jurada patrimonial|intereses publicos|responsabilidad empresaria|ley nacional 27\.401'),
+    ('1248', r'negociacion(es)? colectiva|paritari|convenciones colectivas'),
+    ('1241', r'accidentes? (de|y enfermedades de|del) trabajo|riesgos del trabajo|salud y seguridad en el empleo|higiene y seguridad en el trabajo(?! d)'),
+    ('1247', r'trabajador rural'),
+    ('1427 1251', r'trabajo infantil|inspeccion del trabajo'),
+    ('1266', r'discapaci|disminuid|no videntes|braille|lengua de senas|lenguaje de senas|barreras|necesidades especiales|accesibilidad|autis|personas ciegas|sordos'),
+    ('1456 1448', r'\bcobertura.{0,30}(salud|medic)|diabet|celia|fertiliza|epileps|oncolog|oncopediatr|trastornos? (de la )?aliment|obesidad'),
+    ('1456', r'\bsalud\b|sanitari[ao]|hospital(es|aria)?\b|pacientes?\b|historia clinica|\bsida\b|\bvih\b|\bhiv\b|enfermedad|sangre|hemoterap|vacuna|inmuniza|trasplante|reproductiva|medicamentos|farmaci|cannabis|psicotropicos|psicofarmac|adiccion|drogad|toxicoman|sustancias psicoactivas|alcoholismo|diabet|celia|parto|lactancia|geriatric|cardiovascular|tabaco|estupefacientes y'),
+    ('1004', r'salud mental|enfermos mentales|psiquiatr'),
+    ('1007 1456', r'derechos? del? (paciente|enfermo)|decidir en forma anticipada|voluntad anticipada|muerte digna|bioetica|investigaciones? en salud|patrimonio genetico|consentimiento informado|contracepcion|reproductiva'),
+    ('1006 1191', r'\bnin(ez|os?|as?|/)|\bninos/as|adolesc|infan(cia|til|to)|menores? de edad|minoridad'),
+    ('1192', r'abogado del nino'),
+    ('1397', r'penal juvenil|penales? del fuero de menores|(condenas|procesos penales).{0,40}(adolesc|nin)'),
+    ('1180', r'\badopcion (de (menores|ninos)|legal)|adoptantes|guarda con fines|acogimiento familiar'),
+    ('1187', r'deudores alimentarios'),
+    ('1195', r'tribunales de familia|fuero de familia'),
+    ('1188', r'violencia (familiar|domestica|intrafamiliar)|(abuso|maltrato).{0,30}(ninos|ninas|menores|mayores|infan)'),
+    ('1189', r'violencia (de|contra).{0,15}(genero|mujer)|(tematica|perspectiva|capacitacion).{0,25}genero|26\.?485|trata de personas|acoso sexual en espacios'),
+    ('1453', r'discriminaci|igualdad|paridad|equidad de genero|diversidad sexual|intersex|trans(exual|genero)|travesti|lesbian|participacion equivalente de generos|participacion politica equitativa|antisemitismo|derecho a ser diferente|cupo femenino'),
+    ('1175', r'union civil|convivencial'),
+    ('1176', r'identidad (de origen|suprimida)|derecho a la identidad'),
+    ('1132 1142', r'consumidor|defensa del consumo|de consumo\b(?!.{0,10}(agua|sustan))|lealtad comercial|gondolas|exhibicion.{0,25}precios|publicidad de precios|devolucion de productos|telefonia (movil|celular)'),
+    ('1138', r'energia electrica|agua potable|servicios? publicos? (domiciliari|esencial)|servicio electrico|saneamiento (?!definitivo)|electrodependiente|tarifa|marco regula\w* (electrico|de la energia|para la prestacion)|telefonicos'),
+    ('1422', r'servicios? publicos?|marco regula\w* (electrico|de la energia|para la prestacion)|ente (unico )?regulador|concesion|transporte (publico|de pasajeros|automotor)|peaje|agua potable'),
+    ('1111', r'accidentes? de transito|victimas? de transito'),
+    ('1426 1396', r'(transito|seguridad vial|licencias? de conducir|conductor|verificacion tecnica|revision tecnica|estacionamiento)(?!.{0,15}(ganado|sustancias))|circulacion de vehiculos'),
+    ('1165', r'automotores|vehiculos (abandonados|secuestrados|en deposito|que se encuentren)|autopartes|desarmado|ciclomotor'),
+    ('1460', r'ambient(e|al)|residuos?\b|bosques?|fauna|flora\b|arbolado|areas? naturales|reservas? natural|\bcaza\b|\bpesca\b|efluentes?|contaminaci|agroquimic|fitosanitari|suelos\b|recursos naturales|glaciar|cambio climatico|energias? renovable|biocombustible|polietileno|biodegradable|pasivos? ambiental|manejo del fuego|incendios|calidad del cielo|minera\b.{0,20}ambient|aceites vegetales|plaguicid|herbicida|paisaje protegido|acustica|ruidos?'),
+    ('1128', r'pasivos? ambiental|dano ambiental|recomposicion'),
+    ('1429', r'aguas (subterraneas|publicas)|agua publica|\briego\b|recurso hidrico|cauces|dominio (municipal|publico)|gestion ambiental del agua|espacio publico|uso precario|canales|consorcios canaleros|playas maritimas|fuentes de provision'),
+    ('1163', r'uso del suelo|codigo urbanistico|codigo de edificacion|ordenamiento territorial|fraccionamiento|urbaniza|loteo|desarrollo urbano|plan urbano|usos del suelo|barreras fitosanitarias|patrimonio (cultural|historico)|conservacion.{0,20}suelo'),
+    ('1157', r'servidumbre|minero\b.{0,20}procedimiento|procedimiento minero|electroducto'),
+    ('1457', r'vivienda|habitacional|habitat|villas|emergencia habitacional|co ?vivienda|creditos hipotecarios'),
+    ('1015', r'inembargabilidad de la vivienda|vivienda unica'),
+    ('1151 1164', r'escrituracion|titularidad (dominial|de (las )?viviendas)|regularizacion dominial|catastr|agrimensura|documentos notariales'),
+    ('1158', r'deudas? hipotecaria|creditos? hipotecari'),
+    ('1153', r'propiedad horizontal|consorcios de (propiedad|propietarios)|administradores de consorcio'),
+    ('1084', r'\balquiler|locacion|arrendamiento|inmobiliarios?\b.{0,15}corredor|corredores inmobiliarios'),
+    ('1160 1166', r'colonizacion|tierras fiscales'),
+    ('1417', r'contratacion(es)?\b(?!.{0,15}(seguro|profesional))|compras y|compre (nacional|provincial|mendocino)|iniciativas? privadas?|redeterminacion de precios|publicidad oficial|participacion (publico|privada)|concesion(es)? de obras? publica|27\.?328|proveedores del estado'),
+    ('1421', r'obras? publicas?|proyectos de obras|redeterminacion de precios'),
+    ('1430', r'municip|comunas\b|comunal|coparticipaci'),
+    ('1399', r'ley (organica )?de ministerios|estructura organica|reforma del estado|reorganizacion del sector|reconversion administrativa|escribania general|ley organica (de|del) (la )?(direccion|instituto|banco|asesoria|autoridad)|defensor(ia)? del pueblo|descentraliza|autarquic|regionalizacion|sociedad del estado|acefalia|carta organica|^instituto|agencia (gubernamental|cordoba)|administracion tributaria|administracion gubernamental'),
+    ('1445', r'(ley organica )?(de )?fiscalia de estado|asesoria general de gobierno|procuracion general de la|procuracion del'),
+    ('1432', r'tribunal de cuentas|contaduria|auditoria|ley de contabilidad|administracion financiera|responsabilidad fiscal|rendicion de cuentas|comportamiento fiscal|sindicatura'),
+    ('1407', r'procedimientos? administrativ|expediente electronico|tramites?\b|gestion documental|firma digital|modernizacion|simplificacion|digitaliza|lenguaje claro|mesa de entradas|legalizacion de documentos|audiencias? publicas?|gestoria|silencio administrativo|fotocopias'),
+    ('1025', r'firma digital|firma electronica'),
+    ('1416', r'acceso a la informacion|informacion publica|transparencia|publicidad de los actos|boletin oficial|informacion ambiental'),
+    ('1461', r'datos personales|identidad real en archivos|bases de datos|datos genetic|videocamaras|confidencialidad'),
+    ('1399', r'referendum|consulta popular|iniciativa popular|elecciones|electoral|partidos politicos|voto\b|boleta unica|campanas electorales'),
+    ('1312', r'consejo de la magistratura|jurado de enjuiciamiento|jury|enjuiciamiento de|mapa judicial|juicio politico|jueces de paz|seleccion de los jueces|competencia (judicial|en los procesos)|corte suprema|suprema corte|tribunales? (con competencia|de disciplina de los jueces)|juzgad'),
+    ('1354 1367', r'defensa publica|defensoria oficial|defensores oficiales|ministerio publico(?! de la acus)'),
+    ('1367', r'ministerio publico|policia judicial|fuero penal|procesal penal|acusatorio|extraccion de adn|registro de (huellas|condenados)|pedidos de captura|cuerpo medico forense|desaparicion de personas'),
+    ('1318', r'\bmediaci(?!on penal)|metodos (participativos|alternativos)'),
+    ('1393 1367', r'mediacion penal|resolucion alternativa de conflictos penales'),
+    ('1353', r'honorarios?|arancel(es|aria|ario)?\b(?!.{0,20}(museo|registro))'),
+    ('1349', r'martillero|\bremates?\b|corredor(es)? (publico|inmobiliario|de comercio)'),
+    ('1335', r'peritos?\b|caligrafo'),
+    ('1323', r'\bedictos?\b'),
+    ('1308', r'tasas? (de justicia|judicial)|derecho fijo por juicios'),
+    ('1340', r'inembargab|embargos? preventivo|deposito judicial|depositos judiciales'),
+    ('1300', r'ejecuciones? (tributaria|fiscal)|apremio|cobro.{0,15}creditos fiscales'),
+    ('1045', r'tasa legal de interes|desvalorizacion monetaria|tasa de interes'),
+    ('1435', r'demandas y perjuicios|demandas contra (el|la) (estado|provincia)|contencioso'),
+    ('1447', r'\bamparo\b'),
+    ('1395', r'habeas corpus'),
+    ('1394', r'penitenciari|ejecucion de la pena|carcelari|libertad condicional|liberados|conmutacion de penas|internos|penados|24\.?660'),
+    ('1388', r'excarcelaci|eximicion de prision'),
+    ('1390', r'victimas? (de|del) (delito|la delincuencia|violencia|trata)|querellantes y testigos|proteccion de las victimas|testigos'),
+    ('1189 1376', r'explotacion sexual|abuso sexual|ciberacoso'),
+    ('1385', r'narcotrafico|estupefaciente|narcomenudeo'),
+    ('1396', r'contravenci|codigo de (faltas|convivencia)|\bfaltas\b|juegos? de azar|juegos? de apuesta|juego (ilegal|en linea|clandestino)|bebidas alcoholicas|espectaculos (deportivos|publicos|masivos)|eventos (futbol|masivos)|carreras (de perros|automovil)|ruidos'),
+    ('1426', r'policia(?!.{0,5}judicial)|seguridad (publica|ciudadana|privada)|poder de policia|habilitaci(?!on (de (la )?instancia))|armas\b|bomberos|defensa civil|juegos? de azar|juegos? de apuesta|juego en linea|bebidas alcoholicas|espectaculos|eventos masivos|establecimientos|locales|boliches|discotecas|agencias de investigaciones|vigilancia|sanidad (animal|vegetal)|carnes|animales? peligros|bromatolog|alimentari[oa] argentino|tatuaje|guarderias|fiscalizacion|clausura|pirotecnia|cementerio|mortuoria|gastronomic|comerciales'),
+    ('1427', r'regimen (sancionatorio|de penalidades)|sanciones|multas?|infraccion'),
+    ('1296 1310', r'codigo (fiscal|tributario)|ley tributaria|procedimiento tributario|administracion tributaria|ingresos publicos|obligaciones tributarias'),
+    ('1296', r'\btribut|impuestos?\b|gravamen|estimulos? fiscal|credito fiscal|beneficios fiscales|sellos|coparticipacion|regalias'),
+    ('1305', r'ingresos brutos'), ('1306', r'inmobiliario rural|impuesto inmobiliario|avaluo fiscal|valuacion fiscal'),
+    ('1307', r'tasas? (municipal|vial)|codigo tributario municipal'),
+    ('1426', r'ejercicio (profesional|de (la|las) (profesion|medicina|odontolog|enfermer|psicolog|kinesiolog|obstetric|actividad))|colegio (de|profesional|publico|medico|provincial|odonto)|consejo profesional|regula\w* .{0,30}(profesional|profesion)|profesiones|matricul\w+ (de los )?profesional|(regimen|tecnicos?).{0,25}(profesion|ejercicio)|colegiacion'),
+    ('1011', r'colegio (de|profesional|publico|medico|provincial)|consejo profesional|personas juridicas|colegiacion|asociaciones profesionales'),
+    ('1012 1013', r'asociaciones civiles|fundaciones|entidades de bien publico|clubes de barrio'),
+    ('1270', r'cooperativ|mutual|sociedades|empresas? recuperada|registro publico de comercio|economia social'),
+    ('1024', r'notarial|escribanos?|escribania publica|ejercicio de la escribania'),
+    ('1115', r'reparacion (economica|integral)|responsabilidad del estado|terrorismo de estado|presos politicos|indemnizacion para hijos de desaparecidos|reparacion historica'),
+    ('1458', r'derechos humanos|tortura|memoria\b|genocidio|convencion (sobre|internacional)'),
+    ('1459', r'pueblos? (indigenas?|originarios?)|aborigen|comunidades indigenas'),
+    ('1455', r'libertad de (prensa|expresion)|publicidad oficial|periodis'),
+    ('1428', r'expropiaci'),
+    ('1211', r'herencias? vacantes?'),
+    ('1285 1288', r'concursales|quiebra'),
+    ('1249', r'sindical|gremial'),
+    ('1214', r'legislacion laboral|promocion del empleo|promocion de empleo|insercion laboral|ley de empleo|reinsercion laboral|pacto federal del trabajo|conflictos laborales'),
+    ('1293', r'defensa de la competencia|grandes superficies|desregulacion economica'),
+    ('1294', r'indicaciones geograficas|denominacion(es)? de origen|marcas y sen'),
+    ('1100', r'\bseguros\b.{0,20}(provincia|general)'),
+    ('1191 1453', r'violencia escolar|acoso escolar|hostigamiento escolar'),
+]
+TEMAS = [([int(v) for v in vs.split()], re.compile(e)) for vs, e in TEMAS]
+# Por los descriptores solos, estas voces salen de palabras sueltas.
+SOLO_POR_TITULO = {1176, 1191, 1308, 1353, 1399, 1427, 1431}
+# Familia de reglas de los artículos, según las voces de la ley.
+FAMILIA_POR_VOZ = [(1423, EMPLEO), (1255, PREVISIONAL), (1367, PENAL), (1394, PENAL), (1397, PENAL), (1417, CONTRATOS_PUBLICOS),
+                   (1421, CONTRATOS_PUBLICOS), (1310, FISCAL), (1300, FISCAL), (1180, FAMILIA)]
+
+
+def voces_por_tema(texto):
+    voces = []
+    for vs, expresion in TEMAS:
+        if expresion.search(texto):
+            voces += [v for v in vs if v not in voces]
+    return voces
+
+
+def voces_de_la_ley(n):
+    """(voz, puntaje) de una ley que no tiene voces elegidas a mano."""
+    titulo = voces_por_tema(plano(n['titulo']).split(' — ', 1)[-1])[:3]
+    if titulo:
+        return [(v, 3) for v in titulo]
+    return [(v, 2) for v in voces_por_tema(plano(n['descriptores'])) if v not in SOLO_POR_TITULO][:2]
+
+
 PENAL_POR_ARTICULO_ID = penal_por_articulo()
 DE_FORMA = re.compile(r'\W*(de forma|comuni(quese|car|cacion al)|registrese|publiquese|derog(ase|anse|uese))\b')
 
@@ -338,6 +475,13 @@ def main():
     articulos = json.loads((carpeta / 'articulos.json').read_text(encoding='utf-8'))
     filas = []
     for n in normas:
+        if n['id'] not in LEYES and 'descriptores' in n:
+            elegidas = voces_de_la_ley(n)
+            for v, familia in FAMILIA_POR_VOZ:
+                if v in {x for x, _ in elegidas}:
+                    familia.add(n['id'].removeprefix('ley-'))
+            filas += [{'fuente_tipo': 'norma', 'fuente_id': n['id'], 'voz_id': v, 'origen': 'automatica', 'puntaje': p} for v, p in elegidas]
+            continue
         if n['id'] not in LEYES:
             raise SystemExit(f"{n['id']} no tiene voces elegidas (si no lleva ninguna, poner '')")
         filas += [{'fuente_tipo': 'norma', 'fuente_id': n['id'], 'voz_id': int(v), 'origen': 'ia', 'puntaje': None} for v in LEYES[n['id']].split()]
