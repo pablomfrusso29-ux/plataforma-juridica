@@ -162,6 +162,8 @@ export type EscritoPorBloques = {
   siempreEnLaHoja?: string[];
   campoVisible: (c: CampoEscrito, v: Valores) => boolean;
   grupos: (s: Seleccion) => Grupo[];
+  /** El modelo por bloques del mismo caso cuyos datos se cargan solos en este. */
+  tomaDatosDe?: string;
   /** Los grupos que se pueden dejar vacíos. */
   opcionales: string[];
   propuesta: (v: Valores, hoy: string) => Seleccion;
@@ -222,4 +224,50 @@ export function avisosDeFechas(campos: CampoEscrito[], v: Valores): AvisoEscrito
   return campos
     .filter((c) => c.fecha && limpio(v, c.clave) && !leerFecha(v[c.clave]))
     .map((c) => ({ grupo: c.grupo, texto: `${c.etiqueta}: la fecha no es válida. Usá dd/mm/aaaa.` }));
+}
+
+/** Los años cumplidos en `en`; las dos fechas en ISO. */
+export function edadEn(nacimiento: string, en: string): number {
+  return Number(en.slice(0, 4)) - Number(nacimiento.slice(0, 4)) - (en.slice(5) < nacimiento.slice(5) ? 1 : 0);
+}
+
+const ROMANOS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+
+/** Los renglones de un escrito, con los títulos numerados a medida que se agregan. */
+export function hoja(dato: (clave: string) => Dato) {
+  const renglones: Renglon[] = [];
+  let seccion = 0;
+  const poner = (clase: Renglon['clase'], texto: string, bloque?: string) => {
+    renglones.push({ clase, partes: componer(texto, dato), ...(bloque ? { bloque } : {}) });
+  };
+  return {
+    renglones,
+    poner,
+    titulo: (t: string, bloque?: string) => poner('titulo', `${ROMANOS[seccion++]}. ${t}`, bloque),
+    lista: (textos: string[]) => textos.forEach((t, i) => poner('item', `${i + 1}. ${t}`)),
+  };
+}
+
+// --- Informes y testigos: los mismos campos en todos los que ofrecen prueba ---------
+
+export const CAMPOS_PRUEBA: CampoEscrito[] = [
+  { clave: 'oficio_a', grupo: 'prueba', etiqueta: 'A quién se piden informes (opcional)', ayuda: 'Ej.: la escuela, el Registro de la Propiedad o un empleador' },
+  { clave: 'oficio_sobre', grupo: 'prueba', etiqueta: 'Qué tienen que informar', marca: 'qué se pide informar' },
+  { clave: 'testigos', grupo: 'prueba', etiqueta: 'Testigos (opcional)', ayuda: 'Nombre y domicilio, uno por renglón', largo: true },
+  { clave: 'testigos_sobre', grupo: 'prueba', etiqueta: 'Sobre qué declaran', marca: 'sobre qué declaran' },
+];
+
+export function pruebaVisible(clave: string, v: Valores): boolean {
+  if (clave === 'oficio_sobre') return !!limpio(v, 'oficio_a');
+  if (clave === 'testigos_sobre') return !!limpio(v, 'testigos');
+  return true;
+}
+
+export function pruebaOfrecida(v: Valores, documentos: string[]): string[] {
+  const testigos = testigosDe(v);
+  return [
+    `Documental: ${listaDeDocumentos(documentos)}.`,
+    ...(limpio(v, 'oficio_a') ? ['Informativa: se libre oficio a {{oficio_a}} para que informe {{oficio_sobre}}.'] : []),
+    ...(testigos.length ? [`Testimonial: ${testigos.join('; ')}, para que ${testigos.length > 1 ? 'declaren' : 'declare'} sobre {{testigos_sobre}}.`] : []),
+  ];
 }

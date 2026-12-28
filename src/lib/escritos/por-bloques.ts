@@ -1,4 +1,5 @@
 // Los escritos que se arman por bloques y dónde está la pantalla de cada uno.
+import { AUTORIZACION_VIAJE, esDeViaje, NOTA_VIAJE } from './autorizacion-viaje';
 import { DEMANDA_ALIMENTOS, esDeAlimentos } from './demanda-alimentos';
 import { DEMANDA_DIVORCIO, esDeDivorcio } from './demanda-divorcio';
 
@@ -14,6 +15,18 @@ export const ESCRITOS_POR_BLOQUES = [
     boton: 'Armar la demanda de divorcio',
     ruta: '/clientes/[clienteId]/casos/[casoId]/demanda-divorcio',
     corresponde: esDeDivorcio,
+  },
+  {
+    ...NOTA_VIAJE,
+    boton: 'Armar la nota al otro progenitor',
+    ruta: '/clientes/[clienteId]/casos/[casoId]/nota-viaje',
+    corresponde: esDeViaje,
+  },
+  {
+    ...AUTORIZACION_VIAJE,
+    boton: 'Armar el pedido al juez para viajar',
+    ruta: '/clientes/[clienteId]/casos/[casoId]/autorizacion-viaje',
+    corresponde: esDeViaje,
   },
 ] as const;
 
