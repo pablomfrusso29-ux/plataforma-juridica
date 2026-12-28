@@ -11,11 +11,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PanelDocumento } from '@/components/CitaVerificable';
 import { ElegirArgumentos } from '@/components/ElegirArgumentos';
+import { ElegirPorBloques } from '@/components/escritos/ElegirPorBloques';
 import { LeerEscrito } from '@/components/LeerEscrito';
 import { Presentar } from '@/components/Presentar';
 import { Desplegable, Enlace, Item, Seccion } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
-import { Aviso, BotonBorrar, Boton, Campo, Cargando, Columnas, Pantalla, Selector, Tarjeta, TextoSuave, estilos, useEscritorio } from '@/components/ui';
+import { Aviso, BotonBorrar, Boton, Campo, Cargando, Columnas, Pantalla, Selector, Subtitulo, Tarjeta, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { fuentesDelPedido, pedidoDeArgumentos, seleccionInicial, type Seleccion } from '@/lib/argumentos';
 import { nombreConFecha } from '@/lib/citas';
 import { useAuth } from '@/lib/auth';
@@ -30,6 +31,7 @@ import {
 } from '@/lib/datos';
 import { ESCRITOS, type Escrito } from '@/lib/escritos/catalogo';
 import { completarDatos, conMarcas, DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto, type DatoDelEscrito } from '@/lib/escritos/completar';
+import { PLANTILLAS_REEMPLAZADAS, porBloquesDe } from '@/lib/escritos/por-bloques';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import {
   AVISO_PROYECTO,
@@ -72,6 +74,7 @@ export default function Redactar() {
     <Proyecto key={escritoId} escritoId={escritoId} fuentes={fuentes} problema={p} clienteId={clienteId} />
   ) : (
     <Pedido
+      clienteId={clienteId}
       problema={p}
       ladoInicial={p.lado ?? 'particular'}
       tipoInicial={tipoParam ?? null}
@@ -101,6 +104,7 @@ function pedidoAnterior(con: string | undefined): PedidoArgumentos | null {
 }
 
 function Pedido({
+  clienteId,
   problema,
   ladoInicial,
   tipoInicial,
@@ -110,6 +114,7 @@ function Pedido({
   anterior,
   onCreado,
 }: {
+  clienteId: string;
   problema: Problema;
   ladoInicial: Lado;
   tipoInicial: string | null;
@@ -119,16 +124,23 @@ function Pedido({
   anterior: PedidoArgumentos | null;
   onCreado: (id: string) => void;
 }) {
+  // Sin caso no hay de dónde tomar los datos del escrito por bloques.
+  const porBloques = problema.caso_id ? porBloquesDe(problema) : [];
+  /** Con un escrito preparado para el tema, la demanda general no se ofrece. */
+  const opcionesDe = (l: Lado) => redaccionesDelLado(l).filter((r) => porBloques.length === 0 || r.id !== 'demanda');
+  const [otro, setOtro] = useState(false);
   const [lado, setLado] = useState<Lado>(ladoInicial);
   // Si no se llegó desde un paso, se sugiere el escrito que toca según el análisis y lo ya decidido.
   const [sugerencia] = useState(() => (tipoInicial ? null : escritoQueSigue(problema, hoyISO())));
-  const sugerido = sugerencia && redaccionesDelLado(lado).some((r) => r.id === sugerencia.escrito) ? sugerencia : null;
-  const [tipo, setTipo] = useState<string | null>(tipoInicial ?? sugerido?.escrito ?? null);
+  const sugerido = sugerencia && opcionesDe(lado).some((r) => r.id === sugerencia.escrito) ? sugerencia : null;
+  const [tipo, setTipo] = useState<string | null>(opcionesDe(lado).find((r) => r.id === tipoInicial)?.id ?? sugerido?.escrito ?? null);
+  const opciones = opcionesDe(lado);
+  // Lo demás queda a un toque, salvo que se haya pedido otro escrito.
+  const verOtros = porBloques.length === 0 || otro || (!!tipoInicial && tipo === tipoInicial);
   const [indicaciones, setIndicaciones] = useState('');
   const [cambiada, setCambiada] = useState<Seleccion | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const opciones = redaccionesDelLado(lado);
   const elegido = buscarRedaccion(tipo);
   const paso = pasoPedido ?? (sugerido && tipo === sugerido.escrito ? sugerido.paso : null);
   const seleccion = cambiada ?? seleccionInicial(argumentos, fuentes, anterior);
@@ -137,7 +149,9 @@ function Pedido({
   const citables = fuentesDelPedido(fuentesParaRedactar(fuentes), argumentos, pedido);
   const sinCotejar = citables.filter((f) => f.cotejada_el === null).length;
   const sugerida = escritoDelProblema(problema);
-  const plantillas = sugerida ? [sugerida, ...ESCRITOS.filter((x) => x !== sugerida)] : ESCRITOS;
+  const plantillas = (sugerida ? [sugerida, ...ESCRITOS.filter((x) => x !== sugerida)] : ESCRITOS).filter(
+    (x) => porBloques.length === 0 || !PLANTILLAS_REEMPLAZADAS.includes(x.id),
+  );
 
   async function usarPlantilla(x: Escrito) {
     setEnviando(true);
@@ -157,7 +171,11 @@ function Pedido({
       <Columnas
         proporcion={1.6}
         izquierda={
+          <>
+          {problema.caso_id ? <ElegirPorBloques escritos={porBloques} clienteId={clienteId} casoId={problema.caso_id} /> : null}
+          {verOtros ? (
           <Tarjeta style={{ gap: 18 }}>
+            {porBloques.length > 0 ? <Subtitulo>Otro escrito, con IA</Subtitulo> : null}
             <Selector
               etiqueta="El cliente es"
               opciones={(['particular', 'administracion'] as const).map((l) => ({ valor: l, etiqueta: NOMBRE_LADO[l] }))}
@@ -165,7 +183,7 @@ function Pedido({
               onCambio={(v) => {
                 if (!v) return;
                 setLado(v);
-                if (tipo && !redaccionesDelLado(v).some((r) => r.id === tipo)) setTipo(null);
+                if (tipo && !opcionesDe(v).some((r) => r.id === tipo)) setTipo(null);
               }}
             />
             <Selector
@@ -216,10 +234,17 @@ function Pedido({
               Los datos que falten quedan marcados «[completar: …]». Usa un análisis del cupo del mes.
             </TextoSuave>
           </Tarjeta>
+          ) : (
+            <View style={{ alignItems: 'flex-start' }}>
+              <Boton titulo="Necesito otro escrito" variante="texto" chico onPress={() => setOtro(true)} />
+            </View>
+          )}
+          </>
         }
         derecha={
+          verOtros ? (
           <>
-            <Seccion titulo="Sin IA">
+            <Seccion titulo={porBloques.length > 0 ? 'Otro escrito, sin IA' : 'Sin IA'}>
               <TextoSuave>
                 Empezá desde una plantilla con los hechos y las citas del análisis. No usa el cupo.
               </TextoSuave>
@@ -271,6 +296,7 @@ function Pedido({
               ))}
             </Seccion>
           </>
+          ) : null
         }
       />
     </Pantalla>

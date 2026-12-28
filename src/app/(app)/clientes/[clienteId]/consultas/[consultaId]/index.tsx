@@ -53,6 +53,7 @@ import {
   quitarFuenteDelArgumento,
   vincularProblemaACaso,
 } from '@/lib/datos';
+import { porBloquesDe } from '@/lib/escritos/por-bloques';
 import { formatoLargo, hoyISO } from '@/lib/fechas';
 import { escritoQueSigue, fechaDelEncabezado, paraAgendar } from '@/lib/que-hacer';
 import {
@@ -704,6 +705,7 @@ export default function RecorridoConsulta() {
           )}
           <AgregarPaso
             key={p.id}
+            sinDemanda={!!p.caso_id && porBloquesDe(p).length > 0}
             tareas={p.caso_id ? datos.tareas.filter((t) => t.caso_id === p.caso_id).map((t) => t.titulo) : null}
             onRedactar={(tipo) => paraRedactar({ problemaId: p.id, tipo })}
             onTarea={async (titulo) => {
@@ -738,6 +740,8 @@ export default function RecorridoConsulta() {
   // Lo que sigue: un solo botón destacado por paso.
   const escrito = p && conAnalisis ? escritoQueSigue(p, hoy) : null;
   const redaccion = escrito ? buscarRedaccion(escrito.escrito) : undefined;
+  /** Los que ya están preparados para este tema: reemplazan a la demanda general. */
+  const preparados = p ? porBloquesDe(p) : [];
   const propuesto = activos.length === 1 && !estaConfirmado(activos[0]) ? activos[0] : null;
   const siguiente: { titulo: string; nota?: string; deshabilitado?: boolean; secundario?: boolean; onPress: () => void } | null =
     paso === 1
@@ -768,6 +772,14 @@ export default function RecorridoConsulta() {
             ? p?.tablero_estado || armando
               ? { titulo: 'Elegir la estrategia', onPress: () => irAPaso(5) }
               : { titulo: 'Seguir sin analizar', secundario: true, onPress: () => irAPaso(5) }
+            : preparados.length > 0 && p?.caso_id && (!redaccion || redaccion.id === 'demanda')
+              ? {
+                  titulo: preparados.length === 1 ? preparados[0].boton : 'Elegir el escrito',
+                  onPress: () =>
+                    preparados.length === 1
+                      ? router.push({ pathname: preparados[0].ruta, params: { clienteId, casoId: p.caso_id! } })
+                      : paraRedactar({ problemaId: p.id }),
+                }
             : redaccion && p
               ? { titulo: redaccion.boton, onPress: () => paraRedactar({ problemaId: p.id, tipo: redaccion.id, paso: escrito!.paso }) }
               : null;

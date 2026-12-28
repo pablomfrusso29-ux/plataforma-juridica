@@ -6,7 +6,7 @@ import { color } from '@/components/tema';
 import { Aviso, Cargando, Pantalla, TextoSuave } from '@/components/ui';
 import { listarEscritos, obtenerExpediente } from '@/lib/datos';
 import { MODELOS } from '@/lib/escritos/modelos';
-import { ESCRITOS_POR_BLOQUES } from '@/lib/escritos/por-bloques';
+import { ESCRITOS_POR_BLOQUES, PLANTILLAS_REEMPLAZADAS } from '@/lib/escritos/por-bloques';
 import { formatoCorto } from '@/lib/fechas';
 import { NOMBRE_FUERO } from '@/lib/plazos';
 import { useCarga } from '@/lib/useCarga';
@@ -27,7 +27,7 @@ export default function EscritosDelExpediente() {
   const grupos: { titulo: string; modelos: typeof MODELOS }[] = !deTdf ? [generales] : [
     generales,
     { titulo: NOMBRE_FUERO.civil, modelos: MODELOS.filter((m) => m.fuero === 'civil' && !m.materia) },
-    { titulo: 'Familia: alimentos para los hijos', modelos: MODELOS.filter((m) => m.materia === 'alimentos') },
+    { titulo: 'Familia: alimentos para los hijos', modelos: MODELOS.filter((m) => m.materia === 'alimentos' && !PLANTILLAS_REEMPLAZADAS.includes(m.id)) },
     { titulo: NOMBRE_FUERO.contencioso, modelos: MODELOS.filter((m) => m.fuero === 'contencioso') },
     { titulo: NOMBRE_FUERO.administrativo, modelos: MODELOS.filter((m) => m.fuero === 'administrativo') },
   ];

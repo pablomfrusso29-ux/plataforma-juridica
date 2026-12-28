@@ -3,7 +3,9 @@ import { test } from 'node:test';
 
 import { APODERADO, CON_PATROCINIO, encabezado, lector, PODER_PRESENTADO, testigosDe, componer, pruebaOfrecida, type Valores } from './bloques';
 import { armarDemanda, CAMPOS, DEMANDA_ALIMENTOS, seleccionPropuesta } from './demanda-alimentos';
-import { ESCRITOS_POR_BLOQUES } from './por-bloques';
+import { MODELOS } from './modelos';
+import { ESCRITOS_POR_BLOQUES, PLANTILLAS_REEMPLAZADAS, porBloquesDe } from './por-bloques';
+import { ESCRITOS } from './catalogo';
 
 const HOY = '2026-12-28';
 /** Datos inventados. */
@@ -81,4 +83,10 @@ test('los testigos y los informes no arrastran lo que ya dice la frase', () => {
   const t = alimentos({ oficio_a: 'su empleador, para que remita los recibos de sueldo' });
   assert.match(t, /oficio a su empleador, para que remita los recibos de sueldo\./);
   assert.equal(t.match(/para que remita/g)!.length, 1);
+});
+
+test('el tema con escrito preparado reemplaza a las plantillas generales', () => {
+  for (const id of PLANTILLAS_REEMPLAZADAS) assert.ok(ESCRITOS.some((e) => e.id === id) || MODELOS.some((m) => m.id === id), id);
+  assert.equal(porBloquesDe({ titulo: 'Reclamo de alimentos para la hija', materia: 'Familia' })[0].modelo, 'alim-demanda-bloques');
+  assert.deepEqual(porBloquesDe({ titulo: 'Despido sin causa', materia: 'Laboral' }), []);
 });
