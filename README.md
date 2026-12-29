@@ -22,8 +22,8 @@ expediente.
 src/app/                 pantallas (cada archivo es una ruta)
   ingresar.tsx           ingreso y alta de cuenta
   (app)/index.tsx        Hoy: vencimientos atrasados, de hoy y de la semana
-  (app)/clientes/        lista por urgencia con la ficha del cliente al lado (en el
-                         celular, una pantalla para cada una) y alta
+  (app)/clientes/        una tarjeta por cliente con sus asuntos, por urgencia, con
+                         filtros (reglas en src/lib/asuntos.ts); ficha y alta
     [clienteId]/casos/   alta y ficha del caso, con pestañas: Resumen, Análisis,
                          Actuaciones, Documentos, Tareas y plazos
       [casoId]/audio     subir audio del cliente (WhatsApp) o de una entrevista

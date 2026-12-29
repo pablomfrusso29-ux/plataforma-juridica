@@ -1,11 +1,11 @@
 // La pantalla de clientes: qué es lo próximo de cada caso y a quién atender primero.
 import { cuantoFalta } from './caso';
 import { diasEntre, fechaDeInstante, formatoLargo } from './fechas';
-import type { Caso, Cliente, Consulta, EtapaCaso, Expediente, Movimiento, Problema, Tarea, Vencimiento } from './tipos';
+import type { Caso, Cliente, Consulta, EtapaCaso, Expediente, Movimiento, Presentacion, Problema, Tarea, Vencimiento } from './tipos';
 
 /** Un caso con lo justo para saber qué sigue y cuándo se movió por última vez. */
 export type CasoDeLista = Pick<Caso, 'id' | 'titulo' | 'etapa' | 'tipo' | 'paso' | 'pasos_hechos' | 'fecha_inicio' | 'materia' | 'contraparte' | 'resultado' | 'fecha_cierre'> & {
-  expedientes: (Pick<Expediente, 'id' | 'numero' | 'caratula'> & { movimientos: Pick<Movimiento, 'fecha' | 'titulo'>[] })[];
+  expedientes: (Pick<Expediente, 'id' | 'tipo' | 'numero' | 'caratula'> & { movimientos: Pick<Movimiento, 'fecha' | 'titulo'>[] })[];
   /** Solo los que no están cumplidos. */
   vencimientos: Pick<Vencimiento, 'titulo' | 'fecha' | 'norma'>[];
   /** Solo las que no están hechas. */
@@ -14,18 +14,18 @@ export type CasoDeLista = Pick<Caso, 'id' | 'titulo' | 'etapa' | 'tipo' | 'paso'
   entrevistas: { titulo: string; fecha_entrevista: string }[];
 };
 
-export type ConsultaDeLista = Pick<Consulta, 'id' | 'titulo' | 'fecha' | 'analisis_estado'> & { problemas: Pick<Problema, 'id' | 'estado'>[] };
+export type ConsultaDeLista = Pick<Consulta, 'id' | 'titulo' | 'fecha' | 'analisis_estado' | 'caso_id'> & {
+  problemas: (Pick<Problema, 'id' | 'estado' | 'caso_id' | 'camino' | 'tablero_estado' | 'documentos' | 'documentos_recibidos'> & {
+    problema_escritos: Pick<Presentacion, 'presentado_el'>[];
+  })[];
+};
 
 export type ClienteDeLista = Cliente & { casos: CasoDeLista[]; consultas: ConsultaDeLista[] };
 
 export type Grupo = 'vence' | 'hacer' | 'espera' | 'nada';
 
-export const GRUPOS: { id: Grupo; titulo: string }[] = [
-  { id: 'vence', titulo: 'Con algo por vencer' },
-  { id: 'hacer', titulo: 'Con algo para hacer' },
-  { id: 'espera', titulo: 'Esperan una respuesta' },
-  { id: 'nada', titulo: 'Sin nada pendiente' },
-];
+/** De lo más urgente a lo que puede esperar. */
+const ORDEN: Grupo[] = ['vence', 'hacer', 'espera', 'nada'];
 
 /** Lo próximo de un caso o de un cliente. */
 export type Proximo = {
@@ -91,7 +91,7 @@ function hace(dias: number, que: string) {
 
 /** Orden por urgencia: grupo, fecha más cercana y, sin fecha, lo que lleva más tiempo quieto. */
 export function compararProximos(a: Proximo, b: Proximo): number {
-  const orden = (p: Proximo) => GRUPOS.findIndex((g) => g.id === p.grupo);
+  const orden = (p: Proximo) => ORDEN.indexOf(p.grupo);
   return orden(a) - orden(b) || (a.fecha ?? '').localeCompare(b.fecha ?? '') || (b.dias ?? 0) - (a.dias ?? 0);
 }
 
@@ -105,55 +105,6 @@ export function casosPorUrgencia(casos: CasoDeLista[], hoy: string): CasoConProx
     .sort((a, b) => compararProximos(a.proximo, b.proximo) || a.caso.titulo.localeCompare(b.caso.titulo));
 }
 
-export type ClienteConProximo = {
-  cliente: ClienteDeLista;
-  proximo: Proximo;
-  /** El caso o la consulta de donde sale lo próximo, y cuántos casos abiertos más hay. */
-  detalle: string;
-};
-
-export function proximoDelCliente(cliente: ClienteDeLista, hoy: string): ClienteConProximo {
-  const casos = casosPorUrgencia(cliente.casos, hoy);
-  const primero = casos[0];
-  const sinFecha = { fecha: null, urgente: false, dias: null, norma: null };
-
-  // Problemas que propuso el análisis y todavía nadie aceptó ni descartó.
-  const consulta = cliente.consultas.find((q) => q.problemas.some((p) => p.estado === 'propuesto'));
-  if (consulta && primero?.proximo.grupo !== 'vence' && primero?.proximo.grupo !== 'hacer') {
-    const n = consulta.problemas.filter((p) => p.estado === 'propuesto').length;
-    return {
-      cliente,
-      proximo: { grupo: 'hacer', titulo: `Decidir ${n === 1 ? 'un problema' : `${n} problemas`} de la consulta`, cuando: 'Por decidir', ...sinFecha },
-      detalle: consulta.titulo,
-    };
-  }
-  if (!primero) {
-    return { cliente, proximo: { grupo: 'nada', titulo: 'Sin casos abiertos', cuando: 'Sin casos abiertos', ...sinFecha }, detalle: '' };
-  }
-  const resto = casos.length - 1;
-  return { cliente, proximo: primero.proximo, detalle: primero.caso.titulo + (resto > 0 ? ` y ${resto} más` : '') };
-}
-
-/** Los clientes repartidos en grupos, sin los grupos vacíos. */
-export function agruparClientes(clientes: ClienteDeLista[], hoy: string) {
-  const filas = clientes
-    .map((c) => proximoDelCliente(c, hoy))
-    .sort((a, b) => compararProximos(a.proximo, b.proximo) || a.cliente.nombre.localeCompare(b.cliente.nombre));
-  return GRUPOS.map((g) => ({ ...g, filas: filas.filter((f) => f.proximo.grupo === g.id) })).filter((g) => g.filas.length > 0);
-}
-
-export function coincideCliente(c: ClienteDeLista, busqueda: string): boolean {
-  const q = normalizar(busqueda);
-  if (!q) return true;
-  const textos = [
-    c.nombre,
-    c.documento ?? '',
-    c.contacto ?? '',
-    ...c.casos.flatMap((k) => [k.titulo, ...k.expedientes.flatMap((e) => [e.numero ?? '', e.caratula])]),
-  ];
-  return textos.some((t) => normalizar(t).includes(q));
-}
-
-function normalizar(s: string) {
+export function normalizar(s: string) {
   return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }

@@ -193,6 +193,29 @@ export async function paraContactar(clienteId: string) {
   return { casos: o(casos) as unknown as (Caso & { problemas: Datos[] })[], sinCaso: o(problemas) as unknown as Datos[] };
 }
 
+/** Lo mismo, de todos los clientes de una vez: en la lista hay que saberlo antes de que toquen «WhatsApp». */
+export async function paraContactarATodos() {
+  type Datos = Pick<Problema, 'titulo' | 'hechos' | 'pretension'>;
+  const [casos, problemas] = await Promise.all([
+    todas<Caso & { problemas: Datos[] }>((a, b) => supabase.from('casos').select('*, problemas(titulo, hechos, pretension)').order('id').range(a, b)),
+    todas<Datos & { consultas: { cliente_id: string } }>((a, b) =>
+      supabase
+        .from('problemas')
+        .select('titulo, hechos, pretension, consultas!inner(cliente_id)')
+        .is('caso_id', null)
+        .neq('estado', 'descartado')
+        .order('id')
+        .range(a, b),
+    ),
+  ]);
+  return {
+    de: (clienteId: string) => ({
+      casos: casos.filter((c) => c.cliente_id === clienteId),
+      sinCaso: problemas.filter((p) => p.consultas.cliente_id === clienteId),
+    }),
+  };
+}
+
 /** Guarda en la audiencia qué pasó, solo si no decía nada. */
 export async function completarAudiencia(movimientoId: string, descripcion: string) {
   const r = await supabase.from('movimientos').update({ descripcion }).eq('id', movimientoId).is('descripcion', null).select('id');
@@ -216,9 +239,10 @@ function consultaClientesConPendientes() {
     .from('clientes')
     .select(
       '*, casos(id, titulo, etapa, tipo, paso, pasos_hechos, fecha_inicio, materia, contraparte, resultado, fecha_cierre, ' +
-        'expedientes(id, numero, caratula, movimientos(fecha, titulo)), vencimientos(titulo, fecha, norma), ' +
+        'expedientes(id, tipo, numero, caratula, movimientos(fecha, titulo)), vencimientos(titulo, fecha, norma), ' +
         'tareas(titulo, fecha, created_at), notas(created_at), entrevistas(titulo, fecha_entrevista)), ' +
-        'consultas(id, titulo, fecha, analisis_estado, problemas(id, estado))',
+        'consultas(id, titulo, fecha, analisis_estado, caso_id, ' +
+        'problemas(id, estado, caso_id, camino, tablero_estado, documentos, documentos_recibidos, problema_escritos(presentado_el)))',
     )
     .eq('casos.vencimientos.cumplido', false)
     .eq('casos.tareas.hecha', false)
@@ -1683,6 +1707,28 @@ export async function honorariosDeCliente(clienteId: string): Promise<DatosHonor
     cobros: o<Cobro[]>(cobros),
     fechasConsultas: o<{ fecha: string }[]>(consultas).map((c) => c.fecha),
   };
+}
+
+/** De a mil, que es lo máximo que devuelve la base por vez: un saldo con cobros de menos estaría mal. */
+async function todas<T>(pagina: (desde: number, hasta: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
+  const filas: T[] = [];
+  for (;;) {
+    const r = await pagina(filas.length, filas.length + 999);
+    if (r.error) throw new Error(r.error.message);
+    const nuevas = (r.data ?? []) as T[];
+    filas.push(...nuevas);
+    if (nuevas.length < 1000) return filas;
+  }
+}
+
+/** Lo que hace falta para decir cómo paga cada cliente. A la secretaría la base no le devuelve nada. */
+export async function honorariosDeTodos(mes: string): Promise<Pick<DatosHonorarios, 'acuerdos' | 'cobros' | 'registros'>> {
+  const [acuerdos, cobros, registros] = await Promise.all([
+    todas<AcuerdoHonorarios>((a, b) => supabase.from('acuerdos_honorarios').select('*').order('id').range(a, b)),
+    todas<Cobro>((a, b) => supabase.from('cobros').select('*').order('id').range(a, b)),
+    todas<RegistroTiempo>((a, b) => supabase.from('registros_tiempo').select('*').gte('fecha', `${mes}-01`).order('id').range(a, b)),
+  ]);
+  return { acuerdos, cobros, registros };
 }
 
 export type DatosAcuerdo = Pick<
