@@ -10,6 +10,7 @@ import type { Problema } from './tipos';
 export const LARGO_INDICACIONES = 2000;
 
 const PAUTAS = [
+  'Reclamá todo en este único escrito, sin dejar afuera ningún rubro que surja de los hechos (en lo laboral, también las horas que exceden la jornada legal si los horarios lo muestran).',
   'Desarrollá cada argumento en su propio punto: la regla, el hecho del caso que la activa y la consecuencia.',
   'Si corresponde al caso, incluí también falta de motivación y desproporción de la decisión que se ataca.',
   'Si una fuente es contraria, citala y distinguila; no la ocultes.',

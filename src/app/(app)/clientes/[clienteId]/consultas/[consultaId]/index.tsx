@@ -18,7 +18,7 @@ import { Reunir } from '@/components/recorrido/Reunir';
 import { CargasPorRevisar, HojaDelCaso, useCargasDeRespuestas } from '@/components/Respuestas';
 import { EstadoDelArmado } from '@/components/Tablero';
 import { color, noche } from '@/components/tema';
-import { Aviso, Boton, BotonBorrar, Cargando, TextoSuave, estilos, useEscritorio } from '@/components/ui';
+import { Aviso, Boton, BotonBorrar, Cargando, Selector, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import {
   actualizarConsulta,
   analizarConsulta,
@@ -26,6 +26,7 @@ import {
   cambiarEstadoProblema,
   guardarDecisiones,
   guardarRespuestas,
+  juntarProblemas,
   listarDocumentos,
   listarEntrevistas,
   obtenerTablero,
@@ -35,6 +36,7 @@ import {
 } from '@/lib/datos';
 import { TITULO_PROVISORIO } from '@/lib/empezar-caso';
 import { fechaDeInstante, formatoCorto, formatoLargo, hoyISO } from '@/lib/fechas';
+import { juntar, vanJuntos } from '@/lib/juntar-problemas';
 import { indicacionesDelEscrito } from '@/lib/pedido-escrito';
 import { escritoQueSigue, fechaDelEncabezado } from '@/lib/que-hacer';
 import {
@@ -84,6 +86,8 @@ export default function RecorridoDelCaso() {
   const [avanzando, setAvanzando] = useState(false);
   const [relato, setRelato] = useState<string | null>(null);
   const [agregando, setAgregando] = useState(false);
+  /** Un solo análisis y un solo escrito para todos, o uno por problema. Null: lo que propone la app. */
+  const [juntosElegido, setJuntos] = useState<boolean | null>(null);
   const [verDescartados, setVerDescartados] = useState(false);
   const [hoja, setHoja] = useState<Hoja | null>(null);
   const [casoAbierto, setCasoAbierto] = useState(false);
@@ -172,6 +176,7 @@ export default function RecorridoDelCaso() {
   const activos = problemas.filter((p) => p.estado !== 'descartado');
   const descartados = problemas.filter((p) => p.estado === 'descartado');
   const confirmados = activos.filter(estaConfirmado);
+  const juntos = activos.length > 1 && (juntosElegido ?? vanJuntos(activos));
   const p = activos.find((x) => x.id === elegidoId) ?? confirmados[0] ?? activos[0] ?? null;
   const saberDe = (x: Problema) => (datos.respuestas ? estadoDeFaltaSaber(x, datos.respuestas) : null);
   const saber = p ? saberDe(p) : null;
@@ -224,13 +229,24 @@ export default function RecorridoDelCaso() {
   const validar = () =>
     avanzar(
       async () => {
+        let van = activos;
+        let titulo = activos[0]?.titulo;
+        if (juntos) {
+          // El que ya se trabajó recibe a los demás, para no perder lo hecho.
+          const uno = confirmados.find((x) => x.tablero_estado) ?? confirmados[0] ?? activos[0];
+          const orden = [uno, ...activos.filter((x) => x.id !== uno.id)];
+          await juntarProblemas(orden, datos.respuestas ?? []);
+          titulo = juntar(orden).titulo;
+          van = [uno];
+          setElegidoId(uno.id);
+        }
         let caso = consulta.caso_id ?? confirmados.find((x) => x.caso_id)?.caso_id ?? null;
-        for (const x of activos) {
+        for (const x of van) {
           if (estaConfirmado(x)) continue;
           if (caso) await vincularProblemaACaso(x.id, caso);
           else caso = await aceptarYAgendar(x);
         }
-        if (consulta.titulo === TITULO_PROVISORIO && activos[0]) await actualizarConsulta(consultaId, { titulo: activos[0].titulo });
+        if (consulta.titulo === TITULO_PROVISORIO && titulo) await actualizarConsulta(consultaId, { titulo });
       },
       () => irAPaso(3),
     );
@@ -400,6 +416,24 @@ export default function RecorridoDelCaso() {
 
       {paso === 2 ? (
         <>
+          {activos.length > 1 ? (
+            <Caja>
+              <Selector
+                etiqueta="¿Cómo los trabajamos?"
+                opciones={[
+                  { valor: 'juntos', etiqueta: 'Juntos, en un solo escrito' },
+                  { valor: 'separados', etiqueta: 'Cada uno por separado' },
+                ]}
+                valor={juntos ? 'juntos' : 'separados'}
+                onCambio={(v) => v && setJuntos(v === 'juntos')}
+              />
+              <Parrafo>
+                {juntos
+                  ? 'Se hace un solo análisis y un solo escrito con todos los reclamos. Conviene cuando son contra la misma parte.'
+                  : 'Cada uno tiene su análisis y su escrito. Conviene cuando son contra partes distintas o van por caminos distintos.'}
+              </Parrafo>
+            </Caja>
+          ) : null}
           {activos.map((x) => (
             <TarjetaConfirmar
               key={x.id}
@@ -571,8 +605,8 @@ export default function RecorridoDelCaso() {
             onPress: sacarDatos,
           }
       : paso === 2
-        ? porValidar > 0
-          ? { titulo: porValidar === 1 ? 'Validar el problema' : `Validar los ${porValidar} problemas`, onPress: validar }
+        ? porValidar > 0 || juntos
+          ? { titulo: juntos ? `Validar los ${activos.length} juntos` : porValidar === 1 ? 'Validar el problema' : `Validar los ${porValidar} problemas`, onPress: validar }
           : { titulo: 'Ver qué hay que reunir', onPress: () => irAPaso(3) }
         : paso === 3
           ? pedible

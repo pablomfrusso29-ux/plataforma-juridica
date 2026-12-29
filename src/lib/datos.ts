@@ -9,6 +9,7 @@ import type { MovimientoDeCaso } from './caso';
 import type { ClienteDeLista } from './clientes';
 import { etapaDelPaso, type Guia } from './etapas';
 import { hoyISO, sumarDias } from './fechas';
+import { juntar } from './juntar-problemas';
 import type { DatosDelEscrito } from './escritos/completar';
 import type { ParaAgendar } from './que-hacer';
 import type { AvisoPortal } from './portales/avisos';
@@ -489,6 +490,18 @@ export async function guardarDocumentosRecibidos(problemaId: string, documentos:
 /** Corrige lo que la IA entendió del problema. */
 export async function corregirProblema(id: string, d: Pick<Problema, 'titulo' | 'hechos' | 'pretension' | 'contraparte'>) {
   o(await supabase.from('problemas').update(d).eq('id', id).select('id'));
+}
+
+/** Pasa al primero lo que tenían los demás, con sus respuestas, y saca a los demás. */
+export async function juntarProblemas(ps: Problema[], respuestas: RespuestaProblema[]): Promise<void> {
+  const [uno, ...otros] = ps;
+  const ids = otros.map((x) => x.id);
+  const suyas = respuestas.filter((r) => ids.includes(r.problema_id));
+  o(await supabase.from('problemas').update(juntar(ps)).eq('id', uno.id).select('id'));
+  if (suyas.length > 0) {
+    await guardarRespuestas(uno.id, suyas.map(({ pregunta, respuesta, origen, sin_dato, pasaje, ubicacion }) => ({ pregunta, respuesta, origen, sin_dato, pasaje, ubicacion })));
+  }
+  o(await supabase.from('problemas').update({ estado: 'descartado' }).in('id', ids).select('id'));
 }
 
 /** Guarda qué opción eligió el abogado en los pasos que eran una decisión. */
