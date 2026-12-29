@@ -1,7 +1,7 @@
 # Convenios de actividad anteriores a 2008, de alcance nacional, con texto en www.santafe.gov.ar.
 # ficha de Santa Fe|número|actividad|partes|fecha de celebración|nota
 #
-# Cada uno tiene acuerdos o noticias de 2025 o 2026 que lo siguen invocando. Quedaron afuera, a propósito:
+# Las partes de cada uno siguieron firmando acuerdos en 2025 o 2026, y no se encontró otro que lo reemplace. Quedaron afuera, a propósito:
 # - 123/90 (empleados textiles): otro convenio lo sustituyó en 2024 (InfoLEG, norma 401900).
 # - 103/75 (hospitales particulares): lo firma una asociación de la Ciudad de Buenos Aires.
 # - 453/06 (caudales) y 436/06 (taxistas): no se pudo confirmar que sigan rigiendo.
