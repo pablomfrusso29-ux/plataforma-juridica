@@ -16,6 +16,7 @@ import { Evaluar, type Camino } from '@/components/recorrido/Evaluar';
 import { Barra, Caja, Parrafo, TituloDelPaso } from '@/components/recorrido/piezas';
 import { Reunir } from '@/components/recorrido/Reunir';
 import { CargasPorRevisar, HojaDelCaso, useCargasDeRespuestas } from '@/components/Respuestas';
+import { Enlace } from '@/components/secciones';
 import { EstadoDelArmado } from '@/components/Tablero';
 import { color, noche } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Cargando, Selector, TextoSuave, estilos, useEscritorio } from '@/components/ui';
@@ -96,6 +97,7 @@ export default function RecorridoDelCaso() {
     const r = buscarRedaccion(params.tipo);
     return r && params.problemaId ? { [params.problemaId]: { escrito: r.id, paso: r.titulo } } : {};
   });
+  const [verAnteriores, setVerAnteriores] = useState(false);
   const [escritoElegido, setEscritoElegido] = useState<string | null>(params.escritoId || null);
   /** Problemas con un pedido de análisis en camino. */
   const [pidiendo, setPidiendo] = useState<string[]>([]);
@@ -204,6 +206,9 @@ export default function RecorridoDelCaso() {
   const camino = p ? (caminos[p.id] ?? sigue) : null;
   const redaccion = buscarRedaccion(camino?.escrito);
   const escritoId = escritos.find((e) => e.id === escritoElegido)?.id ?? escritos[0]?.id ?? null;
+  // A la vista queda lo presentado y el último de cada tipo; los borradores anteriores se despliegan.
+  const aLaVista = escritos.filter((e) => !!e.presentado_el || e.id === escritoId || escritos.find((y) => y.tipo === e.tipo)?.id === e.id);
+  const anteriores = escritos.length - aLaVista.length;
   const relatoDespues = activos.length > 0 && !analizando && relatoMasNuevo(consulta, consulta.analizado_at);
   const contado = [consulta.relato?.trim(), ...datos.audios.map((a) => a.transcripcion?.trim())].filter(Boolean).join('\n\n');
 
@@ -271,7 +276,7 @@ export default function RecorridoDelCaso() {
       tipo: pedido.tipo,
       lado: x.lado ?? 'particular',
       paso: pedido.paso,
-      indicaciones: indicacionesDelEscrito(x, pedido.tipo, pedido.indicaciones),
+      indicaciones: indicacionesDelEscrito(x, pedido.tipo, pedido.indicaciones, datos?.escritos.filter((e) => e.problema_id === x.id)),
     });
     setEscritoElegido(id);
     await recargar();
@@ -543,17 +548,23 @@ export default function RecorridoDelCaso() {
       {p && paso === 5 ? (
         <>
           {escritos.length > 1 ? (
-            <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {escritos.map((e) => {
+            <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+              {(verAnteriores ? escritos : aLaVista).map((e) => {
                 const activo = e.id === escritoId;
                 return (
-                  <Pressable key={e.id} accessibilityRole="tab" aria-selected={activo} onPress={() => setEscritoElegido(e.id)} style={[estilos.opcion, activo && estilos.opcionActiva]}>
-                    <Text style={[estilos.opcionTexto, activo && { color: color.primario, fontWeight: '700' }]}>
-                      {e.titulo} · {e.presentado_el ? `presentado ${formatoCorto(e.presentado_el)}` : formatoCorto(fechaDeInstante(e.created_at))}
+                  <Pressable key={e.id} accessibilityRole="tab" aria-selected={activo} onPress={() => setEscritoElegido(e.id)} style={[estilos.opcion, activo && estilos.opcionActiva, { maxWidth: ancha ? 420 : '100%' }]}>
+                    <Text numberOfLines={2} style={[estilos.opcionTexto, activo && { color: color.primario, fontWeight: '700' }]}>
+                      {e.presentado_el ? `Presentado ${formatoCorto(e.presentado_el)}` : `Borrador ${formatoCorto(fechaDeInstante(e.created_at))}`} · {e.titulo}
                     </Text>
                   </Pressable>
                 );
               })}
+              {anteriores > 0 || verAnteriores ? (
+                <Enlace
+                  texto={verAnteriores ? 'Ocultar los borradores anteriores' : anteriores === 1 ? 'Ver 1 borrador anterior' : `Ver ${anteriores} borradores anteriores`}
+                  onPress={() => setVerAnteriores(!verAnteriores)}
+                />
+              ) : null}
             </View>
           ) : null}
           {escritoId ? (

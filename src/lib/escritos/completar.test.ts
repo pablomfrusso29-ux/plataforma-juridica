@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { completarDatos, conMarcas, datoQuePide, pendientesDelTexto } from './completar';
+import { comoLlamaAlCliente, completarDatos, conMarcas, datoQuePide, pendientesDelTexto } from './completar';
 
 const datos = {
   cliente: 'Transporte Inventado S.R.L.',
@@ -65,4 +65,16 @@ test('distingue el juzgado del organismo que recibe el escrito', () => {
   assert.equal(datoQuePide('Juzgado u organismo'), 'organismo');
   assert.equal(datoQuePide('juzgado interviniente'), 'juzgado');
   assert.equal(datoQuePide('organismo'), null);
+});
+
+test('en la demanda el actor es el cliente, y en el telegrama laboral, el trabajador', () => {
+  const marcas = '[completar: nombre completo del actor], DNI [completar: DNI del actor], [completar: domicilio real del actor]';
+  const d = { ...datos, documento: '20000000' };
+  const r = completarDatos(marcas, d, comoLlamaAlCliente({ tipo: 'demanda', titulo: 'Demanda' }));
+  assert.equal(r.texto, 'Transporte Inventado S.R.L., DNI 20000000, Calle Ejemplo 1');
+  const t = completarDatos('[completar: nombre y apellido del trabajador]', d, comoLlamaAlCliente({ tipo: 'carta-documento', titulo: 'Telegrama laboral: rechazo' }));
+  assert.equal(t.completadas, 1);
+  // Una empresa también le escribe a su trabajador: ahí no es el cliente.
+  assert.equal(comoLlamaAlCliente({ tipo: 'carta-documento', titulo: 'Carta documento al trabajador' }), null);
+  assert.equal(completarDatos('[completar: domicilio del demandado] [completar: nombre del trabajador]', d, comoLlamaAlCliente({ tipo: 'demanda', titulo: 'x' })).completadas, 0);
 });

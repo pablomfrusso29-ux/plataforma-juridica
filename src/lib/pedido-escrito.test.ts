@@ -19,3 +19,14 @@ test('los puntos del tema van solo si el tema los tiene', () => {
   assert.ok(!indicacionesDelEscrito(familia, 'carta-documento').includes('Puntos habituales'));
   assert.ok(!indicacionesDelEscrito({ ...familia, titulo: 'Cesantía', materia: 'Empleo público' }, 'demanda').includes('Puntos habituales'));
 });
+
+test('lo ya presentado va como un hecho con su fecha; los borradores no', () => {
+  const p = { titulo: 'Despido', materia: 'Laboral', contraargumentos: [] };
+  const t = indicacionesDelEscrito(p, 'demanda', '', [
+    { titulo: 'Telegrama laboral: rechazo del despido', presentado_el: '2026-12-29' },
+    { titulo: 'Borrador viejo', presentado_el: null },
+  ]);
+  assert.ok(t.includes('«Telegrama laboral: rechazo del despido»') && /29\/12/.test(t));
+  assert.ok(!t.includes('Borrador viejo') && t.length <= LARGO_INDICACIONES);
+  assert.ok(!indicacionesDelEscrito(p, 'demanda').includes('Ya se presentó'));
+});

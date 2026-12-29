@@ -16,7 +16,7 @@ import { Aviso, Boton, BotonBorrar, Campo, Cargando, Selector, TextoSuave, estil
 import { useAuth } from '@/lib/auth';
 import { nombreConFecha } from '@/lib/citas';
 import { borrarEscritoProblema, datosParaCompletar, guardarEscritoProblema, obtenerEscritoProblema } from '@/lib/datos';
-import { completarDatos, DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto } from '@/lib/escritos/completar';
+import { comoLlamaAlCliente, completarDatos, DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto } from '@/lib/escritos/completar';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { AVISO_PROYECTO, MARCA_FALTA } from '@/lib/redaccion';
 import type { FuenteProblema, Problema } from '@/lib/tipos';
@@ -115,7 +115,7 @@ export function Escrito({
   }
 
   // Lo presentado se muestra tal como salió.
-  const completado = completarDatos(texto ?? e.texto ?? '', (!presentado && cargados) || {});
+  const completado = completarDatos(texto ?? e.texto ?? '', (!presentado && cargados) || {}, comoLlamaAlCliente(e));
   // Mientras se escribe no se toca el texto: cambiaría debajo del cursor.
   const actual = texto ?? completado.texto;
   const conCambios = actual !== (e.texto ?? '');

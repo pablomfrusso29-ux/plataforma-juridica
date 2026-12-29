@@ -5,17 +5,19 @@
 import { BLOQUES as ALIMENTOS, esDeAlimentos } from './escritos/demanda-alimentos';
 import { BLOQUES as CUIDADO, esDeCuidado } from './escritos/demanda-cuidado';
 import { BLOQUES as DIVORCIO, esDeDivorcio } from './escritos/demanda-divorcio';
-import type { Problema } from './tipos';
+import { formatoCorto } from './fechas';
+import type { EscritoProblema, Problema } from './tipos';
 
 export const LARGO_INDICACIONES = 2000;
 
 const PAUTAS = [
   'Reclamá todo en este único escrito, sin dejar afuera ningún rubro que surja de los hechos (en lo laboral, también las horas que exceden la jornada legal si los horarios lo muestran).',
+  'Si hay liquidación, calculá cada rubro que los hechos permitan y mostrá la cuenta.',
   'Desarrollá cada argumento en su propio punto: la regla, el hecho del caso que la activa y la consecuencia.',
-  'Si corresponde al caso, incluí también falta de motivación y desproporción de la decisión que se ataca.',
+  'Si corresponde al caso, sumá falta de motivación y desproporción de la decisión.',
   'Si una fuente es contraria, citala y distinguila; no la ocultes.',
   'Cuidá la competencia, el plazo y la vía. Sumá la prueba de cada hecho, las costas y la reserva del caso federal si es judicial.',
-  'Un dato que falta se marca una sola vez, la primera; después referite a él sin repetir la marca.',
+  'Un dato que falta se marca una sola vez, la primera.',
   'No des por domicilio electrónico un correo personal. Usá el género que surge de los hechos.',
 ];
 
@@ -47,10 +49,15 @@ export function indicacionesDelEscrito(
   tipo: string,
   /** Lo que pidió el abogado para este escrito: va primero y nunca se corta por lo demás. */
   propias = '',
+  /** Los escritos del problema: lo ya presentado se cuenta como un hecho. Va el título y la fecha, no el texto, que tiene datos personales. */
+  escritos: Pick<EscritoProblema, 'titulo' | 'presentado_el'>[] = [],
 ): string {
   const partes: string[] = [];
   const lugar = () => LARGO_INDICACIONES - partes.join('\n').length - 1;
   if (propias.trim()) partes.push(corto(propias, 700));
+  const yaSalieron = escritos.filter((e) => e.presentado_el).slice(0, 2);
+  if (yaSalieron.length)
+    partes.push(`Ya se presentó o envió, contalo como un hecho con su fecha: ${yaSalieron.map((e) => `«${corto(e.titulo, 180)}», el ${formatoCorto(e.presentado_el)}`).join('; ')}. No afirmes que se recibió ni qué contestaron si no surge de los hechos.`);
   partes.push(...hasta(PAUTAS, lugar()));
   const contra = p.contraargumentos.slice(0, 2).map((c) => `Anticipá y contestá, sin exagerarlo: ${corto(c.argumento, 160)} Respuesta: ${corto(c.respuesta ?? '', 260)}`);
   partes.push(...hasta(contra, lugar()));
