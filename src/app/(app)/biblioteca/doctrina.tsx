@@ -83,9 +83,9 @@ export default function Doctrina() {
       detalle={
         actual ? undefined : (
           <TextoSuave>
-            Recurso extraordinario, según la recopilación de la Corte al 22/12/2026, y principio de progresividad, a septiembre de 2021. Por ahora la ves
-            solo vos. Cada cita abre la ficha
-            del fallo en el sitio de la Corte{escritorio ? ', con el texto al lado.' : '. Con «PDF» vas directo al texto.'}
+            Fuente: Corte Suprema de Justicia de la Nación, Secretaría de Jurisprudencia. Recopilaciones «Recurso Extraordinario» (al 22/12/2026) y
+            «Principio de progresividad» (septiembre de 2021). Cada cita abre la ficha del fallo en el sitio de la Corte
+            {escritorio ? ', con el texto al lado.' : '. Con «PDF» vas directo al texto.'}
           </TextoSuave>
         )
       }>

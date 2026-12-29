@@ -1,5 +1,4 @@
-// Doctrina de la Corte por tema. Como los fallos con texto completo, la ven
-// solo las cuentas de fallos_prueba_lectores (lo controla la base, no la app).
+// Doctrina de la Corte por tema. La ve cualquier usuario con cuenta.
 
 import { supabase } from './supabase';
 import type { TemaDoctrina } from './temasDoctrina';
@@ -12,7 +11,7 @@ export type CitaDoctrina = {
   cita: string | null;
   aclaracion: string | null;
   url: string;
-  /** Si el fallo está en la app con texto completo. */
+  /** Si el fallo está en la app con texto completo y esta cuenta puede verlo. */
   fallo_id: string | null;
 };
 
