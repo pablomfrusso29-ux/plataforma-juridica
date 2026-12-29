@@ -1,0 +1,27 @@
+# Convenios de actividad anteriores a 2008, de alcance nacional, con texto en www.santafe.gov.ar.
+# ficha de Santa Fe|número|actividad|partes|fecha de celebración|nota
+#
+# Las partes de cada uno siguieron firmando acuerdos en 2025 o 2026, y no se encontró otro que lo reemplace. Quedaron afuera, a propósito:
+# - 123/90 (empleados textiles): otro convenio lo sustituyó en 2024 (InfoLEG, norma 401900).
+# - 103/75 (hospitales particulares): lo firma una asociación de la Ciudad de Buenos Aires.
+# - 453/06 (caudales) y 436/06 (taxistas): no se pudo confirmar que sigan rigiendo.
+# - 40/89 (camioneros) y 18/75 (bancarios): Santa Fe no los publica.
+77820|260/75|Industria metalúrgica: obreros y empleados|Unión Obrera Metalúrgica con tres federaciones de la industria metalúrgica|24/07/1975|Lo invocan los acuerdos de Río Grande para las ramas autopartista y electrónica.
+71716|76/75|Construcción: obreros|UOCRA con la Cámara Argentina de la Construcción, la Federación Argentina de Entidades de la Construcción y el Centro de Arquitectos y Constructores|22/07/1975|El acuerdo modificatorio del 28/08/1975, que va como anexo, da la redacción definitiva de los artículos 14, 24 y 105. Las ramas de redes (577/10) y de yacimientos (545/08) tienen convenio propio.
+84403|233/94|Supervisores metalúrgicos: rama electrónica|ASIMRA con AFARTE, CADIE, CAEMA y CAFEMO||
+73431|389/04|Hoteles, restaurantes y gastronomía|UTHGRA con FEHGRA||El convenio se divide en cláusulas, que acá figuran como artículos; las largas van separadas por punto. El punto 11.7 trata el adicional por zona fría.
+73432|401/05|Comedores de empresas y refrigerios|UTHGRA con la Cámara Argentina de Concesionarios de Servicios de Comedores y Refrigerios||
+83082|122/75|Sanidad: clínicas, sanatorios y geriátricos|FATSA con las cámaras de clínicas, sanatorios y geriátricos|24/06/1975|
+83080|108/75|Sanidad: institutos médicos sin internación|FATSA con la Asociación de Institutos y Organizaciones Médicas sin Internación||
+83079|107/75|Sanidad: mutualidades|FATSA con la Confederación Argentina de Mutualidades|24/06/1975|
+71689|244/94|Industria de la alimentación|Federación de Trabajadores de Industrias de la Alimentación con la Federación de Industrias de Productos Alimenticios||Según la prensa, las partes renovaron su vigencia por un año en junio de 2026.
+71697|56/75|Industria de la carne|Federación Gremial del Personal de la Industria de la Carne con las cámaras frigoríficas||El texto publicado no trae artículo 57.
+77825|478/06|Panaderías|FAUPPA con la Federación Argentina de la Industria del Pan y Afines||
+83095|27/88|Talleres mecánicos|SMATA con FAATRA|01/12/1988|
+84554|500/07|Industria textil: obreros|Asociación Obrera Textil con la Federación Argentina de Industrias Textiles||
+83088|264/95|Empresas de seguros|Sindicato del Seguro con las asociaciones de aseguradoras||El convenio se divide en cláusulas, que acá figuran como artículos.
+84417|131/75|Televisión abierta|Sindicato Argentino de Televisión con las empresas de televisión de circuito abierto||
+84557|460/73|Transporte automotor de pasajeros|Unión Tranviarios Automotor con las cámaras del transporte automotor||Rige en la Ciudad y la Provincia de Buenos Aires, en Rosario y Santa Fe, y en las empresas de media y larga distancia (art. 3): no comprende al transporte urbano de Tierra del Fuego. No se incluyen los acuerdos salariales de 1992 a 1998 que la publicación agrega al final.
+77813|335/75|Industria de la madera|USIMRA con la Federación Argentina de la Industria Maderera y Afines|19/06/1975|
+83068|77/89|Industria química y petroquímica|Federación Argentina de Trabajadores de Industrias Químicas y Petroquímicas con la Cámara de la Industria Química y Petroquímica|28/07/1989|
+84560|308/75|Viajantes de comercio|Las asociaciones de viajantes con las entidades empresarias||La Ley 27.802 (art. 198) deroga el estatuto del viajante, Ley 14.546, desde el 01/01/2027; la federación de viajantes sostiene que el convenio sigue vigente.

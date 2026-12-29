@@ -1,0 +1,57 @@
+# Convenios de actividad con texto completo en argentina.gob.ar, que rigen en Tierra del Fuego o en todo el país.
+# página de InfoLEG|número|actividad|partes|nota
+#
+# Quedaron afuera, a propósito:
+# - Los de una sola empresa y los que rigen solo en otra provincia.
+# - Los que tienen otro posterior entre las mismas partes que InfoLEG publica escaneado: 736/16 (entidades
+#   deportivas y civiles, hoy 804/23), 581/10 (clubes de campo, hoy 805/23)
+#   y 419/05 (plásticos, hoy 797/22). La Biblioteca trata como vigente todo lo que tiene cargado.
+# - Natatorios, 703/14: rige solo en la Provincia de Buenos Aires (art. 4).
+# - Los anteriores a 2005: InfoLEG no los publica. El 130/75 va en convenio-comercio.py y otros 19, en convenios-santa-fe.txt.
+#   Falta el 40/89 (camioneros).
+164889|577/10|Construcción: redes de telecomunicaciones, internet y televisión por cable|UOCRA con la Cámara Argentina de la Construcción, la Federación Argentina de Entidades de la Construcción y el Centro de Arquitectos, Ingenieros y Constructores|Reemplaza al 76/75 solo en esta rama, salvo en lo que el propio convenio deja a salvo (art. 3).
+146338|545/08|Construcción en yacimientos de petróleo y gas|UOCRA con la Federación Argentina de Entidades de la Construcción y la Cámara Argentina de la Construcción|El artículo 38 fija una zona salarial propia para Tierra del Fuego.
+168838|589/10|Encargados y trabajadores de edificios de renta y propiedad horizontal|FATERYH con la Unión Administradores de Inmuebles, AIERH y CAPHYAI|
+168837|590/10|Trabajadores de edificios de renta y horizontal (AIERH)|FATERYH con AIERH|
+131475|507/07|Seguridad privada: vigiladores|UPSRA con CAESI|No rige en Córdoba (art. 2). El artículo 30 trata la zona desfavorable, que incluye a Tierra del Fuego.
+134364|521/07|Estaciones de servicio, garajes, playas de estacionamiento, lavaderos y gomerías|FOESGRA y SOESGYPE con FECRA|
+264302|740/16|Concesionarias de automotores|SMATA con ACARA|El artículo 59 trae el adicional o la zona que incluye a Tierra del Fuego. En 2019 se homologó aparte un convenio para la división motovehículos (Resolución 535/2019).
+227036|681/14|Venta y servicio de motovehículos|SMATA con la Asociación Argentina de Motovehículos|El artículo 59 trae el adicional o la zona que incluye a Tierra del Fuego.
+118428|454/06|Concesionarios de estaciones de servicio del Automóvil Club Argentino|SMATA con la Cámara de Concesionarios del ACA|El artículo 29 trae el adicional o la zona que incluye a Tierra del Fuego.
+171191|594/10|Verificación técnica de vehículos|SMATA con la Cámara Argentina de Verificadores de Automotores|El artículo 27 trae el adicional o la zona que incluye a Tierra del Fuego. El texto publicado no trae artículo 25.
+197074|643/12|Petroleros privados|Federación Argentina Sindical del Petróleo, Gas y Biocombustibles con CEPH y CEOPE|
+178414|611/10|Petroleros jerárquicos y profesionales de la Patagonia Austral|Sindicato del Personal Jerárquico y Profesional del Petróleo y Gas Privado de la Patagonia Austral con CEPH|
+271054|744/16|Empresas de control de la actividad petrolera|Federación Argentina Sindical del Petróleo, Gas y Biocombustibles con la Cámara de Empresas de Control|Se pactó dentro del artículo 55 bis del convenio 449/06, que no está cargado.
+132172|510/07|Gas licuado: fraccionamiento y distribución|Federación Argentina Sindical del Petróleo y Gas Privados con la Cámara de Empresas Argentinas de Gas Licuado, CAFRAGAS y CADIGAS|El artículo 13 trae el adicional o la zona que incluye a Tierra del Fuego.
+209603|659/13|Farmacias: empleados|FATFA con la Confederación Farmacéutica Argentina y FACAF|El artículo 21 trae el adicional o la zona que incluye a Tierra del Fuego. El artículo 3 excluye algunas provincias y ciudades.
+243146|707/15|Farmacéuticos en relación de dependencia|Sindicato Argentino de Farmacéuticos y Bioquímicos con la Confederación Farmacéutica Argentina|Rige en Tierra del Fuego y en las demás provincias y ciudades que enumera.
+119578|459/06|Emergencias médicas, medicina domiciliaria y traslado de pacientes|FATSA con la Federación de Cámaras de Emergencias Médicas y Medicina Domiciliaria|El artículo 30 trae el adicional o la zona que incluye a Tierra del Fuego.
+267934|743/16|Internación domiciliaria|FATSA con CADEID|El artículo 25 trae el adicional o la zona que incluye a Tierra del Fuego.
+135418|520/07|Peluquería y estética|Federación Nacional de Trabajadores de Peluquería, Estética y Afines con FAPYA|No rige en la Provincia de Buenos Aires.
+156550|553/09|Clubes afiliados a la AFA|UTEDYC con la Asociación del Fútbol Argentino|La página publica el artículo 38 (pizarra gremial) con el número 35.
+158453|557/09|Futbolistas profesionales|Futbolistas Argentinos Agremiados con la Asociación del Fútbol Argentino|
+216232|662/13|Técnicos de fútbol|Asociación de Técnicos del Fútbol Argentino con la Asociación del Fútbol Argentino|
+144217|541/08|Prensa: diarios del interior|Federación Argentina de Trabajadores de Prensa con ADIRA|El ámbito territorial excluye algunas provincias y empresas.
+108434|411/05|Televisión: unidades móviles y servicios de exteriores|Sindicato Argentino de Televisión con la Cámara Argentina de Prestadores de Servicios de Televisión|
+128403|493/07|Cines|SUTEP con las asociaciones de empresarios cinematográficos|El artículo 30 trae el adicional o la zona que incluye a Tierra del Fuego. No rige en Mar del Plata.
+238454|704/14|Cines multipantalla|SUTEP con CAEM|El artículo 30 trae el adicional o la zona que incluye a Tierra del Fuego. No rige en Mar del Plata.
+171463|593/10|Indumentaria: obreros del vestido|FONIVA con FAIIA|El artículo 40 trae el adicional o la zona que incluye a Tierra del Fuego. El artículo 40 bis incorpora el acta de Río Grande, Tierra del Fuego, del 26 de marzo de 2008. Renovó el 544/08.
+129613|501/07|Indumentaria: empleados|Sindicato de Empleados Textiles de la Industria y Afines con FAIIA|El artículo 39 trae el adicional o la zona que incluye a Tierra del Fuego. Renovó el 303/98. El capítulo de pymes, que tiene numeración propia, va como anexo.
+111745|423/05|Calzado|UTICRA con la Federación Argentina de la Industria del Calzado|
+158632|558/09|Industria sombrerera|UOETSYLRA con FAIIA|
+110525|420/05|Industria aceitera|Federación de Obreros y Empleados de la Industria Aceitera con CIARA y CIAVEC|
+174235|607/10|Procesamiento avícola|Federación Gremial del Personal de la Industria de la Carne y sus Derivados con CEPA|
+125975|482/07|Industria cervecera|Federación Argentina de Trabajadores Cerveceros con la Cámara de la Industria Cervecera Argentina|Renovó el 363/03.
+107311|409/05|Industria gráfica|FATIDA con FAIGA|No rige en la Ciudad de Buenos Aires ni en los partidos que enumera el artículo 4.
+228143|683/14|Empleados de la industria del vidrio|Sindicato de Empleados de la Industria del Vidrio y Afines con las cámaras de la actividad|
+156874|555/09|Fabricación de acumuladores eléctricos|Federación de Sindicatos de Trabajadores de Industrias Químicas y Petroquímicas con la Cámara Argentina de Fabricantes de Acumuladores Eléctricos|
+203523|653/12|Jardinería, parques y espacios verdes|Sindicato Unido de Trabajadores Jardineros, Parquistas, Viveristas y Floricultores con CEEVRA|
+141735|534/08|Cementerios y servicios fúnebres|SOECRA con FADEDSFYA|
+244958|708/15|Pesca de altura: marinería|SOMU con la Cámara Argentina de Armadores de Buques Pesqueros de Altura y la Cámara de la Industria Pesquera Argentina|
+168702|580/10|Pesca: marineros pescadores|SIMAPE con el Consejo de Empresas Pesqueras Argentinas|El texto publicado no trae artículo 17.
+136056|518/07|Industria naval|Sindicato Argentino de Obreros Navales y Servicios de la Industria Naval con la Cámara de la Industria Naval Argentina|
+164996|572/09|Trabajadores viales provinciales|Federación Argentina de Trabajadores Viales con el Consejo Vial Federal|La página publica los artículos 29 a 33 antes del 25; acá van en su orden.
+258475|725/15|Cooperativas de agua potable y saneamiento|FeNTOS con FENCAP|
+207689|655/12|Profesionales universitarios de cooperativas eléctricas|APUAYE con FACE|
+235405|699/14|Personal jerárquico de cooperativas eléctricas|APJAE con FACE|
+399021|807/23|Mutuales|UTEDYC con la Confederación Argentina de Mutualidades y la Confederación Nacional de Mutualidades|Reemplazó al 496/07. Se pactó por cuatro años desde el 1 de octubre de 2023. El artículo 9 trae el adicional por zona desfavorable, que incluye a Tierra del Fuego.
