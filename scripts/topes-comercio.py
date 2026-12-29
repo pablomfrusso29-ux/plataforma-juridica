@@ -71,7 +71,7 @@ def main(paginas, anexos, salida, dia):
         nota = (f'Fija el tope del artículo 245 de la Ley de Contrato de Trabajo. Acuerdo {"del Centro de Empleados de Comercio de Río Grande" if zona == "Río Grande" else "nacional de FAECYS"} en el marco del convenio 130/75. '
                 f'{"" if zona == "Río Grande" else "La tabla trae un renglón propio para Chubut, Santa Cruz y Tierra del Fuego. " if any("tierra del fuego" in (f[0] or "").lower() for f in datos) else ""}'
                 f'{NOTAS.get(pagina, "")} Importes vigentes desde la fecha que indica la tabla: controlá si hay un tope posterior.').replace('  ', ' ')
-        normas.append({'id': nid, 'tipo': 'Disposición', 'titulo': f'{nombre} — Tope indemnizatorio de Comercio (convenio 130/75), {zona}, {desde}', 'ambito': 'Nacional',
+        normas.append({'id': nid, 'tipo': 'Disposición', 'titulo': f'{nombre} — Tope indemnizatorio de Comercio, {zona}, {desde}', 'ambito': 'Nacional',
                        'sancion': ficha['Sanción'], 'publicacion': ficha['Publicada'], 'nota': nota, 'url': cct.SITIO % pagina, 'orden': 300 + i})
         k = next(k for k, t in enumerate(filas) if DISPONE.match(t))
         arts = []
