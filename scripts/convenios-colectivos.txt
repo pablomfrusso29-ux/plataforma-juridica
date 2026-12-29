@@ -7,7 +7,7 @@
 #   deportivas y civiles, hoy 804/23), 581/10 (clubes de campo, hoy 805/23)
 #   y 419/05 (plásticos, hoy 797/22). La Biblioteca trata como vigente todo lo que tiene cargado.
 # - Natatorios, 703/14: rige solo en la Provincia de Buenos Aires (art. 4).
-# - Los anteriores a 2005 (130/75, 260/75, 76/75, 40/89, 389/04…): InfoLEG no los publica.
+# - Los anteriores a 2005 (260/75, 76/75, 40/89, 389/04…): InfoLEG no los publica. El 130/75 va aparte, en convenio-comercio.py.
 164889|577/10|Construcción: redes de telecomunicaciones, internet y televisión por cable|UOCRA con la Cámara Argentina de la Construcción, la Federación Argentina de Entidades de la Construcción y el Centro de Arquitectos, Ingenieros y Constructores|Reemplaza al 76/75 solo en esta rama, salvo en lo que el propio convenio deja a salvo (art. 3).
 146338|545/08|Construcción en yacimientos de petróleo y gas|UOCRA con la Federación Argentina de Entidades de la Construcción y la Cámara Argentina de la Construcción|El artículo 38 fija una zona salarial propia para Tierra del Fuego.
 168838|589/10|Encargados y trabajadores de edificios de renta y propiedad horizontal|FATERYH con la Unión Administradores de Inmuebles, AIERH y CAPHYAI|
