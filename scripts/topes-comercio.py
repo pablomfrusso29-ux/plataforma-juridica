@@ -66,7 +66,7 @@ def main(paginas, anexos, salida, dia):
         datos = tabla(pdfs[0])
         zona = 'Río Grande' if pagina in RIO_GRANDE else 'nacional'
         nid = f'dis-nac-{numero}-{anio[2:]}'
-        fechas = sorted({f[1] for f in datos}, key=lambda f: (f[6:], f[3:5]))
+        fechas = sorted({f[1] for f in datos}, key=lambda f: (f[6:], f[3:5], -int(f[:2])))
         desde = fechas[0] if len(fechas) == 1 else f'{fechas[0]} a {fechas[-1]}'
         nota = (f'Fija el tope del artículo 245 de la Ley de Contrato de Trabajo. Acuerdo {"del Centro de Empleados de Comercio de Río Grande" if zona == "Río Grande" else "nacional de FAECYS"} en el marco del convenio 130/75. '
                 f'{"" if zona == "Río Grande" else "La tabla trae un renglón propio para Chubut, Santa Cruz y Tierra del Fuego. " if any("tierra del fuego" in (f[0] or "").lower() for f in datos) else ""}'
