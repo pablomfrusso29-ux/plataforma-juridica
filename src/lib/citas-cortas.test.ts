@@ -45,3 +45,8 @@ test('lo que no es una cita de una fuente no se toca', () => {
   assert.equal(acortarCitas(t, fs), t);
   assert.ok(leerEscrito(t, fs)[0].trozos.every((x) => !x.fuente));
 });
+
+test('el convenio colectivo se abrevia igual que una ley', () => {
+  const cct = [f('v5', 'Nacional, Convenio colectivo 507/07 — Vigiladores, art. 5 — Ámbito'), f('v9', 'Nacional, Convenio colectivo 507/07 — Vigiladores, art. 9')];
+  assert.equal(acortarCitas(`Uno (${cct[0].cita}). Dos (${cct[1].cita}).`, cct), 'Uno (Convenio colectivo 507/07, Vigiladores, art. 5). Dos (Convenio colectivo 507/07, art. 9).');
+});

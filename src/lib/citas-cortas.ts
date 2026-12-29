@@ -8,7 +8,7 @@ type Articulo = { corta: string; entera: string; numero: string };
 
 const NUMERO = String.raw`\d+(?:\.\d+)*(?: (?:bis|ter|qu[aá]ter|quinquies|sexies))?`;
 const FIN = new RegExp(`^(.*), art\\. (${NUMERO})(?: — .*)?$`);
-const ES_NORMA = /^(Ley|Decreto|Resolución|Constitución|Código|Disposición|Acordada|Ordenanza)/;
+const ES_NORMA = /^(Ley|Convenio colectivo|Decreto|Resolución|Constitución|Código|Disposición|Acordada|Ordenanza)/;
 /** Las que tienen una sigla que usa todo el mundo. */
 const SIGLAS: Record<string, { corta: string; entera: string }> = {
   'Ley 20.744': { corta: 'LCT', entera: 'Ley 20.744 de Contrato de Trabajo, LCT' },
@@ -26,7 +26,7 @@ function articuloDe(f: Fuente): Articulo | null {
   const de = resto.join(', ').replace(/\s*\([^()]*\)/g, '').trim();
   const numero = m[2];
   if (SIGLAS[nombre]) return { ...SIGLAS[nombre], numero };
-  if (!/^(Ley|Decreto|Resolución)/.test(nombre)) return { corta: nombre, entera: nombre, numero };
+  if (!/^(Ley|Convenio colectivo|Decreto|Resolución)/.test(nombre)) return { corta: nombre, entera: nombre, numero };
   return { corta: nombre.replace(/^Ley provincial N\.º /, 'Ley '), entera: de ? `${nombre}, ${de}` : nombre, numero };
 }
 
