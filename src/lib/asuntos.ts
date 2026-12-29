@@ -1,9 +1,9 @@
 // Los asuntos de cada cliente: sus casos abiertos y lo que todavía está en la
 // entrevista, en una sola lista. Cada uno sabe por qué vía va, en qué paso del
 // recorrido quedó y a dónde lleva al tocarlo.
-import { casosPorUrgencia, compararProximos, normalizar, type CasoDeLista, type ClienteDeLista, type ConsultaDeLista, type Proximo } from './clientes';
+import { casosPorUrgencia, compararProximos, normalizar, sucesosDelCaso, type CasoDeLista, type ClienteDeLista, type ConsultaDeLista, type Proximo } from './clientes';
 import { nombreDeEtapa } from './etapas';
-import { diasEntre } from './fechas';
+import { diasEntre, formatoCorto } from './fechas';
 import { NOMBRE_MODALIDAD, resumenDelMes, vigenteEnMes, type AcuerdoHonorarios, type Cobro, type Mes, type RegistroTiempo } from './honorarios';
 import { documentosPendientes, estaConfirmado, pasoParaRetomar, PASOS_RECORRIDO } from './recorrido';
 import type { CaminoJuridico } from './tipos';
@@ -51,6 +51,8 @@ export type Asunto = {
   /** Documentos que todavía hay que conseguir. */
   documentos: number;
   proximo: Proximo;
+  /** El día del último movimiento, o el de la consulta. */
+  ultimo: string;
 };
 
 const sinDescartar = (q: ConsultaDeLista) => q.problemas.filter((p) => p.estado !== 'descartado');
@@ -78,6 +80,7 @@ function armar(caso: CasoDeLista | null, consulta: ConsultaDeLista | null, probl
     caso,
     via: viaDelAsunto(caso, problema?.camino ?? null),
     proximo,
+    ultimo: caso ? sucesosDelCaso(caso)[0].fecha : consulta!.fecha,
   };
   if (!consulta) return { ...comun, recorrido: null, paso: nombreDeEtapa(caso!), tono: 'neutro', documentos: 0 };
 
@@ -167,53 +170,134 @@ export function clientesConAsuntos(clientes: ClienteDeLista[], h: Honorarios, ho
     });
 }
 
-export type Mostrar = 'todos' | 'vence' | 'documentos' | 'debe' | 'abonados';
+// --- Con muchos casos -------------------------------------------------------------
 
-export const MOSTRAR: { valor: Mostrar; etiqueta: string }[] = [
-  { valor: 'todos', etiqueta: 'Todos' },
+/** Hasta esta cantidad de asuntos abiertos entra todo en «Para atender»; con más, solo lo que apura. */
+export const POCOS = 20;
+export const POR_PAGINA = 50;
+/** Días sin movimientos desde los que un caso cuenta como quieto. Es un criterio de la app. */
+export const DIAS_QUIETO = 30;
+
+export type FilaDeCaso = { asunto: Asunto; cliente: Pick<ClienteDeLista, 'id' | 'nombre' | 'documento' | 'contacto'> };
+
+/** Vence dentro de los próximos siete días, o ya venció. */
+const apura = (a: Asunto, hoy: string) => !!a.proximo.fecha && diasEntre(hoy, a.proximo.fecha) <= 7;
+
+/** Los clientes con algo que apura, solo con esos asuntos. Si son pocos casos, todos. */
+export function paraAtender(lista: ClienteConAsuntos[], hoy: string): ClienteConAsuntos[] {
+  if (lista.reduce((n, x) => n + x.asuntos.length, 0) <= POCOS) return lista;
+  return lista.map((x) => ({ ...x, asuntos: x.asuntos.filter((a) => apura(a, hoy)) })).filter((x) => x.asuntos.length > 0);
+}
+
+export function filasDeCasos(lista: ClienteConAsuntos[]): FilaDeCaso[] {
+  return lista.flatMap(({ cliente, asuntos }) => asuntos.map((asunto) => ({ asunto, cliente })));
+}
+
+/** Los casos cerrados: abren la carpeta. */
+export function filasCerradas(lista: ClienteConAsuntos[]): FilaDeCaso[] {
+  return lista.flatMap(({ cliente }) =>
+    cliente.casos
+      .filter((k) => k.etapa === 'cerrado')
+      .map((caso) => ({
+        cliente,
+        asunto: {
+          clave: `k-${caso.id}`,
+          titulo: caso.titulo,
+          caso,
+          recorrido: null,
+          via: viaDelAsunto(caso, null),
+          paso: 'Cerrado',
+          tono: 'neutro' as const,
+          documentos: 0,
+          proximo: {
+            grupo: 'nada' as const,
+            titulo: caso.fecha_cierre ? `Cerrado el ${formatoCorto(caso.fecha_cierre)}` : 'Cerrado',
+            fecha: null,
+            cuando: '',
+            urgente: false,
+            dias: null,
+            norma: null,
+          },
+          ultimo: caso.fecha_cierre ?? caso.fecha_inicio,
+        },
+      })),
+  );
+}
+
+export type MostrarCasos = 'todos' | 'vence' | 'documentos' | 'quietos' | 'cerrados';
+
+export const MOSTRAR_CASOS: { valor: MostrarCasos; etiqueta: string }[] = [
+  { valor: 'todos', etiqueta: 'Abiertos' },
   { valor: 'vence', etiqueta: 'Vencen en 7 días' },
   { valor: 'documentos', etiqueta: 'Faltan documentos' },
+  { valor: 'quietos', etiqueta: `Sin movimientos hace ${DIAS_QUIETO} días` },
+  { valor: 'cerrados', etiqueta: 'Cerrados' },
+];
+
+export type FiltrosDeCasos = { busqueda: string; mostrar: MostrarCasos; via: Via | null };
+
+export function filtrarCasos(abiertos: FilaDeCaso[], cerrados: FilaDeCaso[], f: FiltrosDeCasos, hoy: string): FilaDeCaso[] {
+  const palabras = enPalabras(f.busqueda);
+  return (f.mostrar === 'cerrados' ? cerrados : abiertos).filter(({ asunto: a, cliente }) => {
+    if (f.via && a.via !== f.via) return false;
+    if (f.mostrar === 'vence' && !apura(a, hoy)) return false;
+    if (f.mostrar === 'documentos' && a.documentos === 0) return false;
+    if (f.mostrar === 'quietos' && diasEntre(a.ultimo, hoy) < DIAS_QUIETO) return false;
+    return estan(palabras, () => [
+      ...textosDelCliente(cliente),
+      a.titulo,
+      a.caso?.materia,
+      a.caso?.contraparte,
+      ...(a.caso?.expedientes.flatMap((e) => [e.numero, e.caratula]) ?? []),
+    ]);
+  });
+}
+
+export type OrdenDeCasos = 'urgencia' | 'titulo' | 'cliente' | 'quietos';
+
+export function ordenarCasos(filas: FilaDeCaso[], orden: OrdenDeCasos): FilaDeCaso[] {
+  const urgencia = (a: FilaDeCaso, b: FilaDeCaso) => compararProximos(a.asunto.proximo, b.asunto.proximo);
+  const criterio: Record<OrdenDeCasos, (a: FilaDeCaso, b: FilaDeCaso) => number> = {
+    urgencia,
+    titulo: (a, b) => alfabetico.compare(a.asunto.titulo, b.asunto.titulo) || urgencia(a, b),
+    cliente: (a, b) => alfabetico.compare(a.cliente.nombre, b.cliente.nombre) || urgencia(a, b),
+    quietos: (a, b) => a.asunto.ultimo.localeCompare(b.asunto.ultimo),
+  };
+  return [...filas].sort(criterio[orden]);
+}
+
+export type MostrarClientes = 'todos' | 'debe' | 'abonados';
+
+export const MOSTRAR_CLIENTES: { valor: MostrarClientes; etiqueta: string }[] = [
+  { valor: 'todos', etiqueta: 'Todos' },
   { valor: 'debe', etiqueta: 'Con saldo pendiente' },
   { valor: 'abonados', etiqueta: 'Abonados' },
 ];
 
-export type Filtros = { busqueda: string; mostrar: Mostrar; via: Via | null };
-
-/** Vence dentro de los próximos siete días, o ya venció. */
-const venceEstaSemana = (a: Asunto, hoy: string) => !!a.proximo.fecha && diasEntre(hoy, a.proximo.fecha) <= 7;
-
-/** Lo que se filtra por asunto deja a la vista solo esos asuntos; lo demás, al cliente entero. */
-export function filtrar(lista: ClienteConAsuntos[], f: Filtros, hoy: string): ClienteConAsuntos[] {
-  const q = normalizar(f.busqueda);
-  return lista.flatMap((x) => {
-    if (f.mostrar === 'debe' && x.pago.estado !== 'debe') return [];
-    if (f.mostrar === 'abonados' && !x.pago.abonado) return [];
-    let asuntos = x.asuntos;
-    if (f.via) asuntos = asuntos.filter((a) => a.via === f.via);
-    if (f.mostrar === 'vence') asuntos = asuntos.filter((a) => venceEstaSemana(a, hoy));
-    if (f.mostrar === 'documentos') asuntos = asuntos.filter((a) => a.documentos > 0);
-    const porAsunto = !!f.via || f.mostrar === 'vence' || f.mostrar === 'documentos';
-    if (porAsunto && asuntos.length === 0) return [];
-    if (q && !coincide(x.cliente, q)) return [];
-    return [{ ...x, asuntos }];
-  });
+/** Por nombre. Busca solo en los datos del cliente: los casos tienen su propia lista. */
+export function filtrarClientes(lista: ClienteConAsuntos[], busqueda: string, mostrar: MostrarClientes): ClienteConAsuntos[] {
+  const palabras = enPalabras(busqueda);
+  return lista
+    .filter((x) => (mostrar !== 'debe' || x.pago.estado === 'debe') && (mostrar !== 'abonados' || x.pago.abonado))
+    .filter((x) => estan(palabras, () => textosDelCliente(x.cliente)))
+    .sort((a, b) => alfabetico.compare(a.cliente.nombre, b.cliente.nombre));
 }
 
-/** Cuántos quedan al elegir cada opción: asuntos si se filtra por asunto, si no clientes. */
-export function contar(lista: ClienteConAsuntos[], f: Filtros, hoy: string): number {
-  const r = filtrar(lista, f, hoy);
-  return f.via || f.mostrar === 'vence' || f.mostrar === 'documentos' ? r.reduce((n, x) => n + x.asuntos.length, 0) : r.length;
-}
+const alfabetico = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
 
-function coincide(c: ClienteDeLista, q: string): boolean {
-  const textos = [
-    c.nombre,
-    c.documento ?? '',
-    // «30-11111111-9» también se encuentra escrito sin guiones ni puntos.
-    (c.documento ?? '').replace(/\D/g, ''),
-    c.contacto ?? '',
-    ...c.consultas.map((x) => x.titulo),
-    ...c.casos.flatMap((k) => [k.titulo, k.contraparte ?? '', ...k.expedientes.flatMap((e) => [e.numero ?? '', e.caratula])]),
-  ];
-  return textos.some((t) => normalizar(t).includes(q));
+const textosDelCliente = (c: FilaDeCaso['cliente']) => [
+  c.nombre,
+  c.documento,
+  // «30-11111111-9» también se encuentra escrito sin guiones ni puntos.
+  c.documento?.replace(/\D/g, ''),
+  c.contacto,
+];
+
+const enPalabras = (busqueda: string) => normalizar(busqueda).split(/\s+/).filter(Boolean);
+
+/** Todas las palabras, en cualquier orden y en cualquiera de los textos: «pérez alimentos». */
+function estan(palabras: string[], textos: () => (string | null | undefined)[]): boolean {
+  if (palabras.length === 0) return true;
+  const t = normalizar(textos().filter(Boolean).join(' · '));
+  return palabras.every((p) => t.includes(p));
 }

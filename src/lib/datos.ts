@@ -193,15 +193,21 @@ export async function paraContactar(clienteId: string) {
   return { casos: o(casos) as unknown as (Caso & { problemas: Datos[] })[], sinCaso: o(problemas) as unknown as Datos[] };
 }
 
-/** Lo mismo, de todos los clientes de una vez: en la lista hay que saberlo antes de que toquen «WhatsApp». */
-export async function paraContactarATodos() {
+/**
+ * Lo mismo, de los clientes que están a la vista: hay que saberlo antes de que
+ * toquen «WhatsApp». De un cliente que no se pidió devuelve null, no «sin cuidados».
+ */
+export async function paraContactarA(ids: string[]) {
   type Datos = Pick<Problema, 'titulo' | 'hechos' | 'pretension'>;
   const [casos, problemas] = await Promise.all([
-    todas<Caso & { problemas: Datos[] }>((a, b) => supabase.from('casos').select('*, problemas(titulo, hechos, pretension)').order('id').range(a, b)),
+    todas<Caso & { problemas: Datos[] }>((a, b) =>
+      supabase.from('casos').select('*, problemas(titulo, hechos, pretension)').in('cliente_id', ids).order('id').range(a, b),
+    ),
     todas<Datos & { consultas: { cliente_id: string } }>((a, b) =>
       supabase
         .from('problemas')
         .select('titulo, hechos, pretension, consultas!inner(cliente_id)')
+        .in('consultas.cliente_id', ids)
         .is('caso_id', null)
         .neq('estado', 'descartado')
         .order('id')
@@ -209,10 +215,10 @@ export async function paraContactarATodos() {
     ),
   ]);
   return {
-    de: (clienteId: string) => ({
-      casos: casos.filter((c) => c.cliente_id === clienteId),
-      sinCaso: problemas.filter((p) => p.consultas.cliente_id === clienteId),
-    }),
+    de: (clienteId: string) =>
+      ids.includes(clienteId)
+        ? { casos: casos.filter((c) => c.cliente_id === clienteId), sinCaso: problemas.filter((p) => p.consultas.cliente_id === clienteId) }
+        : null,
   };
 }
 
@@ -250,7 +256,15 @@ function consultaClientesConPendientes() {
 }
 
 export async function clientesConPendientes(): Promise<ClienteDeLista[]> {
-  return o(await consultaClientesConPendientes().order('nombre')) as unknown as ClienteDeLista[];
+  // De cada expediente alcanza el último movimiento: con cientos de casos, traerlos todos hace lenta la lista.
+  return todas<ClienteDeLista>((a, b) =>
+    consultaClientesConPendientes()
+      .order('fecha', { referencedTable: 'casos.expedientes.movimientos', ascending: false })
+      .limit(1, { referencedTable: 'casos.expedientes.movimientos' })
+      .order('nombre')
+      .order('id')
+      .range(a, b),
+  );
 }
 
 export async function clienteConPendientes(id: string): Promise<ClienteDeLista | null> {

@@ -1,7 +1,22 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { asuntosDelCliente, clientesConAsuntos, contar, filtrar, otrasConsultas, pagoDelCliente, viaDelAsunto, type Filtros, type Honorarios } from './asuntos';
+import {
+  asuntosDelCliente,
+  clientesConAsuntos,
+  filasCerradas,
+  filasDeCasos,
+  filtrarCasos,
+  filtrarClientes,
+  ordenarCasos,
+  otrasConsultas,
+  pagoDelCliente,
+  paraAtender,
+  viaDelAsunto,
+  type FiltrosDeCasos,
+  type Honorarios,
+  type OrdenDeCasos,
+} from './asuntos';
 import type { CasoDeLista, ClienteDeLista, ConsultaDeLista } from './clientes';
 import type { AcuerdoHonorarios, Cobro } from './honorarios';
 
@@ -20,7 +35,6 @@ const cliente = (nombre: string, casos: CasoDeLista[], consultas: ConsultaDeList
   ({ id: nombre, nombre, documento, contacto: null, casos, consultas }) as unknown as ClienteDeLista;
 const vence = (fecha: string) => ({ titulo: 'Contestar', fecha, norma: null });
 const NADA: Honorarios = { acuerdos: [], cobros: [], registros: [] };
-const TODO: Filtros = { busqueda: '', mostrar: 'todos', via: null };
 const acuerdo = (d: Partial<AcuerdoHonorarios>): AcuerdoHonorarios => ({
   id: 'a', cliente_id: 'A', caso_id: null, modalidad: 'abono', moneda: 'ARS', monto: 100, cuotas: null, horas_incluidas: null, consultas_incluidas: null, porcentaje: null,
   desde: '2026-12-01', hasta: null, notas: null, created_at: '', ...d,
@@ -75,29 +89,47 @@ test('los clientes van por urgencia y al final los que no tienen nada abierto', 
   assert.deepEqual(l.map((x) => x.cliente.nombre), ['Hoy', 'Después', 'Quieto', 'Sin nada']);
 });
 
-test('los filtros por asunto dejan solo esos asuntos, y la cuenta coincide con lo que se ve', () => {
+const filtro = (l: ReturnType<typeof clientesConAsuntos>, f: Partial<FiltrosDeCasos>) =>
+  filtrarCasos(filasDeCasos(l), filasCerradas(l), { busqueda: '', mostrar: 'todos', via: null, ...f }, HOY).map((x) => x.asunto.clave);
+
+test('los casos se filtran por lo que apura, lo que falta, la vía y los cerrados', () => {
   const l = clientesConAsuntos(
     [
-      cliente('A', [caso({ vencimientos: [vence('2026-12-31')] }), caso({ id: 'lejos', etapa: 'mediacion', vencimientos: [vence('2027-01-01')] })], [], '30-11111111-9'),
-      cliente('B', [caso()], [consulta([problema({ documentos: 'Hay que pedirle: recibos; contrato', documentos_recibidos: ['Recibos'] })])]),
+      cliente('A', [caso({ id: 'ya', vencimientos: [vence('2026-12-31')] }), caso({ id: 'lejos', etapa: 'mediacion', fecha_inicio: '2026-11-24', vencimientos: [vence('2027-01-01')] })]),
+      cliente('B', [caso(), caso({ id: 'viejo', etapa: 'cerrado', fecha_cierre: '2026-05-01' })], [consulta([problema({ documentos: 'Hay que pedirle: recibos; contrato', documentos_recibidos: ['Recibos'] })])]),
     ],
     NADA,
     HOY,
   );
-  const ver = (f: Partial<Filtros>) => filtrar(l, { ...TODO, ...f }, HOY).map((x) => [x.cliente.nombre, x.asuntos.length]);
-  assert.deepEqual(ver({ mostrar: 'vence' }), [['A', 1]]);
-  assert.deepEqual(ver({ mostrar: 'documentos' }), [['B', 1]]);
-  assert.deepEqual(ver({ via: 'extrajudicial' }), [['A', 1]]);
-  assert.deepEqual(ver({ busqueda: '30111111119' }), [['A', 2]]);
-  assert.equal(contar(l, { ...TODO, mostrar: 'vence' }, HOY), 1);
-  assert.equal(contar(l, TODO, HOY), 2);
+  assert.deepEqual(filtro(l, { mostrar: 'vence' }), ['k-ya']);
+  assert.deepEqual(filtro(l, { mostrar: 'documentos' }), ['k-k']);
+  assert.deepEqual(filtro(l, { mostrar: 'quietos' }), ['k-lejos']);
+  assert.deepEqual(filtro(l, { mostrar: 'cerrados' }), ['k-viejo']);
+  assert.deepEqual(filtro(l, { via: 'extrajudicial' }), ['k-lejos']);
 });
 
-test('la búsqueda no mira acentos ni mayúsculas y llega hasta el expediente', () => {
-  const k = caso({ titulo: 'Cesantía', expedientes: [{ id: 'e', tipo: 'judicial', numero: '123/2026', caratula: '', movimientos: [] }] });
-  const l = clientesConAsuntos([cliente('Empleada', [k])], NADA, HOY);
-  const hay = (busqueda: string) => filtrar(l, { ...TODO, busqueda }, HOY).length;
-  assert.deepEqual([hay('CESANTIA'), hay('123/'), hay('despido')], [1, 1, 0]);
+test('busca por palabras sueltas, sin acentos, en el caso, el cliente y el expediente', () => {
+  const e = [{ id: 'e', tipo: 'judicial' as const, numero: '123/2026', caratula: '', movimientos: [] }];
+  const l = clientesConAsuntos([cliente('Empleada Uno', [caso({ id: '1', titulo: 'Cesantía', expedientes: e }), caso({ id: '2', titulo: 'Alquiler' })], [], '30-11111111-9')], NADA, HOY);
+  assert.deepEqual(filtro(l, { busqueda: 'CESANTIA empleada' }), ['k-1']);
+  assert.deepEqual(filtro(l, { busqueda: '123/' }), ['k-1']);
+  assert.deepEqual(filtro(l, { busqueda: '30111111119' }).length, 2);
+  assert.deepEqual(filtro(l, { busqueda: 'despido' }), []);
+  assert.equal(filtrarClientes(l, 'uno', 'todos').length, 1);
+  assert.equal(filtrarClientes(l, 'alquiler', 'todos').length, 0);
+});
+
+test('se ordenan por urgencia, por cliente o por los que llevan más tiempo quietos', () => {
+  const l = clientesConAsuntos([cliente('Z', [caso({ id: 'z', vencimientos: [vence(HOY)] })]), cliente('Á', [caso({ id: 'a', fecha_inicio: '2026-10-01' })])], NADA, HOY);
+  const orden = (o: OrdenDeCasos) => ordenarCasos(filasDeCasos(l), o).map((x) => x.asunto.clave);
+  assert.deepEqual([orden('urgencia'), orden('cliente'), orden('quietos')], [['k-z', 'k-a'], ['k-a', 'k-z'], ['k-a', 'k-z']]);
+});
+
+test('para atender: con pocos casos va todo; con muchos, solo lo que apura', () => {
+  const quietos = (n: number) => Array.from({ length: n }, (_, i) => caso({ id: `q${i}` }));
+  const con = (n: number) => clientesConAsuntos([cliente('A', [caso({ vencimientos: [vence(HOY)] }), ...quietos(n)]), cliente('B', [])], NADA, HOY);
+  assert.equal(paraAtender(con(5), HOY).length, 2);
+  assert.deepEqual(paraAtender(con(30), HOY).map((x) => x.asuntos.length), [1]);
 });
 
 test('cómo paga: debe, está al día o todavía no hay nada para cobrar', () => {
