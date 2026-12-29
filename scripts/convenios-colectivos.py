@@ -156,12 +156,15 @@ def separar(filas, avisos):
     previo = [t for t in filas[:inicio] if not FIRMAS.match(t) or re.match(r'^en ', t, re.I)]
     lugares, arts, anexos, ultimo, en_anexo = {i: (n, s) for i, n, s in cands if i >= inicio}, [], [], 0, False
     encima, donde = previo[-6:] if previo else [], {}
+    sueltos = 0
     while encima and not (titulo(encima[-1]) or titulo_simple(encima[-1])):
         encima.pop()
+        sueltos += 1
     corte = next((k for k in range(len(encima) - 1, -1, -1) if not (titulo(encima[k]) or titulo_simple(encima[k]))), -1)
     encima = encima[corte + 1:]
     if encima:
-        previo = previo[:-len(encima)]
+        fin = len(previo) - sueltos
+        previo = previo[:fin - len(encima)] + previo[fin:]
     for i in range(inicio, len(filas)):
         t = filas[i]
         if i in lugares and not en_anexo:
