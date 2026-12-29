@@ -3,10 +3,10 @@ materia: laboral
 titulo: Despido y registración en el empleo privado en Tierra del Fuego
 estado: borrador
 alias: laboral, despido, contrato de trabajo, derecho del trabajo
-articulos: ley-nac-20744 9, 12, 15, 20, 23, 52, 55, 57, 58, 67, 74, 80, 092-bis, 121, 123, 124, 125, 128, 132-bis, 140, 145, 150, 155, 156, 178, 182, 196, 201, 213, 218, 219, 220, 231, 232, 233, 234, 240, 241, 242, 243, 244, 245, 245-bis, 246, 247, 252, 255, 255-bis, 256, 257, 260, 276, 277; ley-nac-24013 007-ter, 007-quater, 98, 104, 113, 115; ley-nac-11544 1; ley-nac-27742 99, 100; ley-nac-27802 55, 58, 64, 68, 168, 171; ley-nac-23551 48, 50, 52; ley-tdf-147 80, 329, 360, 362, 365, 407, 431, 638, 639, 640, 641, 642, 643, 644, 645, 646, 647, 648; ley-tdf-110 53; ley-tdf-162 13; ley-tdf-804 7, 18, 21
+articulos: ley-nac-20744 9, 12, 15, 20, 23, 52, 55, 57, 58, 63, 66, 67, 68, 69, 70, 71, 74, 75, 80, 81, 84, 85, 86, 87, 88, 092-bis, 121, 123, 124, 125, 128, 131, 132-bis, 133, 135, 140, 145, 150, 154, 155, 156, 178, 182, 196, 201, 203, 208, 209, 210, 211, 212, 213, 218, 219, 220, 221, 222, 223, 223-bis, 224, 231, 232, 233, 234, 240, 241, 242, 243, 244, 245, 245-bis, 246, 247, 252, 255, 255-bis, 256, 257, 260, 276, 277; ley-nac-24013 007-ter, 007-quater, 98, 104, 113, 115; ley-nac-11544 1; ley-nac-27742 99, 100; ley-nac-27802 55, 58, 64, 68, 168, 171; ley-nac-23551 48, 50, 52; ley-tdf-147 80, 329, 360, 362, 365, 407, 431, 638, 639, 640, 641, 642, 643, 644, 645, 646, 647, 648; ley-tdf-110 53; ley-tdf-162 13; ley-tdf-804 7, 18, 21
 ---
 
-Esta guía cubre el despido y la registración irregular del trabajador privado regido por la Ley de Contrato de Trabajo (LCT). No sirve para empleo público, accidentes de trabajo, casas particulares, trabajo agrario ni construcción: tienen régimen propio.
+Esta guía cubre el despido, la registración irregular y, si el cliente es el empleador, los conflictos durante la relación, del trabajador privado regido por la Ley de Contrato de Trabajo (LCT). No sirve para empleo público, accidentes de trabajo, casas particulares, trabajo agrario ni construcción: tienen régimen propio.
 
 Todo lo que nace de una misma relación laboral contra el mismo empleador es un solo problema: despido, fecha de ingreso o sueldo mal registrados, horas extra, salarios, aguinaldo, vacaciones y certificado de trabajo. Va en un solo telegrama y en una sola demanda. Se separa solo si el reclamo es contra otra persona o va por otra vía, como un accidente de trabajo.
 
@@ -97,20 +97,109 @@ Los plazos del juicio son en días hábiles judiciales (Ley 147, art. 168.2).
 
 ### Si el cliente es el empleador
 
-#### Qué preguntarle
+La consulta suele llegar mucho antes que un telegrama: «me está robando», «no me hace caso», «¿lo puedo sancionar?». El objetivo es resolver el problema con la medida más chica que alcance, y dejarlo escrito. Así se evita el juicio o, si llega, la empresa lo enfrenta con pruebas. No todo termina en un despido ni en una demanda, y recomendar «por ahora no hacer nada, solo anotarlo» es una respuesta válida.
 
-1. ¿Ya despidió o lo está pensando? Si ya salió la carta, copiarla palabra por palabra, con el día en que se recibió.
-2. ¿Qué pasó exactamente? Día, hora, lugar, quiénes estaban y cuándo se enteró la empresa.
-3. ¿Cómo se prueba? Testigos, cámaras, mensajes, planillas, sumario interno. ¿Se le pidió un descargo al trabajador?
-4. ¿Qué sanciones previas tuvo, cómo se notificaron y si las cuestionó? ¿Ya se lo sancionó por este mismo hecho?
-5. ¿Está registrado en ARCA con la fecha de ingreso, la categoría, la jornada y el sueldo reales? ¿Cobraba algo fuera del recibo?
-6. ¿Están depositados los aportes que se le retuvieron?
-7. ¿Hay embarazo, maternidad, licencia por enfermedad, cargo o candidatura gremial, o un reclamo reciente?
-8. ¿Qué telegramas mandó el trabajador, qué día llegaron y qué se contestó?
-9. ¿Qué se le pagó al irse y cómo? ¿Se le entregó o se puso a su disposición el certificado?
-10. ¿Cuántos trabajadores tiene la empresa y a cuántos alcanza la medida?
+#### Qué preguntarle en la primera consulta
+
+1. ¿Qué pasó exactamente? Día, hora, lugar, quiénes estaban y cuándo se enteró la empresa.
+2. ¿Qué quiere lograr: que cambie la conducta, que se vaya, recuperar algo o cuidarse por si reclama?
+3. ¿Ya hizo algo? Una charla, un mensaje, una sanción, un descuento, una acusación delante de otros.
+4. ¿Cómo se prueba? Testigos, cámaras, mensajes, planillas, inventarios. ¿El trabajador sabía que existían esos controles?
+5. ¿Es la primera vez? ¿Qué sanciones tuvo, cómo se notificaron y si las cuestionó?
+6. ¿Había una regla o una orden clara, y se la exige a todos por igual?
+7. ¿Qué antigüedad, tareas, categoría y convenio tiene?
+8. ¿Está registrado con la fecha, la jornada y el sueldo reales? ¿Cobra algo fuera del recibo? ¿Están depositados los aportes?
+9. ¿Hay embarazo, maternidad, licencia por enfermedad, cargo o candidatura gremial, o un reclamo reciente?
+
+Las preguntas 8 y 9 van siempre, aunque el cliente no las vea relacionadas: si algo está mal registrado, cualquier sanción puede despertar ese reclamo, y si hay una protección especial cambia lo que se puede hacer.
+
+#### Cómo se maneja cualquier conflicto
+
+1. Juntar la prueba antes de hablar con el trabajador: guardar los videos, hacer el inventario, anotar quién vio qué.
+2. Pedirle su versión por escrito, con un plazo corto. La LCT no lo exige, pero ayuda: muestra buena fe (LCT, art. 63) y a veces aclara todo.
+3. Elegir la medida proporcionada a la falta (LCT, art. 67). Comparar siempre tres caminos: corregir y seguir, sancionar, o terminar la relación, con el costo y el riesgo de cada uno.
+4. Actuar pronto. Dejar pasar el tiempo sin motivo debilita la medida. Si hace falta investigar, dejar constancia de cuándo empezó, qué se hizo y cuándo terminó.
+5. Notificar por escrito y con constancia de recepción. Si no quiere firmar, carta documento.
+6. Un hecho, una sola sanción.
+7. Tratar igual a quienes hicieron lo mismo (LCT, art. 81).
+8. No acusar en público, no presionar para que renuncie y no descontar por cuenta propia.
+
+#### Cómo se sanciona
+
+- De menor a mayor: llamado de atención o apercibimiento por escrito, suspensión, despido. No es una escalera obligatoria: una falta muy grave puede ir directo al último paso, y una leve no lo justifica.
+- Mirar primero el convenio colectivo de la actividad y el reglamento de la empresa: pueden fijar pasos o topes propios (LCT, art. 68). Si el convenio no está en la Biblioteca, decirlo y pedirlo.
+- La nota dice qué hizo, qué día, a qué hora, dónde, qué deber incumplió, qué sanción se aplica y qué se espera de ahí en más.
+- La suspensión necesita justa causa, plazo fijo y aviso por escrito (LCT, arts. 218 y 219). Las disciplinarias no pueden pasar de 30 días en un año, contado desde la primera (LCT, art. 220). Si una suspensión excede su plazo, o todas juntas pasan de 90 días en ese año, el trabajador que no las aceptó puede considerarse despedido (LCT, art. 222).
+- El trabajador tiene 30 días corridos para cuestionarla; después queda consentida (LCT, art. 67). Si la suspensión no cumplió con la causa, el plazo o el aviso y él la impugnó, se le pagan esos días (LCT, art. 223).
+- Está prohibido sancionar con multas o descuentos (LCT, art. 131), o cambiando la categoría, el horario o el lugar como castigo (LCT, art. 69).
+
+#### Consultas típicas
+
+**«Creo que me está robando»**
+
+- Separar la sospecha de la prueba. Con sospecha sola no se sanciona, no se despide y no se acusa: se controla y se documenta.
+- Los controles tienen que ser conocidos por el personal (LCT, art. 71). Los de salida o de bolsos cuidan la dignidad, son discretos y alcanzan a todos por selección automática (LCT, art. 70). No poner una cámara oculta ni revisarle a él solo sin consultarlo antes con el abogado.
+- Con prueba: descargo, y decisión pronta. Si se despide, la carta cuenta el hecho, no dice solo «robo» ni «pérdida de confianza» (LCT, art. 243).
+- La denuncia penal es una decisión aparte. No es requisito para despedir, y tiene riesgo: si se lo suspende por esa denuncia y después se la desestima o lo sobreseen, hay que reincorporarlo y pagarle los sueldos perdidos, o él puede considerarse despedido (LCT, art. 224). Consultar con un penalista antes de presentarla.
+- Si hay que apartarlo mientras se averigua y no hay denuncia, lo prudente es hacerlo con goce de sueldo, por escrito y por pocos días.
+- No descontarle el faltante del sueldo (LCT, art. 131). Si no alcanza la prueba, comparar seguir con más control, un despido sin causa o un acuerdo.
+
+**«No hace lo que le digo»**
+
+- Primero ver si la orden era válida. El trabajador debe cumplir las órdenes sobre el modo de hacer su trabajo (LCT, art. 86). No está obligado, salvo excepciones, a hacer horas extra (LCT, art. 203), ni a aceptar cambios que alteren lo esencial del contrato (LCT, art. 66), y puede negarse si hay peligro inminente por falta de seguridad (LCT, art. 75).
+- Si era válida: repetir la orden por escrito, clara y con plazo. Si no cumple, apercibimiento; si insiste, suspensión. Los antecedentes escritos son los que después sostienen un despido.
+- Si hubo insultos, amenazas o violencia, es otra falta y se evalúa por su gravedad.
+
+**«Falta o llega tarde»**
+
+- Asistir puntualmente es un deber (LCT, art. 84). Registrar cada caso, pedir la justificación y sancionar de a poco. El tiempo no trabajado sin justificar no se paga; eso no es una multa.
+- Si dejó de venir, no darlo por renunciado (LCT, art. 58). Intimarlo a volver, con un plazo y por un medio que deje constancia (LCT, art. 244). Contar el plazo desde que recibe la intimación y esperar a que venza. Si contesta y da una razón, revisar antes de despedir.
+
+**«Trae certificados médicos y no le creo»**
+
+- Tiene que avisar en la primera jornada en que no puede ir (LCT, art. 209). El certificado lleva diagnóstico, tratamiento y días de reposo, y firma digital (LCT, art. 210).
+- La respuesta es el control médico, no la sanción. La empresa manda a su médico y el trabajador debe someterse. Si los médicos no coinciden, se puede pedir una junta médica oficial, donde la autoridad del trabajo la tenga habilitada, o el dictamen de una institución reconocida, que paga la empresa (LCT, art. 210). Averiguar si en la Provincia hay junta habilitada: no está confirmado.
+- No dejar de pagar por una sola inasistencia al control. Darle enseguida otro turno, por escrito.
+- Un certificado adulterado es otra cosa: es una falta grave, y hay que pedirle al médico que confirme por escrito.
+- El sueldo por enfermedad se paga 3 o 6 meses según la antigüedad, y el doble si tiene familia a cargo (LCT, art. 208). Después se guarda el puesto un año (LCT, art. 211). Si vuelve con menos capacidad, ver el art. 212.
+
+**«Trabaja mal» o «rinde poco»**
+
+- Debe trabajar con diligencia (LCT, art. 84), pero hay que poder medirlo. Fijar por escrito qué se espera, dar los medios y un plazo, y volver a evaluar. Sin eso, un despido con causa es difícil de sostener.
+
+**«Rompió algo» o «falta plata en la caja»**
+
+- Responde solo si hubo intención o culpa grave (LCT, art. 87). El desgaste normal no se le cobra (LCT, art. 86).
+- No se le descuenta. Si el daño fue grave e intencional en instalaciones, herramientas o materiales, se consigna ante el juez el porcentaje permitido del sueldo, y la acción vence a los 90 días (LCT, arts. 133 y 135). Es un plazo corto: avisar en la primera consulta.
+
+**«Se pelea con un compañero» o «hay una denuncia de acoso»**
+
+- Actuar el mismo día: separar a las personas sin perjudicar a quien denuncia, tomar la versión de cada una y de los testigos por separado, y guardar reserva. La empresa debe cuidar la seguridad en el trabajo (LCT, art. 75). No hacer nada también genera responsabilidad.
+
+**«Trabaja para la competencia» o «pasa información»**
+
+- No puede negociar por su cuenta en perjuicio de la empresa sin autorización (LCT, art. 88), y debe guardar reserva (LCT, art. 85). Otro empleo, por sí solo, no alcanza: hay que mostrar el perjuicio o la información revelada.
+
+**«Quiero cambiarle el horario, las tareas o el lugar»**
+
+- Se puede si no toca lo esencial del contrato ni le causa un perjuicio material (LCT, art. 66). Avisar por escrito, con tiempo y con el motivo real de la empresa. Si el cambio le suma gastos o viaje, ofrecer compensarlo o acordarlo por escrito.
+- Si el trabajador intima a dejarlo sin efecto, no ignorarlo: puede considerarse despedido (LCT, art. 66). Muchas veces conviene volver atrás.
+
+**«Bajó el trabajo y no puedo pagarles a todos»**
+
+- Antes de despedir: vacaciones en fecha legal, con 30 días de aviso escrito (LCT, art. 154); suspensión por falta de trabajo, hasta 30 días por año (LCT, art. 220) y en el orden de antigüedad que fija el art. 221; o suspensiones acordadas con una suma compensatoria y homologadas (LCT, art. 223 bis). Si alcanza a mucha gente, ver el procedimiento de crisis más abajo.
+
+**«Lo tengo en negro» o «cobra una parte por afuera»**
+
+- Es lo primero que hay que resolver, antes de cualquier sanción. Sin registro se presume cierto lo que diga el trabajador (LCT, art. 55). Calcular lo que se debe y regularizar con la fecha y el sueldo reales. No despedir para evitarlo.
+
+**«Quiero que se vaya, pero bien»**
+
+- Comparar el despido sin causa con un acuerdo (LCT, art. 241). La renuncia tiene que ser libre y por telegrama o ante la autoridad del trabajo (LCT, art. 240). No pedirle ni sugerirle que renuncie bajo presión: es un juicio probable, y el acuerdo es más seguro.
 
 #### Antes de despedir
+
+El despido es el último recurso. Si se llega acá, se decide con las preguntas de la primera consulta ya contestadas.
 
 - La salida se elige por lo que se puede probar:
 
@@ -125,17 +214,16 @@ Los plazos del juicio son en días hábiles judiciales (Ley 147, art. 168.2).
 
 - Lo ya ganado se paga siempre: días trabajados, aguinaldo proporcional y vacaciones (LCT, arts. 74, 123 y 156).
 - Calcular primero cuánto costaría el despido si el juez no acepta la causa. Ese número va en la recomendación.
-- La sanción tiene que ser proporcionada a la falta (LCT, art. 67). Antes de despedir por una falta aislada, preguntarse si alcanzaba con una suspensión, que lleva justa causa, plazo fijo y aviso por escrito, y no pasa de 30 días por año (LCT, arts. 218 a 220).
+- Antes de despedir por una falta aislada, preguntarse si alcanzaba con una suspensión. Es lo primero que va a mirar el juez.
 - Un solo hecho puede alcanzar si es grave y está probado. El Superior Tribunal dejó firme un despido por gritos y amenazas de un empleado de una empresa de seguridad: «Hancherek», expte. 2429/16.
 - La carta de despido cuenta el hecho concreto: qué hizo, qué día, a qué hora, dónde y ante quién. Después no se puede cambiar ni agregar otra causa (LCT, art. 243). En «Hancherek» se aceptó una carta que decía el lugar, la fecha, la hora, la persona agredida y las amenazas. «Pérdida de confianza», sola, no cuenta ningún hecho.
-- Abandono de trabajo: primero se intima a volver, con un plazo, por un medio que deje constancia (LCT, art. 244). Si el trabajador contesta y da una razón, revisar antes de despedir. El silencio no equivale a una renuncia (LCT, art. 58); la renuncia vale por telegrama o ante la autoridad del trabajo (LCT, art. 240).
 - Bloqueo o toma del establecimiento: antes de despedir hay que intimar a que cese, salvo que haya daños a personas o cosas (LCT, art. 242).
 - El despido no se puede retirar sin acuerdo del trabajador (LCT, art. 234).
 
-#### Cuándo frenar y avisarle al abogado
+#### Cuándo frenar y revisar con más cuidado
 
 - Embarazo o maternidad: si se despide en los siete meses y medio anteriores o posteriores al parto, y el embarazo estaba notificado, se presume que fue por eso. La empresa tiene que probar otra causa o paga un año de sueldos más (LCT, arts. 178 y 182).
-- Delegado o representante gremial: no se lo puede despedir, suspender ni cambiarle las condiciones sin que antes un juez lo autorice. El candidato notificado está protegido por seis meses (Ley 23.551, arts. 48, 50 y 52).
+- Delegado o representante gremial: no se lo puede despedir, suspender ni cambiarle las condiciones sin que antes un juez lo autorice. Vale también para una sanción chica. El candidato notificado está protegido por seis meses (Ley 23.551, arts. 48, 50 y 52).
 - Licencia por enfermedad: si se despide durante el período pago, se suman los sueldos hasta el alta o hasta el fin de ese período (LCT, art. 213).
 - Discriminación: el motivo lo tiene que probar quien lo alega. Si se prueba, la indemnización sube entre 50% y 100% (LCT, art. 245 bis).
 - Despidos o suspensiones de varias personas por crisis: si alcanzan a más del 15% del personal, en una empresa de menos de 400 trabajadores, primero va el procedimiento preventivo de crisis. Mientras dura no se pueden ejecutar (Ley 24.013, arts. 98 y 104).
@@ -177,16 +265,31 @@ Los plazos del juicio son en días hábiles judiciales (Ley 147, art. 168.2).
 - La condena se actualiza por IPC más 3% anual desde que se debía cada suma (LCT, art. 276). Incluir ese costo al comparar juicio con acuerdo.
 - Pago en cuotas de la sentencia: el art. 277 permite hasta 6 para una gran empresa y hasta 12 para una pyme. Está suspendido por cautelares de otras jurisdicciones, igual que el art. 20: el abogado verifica si rige acá.
 
+#### Qué dijeron los jueces
+
+Fuera de «Hancherek», estos fallos son de Mendoza y de Córdoba. No hay uno fueguino leído sobre estos puntos: sirven para orientar y para citar aclarando de dónde son. Se leyó cómo votó la mayoría.
+
+- Demora: en «Martínez c/ Operadora de Estaciones de Servicio» (Suprema Corte de Mendoza, 05/04/2024) la falta de contemporaneidad alcanzó para que el despido fuera ilegítimo. En «Acchura c/ ESI Gas» (misma Corte, 26/05/2026) se aceptó un despido hecho unas tres semanas después de que la empresa pudo ver la causa penal, y se dijo que el poco valor de lo sustraído no lo impide. El voto que exigía un descargo previo quedó en minoría.
+- Causa penal: en «Giraudo c/ FADEA» (Tribunal Superior de Córdoba, 01/07/2024) el trabajador fue absuelto y la empresa tuvo que indemnizar. Pesaron la antigüedad, la falta de sanciones previas y la demora.
+- Antecedentes: en «Carvajal Ortega c/ Dinosaurio» (Suprema Corte de Mendoza, 10/11/2026) se validó, por mayoría, un despido por incumplimientos probados sumados a sanciones anteriores. En «Busto c/ Ramero» (misma Corte, 18/06/2025) pasó lo contrario: había conflicto, pero la empresa debió sancionar antes con algo menor.
+- Doble sanción: no se puede despedir por un hecho ya sancionado: «Aguilera Moreno c/ Alimentos de Cuyo» (Séptima Cámara del Trabajo de Mendoza, 15/06/2017).
+- Abandono: no lo hay si se despide antes de que venza el plazo, contado desde que el trabajador recibió la intimación: «Montaña c/ TN Cuyana» (Suprema Corte de Mendoza, 27/11/2025). Sí lo hubo cuando la junta médica oficial le dio el alta y él no volvió: «Martínez c/ Autotransportes Iselin» (misma Corte, 04/08/2025).
+- Control médico: en «Fernández c/ Fecovita» (misma Corte, 14/04/2026) perdió la empresa que dejó de pagar porque la trabajadora faltó a un control, cuando ella había pedido enseguida otro turno.
+- Certificado adulterado: justificó el despido en «Pacheco c/ Rumbo» (Primera Cámara del Trabajo de Mendoza, 18/12/2014).
+- Cambio de lugar: en «Azcurra c/ Productos Agrícolas Mercedes» (Suprema Corte de Mendoza, 28/07/2026) el traslado que sumaba 44 kilómetros por día, sin compensación ni necesidad probada, justificó que el trabajador se considerara despedido. Juzgó también el perjuicio moral; el art. 66 de hoy habla solo del material.
+
 #### Lo que no está resuelto
 
-- Cuánto puede tardar la empresa en despedir desde que se entera, y si puede despedir por un hecho que ya sancionó. La LCT no lo dice en los artículos leídos y no hay un fallo fueguino leído. Buscarlo antes de recomendar, y avisar que está sin confirmar.
+- La LCT no fija cuántos días tiene la empresa para sancionar desde que se entera. Decir que se resuelve caso por caso y no dar un número.
+- La LCT no regula una suspensión para investigar cuando no hay denuncia penal. Por eso se aconseja que sea paga y breve.
 - El régimen para regularizar trabajadores (Ley 27.802, arts. 168 a 171) alcanzaba solo a relaciones vigentes y, según la prensa, venció el 28 de noviembre de 2026. Verificar en ARCA si se prorrogó antes de proponerlo.
 
 ## Qué escritos se usan
 
 - Trabajador: un solo telegrama laboral, que es gratuito (Ley 23.789; Decreto 150/96); la denuncia de la irregularidad ante ARCA; el reclamo ante el Ministerio de Trabajo provincial, si conviene; la demanda con todos los rubros, la liquidación y la prueba; la cautelar; la liquidación y la ejecución de sentencia.
 - La cautelar va junto con la demanda o antes: lo elige el abogado.
-- Empleador: sanción o intimación; carta documento que contesta, o que despide con la causa clara; puesta a disposición de la liquidación y del certificado; demanda de consignación; contestación en la audiencia, con las excepciones; ofrecimiento de prueba.
+- Empleador, antes del conflicto: orden por escrito, pedido de descargo, apercibimiento, suspensión con causa y plazo, intimación a volver o a cumplir, citación al control médico, aviso de cambio de tareas u horario, acuerdo.
+- Empleador, con el conflicto abierto: carta documento que contesta, o que despide con la causa clara; puesta a disposición de la liquidación y del certificado; demanda de consignación; contestación en la audiencia, con las excepciones; ofrecimiento de prueba.
 - Ambos: acuerdo para homologar, apelación, contestación de la apelación.
 
 ## Dónde buscar
@@ -215,4 +318,5 @@ Revisar la fecha de cada fallo: uno anterior al 6 de marzo de 2026 puede aplicar
   - Ley 162: https://www.argentina.gob.ar/normativa/provincial/ley-162-123456789-0abc-defg-446-0000vvorpyel/actualizacion
   - Ley 804: https://www.argentina.gob.ar/normativa/provincial/ley-804-123456789-0abc-defg-003-1000vvorpyel/actualizacion
 - Fallos del Superior Tribunal, leídos completos: 3188/23 (https://justierradelfuego.gov.ar/wp-content/uploads/2024/10/3188Venegas.pdf) y 2429/16 (https://justierradelfuego.gov.ar/wp-content/uploads/2023/05/Hancherek-2429-16-SR.pdf).
+- Fallos de otras provincias, con el texto completo en la app: «Martínez» (https://www2.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=10330054088), «Acchura» (https://wwwnoti.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=12068599757), «Giraudo» (https://drive.google.com/file/d/1kY9giUWnDIAWFQNvNwscgVt8o61v5hE-/view?usp=sharing), «Busto» (https://www2.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=11300961256), «Carvajal Ortega» (https://wwwnoti.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=12512101307), «Aguilera Moreno» (https://www2.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=5568327179), «Montaña» (https://wwwnoti.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=11678179687), «Martínez c/ Iselin» (https://wwwnoti.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=11398179545), «Fernández» (https://wwwnoti.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=11968457757), «Pacheco» (https://www2.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=3998309922) y «Azcurra» (https://wwwnoti.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=12181740002).
 - Prensa, solo como aviso, no para citar en un escrito: el fin de la regularización (https://www.mdzol.com/economia/2026/11/10/quedan-tres-semanas-para-blanquear-empleados-que-pasa-el-29-de-noviembre-con-los-que-no-lo-hicieron-1994243.html); el fallo de la Corte (https://metajuridico.com/fallo-corte-suprema-art-55-ley-27802/) y las cautelares (https://www.infobae.com/politica/2026/12/22/la-reforma-laboral-sumo-otro-reves-judicial-dos-articulos-fueron-suspendidos-a-pedido-de-un-colegio-publico-de-abogados/).
