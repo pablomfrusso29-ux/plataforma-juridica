@@ -12,6 +12,7 @@ import { cuidadosDelCliente } from '@/lib/avisosCliente';
 import { casosPorUrgencia, sucesosDelCaso, type CasoConProximo, type CasoDeLista, type ConsultaDeLista } from '@/lib/clientes';
 import { borrarCliente, clienteConPendientes, honorariosDeCliente, paraContactar } from '@/lib/datos';
 import { nombreDeEtapa } from '@/lib/etapas';
+import { empezarCaso } from '@/lib/empezar-caso';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
 import { numeroDeWhatsApp } from '@/lib/mensajeCliente';
 import { mesDe, nombreMes, resumenDelMes } from '@/lib/honorarios';
@@ -30,6 +31,7 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
   /** El enlace que tocó y no se abrió, y de qué cliente era. */
   const [frenado, setFrenado] = useState<{ clienteId: string; url: string } | null>(null);
   const [verCerrados, setVerCerrados] = useState(false);
+  const [empezando, setEmpezando] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
 
   if (cargando && !datos) {
@@ -88,12 +90,20 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
             <Boton titulo="Llamar" variante="secundario" chico onPress={() => contactar(`tel:${telefono}`)} />
           ) : null}
           <Boton
-            titulo="Nuevo caso"
-            variante="secundario"
+            titulo="Empezar un caso"
             chico
-            onPress={() => router.push({ pathname: '/clientes/[clienteId]/casos/nuevo', params })}
+            cargando={empezando}
+            onPress={async () => {
+              setEmpezando(true);
+              setErrorAccion(null);
+              try {
+                await empezarCaso(clienteId);
+              } catch (e) {
+                setErrorAccion(e instanceof Error ? e.message : String(e));
+              }
+              setEmpezando(false);
+            }}
           />
-          <Boton titulo="Analizar un caso" chico onPress={() => router.push({ pathname: '/clientes/analizar', params })} />
         </>
       }>
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
@@ -111,7 +121,7 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
       <Lista titulo="Sus casos, por lo próximo que hay que hacer">
         {abiertos.length === 0 ? (
           <Fila>
-            <TextoSuave>No hay casos abiertos. Se abren desde una consulta, o a mano con «Nuevo caso».</TextoSuave>
+            <TextoSuave>No hay casos abiertos. Tocá «Empezar un caso» y cargá la entrevista.</TextoSuave>
           </Fila>
         ) : null}
         {abiertos.map((x) => (
@@ -129,23 +139,15 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
       </Lista>
 
       <Par>
-        <Seccion titulo="Consultas">
+        <Seccion titulo="Entrevistas y análisis">
           {c.consultas.length === 0 ? (
             <TextoSuave>
-              Subí el audio de WhatsApp o la entrevista: la consulta te propone los problemas jurídicos y el camino para cada uno.
+              Cada caso que empieces queda acá, para seguirlo donde lo dejaste.
             </TextoSuave>
           ) : null}
           {c.consultas.map((q) => (
             <FilaConsulta key={q.id} q={q} clienteId={clienteId} />
           ))}
-          <View style={{ flexDirection: 'row' }}>
-            <Boton
-              titulo="Nueva consulta"
-              variante="secundario"
-              chico
-              onPress={() => router.push({ pathname: '/clientes/[clienteId]/consultas/nueva', params })}
-            />
-          </View>
         </Seccion>
         <Contacto c={c} />
       </Par>
@@ -267,9 +269,9 @@ function FilaConsulta({ q, clienteId }: { q: ConsultaDeLista; clienteId: string 
           {q.analisis_estado === 'generando' ? <Etiqueta texto="Analizando…" tono="primario" /> : null}
           {!q.analisis_estado ? <Etiqueta texto="Sin analizar" /> : null}
           {propuestos > 0 ? (
-            <Etiqueta texto={`${propuestos} ${propuestos === 1 ? 'problema por decidir' : 'problemas por decidir'}`} tono="urgente" />
+            <Etiqueta texto={`${propuestos} ${propuestos === 1 ? 'problema por validar' : 'problemas por validar'}`} tono="urgente" />
           ) : null}
-          {aceptados > 0 ? <Etiqueta texto={`${aceptados} ${aceptados === 1 ? 'caso abierto' : 'casos abiertos'}`} tono="ok" /> : null}
+          {aceptados > 0 ? <Etiqueta texto={`${aceptados} ${aceptados === 1 ? 'problema validado' : 'problemas validados'}`} tono="ok" /> : null}
         </View>
       </Pressable>
     </Item>

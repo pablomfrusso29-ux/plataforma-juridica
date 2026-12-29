@@ -27,6 +27,7 @@ export function Presentar({
   expedienteId = null,
   paso = null,
   faltan,
+  boton = 'Marcar como presentado',
   antes,
   onCambio,
 }: {
@@ -42,6 +43,7 @@ export function Presentar({
   paso?: string | null;
   /** Cuántas marcas «[completar: …]» quedan en el texto. */
   faltan: number;
+  boton?: string;
   /** Guarda lo que falte del texto antes de marcarlo. */
   antes: () => Promise<void>;
   onCambio: () => Promise<void>;
@@ -94,7 +96,7 @@ export function Presentar({
   if (!datos) {
     return (
       <View style={{ gap: 6, alignItems: 'flex-start' }}>
-        <Boton titulo="Marcar como presentado" chico cargando={abriendo} onPress={abrir} />
+        <Boton titulo={boton} variante="secundario" chico cargando={abriendo} onPress={abrir} />
         {error ? <Aviso texto={error} /> : null}
       </View>
     );

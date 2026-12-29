@@ -48,10 +48,11 @@ export default function Hoy() {
           <Contador numero={semana.length} texto="Próximos 7 días" />
           <Boton
             titulo="Llegó una cédula"
+            variante="secundario"
             chico
             onPress={() => router.push({ pathname: '/cedula', params: { nueva: String(Date.now()) } })}
           />
-          <Boton titulo="Analizar un caso" variante="secundario" chico onPress={() => router.push('/clientes/analizar')} />
+          <Boton titulo="Empezar un caso" chico onPress={() => router.push('/clientes/analizar')} />
         </>
       }>
       {error ? <Aviso texto={`No se pudo cargar la agenda: ${error}`} /> : null}
@@ -65,7 +66,7 @@ export default function Hoy() {
             {datos && lista.length === 0 ? (
               <Tarjeta>
                 <Text style={{ fontSize: 16, fontWeight: '700', color: color.texto }}>Sin vencimientos esta semana</Text>
-                <TextoSuave>Al abrir un caso desde el análisis, su plazo se agenda solo. Los demás se cargan desde cada caso.</TextoSuave>
+                <TextoSuave>Al validar los problemas de un caso, su plazo se agenda solo. Los demás se cargan desde cada caso.</TextoSuave>
               </Tarjeta>
             ) : null}
             <Grupo titulo="Atrasados" lista={atrasados} hoy={hoy} onCambio={recargar} />

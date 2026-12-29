@@ -105,8 +105,8 @@ export function errorDelTablero(
   p: Pick<Problema, 'tablero_estado' | 'tablero_error' | 'tablero_iniciado_at'>,
   ahora: number,
 ): string | null {
-  if (p.tablero_estado === 'error') return p.tablero_error ?? 'No se pudo armar el tablero.';
-  if (tableroTrabado(p, ahora)) return 'El armado del tablero se cortó antes de terminar.';
+  if (p.tablero_estado === 'error') return p.tablero_error ?? 'No se pudo completar el análisis.';
+  if (tableroTrabado(p, ahora)) return 'El análisis se cortó antes de terminar.';
   return null;
 }
 

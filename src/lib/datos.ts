@@ -896,11 +896,18 @@ export async function crearConsultaParaAnalizar(datos: {
   );
 }
 
-/** Consultas del cliente (o del caso) que se pueden seguir analizando. */
-export async function consultasParaAnalizar(clienteId: string, casoId?: string | null): Promise<Consulta[]> {
-  let q = supabase.from('consultas').select('*').eq('cliente_id', clienteId);
-  if (casoId) q = q.eq('caso_id', casoId);
-  return o(await q.order('fecha', { ascending: false }).order('created_at', { ascending: false }).limit(10));
+/** El caso recién abierto que todavía no tiene relato, audios, documentos ni análisis. */
+export async function consultaSinEmpezar(clienteId: string, casoId: string | null, titulo: string): Promise<string | null> {
+  const q = supabase
+    .from('consultas')
+    .select('id, entrevistas(id), consulta_documentos(id)')
+    .eq('cliente_id', clienteId)
+    .eq('titulo', titulo)
+    .is('relato', null)
+    .is('analisis_estado', null);
+  const r = await (casoId ? q.eq('caso_id', casoId) : q.is('caso_id', null));
+  const lista = o(r) as unknown as { id: string; entrevistas: unknown[]; consulta_documentos: unknown[] }[];
+  return lista.find((c) => c.entrevistas.length === 0 && c.consulta_documentos.length === 0)?.id ?? null;
 }
 
 export type EntrevistaDeCliente = Pick<
