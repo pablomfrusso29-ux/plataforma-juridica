@@ -22,6 +22,7 @@ import { comoLlamaAlCliente, completarDatos, DONDE_SE_CARGA, NOMBRE_DATO, pendie
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { hoyISO } from '@/lib/fechas';
 import type { Liquidacion } from '@/lib/liquidacion';
+import { enContraParaAvisar } from '@/lib/pedido-escrito';
 import { AVISO_PROYECTO, MARCA_FALTA } from '@/lib/redaccion';
 import type { FuenteProblema, Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
@@ -124,6 +125,7 @@ export function Escrito({
   }
 
   const citadas = fuentes.filter((f) => e.fuentes_ids.includes(f.id));
+  const enContra = enContraParaAvisar(fuentes, e.tipo);
   // Lo presentado se muestra tal como salió.
   const redactado = presentado ? (e.texto ?? '') : acortarCitas(e.texto ?? '', citadas);
   const completado = completarDatos(texto ?? redactado, (!presentado && cargados) || {}, comoLlamaAlCliente(e));
@@ -258,6 +260,17 @@ export function Escrito({
                   <Boton titulo="Datos del cliente" variante="secundario" chico onPress={() => router.push({ pathname: '/clientes/[clienteId]/editar', params: { clienteId } })} />
                 ) : null}
               </View>
+            </Caja>
+          ) : null}
+          {enContra.length > 0 ? (
+            <Caja titulo={`En contra, solo para vos (${enContra.length})`} detalle="La otra parte puede citarlos. No van en lo que se redacta desde ahora." tono="amarillo">
+              {enContra.map((f) => (
+                <Item key={f.id}>
+                  <Enlace texto={nombreConFecha(f)} onPress={() => setVista(f)} />
+                  <TextoSuave>{f.por_que}</TextoSuave>
+                  {!presentado && e.fuentes_ids.includes(f.id) ? <TextoSuave>Este escrito todavía lo cita. Para sacarlo, volvé a redactarlo o borralo con «Corregir».</TextoSuave> : null}
+                </Item>
+              ))}
             </Caja>
           ) : null}
           <Caja titulo={`Normas y fallos citados (${citadas.length})`}>

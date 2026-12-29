@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { indicacionesDelEscrito, LARGO_INDICACIONES } from './pedido-escrito';
+import { enContraParaAvisar, indicacionesDelEscrito, LARGO_INDICACIONES } from './pedido-escrito';
+import type { FuenteProblema } from './tipos';
 
 const largo = 'palabra '.repeat(400);
 
@@ -29,4 +30,14 @@ test('lo ya presentado va como un hecho con su fecha; los borradores no', () => 
   assert.ok(t.includes('«Telegrama laboral: rechazo del despido»') && /29\/12/.test(t));
   assert.ok(!t.includes('Borrador viejo') && t.length <= LARGO_INDICACIONES);
   assert.ok(!indicacionesDelEscrito(p, 'demanda').includes('Ya se presentó'));
+});
+
+test('lo que está en contra no se cita en el escrito del cliente y se avisa aparte', () => {
+  const p = { titulo: 'Despido', materia: 'Laboral', contraargumentos: [] };
+  assert.ok(indicacionesDelEscrito(p, 'demanda').includes('en_contra no los cites'));
+  assert.ok(!indicacionesDelEscrito(p, 'dictamen-juridico').includes('en_contra no los cites'));
+  const f = (id: string, clase: string, posicion: string, decision: string | null = null) => ({ id, clase, posicion, decision }) as FuenteProblema;
+  const fs = [f('a', 'Fallos', 'en_contra'), f('b', 'Fallos', 'a_favor'), f('c', 'Fallos', 'en_contra', 'descartada'), f('d', 'Normativa', 'en_contra')];
+  assert.deepEqual(enContraParaAvisar(fs, 'demanda').map((x) => x.id), ['a']);
+  assert.deepEqual(enContraParaAvisar(fs, 'dictamen-juridico'), []);
 });

@@ -6,15 +6,20 @@ import { BLOQUES as ALIMENTOS, esDeAlimentos } from './escritos/demanda-alimento
 import { BLOQUES as CUIDADO, esDeCuidado } from './escritos/demanda-cuidado';
 import { BLOQUES as DIVORCIO, esDeDivorcio } from './escritos/demanda-divorcio';
 import { formatoCorto } from './fechas';
-import type { EscritoProblema, Problema } from './tipos';
+import type { EscritoProblema, FuenteProblema, Problema } from './tipos';
 
 export const LARGO_INDICACIONES = 2000;
+
+const CONTRARIAS = 'Los fallos, dictámenes y doctrina marcados en_contra no los cites ni los nombres: el abogado los ve aparte. Una norma en contra sí se contesta.';
+/** Lo que firma la administración pesa las dos posiciones: ahí lo contrario se cita. */
+const CONTRARIAS_ADMINISTRACION = 'Si una fuente es contraria, citala y explicá por qué se aplica o no.';
+const DE_LA_ADMINISTRACION = ['dictamen-juridico', 'proyecto-resolucion', 'providencia'];
 
 const PAUTAS = [
   'Reclamá todo en este único escrito, sin dejar afuera ningún rubro que surja de los hechos (en lo laboral, también las horas que exceden la jornada legal si los horarios lo muestran).',
   'Desarrollá cada argumento en su propio punto, en prosa corrida y sin rótulos: la regla, el hecho que la activa y la consecuencia.',
   'Si corresponde al caso, sumá falta de motivación y desproporción de la decisión.',
-  'Si una fuente es contraria, citala y distinguila; no la ocultes.',
+  CONTRARIAS,
   'Cuidá la competencia, el plazo y la vía. Sumá la prueba de cada hecho, las costas y la reserva del caso federal si es judicial.',
   'Un dato que falta se marca una sola vez, la primera.',
   'No des por domicilio electrónico un correo personal. Usá el género que surge de los hechos.',
@@ -43,6 +48,10 @@ function hasta(lineas: string[], lugar: number): string[] {
   return van;
 }
 
+/** Los fallos y opiniones en contra, para avisarle al abogado sin ponerlos en el escrito. */
+export const enContraParaAvisar = <F extends Pick<FuenteProblema, 'clase' | 'posicion' | 'decision'>>(fuentes: F[], tipo: string): F[] =>
+  DE_LA_ADMINISTRACION.includes(tipo) ? [] : fuentes.filter((f) => f.posicion === 'en_contra' && f.decision !== 'descartada' && f.clase !== 'Normativa');
+
 export function indicacionesDelEscrito(
   p: Pick<Problema, 'titulo' | 'materia' | 'contraargumentos'>,
   tipo: string,
@@ -57,7 +66,7 @@ export function indicacionesDelEscrito(
   const yaSalieron = escritos.filter((e) => e.presentado_el).slice(0, 2);
   if (yaSalieron.length)
     partes.push(`Ya se presentó o envió, contalo como un hecho con su fecha: ${yaSalieron.map((e) => `«${corto(e.titulo, 180)}», el ${formatoCorto(e.presentado_el)}`).join('; ')}. No afirmes que se recibió ni qué contestaron si no surge de los hechos.`);
-  partes.push(...hasta(PAUTAS, lugar()));
+  partes.push(...hasta(DE_LA_ADMINISTRACION.includes(tipo) ? PAUTAS.map((x) => (x === CONTRARIAS ? CONTRARIAS_ADMINISTRACION : x)) : PAUTAS, lugar()));
   const contra = p.contraargumentos.slice(0, 2).map((c) => `Anticipá y contestá, sin exagerarlo: ${corto(c.argumento, 160)} Respuesta: ${corto(c.respuesta ?? '', 260)}`);
   partes.push(...hasta(contra, lugar()));
   const tema = tipo === 'demanda' ? TEMAS.find((t) => t.corresponde(p)) : undefined;
