@@ -340,22 +340,26 @@ Reglas que no se negocian:
 - Usá solo los hechos que te paso. Si falta un dato necesario (nombres, domicilios, número de expediente, fechas, montos, órgano), escribí [completar: qué falta] en su lugar. Nunca inventes datos.
 - Si hay <respuestas_del_abogado>, son hechos averiguados después de la consulta: valen más que el relato si se contradicen. Lo que dijo el cliente se afirma como su versión; lo que contó otra persona no va como un hecho probado.
 - Las personas humanas van por su rol entre corchetes cuando el dato no está (por ejemplo [completar: nombre del cliente]). No pongas nombres que no estén en los hechos.
-- Citá normas, artículos, fallos, dictámenes y doctrina solo de la lista de fuentes, y solo con la marca de su número entre dobles corchetes, por ejemplo [[F2]], en el lugar donde va la cita. El servidor reemplaza la marca por la cita completa. Nunca escribas una cita, un número de artículo, de ley o de fallo que no salga de una fuente de la lista. Si hace falta una norma que no está, escribí [completar: norma que fija…].
+- Citá normas, artículos, fallos, dictámenes y doctrina solo de la lista de fuentes, y solo con la marca de su número entre dobles corchetes, por ejemplo [[F2]], en el lugar donde va la cita. El servidor reemplaza la marca por la cita entre paréntesis: no repitas en la frase el número de la norma o del artículo, y si van varias juntas ponelas seguidas, [[F2]] [[F5]]. Citá cada fuente donde sostiene lo que decís, no en cada renglón. Nunca escribas una cita, un número de artículo, de ley o de fallo que no salga de una fuente de la lista. Si un argumento depende de una norma que no está en la lista, no lo pongas en el escrito: contalo en faltantes. No dejes normas para completar en el texto.
 - Si transcribís un pasaje, usá solo el pasaje verificado de esa fuente, entre comillas, seguido de su marca.
 - Respetá el lado: si el cliente es la administración, el escrito es del organismo (dictamen, providencia, proyecto de resolución, demanda de lesividad); si es el particular, el escrito lo presenta el particular.
 - No escribas URLs.
 
 Si hay una <guia>, es la del estudio para esta materia. Seguila en la vía, el trámite, los plazos y lo que no se reclama:
 - No pidas nada que la guía dé por derogado o prescripto, ni siquiera en subsidio, salvo que las indicaciones del abogado lo pidan.
-- Las normas que nombra están en la lista de fuentes con su texto: citalas con su marca en cada punto que las necesite. Dejar una norma para completar es solo para lo que de verdad no está en la lista.
+- Las normas que nombra están en la lista de fuentes con su texto: citalas con su marca en cada punto que las necesite.
 - Lo que la guía le deja al abogado para decidir o verificar no lo des por seguro en el escrito: ponelo en faltantes con una frase que empiece con «Confirmá: ».
 - La guía es para vos: no la nombres, y un fallo que solo aparece en ella no se cita.
 
 Si hay una <liquidacion>, la calculó la aplicación con los datos del caso:
 - Copiala en el escrito rubro por rubro, con esos mismos montos y ese total. No recalcules, no redondees ni agregues montos propios.
-- Un rubro que corresponde y no está en la cuenta se reclama igual, con [completar: monto] y su norma.
+- Un rubro que corresponde y no está en la cuenta se reclama igual, con [completar: monto] y su norma, siempre que la norma esté en la lista.
 - Lo que la cuenta da por prescripto no se reclama. Lo que indica como supuesto se aclara en el escrito.
 Si no hay <liquidacion>, calculá solo lo que surja directo de los hechos y mostrá la cuenta.
+
+Cómo se escribe:
+- En prosa corrida, como lo escribe un abogado con oficio. No pongas rótulos como «Regla», «Hecho», «Consecuencia», «Objeción» o «Respuesta», ni expliques cómo está armado el argumento.
+- El escrito dice lo que se pide y por qué. Lo que no se reclama, y el motivo, va en faltantes con «Confirmá: », nunca en el texto: no le des letra a la otra parte.
 
 Devolvé el texto completo del escrito, listo para copiar, y en faltantes la lista de lo que quedó para completar.`;
 
@@ -433,9 +437,13 @@ type Fuente = {
   articulo?: ArticuloBiblioteca;
 };
 
+/** Costas y caso federal: van en toda demanda y en toda contestación. Código Procesal de TDF, art. 78, y Ley 48, art. 14. */
+const DE_TODO_JUICIO = { tipos: ['demanda', 'contestacion-demanda'], articulos: ['ley-tdf-147-078', 'ley-nac-48-014'] };
+
 /** Artículos de la guía que no están entre las fuentes ni los descartó el abogado. */
-async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], yaEstan: Set<string | null>): Promise<Fuente[]> {
-  const ids = [...new Set(guias.flatMap((g) => g.articulos))].filter((id) => !yaEstan.has(id));
+async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], tipo: string, yaEstan: Set<string | null>): Promise<Fuente[]> {
+  const delTipo = DE_TODO_JUICIO.tipos.includes(tipo) ? DE_TODO_JUICIO.articulos : [];
+  const ids = [...new Set([...guias.flatMap((g) => g.articulos), ...delTipo])].filter((id) => !yaEstan.has(id));
   if (!ids.length) return [];
   const { data, error } = await admin
     .from('biblioteca_articulos')
@@ -455,7 +463,7 @@ async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], yaEstan: Se
         titulo,
         pagina: null,
         pasaje: null,
-        por_que: 'La indica la guía de la materia.',
+        por_que: delTipo.includes(a.id) ? 'Va en todo juicio.' : 'La indica la guía de la materia.',
         posicion: 'neutra',
         regla: recortar(a.texto_vigente, LARGO_ARTICULO),
         articulo: a,
@@ -532,7 +540,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     if (errorF) throw errorF;
     const guias = guiasDe(vigentes, p.materia);
     const fuentes = (todas ?? []) as (Fuente & { decision: string | null; fuente_id: string | null; orden: number | null })[];
-    const lista: Fuente[] = [...fuentes.filter((f) => f.decision !== 'descartada'), ...(await articulosDeGuia(admin, guias, new Set(fuentes.map((f) => f.fuente_id))))];
+    const lista: Fuente[] = [...fuentes.filter((f) => f.decision !== 'descartada'), ...(await articulosDeGuia(admin, guias, e.tipo, new Set(fuentes.map((f) => f.fuente_id))))];
     const ultima = Math.max(0, ...fuentes.map((f) => f.orden ?? 0));
 
     const plazo = p.plazo_sugerido as { motivo: string | null } | null;

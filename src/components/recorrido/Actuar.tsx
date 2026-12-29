@@ -15,6 +15,7 @@ import { color, radio } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Campo, Cargando, Selector, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { nombreConFecha } from '@/lib/citas';
+import { acortarCitas } from '@/lib/citas-cortas';
 import { controlarEscrito } from '@/lib/control-escrito';
 import { borrarEscritoProblema, datosParaCompletar, guardarEscritoProblema, obtenerEscritoProblema } from '@/lib/datos';
 import { comoLlamaAlCliente, completarDatos, DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto } from '@/lib/escritos/completar';
@@ -122,13 +123,14 @@ export function Escrito({
     );
   }
 
+  const citadas = fuentes.filter((f) => e.fuentes_ids.includes(f.id));
   // Lo presentado se muestra tal como salió.
-  const completado = completarDatos(texto ?? e.texto ?? '', (!presentado && cargados) || {}, comoLlamaAlCliente(e));
+  const redactado = presentado ? (e.texto ?? '') : acortarCitas(e.texto ?? '', citadas);
+  const completado = completarDatos(texto ?? redactado, (!presentado && cargados) || {}, comoLlamaAlCliente(e));
   // Mientras se escribe no se toca el texto: cambiaría debajo del cursor.
   const actual = texto ?? completado.texto;
   const conCambios = actual !== (e.texto ?? '');
   const faltan = pendientesDelTexto(actual);
-  const citadas = fuentes.filter((f) => e.fuentes_ids.includes(f.id));
   // El servidor avisa aparte las citas que no pudo verificar.
   const sinVerificar = e.faltantes.filter((x) => x.startsWith('La IA marcó una cita') || x.startsWith('Revisá los argumentos'));
   const revisar = [
