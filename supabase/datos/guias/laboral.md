@@ -1,7 +1,7 @@
 ---
 materia: laboral
 titulo: Despido y registración en el empleo privado en Tierra del Fuego
-estado: borrador
+estado: vigente
 alias: laboral, despido, contrato de trabajo, derecho del trabajo
 articulos: ley-nac-20744 9, 12, 20, 23, 52, 55, 57, 58, 74, 80, 092-bis, 121, 123, 128, 132-bis, 140, 150, 155, 156, 178, 182, 196, 201, 231, 232, 233, 242, 243, 244, 245, 245-bis, 246, 255-bis, 256, 257, 260, 276, 277; ley-nac-24013 007-ter, 007-quater, 113, 115; ley-nac-11544 1; ley-nac-27742 99, 100; ley-nac-27802 55; ley-tdf-147 329, 431, 638, 639, 640, 641, 642, 643, 644, 645, 646, 647, 648; ley-tdf-110 53; ley-tdf-162 13; ley-tdf-804 7, 18, 21
 ---

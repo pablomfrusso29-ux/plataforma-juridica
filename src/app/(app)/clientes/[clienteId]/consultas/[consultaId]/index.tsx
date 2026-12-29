@@ -14,6 +14,7 @@ import { CasoAlCostado } from '@/components/recorrido/CasoAlCostado';
 import { CargarRelato, LoQueFaltaPreguntar } from '@/components/recorrido/Entrevista';
 import { Evaluar, type Camino } from '@/components/recorrido/Evaluar';
 import { Barra, Caja, Parrafo, TituloDelPaso } from '@/components/recorrido/piezas';
+import { LiquidacionLaboral } from '@/components/recorrido/LiquidacionLaboral';
 import { Reunir } from '@/components/recorrido/Reunir';
 import { CargasPorRevisar, HojaDelCaso, useCargasDeRespuestas } from '@/components/Respuestas';
 import { Enlace } from '@/components/secciones';
@@ -38,6 +39,7 @@ import {
 import { TITULO_PROVISORIO } from '@/lib/empezar-caso';
 import { fechaDeInstante, formatoCorto, formatoLargo, hoyISO } from '@/lib/fechas';
 import { juntar, vanJuntos } from '@/lib/juntar-problemas';
+import { leerDeTexto, liquidar, llevaLiquidacion, respuestaDeLiquidacion, textoDeLiquidacion } from '@/lib/liquidacion';
 import { indicacionesDelEscrito } from '@/lib/pedido-escrito';
 import { escritoQueSigue, fechaDelEncabezado } from '@/lib/que-hacer';
 import {
@@ -270,13 +272,22 @@ export default function RecorridoDelCaso() {
     setPidiendo((ya) => ya.filter((id) => !ids.includes(id)));
   }
 
+  /** Los datos de la liquidación del problema y la cuenta, si alcanzan para hacerla. */
+  function liquidacionDe(x: Problema) {
+    const r = llevaLiquidacion(x) ? respuestaDeLiquidacion(x.id, datos?.respuestas) : null;
+    const d = r ? leerDeTexto(r.respuesta) : null;
+    return { guardada: r, datos: d, cuenta: d ? liquidar(d, hoyISO()) : null };
+  }
+
   async function redactar(x: Problema, pedido: { tipo: string; paso: string | null; indicaciones: string }) {
+    const { cuenta } = liquidacionDe(x);
     const id = await pedirRedaccion({
       problemaId: x.id,
       tipo: pedido.tipo,
       lado: x.lado ?? 'particular',
       paso: pedido.paso,
       indicaciones: indicacionesDelEscrito(x, pedido.tipo, pedido.indicaciones, datos?.escritos.filter((e) => e.problema_id === x.id)),
+      liquidacion: pedido.tipo === 'demanda' && cuenta ? textoDeLiquidacion(cuenta) : null,
     });
     setEscritoElegido(id);
     await recargar();
@@ -519,6 +530,7 @@ export default function RecorridoDelCaso() {
               </View>
             </Caja>
           ) : null}
+          {listo && llevaLiquidacion(p) ? <LiquidacionLaboral key={`l${p.id}`} problemaId={p.id} guardada={liquidacionDe(p).guardada} recargar={recargar} /> : null}
           {listo ? (
             <Evaluar
               key={p.id}
@@ -574,6 +586,8 @@ export default function RecorridoDelCaso() {
               p={p}
               fuentes={datos.fuentes.filter((f) => f.problema_id === p.id)}
               clienteId={clienteId}
+              egreso={liquidacionDe(p).datos?.egreso}
+              liquidacion={liquidacionDe(p).cuenta}
               onVolverARedactar={(pedido) => redactar(p, pedido)}
               onBorrado={() => {
                 setEscritoElegido(null);

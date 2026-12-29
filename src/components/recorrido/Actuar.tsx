@@ -15,9 +15,12 @@ import { color, radio } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Campo, Cargando, Selector, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { nombreConFecha } from '@/lib/citas';
+import { controlarEscrito } from '@/lib/control-escrito';
 import { borrarEscritoProblema, datosParaCompletar, guardarEscritoProblema, obtenerEscritoProblema } from '@/lib/datos';
 import { comoLlamaAlCliente, completarDatos, DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto } from '@/lib/escritos/completar';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
+import { hoyISO } from '@/lib/fechas';
+import type { Liquidacion } from '@/lib/liquidacion';
 import { AVISO_PROYECTO, MARCA_FALTA } from '@/lib/redaccion';
 import type { FuenteProblema, Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
@@ -36,6 +39,8 @@ export function Escrito({
   p,
   fuentes,
   clienteId,
+  egreso,
+  liquidacion,
   onVolverARedactar,
   onBorrado,
   onQuePaso,
@@ -45,6 +50,9 @@ export function Escrito({
   p: Problema;
   fuentes: FuenteProblema[];
   clienteId: string;
+  /** En lo laboral, para controlar lo que pide el escrito. */
+  egreso?: string;
+  liquidacion?: Liquidacion | null;
   onVolverARedactar: (pedido: { tipo: string; paso: string | null; indicaciones: string }) => Promise<void>;
   onBorrado: () => void;
   onQuePaso: (texto: string) => Promise<void>;
@@ -123,6 +131,10 @@ export function Escrito({
   const citadas = fuentes.filter((f) => e.fuentes_ids.includes(f.id));
   // El servidor avisa aparte las citas que no pudo verificar.
   const sinVerificar = e.faltantes.filter((x) => x.startsWith('La IA marcó una cita') || x.startsWith('Revisá los argumentos'));
+  const revisar = [
+    ...controlarEscrito(actual, { problema: p, tipo: e.tipo, hoy: hoyISO(), egreso, liquidacion }),
+    ...e.faltantes.filter((x) => /^confirm[aá]:/i.test(x)),
+  ];
   const deUnaVez = completado.sinCargar;
   const porRenglon = ancha ? 80 : 34;
   const renglones = actual.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / porRenglon)), 0);
@@ -214,6 +226,13 @@ export function Escrito({
       <View style={{ flexDirection: ancha ? 'row' : 'column', gap: 18, alignItems: ancha ? 'flex-start' : 'stretch' }}>
         <View style={{ flex: ancha ? 1.9 : undefined, minWidth: 0 }}>{hoja}</View>
         <View style={{ flex: ancha ? 1 : undefined, minWidth: 0, gap: 16 }}>
+          {!presentado && revisar.length > 0 ? (
+            <Caja titulo="Antes de firmar" detalle="Lo controla la app. Que no avise algo no quiere decir que esté bien." tono="amarillo">
+              {revisar.map((x) => (
+                <Parrafo key={x}>{x}</Parrafo>
+              ))}
+            </Caja>
+          ) : null}
           {!presentado && sinVerificar.length > 0 ? (
             <Caja titulo="Citas para controlar" tono="amarillo">
               {sinVerificar.map((x, i) => (

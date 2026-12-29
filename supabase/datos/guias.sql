@@ -364,7 +364,7 @@ Revisar la fecha de cada fallo: uno anterior al 6 de marzo de 2026 puede aplicar
   - Ley 804: https://www.argentina.gob.ar/normativa/provincial/ley-804-123456789-0abc-defg-003-1000vvorpyel/actualizacion
 - Fallos del Superior Tribunal, leídos completos: 3188/23 (https://justierradelfuego.gov.ar/wp-content/uploads/2024/10/3188Venegas.pdf) y 2429/16 (https://justierradelfuego.gov.ar/wp-content/uploads/2023/05/Hancherek-2429-16-SR.pdf).
 - Prensa, solo como aviso, no para citar en un escrito: el fallo de la Corte (https://metajuridico.com/fallo-corte-suprema-art-55-ley-27802/) y las cautelares (https://www.infobae.com/politica/2026/12/22/la-reforma-laboral-sumo-otro-reves-judicial-dos-articulos-fueron-suspendidos-a-pedido-de-un-colegio-publico-de-abogados/).',
-  'borrador'
+  'vigente'
 ) on conflict (materia) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 

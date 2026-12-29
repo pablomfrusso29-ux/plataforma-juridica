@@ -699,8 +699,11 @@ export async function pedirRedaccion(datos: {
   paso?: string | null;
   indicaciones?: string | null;
   argumentos?: PedidoArgumentos | null;
+  /** La cuenta que hizo la app, para que el escrito la copie. */
+  liquidacion?: string | null;
 }): Promise<string> {
-  const { data, error } = await supabase.functions.invoke('analizar-consulta', {
+  // Con argumentos elegidos a mano, el pedido va a la función anterior.
+  const { data, error } = await supabase.functions.invoke(datos.argumentos ? 'analizar-consulta' : 'redactar-escrito', {
     body: {
       accion: 'redactar',
       problema_id: datos.problemaId,
@@ -709,6 +712,7 @@ export async function pedirRedaccion(datos: {
       paso: datos.paso ?? null,
       indicaciones: datos.indicaciones ?? null,
       argumentos: datos.argumentos ?? null,
+      liquidacion: datos.liquidacion ?? null,
     },
   });
   if (error) {
@@ -725,6 +729,13 @@ export async function pedirRedaccion(datos: {
   const id = (data as { escrito_id?: string } | null)?.escrito_id;
   if (!id) throw new Error('El servidor no devolvió el escrito.');
   return id;
+}
+
+/** Las fechas, los montos y los horarios que la IA encuentra en el caso. La cuenta la hace la app. */
+export async function leerDatosLiquidacion(problemaId: string): Promise<Record<string, unknown>> {
+  const { data, error } = await supabase.functions.invoke('redactar-escrito', { body: { accion: 'datos_liquidacion', problema_id: problemaId } });
+  if (error || !data?.datos) throw new Error('La IA no pudo leer los datos del caso. Cargalos acá abajo.');
+  return data.datos as Record<string, unknown>;
 }
 
 export async function obtenerEscritoProblema(id: string): Promise<EscritoProblema | null> {

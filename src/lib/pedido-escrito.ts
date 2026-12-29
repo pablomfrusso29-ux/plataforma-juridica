@@ -12,7 +12,6 @@ export const LARGO_INDICACIONES = 2000;
 
 const PAUTAS = [
   'Reclamá todo en este único escrito, sin dejar afuera ningún rubro que surja de los hechos (en lo laboral, también las horas que exceden la jornada legal si los horarios lo muestran).',
-  'Si hay liquidación, calculá cada rubro que los hechos permitan y mostrá la cuenta.',
   'Desarrollá cada argumento en su propio punto: la regla, el hecho del caso que la activa y la consecuencia.',
   'Si corresponde al caso, sumá falta de motivación y desproporción de la decisión.',
   'Si una fuente es contraria, citala y distinguila; no la ocultes.',
