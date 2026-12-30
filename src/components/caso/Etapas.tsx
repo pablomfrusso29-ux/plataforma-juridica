@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { Icono } from '@/components/Icono';
 import { Enlace, Item, Seccion } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Boton, Selector, TextoSuave } from '@/components/ui';
@@ -124,7 +125,8 @@ function Ficha({ nombre, estado, onPress }: { nombre: string; estado: EstadoPaso
         backgroundColor: e.fondo,
       }}>
       <Text style={{ fontSize: 13, fontWeight: estado === 'actual' ? '700' : '500', color: e.texto }}>
-        {estado === 'hecho' ? '✓ ' : ''}
+        {estado === 'hecho' ? <Icono nombre="hecho" tam={13} tinta={e.texto} /> : null}
+        {estado === 'hecho' ? ' ' : ''}
         {nombre}
         {estado === 'salteado' ? ' (salteada)' : ''}
       </Text>

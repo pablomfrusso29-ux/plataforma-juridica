@@ -24,11 +24,11 @@ export function CasoAlCostado({ cliente, relato, problemas, problema }: { client
   const orden = [...docs.filter((d) => !ya.has(d)), ...docs.filter((d) => ya.has(d))];
   return (
     <View style={{ gap: 14 }}>
-      <Caja titulo={cliente ?? 'El caso'}>
-        <View style={{ gap: 6, padding: 14, borderRadius: radio.medio, borderWidth: 1, borderColor: color.borde, backgroundColor: color.fondo }}>
-          <Text style={{ fontSize: 14, fontWeight: '700', color: color.textoSuave }}>Lo que contó</Text>
+      <Caja rotulo="Relato del cliente">
+        {cliente ? <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '700', color: color.texto }}>{cliente}</Text> : null}
+        <View style={{ gap: 6, padding: 14, borderRadius: radio.chico, borderWidth: 1, borderColor: color.borde, backgroundColor: color.superficieSuave }}>
           {relato ? (
-            <Text selectable style={{ fontSize: 15, lineHeight: 23, color: color.texto }}>
+            <Text selectable style={{ fontSize: 14, lineHeight: 21, color: color.neutroTexto }}>
               {todo || !largo ? relato : `${relato.slice(0, CORTE).replace(/\s\S*$/, '')}…`}
             </Text>
           ) : (
@@ -38,7 +38,7 @@ export function CasoAlCostado({ cliente, relato, problemas, problema }: { client
         </View>
       </Caja>
       {problemas.length > 0 ? (
-        <Caja titulo="Problemas">
+        <Caja rotulo="Problemas">
           <View style={{ gap: 8 }}>
             {problemas.map((p) => (
               <Renglon key={p.id} texto={p.titulo} tono={estaConfirmado(p) ? 'verde' : 'amarillo'} />
@@ -48,7 +48,7 @@ export function CasoAlCostado({ cliente, relato, problemas, problema }: { client
         </Caja>
       ) : null}
       {orden.length > 0 ? (
-        <Caja titulo="Qué tenés y qué falta">
+        <Caja rotulo="Qué tenés y qué falta">
           <View style={{ gap: 8 }}>
             {(todos ? orden : orden.slice(0, A_LA_VISTA)).map((d) => (
               <Renglon key={d} texto={d} estado={ya.has(d) ? 'Está' : 'Falta'} tono={ya.has(d) ? 'verde' : 'amarillo'} />

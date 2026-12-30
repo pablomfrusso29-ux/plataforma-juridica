@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { normalizar } from '@/lib/tesauro';
 import { buscarVoces, sinonimoQueCoincide, useVoces, vozPorNombre, type Voz } from '@/lib/voces';
 
+import { Icono } from '@/components/Icono';
 import { color } from './tema';
 import { Campo, TextoSuave, estilos } from './ui';
 
@@ -112,7 +113,8 @@ export function ChipVoz({
       <Text style={[estilos.opcionTexto, { fontSize: 14 }]}>
         {voz}
         {fuera ? ' · fuera del tesauro' : ''}
-        {onQuitar ? '  ✕' : ''}
+        {onQuitar ? '  ' : ''}
+        {onQuitar ? <Icono nombre="cerrar" tam={13} /> : null}
       </Text>
     </Pressable>
   );

@@ -319,7 +319,8 @@ function Resultado({
           return (
             <Boton
               key={m.id}
-              titulo={puesta ? `✓ ${m.id === 'descartada' ? 'Descartada' : m.titulo}` : m.titulo}
+              titulo={puesta && m.id === 'descartada' ? 'Descartada' : m.titulo}
+              icono={puesta ? 'hecho' : undefined}
               accesible={`${puesta ? 'Quitar la marca' : m.titulo}: ${r.titulo}`}
               variante={puesta ? 'primario' : m.id === 'descartada' ? 'texto' : 'secundario'}
               chico

@@ -3,18 +3,18 @@
 // página. El buscador de arriba busca en todo, esté donde esté.
 import { router } from 'expo-router';
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { BarraSuperior, PildoraImporte } from '@/components/BarraSuperior';
+import { Buscador } from '@/components/Buscador';
 import { Numeros } from '@/components/cliente/Numeros';
 import { FilaDeFiltros, Opcion, Opciones } from '@/components/cliente/Opciones';
 import { Paginas, TablaDeCasos, TablaDeClientes } from '@/components/cliente/Tablas';
 import { TarjetaCliente } from '@/components/cliente/TarjetaCliente';
 import { montos } from '@/components/Honorarios';
-import { Icono } from '@/components/Icono';
 import { Pestanas } from '@/components/Pestanas';
 import { Enlace } from '@/components/secciones';
-import { color, toque } from '@/components/tema';
+import { color } from '@/components/tema';
 import { Aviso, Boton, Cargando, Pantalla, Subtitulo, Tarjeta, TextoSuave, useEscritorio } from '@/components/ui';
 import {
   clientesConAsuntos,
@@ -231,7 +231,7 @@ export default function Clientes() {
   return (
     <Pantalla
       barra={
-        <BarraSuperior titulo="Clientes" bajada="Casos, consultas y honorarios">
+        <BarraSuperior titulo="Clientes" bajada={ancha ? 'Casos, consultas y honorarios' : undefined}>
           {honorarios.datos && todos.length > 0 ? (
             <PildoraImporte rotulo={`Cobrado en ${nombreMes(mesDe(hoy)).split(' ')[0]}`} valor={montos(numeros.cobrado)} visible={importes} onCambio={() => setImportes(!importes)} />
           ) : null}
@@ -280,6 +280,7 @@ export default function Clientes() {
           <Tarjeta style={{ gap: 12 }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               <Buscador
+                etiqueta="Buscar en todos los clientes y casos"
                 valor={escrito}
                 onCambio={(t) => {
                   setVerClientes(false);
@@ -302,48 +303,5 @@ export default function Clientes() {
         </Tarjeta>
       ) : null}
     </Pantalla>
-  );
-}
-
-function Buscador({ valor, onCambio, ejemplo }: { valor: string; onCambio: (t: string) => void; ejemplo: string }) {
-  const [foco, setFoco] = useState(false);
-  return (
-    <View
-      style={{
-        flexGrow: 1,
-        flexShrink: 1,
-        flexBasis: 180,
-        minHeight: toque,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        paddingLeft: 14,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: foco ? color.primarioVivo : color.bordeFuerte,
-        outlineWidth: foco ? 1 : 0,
-        outlineStyle: 'solid',
-        outlineColor: color.primarioVivo,
-        backgroundColor: color.superficie,
-      }}>
-      <Icono nombre="buscar" tam={18} tinta={color.textoAyuda} />
-      <TextInput
-        accessibilityLabel="Buscar en todos los clientes y casos"
-        value={valor}
-        onChangeText={onCambio}
-        placeholder={ejemplo}
-        placeholderTextColor={color.textoAyuda}
-        autoCorrect={false}
-        onFocus={() => setFoco(true)}
-        onBlur={() => setFoco(false)}
-        // 16 evita que el iPhone haga zoom al tocar el campo en la web.
-        style={{ flex: 1, minWidth: 0, alignSelf: 'stretch', outlineStyle: 'solid', outlineWidth: 0, fontSize: 16, color: color.texto }}
-      />
-      {valor ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Borrar la búsqueda" onPress={() => onCambio('')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-          <Icono nombre="cerrar" tam={18} />
-        </Pressable>
-      ) : null}
-    </View>
   );
 }

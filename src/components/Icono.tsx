@@ -34,6 +34,11 @@ const IONICONS = {
   cerrar: 'close',
   ver: 'eye-outline',
   ocultar: 'eye-off-outline',
+  filtros: 'options-outline',
+  llamar: 'call-outline',
+  guardado: 'bookmark',
+  novedades: 'newspaper-outline',
+  respaldo: 'save-outline',
 } satisfies Record<string, ComponentProps<typeof Ionicons>['name']>;
 
 const MATERIAL = {

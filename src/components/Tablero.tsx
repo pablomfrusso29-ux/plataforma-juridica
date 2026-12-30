@@ -272,7 +272,7 @@ function FilaFuente({ f, acciones }: { f: FuenteProblema; acciones: AccionesFuen
       <Text style={{ fontSize: 15, lineHeight: 21, color: color.texto }}>{f.por_que}</Text>
       <Text style={{ fontSize: 13, lineHeight: 18, color: color.textoSuave }}>
         {f.cotejada_el !== undefined && f.decision !== 'descartada' ? (
-          <Text style={{ fontWeight: '700', color: f.cotejada_el ? color.ok : color.urgente }}>{f.cotejada_el ? '✓ Cotejada' : 'Sin cotejar'} · </Text>
+          <Text style={{ fontWeight: '700', color: f.cotejada_el ? color.ok : color.urgente }}>{f.cotejada_el ? 'Cotejada' : 'Sin cotejar'} · </Text>
         ) : null}
         {f.decision === 'aceptada' ? <Text style={{ fontWeight: '700', color: color.ok }}>Aceptada · </Text> : null}
         {sub.join(' · ')}
@@ -304,7 +304,8 @@ export function AccionesDeFuente({ f, acciones }: { f: FuenteProblema; acciones:
       <View style={[estilos.fila, { gap: 6 }]}>
         {!descartada && f.cotejada_el !== undefined ? (
           <Boton
-            titulo={f.cotejada_el ? '✓ Cita cotejada. Desmarcar' : 'Marcar cita cotejada'}
+            titulo={f.cotejada_el ? 'Cita cotejada. Desmarcar' : 'Marcar cita cotejada'}
+            icono={f.cotejada_el ? 'bien' : undefined}
             variante={f.cotejada_el ? 'secundario' : 'primario'}
             chico
             cargando={cotejando}

@@ -1,9 +1,10 @@
 // Los cuatro números de arriba. Cada uno lleva a la lista de lo que cuenta.
-import { Pressable, Text, useWindowDimensions, View, type DimensionValue } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { montos } from '@/components/Honorarios';
-import { Icono, type NombreIcono } from '@/components/Icono';
-import { color, radio, rotuloChico, sombra } from '@/components/tema';
+import type { NombreIcono } from '@/components/Icono';
+import { TarjetaNumero } from '@/components/TarjetaNumero';
+import { color } from '@/components/tema';
 import type { Cartera } from '@/lib/asuntos';
 
 type Destino = 'abonados' | 'abiertos' | 'debe' | 'documentos';
@@ -26,7 +27,7 @@ export function Numeros({
   const { width } = useWindowDimensions();
   // En el celular van de a dos: uno debajo del otro ocupan toda la pantalla y tapan la lista.
   const celular = width < 600;
-  const base: DimensionValue = width >= 1024 ? '23%' : celular ? '45%' : '48%';
+  const base = width >= 1024 ? '23%' : celular ? '45%' : '48%';
   const deben = c.abonados - c.abonadosAlDia;
   const otras = c.porVia.extrajudicial + c.porVia.administrativo;
   const tarjetas: { id: Destino; icono: NombreIcono; fondo: string; tinta: string; rotulo: string; valor: string; detalle: string; tono?: string; tonoValor?: string }[] = [
@@ -72,39 +73,19 @@ export function Numeros({
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: celular ? 8 : 12 }}>
       {tarjetas.map((t) => (
-        <Pressable
+        <TarjetaNumero
           key={t.id}
-          accessibilityRole="button"
-          accessibilityHint="Muestra la lista"
+          base={base}
+          icono={t.icono}
+          fondo={t.fondo}
+          tinta={t.tinta}
+          rotulo={t.rotulo}
+          valor={t.valor}
+          detalle={t.detalle}
+          tono={t.tono}
+          tonoValor={t.tonoValor}
           onPress={() => onIr(t.id)}
-          style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
-            flexGrow: 1,
-            flexShrink: 1,
-            flexBasis: base,
-            minWidth: 0,
-            flexDirection: 'row',
-            alignItems: celular ? 'flex-start' : 'center',
-            justifyContent: 'space-between',
-            gap: 10,
-            paddingHorizontal: celular ? 12 : 16,
-            paddingVertical: celular ? 10 : 14,
-            borderRadius: radio.medio,
-            borderWidth: 1,
-            borderColor: hovered ? color.primarioBorde : color.borde,
-            backgroundColor: pressed ? color.primarioSuave : color.superficie,
-            ...sombra,
-          })}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={rotuloChico}>{t.rotulo}</Text>
-            <Text style={{ fontSize: 20, lineHeight: 27, fontWeight: '700', color: t.tonoValor ?? color.texto }}>{t.valor}</Text>
-            <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: t.tono ? '600' : '400', color: t.tono ?? color.textoSuave }}>{t.detalle}</Text>
-          </View>
-          {celular ? null : (
-            <View style={{ width: 40, height: 40, borderRadius: radio.chico, alignItems: 'center', justifyContent: 'center', backgroundColor: t.fondo }}>
-              <Icono nombre={t.icono} tam={20} tinta={t.tinta} />
-            </View>
-          )}
-        </Pressable>
+        />
       ))}
     </View>
   );

@@ -67,7 +67,9 @@ export function Reunir({
             <Item key={d}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, columnGap: 14 }}>
                 <Text style={{ flexGrow: 1, flexShrink: 1, flexBasis: 220, fontSize: 16, lineHeight: 23, color: ya.has(d) ? color.textoSuave : color.texto }}>{d}</Text>
-                <Etiqueta texto={ya.has(d) ? 'Lo tenés' : 'Falta'} tono={ya.has(d) ? 'ok' : 'urgente'} />
+                <View>
+                  <Etiqueta texto={ya.has(d) ? 'Lo tenés' : 'Falta'} tono={ya.has(d) ? 'ok' : 'urgente'} />
+                </View>
                 <Boton
                   titulo={ya.has(d) ? 'Deshacer' : 'Ya lo tengo'}
                   accesible={`${ya.has(d) ? 'Deshacer' : 'Ya lo tengo'}: ${d}`}

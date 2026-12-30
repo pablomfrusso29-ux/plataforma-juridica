@@ -5,6 +5,7 @@ import { Pressable, Switch, Text, View } from 'react-native';
 import { AvisosDeHoy } from '@/components/AvisarCliente';
 import { AvisosPortalesDeHoy } from '@/components/AvisosPortales';
 import { AlertasDeHoy, JuiciosSinControl } from '@/components/Caducidad';
+import { TarjetaNumero } from '@/components/TarjetaNumero';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, Cargando, Columnas, Etiqueta, Fila, Lista, Pantalla, Subtitulo, Tarjeta, TextoSuave, useEscritorio } from '@/components/ui';
 import {
@@ -40,24 +41,34 @@ export default function Hoy() {
       titulo="Hoy"
       acciones={
         <>
-          <Contador
-            numero={deHoy.length + atrasados.length}
-            texto={atrasados.length ? 'Vencen hoy o atrasados' : 'Vencen hoy'}
-            urgente
-          />
-          <Contador numero={semana.length} texto="Próximos 7 días" />
           <Boton
             titulo="Llegó una cédula"
+            icono="documento"
             variante="secundario"
             chico
             onPress={() => router.push({ pathname: '/cedula', params: { nueva: String(Date.now()) } })}
           />
-          <Boton titulo="Empezar un caso" chico onPress={() => router.push('/clientes/analizar')} />
+          <Boton titulo="Empezar un caso" icono="sumar" chico onPress={() => router.push('/clientes/analizar')} />
         </>
       }>
       {error ? <Aviso texto={`No se pudo cargar la agenda: ${error}`} /> : null}
       {juicios.error ? <Aviso texto={`No se pudo revisar la caducidad de los juicios: ${juicios.error}`} /> : null}
       {cargando && !datos ? <Cargando /> : null}
+      {datos ? (
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <TarjetaNumero
+            base={0}
+            rotulo="Atrasados"
+            valor={String(atrasados.length)}
+            icono="alerta"
+            fondo={atrasados.length ? color.peligroSuave : color.okFondo}
+            tinta={atrasados.length ? color.peligro : color.okFuerte}
+            tonoValor={atrasados.length ? color.peligro : undefined}
+          />
+          <TarjetaNumero base={0} rotulo="Vencen hoy" valor={String(deHoy.length)} icono="plazos" fondo={color.urgenteSuave} tinta={color.urgenteFuerte} tonoValor={deHoy.length ? color.urgente : undefined} />
+          <TarjetaNumero base={0} rotulo="Esta semana" valor={String(semana.length)} icono="hoy" />
+        </View>
+      ) : null}
 
       <Columnas
         proporcion={2.4}
@@ -247,26 +258,6 @@ function TareasDeHoy() {
   );
 }
 
-/** Dato destacado del encabezado; si hay algo que vence va en durazno, como el vencimiento del tablero. */
-function Contador({ numero, texto, urgente }: { numero: number; texto: string; urgente?: boolean }) {
-  const alerta = urgente && numero > 0;
-  const tinta = alerta ? color.urgente : color.texto;
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${texto}: ${numero}`}
-      style={{
-        borderRadius: radio.chico,
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        backgroundColor: alerta ? color.urgenteSuave : color.fondo,
-      }}>
-      <Text style={{ fontSize: 14, lineHeight: 19, color: tinta }}>{texto}</Text>
-      <Text style={{ fontSize: 20, lineHeight: 25, fontWeight: '700', color: tinta }}>{numero}</Text>
-    </View>
-  );
-}
-
 function Grupo({ titulo, lista, hoy, onCambio }: { titulo: string; lista: VencimientoConCaso[]; hoy: string; onCambio: () => void }) {
   if (lista.length === 0) return null;
   return (
@@ -284,12 +275,15 @@ function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConCaso; hoy: str
   const exp = v.expedientes;
   const dif = diasEntre(hoy, v.fecha);
   const urgente = dif <= 0;
+  const vencido = dif < 0;
+  const alerta = vencido ? { fondo: color.peligroSuave, tinta: color.peligro } : { fondo: color.urgenteSuave, tinta: color.urgente };
   const etiqueta = dif < 0 ? `Venció hace ${-dif} ${-dif === 1 ? 'día' : 'días'}` : dif === 0 ? 'Vence hoy' : null;
   const [diaSemana] = formatoDiaSemana(v.fecha).split(' ');
 
   const cumplir = (
     <Boton
       titulo="Marcar como cumplido"
+      icono="hecho"
       variante={escritorio ? 'secundario' : 'texto'}
       chico
       onPress={async () => {
@@ -326,12 +320,12 @@ function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConCaso; hoy: str
             alignItems: 'center',
             paddingVertical: 6,
             borderRadius: radio.chico,
-            backgroundColor: urgente ? color.urgenteSuave : color.fondo,
+            backgroundColor: urgente ? alerta.fondo : color.fondo,
           }}>
-          <Text style={{ fontSize: 20, lineHeight: 24, fontWeight: '700', color: urgente ? color.urgente : color.texto }}>
+          <Text style={{ fontSize: 20, lineHeight: 24, fontWeight: '700', color: urgente ? alerta.tinta : color.texto }}>
             {Number(v.fecha.slice(8))}
           </Text>
-          <Text style={{ fontSize: 13, lineHeight: 17, color: urgente ? color.urgente : color.textoSuave }}>{diaSemana}</Text>
+          <Text style={{ fontSize: 13, lineHeight: 17, color: urgente ? alerta.tinta : color.textoSuave }}>{diaSemana}</Text>
         </View>
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '700', color: color.texto }}>{v.titulo}</Text>
@@ -348,7 +342,7 @@ function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConCaso; hoy: str
           ) : null}
           {!escritorio ? (
             <>
-              {etiqueta ? <Etiqueta texto={etiqueta} tono="urgente" /> : null}
+              {etiqueta ? <Etiqueta texto={etiqueta} tono={vencido ? 'peligro' : 'urgente'} /> : null}
               {cumplir}
             </>
           ) : null}
@@ -357,7 +351,7 @@ function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConCaso; hoy: str
           <>
             {etiqueta ? (
               <View>
-                <Etiqueta texto={etiqueta} tono="urgente" />
+                <Etiqueta texto={etiqueta} tono={vencido ? 'peligro' : 'urgente'} />
               </View>
             ) : null}
             {cumplir}

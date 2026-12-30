@@ -1,6 +1,7 @@
 // La planilla de cuotas impagas: un mes por renglón, con el saldo y la suma a la vista.
 import { Pressable, Text, TextInput, View } from 'react-native';
 
+import { Icono } from '@/components/Icono';
 import { color, radio, toque } from '@/components/tema';
 import { Boton, TextoSuave } from '@/components/ui';
 import { escribirMonto } from '@/lib/escritos/bloques';
@@ -63,7 +64,7 @@ export function PlanillaDeCuotas({ etiqueta, ayuda, valor, onCambio }: { etiquet
                 accessibilityLabel={`Quitar el renglón ${i + 1}`}
                 onPress={() => onCambio(escribirFilas(filas.filter((_, j) => j !== i)))}
                 style={{ width: toque - 6, minHeight: toque, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 18, color: color.textoSuave }}>✕</Text>
+                <Icono nombre="cerrar" tam={18} />
               </Pressable>
             </View>
             {cuenta ? <TextoSuave chico>Saldo: {escribirMonto(cuenta.saldo)}</TextoSuave> : null}
