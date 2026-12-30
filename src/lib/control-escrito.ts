@@ -78,7 +78,7 @@ export function controlarEscrito(texto: string, { problema, tipo, hoy, egreso, l
 
   if (tipo === 'demanda') {
     if (ORDINARIO.test(todo)) avisos.push('Pide el proceso ordinario. El juicio laboral de la Provincia tramita por el sumario (Ley 147, art. 638).');
-    if (TRASLADO.test(todo)) avisos.push('Pide el traslado por un plazo. En el juicio laboral la demanda se contesta en la audiencia de conciliación (Ley 147, art. 642.2).');
+    if (TRASLADO.test(todo)) avisos.push('Pide el traslado por un plazo. La Ley 147 prevé que la demanda laboral se conteste en la audiencia (art. 642.2), aunque hay juzgados que dan 10 días para hacerlo por escrito (art. 431.1): ajustalo al criterio del tuyo.');
     if (liquidacion && !texto.includes(pesos(liquidacion.total).slice(1))) {
       avisos.push(`El total del escrito no es el de la liquidación que calculó la app (${pesos(liquidacion.total)}): compará los montos.`);
     }
