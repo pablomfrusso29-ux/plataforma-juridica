@@ -28,6 +28,7 @@ import { bloqueDeDefensas, llevaDefensas } from '../_shared/defensas.ts';
 import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
 import { ESQUEMA_ESCENARIOS, INSTRUCCIONES_ESCENARIOS } from '../_shared/escenarios.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
+import { avisoDeIncompleto, hastaDondeSirve, llegoAlFinal, partesQueFaltan } from '../_shared/completo.ts';
 import { documentosParaRedactar } from '../_shared/lectura.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
 
@@ -347,21 +348,27 @@ type Respuesta = {
   sin_dato: boolean;
   /** Lo que la respuesta no aclara. */
   duda: string | null;
+  /** La frase del documento o del audio de donde salió; null si la escribió el abogado. */
+  pasaje?: string | null;
   usada_el: string | null;
   updated_at: string;
 };
 
 const QUIEN_LO_DIJO: Record<string, string> = {
   cliente: 'lo dijo el cliente',
-  documento: 'surge de un documento',
+  documento: 'surge de un documento del caso',
   organismo: 'lo informó el organismo',
   otra_persona: 'lo dijo otra persona',
 };
 
+/** Sin la frase copiada, es la palabra del abogado: el papel puede no estar en el caso. */
+const quienLoDijo = (r: Respuesta) =>
+  r.origen === 'documento' && !r.pasaje ? 'lo escribió el abogado; no digas que hay una constancia ni que se acompaña, salvo que esté entre los documentos del caso' : (QUIEN_LO_DIJO[r.origen ?? ''] ?? 'sin origen');
+
 async function leerRespuestas(admin: SupabaseClient, problemaId: string): Promise<Respuesta[]> {
   const { data, error } = await admin
     .from('problema_respuestas')
-    .select('id, pregunta, respuesta, origen, sin_dato, duda, usada_el, updated_at')
+    .select('id, pregunta, respuesta, origen, sin_dato, duda, pasaje, usada_el, updated_at')
     .eq('problema_id', problemaId)
     .order('created_at')
     .order('id');
@@ -372,7 +379,7 @@ async function leerRespuestas(admin: SupabaseClient, problemaId: string): Promis
 function bloqueDeRespuestas(respuestas: Respuesta[]): string {
   if (respuestas.length === 0) return '';
   const lineas = respuestas.map((r, i) => {
-    const dato = r.sin_dato ? 'no se pudo saber.' : `${r.respuesta} (${QUIEN_LO_DIJO[r.origen ?? ''] ?? 'sin origen'})${r.duda ? `\nSin aclarar: ${r.duda}` : ''}`;
+    const dato = r.sin_dato ? 'no se pudo saber.' : `${r.respuesta} (${quienLoDijo(r)})${r.duda ? `\nSin aclarar: ${r.duda}` : ''}`;
     return `[R${i + 1}]${r.usada_el ? '' : ' (nueva)'} ${r.pregunta ? `${r.pregunta}\nRespuesta: ${dato}` : `Dato: ${dato}`}`;
   });
   return `<respuestas_del_abogado>\n${lineas.join('\n')}\n</respuestas_del_abogado>`;
@@ -388,7 +395,8 @@ Reglas que no se negocian:
 - Lo que nadie sabe no se afirma. Si una respuesta dice «no se pudo saber», o un hecho que favorece al cliente no surge del relato, de una respuesta ni de un documento, no lo escribas como ocurrido ni digas que se acompaña su prueba: poné la marca en lugar del hecho, y en faltantes explicá qué se pierde si no se prueba. Lo que el cliente sostuvo en una carta se cuenta como lo que dijo en esa carta. Vale para todo el escrito, también para las defensas, la buena fe y el cierre.
 - La marca reemplaza al hecho, nunca lo acompaña: si al borrarla queda una frase que lo da por ocurrido, está mal escrita. Mal: «El aviso fue dado en tiempo y forma [completar: confirmar la constancia]». Bien: «[completar: fecha y medio del aviso, si se dio y hay constancia]». Ninguna marca empieza con «confirmar» o «verificar»: lo que hay que confirmar va en faltantes.
 - Si el cliente dice que algo se hizo, pero de palabra o sin constancia, contá solo que se hizo, sin sumarle fecha, plazo, forma ni respaldo que nadie dijo («en tiempo y forma», «debidamente», «según surge de los recibos»), y avisá en faltantes que no hay constancia. Que se haya pagado, depositado, entregado o avisado algo no se deduce de que correspondía hacerlo.
-- En la prueba documental van solo los documentos del caso que te paso y los que una respuesta dice que el cliente tiene. Los que habría que buscar no se ofrecen como si estuvieran: cada uno va entero en su marca, por ejemplo [completar: constancia de los aportes, si existe].
+- En la prueba documental van solo los documentos del caso que te paso y los que una respuesta dice que el cliente tiene. Los que habría que buscar no se ofrecen como si estuvieran: cada uno va entero en su marca, por ejemplo [completar: constancia de los aportes, si existe]. Que una respuesta diga que algo se hizo no quiere decir que haya una constancia: no escribas «según la constancia que acompaño».
+- Tampoco se afirma ni se anuncia lo que dice un documento que no te paso: su fecha, su causa o su contenido van en una marca. Ofrecerlo como prueba no es saber qué dice.
 - Antes de decir que un documento de la otra parte omite, no precisa o contradice algo, buscalo en su texto completo. Si el documento lleva leido_en_parte, o no se leyó, no afirmes que algo falta en él ni supongas qué dice lo que no se leyó. De eso el abogado ya recibe un aviso: no lo repitas en faltantes.
 - Al contestar una demanda, respondé cada cláusula de convenio, norma, documento y medio de prueba que la demanda invoca. Si una norma de la lista le da la razón en un punto, no la niegues: defendé con los hechos (que se pagó, que no corresponde ese período) y avisalo en faltantes. Si una norma de la lista perjudica al cliente y la demanda no la invoca, no la nombres en el escrito: explicala en faltantes con «Confirmá: ».
 - Las personas humanas van por su rol entre corchetes cuando el dato no está (por ejemplo [completar: nombre del cliente]). No pongas nombres que no estén en los hechos.
@@ -593,7 +601,7 @@ async function cuadroDelProblema(admin: SupabaseClient, problemaId: string, tipo
   return (data as { cuadro: Cuadro; cambios: CambiosDelCuadro } | null) ?? null;
 }
 
-async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: string, userId: string, token: string, sigue = false) {
+async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: string, userId: string, token: string, sigue = false, yaCompletado = false) {
   const fallar = (mensaje: string) =>
     admin.from('problema_escritos').update({ estado: 'error', error: mensaje, texto: null, faltantes: [], fuentes_ids: [] }).eq('id', escritoId);
   let uso: Uso | null = null;
@@ -688,6 +696,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const previo = sigue ? ((e.texto as string | null) ?? '') : '';
     const usadasAntes = previo ? (e.fuentes_ids as string[]) : [];
     const avisosAntes = previo ? (e.faltantes as string[]) : [];
+    const pendientes = previo ? partesQueFaltan(previo, e.tipo) : [];
     const { mensaje, entera: r } = await pedirHastaElTope(claude, {
       model: MODELO,
       max_tokens: TOPE_DE_SALIDA,
@@ -699,7 +708,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
         {
           role: 'user',
           content: previo
-            ? `${contenido}\n\n<ya_redactado>\n${previo}\n</ya_redactado>\n\nEl escrito quedó cortado donde termina <ya_redactado>, que ya tiene las citas puestas por el servidor. Seguilo desde ahí, con las mismas reglas y las mismas marcas. En texto devolvé solo lo que falta, sin repetir nada; si ya está completo, dejalo vacío. En faltantes poné lo que quedó para completar en todo el escrito.`
+            ? `${contenido}\n\n<ya_redactado>\n${previo}\n</ya_redactado>\n\nEl escrito quedó cortado donde termina <ya_redactado>, que ya tiene las citas puestas por el servidor. Seguilo desde ahí, con las mismas reglas y las mismas marcas, hasta el final.${llegoAlFinal(previo, e.tipo) ? ' Si ya está completo, dejá el texto vacío.' : ' Seguí hasta la firma: no lo cierres antes ni lo resumas.'}${pendientes.length ? ` Todavía le falta ${pendientes.join(', ')}: va entero, con su título, después de lo que quede del capítulo en curso.` : ''} Si termina en un título, seguí con el texto de ese capítulo sin repetir el título. En texto devolvé solo lo que falta, sin repetir nada. En faltantes poné lo que quedó para completar en todo el escrito.`
             : contenido,
         },
       ],
@@ -734,7 +743,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
         })
         .eq('id', escritoId);
       if (errorParcial) throw errorParcial;
-      if (!(await pedirOtraCorrida(token, { accion: 'redactar_seguir', escrito_id: escritoId, desde }))) {
+      if (!(await pedirOtraCorrida(token, { accion: 'redactar_seguir', escrito_id: escritoId, desde, completado: yaCompletado }))) {
         await fallar('Se cortó la redacción porque tardó más de lo que permite el servidor. Probá de nuevo. No se descontó del cupo.');
       }
       return;
@@ -744,14 +753,40 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const resto = resolverCitas(s.texto.trim(), lista);
     // Hasta acá las marcas de los puntos siguen en el texto, también las de las corridas anteriores.
     const { texto: definitivo, contestados } = sacarMarcas([previo, resto.texto].filter(Boolean).join('\n\n'));
+    const usadas = [...new Set([...usadasAntes, ...(await guardarCitadas(admin, e.problema_id, userId, lista, resto.usadas, ultima))])];
+    const incompleto = partesQueFaltan(definitivo, e.tipo);
+    if (incompleto.length) {
+      console.error('escrito incompleto', escritoId, r.stop_reason, `${resto.texto.length} caracteres nuevos`, incompleto.join(' | '));
+      // Una sola vuelta más, y desde lo que quedó bien: lo ya escrito no se vuelve a pagar.
+      if (!llegoAlFinal(definitivo, e.tipo) && !yaCompletado && Date.now() - Date.parse(e.created_at) < MINUTOS_DEL_ESCRITO * 60_000) {
+        const desde = new Date().toISOString();
+        const { error: errorParcial } = await admin
+          .from('problema_escritos')
+          .update({
+            titulo: (previo ? e.titulo : s.titulo.trim()) || tipo.titulo,
+            texto: hastaDondeSirve([previo, resto.texto].filter(Boolean).join('\n\n')),
+            fuentes_ids: usadas,
+            faltantes: [...avisosAntes, ...resto.desconocidas.map(avisoDeCita)],
+            iniciado_at: desde,
+          })
+          .eq('id', escritoId);
+        if (errorParcial) throw errorParcial;
+        if (await pedirOtraCorrida(token, { accion: 'redactar_seguir', escrito_id: escritoId, desde, completado: true })) {
+          cortada = true;
+          return;
+        }
+      }
+      // Queda lo que hay, con el aviso arriba de todo, y no descuenta del cupo.
+      cortada = true;
+    }
     const { error: errorGuardar } = await admin
       .from('problema_escritos')
       .update({
         titulo: (previo ? e.titulo : s.titulo.trim()) || tipo.titulo,
         texto: definitivo,
         // Lo que no se leyó va primero: puede cambiar todo lo demás.
-        faltantes: [...documentos.avisos, ...(cuadro ? avisosDelCuadro(cuadro.cuadro, cuadro.cambios, contestados) : []), ...s.faltantes.map((x) => sacarMarcas(resolverCitas(x.trim(), lista).texto).texto).filter(Boolean), ...avisosAntes, ...resto.desconocidas.map(avisoDeCita)],
-        fuentes_ids: [...new Set([...usadasAntes, ...(await guardarCitadas(admin, e.problema_id, userId, lista, resto.usadas, ultima))])],
+        faltantes: [...[avisoDeIncompleto(incompleto) ?? []].flat(), ...documentos.avisos, ...(cuadro ? avisosDelCuadro(cuadro.cuadro, cuadro.cambios, contestados) : []), ...s.faltantes.map((x) => sacarMarcas(resolverCitas(x.trim(), lista).texto).texto).filter((x) => x.length > 5), ...avisosAntes, ...resto.desconocidas.map(avisoDeCita)],
+        fuentes_ids: usadas,
         estado: 'listo',
         error: null,
         modelo,
@@ -878,7 +913,7 @@ Deno.serve(async (req) => {
       .eq('iniciado_at', new Date(cuerpo.desde).toISOString())
       .select('id');
     if (!tomado?.length) return responder(409, { error: 'Ese escrito ya lo tomó otra corrida.' });
-    return enSegundoPlano(redactar(admin, claude, cuerpo.escrito_id, userId, token, true), { estado: 'siguiendo' });
+    return enSegundoPlano(redactar(admin, claude, cuerpo.escrito_id, userId, token, true, cuerpo.completado === true), { estado: 'siguiendo' });
   }
 
   const escenarios = cuerpo.accion === 'datos_escenarios';

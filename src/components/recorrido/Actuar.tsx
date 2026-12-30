@@ -28,6 +28,8 @@ import { AVISO_PROYECTO, MARCA_FALTA } from '@/lib/redaccion';
 import type { FuenteProblema, Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
+import { avisoDeIncompleto, esAvisoDeIncompleto, partesQueFaltan } from '../../../supabase/functions/_shared/completo';
+
 import { Caja, Negrita, Parrafo } from './piezas';
 
 const DATOS_A_LA_VISTA = 6;
@@ -138,10 +140,13 @@ export function Escrito({
   const faltan = pendientesDelTexto(actual);
   // El servidor avisa aparte las citas que no pudo verificar.
   const sinVerificar = e.faltantes.filter((x) => x.startsWith('La IA marcó una cita') || x.startsWith('Revisá los argumentos'));
+  const incompleto = avisoDeIncompleto(partesQueFaltan(actual, e.tipo));
   const revisar = [
+    ...(incompleto ? [incompleto] : []),
     ...controlarEscrito(actual, { problema: p, tipo: e.tipo, hoy: hoyISO(), egreso, liquidacion }),
     // Vienen del más grave al menos grave.
-    ...e.faltantes.filter((x) => !sinVerificar.includes(x)),
+    // El de incompleto se rehace arriba, sobre el texto de ahora.
+    ...e.faltantes.filter((x) => !sinVerificar.includes(x) && !esAvisoDeIncompleto(x)),
   ];
   const deUnaVez = completado.sinCargar;
   const porRenglon = ancha ? 80 : 34;

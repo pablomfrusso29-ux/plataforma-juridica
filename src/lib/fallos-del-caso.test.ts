@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cuestionesValidas, extractoDe, LUGARES_DE_FALLOS, repartirPorCuestion, type FalloHallado } from '../../supabase/functions/_shared/fallos';
+import { cuestionesValidas, extractoDe, LUGARES_DE_FALLOS, repartirPorCuestion, repartirSeleccion, seleccionValida, type FalloHallado } from '../../supabase/functions/_shared/fallos';
 
 const f = (fallo_id: string, grupo: FalloHallado['grupo'], puntaje: number, resumen: string | null = null) => ({ fallo_id, grupo, puntaje, resumen });
 const ids = (x: { fallo: FalloHallado }[]) => x.map((y) => y.fallo.fallo_id);
@@ -35,6 +35,24 @@ test('no repite los que ya estaban ni la misma doctrina', () => {
 
 test('sin fallos no inventa nada', () => {
   assert.deepEqual(repartirPorCuestion([], [[], []]), []);
+});
+
+test('selección: primero uno a favor de cada cuestión, después los que complican', () => {
+  const fallos = ['a', 'b', 'c', 'd', 'e'].map((id) => f(id, 'otra', 1));
+  const seleccion = [{ a_favor: ['a', 'b'], en_contra: ['c'] }, { a_favor: ['d'], en_contra: ['c', 'e'] }];
+  const r = repartirSeleccion([], fallos, seleccion);
+  assert.deepEqual(ids(r), ['a', 'd', 'c', 'b', 'e']);
+  assert.deepEqual(r.find((x) => x.fallo.fallo_id === 'c')?.para, [0, 1]);
+  assert.deepEqual(ids(repartirSeleccion(['ya', 'a'], fallos, seleccion, 4)), ['d', 'c']);
+  assert.deepEqual(repartirSeleccion([], fallos, []), []);
+});
+
+test('selección: un número que no está en la lista no trae ningún fallo', () => {
+  assert.deepEqual(seleccionValida([{ cuestion: 2, a_favor: [1, 1, 9, 0], en_contra: ['2'] }, { cuestion: 7, a_favor: [1], en_contra: [] }, null], ['x', 'y'], 2), [
+    { a_favor: [], en_contra: [] },
+    { a_favor: ['x'], en_contra: ['y'] },
+  ]);
+  assert.deepEqual(seleccionValida('nada', ['x'], 1), [{ a_favor: [], en_contra: [] }]);
 });
 
 test('cuestiones: descarta las que no se pueden buscar y las repetidas', () => {

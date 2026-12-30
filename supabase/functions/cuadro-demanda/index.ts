@@ -147,21 +147,27 @@ type Respuesta = {
   sin_dato: boolean;
   /** Lo que la respuesta no aclara. */
   duda: string | null;
+  /** La frase del documento o del audio de donde salió; null si la escribió el abogado. */
+  pasaje?: string | null;
   usada_el: string | null;
   updated_at: string;
 };
 
 const QUIEN_LO_DIJO: Record<string, string> = {
   cliente: 'lo dijo el cliente',
-  documento: 'surge de un documento',
+  documento: 'surge de un documento del caso',
   organismo: 'lo informó el organismo',
   otra_persona: 'lo dijo otra persona',
 };
 
+/** Sin la frase copiada, es la palabra del abogado: el papel puede no estar en el caso. */
+const quienLoDijo = (r: Respuesta) =>
+  r.origen === 'documento' && !r.pasaje ? 'lo escribió el abogado; no digas que hay una constancia ni que se acompaña, salvo que esté entre los documentos del caso' : (QUIEN_LO_DIJO[r.origen ?? ''] ?? 'sin origen');
+
 async function leerRespuestas(admin: SupabaseClient, problemaId: string): Promise<Respuesta[]> {
   const { data, error } = await admin
     .from('problema_respuestas')
-    .select('id, pregunta, respuesta, origen, sin_dato, duda, usada_el, updated_at')
+    .select('id, pregunta, respuesta, origen, sin_dato, duda, pasaje, usada_el, updated_at')
     .eq('problema_id', problemaId)
     .order('created_at')
     .order('id');
@@ -172,7 +178,7 @@ async function leerRespuestas(admin: SupabaseClient, problemaId: string): Promis
 function bloqueDeRespuestas(respuestas: Respuesta[]): string {
   if (respuestas.length === 0) return '';
   const lineas = respuestas.map((r, i) => {
-    const dato = r.sin_dato ? 'no se pudo saber.' : `${r.respuesta} (${QUIEN_LO_DIJO[r.origen ?? ''] ?? 'sin origen'})${r.duda ? `\nSin aclarar: ${r.duda}` : ''}`;
+    const dato = r.sin_dato ? 'no se pudo saber.' : `${r.respuesta} (${quienLoDijo(r)})${r.duda ? `\nSin aclarar: ${r.duda}` : ''}`;
     return `[R${i + 1}]${r.usada_el ? '' : ' (nueva)'} ${r.pregunta ? `${r.pregunta}\nRespuesta: ${dato}` : `Dato: ${dato}`}`;
   });
   return `<respuestas_del_abogado>\n${lineas.join('\n')}\n</respuestas_del_abogado>`;

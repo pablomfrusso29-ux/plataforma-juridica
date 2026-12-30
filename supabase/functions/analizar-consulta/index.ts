@@ -85,7 +85,7 @@ import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, guiaPara } from '../_shared/jurisdiccion.ts';
 import { defensasDelCaso, ordenarDefensas } from '../_shared/defensas.ts';
-import { cuestionesValidas, extractoDe, repartirPorCuestion, type Cuestion } from '../_shared/fallos.ts';
+import { cuestionesValidas, extractoDe, LUGARES_PARA_REVISAR, repartirPorCuestion, repartirSeleccion, seleccionValida, type Cuestion } from '../_shared/fallos.ts';
 import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
 import { marcarDecisivas, separarPreguntas, type ClaseGuardada } from '../_shared/preguntas.ts';
 import { REGIMENES_DE, REGLAS_POR_REGIMEN } from '../_shared/plazos.ts';
@@ -1754,7 +1754,11 @@ const LARGO_EXTRACTO_FALLO = 2600;
 /** Al armar la estrategia, de un fallo ya elegido alcanza con lo que rodea al pasaje. */
 const LARGO_FALLO_ELEGIDO = 1800;
 /** Fallos que se traen por cuestión de cada grupo (la provincia, la Nación, otras), para repartir después. */
-const FALLOS_POR_GRUPO = 6;
+const FALLOS_POR_GRUPO = 12;
+/** Tope de la revisión previa: si tarda más, se reparten por puntaje. */
+const MS_PARA_REVISAR = 40_000;
+/** Lo que se mira de cada fallo para decidir cuáles se leen: resumen, tramo que trata el tema y cómo terminó. */
+const LARGO_PARA_REVISAR = { resumen: 500, extracto: 500, desenlace: 350 };
 const LARGO_RESUMEN_FALLO = 900;
 /** La resolución está al final: se lee de estas últimas páginas. */
 const PAGINAS_DEL_FINAL = 3;
@@ -2752,7 +2756,7 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
     if (faltan.length) console.warn('ccyc sin texto', faltan.join(','));
   }
 
-  candidatas.push(...(await candidatasDeFallos(admin, { problemaId, userId }, cuestiones, s1.rama, vozIds, await fallosYaElegidos(admin, problemaId))));
+  candidatas.push(...(await candidatasDeFallos(ctx, problema, cuestiones, s1.rama, vozIds, await fallosYaElegidos(admin, problemaId))));
 
   // Biblioteca personal del abogado (con enlace).
   const { data: propias } = await admin
@@ -2860,17 +2864,18 @@ function deDonde(jurisdiccion: string | null, ajenos: string[]): Pick<FilaFallo,
  * verla no le trae nada.
  */
 async function candidatasDeFallos(
-  admin: SupabaseClient,
-  de: { problemaId: string; userId: string },
+  ctx: Contexto,
+  problema: string,
   cuestiones: Cuestion[],
   rama: string[],
   voces: number[],
   previos: FilaFallo[],
 ): Promise<Candidata[]> {
+  const { admin } = ctx;
   const buscar = async (c: Cuestion): Promise<FilaFallo[]> => {
     const { data, error } = await admin.rpc('buscar_fallos_por_cuestion', {
-      p_usuario: de.userId,
-      p_problema_id: de.problemaId,
+      p_usuario: ctx.userId,
+      p_problema_id: ctx.problemaId,
       expresiones: c.expresiones,
       palabras: c.palabras,
       rama: rama.length ? rama : null,
@@ -2883,12 +2888,14 @@ async function candidatasDeFallos(
   // De a dos: todas juntas se demoran entre sí y el servidor corta las que pasan los 8 segundos.
   const halladas: FilaFallo[][] = [];
   for (let i = 0; i < cuestiones.length; i += 2) halladas.push(...(await Promise.all(cuestiones.slice(i, i + 2).map(buscar))));
-  const elegidos = repartirPorCuestion(previos.map((f) => f.fallo_id), halladas);
+  const yaEstaban = previos.map((f) => f.fallo_id);
+  const paraRevisar = repartirPorCuestion(yaEstaban, halladas, { ...LUGARES_PARA_REVISAR, total: LUGARES_PARA_REVISAR.total + yaEstaban.length });
+  const elegidos = (await revisarFallos(ctx, problema, cuestiones, paraRevisar, yaEstaban)) ?? repartirPorCuestion(yaEstaban, halladas);
   const cuestionesDe = new Map(elegidos.map((e) => [e.fallo.fallo_id, e.para]));
   const filas = [...previos, ...elegidos.map((e) => e.fallo)];
   const ids = [...new Set(filas.map((f) => f.fallo_id))];
   // Para saber después si un fallo no llegó o si la IA no lo eligió. Son solo números de la Biblioteca.
-  console.log('fallos candidatos', de.problemaId, halladas.map((x) => x.length).join('+'), ids.join(' '));
+  console.log('fallos candidatos', ctx.problemaId, halladas.map((x) => x.length).join('+'), `de ${paraRevisar.length}:`, ids.join(' '));
   const fichas = await fichasDe(admin, ids);
   const desenlaces = await desenlacesDe(admin, ids.filter((id) => !fichas.has(id)));
   const salida: Candidata[] = [];
@@ -2959,6 +2966,85 @@ async function candidatasDeFallos(
     });
   }
   return salida;
+}
+
+const INSTRUCCIONES_REVISAR_FALLOS = `Sos asistente de un estudio jurídico argentino. Te paso el problema de un cliente, las cuestiones que se discuten y una lista numerada de fallos, cada uno con su resumen, un tramo de su texto y cómo terminó. Decidí cuáles vale la pena leer completos.
+
+Para cada cuestión devolvé su número y dos listas de números de fallos, del más útil al menos útil, hasta 4 en cada una:
+- a_favor: los que respaldan lo que le conviene al cliente en esa cuestión, por lo que decidieron o por la regla que aplican.
+- en_contra: los que la otra parte puede usar contra el cliente.
+
+El cliente está de un solo lado: fijate cuál antes de empezar. Si el cliente es el empleador, le sirve el fallo donde ganó el empleador o que limita lo que puede reclamar el trabajador; si es el trabajador, al revés.
+Buscá a propósito los que están a favor, aunque sean menos: un fallo donde alguien en el lugar del cliente ganó, aunque sea en parte, o donde se rechazó o se redujo ese mismo rubro, es de los más valiosos.
+Preferí los que tratan esa misma cuestión con hechos parecidos. Dejá afuera los de otra materia y los que nombran el tema sin decidirlo. A igual utilidad, primero los de la jurisdicción del caso, después los de tribunales superiores y los más nuevos.
+Un fallo puede servir para más de una cuestión. Si para una no hay ninguno, dejá sus listas vacías.`;
+
+/**
+ * De los fallos que encontró la búsqueda por palabras, cuáles vale la pena leer.
+ * Las palabras no dicen para quién sirve un fallo: esto lo mira la IA más barata.
+ * Si falla o no elige ninguno devuelve null y se reparten por puntaje.
+ */
+async function revisarFallos(ctx: Contexto, problema: string, cuestiones: Cuestion[], hallados: { fallo: FilaFallo; para: number[] }[], previos: string[]) {
+  if (hallados.length === 0) return null;
+  try {
+    const ids = hallados.map((h) => h.fallo.fallo_id);
+    const desenlaces = await desenlacesDe(ctx.admin, ids);
+    const lista = hallados.map(({ fallo: f, para }, i) =>
+      [
+        `[${i + 1}] ${f.tribunal}, ${f.fecha ?? 'sin fecha'}. ${f.caratula}${f.grupo === 'otra' ? ' (otra jurisdicción)' : f.grupo === 'nacion' ? ' (Nación)' : ' (jurisdicción del caso)'}. Apareció en: ${para.map((n) => n + 1).join(', ')}.`,
+        f.resumen && `Resumen: ${recortar(f.resumen, LARGO_PARA_REVISAR.resumen)}`,
+        `Texto: ${extractoDe(f.texto, para.flatMap((n) => cuestiones[n].expresiones), LARGO_PARA_REVISAR.extracto)}`,
+        desenlaces.has(f.fallo_id) && `Cómo terminó: ${recortar(desenlaces.get(f.fallo_id)!, LARGO_PARA_REVISAR.desenlace)}`,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    );
+    const numeros = { type: 'array', items: { type: 'integer' } };
+    const r = await ctx.claude.beta.messages.create(
+      {
+        ...conModelo(MODELOS_TABLERO.haiku),
+        max_tokens: 4000,
+        output_config: {
+          effort: 'low',
+          format: {
+            type: 'json_schema',
+            schema: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['cuestiones'],
+              properties: {
+                cuestiones: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    additionalProperties: false,
+                    required: ['cuestion', 'a_favor', 'en_contra'],
+                    properties: { cuestion: { type: 'integer' }, a_favor: numeros, en_contra: numeros },
+                  },
+                },
+              },
+            },
+          },
+        },
+        system: INSTRUCCIONES_REVISAR_FALLOS,
+        messages: [
+          {
+            role: 'user',
+            content: `${problema}\n\n<cuestiones>\n${cuestiones.map((c, i) => `${i + 1}. ${c.cuestion}`).join('\n')}\n</cuestiones>\n\n<fallos>\n${lista.join('\n\n')}\n</fallos>`,
+          },
+        ],
+      },
+      { signal: AbortSignal.timeout(MS_PARA_REVISAR), maxRetries: 0 },
+    );
+    await consumo(ctx, r);
+    const seleccion = seleccionValida(salidaCompleta<{ cuestiones: unknown }>(r).cuestiones, ids, cuestiones.length);
+    console.log('fallos revisados', ctx.problemaId, seleccion.map((s) => `${s.a_favor.length}/${s.en_contra.length}`).join(' '));
+    const elegidos = repartirSeleccion(previos, hallados.map((h) => h.fallo), seleccion);
+    return elegidos.length ? elegidos : null;
+  } catch (e) {
+    console.error('revisar fallos', e instanceof Error ? e.message : e);
+    return null;
+  }
 }
 
 /** Ficha fija de un fallo (tabla fallo_fichas): se leyó una vez, del fallo completo. */
@@ -3553,10 +3639,15 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
 
   const vacias = CLASES.filter((c) => c !== 'Fallos' && (c !== 'Normativa' || citadas.length === 0)).filter((c) => !fuentes.some((f) => f.clase === c));
   const sinFallos = datos.solo_elegidas || fuentes.some((f) => f.clase === 'Fallos') ? '' : 'Fallos: la búsqueda en la base propia no encontró ninguno que aplique a este problema. Eso no quiere decir que no existan.';
+  const fallosElegidos = fuentes.filter((f) => f.clase === 'Fallos');
+  const sinFavor =
+    !datos.solo_elegidas && fallosElegidos.length && !fallosElegidos.some((f) => f.posicion === 'a_favor')
+      ? 'Fallos: en la Biblioteca no apareció ninguno que respalde al cliente; los que ves van en contra o son neutros. Eso no quiere decir que no existan.'
+      : '';
   const soloLeidas = datos.solo_elegidas
     ? `La IA leyó solo ${fuentes.length === 1 ? 'la fuente que elegiste' : `las ${fuentes.length} fuentes que elegiste`}, sin buscar otras.${fuentes.some((f) => f.clase === 'Fallos') ? '' : ' No elegiste ningún fallo.'}`
     : '';
-  const huecos = [soloLeidas, sinFallos, ...datos.huecos, sinReferencias(s2.huecos).trim(), !datos.solo_elegidas && vacias.length ? `Ninguna fuente de la Biblioteca elegida en: ${vacias.join(', ')}. Puede haber alguna que no se consideró aplicable.` : ''].filter(Boolean);
+  const huecos = [soloLeidas, sinFallos, sinFavor, ...datos.huecos, sinReferencias(s2.huecos).trim(), !datos.solo_elegidas && vacias.length ? `Ninguna fuente de la Biblioteca elegida en: ${vacias.join(', ')}. Puede haber alguna que no se consideró aplicable.` : ''].filter(Boolean);
   const plazo = plazoGuardado(s2.plazo, reglas.ids);
   const estrategia = ordenarEstrategia(sinReferencias(s2.estrategia), !!plazo.regla_id && PLAZOS_DE_LA_ADMINISTRACION.has(plazo.regla_id));
   const decisiones = llevarDecisiones(elegidas, (await decisionesDe(admin, problemaId)).decisiones, estrategia);

@@ -214,7 +214,7 @@ export function bloqueDelCuadro(cuadro: Cuadro, cambios: CambiosDelCuadro | null
     ...(cuadro.fallas.length ? ['Lo que la demanda omite o contradice:', ...cuadro.fallas.map((f) => `- ${f.que} ${f.sirve}`)] : []),
     'Contestá todos los puntos, cada uno en el lugar del escrito que le toca, y al final del párrafo que lo contesta poné su marca, por ejemplo [[P3]]. El servidor las usa para controlar que no falte ninguno y después las borra. No marques un punto que no contestaste.',
     'La postura de cada punto se respeta: lo que se niega va en la negativa particular, lo que se reconoce no se niega en ningún lado y lo que se discute no se da por cierto. Si un punto choca con <defensas>, mandan las defensas, y avisalo en faltantes.',
-    'Lo que dice «Solo para vos» no se escribe ni se insinúa en el texto. Si ahí falta confirmar un hecho, no lo afirmes: poné [completar: …]. En faltantes contalo solo si puede hacer perder el caso.',
+    'Lo que dice «Solo para vos» no se escribe ni se insinúa en el texto. Si ahí dice que falta confirmar un hecho, conseguir una pieza o que algo no tiene constancia, la respuesta de ese punto no lo puede afirmar aunque lo diga: en su lugar poné [completar: …], salvo que ese punto lo haya decidido el abogado. Vale para todo el escrito, no solo donde se contesta ese punto. En faltantes contalo solo si puede hacer perder el caso.',
     '</cuadro_de_la_demanda>',
   ].join('\n');
 }
