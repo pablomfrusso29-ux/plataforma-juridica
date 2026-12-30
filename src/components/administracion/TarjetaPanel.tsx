@@ -1,7 +1,7 @@
 import { router, type Href } from 'expo-router';
-import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Pressable, View } from 'react-native';
 
+import { Icono, type NombreIcono } from '@/components/Icono';
 import { color, radio } from '@/components/tema';
 import { Etiqueta, Subtitulo, TextoSuave, estilos } from '@/components/ui';
 
@@ -17,7 +17,7 @@ export function TarjetaPanel({
   paraQue: string;
   /** Cómo está hoy, a la vista. Sin dato todavía, no se muestra. */
   estado?: { texto: string; tono: 'ok' | 'urgente' | 'primario' | 'neutro' } | null;
-  icono: SymbolViewProps['name'];
+  icono: NombreIcono;
   href: Href;
 }) {
   return (
@@ -39,14 +39,14 @@ export function TarjetaPanel({
           alignItems: 'center',
           justifyContent: 'center',
         }}>
-        <SymbolView name={icono} tintColor={color.primario} size={30} />
+        <Icono nombre={icono} tinta={color.primario} tam={28} />
       </View>
       <View style={{ flex: 1, gap: 6, alignItems: 'flex-start' }}>
         <Subtitulo>{titulo}</Subtitulo>
         <TextoSuave>{paraQue}</TextoSuave>
         {estado ? <Etiqueta texto={estado.texto} tono={estado.tono} /> : null}
       </View>
-      <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} tintColor={color.textoAyuda} size={24} />
+      <Icono nombre="cerrado" tinta={color.textoAyuda} tam={20} />
     </Pressable>
   );
 }

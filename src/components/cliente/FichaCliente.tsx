@@ -82,16 +82,18 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
           {telefono ? (
             <Boton
               titulo="WhatsApp"
-              variante="secundario"
+              icono="whatsapp"
+              variante="exito"
               chico
               onPress={() => contactar(`https://wa.me/${numeroDeWhatsApp(c.telefono) ?? telefono.replace('+', '')}`)}
             />
           ) : null}
           {telefono ? (
-            <Boton titulo="Llamar" variante="secundario" chico onPress={() => contactar(`tel:${telefono}`)} />
+            <Boton titulo="Llamar" icono="llamar" variante="secundario" chico onPress={() => contactar(`tel:${telefono}`)} />
           ) : null}
           <Boton
             titulo="Empezar un caso"
+            icono="sumar"
             chico
             cargando={empezando}
             onPress={async () => {

@@ -6,6 +6,7 @@ import { Pressable, Text, View } from 'react-native';
 import { AvisosDelCaso } from '@/components/AvisarCliente';
 import { FilaMovimiento, FormMovimiento, SubirDocumento, type NuevoMovimiento } from '@/components/Movimientos';
 import { Enlace, FilaNota, FormNota, Item, Seccion } from '@/components/secciones';
+import { Icono } from '@/components/Icono';
 import { color } from '@/components/tema';
 import { Boton, BotonBorrar, Columnas, Selector, TextoSuave } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -126,7 +127,7 @@ export function Actuaciones({
                     })
                   }
                   style={({ pressed }) => [{ gap: 4 }, pressed && { opacity: 0.6 }]}>
-                  <Text style={{ fontSize: 14, fontWeight: '500', color: color.texto }}>📁 {e.caratula}</Text>
+                  <Text style={{ fontSize: 14, fontWeight: '500', color: color.texto }}><Icono nombre="carpeta" /> {e.caratula}</Text>
                   <TextoSuave chico>
                     {[NOMBRE_TIPO_EXPEDIENTE[e.tipo], e.organismo, e.numero && `Exp. ${e.numero}`, e.estado === 'archivado' && 'Archivado']
                       .filter(Boolean)

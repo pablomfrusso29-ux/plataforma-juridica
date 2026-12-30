@@ -20,6 +20,7 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@1';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
+import { avisosDeRevision, bloqueDeRevision, revisionDelProblema } from '../_shared/revision.ts';
 import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
 import { avisosDelCuadro, bloqueDelCuadro, fuenteDelCuadro, sacarMarcas, type CambiosDelCuadro, type Cuadro } from '../_shared/cuadro.ts';
@@ -392,6 +393,7 @@ Te paso el tipo de escrito, de qué lado está el cliente, el problema con sus h
 Reglas que no se negocian:
 - Usá solo los hechos que te paso. Si falta un dato necesario (nombres, domicilios, número de expediente, fechas, montos, órgano), escribí [completar: qué falta] en su lugar. Nunca inventes datos.
 - Si hay <respuestas_del_abogado>, son hechos averiguados después de la consulta: valen más que el relato si se contradicen. Lo que dijo el cliente se afirma como su versión; lo que contó otra persona no va como un hecho probado.
+- Si hay <revision_del_abogado>, es lo último que resolvió y manda sobre todo lo demás, también sobre el cuadro de la demanda. Lo que figura SIN DECIDIR no se afirma, no se niega y no se usa como argumento: va una marca, por ejemplo [completar: si la empresa recibió los telegramas, y cuándo].
 - Lo que nadie sabe no se afirma. Si una respuesta dice «no se pudo saber», o un hecho que favorece al cliente no surge del relato, de una respuesta ni de un documento, no lo escribas como ocurrido ni digas que se acompaña su prueba: poné la marca en lugar del hecho, y en faltantes explicá qué se pierde si no se prueba. Lo que el cliente sostuvo en una carta se cuenta como lo que dijo en esa carta. Vale para todo el escrito, también para las defensas, la buena fe y el cierre.
 - La marca reemplaza al hecho, nunca lo acompaña: si al borrarla queda una frase que lo da por ocurrido, está mal escrita. Mal: «El aviso fue dado en tiempo y forma [completar: confirmar la constancia]». Bien: «[completar: fecha y medio del aviso, si se dio y hay constancia]». Ninguna marca empieza con «confirmar» o «verificar»: lo que hay que confirmar va en faltantes.
 - Si el cliente dice que algo se hizo, pero de palabra o sin constancia, contá solo que se hizo, sin sumarle fecha, plazo, forma ni respaldo que nadie dijo («en tiempo y forma», «debidamente», «según surge de los recibos»), y avisá en faltantes que no hay constancia. Que se haya pagado, depositado, entregado o avisado algo no se deduce de que correspondía hacerlo.
@@ -634,6 +636,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       cuadroDelProblema(admin, e.problema_id, e.tipo),
     ]);
     if (errorF ?? errorD) throw errorF ?? errorD;
+    const revision = await revisionDelProblema(admin, e.problema_id, respuestas);
     const documentos = documentosParaRedactar(docs ?? []);
     const relato = consulta?.relato?.trim() ?? '';
     if (relato.length > LARGO_RELATO) documentos.avisos.push(`Para redactar se leyó solo el comienzo de tu relato, unos ${LARGO_RELATO.toLocaleString('es-AR')} caracteres de ${relato.length.toLocaleString('es-AR')}. Controlá que el escrito cuente lo que sigue.`);
@@ -666,6 +669,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       bloqueDeJurisdiccion(jurisdiccion),
       // Al contestar, los datos para calcular el reclamo no van: sería hacerle la cuenta al actor.
       bloqueDeRespuestas(e.tipo === 'contestacion-demanda' ? respuestas.filter((r) => r.pregunta !== 'Datos para la liquidación') : respuestas),
+      bloqueDeRevision(revision),
       e.paso && `Paso de la estrategia: ${e.paso}`,
       bloqueDeDecisiones(p.estrategia, p.decisiones as Record<string, string> | null),
       llevaDefensas(p.estrategia, e.tipo) && bloqueDeDefensas(p.estrategia, p.decisiones as Record<string, string> | null),
@@ -785,7 +789,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
         titulo: (previo ? e.titulo : s.titulo.trim()) || tipo.titulo,
         texto: definitivo,
         // Lo que no se leyó va primero: puede cambiar todo lo demás.
-        faltantes: [...[avisoDeIncompleto(incompleto) ?? []].flat(), ...documentos.avisos, ...(cuadro ? avisosDelCuadro(cuadro.cuadro, cuadro.cambios, contestados) : []), ...s.faltantes.map((x) => sacarMarcas(resolverCitas(x.trim(), lista).texto).texto).filter((x) => x.length > 5), ...avisosAntes, ...resto.desconocidas.map(avisoDeCita)],
+        faltantes: [...[avisoDeIncompleto(incompleto) ?? []].flat(), ...documentos.avisos, ...avisosDeRevision(revision), ...(cuadro ? avisosDelCuadro(cuadro.cuadro, cuadro.cambios, contestados) : []), ...s.faltantes.map((x) => sacarMarcas(resolverCitas(x.trim(), lista).texto).texto).filter((x) => x.length > 5), ...avisosAntes, ...resto.desconocidas.map(avisoDeCita)],
         fuentes_ids: usadas,
         estado: 'listo',
         error: null,

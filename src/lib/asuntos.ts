@@ -4,21 +4,22 @@
 import { casosPorUrgencia, compararProximos, normalizar, sucesosDelCaso, type CasoDeLista, type ClienteDeLista, type ConsultaDeLista, type Proximo } from './clientes';
 import { nombreDeEtapa } from './etapas';
 import { diasEntre, formatoCorto } from './fechas';
-import { NOMBRE_MODALIDAD, resumenDelMes, vigenteEnMes, type AcuerdoHonorarios, type Cobro, type Mes, type RegistroTiempo } from './honorarios';
+import { NOMBRE_MODALIDAD, mesDe, resumenDelMes, vigenteEnMes, type AcuerdoHonorarios, type Cobro, type Mes, type RegistroTiempo } from './honorarios';
 import { documentosPendientes, estaConfirmado, pasoParaRetomar, PASOS_RECORRIDO } from './recorrido';
 import type { CaminoJuridico } from './tipos';
 
-export type Via = 'judicial' | 'administrativo' | 'extrajudicial';
+export type Via = 'judicial' | 'administrativo' | 'extrajudicial' | 'contratos';
 
 export const NOMBRE_VIA: Record<Via, string> = {
   judicial: 'Judicial',
   administrativo: 'Administrativo',
   extrajudicial: 'Extrajudicial',
+  contratos: 'Contratos',
 };
 
 const VIA_DEL_CAMINO: Record<CaminoJuridico, Via | null> = {
   intimacion: 'extrajudicial',
-  negociacion_contractual: 'extrajudicial',
+  negociacion_contractual: 'contratos',
   conciliacion: 'extrajudicial',
   accion_judicial: 'judicial',
   contestacion_demanda: 'judicial',
@@ -32,9 +33,13 @@ type ProblemaDeLista = ConsultaDeLista['problemas'][number];
 export function viaDelAsunto(caso: CasoDeLista | null, camino: CaminoJuridico | null): Via | null {
   if (caso?.expedientes.some((e) => e.tipo === 'judicial')) return 'judicial';
   if (caso?.expedientes.some((e) => e.tipo === 'administrativo')) return 'administrativo';
+  // Un caso cargado a mano no tiene camino: vale la materia que escribió el abogado.
+  const deContratos = camino ? camino === 'negociacion_contractual' : /^contratos?$/i.test(caso?.materia?.trim() ?? '');
+  if (caso?.etapa === 'negociacion' && deContratos) return 'contratos';
   if (caso && ['intimacion', 'negociacion', 'mediacion'].includes(caso.etapa)) return 'extrajudicial';
   if (caso?.tipo === 'juicio') return 'judicial';
   if (caso?.tipo === 'sumario' || caso?.tipo === 'mixto') return 'administrativo';
+  if (deContratos) return 'contratos';
   return (camino && VIA_DEL_CAMINO[camino]) ?? (caso?.tipo === 'reclamo_pago' ? 'extrajudicial' : null);
 }
 
@@ -131,11 +136,13 @@ export type Pago = {
   abonado: boolean;
   /** Null si no hay nada para cobrar todavía. */
   estado: 'debe' | 'al_dia' | null;
+  /** Lo que debe, por moneda. */
+  saldo: Record<string, number>;
   /** Lo que va del abono del mes: «3 de 8 consultas del abono». */
   consumo: string | null;
 };
 
-/** No lleva importes a propósito: la lista puede quedar a la vista de otro cliente. */
+/** El saldo se muestra solo si el abogado destapa los importes: la lista puede quedar a la vista de otro cliente. */
 export function pagoDelCliente(c: Pick<ClienteDeLista, 'id' | 'consultas'>, h: Honorarios, mes: Mes): Pago {
   const propio = <T extends { cliente_id: string }>(l: T[]) => l.filter((x) => x.cliente_id === c.id);
   const acuerdos = propio(h.acuerdos);
@@ -151,6 +158,7 @@ export function pagoDelCliente(c: Pick<ClienteDeLista, 'id' | 'consultas'>, h: H
     modalidades: [...new Set(vigentes.map((a) => NOMBRE_MODALIDAD[a.modalidad]))],
     abonado: !!abono,
     estado: saldos.some((n) => n > 0) ? 'debe' : acuerdos.some((a) => a.modalidad !== 'cuota_litis') ? 'al_dia' : null,
+    saldo: Object.fromEntries(Object.entries(r.saldo).filter(([, n]) => n > 0)),
     consumo: consumo.length ? `Abono del mes: ${consumo.join(' y ')}` : null,
   };
 }
@@ -168,6 +176,61 @@ export function clientesConAsuntos(clientes: ClienteDeLista[], h: Honorarios, ho
       if (!x || !y) return x ? -1 : y ? 1 : a.cliente.nombre.localeCompare(b.cliente.nombre);
       return compararProximos(x.proximo, y.proximo) || a.cliente.nombre.localeCompare(b.cliente.nombre);
     });
+}
+
+// --- Los números de arriba y los filtros de las tarjetas ----------------------------
+
+export type Cartera = {
+  abonados: number;
+  /** Abonados sin saldo pendiente. */
+  abonadosAlDia: number;
+  abiertos: number;
+  porVia: Record<Via | 'sin_via', number>;
+  /** Lo que deben entre todos, por moneda. Lo que uno pagó de más no descuenta lo que debe otro. */
+  saldo: Record<string, number>;
+  conSaldo: number;
+  /** Asuntos con documentos por conseguir. */
+  sinDocumentos: number;
+  cobrado: Record<string, number>;
+};
+
+export function numerosDeCartera(lista: ClienteConAsuntos[], cobros: Cobro[], mes: Mes): Cartera {
+  const n: Cartera = {
+    abonados: 0,
+    abonadosAlDia: 0,
+    abiertos: 0,
+    porVia: { judicial: 0, administrativo: 0, extrajudicial: 0, contratos: 0, sin_via: 0 },
+    saldo: {},
+    conSaldo: 0,
+    sinDocumentos: 0,
+    cobrado: {},
+  };
+  const sumar = (a: Record<string, number>, moneda: string, monto: number) => {
+    a[moneda] = Math.round(((a[moneda] ?? 0) + monto) * 100) / 100;
+  };
+  for (const { asuntos, pago } of lista) {
+    if (pago.abonado) n.abonados++;
+    if (pago.abonado && pago.estado !== 'debe') n.abonadosAlDia++;
+    if (pago.estado === 'debe') n.conSaldo++;
+    for (const [moneda, monto] of Object.entries(pago.saldo)) sumar(n.saldo, moneda, monto);
+    for (const a of asuntos) {
+      n.abiertos++;
+      n.porVia[a.via ?? 'sin_via']++;
+      if (a.documentos > 0) n.sinDocumentos++;
+    }
+  }
+  for (const c of cobros) if (mesDe(c.fecha) === mes) sumar(n.cobrado, c.moneda, c.monto);
+  return n;
+}
+
+export type FiltrosDeTarjetas = { tipo: 'abonado' | 'puntual' | null; via: Via | null; cobro: 'al_dia' | 'debe' | null };
+
+/** Con una vía elegida quedan solo los asuntos de esa vía, y los clientes que tienen alguno. */
+export function filtrarTarjetas(lista: ClienteConAsuntos[], f: FiltrosDeTarjetas): ClienteConAsuntos[] {
+  return lista
+    .filter(({ pago }) => (!f.tipo || pago.abonado === (f.tipo === 'abonado')) && (!f.cobro || pago.estado === f.cobro))
+    .map((x) => (f.via ? { ...x, asuntos: x.asuntos.filter((a) => a.via === f.via) } : x))
+    .filter((x) => !f.via || x.asuntos.length > 0);
 }
 
 // --- Con muchos casos -------------------------------------------------------------
@@ -266,19 +329,20 @@ export function ordenarCasos(filas: FilaDeCaso[], orden: OrdenDeCasos): FilaDeCa
   return [...filas].sort(criterio[orden]);
 }
 
-export type MostrarClientes = 'todos' | 'debe' | 'abonados';
+export type MostrarClientes = 'todos' | 'debe' | 'abonados' | 'puntuales';
 
 export const MOSTRAR_CLIENTES: { valor: MostrarClientes; etiqueta: string }[] = [
   { valor: 'todos', etiqueta: 'Todos' },
   { valor: 'debe', etiqueta: 'Con saldo pendiente' },
   { valor: 'abonados', etiqueta: 'Abonados' },
+  { valor: 'puntuales', etiqueta: 'Puntuales' },
 ];
 
 /** Por nombre. Busca solo en los datos del cliente: los casos tienen su propia lista. */
 export function filtrarClientes(lista: ClienteConAsuntos[], busqueda: string, mostrar: MostrarClientes): ClienteConAsuntos[] {
   const palabras = enPalabras(busqueda);
   return lista
-    .filter((x) => (mostrar !== 'debe' || x.pago.estado === 'debe') && (mostrar !== 'abonados' || x.pago.abonado))
+    .filter((x) => (mostrar !== 'debe' || x.pago.estado === 'debe') && (mostrar !== 'abonados' || x.pago.abonado) && (mostrar !== 'puntuales' || !x.pago.abonado))
     .filter((x) => estan(palabras, () => textosDelCliente(x.cliente)))
     .sort((a, b) => alfabetico.compare(a.cliente.nombre, b.cliente.nombre));
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cuestionesValidas, extractoDe, LUGARES_DE_FALLOS, repartirPorCuestion, repartirSeleccion, seleccionValida, type FalloHallado } from '../../supabase/functions/_shared/fallos';
+import { cuestionesValidas, extractoDe, LUGARES_DE_FALLOS, partesDelPasaje, repartirPorCuestion, repartirSeleccion, seleccionValida, type FalloHallado } from '../../supabase/functions/_shared/fallos';
 
 const f = (fallo_id: string, grupo: FalloHallado['grupo'], puntaje: number, resumen: string | null = null) => ({ fallo_id, grupo, puntaje, resumen });
 const ids = (x: { fallo: FalloHallado }[]) => x.map((y) => y.fallo.fallo_id);
@@ -47,8 +47,9 @@ test('selección: primero uno a favor de cada cuestión, después los que compli
   assert.deepEqual(repartirSeleccion([], fallos, []), []);
 });
 
-test('selección: un número que no está en la lista no trae ningún fallo', () => {
-  assert.deepEqual(seleccionValida([{ cuestion: 2, a_favor: [1, 1, 9, 0], en_contra: ['2'] }, { cuestion: 7, a_favor: [1], en_contra: [] }, null], ['x', 'y'], 2), [
+test('selección: no entra el que apenas nombra el tema ni un número que no está en la lista', () => {
+  const si = (fallo: number) => ({ fallo, decide_el_punto: true });
+  assert.deepEqual(seleccionValida([{ cuestion: 2, a_favor: [si(1), si(1), si(9), si(0)], en_contra: [si(2), { fallo: 1, decide_el_punto: false }] }, { cuestion: 7, a_favor: [si(1)], en_contra: [] }, null], ['x', 'y'], 2), [
     { a_favor: [], en_contra: [] },
     { a_favor: ['x'], en_contra: ['y'] },
   ]);
@@ -89,4 +90,17 @@ test('extracto: un texto corto va entero y uno sin el tema, desde el comienzo', 
   assert.equal(extractoDe(' Corto. ', ['nada'], 100), 'Corto.');
   assert.match(extractoDe(relleno, ['nada'], 100), /^Vistos los autos.*…$/s);
   assert.equal(extractoDe(null, ['x'], 100), '');
+});
+
+test('pasaje: se busca en las partes que hablan de eso y en la que resuelve', () => {
+  const parte = (pagina: number, texto: string) => ({ pagina, texto });
+  const partes = [
+    parte(1, 'Antecedentes del trabajador y la empresa.'),
+    parte(2, 'Los testigos declararon sobre el horario.'),
+    parte(3, 'El certificado de trabajo quedó a disposición y se rechaza la multa del artículo 80.'),
+    parte(4, 'Se regulan los intereses del capital.'),
+    parte(5, 'Resuelve: rechazar la demanda.'),
+  ];
+  assert.deepEqual(partesDelPasaje(partes, 'Rechazó la multa del art. 80 porque puso a disposición los certificados.', 2).map((x) => x.pagina), [3, 5]);
+  assert.deepEqual(partesDelPasaje(partes.slice(0, 2), 'lo que sea').map((x) => x.pagina), [1, 2]);
 });

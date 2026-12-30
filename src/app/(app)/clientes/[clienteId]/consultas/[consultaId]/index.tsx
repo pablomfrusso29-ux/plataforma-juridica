@@ -8,6 +8,7 @@ import { Modal, Pressable, ScrollView, Text, View, type ScrollViewInstance } fro
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TarjetaConfirmar } from '@/components/consulta/PasoProblema';
+import { Icono } from '@/components/Icono';
 import { ProblemaSinIA } from '@/components/ProblemaSinIA';
 import { Escrito } from '@/components/recorrido/Actuar';
 import { Confirmar } from '@/components/recorrido/Confirmar';
@@ -15,17 +16,20 @@ import { CuadroDemanda } from '@/components/recorrido/CuadroDemanda';
 import { CasoAlCostado } from '@/components/recorrido/CasoAlCostado';
 import { CargarRelato } from '@/components/recorrido/Entrevista';
 import { Decisivas, QueCambio } from '@/components/recorrido/Decisivas';
+import { LosPapeles } from '@/components/recorrido/LosPapeles';
 import { LoQueFaltaPreguntar } from '@/components/recorrido/Preguntas';
 import { ProvinciaDelCaso } from '@/components/recorrido/ProvinciaDelCaso';
 import { Evaluar, type Camino } from '@/components/recorrido/Evaluar';
 import { Barra, Caja, Parrafo, TituloDelPaso } from '@/components/recorrido/piezas';
 import { Escenarios } from '@/components/recorrido/Escenarios';
 import { LiquidacionLaboral } from '@/components/recorrido/LiquidacionLaboral';
+import { Revision } from '@/components/recorrido/Revision';
 import { Reunir } from '@/components/recorrido/Reunir';
 import { CargasPorRevisar, HojaDelCaso, useCargasDeRespuestas } from '@/components/Respuestas';
 import { Enlace } from '@/components/secciones';
+import { Pestanas } from '@/components/Pestanas';
 import { EstadoDelArmado } from '@/components/Tablero';
-import { color, noche } from '@/components/tema';
+import { color, noche, radio } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Cargando, Selector, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import {
   actualizarConclusion,
@@ -75,6 +79,8 @@ import { aceptarYAgendar, useAgendarPlazos } from '@/lib/useAgendarPlazos';
 import { useCarga } from '@/lib/useCarga';
 
 import { conDecision, conDefensa, defensasDelCaso, llevaDefensas } from '../../../../../../../supabase/functions/_shared/defensas';
+import { leerPapeles } from '../../../../../../../supabase/functions/_shared/papeles';
+import { conRevision, puntosDeRevision } from '../../../../../../../supabase/functions/_shared/revision';
 
 /** Hay un solo botón para analizar, así que usa siempre el análisis más completo. */
 const MODELO_DEL_ANALISIS: ModeloAnalisis = 'sonnet';
@@ -106,6 +112,8 @@ export default function RecorridoDelCaso() {
   const [elegidoId, setElegidoId] = useState<string | null>(params.problemaId ?? null);
   /** Se está haciendo lo del botón de abajo. */
   const [avanzando, setAvanzando] = useState(false);
+  /** En el paso 1: primero lo que dicen los papeles, después lo que hay que preguntar. */
+  const [parte, setParte] = useState<'papeles' | 'preguntas'>('papeles');
   const [relato, setRelato] = useState<string | null>(null);
   const [agregando, setAgregando] = useState(false);
   /** Un solo análisis y un solo escrito para todos, o uno por problema. Null: lo que propone la app. */
@@ -245,7 +253,17 @@ export default function RecorridoDelCaso() {
   // A la vista queda lo presentado y el último de cada tipo; los borradores anteriores se despliegan.
   const aLaVista = escritos.filter((e) => !!e.presentado_el || e.id === escritoId || escritos.find((y) => y.tipo === e.tipo)?.id === e.id);
   const anteriores = escritos.length - aLaVista.length;
-  const relatoDespues = activos.length > 0 && !analizando && relatoMasNuevo(consulta, consulta.analizado_at);
+  const papeles = leerPapeles(consulta.datos_papeles);
+  const analizadoAt = consulta.analizado_at ? Date.parse(consulta.analizado_at) : null;
+  const papelesDespues = analizadoAt !== null && datos.documentos.some((d) => Date.parse(d.created_at) > analizadoAt);
+  const relatoDespues = activos.length > 0 && !analizando && (papelesDespues || relatoMasNuevo(consulta, consulta.analizado_at));
+  // Los casos sin papeles siguen con las preguntas a la vista, sin pestañas.
+  const conPestanas = activos.length > 0 && datos.documentos.length > 0;
+  const verPapeles = !conPestanas || parte === 'papeles';
+  const verPreguntas = !conPestanas || parte === 'preguntas';
+  const preguntasSinContestar = activos.reduce((n, x) => n + (saberDe(x)?.pendientes.length ?? 0), 0);
+  const revision = p && datos.respuestas ? puntosDeRevision({ papeles, clases: p.clases_preguntas, respuestas: datos.respuestas.filter((r) => r.problema_id === p.id), decisiones: p.decisiones }) : [];
+  const sinDecidir = revision.filter((x) => !x.elegida).length;
   const contado = [consulta.relato?.trim(), ...datos.audios.map((a) => a.transcripcion?.trim())].filter(Boolean).join('\n\n');
 
   function irAPaso(n: PasoRecorrido) {
@@ -369,25 +387,36 @@ export default function RecorridoDelCaso() {
           paddingVertical: 12,
           backgroundColor: noche.fondo,
         }}>
+        {/* En el celular el botón para volver está en el encabezado. */}
+        {ancha ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Volver"
+            onPress={() => (router.canGoBack() ? router.back() : router.navigate('/clientes'))}
+            style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radio.chico, borderWidth: 1, borderColor: noche.linea, backgroundColor: pressed ? noche.linea : noche.pildora })}>
+            <Icono nombre="volver" tam={20} tinta="#FFFFFF" />
+          </Pressable>
+        ) : null}
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0 }}>
           <Pressable accessibilityRole="link" onPress={() => router.navigate({ pathname: '/clientes/[clienteId]', params: { clienteId } })} style={{ alignSelf: 'flex-start' }}>
             <Text style={{ fontSize: 14, lineHeight: 19, color: noche.texto, textDecorationLine: 'underline' }}>{datos.cliente?.nombre}</Text>
           </Pressable>
-          <Text accessibilityRole="header" numberOfLines={2} style={{ fontSize: 20, lineHeight: 26, fontWeight: '700', color: '#FFFFFF' }}>
+          <Text accessibilityRole="header" numberOfLines={2} style={{ fontSize: 18, lineHeight: 24, fontWeight: '700', color: '#FFFFFF' }}>
             {consulta.titulo}
           </Text>
         </View>
         {limite ? (
-          <View accessible accessibilityLabel={`${limite.vencida ? 'Venció' : 'Vence'} el ${formatoLargo(limite.fecha)}. ${limite.origen}`} style={{ borderRadius: 6, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: color.urgenteSuave }}>
-            <Text style={{ fontSize: 16, lineHeight: 21, fontWeight: '700', color: color.urgente }}>
+          <View accessible accessibilityLabel={`${limite.vencida ? 'Venció' : 'Vence'} el ${formatoLargo(limite.fecha)}. ${limite.origen}`} style={{ borderRadius: radio.chico, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: limite.vencida ? color.peligroSuave : color.urgenteSuave }}>
+            <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '700', color: limite.vencida ? color.peligro : color.urgente }}>
               {limite.vencida ? 'Venció' : 'Vence'} el {formatoCorto(limite.fecha)}
             </Text>
-            {limite.porConfirmar ? <Text style={{ fontSize: 13, color: color.urgente }}>Plazo por confirmar</Text> : null}
+            {limite.porConfirmar ? <Text style={{ fontSize: 13, color: limite.vencida ? color.peligro : color.urgente }}>Plazo por confirmar</Text> : null}
           </View>
         ) : null}
         {p?.caso_id ? (
           <Boton
             titulo="Ver la carpeta"
+            icono="carpeta"
             variante="secundario"
             chico
             onPress={() => router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]', params: { clienteId, casoId: p.caso_id! } })}
@@ -426,7 +455,9 @@ export default function RecorridoDelCaso() {
         paso={paso}
         titulo={
           paso === 1 && activos.length > 0
-            ? 'Esto es lo que falta preguntar'
+            ? conPestanas && verPapeles
+              ? 'Primero, lo que ya está escrito'
+              : 'Esto es lo que falta preguntar'
             : paso === 2 && activos.length === 1
               ? 'Este es el problema que surge'
               : confirmado
@@ -437,7 +468,9 @@ export default function RecorridoDelCaso() {
         }
         ayuda={
           paso === 1 && activos.length > 0
-            ? 'La IA ya leyó el relato. Respondé lo que puedas: lo que quede sin contestar se le pide al cliente en el paso 3.'
+            ? conPestanas && verPapeles
+              ? 'Mirá qué dice cada papel y quién lo dice. Después se pregunta solo lo que falta.'
+              : 'La IA ya leyó el relato y los papeles. Respondé lo que puedas: lo que quede sin contestar se le pide al cliente en el paso 3.'
             : confirmado
               ? 'Ya está completo con lo que tiene el caso. Cambiá lo que no vaya: después la IA redacta.'
               : paso === 4 && listo
@@ -452,45 +485,57 @@ export default function RecorridoDelCaso() {
         <>
           {consulta.analisis_estado === 'error' && consulta.analisis_error ? <Aviso texto={consulta.analisis_error} /> : null}
           {consulta.analisis_estado === 'generando' && !analizando ? <Aviso texto="La lectura tardó demasiado y parece haberse cortado. Podés pedirla de nuevo." /> : null}
-          {analizando ? <Aviso tono="primario" texto="Leyendo lo que contó el cliente para sacar los datos y los problemas. Tarda menos de un minuto. Esta pantalla se actualiza sola." /> : null}
+          {analizando ? <Aviso tono="primario" texto="Leyendo los papeles y lo que contó el cliente para sacar los datos y los problemas. Tarda menos de un minuto. Esta pantalla se actualiza sola." /> : null}
           {!analizando && consulta.analisis_estado === 'listo' && activos.length === 0 ? (
             <Aviso texto="No surgió ningún problema jurídico del relato. Sumá más datos y probá de nuevo, o definilo vos." />
           ) : null}
           {relatoDespues ? (
             <Caja tono="amarillo">
-              <Parrafo>Cambiaste el relato después de que la IA lo leyera. Si lo vuelve a leer, los problemas que ya validaste no se tocan.</Parrafo>
+              <Parrafo>{papelesDespues ? 'Subiste papeles' : 'Cambiaste el relato'} después de que la IA leyera el caso. Si lo vuelve a leer, los problemas que ya validaste no se tocan.</Parrafo>
               <View style={{ flexDirection: 'row' }}>
                 <Boton titulo="Leerlo de nuevo" variante="secundario" chico cargando={avanzando} onPress={sacarDatos} />
               </View>
             </Caja>
           ) : null}
           {activos.map(porRevisar)}
-          <LoQueFaltaPreguntar
-            problemas={activos}
-            estadoDe={saberDe}
-            onContarTodo={(x) => setHoja({ tipo: 'contar', problemaId: x.id })}
-            recargar={recargar}
-            onError={setErrorAccion}
-          />
-          {analizando ? null : (
+          {conPestanas ? (
+            <Pestanas
+              items={[
+                { id: 'papeles', titulo: '1. Los papeles' },
+                { id: 'preguntas', titulo: '2. Las preguntas', cuenta: preguntasSinContestar },
+              ]}
+              valor={parte}
+              onCambio={setParte}
+            />
+          ) : null}
+          {verPreguntas ? (
+            <LoQueFaltaPreguntar
+              problemas={activos}
+              estadoDe={saberDe}
+              onContarTodo={(x) => setHoja({ tipo: 'contar', problemaId: x.id })}
+              recargar={recargar}
+              onError={setErrorAccion}
+            />
+          ) : null}
+          {verPapeles && !analizando ? <LosPapeles consultaId={consultaId} documentos={datos.documentos} papeles={papeles} leido={activos.length > 0} recargar={recargar} /> : null}
+          {analizando || !verPapeles ? null : (
             <ProvinciaDelCaso
               consulta={consulta}
               delExpediente={datos.delExpediente}
               onCambio={(jurisdiccion) => intentar(() => actualizarConsulta(consultaId, { jurisdiccion }))}
             />
           )}
-          {analizando ? null : (
+          {analizando || !verPapeles ? null : (
             <CargarRelato
               consulta={consulta}
               audios={datos.audios}
-              documentos={datos.documentos}
               texto={textoRelato}
               onTexto={setRelato}
               onGuardarTexto={() => intentar(guardarRelato)}
               recargar={recargar}
             />
           )}
-          {confirmados.length === 0 && !analizando ? (
+          {confirmados.length === 0 && !analizando && verPapeles ? (
             <View style={{ alignItems: 'flex-start' }}>
               <BotonBorrar
                 titulo="Borrar este caso"
@@ -595,10 +640,11 @@ export default function RecorridoDelCaso() {
               <Parrafo>
                 La IA elige las voces, busca normas y fallos en la Biblioteca y te dice qué conviene hacer, con los mejores argumentos, el mayor riesgo y cómo cubrirlo. Tarda unos minutos.
               </Parrafo>
-              {situacion.faltan > 0 ? <TextoSuave>Quedan {situacion.faltan === 1 ? '1 dato o documento' : `${situacion.faltan} datos o documentos`} sin reunir. Podés analizar igual y volver a hacerlo cuando lleguen.</TextoSuave> : null}
+              {situacion.faltan > 0 ? <TextoSuave>{situacion.faltan === 1 ? 'Queda 1 dato o documento' : `Quedan ${situacion.faltan} datos o documentos`} sin reunir. Podés analizar igual y volver a hacerlo cuando lleguen.</TextoSuave> : null}
             </Caja>
           ) : null}
           {listo && !confirmado ? <QueCambio cambios={p.cambios} /> : null}
+          {armando ? null : <Revision key={`r${p.id}`} puntos={revision} onDecidir={(punto, valor) => intentar(() => guardarDecisiones(p.id, conRevision(p.decisiones, punto, valor)))} />}
           {listo && !confirmado && quedaContestar ? (
             <Decisivas
               key={`d${p.id}`}
@@ -752,12 +798,20 @@ export default function RecorridoDelCaso() {
   type Siguiente = { titulo: string; nota?: string; deshabilitado?: boolean; onPress: () => void };
   const siguiente: Siguiente | null =
     paso === 1
-      ? activos.length > 0
+      ? conPestanas && verPapeles && preguntasSinContestar > 0
+        ? {
+            titulo: preguntasSinContestar === 1 ? 'Seguir con la pregunta' : `Seguir con las ${preguntasSinContestar} preguntas`,
+            onPress: () => {
+              setParte('preguntas');
+              subir();
+            },
+          }
+      : activos.length > 0
         ? { titulo: 'Ver los problemas', onPress: () => irAPaso(2) }
         : {
-            titulo: 'Sacar los datos del relato',
+            titulo: datos.documentos.length ? 'Sacar los datos de los papeles y el relato' : 'Sacar los datos del relato',
             deshabilitado: !hayMaterial || audiosPendientes || analizando,
-            nota: analizando ? 'Leyendo el relato…' : audiosPendientes ? 'Esperá a que terminen de pasarse los audios a texto.' : hayMaterial ? undefined : 'Primero cargá lo que contó el cliente.',
+            nota: analizando ? 'Leyendo el relato…' : audiosPendientes ? 'Esperá a que terminen de pasarse los audios a texto.' : hayMaterial ? undefined : 'Primero subí un papel o cargá lo que contó el cliente.',
             onPress: sacarDatos,
           }
       : paso === 2
@@ -775,7 +829,7 @@ export default function RecorridoDelCaso() {
                 ? confirmado && camino
                   ? {
                       titulo: 'Redactar',
-                      nota: faltaDecidir ? 'Decidí arriba si planteás la defensa que admite deber algo.' : 'Tarda de uno a cuatro minutos.',
+                      nota: faltaDecidir ? 'Decidí arriba si planteás la defensa que admite deber algo.' : `${sinDecidir ? `${sinDecidir === 1 ? 'Queda 1 punto' : `Quedan ${sinDecidir} puntos`} sin decidir: ${sinDecidir === 1 ? 'va marcado' : 'van marcados'} en el escrito. ` : ''}Tarda de uno a cuatro minutos.`,
                       deshabilitado: !redaccion || actualizando || faltaDecidir,
                       onPress: () => avanzar(() => redactar(p, { tipo: camino.escrito, paso: camino.paso, eleccion }), () => irAPaso(5)),
                     }

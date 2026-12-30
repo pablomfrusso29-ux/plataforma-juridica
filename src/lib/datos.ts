@@ -541,7 +541,7 @@ export async function juntarProblemas(ps: Problema[], respuestas: RespuestaProbl
   const suyas = respuestas.filter((r) => ids.includes(r.problema_id));
   o(await supabase.from('problemas').update(juntar(ps)).eq('id', uno.id).select('id'));
   if (suyas.length > 0) {
-    await guardarRespuestas(uno.id, suyas.map(({ pregunta, respuesta, origen, sin_dato, pasaje, ubicacion }) => ({ pregunta, respuesta, origen, sin_dato, pasaje, ubicacion })));
+    await guardarRespuestas(uno.id, suyas.map(({ pregunta, respuesta, origen, sin_dato, pasaje, ubicacion, duda }) => ({ pregunta, respuesta, origen, sin_dato, pasaje, ubicacion, duda })));
   }
   o(await supabase.from('problemas').update({ estado: 'descartado' }).in('id', ids).select('id'));
 }
@@ -693,6 +693,31 @@ export async function guardarRespuestas(problemaId: string, respuestas: Respuest
 /** Corrige un dato suelto; el pasaje y la duda eran del texto anterior. */
 export async function corregirRespuesta(id: string, datos: Pick<RespuestaProblema, 'respuesta' | 'origen'>) {
   o(await supabase.from('problema_respuestas').update({ ...datos, pasaje: null, ubicacion: null, duda: null }).eq('id', id).select('id'));
+}
+
+/** Anota, o saca, lo que hay que mirar de una respuesta. Si mientras tanto la cambiaron, no toca nada. */
+export async function anotarDuda(problemaId: string, d: { pregunta: string; respuesta: string }, duda: string | null) {
+  const { error } = await supabase
+    .from('problema_respuestas')
+    .update({ duda: duda?.slice(0, 500) || null })
+    .eq('problema_id', problemaId)
+    .eq('pregunta', d.pregunta)
+    .eq('respuesta', d.respuesta.trim());
+  if (error) throw new Error(error.message);
+}
+
+export type ControlDeRespuesta = {
+  contesta: boolean;
+  /** La pregunta a la que parece corresponder. */
+  otra: string | null;
+  /** Qué papel dice otra cosa. */
+  choca: string | null;
+};
+
+/** Si lo escrito contesta la pregunta y coincide con los papeles. Null si no se pudo controlar: se sigue igual. */
+export async function controlarRespuesta(problemaId: string, d: { pregunta: string; respuesta: string }): Promise<ControlDeRespuesta | null> {
+  const { data, error } = await supabase.functions.invoke('analizar-consulta', { body: { problema_id: problemaId, ...d, accion: 'controlar_respuesta' } });
+  return error ? null : ((data?.control as ControlDeRespuesta | null) ?? null);
 }
 
 export async function borrarRespuesta(id: string) {

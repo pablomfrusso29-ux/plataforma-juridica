@@ -11,6 +11,7 @@ import { NOMBRE_CAMINO, NOMBRE_USO, type FuenteEncontrada, type Problema } from 
 
 import { useCarga } from '@/lib/useCarga';
 
+import { Icono } from '@/components/Icono';
 import { color, radio } from './tema';
 import { Boton, Etiqueta, Subtitulo, Tarjeta, TextoSuave } from './ui';
 
@@ -154,7 +155,7 @@ export function FaltaSaber({
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
-                {hecha ? <Text style={{ fontSize: 13, lineHeight: 16, fontWeight: '700', color: '#FFFFFF' }}>✓</Text> : null}
+                {hecha ? <Icono nombre="hecho" tam={14} tinta="#FFFFFF" /> : null}
               </View>
             ) : null}
             <View style={{ flex: 1, gap: 2 }}>

@@ -8,6 +8,7 @@ import type { MovimientoPropuesto } from '@/lib/kayen/movimiento';
 import { NOMBRE_TIPO_MOVIMIENTO, opciones, type Adjunto, type Movimiento, type TipoMovimiento } from '@/lib/tipos';
 
 import { Desplegable, Item } from './secciones';
+import { Icono } from '@/components/Icono';
 import { color, radio } from './tema';
 import { Aviso, Boton, BotonBorrar, Campo, Rotulo, Selector, TextoSuave } from './ui';
 import { VisorDocumento } from './VisorDocumento';
@@ -330,7 +331,7 @@ export function FilaAdjunto({ a, onError }: { a: Adjunto; onError: (e: string) =
   return (
     <View style={{ gap: 6 }}>
       <Pressable accessibilityRole="link" onPress={() => conEnlace((u) => Linking.openURL(u))}>
-        <Text style={{ color: color.primario, fontSize: 13, textDecorationLine: 'underline' }}>📎 {a.nombre}</Text>
+        <Text style={{ color: color.primario, fontSize: 13, textDecorationLine: 'underline' }}><Icono nombre="adjunto" tinta={color.primario} /> {a.nombre}</Text>
       </Pressable>
       {seVeAca ? (
         <View style={{ flexDirection: 'row' }}>

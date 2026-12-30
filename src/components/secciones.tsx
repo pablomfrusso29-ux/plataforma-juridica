@@ -37,8 +37,9 @@ export function Enlace({ texto, onPress }: { texto: string; onPress: () => void 
   );
 }
 
-export function Desplegable({ titulo, children }: { titulo: string; children: (cerrar: () => void) => ReactNode }) {
+export function Desplegable({ titulo, boton, children }: { titulo: string; /** Se abre con un botón en vez de un enlace. */ boton?: boolean; children: (cerrar: () => void) => ReactNode }) {
   const [abierto, setAbierto] = useState(false);
+  if (!abierto && boton) return <Boton titulo={titulo} icono="cobro" onPress={() => setAbierto(true)} />;
   if (!abierto) return <Enlace texto={`+ ${titulo}`} onPress={() => setAbierto(true)} />;
   return (
     <View style={{ gap: 10, backgroundColor: color.neutroSuave, borderRadius: radio.chico, padding: 12 }}>

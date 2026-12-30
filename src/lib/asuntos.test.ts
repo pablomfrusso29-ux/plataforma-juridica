@@ -8,6 +8,8 @@ import {
   filasDeCasos,
   filtrarCasos,
   filtrarClientes,
+  filtrarTarjetas,
+  numerosDeCartera,
   ordenarCasos,
   otrasConsultas,
   pagoDelCliente,
@@ -80,6 +82,16 @@ test('la vía sale de dónde está hoy el caso y, si no, del camino propuesto', 
   assert.equal(viaDelAsunto(caso(), 'otro'), null);
 });
 
+test('los contratos tienen su vía, hasta que se intima o hay expediente', () => {
+  assert.equal(viaDelAsunto(null, 'negociacion_contractual'), 'contratos');
+  assert.equal(viaDelAsunto(caso({ etapa: 'negociacion' }), 'negociacion_contractual'), 'contratos');
+  assert.equal(viaDelAsunto(caso({ etapa: 'negociacion' }), 'intimacion'), 'extrajudicial');
+  assert.equal(viaDelAsunto(caso({ etapa: 'intimacion' }), 'negociacion_contractual'), 'extrajudicial');
+  assert.equal(viaDelAsunto(caso({ materia: ' Contratos ' }), null), 'contratos');
+  assert.equal(viaDelAsunto(caso({ materia: 'Contrato de trabajo' }), null), null);
+  assert.equal(viaDelAsunto(caso({ materia: 'Contratos', tipo: 'juicio' }), null), 'judicial');
+});
+
 test('los clientes van por urgencia y al final los que no tienen nada abierto', () => {
   const l = clientesConAsuntos(
     [cliente('Sin nada', []), cliente('Después', [caso({ vencimientos: [vence('2026-12-30')] })]), cliente('Quieto', [caso()]), cliente('Hoy', [caso({ vencimientos: [vence(HOY)] })])],
@@ -137,9 +149,32 @@ test('cómo paga: debe, está al día o todavía no hay nada para cobrar', () =>
   const cobro = { cliente_id: 'A', fecha: HOY, monto: 100, moneda: 'ARS' } as Cobro;
   const abono = acuerdo({ consultas_incluidas: 8, horas_incluidas: 5 });
   const debe = pagoDelCliente(c, { ...NADA, acuerdos: [abono] }, '2026-12');
-  assert.deepEqual(debe, { modalidades: ['Abono mensual'], abonado: true, estado: 'debe', consumo: 'Abono del mes: 1 de 8 consultas y 0 de 5 horas' });
+  assert.deepEqual(debe, { modalidades: ['Abono mensual'], abonado: true, estado: 'debe', saldo: { ARS: 100 }, consumo: 'Abono del mes: 1 de 8 consultas y 0 de 5 horas' });
   assert.equal(pagoDelCliente(c, { ...NADA, acuerdos: [abono], cobros: [cobro] }, '2026-12').estado, 'al_dia');
   assert.equal(pagoDelCliente(c, { ...NADA, acuerdos: [acuerdo({ modalidad: 'cuota_litis', monto: null, porcentaje: 20 })] }, '2026-12').estado, null);
   // Los honorarios de otro cliente no cuentan.
   assert.deepEqual(pagoDelCliente(cliente('B', []), { ...NADA, acuerdos: [abono] }, '2026-12').modalidades, []);
+});
+
+test('los números de arriba: abonos, vías, saldos por moneda y lo cobrado en el mes', () => {
+  const cobro = (cliente_id: string, monto: number, fecha = HOY) => ({ cliente_id, fecha, monto, moneda: 'ARS' }) as Cobro;
+  const h: Honorarios = {
+    ...NADA,
+    acuerdos: [acuerdo({}), acuerdo({ cliente_id: 'B' }), acuerdo({ cliente_id: 'C', modalidad: 'caso', moneda: 'USD', monto: 50 })],
+    // A pagó de más; eso no baja lo que deben los otros.
+    cobros: [cobro('A', 130), cobro('A', 20, '2026-11-30')],
+  };
+  const l = clientesConAsuntos([cliente('A', [caso({ etapa: 'mediacion' })]), cliente('B', [caso({ tipo: 'juicio' }), caso({ id: 'k2' })]), cliente('C', [])], h, HOY);
+  const n = numerosDeCartera(l, h.cobros, '2026-12');
+  assert.deepEqual([n.abonados, n.abonadosAlDia, n.conSaldo, n.abiertos], [2, 1, 2, 3]);
+  assert.deepEqual(n.porVia, { judicial: 1, administrativo: 0, extrajudicial: 1, contratos: 0, sin_via: 1 });
+  assert.deepEqual([n.saldo, n.cobrado], [{ ARS: 100, USD: 50 }, { ARS: 130 }]);
+
+  const quedan = (f: Partial<Parameters<typeof filtrarTarjetas>[1]>) =>
+    filtrarTarjetas(l, { tipo: null, via: null, cobro: null, ...f }).map((x) => `${x.cliente.nombre}${x.asuntos.length}`).sort();
+  assert.deepEqual(quedan({}), ['A1', 'B2', 'C0']);
+  assert.deepEqual(quedan({ tipo: 'puntual' }), ['C0']);
+  assert.deepEqual(quedan({ via: 'judicial' }), ['B1']);
+  assert.deepEqual(quedan({ tipo: 'abonado', cobro: 'al_dia' }), ['A1']);
+  assert.deepEqual(filtrarClientes(l, '', 'puntuales').map((x) => x.cliente.nombre), ['C']);
 });

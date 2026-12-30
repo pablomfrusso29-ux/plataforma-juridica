@@ -370,11 +370,12 @@ El análisis también los consulta (`buscar_fallos_por_cuestion`, migraciones `2
 
 - **Por cada cuestión:** la IA arma de 4 a 8 cuestiones (cada defensa, cada rubro, lo que opondría la otra parte) y se busca por separado para cada una. Al analizar de nuevo parte de las defensas que ya tiene el caso.
 - **Expresiones, no palabras sueltas:** «contrato a plazo fijo» tiene que estar escrita así. Además el fallo tiene que tener alguna expresión de la materia (`rama`), para que «plazo fijo» no traiga depósitos bancarios. Si hay menos de cinco, valen los que tienen todas las palabras en una misma página.
-- **Revisión previa** (`revisarFallos`): de hasta 64 fallos hallados, Haiku mira el resumen, un tramo y cómo terminó, y separa para cada cuestión los que están a favor y en contra del cliente. Si falla, se reparten por puntaje.
+- **Revisión previa** (`revisarFallos`): de hasta 64 fallos hallados, Haiku mira el resumen, un tramo y cómo terminó, y separa para cada cuestión los que están a favor y en contra del cliente. Quedan solo los que resolvieron ese punto: no se completan los lugares. Si falla, se reparten por puntaje.
 - **Lugares** (`supabase/functions/_shared/fallos.ts`, `npm run test:tablero`): hasta 20 fallos: uno a favor por cuestión, después uno en contra, y así. Si no hubo revisión, de a uno por cuestión: van primero los de la jurisdicción del caso (hasta 3), después uno de la Nación y después los de otras provincias, si tratan el tema casi tanto como el mejor. De ahí la IA elige hasta 10, a favor y en contra.
 - **Cuánto se lee:** el tramo de la página que trata el tema (`extractoDe`), el resumen del tribunal y cómo terminó.
 - **Permiso:** busca con la cuenta de quien pide el análisis: si no puede leerlos, no trae nada. La usa solo el servidor. `buscar_fallos_de_la_base` y `buscar_fallos` ya no se usan en el análisis; quedan por si hay que volver a la versión anterior.
 - **Peso:** un fallo de otra provincia o de una cámara nacional queda siempre como «orientadora», y la cita dice de dónde es. No lo decide la IA.
+- **Pasaje** (`completarPasajes`): si un fallo elegido queda sin pasaje, se busca en el fallo entero (Haiku lee las tres partes más probables) y se guarda la parte donde está. Siempre se controla que esté copiado del texto real; si no aparece, queda sin pasaje.
 - **Cita:** se guarda la página, así se lee con el pasaje marcado sin salir de la app.
 - **`fallos`:** sus fallos están copiados acá para leerlos y buscarlos. La ficha sigue en `fallo_fichas`, con el mismo id, y el análisis la usa.
 
@@ -707,6 +708,16 @@ un paso se corta, se repite solo una vez y, si vuelve a fallar, la app muestra e
 error con «Reintentar», que sigue desde ese paso. El cupo se descuenta recién
 cuando el tablero queda listo. Puesta en marcha: migración
 `20270105000000_tablero_por_pasos.sql` y volver a publicar `analizar-consulta`.
+
+## Papeles, preguntas y revisión
+
+Los datos del caso salen de tres lugares, en este orden: los papeles, la entrevista y lo que decide el abogado. Un papel prueba que alguien dijo algo, no que sea cierto.
+
+- **Los papeles** (paso 1): `analizar` saca los datos de cada documento con quién lo dice, la hoja y la frase copiada, y marca los que se contradicen. El servidor busca la frase en el texto: si no está, la app avisa que hay que controlarla en el original. Se guarda en `consultas.datos_papeles` (`_shared/papeles.ts`).
+- **Las preguntas** (paso 1): cada una dice por qué se hace y trae opciones, en `problemas.clases_preguntas`. Si se elige una que no coincide con un papel, se avisa en el momento y sin IA. Lo que se escribe pasa por la acción `controlar_respuesta` (Haiku, esfuerzo bajo), que mira si contesta esa pregunta y si choca con un papel. No gasta el cupo del caso; tiene un tope propio de 600 por cuenta cada 30 días, y si falla la respuesta queda guardada igual.
+- **La revisión** (paso 4): lo que se contradice, lo que no coincide, lo clave que nadie sabe y lo que puede perjudicar (`_shared/revision.ts`). La decisión va en `problemas.decisiones` y vale mientras no cambien las versiones. El análisis, el cuadro de la demanda y el escrito siguen lo decidido; lo que quedó sin decidir no se afirma ni se niega y va como `[completar: …]`.
+
+Los casos anteriores se ven como antes hasta que se vuelven a leer. Para publicarlo: migración `20270313000000_datos_de_los_papeles.sql`, después `analizar-consulta`, `cuadro-demanda` y `redactar-escrito`, y al final la app. Pruebas: `npm run test:tablero` y `supabase/tests/99zz-datos-de-los-papeles.sql`. Capturas en `docs/capturas/papeles-y-revision/`.
 
 ## Controles antes de subir cambios
 

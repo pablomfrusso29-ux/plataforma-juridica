@@ -5,27 +5,34 @@ import { router } from 'expo-router';
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
-import { Opcion, Opciones } from '@/components/cliente/Opciones';
+import { BarraSuperior, PildoraImporte } from '@/components/BarraSuperior';
+import { Buscador } from '@/components/Buscador';
+import { Numeros } from '@/components/cliente/Numeros';
+import { FilaDeFiltros, Opcion, Opciones } from '@/components/cliente/Opciones';
 import { Paginas, TablaDeCasos, TablaDeClientes } from '@/components/cliente/Tablas';
 import { TarjetaCliente } from '@/components/cliente/TarjetaCliente';
+import { montos } from '@/components/Honorarios';
 import { Pestanas } from '@/components/Pestanas';
 import { Enlace } from '@/components/secciones';
 import { color } from '@/components/tema';
-import { Aviso, Boton, Campo, Cargando, Pantalla, Subtitulo, Tarjeta, TextoSuave, useEscritorio } from '@/components/ui';
+import { Aviso, Boton, Cargando, Pantalla, Subtitulo, Tarjeta, TextoSuave, useEscritorio } from '@/components/ui';
 import {
   clientesConAsuntos,
   filasCerradas,
   filasDeCasos,
   filtrarCasos,
   filtrarClientes,
+  filtrarTarjetas,
   MOSTRAR_CASOS,
   MOSTRAR_CLIENTES,
   NOMBRE_VIA,
+  numerosDeCartera,
   ordenarCasos,
   paraAtender,
   POCOS,
   POR_PAGINA,
   type FiltrosDeCasos,
+  type FiltrosDeTarjetas,
   type MostrarClientes,
   type OrdenDeCasos,
   type Via,
@@ -33,7 +40,7 @@ import {
 import { cuidadosDelCliente } from '@/lib/avisosCliente';
 import { clientesConPendientes, honorariosDeTodos, paraContactarA } from '@/lib/datos';
 import { hoyISO } from '@/lib/fechas';
-import { mesDe } from '@/lib/honorarios';
+import { mesDe, nombreMes } from '@/lib/honorarios';
 import { useCarga } from '@/lib/useCarga';
 
 type Vista = 'atender' | 'casos' | 'clientes';
@@ -42,6 +49,7 @@ const SIN_HONORARIOS = { acuerdos: [], cobros: [], registros: [] };
 const VIAS = Object.entries(NOMBRE_VIA) as [Via, string][];
 /** Las tarjetas ocupan más que un renglón. */
 const TARJETAS_POR_PAGINA = 20;
+const SIN_FILTRO: FiltrosDeTarjetas = { tipo: null, via: null, cobro: null };
 /** Al buscar, los clientes van arriba y no tienen que tapar los casos. */
 const CLIENTES_AL_BUSCAR = 5;
 
@@ -51,6 +59,9 @@ export default function Clientes() {
   const [escrito, setEscrito] = useState('');
   const [filtros, setFiltros] = useState<Omit<FiltrosDeCasos, 'busqueda'>>({ mostrar: 'todos', via: null });
   const [cuales, setCuales] = useState<MostrarClientes>('todos');
+  const [deTarjetas, setDeTarjetas] = useState(SIN_FILTRO);
+  /** Tapados al entrar: la pantalla puede quedar a la vista de otro cliente. */
+  const [importes, setImportes] = useState(false);
   const [orden, setOrden] = useState<OrdenDeCasos>('urgencia');
   const [pagina, setPagina] = useState(0);
   const [verClientes, setVerClientes] = useState(false);
@@ -65,7 +76,9 @@ export default function Clientes() {
   const todos = useMemo(() => clientesConAsuntos(datos ?? [], honorarios.datos ?? SIN_HONORARIOS, hoy), [datos, honorarios.datos, hoy]);
   const abiertos = useMemo(() => filasDeCasos(todos), [todos]);
   const cerrados = useMemo(() => filasCerradas(todos), [todos]);
-  const atender = useMemo(() => paraAtender(todos, hoy), [todos, hoy]);
+  const paraHoy = useMemo(() => paraAtender(todos, hoy), [todos, hoy]);
+  const atender = useMemo(() => filtrarTarjetas(paraHoy, deTarjetas), [paraHoy, deTarjetas]);
+  const numeros = useMemo(() => numerosDeCartera(todos, honorarios.datos?.cobros ?? [], mesDe(hoy)), [todos, honorarios.datos, hoy]);
   const tarjetas = vista === 'atender' ? atender.slice(pagina * TARJETAS_POR_PAGINA, (pagina + 1) * TARJETAS_POR_PAGINA) : [];
   const idsALaVista = tarjetas.map((x) => x.cliente.id);
   const contactos = useCarga(() => paraContactarA(idsALaVista), idsALaVista.join());
@@ -88,6 +101,7 @@ export default function Clientes() {
   };
   const irA = desdeElPrincipio(setVista);
   const filtrarPor = desdeElPrincipio(setFiltros);
+  const filtrarTarjetasPor = desdeElPrincipio(setDeTarjetas);
   const deLaPagina = <T,>(l: T[]) => l.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA);
   const vacio = (texto: string) => (
     <Tarjeta>
@@ -95,25 +109,62 @@ export default function Clientes() {
     </Tarjeta>
   );
 
-  const listaDeCasos = (
+  const filtrosDeTarjetas = (
+    <FilaDeFiltros>
+      <Opciones titulo="Cliente">
+        <Opcion texto="Todos" activa={!deTarjetas.tipo} onPress={() => filtrarTarjetasPor({ ...deTarjetas, tipo: null })} />
+        <Opcion texto="Abonados" icono="abono" activa={deTarjetas.tipo === 'abonado'} onPress={() => filtrarTarjetasPor({ ...deTarjetas, tipo: 'abonado' })} />
+        <Opcion texto="Puntuales" activa={deTarjetas.tipo === 'puntual'} onPress={() => filtrarTarjetasPor({ ...deTarjetas, tipo: 'puntual' })} />
+      </Opciones>
+      <Opciones titulo="Vía">
+        <Opcion texto="Todas" activa={!deTarjetas.via} onPress={() => filtrarTarjetasPor({ ...deTarjetas, via: null })} />
+        {VIAS.map(([via, nombre]) => (
+          <Opcion key={via} texto={nombre} icono={via} activa={deTarjetas.via === via} onPress={() => filtrarTarjetasPor({ ...deTarjetas, via })} />
+        ))}
+      </Opciones>
+      <Opciones titulo="Cobro">
+        <Opcion texto="Todos" activa={!deTarjetas.cobro} onPress={() => filtrarTarjetasPor({ ...deTarjetas, cobro: null })} />
+        <Opcion texto="Al día" activa={deTarjetas.cobro === 'al_dia'} onPress={() => filtrarTarjetasPor({ ...deTarjetas, cobro: 'al_dia' })} />
+        <Opcion texto="Saldo pendiente" activa={deTarjetas.cobro === 'debe'} onPress={() => filtrarTarjetasPor({ ...deTarjetas, cobro: 'debe' })} />
+      </Opciones>
+    </FilaDeFiltros>
+  );
+  const filtrosDeCasos = (
     <>
-      <View style={{ gap: 8 }}>
+      <FilaDeFiltros>
         <Opciones titulo="Mostrar">
           {MOSTRAR_CASOS.map((m) => (
             <Opcion key={m.valor} texto={m.etiqueta} cuenta={cuentas.mostrar.get(m.valor)} activa={filtros.mostrar === m.valor} onPress={() => filtrarPor({ ...filtros, mostrar: m.valor })} />
           ))}
         </Opciones>
+      </FilaDeFiltros>
+      <FilaDeFiltros>
         <Opciones titulo="Vía">
           <Opcion texto="Todas" activa={!filtros.via} onPress={() => filtrarPor({ ...filtros, via: null })} />
           {VIAS.map(([via, nombre]) => (
-            <Opcion key={via} texto={nombre} cuenta={cuentas.via.get(via)} activa={filtros.via === via} onPress={() => filtrarPor({ ...filtros, via })} />
+            <Opcion key={via} texto={nombre} icono={via} cuenta={cuentas.via.get(via)} activa={filtros.via === via} onPress={() => filtrarPor({ ...filtros, via })} />
           ))}
         </Opciones>
-      </View>
+      </FilaDeFiltros>
+    </>
+  );
+  const filtrosDeClientes = (
+    <FilaDeFiltros>
+      <Opciones titulo="Mostrar">
+        {MOSTRAR_CLIENTES.map((m) => (
+          <Opcion key={m.valor} texto={m.etiqueta} cuenta={cuentas.clientes.get(m.valor)} activa={cuales === m.valor} onPress={() => desdeElPrincipio(setCuales)(m.valor)} />
+        ))}
+      </Opciones>
+    </FilaDeFiltros>
+  );
+  const listaDeCasos = (
+    <>
       {casos.length > 0 ? <TablaDeCasos filas={deLaPagina(casos)} orden={orden} onOrdenar={desdeElPrincipio(setOrden)} /> : vacio('Ningún caso coincide con lo que elegiste.')}
       <Paginas total={casos.length} pagina={pagina} onPagina={setPagina} />
     </>
   );
+
+  const nuevo = <Boton titulo={ancha || todos.length === 0 ? 'Nuevo cliente' : 'Nuevo'} accesible="Nuevo cliente" icono="sumar" onPress={() => router.push('/clientes/nuevo')} />;
 
   let contenido: ReactNode;
   if (busqueda) {
@@ -140,17 +191,12 @@ export default function Clientes() {
   } else if (vista === 'clientes') {
     contenido = (
       <>
-        <Opciones titulo="Mostrar">
-          {MOSTRAR_CLIENTES.map((m) => (
-            <Opcion key={m.valor} texto={m.etiqueta} cuenta={cuentas.clientes.get(m.valor)} activa={cuales === m.valor} onPress={() => desdeElPrincipio(setCuales)(m.valor)} />
-          ))}
-        </Opciones>
         {clientes.length > 0 ? <TablaDeClientes filas={deLaPagina(clientes)} /> : vacio('Ningún cliente coincide con lo que elegiste.')}
         <Paginas total={clientes.length} pagina={pagina} onPagina={setPagina} />
       </>
     );
   } else {
-    const aLaVista = atender.reduce((n, x) => n + x.asuntos.length, 0);
+    const aLaVista = paraHoy.reduce((n, x) => n + x.asuntos.length, 0);
     const resto = abiertos.length - aLaVista;
     contenido = (
       <>
@@ -162,6 +208,7 @@ export default function Clientes() {
             {resto > 0 ? <Enlace texto={`Ver los otros ${resto.toLocaleString('es-AR')} casos abiertos`} onPress={() => irA('casos')} /> : null}
           </View>
         ) : null}
+        {todos.length > 0 && tarjetas.length === 0 && (deTarjetas.tipo || deTarjetas.via || deTarjetas.cobro) ? vacio('Ningún cliente coincide con lo que elegiste.') : null}
         {tarjetas.map((x) => {
           const de = contactos.error ? null : contactos.datos?.de(x.cliente.id);
           return (
@@ -171,6 +218,8 @@ export default function Clientes() {
               cuidados={de ? cuidadosDelCliente(de.casos, de.sinCaso) : null}
               errorCuidados={contactos.error}
               recargarCuidados={contactos.recargar}
+              importes={importes}
+              onCobro={honorarios.recargar}
             />
           );
         })}
@@ -181,8 +230,13 @@ export default function Clientes() {
 
   return (
     <Pantalla
-      titulo="Clientes"
-      doble
+      barra={
+        <BarraSuperior titulo="Clientes" bajada={ancha ? 'Casos, consultas y honorarios' : undefined}>
+          {honorarios.datos && todos.length > 0 ? (
+            <PildoraImporte rotulo={`Cobrado en ${nombreMes(mesDe(hoy)).split(' ')[0]}`} valor={montos(numeros.cobrado)} visible={importes} onCambio={() => setImportes(!importes)} />
+          ) : null}
+        </BarraSuperior>
+      }
       vista={`${vista}-${pagina}`}
       pestanas={
         todos.length > 0 ? (
@@ -201,29 +255,50 @@ export default function Clientes() {
             }}
           />
         ) : undefined
-      }
-      acciones={<Boton titulo="Nuevo cliente" chico onPress={() => router.push('/clientes/nuevo')} />}>
+      }>
       {error ? <Aviso texto={`No se pudieron cargar los clientes: ${error}`} /> : null}
       {honorarios.error ? <Aviso texto={`No se pudo cargar cómo paga cada cliente: ${honorarios.error}`} /> : null}
       {cargando && !datos ? <Cargando /> : null}
       {todos.length > 0 ? (
         <>
-          <Campo
-            etiqueta="Buscar en todos los clientes y casos"
-            value={escrito}
-            onChangeText={(t) => {
-              setVerClientes(false);
-              desdeElPrincipio(setEscrito)(t);
-            }}
-            placeholder={ancha ? 'Nombre, DNI o CUIT, caso, contraparte o número de expediente' : 'Nombre, DNI, caso o expediente'}
-            autoCorrect={false}
-          />
+          {busqueda ? null : (
+            <Numeros
+              c={numeros}
+              conHonorarios={!!honorarios.datos}
+              importes={importes}
+              onIr={(d) => {
+                if (d === 'abiertos' || d === 'documentos') {
+                  filtrarPor({ mostrar: d === 'abiertos' ? 'todos' : 'documentos', via: null });
+                  irA('casos');
+                } else {
+                  setCuales(d);
+                  irA('clientes');
+                }
+              }}
+            />
+          )}
+          <Tarjeta style={{ gap: 12 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              <Buscador
+                etiqueta="Buscar en todos los clientes y casos"
+                valor={escrito}
+                onCambio={(t) => {
+                  setVerClientes(false);
+                  desdeElPrincipio(setEscrito)(t);
+                }}
+                ejemplo={ancha ? 'Nombre, DNI o CUIT, caso, contraparte o número de expediente' : 'Nombre, DNI o caso'}
+              />
+              {nuevo}
+            </View>
+            {busqueda || vista === 'casos' ? filtrosDeCasos : vista === 'clientes' ? filtrosDeClientes : filtrosDeTarjetas}
+          </Tarjeta>
           {contenido}
         </>
       ) : null}
       {datos && todos.length === 0 ? (
         <Tarjeta style={{ gap: 6 }}>
           <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>Todavía no cargaste clientes</Text>
+          {nuevo}
           <TextoSuave>Tocá «Nuevo cliente» para cargar el primero. Después le abrís un caso por cada asunto, aunque todavía no haya expediente.</TextoSuave>
         </Tarjeta>
       ) : null}

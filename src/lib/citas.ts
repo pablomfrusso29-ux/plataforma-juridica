@@ -136,6 +136,8 @@ function aplanar(texto: string): { plano: string; posiciones: number[] } {
   let plano = '';
   for (let i = 0; i < texto.length; i++) {
     const c = texto[i];
+    // El guion de corte de palabra no se ve: el pasaje copiado no lo trae.
+    if (c === '\u00AD') continue;
     if (/\s/.test(c)) {
       if (plano.length === 0 || plano.endsWith(' ')) continue;
       plano += ' ';

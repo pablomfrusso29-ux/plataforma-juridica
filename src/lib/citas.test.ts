@@ -109,3 +109,9 @@ test('el visor abre el PDF ajustado al ancho y conserva la página', () => {
   assert.equal(urlParaVisor('https://x.gob.ar/1.pdf'), 'https://x.gob.ar/1.pdf#navpanes=0&view=FitH');
   assert.equal(urlParaVisor('https://x.gob.ar/ver?id=1'), 'https://x.gob.ar/ver?id=1');
 });
+
+test('un guion de corte de palabra escondido no impide encontrar ni marcar el pasaje', () => {
+  const texto = 'Los hechos contro\u00ADvertidos se resuelven a favor de la deman\u00ADdada en este punto.';
+  assert.ok(pasajeEstaEn('hechos controvertidos se resuelven', [texto]));
+  assert.deepEqual(partirPorPasaje(texto, 'controvertidos se resuelven a favor').filter((x) => x.marcado).map((x) => x.texto), ['contro\u00ADvertidos se resuelven a favor']);
+});

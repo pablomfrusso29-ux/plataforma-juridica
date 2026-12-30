@@ -99,10 +99,16 @@ export const LUGARES_PARA_REVISAR: typeof LUGARES_DE_FALLOS = { total: 64, porCu
 /** Los que sirven para una cuestión, del más útil al menos útil. */
 export type Seleccion = { a_favor: string[]; en_contra: string[] };
 
-/** Pasa los números que devolvió la IA a ids. Lo que no está en la lista o no es una cuestión se descarta. */
+const POR_LADO = 3;
+
+/**
+ * Pasa los números que devolvió la IA a ids. Lo que no está en la lista, no es
+ * una cuestión o ella misma marcó como que apenas nombra el tema, se descarta.
+ */
 export function seleccionValida(x: unknown, ids: string[], cuestiones: number): Seleccion[] {
   const salida: Seleccion[] = Array.from({ length: cuestiones }, () => ({ a_favor: [], en_contra: [] }));
-  const deLaLista = (n: unknown) => (Array.isArray(n) ? [...new Set(n.flatMap((i) => ids[Number(i) - 1] ?? []))] : []);
+  const deLaLista = (n: unknown) =>
+    Array.isArray(n) ? [...new Set(n.flatMap((x) => (x?.decide_el_punto === true ? (ids[Number(x.fallo) - 1] ?? []) : [])))].slice(0, POR_LADO) : [];
   for (const c of Array.isArray(x) ? x : []) {
     const destino = salida[Number(c?.cuestion) - 1];
     if (!destino) continue;
@@ -177,4 +183,26 @@ export function extractoDe(texto: string | null | undefined, expresiones: string
   if (desde > 0) desde = t.indexOf(' ', desde) + 1 || desde;
   if (hasta < t.length) hasta = Math.max(t.lastIndexOf(' ', hasta), desde + 1);
   return `${desde > 0 ? '…' : ''}${t.slice(desde, hasta).trim()}${hasta < t.length ? '…' : ''}`;
+}
+
+export type ParteDeFallo = { pagina: number; texto: string };
+
+/** Palabras que están en cualquier fallo o que hablan de este caso: no dicen en qué parte está lo citado. */
+const SIN_PESO = new Set('tribunal camara corte suprema provincia jurisdiccion fallo orienta obliga cliente empresa actor demanda demandada cuando porque aunque tambien donde sobre desde hasta entre'.split(' '));
+
+/**
+ * Las partes del fallo donde puede estar lo que se dijo de él: las que juntan
+ * más de sus palabras, contando más las que aparecen en pocas partes, y la
+ * última, que es donde se resuelve. En el orden del fallo.
+ */
+export function partesDelPasaje(partes: ParteDeFallo[], dicho: string, cuantas = 3): ParteDeFallo[] {
+  if (partes.length <= cuantas) return partes;
+  const raices = (t: string) => new Set((sinTildes(t).match(/[a-z0-9ñ]+/g) ?? []).filter((x) => (x.length > 4 || /^\d{2,}$/.test(x)) && !SIN_PESO.has(x)).map((x) => x.slice(0, 7)));
+  const buscadas = [...raices(dicho)];
+  const deCada = partes.map((p) => raices(p.texto));
+  const peso = new Map(buscadas.map((b) => [b, Math.log(1 + partes.length / (1 + deCada.filter((d) => d.has(b)).length))]));
+  const nota = deCada.map((d) => buscadas.reduce((n, b) => n + (d.has(b) ? peso.get(b)! : 0), 0));
+  const ultima = partes.length - 1;
+  const mejores = partes.map((_, i) => i).filter((i) => i !== ultima).sort((a, b) => nota[b] - nota[a] || a - b).slice(0, cuantas - 1);
+  return [...mejores, ultima].sort((a, b) => a - b).map((i) => partes[i]);
 }

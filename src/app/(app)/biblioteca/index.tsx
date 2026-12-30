@@ -1,8 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BarraSuperior } from '@/components/BarraSuperior';
+import { Buscador } from '@/components/Buscador';
+import { Icono } from '@/components/Icono';
 import { Directos } from '@/components/biblioteca/Directos';
 import { FichaLateral } from '@/components/biblioteca/FichaLateral';
 import { Enlace, miles, PanelFiltros } from '@/components/biblioteca/Filtros';
@@ -168,15 +171,8 @@ export default function Biblioteca() {
   const sinMateriaTdf = sinMateria.filter((f: Fuente) => f.lugar === 'tdf').length;
 
   const buscador = (
-    <TextInput
-      accessibilityLabel="Buscar en la Biblioteca"
-      value={busqueda}
-      onChangeText={setBusqueda}
-      placeholder={escritorio ? 'Ley, tema o artículo: art. 245 contrato de trabajo' : 'Ley, tema o artículo'}
-      placeholderTextColor={color.textoAyuda}
-      autoCorrect={false}
-      style={estilos.campo}
-    />
+    <Buscador etiqueta="Buscar en la Biblioteca" valor={busqueda} onCambio={setBusqueda} ejemplo={escritorio ? 'Ley, tema o artículo: art. 245 contrato de trabajo' : 'Ley, tema o artículo'} />
+
   );
   const pestanas = (
     <Pestanas<Vista>
@@ -192,7 +188,7 @@ export default function Biblioteca() {
 
   const tope = (
     <View style={[estilos.fila, { paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.linea }]}>
-      {tresColumnas ? null : <Boton titulo="Filtros" variante="secundario" chico onPress={() => setFiltrando(true)} />}
+      {tresColumnas ? null : <Boton titulo="Filtros" icono="filtros" variante="secundario" chico onPress={() => setFiltrando(true)} />}
       <Text accessibilityLiveRegion="polite" style={{ fontSize: 15, fontWeight: '700', color: color.texto }}>
         {datos ? cuantas : 'Cargando…'}
       </Text>
@@ -203,7 +199,7 @@ export default function Biblioteca() {
           accessibilityLabel={`Quitar ${a.texto}`}
           onPress={a.quitar}
           style={({ pressed }) => [estilos.opcion, estilos.opcionActiva, { minHeight: escritorio ? 36 : 44, paddingVertical: 4, paddingHorizontal: 10 }, pressed && { opacity: 0.6 }]}>
-          <Text style={{ fontSize: 14, fontWeight: '600', color: color.primario }}>{a.texto}  ✕</Text>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: color.primario }}>{a.texto}  <Icono nombre="cerrar" tam={14} tinta={color.primario} /></Text>
         </Pressable>
       ))}
     </View>
@@ -301,7 +297,7 @@ export default function Biblioteca() {
             <Boton titulo={`Ver ${cuantas}`} onPress={() => setFiltrando(false)} />
           </View>
         </View>
-        <Pressable accessibilityLabel="Cerrar los filtros" onPress={() => setFiltrando(false)} style={{ flex: 1, backgroundColor: 'rgba(13, 26, 44, 0.5)' }} />
+        <Pressable accessibilityLabel="Cerrar los filtros" onPress={() => setFiltrando(false)} style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)' }} />
       </View>
     </Modal>
   );
@@ -313,7 +309,7 @@ export default function Biblioteca() {
           <MisFuentes />
         ) : (
           <>
-            {buscador}
+            <View style={{ flexDirection: 'row' }}>{buscador}</View>
             <View style={estilos.lista}>
               {tope}
               {resultados}
@@ -327,13 +323,10 @@ export default function Biblioteca() {
 
   return (
     <View style={estilos.pantalla}>
-      <View
-        style={[estilos.franja, { flexWrap: 'nowrap', paddingHorizontal: 24, paddingTop: 14 + insets.top }, { borderBottomWidth: 0, paddingBottom: 8 }]}>
-        <Text accessibilityRole="header" style={estilos.titulo}>
-          Biblioteca
-        </Text>
-        <View style={{ flex: 1, maxWidth: 760 }}>{vista === 'general' ? buscador : null}</View>
-      </View>
+      <BarraSuperior titulo="Biblioteca" />
+      {vista === 'general' ? (
+        <View style={{ flexDirection: 'row', paddingHorizontal: 24, paddingTop: 14, paddingBottom: 6, backgroundColor: color.superficie }}>{buscador}</View>
+      ) : null}
       {pestanas}
       {vista === 'mias' ? (
         <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 16, maxWidth: 1100 }}>

@@ -1,7 +1,7 @@
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { Icono } from '@/components/Icono';
 import { color } from '@/components/tema';
 import { TextoSuave } from '@/components/ui';
 import { formatoCorto } from '@/lib/fechas';
@@ -125,7 +125,7 @@ function Renglon({ f, activa, mia, onPress }: { f: Fuente; activa: boolean; mia:
       </View>
       {mia ? (
         <View accessibilityRole="image" accessibilityLabel="En Mis fuentes" style={{ paddingTop: 2 }}>
-          <SymbolView name={{ ios: 'bookmark.fill', android: 'bookmark', web: 'bookmark' }} tintColor={color.primario} size={20} />
+          <Icono nombre="guardado" tam={20} tinta={color.primario} />
         </View>
       ) : null}
     </Pressable>
