@@ -582,9 +582,16 @@ Todo el cálculo vive en `src/lib/plazos/` y no depende de la base ni de la red.
   gracia, sus plazos y los avisos que siempre hay que controlar (notificación
   electrónica, distancia, asuetos). Cargados: CPCCN (Ley 17.454), CPCC de Buenos
   Aires (Decreto-Ley 7425/68), de Córdoba (Ley 8465) y de Mendoza (Ley 9001), y en
-  la Ciudad el contencioso (Ley 189) y el de consumo (Ley 6407). Lo civil de la
-  Ciudad usa el código y el calendario nacionales. `FALTA_CARGAR` dice en pantalla
-  qué fueros no están.
+  la Ciudad el contencioso (Ley 189) y el de consumo (Ley 6407). Lo civil y lo
+  laboral de la Ciudad usan las normas y el calendario nacionales.
+- `regimenes-fueros.ts`: laboral, familia, contencioso y vía administrativa. Nación:
+  Ley 18.345. Ciudad: DNU 1510/97. Buenos Aires: Ley 15.057 (sin la apelación, que
+  no rige hasta que haya cámaras del trabajo: Resolución SCBA 1840/24), CPCC libro
+  VIII, Ley 12.008 y Decreto-Ley 7647/70. Córdoba: Leyes 7987, 10.305, 7182 y 5350.
+  Mendoza: Leyes 2144, 9120, 3918 y 9003. El tipo `corridos` existe solo para la
+  demanda de la Ley 3918 de Mendoza. **A vigilar:** la apertura del fuero laboral de
+  la Ciudad (Ley 6790) y de las cámaras del trabajo bonaerenses.
+- `FALTA_CARGAR` dice en pantalla qué no está.
 - `calendarios-otras.ts`: feriados locales y ferias. Lo que solo se encontró en una
   fuente secundaria queda `no_laborable`: se cuenta como hábil y se avisa.
 - `calcularPlazo` recibe `fuero` (Tierra del Fuego) o `regimen`. La lectura de

@@ -1,7 +1,7 @@
 // «Qué hacer» del tablero: qué paso va destacado arriba y en qué grupo queda
 // cada uno. El análisis dice para cuándo es cada paso; las fechas las calcula
 // el motor de plazos con su norma y, si están encima, mandan sobre el análisis.
-import { calcularPlazo, NOMBRE_TIPO_DIAS } from './plazos';
+import { calcularPlazo, NOMBRE_TIPO_DIAS, type TipoDias } from './plazos';
 import { pasosDeEstrategia, type PasoEstrategia } from './redaccion';
 import { plazoCortoPorConfirmar, plazoDelProblema } from './plazo-problema';
 import type { Cuando, OpcionDePaso, Problema } from './tipos';
@@ -14,7 +14,7 @@ export type FechaLimite = {
   /** Falta controlarla con la notificación o con la oficina. */
   porConfirmar: boolean;
   /** Para agendarla como vencimiento calculado; null si no la fija una norma. */
-  regla: { dias: number; tipoDias: 'habiles_judiciales' | 'habiles_administrativos'; norma: string } | null;
+  regla: { dias: number; tipoDias: TipoDias; norma: string } | null;
 };
 
 type ConPlazo = Pick<Problema, 'plazo_sugerido'>;
@@ -157,7 +157,7 @@ export function escritoQueSigue(
 export type ParaAgendar = {
   titulo: string;
   fecha: string;
-  calculado: { plazo_dias: number; tipo_dias: 'habiles_judiciales' | 'habiles_administrativos'; norma: string } | null;
+  calculado: { plazo_dias: number; tipo_dias: TipoDias; norma: string } | null;
 };
 
 /** Va al final del título de lo que se agendó solo, si falta controlar la fecha. */

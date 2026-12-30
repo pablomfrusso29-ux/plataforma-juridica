@@ -1385,7 +1385,7 @@ export type VencimientoCalculado = {
   titulo: string;
   fecha: string;
   plazo_dias: number;
-  tipo_dias: 'habiles_judiciales' | 'habiles_administrativos';
+  tipo_dias: 'habiles_judiciales' | 'habiles_administrativos' | 'corridos';
   norma: string;
 };
 
