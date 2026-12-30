@@ -44,7 +44,9 @@ test('lo que se contradice entre papeles muestra las dos versiones con su hoja',
   assert.deepEqual(p.opciones, ['1 de marzo', '1 de junio']);
 });
 
-test('lo que nadie sabe se revisa solo si es clave', () => {
+test('lo que nadie sabe se revisa si es clave o si alguna respuesta perjudica', () => {
+  const deDetalle = clases.map((c) => ({ ...c, clave: false }));
+  assert.equal(puntosDeRevision({ papeles: {}, clases: deDetalle, respuestas: [r({ sin_dato: true })], decisiones: null }).length, 1);
   assert.equal(de([r({ sin_dato: true })])[0].motivo, 'sin_confirmar');
   assert.deepEqual(de([r({ pregunta: '¿De qué color era el local?', sin_dato: true })]), []);
 });

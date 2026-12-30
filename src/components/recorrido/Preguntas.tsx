@@ -200,7 +200,7 @@ function Pregunta({
     });
 
   const estado = sinDato
-    ? clave
+    ? clave || opciones.some((o) => o.perjudica)
       ? 'No se sabe. Queda sin confirmar y lo decidís en la revisión, antes del escrito.'
       : quien === 'cliente'
         ? 'No lo sabe'
