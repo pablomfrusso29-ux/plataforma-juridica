@@ -1,3 +1,4 @@
+import type { CambiosDelCuadro, Cuadro } from '../../supabase/functions/_shared/cuadro';
 import type { Defensa } from '../../supabase/functions/_shared/defensas';
 import type { ClaseGuardada } from '../../supabase/functions/_shared/preguntas';
 import type { Jurisdiccion } from './portales/portales';
@@ -705,6 +706,18 @@ export type Tarea = {
   fecha: string | null;
   hecha: boolean;
   created_at: string;
+};
+
+/** El cuadro de la demanda de un problema (ver supabase/functions/_shared/cuadro.ts). */
+export type CuadroProblema = {
+  problema_id: string;
+  documentos: string[];
+  estado: 'generando' | 'listo' | 'error';
+  error: string | null;
+  iniciado_at: string;
+  hecho_at: string | null;
+  cuadro: Cuadro | null;
+  cambios: CambiosDelCuadro;
 };
 
 /** Proyecto de escrito redactado desde el tablero (tabla problema_escritos). */
