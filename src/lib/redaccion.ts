@@ -80,6 +80,7 @@ function opcionesDe(x: unknown): OpcionDePaso[] {
       en_contra: cadena(y.en_contra),
       paso: cadena(y.paso) || cadena(y.titulo),
       detalle: cadena(y.detalle),
+      pasos: Array.isArray(y.pasos) ? y.pasos.map(cadena).filter(Boolean) : [],
       escrito: idDeEscrito(y.escrito),
     }))
     .filter((y) => y.titulo);

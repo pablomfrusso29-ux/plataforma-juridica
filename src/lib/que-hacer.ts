@@ -134,8 +134,8 @@ export const NOMBRE_CUANDO: Record<Cuando, string> = {
 };
 
 /** Lo que hay que hacer en el paso: si era una decisión ya tomada, lo de la opción elegida. */
-export function loQueSigue(x: PasoAMostrar): { paso: string; detalle: string | null; escrito: string | null } {
-  return x.elegida ? { paso: x.elegida.paso, detalle: x.elegida.detalle || null, escrito: x.elegida.escrito } : x;
+export function loQueSigue(x: PasoAMostrar): { paso: string; detalle: string | null; pasos: string[]; escrito: string | null } {
+  return x.elegida ? { paso: x.elegida.paso, detalle: x.elegida.detalle || null, pasos: x.elegida.pasos, escrito: x.elegida.escrito } : { ...x, pasos: [] };
 }
 
 /**

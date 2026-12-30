@@ -9,6 +9,7 @@ import { fechasLimite, loQueSigue, ordenarQueHacer, type FechaLimite, type PasoA
 import { buscarRedaccion } from '@/lib/redaccion';
 import type { EscritoProblema, OpcionDePaso, Problema } from '@/lib/tipos';
 
+import { PasosDeOpcion } from './PasosDeOpcion';
 import { color, radio } from './tema';
 import { Boton, Etiqueta, TextoSuave } from './ui';
 
@@ -66,7 +67,7 @@ export function PasosQueHacer({ p, redaccion, acciones }: { p: Problema } & Acci
 }
 
 function Destacado({ x, fechas, hoy, redaccion, acciones }: { x: PasoAMostrar; fechas: FechaLimite[]; hoy: string } & Acciones) {
-  const { paso, detalle } = loQueSigue(x);
+  const { paso, detalle, pasos } = loQueSigue(x);
   return (
     <View style={{ borderWidth: 2, borderColor: color.urgenteFuerte, borderRadius: radio.medio, overflow: 'hidden' }}>
       <View style={{ backgroundColor: color.urgenteSuave, padding: 16, gap: 10 }}>
@@ -101,6 +102,7 @@ function Destacado({ x, fechas, hoy, redaccion, acciones }: { x: PasoAMostrar; f
             {detalle}
           </Text>
         ) : null}
+        <PasosDeOpcion pasos={pasos} />
         <Decision x={x} acciones={acciones} />
         <Botones x={x} agendable principal redaccion={redaccion} acciones={acciones} />
         <Elegida x={x} acciones={acciones} />
@@ -117,7 +119,7 @@ function Paso({
   redaccion,
   acciones,
 }: { x: PasoAMostrar; numero?: number; conCondicion?: boolean; agendable: boolean } & Acciones) {
-  const { paso, detalle } = loQueSigue(x);
+  const { paso, detalle, pasos } = loQueSigue(x);
   const pendiente = x.decision && !x.elegida;
   const condicion = conCondicion ? x.solo_con : null;
   return (
@@ -140,6 +142,7 @@ function Paso({
             {detalle}
           </Text>
         ) : null}
+        <PasosDeOpcion pasos={pasos} />
         <Decision x={x} acciones={acciones} />
         <Botones x={x} agendable={agendable} redaccion={redaccion} acciones={acciones} />
         <Elegida x={x} acciones={acciones} />
@@ -179,6 +182,8 @@ function Decision({ x, acciones }: { x: PasoAMostrar; acciones: AccionesPasos })
           ) : null}
           <Lado titulo="A favor:" texto={o.a_favor} />
           <Lado titulo="En contra:" texto={o.en_contra} />
+          <Lado titulo="Cómo:" texto={o.detalle} />
+          <PasosDeOpcion pasos={o.pasos} titulo={o.titulo} />
           {onElegir ? (
             <View style={{ marginTop: 'auto', alignItems: 'flex-start' }}>
               <Boton

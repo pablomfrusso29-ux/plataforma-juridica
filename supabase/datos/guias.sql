@@ -435,7 +435,11 @@ Las preguntas 8 y 9 van siempre, aunque el cliente no las vea relacionadas: si a
 
 **«Quiero que se vaya, pero bien»**
 
-- Comparar el despido sin causa con un acuerdo (LCT, art. 241). La renuncia tiene que ser libre y por telegrama o ante la autoridad del trabajo (LCT, art. 240). No pedirle ni sugerirle que renuncie bajo presión: es un juicio probable, y el acuerdo es más seguro.
+- Comparar el despido sin causa con un acuerdo. Hay dos vías para acordar y no protegen igual: mostrar siempre las dos, con sus pasos y su riesgo, y que elija el abogado.
+- Mutuo acuerdo (LCT, art. 241). Es más lento y más firme. Pasos: calcular lo que se debe siempre y, aparte, la suma que se ofrece; redactar el acuerdo con los dos importes separados; firmarlo con el trabajador presente, por escritura pública o ante la autoridad judicial o administrativa del trabajo; pedir la homologación si tiene que cerrar reclamos (LCT, art. 15); pagar y entregar el certificado. Sin la presencia o sin esa forma es nulo.
+- Renuncia del trabajador (LCT, art. 240). Es más rápida y más barata. Pasos: el trabajador la manda por telegrama, que es gratuito, o la presenta ante la autoridad del trabajo; la empresa guarda la constancia de recepción; paga la liquidación final; entrega el certificado. El riesgo es que después diga que lo obligaron, más si solo cobró lo que ya se le debía o si ese día se habló de despedirlo con causa. No redactársela ni pedírsela bajo presión. Si se paga una suma extra, va documentada con su concepto y por el banco. La renuncia termina el contrato, pero no cierra los reclamos por lo que se deba (LCT, arts. 12, 15 y 260).
+- En las dos vías, la liquidación final y el certificado se deben igual: no se condicionan a que renuncie o firme. Plazos: 4 días hábiles si cobraba por mes o quincena, 3 si cobraba por semana (LCT, arts. 128 y 255 bis), y 45 días hábiles para el certificado (LCT, art. 80).
+- Si la alternativa es un despido con causa, la carta documento se redacta y se revisa antes de la charla, con el hecho, la fecha y la prueba (LCT, art. 243). Se manda solo si la causa se puede probar, y no se usa como amenaza para que renuncie o firme. Con el juicio empezado todavía se puede acordar, con homologación.
 
 #### Antes de despedir
 
