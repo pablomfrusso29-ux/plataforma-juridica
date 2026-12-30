@@ -18,7 +18,9 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
+import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
+import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
 
 const MODELO = 'claude-opus-5-5';
 const MODELO_DATOS = 'claude-haiku-5-5';
@@ -352,6 +354,23 @@ function bloqueDeRespuestas(respuestas: Respuesta[]): string {
   return `<respuestas_del_abogado>\n${lineas.join('\n')}\n</respuestas_del_abogado>`;
 }
 
+/** Lo que se lee de los documentos del caso: una demanda entera ronda los 25.000 caracteres. */
+const LARGO_DOCUMENTO = 40_000;
+const LARGO_DOCUMENTOS = 90_000;
+
+function bloquesDeDocumentos(docs: { nombre: string; texto: string | null }[]): string[] {
+  let queda = LARGO_DOCUMENTOS;
+  return docs
+    .filter((d) => d.texto)
+    .map((d) => {
+      const entra = Math.min(LARGO_DOCUMENTO, queda);
+      const leido = entra > 0 ? recortar(d.texto, entra) : '';
+      queda -= leido.length;
+      const cortado = leido.length === 0 || leido.endsWith('…');
+      return `<documento nombre="${d.nombre.replace(/"/g, "'")}"${cortado ? ' parte="solo el comienzo; lo demás que importa está en las respuestas del abogado"' : ''}>\n${leido}\n</documento>`;
+    });
+}
+
 const INSTRUCCIONES_REDACCION = `Sos abogado de un estudio jurídico argentino, y redactás el proyecto de un escrito que el abogado del caso va a revisar y firmar. Escribís en español rioplatense jurídico, claro y sin adornos.
 
 Te paso el tipo de escrito, de qué lado está el cliente, el problema con sus hechos, el paso de la estrategia que motiva el escrito, las indicaciones del abogado y una lista de fuentes del tablero numeradas (F1, F2…), cada una con su cita, por qué aplica y el pasaje verificado.
@@ -359,6 +378,9 @@ Te paso el tipo de escrito, de qué lado está el cliente, el problema con sus h
 Reglas que no se negocian:
 - Usá solo los hechos que te paso. Si falta un dato necesario (nombres, domicilios, número de expediente, fechas, montos, órgano), escribí [completar: qué falta] en su lugar. Nunca inventes datos.
 - Si hay <respuestas_del_abogado>, son hechos averiguados después de la consulta: valen más que el relato si se contradicen. Lo que dijo el cliente se afirma como su versión; lo que contó otra persona no va como un hecho probado.
+- Lo que nadie sabe no se afirma. Si una respuesta dice «no se pudo saber», o un hecho que favorece al cliente no surge del relato, de una respuesta ni de un documento, no lo escribas como ocurrido ni digas que se acompaña su prueba: poné [completar: qué hay que confirmar] en lugar del hecho, y en faltantes explicá qué se pierde si no se prueba. Lo que el cliente sostuvo en una carta se cuenta como lo que dijo en esa carta.
+- Antes de decir que un documento de la otra parte omite, no precisa o contradice algo, buscalo en su texto completo. Si el documento figura como leído solo en parte, no afirmes que algo falta en él.
+- Al contestar una demanda, respondé cada cláusula de convenio, norma, documento y medio de prueba que la demanda invoca. Si una norma de la lista le da la razón en un punto, no la niegues: defendé con los hechos (que se pagó, que no corresponde ese período) y avisalo en faltantes.
 - Las personas humanas van por su rol entre corchetes cuando el dato no está (por ejemplo [completar: nombre del cliente]). No pongas nombres que no estén en los hechos.
 - Citá normas, artículos, fallos, dictámenes y doctrina solo de la lista de fuentes, y solo con la marca de su número entre dobles corchetes, por ejemplo [[F2]], en el lugar donde va la cita. El servidor reemplaza la marca por la cita entre paréntesis: no repitas en la frase el número de la norma o del artículo, y si van varias juntas ponelas seguidas, [[F2]] [[F5]]. Citá cada fuente donde sostiene lo que decís, no en cada renglón. Nunca escribas una cita, un número de artículo, de ley o de fallo que no salga de una fuente de la lista. Si un argumento depende de una norma que no está en la lista, no lo pongas en el escrito: contalo en faltantes. No dejes normas para completar en el texto.
 - Si transcribís un pasaje, usá solo el pasaje verificado de esa fuente, entre comillas, seguido de su marca.
@@ -470,9 +492,9 @@ async function jurisdiccionDelProblema(admin: SupabaseClient, problemaId: string
 }
 
 /** Artículos de la guía que no están entre las fuentes ni los descartó el abogado. */
-async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], tipo: string, jurisdiccion: string, yaEstan: Set<string | null>): Promise<Fuente[]> {
+async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], deConvenio: string[], tipo: string, jurisdiccion: string, yaEstan: Set<string | null>): Promise<Fuente[]> {
   const delTipo = deTodoJuicio(tipo, jurisdiccion);
-  const ids = [...new Set([...guias.flatMap((g) => g.articulos), ...delTipo])].filter((id) => !yaEstan.has(id));
+  const ids = [...new Set([...guias.flatMap((g) => g.articulos), ...delTipo, ...deConvenio])].filter((id) => !yaEstan.has(id));
   if (!ids.length) return [];
   const { data, error } = await admin
     .from('biblioteca_articulos')
@@ -492,7 +514,7 @@ async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], tipo: strin
         titulo,
         pagina: null,
         pasaje: null,
-        por_que: delTipo.includes(a.id) ? 'Va en todo juicio.' : 'La indica la guía de la materia.',
+        por_que: delTipo.includes(a.id) ? 'Va en todo juicio.' : deConvenio.includes(a.id) ? 'Es del convenio colectivo que nombra el caso o de un acuerdo que lo completa.' : 'La indica la guía de la materia.',
         posicion: 'neutra',
         regla: recortar(a.texto_vigente, LARGO_ARTICULO),
         articulo: a,
@@ -551,12 +573,12 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const tipo = REDACCIONES[e.tipo];
     const { data: p, error: errorP } = await admin
       .from('problemas')
-      .select('titulo, hechos, pretension, por_que_camino, materia, contraparte, plazos, plazo_sugerido, consulta_id, consultas(relato, fecha, clientes(tipo))')
+      .select('titulo, hechos, pretension, por_que_camino, materia, contraparte, plazos, plazo_sugerido, consulta_id, consultas(relato, fecha, caso_id, clientes(tipo))')
       .eq('id', e.problema_id)
       .single();
     if (errorP || !p) throw errorP ?? new Error('problema');
-    const consulta = p.consultas as unknown as { relato: string | null; fecha: string; clientes: { tipo: string } | null } | null;
-    const [{ data: todas, error: errorF }, { data: docs }, respuestas, vigentes, jurisdiccion] = await Promise.all([
+    const consulta = p.consultas as unknown as { relato: string | null; fecha: string; caso_id: string | null; clientes: { tipo: string } | null } | null;
+    const [{ data: todas, error: errorF }, { data: docs }, respuestas, vigentes, jurisdiccion, vencimientos] = await Promise.all([
       admin
         .from('problema_fuentes')
         .select('id, clase, cita, titulo, pagina, pasaje, por_que, posicion, regla, texto, decision, fuente_id, orden')
@@ -566,12 +588,14 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       leerRespuestas(admin, e.problema_id),
       guiasVigentes(admin),
       jurisdiccionDelProblema(admin, e.problema_id),
+      vencimientosDelCaso(admin, consulta?.caso_id),
     ]);
     if (errorF) throw errorF;
     const deLaMateria = guiasDe(vigentes, p.materia).map((g) => guiaPara(g, jurisdiccion));
     const guias = e.tipo === 'demanda' && consulta?.clientes?.tipo !== 'empresa' ? deLaMateria.map(sinParteDelEmpleador) : deLaMateria;
     const fuentes = (todas ?? []) as (Fuente & { decision: string | null; fuente_id: string | null; orden: number | null })[];
-    const lista: Fuente[] = [...fuentes.filter((f) => f.decision !== 'descartada'), ...(await articulosDeGuia(admin, guias, e.tipo, jurisdiccion, new Set(fuentes.map((f) => f.fuente_id))))];
+    const deConvenio = await articulosDeConvenios(admin, [p.titulo, p.materia, p.hechos, p.pretension, ...respuestas.map((r) => `${r.pregunta ?? ''} ${r.respuesta}`)].filter(Boolean).join('\n'));
+    const lista: Fuente[] = [...fuentes.filter((f) => f.decision !== 'descartada'), ...(await articulosDeGuia(admin, guias, deConvenio, e.tipo, jurisdiccion, new Set(fuentes.map((f) => f.fuente_id))))];
     const ultima = Math.max(0, ...fuentes.map((f) => f.orden ?? 0));
 
     const plazo = p.plazo_sugerido as { motivo: string | null } | null;
@@ -590,15 +614,14 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       plazo?.motivo && `Plazo según el tablero: ${plazo.motivo}`,
       consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`,
       `Fecha de hoy: ${String(e.created_at).slice(0, 10)}`,
+      bloqueDeVencimientos(vencimientos),
       bloqueDeJurisdiccion(jurisdiccion),
       bloqueDeRespuestas(respuestas),
       e.paso && `Paso de la estrategia: ${e.paso}`,
       indicaciones && `<indicaciones_del_abogado>\n${indicaciones}\n</indicaciones_del_abogado>`,
       liquidacion && `<liquidacion>\n${liquidacion}\n</liquidacion>`,
       consulta?.relato?.trim() && `<relato>\n${recortar(consulta.relato, 6000)}\n</relato>`,
-      ...((docs ?? []) as { nombre: string; texto: string | null }[])
-        .filter((d) => d.texto)
-        .map((d) => `<documento nombre="${d.nombre.replace(/"/g, "'")}"${d.texto!.length > 6000 ? ' parte="solo el comienzo; lo demás que importa está en las respuestas del abogado"' : ''}>\n${recortar(d.texto, 6000)}\n</documento>`),
+      ...bloquesDeDocumentos((docs ?? []) as { nombre: string; texto: string | null }[]),
       jurisdiccion !== 'tdf' && guias.length > 0 && AVISO_GUIA_NACIONAL,
       bloqueDeGuias(guias),
       `<fuentes>\n${
