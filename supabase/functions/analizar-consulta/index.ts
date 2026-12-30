@@ -3669,7 +3669,7 @@ async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, pr
     },
     { signal: AbortSignal.timeout(MS_PARA_ACTUALIZAR), maxRetries: 0 },
   );
-  await registrarUso(admin, userId, 'fuentes', { cantidad: 0, modelo: r.model, usos: [r.usage] });
+  await registrarUso(admin, userId, 'fuentes', { cantidad: 0, modelo: r.model, usos: [r.usage], caso: { problema_id: problemaId } });
   if (r.stop_reason === 'refusal') throw new Rechazo('La IA no pudo revisar la conclusión con estas respuestas.');
   const s = salidaCompleta<SalidaActualizar>(r);
   const cambia = (x: (typeof PARTES_QUE_CAMBIAN)[number]) => s.partes.includes(x);
