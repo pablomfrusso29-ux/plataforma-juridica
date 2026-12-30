@@ -2,6 +2,7 @@
 // análisis y en qué anda cada texto o audio que se está repartiendo.
 import { separarPreguntas } from './caso';
 import { PREGUNTA_LIQUIDACION } from './liquidacion';
+import { avisoDeLectura, avisoDePaginas } from '../../supabase/functions/_shared/lectura';
 import type { CargaRespuestas, DocumentoConsulta, ItemDeCarga, Problema, RespuestaProblema } from './tipos';
 
 export type EstadoFaltaSaber = {
@@ -68,12 +69,12 @@ export function pasoDeCarga(c: CargaRespuestas, ahora: number): PasoDeCarga {
   return { tipo: 'trabajando', mensaje: leyendo ?? 'Ubicando cada dato en su pregunta…' };
 }
 
+/** Lo que no se leyó de un documento; la misma frase que usa el servidor en los escritos. */
+export { avisoDeLectura };
+
 /** «No se pudo leer la página 7 de Pliego.pdf.»; null si se leyó entero. */
 export function avisoSinLeer(d: Pick<DocumentoConsulta, 'nombre' | 'sin_leer'> | null): string | null {
-  const n = d?.sin_leer?.length ?? 0;
-  if (!d || !n) return null;
-  if (n === 1) return `No se pudo leer la página ${d.sin_leer[0]} de ${d.nombre}.`;
-  return `No se pudieron leer las páginas ${d.sin_leer.slice(0, -1).join(', ')} y ${d.sin_leer[n - 1]} de ${d.nombre}.`;
+  return d ? avisoDePaginas(d) : null;
 }
 
 /** Las preguntas que el documento no respondió y siguen pendientes. */

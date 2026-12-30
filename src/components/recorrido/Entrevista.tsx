@@ -12,6 +12,7 @@ import { Aviso, Boton, Campo, Casilla, Etiqueta, TextoSuave, estilos } from '@/c
 import { useAuth } from '@/lib/auth';
 import { MAX_BYTES_AUDIO, MAX_BYTES_DOCUMENTO, mimeDeAudio, MIMES_DOCUMENTO, subirDocumento, subirEntrevista } from '@/lib/datos';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
+import { avisoDeLectura } from '@/lib/respuestas';
 import { NOMBRE_ESTADO_ENTREVISTA, type Consulta, type DocumentoConsulta, type Entrevista } from '@/lib/tipos';
 
 import { Caja } from './piezas';
@@ -189,6 +190,7 @@ export function CargarRelato({
         <Item key={d.id}>
           <Text style={{ fontSize: 15, lineHeight: 21, color: color.texto }}>Documento: {d.nombre}</Text>
           {d.estado === 'error' ? <TextoSuave>{d.error ?? 'No se pudo leer.'}</TextoSuave> : null}
+          {d.estado === 'listo' && avisoDeLectura(d) ? <TextoSuave>{avisoDeLectura(d)}</TextoSuave> : null}
         </Item>
       ))}
       {error ? <Aviso texto={error} /> : null}

@@ -21,6 +21,7 @@ import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
 import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
+import { documentosParaRedactar } from '../_shared/lectura.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
 
 const MODELO = 'claude-opus-5-5';
@@ -360,23 +361,6 @@ function bloqueDeRespuestas(respuestas: Respuesta[]): string {
   return `<respuestas_del_abogado>\n${lineas.join('\n')}\n</respuestas_del_abogado>`;
 }
 
-/** Lo que se lee de los documentos del caso: una demanda entera ronda los 25.000 caracteres. */
-const LARGO_DOCUMENTO = 40_000;
-const LARGO_DOCUMENTOS = 90_000;
-
-function bloquesDeDocumentos(docs: { nombre: string; texto: string | null }[]): string[] {
-  let queda = LARGO_DOCUMENTOS;
-  return docs
-    .filter((d) => d.texto)
-    .map((d) => {
-      const entra = Math.min(LARGO_DOCUMENTO, queda);
-      const leido = entra > 0 ? recortar(d.texto, entra) : '';
-      queda -= leido.length;
-      const cortado = leido.length === 0 || leido.endsWith('…');
-      return `<documento nombre="${d.nombre.replace(/"/g, "'")}"${cortado ? ' parte="solo el comienzo; lo demás que importa está en las respuestas del abogado"' : ''}>\n${leido}\n</documento>`;
-    });
-}
-
 const INSTRUCCIONES_REDACCION = `Sos abogado de un estudio jurídico argentino, y redactás el proyecto de un escrito que el abogado del caso va a revisar y firmar. Escribís en español rioplatense jurídico, claro y sin adornos.
 
 Te paso el tipo de escrito, de qué lado está el cliente, el problema con sus hechos, el paso de la estrategia que motiva el escrito, las indicaciones del abogado y una lista de fuentes del tablero numeradas (F1, F2…), cada una con su cita, por qué aplica y el pasaje verificado.
@@ -385,7 +369,7 @@ Reglas que no se negocian:
 - Usá solo los hechos que te paso. Si falta un dato necesario (nombres, domicilios, número de expediente, fechas, montos, órgano), escribí [completar: qué falta] en su lugar. Nunca inventes datos.
 - Si hay <respuestas_del_abogado>, son hechos averiguados después de la consulta: valen más que el relato si se contradicen. Lo que dijo el cliente se afirma como su versión; lo que contó otra persona no va como un hecho probado.
 - Lo que nadie sabe no se afirma. Si una respuesta dice «no se pudo saber», o un hecho que favorece al cliente no surge del relato, de una respuesta ni de un documento, no lo escribas como ocurrido ni digas que se acompaña su prueba: poné [completar: qué hay que confirmar] en lugar del hecho, y en faltantes explicá qué se pierde si no se prueba. Lo que el cliente sostuvo en una carta se cuenta como lo que dijo en esa carta. Vale para todo el escrito, también para las defensas, la buena fe y el cierre.
-- Antes de decir que un documento de la otra parte omite, no precisa o contradice algo, buscalo en su texto completo. Si el documento figura como leído solo en parte, no afirmes que algo falta en él.
+- Antes de decir que un documento de la otra parte omite, no precisa o contradice algo, buscalo en su texto completo. Si el documento lleva leido_en_parte, o no se leyó, no afirmes que algo falta en él ni supongas qué dice lo que no se leyó. De eso el abogado ya recibe un aviso: no lo repitas en faltantes.
 - Al contestar una demanda, respondé cada cláusula de convenio, norma, documento y medio de prueba que la demanda invoca. Si una norma de la lista le da la razón en un punto, no la niegues: defendé con los hechos (que se pagó, que no corresponde ese período) y avisalo en faltantes. Si una norma de la lista perjudica al cliente y la demanda no la invoca, no la nombres en el escrito: explicala en faltantes con «Confirmá: ».
 - Las personas humanas van por su rol entre corchetes cuando el dato no está (por ejemplo [completar: nombre del cliente]). No pongas nombres que no estén en los hechos.
 - Citá normas, artículos, fallos, dictámenes y doctrina solo de la lista de fuentes, y solo con la marca de su número entre dobles corchetes, por ejemplo [[F2]], en el lugar donde va la cita. El servidor reemplaza la marca por la cita entre paréntesis: no repitas en la frase el número de la norma o del artículo, y si van varias juntas ponelas seguidas, [[F2]] [[F5]]. Citá cada fuente donde sostiene lo que decís, no en cada renglón. Nunca escribas una cita, un número de artículo, de ley o de fallo que no salga de una fuente de la lista. Si un argumento depende de una norma que no está en la lista, no lo pongas en el escrito: contalo en faltantes. No dejes normas para completar en el texto.
@@ -466,6 +450,7 @@ function escritoParcial(json: string): { titulo: string; texto: string } {
 
 /** Largo de cada artículo de la guía que lee quien redacta. */
 const LARGO_ARTICULO = 1300;
+const LARGO_RELATO = 6000;
 
 /** La liquidación viaja al final de las indicaciones, así la tiene también la corrida que sigue. */
 const CON_LIQUIDACION = /\n*<liquidacion>\n([\s\S]*?)\n<\/liquidacion>$/;
@@ -584,19 +569,22 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       .single();
     if (errorP || !p) throw errorP ?? new Error('problema');
     const consulta = p.consultas as unknown as { relato: string | null; fecha: string; caso_id: string | null; clientes: { tipo: string } | null } | null;
-    const [{ data: todas, error: errorF }, { data: docs }, respuestas, vigentes, jurisdiccion, vencimientos] = await Promise.all([
+    const [{ data: todas, error: errorF }, { data: docs, error: errorD }, respuestas, vigentes, jurisdiccion, vencimientos] = await Promise.all([
       admin
         .from('problema_fuentes')
         .select('id, clase, cita, titulo, pagina, pasaje, por_que, posicion, regla, texto, decision, fuente_id, orden')
         .eq('problema_id', e.problema_id)
         .order('orden'),
-      admin.from('consulta_documentos').select('nombre, texto').eq('consulta_id', p.consulta_id).eq('estado', 'listo'),
+      admin.from('consulta_documentos').select('nombre, texto, estado, error, paginas_total, sin_leer').eq('consulta_id', p.consulta_id).order('created_at'),
       leerRespuestas(admin, e.problema_id),
       guiasVigentes(admin),
       jurisdiccionDelProblema(admin, e.problema_id),
       vencimientosDelCaso(admin, consulta?.caso_id),
     ]);
-    if (errorF) throw errorF;
+    if (errorF ?? errorD) throw errorF ?? errorD;
+    const documentos = documentosParaRedactar(docs ?? []);
+    const relato = consulta?.relato?.trim() ?? '';
+    if (relato.length > LARGO_RELATO) documentos.avisos.push(`Para redactar se leyó solo el comienzo de tu relato, unos ${LARGO_RELATO.toLocaleString('es-AR')} caracteres de ${relato.length.toLocaleString('es-AR')}. Controlá que el escrito cuente lo que sigue.`);
     const deLaMateria = guiasDe(vigentes, p.materia).map((g) => guiaPara(g, jurisdiccion));
     const guias = e.tipo === 'demanda' && consulta?.clientes?.tipo !== 'empresa' ? deLaMateria.map(sinParteDelEmpleador) : deLaMateria;
     const fuentes = (todas ?? []) as (Fuente & { decision: string | null; fuente_id: string | null; orden: number | null })[];
@@ -628,8 +616,8 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       tipo.reglas && `<reglas_de_este_escrito>\n${tipo.reglas}\n</reglas_de_este_escrito>`,
       indicaciones && `<indicaciones_del_abogado>\n${indicaciones}\n</indicaciones_del_abogado>`,
       liquidacion && `<liquidacion>\n${liquidacion}\n</liquidacion>`,
-      consulta?.relato?.trim() && `<relato>\n${recortar(consulta.relato, 6000)}\n</relato>`,
-      ...bloquesDeDocumentos((docs ?? []) as { nombre: string; texto: string | null }[]),
+      relato && `<relato>\n${recortar(relato, LARGO_RELATO)}\n</relato>`,
+      ...documentos.bloques,
       jurisdiccion !== 'tdf' && guias.length > 0 && AVISO_GUIA_NACIONAL,
       bloqueDeGuias(guias),
       `<fuentes>\n${
@@ -706,7 +694,8 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       .update({
         titulo: (previo ? e.titulo : s.titulo.trim()) || tipo.titulo,
         texto: [previo, resto.texto].filter(Boolean).join('\n\n'),
-        faltantes: [...s.faltantes.map((x) => resolverCitas(x.trim(), lista).texto).filter(Boolean), ...avisosAntes, ...resto.desconocidas.map(avisoDeCita)],
+        // Lo que no se leyó va primero: puede cambiar todo lo demás.
+        faltantes: [...documentos.avisos, ...s.faltantes.map((x) => resolverCitas(x.trim(), lista).texto).filter(Boolean), ...avisosAntes, ...resto.desconocidas.map(avisoDeCita)],
         fuentes_ids: [...new Set([...usadasAntes, ...(await guardarCitadas(admin, e.problema_id, userId, lista, resto.usadas, ultima))])],
         estado: 'listo',
         error: null,

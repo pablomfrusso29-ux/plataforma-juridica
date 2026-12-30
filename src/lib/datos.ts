@@ -1017,7 +1017,7 @@ export async function listarDocumentos(consultaId: string): Promise<DocumentoCon
   return o(
     await supabase
       .from('consulta_documentos')
-      .select('id, consulta_id, nombre, mime, storage_path, estado, error, paginas_total, por_leer, sin_leer, created_at')
+      .select('id, consulta_id, nombre, mime, storage_path, estado, error, paginas_total, por_leer, sin_leer, ilegibles, created_at')
       .eq('consulta_id', consultaId)
       .order('created_at'),
   );

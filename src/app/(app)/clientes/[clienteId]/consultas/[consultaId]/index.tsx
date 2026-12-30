@@ -57,7 +57,7 @@ import {
   type SituacionRecorrido,
 } from '@/lib/recorrido';
 import { buscarRedaccion } from '@/lib/redaccion';
-import { estadoDeFaltaSaber } from '@/lib/respuestas';
+import { avisoDeLectura, estadoDeFaltaSaber } from '@/lib/respuestas';
 import { errorDelTablero, LEYENDA_IA, MINUTOS_REINTENTO, tableroEnCurso } from '@/lib/tablero';
 import type { ModeloAnalisis, Problema } from '@/lib/tipos';
 import { aceptarYAgendar, useAgendarPlazos } from '@/lib/useAgendarPlazos';
@@ -192,6 +192,7 @@ export default function RecorridoDelCaso() {
   const armando = !!p && (tableroEnCurso(p, ahora) || pidiendo.includes(p.id));
   const audiosPendientes = datos.audios.some((a) => a.estado === 'pendiente' || a.estado === 'transcribiendo');
   const textoRelato = relato ?? consulta.relato ?? '';
+  const sinLeer = datos.documentos.flatMap((d) => avisoDeLectura(d) ?? []);
   const hayMaterial = !!textoRelato.trim() || datos.documentos.length > 0 || datos.audios.some((a) => a.estado === 'lista');
   const escritos = p ? datos.escritos.filter((e) => e.problema_id === p.id) : [];
   const situacion: SituacionRecorrido = {
@@ -543,6 +544,13 @@ export default function RecorridoDelCaso() {
               <View style={{ flexDirection: 'row' }}>
                 <Boton titulo="Analizar de nuevo" variante="secundario" chico onPress={() => analizar([p])} />
               </View>
+            </Caja>
+          ) : null}
+          {listo && sinLeer.length > 0 ? (
+            <Caja titulo="El análisis no leyó todo" detalle="Controlá esas partes en el original. Si cambian algo, subí una copia más clara o contalo en el relato, y analizá de nuevo." tono="amarillo">
+              {sinLeer.map((x) => (
+                <Parrafo key={x}>{x}</Parrafo>
+              ))}
             </Caja>
           ) : null}
           {listo && llevaLiquidacion(p) ? <LiquidacionLaboral key={`l${p.id}`} problemaId={p.id} guardada={liquidacionDe(p).guardada} recargar={recargar} /> : null}
