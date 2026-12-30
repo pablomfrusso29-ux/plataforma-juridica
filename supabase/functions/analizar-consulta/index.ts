@@ -39,6 +39,11 @@
 //     entre las preguntas de «Falta saber» del problema. Lo que encuentra queda en problema_cargas para que
 //     el abogado lo revise; los pasajes se copian y se verifican acá.
 //
+//   { problema_id, accion: 'actualizar' }
+//     Revisa la conclusión con las respuestas nuevas, sobre el análisis ya hecho
+//     y sin buscar fuentes otra vez. Contesta cuando terminó. No descuenta del
+//     cupo. Si falla, el análisis queda como estaba.
+//
 //   { problema_id, preguntas, accion: 'preguntas_cliente' }
 //     Elige qué preguntas de «Falta saber» puede contestar el cliente y las
 //     escribe en lenguaje común, para el mensaje de WhatsApp. Responde cuando
@@ -79,6 +84,7 @@ import { getDocumentProxy } from 'npm:unpdf@3.1.0';
 import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, guiaPara } from '../_shared/jurisdiccion.ts';
+import { marcarDecisivas, separarPreguntas, type ClaseGuardada } from '../_shared/preguntas.ts';
 import { REGIMENES_DE, REGLAS_POR_REGIMEN } from '../_shared/plazos.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
 
@@ -188,6 +194,7 @@ const GRUPO_DE: Record<string, 'analisis' | null | undefined> = {
   redactar: 'analisis',
   repartir: 'analisis',
   preguntas_cliente: 'analisis',
+  actualizar: 'analisis',
   proponer_argumentos: null,
 };
 
@@ -443,6 +450,22 @@ Deno.serve(async (req) => {
     } catch (err) {
       console.error('preguntas_cliente', detalleDeError(err));
       return responder(502, { error: mensajeDeError(err, 'la redacción de las preguntas') });
+    }
+  }
+
+  if (cuerpo.accion === 'actualizar') {
+    if (!esUuid(cuerpo.problema_id)) return responder(400, { error: 'Falta problema_id.' });
+    const { data: problema } = await admin.from('problemas').select('id, tablero_estado').eq('id', cuerpo.problema_id).in('user_id', colegas).maybeSingle();
+    if (!problema) return responder(404, { error: 'El problema no existe o no es tuyo.' });
+    if (problema.tablero_estado !== 'listo') return responder(409, { error: 'Primero tiene que terminar el análisis.' });
+    try {
+      const motivo = await actualizarConclusion(admin, claude, problema.id, userId);
+      return motivo ? responder(409, { error: motivo }) : responder(200, { estado: 'terminado' });
+    } catch (err) {
+      console.error('actualizar', detalleDeError(err));
+      if (err instanceof Rechazo) return responder(422, { error: err.message });
+      const tardo = err instanceof Anthropic.APIUserAbortError || (err instanceof Error && err.name === 'TimeoutError');
+      return responder(502, { error: tardo ? 'La IA tardó demasiado. La conclusión quedó como estaba y tus respuestas están guardadas: probá de nuevo.' : mensajeDeError(err, 'la actualización de la conclusión') });
     }
   }
 
@@ -1893,6 +1916,7 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
 7. huecos: qué no se encontró, en una o dos líneas por tema, empezando por «Sin fuente encontrada:». Ejemplo: «Sin fuente encontrada: reglamento interno del organismo sobre licencias.» No pongas acá la falta de fallos: la avisa el servidor.
 9. normas_citadas: cada norma de <normas_cargadas> que nombraste en los otros puntos (hasta ${MAXIMO_CITADAS}, las más importantes), con su ref (por ejemplo "N3"), por_que, posicion y pasaje, con las mismas reglas que en fuentes. El abogado las ve con su enlace: no nombres una norma de esa lista sin ponerla acá.
 10. cambios: qué cambió respecto de <analisis_anterior> por las respuestas marcadas como nuevas en <respuestas_del_abogado>, hasta 6, primero lo que más pesa. En cada uno, ref (el número de la respuesta que lo provocó, por ejemplo "R2") y cambio (una oración con lo que ahora es distinto: un plazo, un paso, un riesgo, un argumento). Si una respuesta nueva no cambió nada, no la pongas.
+11. decisivas: de <preguntas_pendientes>, hasta 2: las que, según cómo se contesten, cambian lo que conviene hacer ahora (otro paso, otra opción, otro escrito u otro plazo). No alcanza con que sumen prueba o detalle. Primero la que más pesa. En cada una, ref (su número, por ejemplo "Q3") y que_cambia: una oración corta que diga qué convendría con una respuesta y qué con la otra, sin dar ninguna por cierta. Si ninguna cambia la decisión, lista vacía.
 
 Si te paso <respuestas_del_abogado>, son datos que se averiguaron después de la consulta: usalos en todos los puntos.
 - Si contradicen los hechos del relato, valen las respuestas.
@@ -1912,7 +1936,7 @@ Reglas que no se negocian:
 - Lo que atribuís a un artículo tiene que estar en el texto de ese mismo artículo: antes de escribir su número, fijate que sea el que lo dice. No agregues efectos que la norma no trae (por ejemplo, que pagar implique reconocer la falta).
 - Si la norma hace depender el órgano competente, la vía, el plazo o un requisito de un monto, una fecha o una condición que no se sabe, decilo como algo a confirmar y explicá qué cambia. Lo mismo si un paso puede ser prematuro porque no está claro desde cuándo corre el plazo.
 - Las personas, siempre por su rol, nunca por su nombre.
-- No escribas URLs ni los números de las listas (F3, N12, R2): nombrá la norma, el fallo o el dato.`;
+- No escribas URLs ni los números de las listas (F3, N12, R2, Q1): nombrá la norma, el fallo o el dato.`;
 
 function esquemaTablero(reglas: string[], escritos: string[]) {
   return {
@@ -2004,6 +2028,15 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
           properties: { ref: { type: 'string' }, cambio: { type: 'string' } },
         },
       },
+      decisivas: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['ref', 'que_cambia'],
+          properties: { ref: { type: 'string' }, que_cambia: { type: 'string' } },
+        },
+      },
       normas_citadas: {
         type: 'array',
         items: {
@@ -2033,6 +2066,8 @@ type PasoDeSalida = {
   solo_con: string;
 };
 
+type Decisiva = { ref: string; que_cambia: string };
+
 type SalidaTablero = {
   fuentes: { ref: string; clase: Clase; por_que: string; posicion: string; fuerza: string; cita: string; pasaje: string }[];
   contraargumentos: { argumento: string; respuesta: string }[];
@@ -2043,6 +2078,8 @@ type SalidaTablero = {
   huecos: string;
   /** Solo se piden si hay respuestas nuevas del abogado. */
   cambios?: { ref: string; cambio: string }[];
+  /** Solo se piden si quedan preguntas sin contestar. */
+  decisivas?: Decisiva[];
   lado: 'particular' | 'administracion';
   normas_citadas: { ref: string; por_que: string; posicion: string; pasaje: string }[];
 };
@@ -3232,8 +3269,9 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
 function sinReferencias<T>(x: T): T {
   if (typeof x === 'string') {
     return x
-      .replace(/\s*\((?:[FNR]\d+(?:,\s*|\s+y\s+)?)+\)/g, '')
-      .replace(/\bR\d+\b/g, 'lo que respondiste') as T;
+      .replace(/\s*\((?:[FNRQ]\d+(?:,\s*|\s+y\s+)?)+\)/g, '')
+      .replace(/\bR\d+\b/g, 'lo que respondiste')
+      .replace(/\bQ\d+\b/g, 'lo que falta saber') as T;
   }
   if (Array.isArray(x)) return x.map((y) => sinReferencias(y)) as T;
   if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, sinReferencias(v)])) as T;
@@ -3315,6 +3353,54 @@ async function decisionesDe(admin: SupabaseClient, problemaId: string) {
   return { estrategia: data.estrategia as unknown, decisiones: (data.decisiones ?? {}) as Record<string, string> };
 }
 
+function plazoGuardado(p: SalidaTablero['plazo'], reglas: string[]) {
+  const dias = p.dias_informados;
+  return {
+    regla_id: reglas.includes(p.regla_id) ? p.regla_id : null,
+    notificacion: /^\d{4}-\d{2}-\d{2}$/.test(p.notificacion) ? p.notificacion : null,
+    motivo: sinReferencias(p.motivo).trim() || null,
+    dias_informados: Number.isInteger(dias) && dias > 0 && dias <= 365 ? dias : null,
+  };
+}
+
+const escritoDelPlazo = (estrategia: { vence: boolean; escrito: string | null }[]): string | undefined =>
+  ESCRITO_DE_REDACCION[estrategia.find((x) => x.vence)?.escrito ?? ''];
+
+async function marcarUsadas(admin: SupabaseClient, respuestas: Respuesta[], hasta: Date) {
+  if (!respuestas.length) return;
+  const { error } = await admin
+    .from('problema_respuestas')
+    .update({ usada_el: new Date().toISOString() })
+    .in('id', respuestas.map((x) => x.id))
+    .lte('updated_at', hasta.toISOString());
+  if (error) console.error('respuestas usadas', error.message);
+}
+
+type Pendientes = { lista: string[]; clases: ClaseGuardada[]; bloque: string };
+
+/** Lo que sigue sin contestar, numerado para que la IA elija sin reescribirlo. */
+async function preguntasPendientes(admin: SupabaseClient, problemaId: string, respuestas: Respuesta[]): Promise<Pendientes> {
+  const { data, error } = await admin.from('problemas').select('preguntas, preguntas_averiguadas, clases_preguntas').eq('id', problemaId).single();
+  if (error) throw error;
+  const ya = new Set([...((data.preguntas_averiguadas ?? []) as string[]), ...respuestas.map((r) => r.pregunta)]);
+  const lista = separarPreguntas(data.preguntas as string | null).filter((q) => !ya.has(q));
+  return {
+    lista,
+    clases: (data.clases_preguntas ?? []) as ClaseGuardada[],
+    bloque: lista.length ? `<preguntas_pendientes>\n${lista.map((q, i) => `[Q${i + 1}] ${q}`).join('\n')}\n</preguntas_pendientes>` : '',
+  };
+}
+
+const conDecisivas = ({ lista, clases }: Pendientes, decisivas: Decisiva[] = []): ClaseGuardada[] =>
+  marcarDecisivas(
+    clases,
+    lista,
+    decisivas.flatMap((d) => {
+      const pregunta = lista[Number(/^Q(\d+)$/i.exec(d.ref.trim())?.[1]) - 1];
+      return pregunta ? [{ pregunta, decide: sinReferencias(d.que_cambia) }] : [];
+    }),
+  );
+
 /** Paso 4: contraargumentos, estrategia, riesgos, plazo, escrito y huecos, sobre las fuentes elegidas. */
 async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const { admin, problemaId } = ctx;
@@ -3359,6 +3445,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     cargadas.map((a) => recortar(a.texto_vigente, LARGO_ARTICULO)),
     LARGO_PEDIDO - [problema, guia, lista, previo, ...cargadas.map((a) => a.titulo)].reduce((n, t) => n + t.length, 0),
   );
+  const pendientes = await preguntasPendientes(admin, problemaId, respuestas);
   const anterior = await decisionesDe(admin, problemaId);
   const elegidas = opcionesElegidas(anterior.estrategia, anterior.decisiones);
   const reglas = reglasDelCaso(jurisdiccion);
@@ -3367,6 +3454,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     [
       'contraargumentos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'lado', 'huecos', 'normas_citadas',
       ...(previo ? (['cambios'] as const) : []),
+      ...(pendientes.lista.length ? (['decisivas'] as const) : []),
     ],
     [
       problema,
@@ -3379,6 +3467,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
         ? `<normas_cargadas>\n${cargadas.map((a, i) => `[${a.ref}] ${a.titulo}\n${textosCargadas[i]}`).join('\n\n')}\n</normas_cargadas>`
         : '',
       previo,
+      pendientes.bloque,
       elegidas.length
         ? `<ya_elegido>\nEn el análisis anterior el abogado ya eligió:\n${elegidas.map((e) => `- En «${e.paso}»: «${e.titulo}»`).join('\n')}\nSi esa decisión sigue abierta, ponela igual como un paso con todas sus opciones, para que la pueda cambiar, y usá para la elegida exactamente el mismo titulo. No la recomiendes por estar elegida: si tiene un riesgo, decilo.\n</ya_elegido>`
         : '',
@@ -3433,11 +3522,8 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     ? `La IA leyó solo ${fuentes.length === 1 ? 'la fuente que elegiste' : `las ${fuentes.length} fuentes que elegiste`}, sin buscar otras.${fuentes.some((f) => f.clase === 'Fallos') ? '' : ' No elegiste ningún fallo.'}`
     : '';
   const huecos = [soloLeidas, sinFallos, ...datos.huecos, sinReferencias(s2.huecos).trim(), !datos.solo_elegidas && vacias.length ? `Ninguna fuente de la Biblioteca elegida en: ${vacias.join(', ')}. Puede haber alguna que no se consideró aplicable.` : ''].filter(Boolean);
-  const regla = reglas.ids.includes(s2.plazo.regla_id) ? s2.plazo.regla_id : null;
-  const notificacion = /^\d{4}-\d{2}-\d{2}$/.test(s2.plazo.notificacion) ? s2.plazo.notificacion : null;
-  const dias = s2.plazo.dias_informados;
-  const diasInformados = Number.isInteger(dias) && dias > 0 && dias <= 365 ? dias : null;
-  const estrategia = ordenarEstrategia(sinReferencias(s2.estrategia), !!regla && PLAZOS_DE_LA_ADMINISTRACION.has(regla));
+  const plazo = plazoGuardado(s2.plazo, reglas.ids);
+  const estrategia = ordenarEstrategia(sinReferencias(s2.estrategia), !!plazo.regla_id && PLAZOS_DE_LA_ADMINISTRACION.has(plazo.regla_id));
   const decisiones = llevarDecisiones(elegidas, (await decisionesDe(admin, problemaId)).decisiones, estrategia);
   const { error: errorGuardar } = await admin
     .from('problemas')
@@ -3447,8 +3533,9 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
       decisiones,
       lado: s2.lado === 'administracion' ? 'administracion' : 'particular',
       riesgos: sinReferencias(s2.riesgos).map((x) => x.trim()).filter(Boolean),
-      plazo_sugerido: { regla_id: regla, notificacion, motivo: sinReferencias(s2.plazo.motivo).trim() || null, dias_informados: diasInformados },
-      escrito_sugerido: ESCRITO_DE_REDACCION[estrategia.find((x) => x.vence)?.escrito ?? ''] ?? (s2.escrito in ESCRITOS_IDS ? s2.escrito : null),
+      plazo_sugerido: plazo,
+      clases_preguntas: conDecisivas(pendientes, s2.decisivas),
+      escrito_sugerido: escritoDelPlazo(estrategia) ?? (s2.escrito in ESCRITOS_IDS ? s2.escrito : null),
       cambios: cambiosPorRespuestas(s2.cambios ?? [], respuestas, new Set(leidas.map((x) => x.id))),
       tablero_huecos: huecos.join('\n') || null,
       tablero_estado: 'listo',
@@ -3458,14 +3545,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     .eq('id', problemaId);
   if (errorGuardar) throw errorGuardar;
   // Si alguna cambió mientras tanto, su updated_at ya no pasa el filtro y queda sin usar.
-  if (leidas.length) {
-    const { error: e } = await admin
-      .from('problema_respuestas')
-      .update({ usada_el: new Date().toISOString() })
-      .in('id', leidas.map((x) => x.id))
-      .lte('updated_at', hasta.toISOString());
-    if (e) console.error('respuestas usadas', e.message);
-  }
+  await marcarUsadas(admin, leidas, hasta);
   await consumo(ctx, respuesta, 1);
 }
 
@@ -3496,8 +3576,114 @@ function cambiosPorRespuestas(cambios: { ref: string; cambio: string }[], respue
   return cambios.flatMap((c) => {
     const r = respuestas[Number(/^R(\d+)$/i.exec(c.ref.trim())?.[1]) - 1];
     if (!r || !nuevas.has(r.id) || !c.cambio.trim()) return [];
-    return [{ pregunta: r.pregunta, respuesta: r.sin_dato ? '' : r.respuesta, origen: r.origen, cambio: c.cambio.trim() }];
+    return [{ pregunta: r.pregunta, respuesta: r.sin_dato ? '' : r.respuesta, origen: r.origen, cambio: sinReferencias(c.cambio).trim() }];
   });
+}
+
+// --- Actualizar la conclusión con lo que se contestó ---------------------------
+
+const PARTES_QUE_CAMBIAN = ['estrategia', 'riesgos', 'contraargumentos', 'plazo'] as const;
+type SalidaActualizar = Required<Pick<SalidaTablero, (typeof PARTES_QUE_CAMBIAN)[number] | 'cambios' | 'decisivas'>> & { partes: (typeof PARTES_QUE_CAMBIAN)[number][] };
+
+/** La app espera la respuesta, y Supabase corta a los 150 segundos. */
+const MS_PARA_ACTUALIZAR = 135_000;
+
+const INSTRUCCIONES_ACTUALIZAR = `${INSTRUCCIONES_TABLERO}
+
+En este pedido no armás el análisis de nuevo: ya está hecho, en <analisis_actual>, y el abogado contestó algo que faltaba saber (las respuestas marcadas como nuevas). Revisá solo qué cambia por esas respuestas. Devolvé:
+- partes: cuáles de estas cuatro cambian: estrategia, riesgos, contraargumentos, plazo. Lista vacía si ninguna. No cambies una parte para mejorar la redacción.
+- estrategia, riesgos y contraargumentos: si la parte cambia, entera, con lo que sigue igual copiado sin tocarlo (los pasos y las opciones con su mismo texto y su mismo titulo). Si no cambia, lista vacía.
+- plazo: el que corresponde; si no cambia, el mismo.
+- cambios: acá va una entrada por cada respuesta nueva, también si no cambió nada. Si cambió algo, qué es distinto ahora y por qué. Si no, empezá con «No cambia la conclusión:» y decí por qué. Si la respuesta abre un tema que ninguna fuente de la lista cubre, decilo y terminá con «Conviene analizar de nuevo para buscar fuentes.»
+- decisivas: como en el punto 11, con lo que sigue pendiente.
+Las fuentes van con su por qué y su pasaje, no con el texto entero: no atribuyas a una norma o a un fallo nada que no esté ahí.`;
+
+/** Devuelve por qué no se pudo, o null si quedó actualizada. */
+async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, problemaId: string, userId: string): Promise<string | null> {
+  const desde = new Date();
+  const [{ data: p, error }, { data: todas, error: errorF }, { problema, respuestas, jurisdiccion }] = await Promise.all([
+    admin.from('problemas').select('tablero_at, estrategia, decisiones, riesgos, contraargumentos, plazo_sugerido').eq('id', problemaId).single(),
+    admin.from('problema_fuentes').select('clase, cita, titulo, posicion, por_que, pasaje, decision').eq('problema_id', problemaId).order('orden'),
+    leerProblema(admin, problemaId),
+  ]);
+  if (error ?? errorF) throw error ?? errorF;
+  const nuevas = respuestas.filter((x) => !x.usada_el);
+  if (!nuevas.length) return 'No hay respuestas nuevas para tener en cuenta.';
+  const pendientes = await preguntasPendientes(admin, problemaId, respuestas);
+  const reglas = reglasDelCaso(jurisdiccion);
+  const elegidas = opcionesElegidas(p!.estrategia, (p!.decisiones ?? {}) as Record<string, string>);
+  const fuentes = (todas ?? []).filter((f) => f.decision !== 'descartada');
+  const esquema = esquemaTablero(reglas.ids, []);
+  const pedidas = [...PARTES_QUE_CAMBIAN, 'cambios', 'decisivas'] as const;
+  const r = await claude.beta.messages.create(
+    {
+      ...conModelo(MODELOS_TABLERO.sonnet),
+      max_tokens: 16000,
+      output_config: {
+        effort: 'medium',
+        format: {
+          type: 'json_schema',
+          schema: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['partes', ...pedidas],
+            properties: { partes: { type: 'array', items: { type: 'string', enum: [...PARTES_QUE_CAMBIAN] } }, ...Object.fromEntries(pedidas.map((k) => [k, esquema.properties[k]])) },
+          },
+        },
+      },
+      system: INSTRUCCIONES_ACTUALIZAR,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            problema,
+            reglas.bloque,
+            `<redacciones>\n${Object.entries(REDACCIONES).map(([id, x]) => `${id}: ${x.titulo}${x.lados.length ? ` (${x.lados.join(', ')})` : ''}`).join('\n')}\n</redacciones>`,
+            `<candidatas>\n${fuentes.map((f) => `- (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}. ${f.por_que}${f.pasaje ? ` Pasaje: «${f.pasaje}»` : ''}`).join('\n') || '(ninguna)'}\n</candidatas>`,
+            `<analisis_actual>\n${JSON.stringify({ estrategia: p!.estrategia, riesgos: p!.riesgos, contraargumentos: p!.contraargumentos, plazo: p!.plazo_sugerido })}\n</analisis_actual>`,
+            elegidas.length ? `<ya_elegido>\n${elegidas.map((e) => `- En «${e.paso}» el abogado eligió «${e.titulo}»`).join('\n')}\nSi esa decisión sigue abierta, dejá el paso con todas sus opciones y sus mismos titulos.\n</ya_elegido>` : '',
+            pendientes.bloque,
+          ]
+            .filter(Boolean)
+            .join('\n\n'),
+        },
+      ],
+    },
+    { signal: AbortSignal.timeout(MS_PARA_ACTUALIZAR), maxRetries: 0 },
+  );
+  await registrarUso(admin, userId, 'fuentes', { cantidad: 0, modelo: r.model, usos: [r.usage] });
+  if (r.stop_reason === 'refusal') throw new Rechazo('La IA no pudo revisar la conclusión con estas respuestas.');
+  const s = salidaCompleta<SalidaActualizar>(r);
+  const cambia = (x: (typeof PARTES_QUE_CAMBIAN)[number]) => s.partes.includes(x);
+
+  const plazo = cambia('plazo') ? plazoGuardado(s.plazo, reglas.ids) : (p!.plazo_sugerido as ReturnType<typeof plazoGuardado> | null);
+  const van: Record<string, unknown> = {
+    cambios: cambiosPorRespuestas(s.cambios, respuestas, new Set(nuevas.map((x) => x.id))),
+    clases_preguntas: conDecisivas(pendientes, s.decisivas),
+  };
+  if (cambia('plazo')) van.plazo_sugerido = plazo;
+  if (cambia('riesgos')) van.riesgos = sinReferencias(s.riesgos).map((x) => x.trim()).filter(Boolean);
+  if (cambia('contraargumentos')) van.contraargumentos = sinReferencias(s.contraargumentos).filter((x) => x.argumento.trim());
+  // Una estrategia vacía no reemplaza a la que hay.
+  if (cambia('estrategia') && s.estrategia.length) {
+    const estrategia = ordenarEstrategia(sinReferencias(s.estrategia), !!plazo?.regla_id && PLAZOS_DE_LA_ADMINISTRACION.has(plazo.regla_id));
+    van.estrategia = estrategia;
+    van.decisiones = llevarDecisiones(elegidas, (await decisionesDe(admin, problemaId)).decisiones, estrategia);
+    const escrito = escritoDelPlazo(estrategia);
+    if (escrito) van.escrito_sugerido = escrito;
+  }
+  // tablero_at no cambia: dice hasta cuándo leyó el relato el análisis entero.
+  const { data: guardado, error: errorGuardar } = await admin
+    .from('problemas')
+    .update(van)
+    .eq('id', problemaId)
+    .eq('tablero_estado', 'listo')
+    .eq('tablero_at', p!.tablero_at)
+    .select('id');
+  if (errorGuardar) throw errorGuardar;
+  if (!guardado.length) return 'El análisis cambió mientras tanto. Volvé a mirarlo.';
+  await marcarUsadas(admin, nuevas, desde);
+  return null;
 }
 
 // --- Repartir respuestas entre las preguntas ---------------------------------

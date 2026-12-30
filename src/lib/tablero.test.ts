@@ -459,7 +459,7 @@ test('el informe separa lo averiguado de lo que sigue pendiente', () => {
 });
 
 test('cada cambio queda atado a una respuesta nueva', () => {
-  const cambios = funcionDelServidor('cambiosPorRespuestas');
+  const cambios = funcionDelServidor('cambiosPorRespuestas', ['sinReferencias']);
   const respuestas = [
     { id: 'a', pregunta: '¿Qué día fue?', respuesta: 'El lunes.', origen: 'cliente', sin_dato: false },
     { id: 'b', pregunta: '¿Hay garantía?', respuesta: 'Sí.', origen: 'documento', sin_dato: false },

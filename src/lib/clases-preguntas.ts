@@ -1,28 +1,49 @@
 // «Falta saber» en tres grupos: lo que sabe el cliente, lo que sale de un papel
 // y lo que controla el abogado. Ninguna pregunta se pierde: la que no tiene
 // clase (casos viejos, las que escribió el abogado) va con las del cliente.
-import { separarPreguntas } from './caso';
+import { claseDe, MAXIMO_DECISIVAS, separarPreguntas, type ClaseGuardada } from '../../supabase/functions/_shared/preguntas';
+import type { EstadoFaltaSaber } from './respuestas';
 import type { Problema } from './tipos';
 
-export type QuienContesta = 'cliente' | 'papel' | 'abogado';
-export type ClaseDePregunta = { pregunta: string; quien: QuienContesta; clave: boolean };
+export type QuienContesta = ClaseGuardada['quien'];
 export type PreguntaDeGrupo = { pregunta: string; clave: boolean };
 export type GruposDePreguntas = Record<QuienContesta, PreguntaDeGrupo[]>;
 
 const GRUPOS: QuienContesta[] = ['cliente', 'papel', 'abogado'];
 
-const igualar = (t: string) => t.replace(/\s+/g, ' ').trim();
-
 /** Las claves van primero en cada grupo; el resto conserva el orden del análisis. */
 export function gruposDePreguntas(p: Pick<Problema, 'preguntas' | 'clases_preguntas'>): GruposDePreguntas {
-  const clases = (p.clases_preguntas ?? []).map((c) => ({ ...c, pregunta: igualar(c.pregunta) }));
   const grupos: GruposDePreguntas = { cliente: [], papel: [], abogado: [] };
   for (const pregunta of separarPreguntas(p.preguntas)) {
-    const q = igualar(pregunta);
     // «¿Cobró? ¿Cuánto?» son dos renglones de una misma pregunta del análisis.
-    const c = clases.find((x) => x.pregunta === q) ?? clases.find((x) => x.pregunta.includes(q));
+    const c = claseDe(p.clases_preguntas ?? [], pregunta);
     grupos[c && GRUPOS.includes(c.quien) ? c.quien : 'cliente'].push({ pregunta, clave: !!c?.clave });
   }
   for (const g of GRUPOS) grupos[g] = [...grupos[g].filter((x) => x.clave), ...grupos[g].filter((x) => !x.clave)];
   return grupos;
+}
+
+export type PreguntaDecisiva = {
+  pregunta: string;
+  quien: QuienContesta;
+  /** Qué cambia según la respuesta; null en los análisis anteriores, que solo decían si era clave. */
+  decide: string | null;
+};
+
+/**
+ * Las que pueden cambiar la decisión: las que marcó el análisis o, si es de
+ * antes, las primeras claves. Una contestada sigue a la vista hasta que la
+ * conclusión la tenga en cuenta.
+ */
+export function preguntasDecisivas(p: Pick<Problema, 'preguntas' | 'clases_preguntas'>, estado: Pick<EstadoFaltaSaber, 'pendientes' | 'respondidas'>): PreguntaDecisiva[] {
+  const clases = p.clases_preguntas ?? [];
+  const marcadas = clases.some((c) => c.decide !== undefined);
+  const abierta = (q: string) => estado.pendientes.includes(q) || estado.respondidas.some((r) => r.pregunta === q && r.respuesta && !r.respuesta.usada_el);
+  return separarPreguntas(p.preguntas)
+    .flatMap((pregunta) => {
+      const c = claseDe(clases, pregunta);
+      if (!c || !(marcadas ? c.decide : c.clave) || !abierta(pregunta)) return [];
+      return [{ pregunta, quien: c.quien, decide: c.decide ?? null }];
+    })
+    .slice(0, MAXIMO_DECISIVAS);
 }

@@ -813,6 +813,14 @@ export async function pedirTablero(problemaId: string, soloElegidas?: boolean, m
   );
 }
 
+/**
+ * Revisa la conclusión con las respuestas nuevas, sin rehacer el análisis. Lo
+ * que cambió queda en `cambios`. Si falla, todo sigue como estaba.
+ */
+export async function actualizarConclusion(problemaId: string) {
+  await llamarServidor({ problema_id: problemaId, accion: 'actualizar' }, 'analizar-consulta');
+}
+
 // --- Buscar por voces (sin IA) ------------------------------------------------------
 
 /** Define un problema a mano y devuelve su id. */

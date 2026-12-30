@@ -16,6 +16,7 @@ import { Aviso, Boton, BotonBorrar, Campo, Cargando, Selector, TextoSuave, estil
 import { useAuth } from '@/lib/auth';
 import { nombreConFecha } from '@/lib/citas';
 import { acortarCitas } from '@/lib/citas-cortas';
+import { conPedidoNuevo, eleccionGuardada, LARGO_PEDIDO, type Eleccion } from '@/lib/como-se-hace';
 import { controlarEscrito } from '@/lib/control-escrito';
 import { borrarEscritoProblema, datosParaCompletar, guardarEscritoProblema, obtenerEscritoProblema } from '@/lib/datos';
 import { comoLlamaAlCliente, completarDatos, DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto } from '@/lib/escritos/completar';
@@ -56,7 +57,7 @@ export function Escrito({
   /** En lo laboral, para controlar lo que pide el escrito. */
   egreso?: string;
   liquidacion?: Liquidacion | null;
-  onVolverARedactar: (pedido: { tipo: string; paso: string | null; indicaciones: string }) => Promise<void>;
+  onVolverARedactar: (pedido: { tipo: string; paso: string | null; eleccion: Eleccion }) => Promise<void>;
   onBorrado: () => void;
   onQuePaso: (texto: string) => Promise<void>;
   recargarCaso: () => Promise<void>;
@@ -119,7 +120,7 @@ export function Escrito({
       <Caja titulo="No se pudo redactar" tono="amarillo">
         <Parrafo>{e.error ?? 'Se cortó antes de terminar.'}</Parrafo>
         <View style={estilos.fila}>
-          <Boton titulo="Probar de nuevo" chico onPress={() => onVolverARedactar({ tipo: e.tipo, paso: e.paso, indicaciones: '' })} />
+          <Boton titulo="Probar de nuevo" chico onPress={() => onVolverARedactar({ tipo: e.tipo, paso: e.paso, eleccion: eleccionGuardada(e.indicaciones) })} />
           <BotonBorrar titulo="Borrar" onConfirmar={borrar} />
         </View>
       </Caja>
@@ -285,7 +286,7 @@ export function Escrito({
               </Item>
             ))}
           </Caja>
-          {!presentado ? <PedirCambios onPedir={(indicaciones) => hacer(() => onVolverARedactar({ tipo: e.tipo, paso: e.paso, indicaciones }))} /> : null}
+          {!presentado ? <PedirCambios onPedir={(nuevo) => hacer(() => onVolverARedactar({ tipo: e.tipo, paso: e.paso, eleccion: conPedidoNuevo(eleccionGuardada(e.indicaciones), nuevo) }))} /> : null}
           {!presentado ? <BotonBorrar titulo="Borrar este escrito" onConfirmar={borrar} /> : null}
         </View>
       </View>
@@ -330,7 +331,7 @@ function PedirCambios({ onPedir }: { onPedir: (indicaciones: string) => Promise<
   const [pidiendo, setPidiendo] = useState(false);
   return (
     <Caja titulo="¿Le cambiarías algo?" detalle="Decile a la IA qué y lo escribe de nuevo. Este queda guardado.">
-      <Campo etiqueta="Qué cambiar" value={texto} onChangeText={setTexto} multiline maxLength={700} placeholder="Por ejemplo: pedir también los salarios caídos y un tono más firme." />
+      <Campo etiqueta="Qué cambiar" value={texto} onChangeText={setTexto} multiline maxLength={LARGO_PEDIDO} placeholder="Por ejemplo: pedir también los salarios caídos y un tono más firme." />
       <View style={{ flexDirection: 'row' }}>
         <Boton
           titulo="Escribirlo de nuevo"
