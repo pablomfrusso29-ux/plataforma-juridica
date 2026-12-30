@@ -1,4 +1,4 @@
--- El uso de la IA guarda a qué caso pertenece (20270306000000_uso_ia_por_caso.sql).
+-- El uso de la IA guarda a qué caso pertenece (20270307000000_uso_ia_por_caso.sql).
 \set ON_ERROR_STOP 0
 reset role;
 insert into auth.users (id) values ('b1000000-0000-0000-0000-0000000000b1');
