@@ -1,15 +1,15 @@
 import { Tabs } from 'expo-router';
-import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Text, View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icono, type NombreIcono } from '@/components/Icono';
 import { BarraPrincipal, EstadoClaro } from '@/components/Navegacion';
 import { color, noche } from '@/components/tema';
 import { useEscritorio } from '@/components/ui';
 
-function icono(name: SymbolViewProps['name']) {
-  return function Icono({ color: tinte }: { color: ColorValue }) {
-    return <SymbolView name={name} tintColor={tinte} size={24} />;
+function icono(nombre: NombreIcono) {
+  return function IconoDeBarra({ color: tinte }: { color: ColorValue }) {
+    return <Icono nombre={nombre} tinta={tinte} tam={24} />;
   };
 }
 
@@ -46,32 +46,32 @@ export default function AppLayout() {
         }}>
         <Tabs.Screen
           name="index"
-          options={{ title: 'Hoy', tabBarIcon: icono({ ios: 'calendar', android: 'today', web: 'today' }) }}
+          options={{ title: 'Hoy', tabBarIcon: icono('hoy') }}
         />
         <Tabs.Screen
           name="clientes"
           options={{
             title: 'Clientes',
-            tabBarIcon: icono({ ios: 'person.2', android: 'group', web: 'group' }),
+            tabBarIcon: icono('clientes'),
           }}
         />
         <Tabs.Screen
           name="plazos"
           options={{
             title: 'Plazos',
-            tabBarIcon: icono({ ios: 'hourglass', android: 'hourglass_empty', web: 'hourglass_empty' }),
+            tabBarIcon: icono('plazos'),
           }}
         />
         <Tabs.Screen
           name="biblioteca"
           options={{
             title: 'Biblioteca',
-            tabBarIcon: icono({ ios: 'books.vertical', android: 'local_library', web: 'local_library' }),
+            tabBarIcon: icono('biblioteca'),
           }}
         />
         <Tabs.Screen
           name="cuenta"
-          options={{ title: 'Cuenta', tabBarIcon: icono({ ios: 'person', android: 'person', web: 'person' }) }}
+          options={{ title: 'Cuenta', tabBarIcon: icono('cuenta') }}
         />
         {/* Lo que llega con «Compartir» desde otra app; no va en la barra. */}
         <Tabs.Screen name="compartido" options={{ href: null }} />

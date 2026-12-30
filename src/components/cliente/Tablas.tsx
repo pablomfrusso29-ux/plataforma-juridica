@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { Icono } from '@/components/Icono';
 import { color } from '@/components/tema';
 import { Boton, estilos, Etiqueta, TextoSuave, useEscritorio } from '@/components/ui';
 import { POR_PAGINA, type ClienteConAsuntos, type FilaDeCaso, type OrdenDeCasos } from '@/lib/asuntos';
@@ -12,9 +13,9 @@ import { NOMBRE_TIPO_CLIENTE } from '@/lib/tipos';
 
 import { abrirAsunto, EtiquetaVia, FilaAsunto } from './FilaAsunto';
 
-const ANCHO = { vence: 96, cliente: 210, via: 124, paso: 190, movimiento: 104, cuantos: 80, paga: 250 };
+const ANCHO = { vence: 96, cliente: 210, via: 142, paso: 190, movimiento: 104, cuantos: 80, paga: 250 };
 
-const texto = { fontSize: 15, lineHeight: 20, color: color.texto } as const;
+const texto = { fontSize: 14, lineHeight: 20, color: color.texto } as const;
 
 function Renglon({ children, onPress }: { children: ReactNode; onPress: () => void }) {
   return (
@@ -29,8 +30,8 @@ function Renglon({ children, onPress }: { children: ReactNode; onPress: () => vo
         paddingHorizontal: 16,
         paddingVertical: 6,
         borderTopWidth: 1,
-        borderTopColor: color.linea,
-        backgroundColor: pressed ? color.primarioSuave : hovered ? '#F4F8FD' : color.superficie,
+        borderTopColor: color.lineaSuave,
+        backgroundColor: pressed ? color.primarioSuave : hovered ? color.superficieSuave : color.superficie,
       })}>
       {children}
     </Pressable>
@@ -38,18 +39,17 @@ function Renglon({ children, onPress }: { children: ReactNode; onPress: () => vo
 }
 
 function Encabezado({ children }: { children: ReactNode }) {
-  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, backgroundColor: '#F7F8FA' }}>{children}</View>;
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, backgroundColor: color.superficieSuave }}>{children}</View>;
 }
 
 function Columna({ titulo, ancho, orden, onOrdenar }: { titulo: string; ancho?: number; orden?: boolean; onOrdenar?: () => void }) {
   const caja = ancho ? { width: ancho } : { flex: 1, minWidth: 0 };
-  const letra = { fontSize: 14, fontWeight: '700', color: orden ? color.primario : color.textoSuave } as const;
+  const letra = { fontSize: 13, fontWeight: '700', color: orden ? color.primario : color.textoSuave } as const;
   if (!onOrdenar) return <Text style={[caja, letra]}>{titulo}</Text>;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Ordenar por ${titulo.toLowerCase()}`} aria-pressed={!!orden} onPress={onOrdenar} style={[caja, { minHeight: 44, justifyContent: 'center' }]}>
-      <Text style={letra}>
-        {titulo} {orden ? '▾' : '↕'}
-      </Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Ordenar por ${titulo.toLowerCase()}`} aria-pressed={!!orden} onPress={onOrdenar} style={[caja, { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
+      <Text style={letra}>{titulo}</Text>
+      <Icono nombre={orden ? 'abierto' : 'ordenar'} tam={13} tinta={letra.color} />
     </Pressable>
   );
 }
@@ -85,7 +85,7 @@ export function TablaDeCasos({ filas, orden, onOrdenar }: { filas: FilaDeCaso[];
             <Text numberOfLines={1} style={[texto, { fontWeight: '700' }]}>
               {a.titulo}
             </Text>
-            <Text numberOfLines={1} style={{ fontSize: 14, lineHeight: 19, color: a.proximo.urgente ? color.urgente : color.textoSuave }}>
+            <Text numberOfLines={1} style={{ fontSize: 13, lineHeight: 18, color: a.proximo.urgente ? color.urgente : color.textoSuave }}>
               {a.proximo.titulo}
             </Text>
           </View>
@@ -111,7 +111,7 @@ export function TablaDeClientes({ filas }: { filas: ClienteConAsuntos[] }) {
       {ancha ? (
         <Encabezado>
           <View style={{ minHeight: 44, flex: 1, minWidth: 0, justifyContent: 'center' }}>
-            <Text style={{ fontSize: 14, fontWeight: '700', color: color.textoSuave }}>Cliente</Text>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: color.textoSuave }}>Cliente</Text>
           </View>
           <Columna titulo="Abiertos" ancho={ANCHO.cuantos} />
           <Columna titulo="Lo próximo" />
@@ -133,7 +133,7 @@ export function TablaDeClientes({ filas }: { filas: ClienteConAsuntos[] }) {
             {pago.modalidades.map((m) => (
               <Etiqueta key={m} texto={m} />
             ))}
-            {pago.estado ? <Etiqueta texto={pago.estado === 'debe' ? 'Saldo pendiente' : 'Al día'} tono={pago.estado === 'debe' ? 'urgente' : 'ok'} /> : null}
+            {pago.estado ? <Etiqueta texto={pago.estado === 'debe' ? 'Saldo pendiente' : 'Al día'} tono={pago.estado === 'debe' ? 'peligro' : 'ok'} /> : null}
           </View>
         );
         return (

@@ -6,6 +6,7 @@ import { Linking, Pressable, Text, View } from 'react-native';
 
 import { FilaAdjunto } from '@/components/Movimientos';
 import { Item, Seccion } from '@/components/secciones';
+import { Icono } from '@/components/Icono';
 import { color } from '@/components/tema';
 import { Boton, Columnas, Etiqueta, TextoSuave } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -75,7 +76,7 @@ export function Documentos({
                       onError(e instanceof Error ? e.message : String(e));
                     }
                   }}>
-                  <Text style={{ fontSize: 14, color: color.primario, textDecorationLine: 'underline' }}>📎 {d.nombre}</Text>
+                  <Text style={{ fontSize: 14, color: color.primario, textDecorationLine: 'underline' }}><Icono nombre="adjunto" tinta={color.primario} /> {d.nombre}</Text>
                 </Pressable>
                 <TextoSuave chico>Cargado el {formatoCorto(fechaDeInstante(d.created_at))}</TextoSuave>
                 {d.estado === 'pendiente' ? <Etiqueta texto="Sin leer por el análisis" /> : null}
