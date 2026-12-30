@@ -43,12 +43,30 @@ type Caso = {
   liquidacion?: Liquidacion | null;
 };
 
+/** «[completar: confirmar…]» queda al lado de algo ya afirmado: si se borra la marca, el hecho queda sin respaldo. */
+const SIN_CONFIRMAR = /([^.\n[\]]*)[ \t]*\[completar: *(?:confirm|verific|acredit|comprob|chequear|si es cierto)[^\]]*\]/gi;
+
+function afirmadoSinConfirmar(texto: string): string[] {
+  const frases = [...texto.matchAll(SIN_CONFIRMAR)].map((m) => {
+    const palabras = m[1].trim().replace(/[,;:(]+$/, '').split(/\s+/).filter(Boolean);
+    return palabras.length > 14 ? `…${palabras.slice(-14).join(' ')}` : palabras.join(' ');
+  });
+  return [...new Set(frases.filter((x) => x.length > 3))];
+}
+
 export function controlarEscrito(texto: string, { problema, tipo, hoy, egreso, liquidacion }: Caso): string[] {
   const avisos: string[] = [];
   const normas = pendientesDelTexto(texto).filter((x) => ES_NORMA.test(llano(x)));
   if (normas.length > 0) {
     const cuantas = normas.length === 1 ? 'Quedó 1 norma' : `Quedaron ${normas.length} normas`;
     avisos.push(`${cuantas} sin completar: ${normas.slice(0, 4).map((x) => `«${x}»`).join('; ')}${normas.length > 4 ? ` y ${normas.length - 4} más` : ''}.`);
+  }
+
+  const dudosas = afirmadoSinConfirmar(texto);
+  if (dudosas.length > 0) {
+    avisos.push(
+      `El escrito da por cierto algo que falta confirmar: ${dudosas.slice(0, 5).map((x) => `«${x}»`).join('; ')}${dudosas.length > 5 ? ` y ${dudosas.length - 5} más` : ''}. Si no lo podés probar, sacá la frase entera, no solo la marca.`,
+    );
   }
 
   const materia = llano(problema.materia ?? '');

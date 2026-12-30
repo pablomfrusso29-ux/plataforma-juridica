@@ -74,7 +74,7 @@ import type { ModeloAnalisis, Problema } from '@/lib/tipos';
 import { aceptarYAgendar, useAgendarPlazos } from '@/lib/useAgendarPlazos';
 import { useCarga } from '@/lib/useCarga';
 
-import { conDefensa } from '../../../../../../../supabase/functions/_shared/defensas';
+import { conDecision, conDefensa, defensasDelCaso, llevaDefensas } from '../../../../../../../supabase/functions/_shared/defensas';
 
 /** Hay un solo botón para analizar, así que usa siempre el análisis más completo. */
 const MODELO_DEL_ANALISIS: ModeloAnalisis = 'sonnet';
@@ -236,9 +236,11 @@ export default function RecorridoDelCaso() {
   const eleccion = (p && elecciones[p.id]) || COMO_SIEMPRE;
   const porContestar = p && listo && saber ? preguntasPorContestar(p, saber) : { decisivas: [], otras: [] };
   const sinUsar = saber?.sinUsar ?? 0;
+  const porDecidir = p && listo ? defensasDelCaso(p.estrategia, p.decisiones).filter((d) => d.por_decidir) : [];
   // Con todo contestado, o dicho que no se sabe, no queda nada para mostrar.
-  const quedaContestar = sinUsar > 0 || [...porContestar.decisivas, ...porContestar.otras].some((d) => saber?.pendientes.includes(d.pregunta));
+  const quedaContestar = porDecidir.length > 0 || sinUsar > 0 || [...porContestar.decisivas, ...porContestar.otras].some((d) => saber?.pendientes.includes(d.pregunta));
   const redaccion = buscarRedaccion(camino?.escrito);
+  const faltaDecidir = porDecidir.length > 0 && !!camino && llevaDefensas(p?.estrategia, camino.escrito);
   const escritoId = escritos.find((e) => e.id === escritoElegido)?.id ?? escritos[0]?.id ?? null;
   // A la vista queda lo presentado y el último de cada tipo; los borradores anteriores se despliegan.
   const aLaVista = escritos.filter((e) => !!e.presentado_el || e.id === escritoId || escritos.find((y) => y.tipo === e.tipo)?.id === e.id);
@@ -602,6 +604,8 @@ export default function RecorridoDelCaso() {
               key={`d${p.id}`}
               p={p}
               {...porContestar}
+              porDecidir={porDecidir}
+              onDecidirDefensa={(titulo, va) => intentar(() => guardarDecisiones(p.id, conDecision(p.decisiones, titulo, va)))}
               respuestas={(datos.respuestas ?? []).filter((r) => r.problema_id === p.id)}
               sinUsar={sinUsar}
               actualizando={actualizando}
@@ -647,6 +651,7 @@ export default function RecorridoDelCaso() {
               onCamino={(c) => setCaminos({ ...caminos, [p.id]: c })}
               onElegirOpcion={(cual, opcion) => intentar(() => guardarDecisiones(p.id, { ...p.decisiones, [cual]: opcion }))}
               onSacarDefensa={(titulo, sacada) => intentar(() => guardarDecisiones(p.id, conDefensa(p.decisiones, titulo, sacada)))}
+              onDecidirDefensa={(titulo, va) => intentar(() => guardarDecisiones(p.id, conDecision(p.decisiones, titulo, va)))}
               onProvincia={(jurisdiccion) => intentar(() => actualizarConsulta(consultaId, { jurisdiccion }))}
               onReanalizar={() => {
                 setPorConfirmar(null);
@@ -770,8 +775,8 @@ export default function RecorridoDelCaso() {
                 ? confirmado && camino
                   ? {
                       titulo: 'Redactar',
-                      nota: 'Tarda de uno a cuatro minutos.',
-                      deshabilitado: !redaccion || actualizando,
+                      nota: faltaDecidir ? 'Decidí arriba si planteás la defensa que admite deber algo.' : 'Tarda de uno a cuatro minutos.',
+                      deshabilitado: !redaccion || actualizando || faltaDecidir,
                       onPress: () => avanzar(() => redactar(p, { tipo: camino.escrito, paso: camino.paso, eleccion }), () => irAPaso(5)),
                     }
                   : redaccion && camino

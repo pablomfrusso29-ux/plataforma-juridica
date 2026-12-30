@@ -85,6 +85,7 @@ import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, guiaPara } from '../_shared/jurisdiccion.ts';
 import { defensasDelCaso, ordenarDefensas } from '../_shared/defensas.ts';
+import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
 import { marcarDecisivas, separarPreguntas, type ClaseGuardada } from '../_shared/preguntas.ts';
 import { REGIMENES_DE, REGLAS_POR_REGIMEN } from '../_shared/plazos.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
@@ -1863,6 +1864,7 @@ type ArticuloBiblioteca = {
   numero: string;
   epigrafe: string | null;
   texto_vigente: string | null;
+  vigente_segun?: string | null;
   url: string | null;
   biblioteca_normas: { titulo: string; ambito: string | null; url: string | null } | null;
 };
@@ -1920,6 +1922,7 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
      rol: "principal" la que, si prospera, hace caer más del reclamo y se puede sostener con lo que hay; una sola. "subsidiaria" las que van por si la anterior no prospera, en el orden en que se plantean. "aparte" las que no dependen de ninguna: prescripción, certificados, documentos, intereses, costas.
      Recorré todo el reclamo y fijate si corresponde una capa sobre cada uno de estos puntos: la base de lo que pide (el contrato, el acto, el hecho); cómo se produjo y se comunicó lo que invoca (si se apoya en telegramas, intimaciones o en el silencio: qué se recibió, cuándo, en qué domicilio, qué decía, qué se contestó y hasta dónde llega la presunción); y el monto, rubro por rubro (base, período, topes, pagos). Poné solo las que tengan sustento en el caso.
      Todas parten de los mismos hechos: una subsidiaria discute las consecuencias, no cuenta otra historia, y ninguna afirma lo que otra niega. No niegues lo que el cliente reconoció o lo que muestra un documento. Si algo se debe igual aunque prospere la defensa, decilo en la que corresponda.
+     Si una defensa que no es la principal reconoce que se debe algo (por ejemplo, una indemnización menor por si se admite parte de los hechos), va separada de las que no conceden nada, y decide el abogado: en admite, qué se reconoce deber y por qué norma, en una oración; en si_va y en si_se_calla, qué se gana y qué se arriesga en cada caso, una oración cada uno, sin recomendar. No la dejes de lado porque perjudique: si la norma igual manda pagar algo aunque prospere la principal, tiene que estar. Discutir el monto, el período o la base sin reconocer nada, o la prescripción, no es admitir. En las demás, los tres van con cadena vacía.
      Si una norma cambió, cada defensa se apoya en el texto que regía cuando pasó el hecho. Si en las listas solo está el texto nuevo, decí que hay que confirmar el anterior y no lo apliques sin más. No pongas porcentajes ni probabilidades de éxito.
    - solo_con: si el paso solo tiene sentido con una de esas opciones, su titulo exacto; si no, cadena vacía.
    Si el recurso no suspende por sí solo lo que decidió el acto (una multa, una clausura, una cesantía) y las normas de las listas permiten pedir la suspensión, no alcanza con avisarlo en riesgos: va un paso para pedirla, con el escrito "pedido-suspension" si está en la lista. Si solo tiene sentido con una de las opciones, poné su titulo en solo_con. Si el camino elegido ya cumple con el acto (por ejemplo, pagar), no hace falta.
@@ -1949,6 +1952,7 @@ Reglas que no se negocian:
 - Lo que dice el acto, la notificación o un documento se afirma solo si el relato o las respuestas lo dicen. No escribas que un acto indicó un recurso, un plazo o un motivo si no surge de ahí.
 - Lo que atribuís a un artículo tiene que estar en el texto de ese mismo artículo: antes de escribir su número, fijate que sea el que lo dice. No agregues efectos que la norma no trae (por ejemplo, que pagar implique reconocer la falta).
 - Si la norma hace depender el órgano competente, la vía, el plazo o un requisito de un monto, una fecha o una condición que no se sabe, decilo como algo a confirmar y explicá qué cambia. Lo mismo si un paso puede ser prematuro porque no está claro desde cuándo corre el plazo.
+- ${REGLA_DE_VIGENCIA} Decí que hay que confirmar el texto que regía a esa fecha.
 - Las personas, siempre por su rol, nunca por su nombre.
 - No escribas URLs ni los números de las listas (F3, N12, R2, Q1): nombrá la norma, el fallo o el dato.`;
 
@@ -2020,13 +2024,16 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
               items: {
                 type: 'object',
                 additionalProperties: false,
-                required: ['titulo', 'rol', 'sostiene', 'requiere', 'en_contra'],
+                required: ['titulo', 'rol', 'sostiene', 'requiere', 'en_contra', 'admite', 'si_va', 'si_se_calla'],
                 properties: {
                   titulo: { type: 'string' },
                   rol: { type: 'string', enum: ['principal', 'subsidiaria', 'aparte'] },
                   sostiene: { type: 'string' },
                   requiere: { type: 'string' },
                   en_contra: { type: 'string' },
+                  admite: { type: 'string' },
+                  si_va: { type: 'string' },
+                  si_se_calla: { type: 'string' },
                 },
               },
             },
@@ -2093,7 +2100,7 @@ type PasoDeSalida = {
   vence: boolean;
   decision: boolean;
   opciones: { titulo: string; requiere: string; a_favor: string; en_contra: string; paso: string; detalle: string; pasos: string[]; escrito: string }[];
-  defensas: { titulo: string; rol: string; sostiene: string; requiere: string; en_contra: string }[];
+  defensas: { titulo: string; rol: string; sostiene: string; requiere: string; en_contra: string; admite: string; si_va: string; si_se_calla: string }[];
   solo_con: string;
 };
 
@@ -3365,12 +3372,27 @@ function opcionesElegidas(estrategia: unknown, decisiones: Record<string, string
   });
 }
 
-/** Las defensas que el abogado sacó, para que el análisis nuevo no las cambie de nombre y vuelvan a aparecer. */
+/** Desde cuándo rige el texto de cada artículo elegido. Sin este dato el análisis sigue igual. */
+async function vigenciasDe(admin: SupabaseClient, fuentes: { fuente_tipo: string | null; fuente_id: string | null }[]): Promise<Map<string, string>> {
+  const ids = fuentes.flatMap((f) => (f.fuente_tipo === 'articulo' && f.fuente_id ? [f.fuente_id] : []));
+  if (!ids.length) return new Map();
+  const { data, error } = await admin.from('biblioteca_articulos').select('id, texto_vigente, vigente_segun').in('id', ids);
+  if (error) console.error('vigencias', error.message);
+  return new Map((data ?? []).map((a) => [a.id as string, notaDeVigencia(a)]));
+}
+
+/** Lo que el abogado ya resolvió sobre las defensas, para que el análisis nuevo no las cambie de nombre y vuelvan a aparecer. */
 function defensasSacadas(estrategia: unknown, decisiones: Record<string, string>): string {
-  const fuera = defensasDelCaso(estrategia, decisiones).filter((d) => d.sacada);
-  return fuera.length
+  const todas = defensasDelCaso(estrategia, decisiones);
+  const fuera = todas.filter((d) => d.sacada);
+  const confirmadas = todas.filter((d) => d.admite && !d.sacada && !d.por_decidir);
+  const van = confirmadas.length
+    ? `<defensas_confirmadas>\nEl abogado ya decidió plantear: ${confirmadas.map((d) => `«${d.titulo}»`).join('; ')}. Si siguen correspondiendo, ponelas con exactamente el mismo titulo, para no volver a preguntarle.\n</defensas_confirmadas>`
+    : '';
+  const sacadas = fuera.length
     ? `<defensas_sacadas>\nEl abogado sacó de la contestación: ${fuera.map((d) => `«${d.titulo}»`).join('; ')}. Si siguen correspondiendo, ponelas igual con exactamente el mismo titulo: la app las muestra como sacadas. No las repitas con otro nombre.\n</defensas_sacadas>`
     : '';
+  return [sacadas, van].filter(Boolean).join('\n');
 }
 
 /**
@@ -3477,7 +3499,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const { data: arts, error: errorArts } = deGuia.length
     ? await admin
         .from('biblioteca_articulos')
-        .select('id, norma_id, numero, epigrafe, texto_vigente, url, biblioteca_normas(titulo, ambito, url)')
+        .select('id, norma_id, numero, epigrafe, texto_vigente, vigente_segun, url, biblioteca_normas(titulo, ambito, url)')
         .in('id', deGuia)
         .order('id')
     : { data: [], error: null };
@@ -3490,12 +3512,14 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     const ficha = f.fuente_tipo === 'fallo' && f.fuente_id ? fichas.get(f.fuente_id) : undefined;
     return ficha ? `\n${bloqueDeFicha(ficha, true)}` : '';
   };
+  const vigencias = await vigenciasDe(admin, fuentes);
+  const conVigencia = (id: string | null) => (id && vigencias.get(id) ? `\n${vigencias.get(id)}` : '');
   const lista = fuentes
-    .map((f, i) => `[F${i + 1}] (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}\nPor qué aplica: ${f.por_que}\n${recortar(f.texto ?? f.regla ?? f.pasaje, LARGO_ARTICULO)}${fichaDe(f)}`)
+    .map((f, i) => `[F${i + 1}] (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}${conVigencia(f.fuente_id)}\nPor qué aplica: ${f.por_que}\n${recortar(f.texto ?? f.regla ?? f.pasaje, LARGO_ARTICULO)}${fichaDe(f)}`)
     .join('\n\n');
   const guia = bloqueDeGuias(guias, jurisdiccion);
   const textosCargadas = ajustarLargo(
-    cargadas.map((a) => recortar(a.texto_vigente, LARGO_ARTICULO)),
+    cargadas.map((a) => [notaDeVigencia(a), recortar(a.texto_vigente, LARGO_ARTICULO)].filter(Boolean).join('\n')),
     LARGO_PEDIDO - [problema, guia, lista, previo, ...cargadas.map((a) => a.titulo)].reduce((n, t) => n + t.length, 0),
   );
   const pendientes = await preguntasPendientes(admin, problemaId, respuestas);
@@ -3656,7 +3680,7 @@ async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, pr
   const desde = new Date();
   const [{ data: p, error }, { data: todas, error: errorF }, { problema, respuestas, jurisdiccion }] = await Promise.all([
     admin.from('problemas').select('tablero_at, estrategia, decisiones, riesgos, contraargumentos, plazo_sugerido').eq('id', problemaId).single(),
-    admin.from('problema_fuentes').select('clase, cita, titulo, posicion, por_que, pasaje, decision').eq('problema_id', problemaId).order('orden'),
+    admin.from('problema_fuentes').select('clase, fuente_tipo, fuente_id, cita, titulo, posicion, por_que, pasaje, decision').eq('problema_id', problemaId).order('orden'),
     leerProblema(admin, problemaId),
   ]);
   if (error ?? errorF) throw error ?? errorF;
@@ -3668,6 +3692,7 @@ async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, pr
   const reglas = reglasDelCaso(jurisdiccion);
   const elegidas = opcionesElegidas(p!.estrategia, (p!.decisiones ?? {}) as Record<string, string>);
   const fuentes = (todas ?? []).filter((f) => f.decision !== 'descartada');
+  const vigencias = await vigenciasDe(admin, fuentes);
   const esquema = esquemaTablero(reglas.ids, []);
   const pedidas = [...PARTES_QUE_CAMBIAN, 'cambios'] as const;
   const r = await claude.beta.messages.create(
@@ -3694,7 +3719,7 @@ async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, pr
             problema,
             reglas.bloque,
             `<redacciones>\n${Object.entries(REDACCIONES).map(([id, x]) => `${id}: ${x.titulo}${x.lados.length ? ` (${x.lados.join(', ')})` : ''}`).join('\n')}\n</redacciones>`,
-            `<candidatas>\n${fuentes.map((f) => `- (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}. ${f.por_que}${f.pasaje ? ` Pasaje: «${f.pasaje}»` : ''}`).join('\n') || '(ninguna)'}\n</candidatas>`,
+            `<candidatas>\n${fuentes.map((f) => `- (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}. ${f.por_que}${f.pasaje ? ` Pasaje: «${f.pasaje}»` : ''}${f.fuente_id && vigencias.get(f.fuente_id) ? ` ${vigencias.get(f.fuente_id)}` : ''}`).join('\n') || '(ninguna)'}\n</candidatas>`,
             `<analisis_actual>\n${JSON.stringify({ estrategia: p!.estrategia, riesgos: p!.riesgos, contraargumentos: p!.contraargumentos, plazo: p!.plazo_sugerido })}\n</analisis_actual>`,
             elegidas.length ? `<ya_elegido>\n${elegidas.map((e) => `- En «${e.paso}» el abogado eligió «${e.titulo}»`).join('\n')}\nSi esa decisión sigue abierta, dejá el paso con todas sus opciones y sus mismos titulos.\n</ya_elegido>` : '',
             defensasSacadas(p!.estrategia, (p!.decisiones ?? {}) as Record<string, string>),
