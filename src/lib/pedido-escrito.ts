@@ -5,6 +5,7 @@
 import { BLOQUES as ALIMENTOS, esDeAlimentos } from './escritos/demanda-alimentos';
 import { BLOQUES as CUIDADO, esDeCuidado } from './escritos/demanda-cuidado';
 import { BLOQUES as DIVORCIO, esDeDivorcio } from './escritos/demanda-divorcio';
+import { COMO_SIEMPRE, lineasDeEleccion, type Eleccion } from './como-se-hace';
 import { formatoCorto } from './fechas';
 import type { EscritoProblema, FuenteProblema, Problema } from './tipos';
 
@@ -75,14 +76,14 @@ export const enContraParaAvisar = <F extends Pick<FuenteProblema, 'clase' | 'pos
 export function indicacionesDelEscrito(
   p: Pick<Problema, 'titulo' | 'materia' | 'contraargumentos'>,
   tipo: string,
-  /** Lo que pidió el abogado para este escrito: va primero y nunca se corta por lo demás. */
-  propias = '',
+  /** Lo que eligió y pidió el abogado para este escrito: va primero y nunca se corta por lo demás. */
+  eleccion: Eleccion = COMO_SIEMPRE,
   /** Los escritos del problema: lo ya presentado se cuenta como un hecho. Va el título y la fecha, no el texto, que tiene datos personales. */
   escritos: Pick<EscritoProblema, 'titulo' | 'presentado_el'>[] = [],
 ): string {
   const partes: string[] = [];
   const lugar = () => LARGO_INDICACIONES - partes.join('\n').length - 1;
-  if (propias.trim()) partes.push(corto(propias, 700));
+  partes.push(...lineasDeEleccion(eleccion, tipo));
   const yaSalieron = escritos.filter((e) => e.presentado_el).slice(0, 2);
   if (yaSalieron.length)
     partes.push(`Ya se presentó o envió, contalo como un hecho con su fecha: ${yaSalieron.map((e) => `«${corto(e.titulo, 180)}», el ${formatoCorto(e.presentado_el)}`).join('; ')}. No afirmes que se recibió ni qué contestaron si no surge de los hechos.`);

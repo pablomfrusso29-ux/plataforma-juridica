@@ -666,6 +666,19 @@ lado desde 1000 px; en celular se abre encima.
 Puesta en marcha: migración `20270214000000_recorrido_de_la_consulta.sql`, antes de
 publicar la app. Prueba en `supabase/tests/99zg-recorrido-de-la-consulta.sql`.
 
+Dos cosas de Evaluar (`src/components/recorrido/`):
+
+- **Las dos preguntas decisivas** (`Decisivas.tsx`). El análisis marca hasta dos en
+  `clases_preguntas[].decide`, con qué cambia según la respuesta. Al contestarlas, la
+  acción `actualizar` de `analizar-consulta` revisa solo la conclusión, sin buscar
+  fuentes, y deja en `cambios` qué cambió. No descuenta del cupo de análisis. Si
+  falla, el análisis queda como estaba. Los análisis anteriores sin clases no las muestran.
+- **«Lo voy a hacer así»** (`Confirmar.tsx`, `src/lib/como-se-hace.ts`). Antes de
+  redactar muestra cómo sale el escrito, completo desde el caso, y cada dato se cambia
+  en su renglón. Lo elegido viaja en `indicaciones`.
+
+No llevan migración. `analizar-consulta` se publica antes que la app.
+
 «Qué hacer» pone arriba lo urgente (`src/lib/que-hacer.ts`, pruebas en
 `npm run test:tablero`). El análisis indica en cada paso para cuándo es (`ya`,
 `proximos`, `despues`), cuál cumple el plazo y si es una decisión con sus opciones.

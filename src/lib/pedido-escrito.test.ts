@@ -8,9 +8,9 @@ const largo = 'palabra '.repeat(400);
 
 test('entra siempre en lo que guarda el servidor, con lo del abogado primero', () => {
   const p = { titulo: 'Cuota alimentaria', materia: 'Familia', contraargumentos: Array.from({ length: 4 }, () => ({ argumento: largo, respuesta: largo })) };
-  const t = indicacionesDelEscrito(p, 'demanda', `Tono firme. ${largo}`);
+  const t = indicacionesDelEscrito(p, 'demanda', { breve: true, fallos: false, algoMas: `Tono firme. ${largo}` });
   assert.ok(t.length <= LARGO_INDICACIONES, String(t.length));
-  assert.ok(t.startsWith('Tono firme.'));
+  assert.ok(t.startsWith('El abogado pidió: Tono firme.'));
   assert.ok(t.includes('Anticipá y contestá'));
 });
 
@@ -23,7 +23,7 @@ test('los puntos del tema van solo si el tema los tiene', () => {
 
 test('lo ya presentado va como un hecho con su fecha; los borradores no', () => {
   const p = { titulo: 'Despido', materia: 'Laboral', contraargumentos: [] };
-  const t = indicacionesDelEscrito(p, 'demanda', '', [
+  const t = indicacionesDelEscrito(p, 'demanda', undefined, [
     { titulo: 'Telegrama laboral: rechazo del despido', presentado_el: '2026-12-29' },
     { titulo: 'Borrador viejo', presentado_el: null },
   ]);
