@@ -5,10 +5,11 @@ import { Link, router } from 'expo-router';
 import { SeccionCupo } from '@/components/Cupo';
 import { SeccionEstudio } from '@/components/Estudio';
 import { Seccion } from '@/components/secciones';
+import { SeccionBorrarCuenta, SeccionDosPasos } from '@/components/SeguridadDeCuenta';
 import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Pantalla, Tarjeta, TextoSuave } from '@/components/ui';
-import { useVePanel } from '@/lib/administracion';
+import { useEsAdministrador, useVePanel } from '@/lib/administracion';
 import { useAuth } from '@/lib/auth';
 import { DOMINIO_AVISOS, guardarMiJurisdiccion, guardarMinutosEstimados, guardarMisDatos, minutosEstimados, misDatos, type MisDatos } from '@/lib/datos';
 import type { Jurisdiccion } from '@/lib/portales/portales';
@@ -18,6 +19,7 @@ import { anotarMiJurisdiccion, useMiJurisdiccion } from '@/lib/useMiJurisdiccion
 export default function Cuenta() {
   const { sesion } = useAuth();
   const vePanel = useVePanel();
+  const administrador = useEsAdministrador();
   const [saliendo, setSaliendo] = useState(false);
   const nombre = sesion?.user.user_metadata?.nombre as string | undefined;
 
@@ -39,6 +41,7 @@ export default function Cuenta() {
         </Seccion>
       ) : null}
       {sesion ? <MinutosEstimados userId={sesion.user.id} /> : null}
+      <SeccionDosPasos />
       <Boton
         titulo="Cerrar sesión"
         variante="secundario"
@@ -52,6 +55,10 @@ export default function Cuenta() {
       <Link href="/privacidad" style={{ color: color.primario, fontSize: 14 }}>
         Política de privacidad
       </Link>
+      <Link href="/terminos" style={{ color: color.primario, fontSize: 14 }}>
+        Términos de uso
+      </Link>
+      {administrador ? null : <SeccionBorrarCuenta />}
     </Pantalla>
   );
 }

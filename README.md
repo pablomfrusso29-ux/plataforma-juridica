@@ -261,9 +261,36 @@ Descarga: Word con la librería `docx` y PDF con `expo-print` en el teléfono (s
 
 Las dos usan la migración `20270119000000_presentar_escritos.sql` (prueba `supabase/tests/99n-presentar.sql`). **La migración va antes que la app:** las listas de escritos ya leen las columnas nuevas.
 
+## Seguridad de la cuenta
+
+**Verificación en dos pasos** (`src/app/dos-pasos.tsx`, se activa en Cuenta). Quien vincula una app autenticadora no ve ni cambia nada hasta poner el código. Lo controlan tres lugares, y la app es solo la cara visible:
+
+- La base: política restrictiva «dos pasos» en todas las tablas y en los archivos, y `antes_de_cada_pedido()`, que corre antes de cada pedido a la API y cubre las funciones `security definer` (migración `20270301020000_dos_pasos.sql`, prueba `99zq-dos-pasos.sql`). Toda tabla nueva lleva su política «dos pasos»: la prueba falla si falta.
+- Las funciones del servidor: `faltaDosPasos` en `supabase/functions/_shared/acceso.ts`.
+
+Es optativa hasta que se la haga obligatoria. **Orden:** activar TOTP en el panel (Authentication → Multi-Factor), aplicar la migración, publicar las funciones y la app, y recién después:
+
+```sql
+update public.ajustes_app set dos_pasos_obligatorio = true;  -- false para volver atrás
+```
+
+Si alguien pierde el teléfono: panel de Supabase → Authentication → Users → la cuenta → borrar su factor. En el celular, la sesión va cifrada en el Llavero o el Keystore (`src/lib/almacenSeguro.ts`).
+
+**Baja de cuenta** (Cuenta → Borrar la cuenta; función `borrar-cuenta`, migración `20270301010000_baja_de_cuenta.sql`, prueba `99zp-baja-de-cuenta.sql`). Pide la contraseña, deja el estudio a otro titular, borra los archivos y al final la cuenta, que arrastra sus tablas. Toda tabla nueva que apunte a `auth.users` tiene que decir qué pasa al borrar (`on delete cascade` o `set null`): la prueba falla si no. El administrador no puede borrarse desde la app.
+
+**Textos legales** (`/privacidad` y `/terminos`): son borradores hasta que se completen los datos de `src/lib/responsable.ts`. Con los datos cargados, desaparece el aviso y al crear la cuenta se pide aceptarlos; la versión aceptada queda en los datos de la cuenta.
+
 ## Cupos y costo de IA
 
-Cada llamada a la IA o a la transcripción deja una fila en `uso_ia` (tipo, tokens de entrada y salida, búsquedas web, minutos de audio y modelo), y el plan de cada abogado está en `planes_usuario` (migración `20261230000000_cupos_ia.sql`, prueba en `supabase/tests/95-cupos.sql`). Plan gratuito por mes calendario: 5 análisis o búsquedas de fuentes, 10 cédulas y 60 minutos de audio. El plan pago no tiene cupo. Las funciones del servidor controlan el cupo antes de llamar a la IA (`cupo_de`, solo rol de servicio) y responden 429 con un mensaje si se agotó; en Cuenta se ve el uso del mes (`mi_cupo`). Los resúmenes de entrevistas se registran pero no tienen cupo propio.
+Cada llamada a la IA o a la transcripción deja una fila en `uso_ia` (tipo, tokens de entrada y salida, búsquedas web, minutos de audio y modelo), y el plan de cada abogado está en `planes_usuario`. Todos los planes tienen tope por mes calendario y por caso, en la tabla `limites_ia` (migración `20270301000000_topes_ia.sql`, pruebas `95-cupos.sql` y `99zo-topes-ia.sql`):
+
+| Plan | Análisis y búsquedas | Cédulas | Minutos de audio | Pedidos por caso |
+|---|---|---|---|---|
+| `gratuito` | 5 | 10 | 60 | 30 |
+| `pago` (propuesta, sin decidir) | 60 | 100 | 600 | 60 |
+| `pruebas` | 500 | 500 | 3000 | 300 |
+
+Antes de llamar a la IA, las funciones preguntan con `pedir_ia` (solo rol de servicio), que anota el pedido en `pedidos_ia` o devuelve el mensaje para el abogado (429). El tope por caso cuenta también los pasos que no descuentan del cupo, como los resúmenes. Los pedidos que fallan no descuentan, pero a las cinco veces el tope del mes se frenan. Para cambiar un número: `update limites_ia set limite = 80 where plan = 'pago' and grupo = 'analisis';`. En Cuenta se ve el uso del mes (`mi_cupo`, `mi_plan`).
 
 Para pasar a alguien al plan pago (desde el editor SQL de Supabase):
 

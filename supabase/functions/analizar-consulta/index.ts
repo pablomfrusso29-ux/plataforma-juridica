@@ -76,6 +76,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { PDFDocument } from 'npm:pdf-lib@1.17.1';
 import { getDocumentProxy } from 'npm:unpdf@3.1.0';
 
+import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, guiaPara } from '../_shared/jurisdiccion.ts';
 import { REGIMENES_DE, REGLAS_POR_REGIMEN } from '../_shared/plazos.ts';
 
@@ -177,20 +178,16 @@ async function colegasDe(admin: SupabaseClient, userId: string): Promise<string[
 
 // --- Cupos y registro de uso (ver 20261230000000_cupos_ia.sql) ---------------
 
-const NOMBRE_GRUPO: Record<string, string> = {
-  analisis: 'análisis y búsquedas de fuentes',
-  cedula: 'lecturas de cédulas',
-  audio: 'minutos de audio',
+/** Qué cupo del mes mira cada pedido. Null: no descuenta, pero cuenta para el tope del caso. */
+const GRUPO_DE: Record<string, 'analisis' | null | undefined> = {
+  analizar: 'analisis',
+  fuentes: 'analisis',
+  tablero: 'analisis',
+  redactar: 'analisis',
+  repartir: 'analisis',
+  preguntas_cliente: 'analisis',
+  proponer_argumentos: null,
 };
-
-/** Mensaje de error si el usuario agotó el cupo del mes, o null si puede seguir. */
-async function cupoAgotado(admin: SupabaseClient, userId: string, grupo: 'analisis' | 'cedula' | 'audio'): Promise<string | null> {
-  const { data, error } = await admin.rpc('cupo_de', { p_user_id: userId });
-  if (error || !Array.isArray(data)) return null; // sin la migración, no se limita
-  const fila = (data as { grupo: string; limite: number | null; queda: number | null }[]).find((f) => f.grupo === grupo);
-  if (!fila || fila.limite === null || fila.queda === null || Number(fila.queda) > 0) return null;
-  return `Llegaste al cupo mensual del plan gratuito (${fila.limite} ${NOMBRE_GRUPO[grupo]}). Se renueva el primer día del mes.`;
-}
 
 type Uso = { input_tokens?: number | null; output_tokens?: number | null; server_tool_use?: { web_search_requests?: number | null } | null };
 
@@ -227,6 +224,8 @@ Deno.serve(async (req) => {
   const { data: usuario, error: errorUsuario } = await admin.auth.getUser(token);
   if (errorUsuario || !usuario.user) return responder(401, { error: 'La sesión no es válida. Volvé a ingresar.' });
   const userId = usuario.user.id;
+  const falta = await faltaDosPasos(admin, token, usuario.user);
+  if (falta) return responder(403, { error: falta });
   const colegas = await colegasDe(admin, userId);
 
   let cuerpo: Record<string, unknown> = {};
@@ -241,9 +240,11 @@ Deno.serve(async (req) => {
   const claude = new Anthropic({ apiKey: clave, maxRetries: 2, timeout: 380_000, fetch: fetchConLimite });
   const limite = new Date(Date.now() - MINUTOS_REINTENTO * 60_000).toISOString();
 
-  if (cuerpo.accion === 'analizar' || cuerpo.accion === 'fuentes' || cuerpo.accion === 'tablero' || cuerpo.accion === 'redactar' || cuerpo.accion === 'repartir' || cuerpo.accion === 'preguntas_cliente') {
-    const agotado = await cupoAgotado(admin, userId, 'analisis');
-    if (agotado) return responder(429, { error: agotado });
+  // Las corridas que siguen un trabajo ya empezado («…_seguir») no cuentan de nuevo.
+  const grupo = typeof cuerpo.accion === 'string' && Object.hasOwn(GRUPO_DE, cuerpo.accion) ? GRUPO_DE[cuerpo.accion] : undefined;
+  if (grupo !== undefined) {
+    const tope = await pedirIA(admin, userId, { accion: String(cuerpo.accion), grupo, consultaId: cuerpo.consulta_id, problemaId: cuerpo.problema_id });
+    if (tope) return responder(429, { error: tope });
   }
 
   if (cuerpo.accion === 'analizar') {

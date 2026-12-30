@@ -2112,6 +2112,14 @@ export async function datosParaEscrito(expedienteId: string, userId: string): Pr
 
 export type CupoGrupo = { grupo: 'analisis' | 'cedula' | 'audio'; usado: number; limite: number | null; queda: number | null };
 
+export type PlanIA = 'gratuito' | 'pago' | 'pruebas';
+
+/** El plan vigente. Null si la base no tiene la migración de topes. */
+export async function miPlan(): Promise<PlanIA | null> {
+  const { data, error } = await supabase.rpc('mi_plan');
+  return !error && (data === 'gratuito' || data === 'pago' || data === 'pruebas') ? data : null;
+}
+
 /** Uso del mes y cupo del plan (null = sin límite). Vacío si la base no tiene la migración. */
 export async function miCupo(): Promise<CupoGrupo[]> {
   const { data, error } = await supabase.rpc('mi_cupo');

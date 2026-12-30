@@ -4,9 +4,10 @@ import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 
 import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
 import { color } from '@/components/tema';
-import { Aviso, Boton, Campo, Pantalla, Selector, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
+import { Aviso, Boton, Campo, Casilla, Pantalla, Selector, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
 import { pedirClaveNueva } from '@/lib/clave';
 import type { Jurisdiccion } from '@/lib/portales/portales';
+import { textosListos, VERSION_LEGAL } from '@/lib/responsable';
 import { faltaConfiguracion, supabase } from '@/lib/supabase';
 
 type Modo = 'ingresar' | 'registrarse' | 'olvide';
@@ -17,6 +18,7 @@ export default function Ingresar() {
   const [jurisdiccion, setJurisdiccion] = useState<Jurisdiccion | null>(null);
   const [email, setEmail] = useState('');
   const [clave, setClave] = useState('');
+  const [acepta, setAcepta] = useState(false);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
@@ -60,10 +62,14 @@ export default function Ingresar() {
           setError('Elegí en qué provincia trabajás.');
           return;
         }
+        if (textosListos && !acepta) {
+          setError('Para crear la cuenta, leé y aceptá los términos de uso y la política de privacidad.');
+          return;
+        }
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password: clave,
-          options: { data: { nombre: nombre.trim() || null, jurisdiccion } },
+          options: { data: { nombre: nombre.trim() || null, jurisdiccion, ...(textosListos ? { acepto_terminos: VERSION_LEGAL } : {}) } },
         });
         if (error) setError(traducirError(error.message));
         else if (!data.session) setMensaje('Te enviamos un correo para confirmar la cuenta. Después ingresá desde acá.');
@@ -130,6 +136,10 @@ export default function Ingresar() {
               />
             )}
 
+            {modo === 'registrarse' && textosListos ? (
+              <Casilla marcada={acepta} onCambio={setAcepta} texto="Leí y acepto los términos de uso y la política de privacidad." />
+            ) : null}
+
             {error ? <Aviso texto={error} /> : null}
             {mensaje ? <Aviso texto={mensaje} tono="primario" /> : null}
 
@@ -145,6 +155,10 @@ export default function Ingresar() {
             Tus expedientes son privados: solo los ven tu cuenta y, si armás un estudio, tus colegas.{' '}
             <Link href="/privacidad" style={{ color: color.primario }}>
               Política de privacidad
+            </Link>
+            {' · '}
+            <Link href="/terminos" style={{ color: color.primario }}>
+              Términos de uso
             </Link>
           </Text>
           <Link href="/herramientas" style={{ color: color.primario, fontSize: 14 }}>
