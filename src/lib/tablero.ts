@@ -262,7 +262,7 @@ function trabajada(f: FuenteProblema): boolean {
 export type GrupoFuentes = { visibles: FuenteProblema[]; descartadas: FuenteProblema[] };
 
 /** Cuántas se muestran por clase: las que elige el servidor (12 normas) más las 8 que puede sumar la estrategia. */
-export const MAXIMO_POR_CLASE: Record<ClaseFuente, number> = { Normativa: 20, Precedentes: 5, Fallos: 5, Doctrina: 5 };
+export const MAXIMO_POR_CLASE: Record<ClaseFuente, number> = { Normativa: 20, Precedentes: 5, Fallos: 10, Doctrina: 5 };
 
 /** Agrupa las fuentes de un problema por clase, sin las que no tienen respaldo. */
 export function agruparPorClase(fuentes: FuenteProblema[], maximos = MAXIMO_POR_CLASE): Record<ClaseFuente, GrupoFuentes> {
