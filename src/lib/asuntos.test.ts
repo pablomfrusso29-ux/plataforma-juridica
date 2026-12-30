@@ -82,6 +82,16 @@ test('la vía sale de dónde está hoy el caso y, si no, del camino propuesto', 
   assert.equal(viaDelAsunto(caso(), 'otro'), null);
 });
 
+test('los contratos tienen su vía, hasta que se intima o hay expediente', () => {
+  assert.equal(viaDelAsunto(null, 'negociacion_contractual'), 'contratos');
+  assert.equal(viaDelAsunto(caso({ etapa: 'negociacion' }), 'negociacion_contractual'), 'contratos');
+  assert.equal(viaDelAsunto(caso({ etapa: 'negociacion' }), 'intimacion'), 'extrajudicial');
+  assert.equal(viaDelAsunto(caso({ etapa: 'intimacion' }), 'negociacion_contractual'), 'extrajudicial');
+  assert.equal(viaDelAsunto(caso({ materia: ' Contratos ' }), null), 'contratos');
+  assert.equal(viaDelAsunto(caso({ materia: 'Contrato de trabajo' }), null), null);
+  assert.equal(viaDelAsunto(caso({ materia: 'Contratos', tipo: 'juicio' }), null), 'judicial');
+});
+
 test('los clientes van por urgencia y al final los que no tienen nada abierto', () => {
   const l = clientesConAsuntos(
     [cliente('Sin nada', []), cliente('Después', [caso({ vencimientos: [vence('2026-12-30')] })]), cliente('Quieto', [caso()]), cliente('Hoy', [caso({ vencimientos: [vence(HOY)] })])],
@@ -157,7 +167,7 @@ test('los números de arriba: abonos, vías, saldos por moneda y lo cobrado en e
   const l = clientesConAsuntos([cliente('A', [caso({ etapa: 'mediacion' })]), cliente('B', [caso({ tipo: 'juicio' }), caso({ id: 'k2' })]), cliente('C', [])], h, HOY);
   const n = numerosDeCartera(l, h.cobros, '2026-12');
   assert.deepEqual([n.abonados, n.abonadosAlDia, n.conSaldo, n.abiertos], [2, 1, 2, 3]);
-  assert.deepEqual(n.porVia, { judicial: 1, administrativo: 0, extrajudicial: 1, sin_via: 1 });
+  assert.deepEqual(n.porVia, { judicial: 1, administrativo: 0, extrajudicial: 1, contratos: 0, sin_via: 1 });
   assert.deepEqual([n.saldo, n.cobrado], [{ ARS: 100, USD: 50 }, { ARS: 130 }]);
 
   const quedan = (f: Partial<Parameters<typeof filtrarTarjetas>[1]>) =>
