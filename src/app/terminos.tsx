@@ -17,6 +17,7 @@ const SECCIONES: SeccionLegal[] = [
     parrafos: [
       'Una herramienta de trabajo para abogados: agenda de expedientes, cálculo de plazos, biblioteca de normas y fallos, apuntes de entrevistas, análisis de casos y borradores de escritos.',
       'No da asesoramiento jurídico ni reemplaza el criterio del abogado. Está pensada para profesionales matriculados y su equipo, no para que una persona resuelva sola un problema legal.',
+      'No es un sitio oficial ni depende de ningún tribunal. No presenta escritos ni hace actos procesales en tu nombre: eso lo hacés vos en el sistema de cada tribunal.',
     ],
   },
   {
@@ -31,7 +32,7 @@ const SECCIONES: SeccionLegal[] = [
     titulo: 'Tu cuenta',
     parrafos: [
       'La cuenta es personal. Cuidá tu contraseña, activá la verificación en dos pasos y avisanos si creés que entró otra persona. Para trabajar con colegas, usá un estudio en la app en vez de compartir la contraseña.',
-      'Los datos que cargues para la cuenta tienen que ser verdaderos.',
+      'Al crearla declarás que sos abogado matriculado o que trabajás bajo la supervisión de uno, y que los datos de la cuenta son verdaderos. No controlamos la matrícula con los colegios.',
     ],
   },
   {
@@ -39,6 +40,7 @@ const SECCIONES: SeccionLegal[] = [
     parrafos: [
       'Lo que cargás sigue siendo tuyo y de tus clientes. Lo usamos solo para prestarte el servicio, como explica la política de privacidad.',
       'Vos decidís qué cargar y respondés por tener derecho a hacerlo. Antes de grabar o subir una entrevista, tenés que contar con el consentimiento de quien habla. Los datos se guardan y procesan en Estados Unidos: evaluá si tenés que informarlo a tu cliente.',
+      'Quienes intervenimos en el servicio estamos obligados a guardar secreto sobre esos datos, también después de la baja (art. 10 de la Ley 25.326). Si una autoridad nos los exige, te avisamos antes de entregarlos, salvo que la orden lo prohíba.',
       'Si trabajás para un organismo público, no cargues expedientes ni documentos internos sin autorización del organismo.',
     ],
   },
@@ -47,6 +49,12 @@ const SECCIONES: SeccionLegal[] = [
     parrafos: [
       'Entrar a datos de otros, probar las defensas de la app sin permiso, extraer en forma masiva la biblioteca, revender el servicio, compartir una cuenta entre varias personas o usarla para algo ilegal.',
       'Si pasa algo de esto podemos suspender la cuenta. Salvo urgencia, primero te avisamos y te damos la posibilidad de responder y de llevarte tus datos.',
+    ],
+  },
+  {
+    titulo: 'De quién es cada cosa',
+    parrafos: [
+      'Los escritos, apuntes y documentos que hacés con la app son tuyos. El programa, su diseño y su nombre son de quien presta el servicio: podés usarlos mientras tengas la cuenta, no copiarlos ni venderlos.',
     ],
   },
   {
@@ -74,14 +82,14 @@ const SECCIONES: SeccionLegal[] = [
   {
     titulo: 'Disponibilidad y responsabilidad',
     parrafos: [
-      'Trabajamos para que la app funcione siempre, pero puede haber cortes propios, de los proveedores o de los sitios oficiales. No la uses como único registro de tus vencimientos.',
+      'Trabajamos para que la app funcione siempre, pero puede haber cortes propios, de los proveedores o de los sitios oficiales. Los plazos judiciales y administrativos siguen corriendo aunque la app no funcione: no la uses como único registro de tus vencimientos.',
       'Respondemos por los daños que cause nuestro incumplimiento, según la ley. No respondemos por la estrategia, las presentaciones ni las decisiones del abogado, ni por lo que resulte de usar un borrador, una cita o un plazo sin haberlo revisado. Nada de esto limita los derechos que la ley no permite limitar.',
     ],
   },
   {
     titulo: 'Cambios y ley aplicable',
     parrafos: [
-      'Si cambian estos términos, te avisamos en la app con al menos 30 días. Si no estás de acuerdo, podés dar de baja la cuenta antes de que rijan.',
+      'Si cambian estos términos, te avisamos en la app con al menos 30 días. Si no estás de acuerdo, podés dar de baja la cuenta antes de que rijan. Cada versión lleva su fecha y podés pedirnos las anteriores.',
       'Se aplica la ley argentina. [completar: tribunales competentes, sin afectar los que la ley le reconoce al consumidor].',
     ],
   },
