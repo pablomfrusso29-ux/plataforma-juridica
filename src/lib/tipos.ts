@@ -687,6 +687,8 @@ export type DocumentoConsulta = {
   por_leer: number[];
   /** Páginas que no se pudieron leer. */
   sin_leer: number[];
+  /** Páginas leídas con partes ilegibles. */
+  ilegibles: number[];
   created_at: string;
 };
 

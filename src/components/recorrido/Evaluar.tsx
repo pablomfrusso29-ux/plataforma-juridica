@@ -56,6 +56,8 @@ export function Evaluar({
   const principal = camino
     ? (pasos.find((x) => loQueSigue(x).paso === camino.paso) ?? null)
     : (pasos.find((x) => x.opciones.length > 0 && !x.elegida) ?? pasos[0] ?? null);
+  // El escrito sigue lo que se elija acá: van junto al camino, no al costado.
+  const porDecidir = pasos.filter((x) => x !== principal && x.opciones.length > 0 && !x.elegida);
   const limite = fechasLimite(p, hoy)[0] ?? null;
   const mejores = mejoresArgumentos(p, fuentes);
   const [riesgo, ...otrosRiesgos] = p.riesgos;
@@ -86,6 +88,13 @@ export function Evaluar({
         ) : null}
         {principal && principal.opciones.length > 0 ? <Opciones paso={principal} onElegir={(o) => onElegirOpcion(principal.paso, o)} /> : null}
       </Caja>
+
+      {porDecidir.map((x) => (
+        <Caja key={x.paso} titulo={`Antes de redactar: ${x.paso}`} detalle="El escrito sigue lo que elijas. Si no elegís, la IA lo deja abierto y te lo avisa.">
+          {x.detalle ? <Parrafo>{x.detalle}</Parrafo> : null}
+          <Opciones paso={x} onElegir={(o) => onElegirOpcion(x.paso, o)} />
+        </Caja>
+      ))}
 
       {mejores.length > 0 ? (
         <Caja titulo="Los mejores argumentos">
@@ -160,7 +169,7 @@ export function Evaluar({
       <View style={{ flexDirection: ancha ? 'row' : 'column', gap: 18, alignItems: ancha ? 'flex-start' : 'stretch' }}>
         <View style={{ flex: ancha ? 1.7 : undefined, minWidth: 0, gap: 16 }}>{izquierda}</View>
         <View style={{ flex: ancha ? 1 : undefined, minWidth: 0, gap: 16 }}>
-          <OtrosCaminos p={p} pasos={pasos.filter((x) => x !== principal)} camino={camino} onCamino={onCamino} />
+          <OtrosCaminos p={p} pasos={pasos.filter((x) => x !== principal && !porDecidir.includes(x))} camino={camino} onCamino={onCamino} onElegirOpcion={onElegirOpcion} />
         </View>
       </View>
       <Modal visible={!!vista} animationType="slide" onRequestClose={() => setVista(null)}>
@@ -211,7 +220,19 @@ function Opciones({ paso, onElegir }: { paso: PasoAMostrar; onElegir: (titulo: s
   );
 }
 
-function OtrosCaminos({ p, pasos, camino, onCamino }: { p: Problema; pasos: PasoAMostrar[]; camino: Camino | null; onCamino: (c: Camino) => void }) {
+function OtrosCaminos({
+  p,
+  pasos,
+  camino,
+  onCamino,
+  onElegirOpcion,
+}: {
+  p: Problema;
+  pasos: PasoAMostrar[];
+  camino: Camino | null;
+  onCamino: (c: Camino) => void;
+  onElegirOpcion: (paso: string, opcion: string | null) => void;
+}) {
   const [mas, setMas] = useState(false);
   const elegibles = redaccionesDelLado(p.lado ?? 'particular').filter((r) => r.id !== camino?.escrito);
   return (
@@ -226,6 +247,7 @@ function OtrosCaminos({ p, pasos, camino, onCamino }: { p: Problema; pasos: Paso
                   {paso}
                 </Text>
                 {detalle ? <Text style={{ fontSize: 15, lineHeight: 22, color: color.textoSuave }}>{detalle}</Text> : null}
+                {x.opciones.length > 0 ? <Opciones paso={x} onElegir={(o) => onElegirOpcion(x.paso, o)} /> : null}
                 {escrito && (x.opciones.length === 0 || x.elegida) ? <Enlace texto={`Elegir este: ${buscarRedaccion(escrito)?.titulo ?? 'escrito'}`} onPress={() => onCamino({ escrito, paso })} /> : null}
               </Item>
             );
