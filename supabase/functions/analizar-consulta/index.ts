@@ -492,6 +492,7 @@ Deno.serve(async (req) => {
       }
       argumentos = { ...pedido, lista: pedido.lista.map((a) => ({ ...a, titulo: titulos.get(a.id)!, parrafos: [] })) };
     }
+    const fechas = leerFechas(cuerpo.fechas_limite);
     const { data: escrito, error } = await admin
       .from('problema_escritos')
       .insert({
@@ -503,6 +504,7 @@ Deno.serve(async (req) => {
         paso: texto(cuerpo.paso, 500),
         indicaciones: texto(cuerpo.indicaciones, 2000),
         ...(argumentos ? { argumentos } : {}),
+        ...(fechas.length ? { fechas_limite: fechas } : {}),
       })
       .select('id')
       .single();
@@ -3823,61 +3825,138 @@ Te paso el tipo de escrito, de qué lado está el cliente, el problema con sus h
 Reglas que no se negocian:
 - Usá solo los hechos que te paso. Si falta un dato necesario (nombres, domicilios, número de expediente, fechas, montos, órgano), escribí [completar: qué falta] en su lugar. Nunca inventes datos.
 - Si hay <respuestas_del_abogado>, son hechos averiguados después de la consulta: valen más que el relato si se contradicen. Lo que dijo el cliente se afirma como su versión; lo que contó otra persona no va como un hecho probado.
+- Distinguí lo que pasó de lo que falta hacer. Que un paso esté en la estrategia, que el cliente lo haya decidido o que un argumento lo dé por hecho no prueba que se hizo. Un depósito, un pago, una presentación o un documento que se acompaña solo se afirma si consta en los hechos, en el relato, en los documentos o en las respuestas del abogado. Si no consta, dejá el dato entre corchetes ([completar: fecha y comprobante del depósito]) y avisalo en alertas. Vale también para los títulos y el petitorio.
+- No afirmes que el escrito se presenta en término, ni dentro de un plazo, si las <fechas_limite> ya vencieron para hoy, si la fecha de notificación está discutida o si no hay fechas calculadas: poné [completar: fecha de presentación] y planteá el argumento sin darlo por cierto. No calcules vencimientos por tu cuenta.
+- Usá una fuente solo si sostiene lo que decís. Si para citarla tenés que aclarar que trata de otra cosa, no la cites, aunque el abogado la haya cargado en un argumento: poné su número y el motivo en fuentes_afuera, en una oración, y decí en qué argumento serviría si es que sirve en otro. Distinto es un fallo cercano con una diferencia de hecho: ese se cita y la diferencia se dice.
 - Las personas humanas van por su rol entre corchetes cuando el dato no está (por ejemplo [completar: nombre del cliente]). No pongas nombres que no estén en los hechos.
-- Citá normas, artículos, fallos, dictámenes y doctrina solo de la lista de fuentes, y solo con la marca de su número entre dobles corchetes, por ejemplo [[F2]], en el lugar donde va la cita. El servidor reemplaza la marca por la cita completa. Nunca escribas una cita, un número de artículo, de ley o de fallo que no salga de una fuente de la lista. Si hace falta una norma que no está, escribí [completar: norma que fija…].
+- Citá normas, artículos, fallos, dictámenes y doctrina solo de la lista de fuentes, y solo con la marca de su número entre dobles corchetes, por ejemplo [[F2]], en el lugar donde va la cita. El servidor reemplaza la marca por la cita: completa la primera vez y corta después. La marca [[F2]] sale entre paréntesis y va al final de la idea que respalda («El plazo es de cinco días [[F2]]»). Si la cita es parte de la oración, escribí [[=F2]], sin artículo adelante («como exige [[=F2]]»). No repitas la misma cita dentro de un párrafo. Nunca escribas una cita, un número de artículo, de ley o de fallo que no salga de una fuente de la lista. Si hace falta una norma que no está, escribí [completar: norma que fija…].
 - Si transcribís un pasaje, usá solo el pasaje verificado de esa fuente, entre comillas, seguido de su marca.
 - Respetá el lado: si el cliente es la administración, el escrito es del organismo (dictamen, providencia, proyecto de resolución, demanda de lesividad); si es el particular, el escrito lo presenta el particular.
 - No escribas URLs.
 
+Cómo tiene que leerse. El juez lee de corrido un escrito que convence, no un informe sobre el caso:
+- Un solo hilo: los hechos cuentan lo que después usan los agravios, los agravios muestran qué hizo mal la otra parte y el petitorio pide lo que esos agravios justifican. Nada en el petitorio que no esté fundado antes, ni un hecho que después no sirva.
+- Cada agravio completo y en este orden: qué resolvió el acto, qué regla no cumplió, por qué eso perjudica al cliente y qué consecuencia tiene.
+- Cada idea se desarrolla una sola vez, en su sección. Si hace falta en otra, alcanza con una remisión corta. «Derecho» es una oración con las normas, no un resumen.
+- Voz firme, de parte. En el texto no van dudas propias, pedidos de disculpas ni aclaraciones que debiliten la posición («podría sostenerse», «es discutible», «lo invoco solo para»). Eso es para el abogado: va en alertas. Si un fallo citado tiene una diferencia importante, decila en una oración y explicá enseguida por qué igual se aplica; nunca la calles.
+- Párrafos cortos, con una idea cada uno y enlazados entre sí.
+- Los corchetes llevan solo el dato que falta, en pocas palabras: [completar: fecha del depósito]. La explicación va en faltantes o en alertas.
+
 Si hay <argumentos>, los eligió y escribió el abogado, y mandan sobre cómo se arman los fundamentos:
-- Desarrollá todos y solo esos argumentos, en ese orden, cada uno como un punto con su título. Podés pulir la redacción, pero no cambies lo que sostienen ni agregues otros argumentos de fondo. Si uno no tiene título, proponé uno que salga de su fundamento, de su respuesta y de sus fuentes.
-- Cada argumento se apoya primero en las fuentes que lo sostienen: citalas en ese punto. Si una no dice lo que el argumento necesita, no la fuerces: decí hasta dónde llega. Si el caso de un fallo se diferencia de este, que se note.
-- Cuando un argumento trae una objeción para contestar, contestala en el mismo punto, en un párrafo aparte, con la respuesta del abogado y sin exagerar la objeción.
+- Desarrollá todos y solo esos argumentos, cada uno como un punto con su título y en la sección que le toca: los del plazo, la vía o el depósito, en admisibilidad; los que discuten lo resuelto, en los agravios. Dentro de cada sección, respetá el orden del abogado; si convendría otro, decilo en alertas. Podés pulir la redacción, pero no cambies lo que sostienen ni agregues otros argumentos de fondo. Si uno no tiene título, proponé uno que salga de su fundamento, de su respuesta y de sus fuentes.
+- Cada argumento se apoya primero en las fuentes que lo sostienen: citalas en ese punto, salvo las que tengan que ir a fuentes_afuera. Si el caso de un fallo se diferencia de este, que se note.
+- Cuando un argumento trae una objeción para contestar, contestala en el mismo punto, en un párrafo aparte, con la respuesta del abogado: nombrala en una oración, sin desarrollarla por la otra parte, y dedicá el resto a contestarla.
 - Las objeciones de <no_anticipar> no se nombran ni se insinúan en el escrito, y tampoco afirmes algo que ellas desmientan. No menciones ninguna otra debilidad del caso que el abogado no te haya pedido contestar.
 - Marcá de dónde sale cada párrafo, para que el abogado lo vea: el título y cada párrafo que desarrolla el argumento 1 empiezan con [[A1]]; cada párrafo que contesta su objeción empieza con [[O1]]; lo mismo con los demás números. El encabezado, el objeto, los hechos, la prueba y el petitorio van sin marca. El servidor saca las marcas.
 
-Devolvé el texto completo del escrito, listo para copiar, y en faltantes la lista de lo que quedó para completar.`;
+Devolvé el texto completo del escrito, listo para copiar, en faltantes la lista de lo que quedó para completar, y en alertas, de más a menos grave, hasta cinco problemas que pueden hacer fracasar el escrito si el abogado no los resuelve antes de presentarlo: hechos que se contradicen, algo que hay que hacer antes, una sección que quedó sin desarrollar. Cada alerta en una o dos oraciones, sin los números de las fuentes. Si no hay, dejala vacía.`;
 
 const ESQUEMA_REDACCION = {
   type: 'object',
   additionalProperties: false,
-  required: ['titulo', 'texto', 'faltantes'],
+  required: ['titulo', 'texto', 'faltantes', 'alertas', 'fuentes_afuera'],
   properties: {
     titulo: { type: 'string' },
     texto: { type: 'string' },
     faltantes: { type: 'array', items: { type: 'string' } },
+    alertas: { type: 'array', items: { type: 'string' } },
+    fuentes_afuera: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['fuente', 'motivo'],
+        properties: { fuente: { type: 'string' }, motivo: { type: 'string' } },
+      },
+    },
   },
 } as const;
 
-/** Cita para el cuerpo del escrito, armada por el servidor desde el registro. */
-function citaEnEscrito(f: { cita: string; titulo: string; pagina: number | null }): string {
-  const base = (f.cita || f.titulo).trim();
-  return f.pagina ? `${base}, p. ${f.pagina}` : base;
-}
+type FuenteCitable = { id: string; cita: string; titulo: string; pagina: number | null };
 
 /**
- * Reemplaza [[F3]] por la cita real y devuelve las fuentes usadas. Una marca
- * que no corresponde a una fuente queda como dato a completar. Las URL que se
- * hayan colado se quitan.
+ * Cómo se cita una fuente en el cuerpo del escrito: entera la primera vez y
+ * corta después. `clave` es lo que ya quedó presentado con la cita entera (la
+ * ley, para todos sus artículos; o ese fallo). La app arma las mismas
+ * (src/lib/argumentos.ts) para reconocerlas; un test controla que coincidan.
  */
-function resolverCitas(
-  texto: string,
-  fuentes: { id: string; cita: string; titulo: string; pagina: number | null }[],
-): { texto: string; usadas: string[]; desconocidas: string[] } {
+function formasDeCita(f: Pick<FuenteCitable, 'cita' | 'titulo' | 'pagina'>): { entera: string; corta: string; clave: string } {
+  const base = (f.cita || f.titulo).trim();
+  const pagina = f.pagina ? `, p. ${f.pagina}` : '';
+  const norma = /^(?:[^,«]+,\s+)?((Ley|Decreto)\b[^\d—]*(\d[\d./]*)\s+—\s+.+?,\s+(arts?\.\s.+?))(?:\s+—\s+.+)?$/.exec(base);
+  if (norma) return { entera: norma[1], corta: `${norma[2]} ${norma[3]}, ${norma[4]}`, clave: `${norma[2]} ${norma[3]}` };
+  const fallo = /«(.+?)(?:\s+c\/.*?)?».*?(\d{2}\/\d{2}\/\d{4})$/.exec(base);
+  if (fallo) return { entera: base + pagina, corta: `«${fallo[1]}», ${fallo[2]}${pagina}`, clave: base };
+  const dictamen = /\bDictámenes\s+\d+:\d+/.exec(base);
+  if (dictamen) return { entera: base + pagina, corta: dictamen[0] + pagina, clave: base };
+  return { entera: base + pagina, corta: base + pagina, clave: base };
+}
+
+/** Palabras que piden que la cita siga la oración, sin paréntesis: «como exige la Ley 962, art. 38». */
+const SIGUE_LA_ORACION = /(?:^|[\s(])(?:en|de|del|por|según|conforme|a|al|con|contra|el|la|los|las|son|es|exigen?|disponen?|establecen?|prevén?|fijan?|ordenan?)\s+$/i;
+
+/**
+ * Reemplaza [[F3]] por la cita real y devuelve las fuentes usadas. La cita va
+ * entre paréntesis, o como parte de la oración si la IA escribió [[=F3]] o si
+ * la frase lo pide. Una marca que no corresponde a una fuente queda como dato
+ * a completar. Las URL que se hayan colado se quitan. `antes` son las fuentes
+ * que ya citó la corrida anterior.
+ */
+function resolverCitas(texto: string, fuentes: FuenteCitable[], antes: string[] = []): { texto: string; usadas: string[]; desconocidas: string[] } {
   const usadas = new Set<string>();
   const desconocidas: string[] = [];
+  const presentadas = new Set(fuentes.filter((f) => antes.includes(f.id)).map((f) => formasDeCita(f).clave));
+  let fin = -1;
+  let seguida = false;
   const salida = texto
-    .replace(/\[\[\s*F(\d+)\s*\]\]/gi, (_m, n: string) => {
+    .replace(/\[\[\s*(=?)\s*F(\d+)\s*\]\]/gi, (marca, igual: string, n: string, lugar: number) => {
+      const previo = texto.slice(0, lugar);
+      // En una enumeración («la Ley…, art. 1, [[F2]] y [[F3]]») todas van igual que la primera.
+      const enumera = fin >= 0 && /^\s*(?:,|,?\s*[ye])\s*$/.test(texto.slice(fin, lugar));
+      const enOracion = enumera ? seguida : !!igual || SIGUE_LA_ORACION.test(previo);
+      fin = lugar + marca.length;
+      seguida = enOracion;
       const f = fuentes[Number(n) - 1];
       if (!f) {
         desconocidas.push(`F${n}`);
         return '[completar: cita]';
       }
       usadas.add(f.id);
-      return `(${citaEnEscrito(f)})`;
+      const { entera, corta, clave } = formasDeCita(f);
+      const cita = presentadas.has(clave) ? corta : entera;
+      presentadas.add(clave);
+      if (/\($/.test(previo)) return cita;
+      if (!enOracion) return `(${cita})`;
+      const articulo = /^Ley\b/.test(cita) ? 'la ' : /^Decreto\b/.test(cita) ? 'el ' : '';
+      return /(?:^|\s)(?:la|el|las|los|del|al)\s+$/i.test(previo) ? cita : articulo + cita;
     })
+    .replace(/\b(de|a) el (?=Decreto\b)/g, (_m, p: string) => (p === 'de' ? 'del ' : 'al '))
     .replace(/https?:\/\/\S+/gi, '');
   return { texto: salida, usadas: [...usadas], desconocidas };
+}
+
+/** En los avisos para el abogado, «F3» no le dice nada: va la cita corta. */
+function sinNumeros(texto: string, fuentes: FuenteCitable[]): string {
+  return texto.replace(/\[?\[?=?\bF(\d+)\b\]?\]?/g, (m, n: string) => (fuentes[Number(n) - 1] ? formasDeCita(fuentes[Number(n) - 1]).corta : m)).trim();
+}
+
+/** Las fechas límite que calculó la app para este escrito. */
+type FechaDelEscrito = { fecha: string; origen: string };
+
+function leerFechas(x: unknown): FechaDelEscrito[] {
+  if (!Array.isArray(x)) return [];
+  return x.slice(0, 4).flatMap((y: { fecha?: unknown; origen?: unknown } | null) =>
+    typeof y?.fecha === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(y.fecha) && typeof y.origen === 'string' ? [{ fecha: y.fecha, origen: y.origen.slice(0, 400) }] : [],
+  );
+}
+
+const diaMesAnio = (iso: string) => iso.split('-').reverse().join('/');
+
+/** Si ya venció todo lo que calculó la app, el abogado lo ve antes que nada. */
+function avisoDePlazo(fechas: FechaDelEscrito[], hoy: string): string | null {
+  if (fechas.length === 0 || fechas.some((f) => f.fecha >= hoy)) return null;
+  const ultima = fechas.reduce((a, b) => (b.fecha > a.fecha ? b : a));
+  return `Confirmá: el plazo, porque el último calculado venció el ${diaMesAnio(ultima.fecha)} (${ultima.origen.replace(/\.$/, '')}).`;
 }
 
 /** Los argumentos con los que se arma un escrito (problema_escritos.argumentos). */
@@ -3930,7 +4009,7 @@ function fuentesDelEscrito<F extends { id: string }>(
   return fuentes.filter((f) => van.has(f.id) || (otrasFuentes && !calladas.has(f.id)));
 }
 
-function bloqueDeArgumentos(argumentos: ArgumentoElegido[], fuentes: { id: string }[]): string {
+function bloqueDeArgumentos(argumentos: ArgumentoElegido[], fuentes: { id: string }[], otrasFuentes: boolean): string {
   const marcas = (a: ArgumentoElegido, papel: 'fundamento' | 'objecion') =>
     fuentes.flatMap((f, i) => (a.argumento_fuentes.some((x) => x.fuente_id === f.id && x.papel === papel) ? [`F${i + 1}`] : [])).join(', ');
   const puntos = argumentos.map((a, i) => {
@@ -3938,7 +4017,7 @@ function bloqueDeArgumentos(argumentos: ArgumentoElegido[], fuentes: { id: strin
     return [
       `[A${i + 1}] ${a.titulo.trim() || '(sin título: proponé uno)'}`,
       a.fundamento.trim() && `Fundamento: ${a.fundamento.trim()}`,
-      `Lo sostienen: ${marcas(a, 'fundamento') || 'ninguna fuente cargada; no inventes una'}`,
+      `Lo sostienen: ${marcas(a, 'fundamento') || (otrasFuentes ? 'ninguna fuente cargada; usá las de la lista que lo sostengan y, si no hay, no inventes una' : 'ninguna fuente cargada; no inventes una')}`,
       a.contesta && `Objeción para contestar: ${a.objecion.trim()}${enContra ? ` (se apoya en ${enContra})` : ''}`,
       // Sin contestar la objeción, la respuesta igual orienta un argumento que el abogado no terminó de escribir.
       (a.contesta || (!a.titulo.trim() && !a.fundamento.trim())) && a.respuesta.trim() && `Respuesta del abogado: ${a.respuesta.trim()}`,
@@ -3967,8 +4046,9 @@ function separarOrigen(texto: string, cuantos: number): { texto: string; parrafo
 function controlarArgumentos(
   argumentos: ArgumentoElegido[],
   parrafos: { papel: PapelDeParrafo }[][],
-  fuentes: { id: string; titulo: string }[],
+  fuentes: FuenteCitable[],
   usadas: string[],
+  afuera: Map<string, string> = new Map(),
 ): string[] {
   const avisos: string[] = [];
   argumentos.forEach((a, i) => {
@@ -3980,7 +4060,12 @@ function controlarArgumentos(
     if (a.contesta && !parrafos[i].some((x) => x.papel === 'objecion')) avisos.push(`Revisá los argumentos: no se reconoce la respuesta a la objeción de ${nombre}.`);
     for (const f of fuentes) {
       if (!usadas.includes(f.id) && a.argumento_fuentes.some((x) => x.fuente_id === f.id && x.papel === 'fundamento')) {
-        avisos.push(`Revisá los argumentos: el proyecto no cita «${f.titulo}», que sostiene ${nombre}.`);
+        const motivo = afuera.get(f.id);
+        avisos.push(
+          motivo
+            ? `Quedó afuera: ${formasDeCita(f).corta}, que cargaste en ${nombre}. ${motivo}`
+            : `Revisá los argumentos: el proyecto no cita ${formasDeCita(f).corta}, que sostiene ${nombre}.`,
+        );
       }
     }
   });
@@ -4075,6 +4160,9 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const lista = pedido ? fuentesDelEscrito(citables, argumentos, pedido.otras_fuentes) : citables;
 
     const plazo = p.plazo_sugerido as { regla_id: string | null; notificacion: string | null; motivo: string | null } | null;
+    // La fecha de Tierra del Fuego (UTC-3).
+    const hoy = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);
+    const fechas = leerFechas(e.fechas_limite);
     const contenido = [
       `Tipo de escrito: ${tipo.titulo}. Estructura sugerida: ${tipo.estructura}`,
       `El cliente es ${e.lado === 'administracion' ? 'la administración (el organismo público)' : `el particular (${consulta?.clientes?.tipo === 'empresa' ? 'una empresa' : 'una persona'})`}.`,
@@ -4086,6 +4174,9 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       p.por_que_camino && `Camino: ${p.por_que_camino}`,
       p.plazos && `Plazos mencionados: ${p.plazos}`,
       plazo?.motivo && `Plazo según el tablero: ${plazo.motivo}`,
+      `Hoy es ${diaMesAnio(hoy)}.`,
+      fechas.length > 0 &&
+        `<fechas_limite>\n${fechas.map((f) => `- ${diaMesAnio(f.fecha)}${f.fecha < hoy ? ' (ya venció)' : ''}: ${f.origen}`).join('\n')}\n</fechas_limite>`,
       consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`,
       bloqueDeRespuestas(respuestas),
       e.paso && `Paso de la estrategia: ${e.paso}`,
@@ -4098,11 +4189,11 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
         lista
           .map(
             (f, i) =>
-              `[F${i + 1}] (${f.clase}, ${f.posicion}) ${citaEnEscrito(f)}\nPor qué aplica: ${f.por_que}${f.pasaje ? `\nPasaje verificado: «${f.pasaje}»` : ''}${f.regla && !f.pasaje ? `\nQué dice: ${recortar(f.regla, 600)}` : ''}`,
+              `[F${i + 1}] (${f.clase}, ${f.posicion}) ${formasDeCita(f).entera}\nPor qué aplica: ${f.por_que}${f.pasaje ? `\nPasaje verificado: «${f.pasaje}»` : ''}${f.regla && !f.pasaje ? `\nQué dice: ${recortar(f.regla, 600)}` : ''}`,
           )
           .join('\n\n') || '(no hay fuentes en el tablero)'
       }\n</fuentes>`,
-      pedido && bloqueDeArgumentos(argumentos, lista),
+      pedido && bloqueDeArgumentos(argumentos, lista, pedido.otras_fuentes),
     ]
       .filter(Boolean)
       .join('\n\n');
@@ -4122,7 +4213,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
         {
           role: 'user',
           content: previo
-            ? `${contenido}\n\n<ya_redactado>\n${previo}\n</ya_redactado>\n\nEl escrito quedó cortado donde termina <ya_redactado>, que ya tiene las citas puestas por el servidor. Seguilo desde ahí, con las mismas reglas y las mismas marcas. En texto devolvé solo lo que falta, sin repetir nada; si ya está completo, dejalo vacío. En faltantes poné lo que quedó para completar en todo el escrito.`
+            ? `${contenido}\n\n<ya_redactado>\n${previo}\n</ya_redactado>\n\nEl escrito quedó cortado donde termina <ya_redactado>, que ya tiene las citas puestas por el servidor. Seguilo desde ahí, con las mismas reglas y las mismas marcas. En texto devolvé solo lo que falta, sin repetir nada; si ya está completo, dejalo vacío. En faltantes, alertas y fuentes_afuera poné lo que corresponde a todo el escrito.`
             : contenido,
         },
       ],
@@ -4140,7 +4231,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       // No llegó a terminar: se guarda lo redactado y sigue otra corrida.
       cortada = true;
       const parcial = escritoParcial((mensaje?.content ?? []).map((b) => (b.type === 'text' ? b.text : '')).join(''));
-      const nuevo = resolverCitas(parcial.texto, lista);
+      const nuevo = resolverCitas(parcial.texto, lista, usadasAntes);
       const desde = new Date().toISOString();
       if (Date.now() - Date.parse(e.created_at) > MINUTOS_DEL_ESCRITO * 60_000) {
         await fallar('Se cortó la redacción porque el escrito es muy largo. Probá con menos argumentos. No se descontó del cupo.');
@@ -4163,16 +4254,24 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       return;
     }
 
-    const s = salidaJson<{ titulo: string; texto: string; faltantes: string[] }>(r);
-    const resto = resolverCitas(s.texto.trim(), lista);
+    const s = salidaJson<{ titulo: string; texto: string; faltantes: string[]; alertas: string[]; fuentes_afuera: { fuente: string; motivo: string }[] }>(r);
+    const resto = resolverCitas(s.texto.trim(), lista, usadasAntes);
     const conOrigen = [previo, resto.texto].filter(Boolean).join('\n\n');
     const usadas = [...new Set([...usadasAntes, ...resto.usadas])];
     const { texto, parrafos } = separarOrigen(conOrigen, argumentos.length);
+    const afuera = new Map(
+      s.fuentes_afuera.flatMap(({ fuente, motivo }) => {
+        const f = lista[Number(/F?(\d+)/i.exec(fuente)?.[1]) - 1];
+        return f && motivo.trim() ? [[f.id, sinNumeros(motivo, lista)] as const] : [];
+      }),
+    );
     const faltantes = [
-      ...s.faltantes.map((x) => x.trim()).filter(Boolean),
+      ...[avisoDePlazo(fechas, hoy)].filter((x): x is string => !!x),
+      ...s.alertas.map((x) => sinNumeros(x, lista)).filter(Boolean).slice(0, 5).map((x) => `Confirmá: ${x}`),
+      ...s.faltantes.map((x) => sinNumeros(x, lista)).filter(Boolean),
       ...avisosAntes,
       ...resto.desconocidas.map(avisoDeCita),
-      ...controlarArgumentos(argumentos, parrafos, lista, usadas),
+      ...controlarArgumentos(argumentos, parrafos, lista, usadas, afuera),
     ];
     const { error: errorGuardar } = await admin
       .from('problema_escritos')

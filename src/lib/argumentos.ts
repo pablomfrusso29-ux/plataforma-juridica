@@ -127,6 +127,11 @@ export function moverArgumento(s: Seleccion, id: string, paso: -1 | 1): Seleccio
   return { ...s, orden: s.orden.map((x) => (x === id ? otro : x === otro ? id : x)) };
 }
 
+/** Los que tienen algo escrito y no van en el escrito: si discuten el fondo, conviene sumarlos. */
+export function argumentosAfuera(s: Seleccion, argumentos: Argumento[]): Argumento[] {
+  return argumentos.filter((a) => !s.elegidos.includes(a.id) && [a.titulo, a.fundamento, a.respuesta].some((t) => t.trim()));
+}
+
 /** Lo que se le manda al servidor; null si no se eligió ninguno. */
 export function pedidoDeArgumentos(s: Seleccion, argumentos: Argumento[]): PedidoArgumentos | null {
   const lista = s.orden.flatMap((id) => {
@@ -170,16 +175,29 @@ export type ParrafoDeEscrito = {
 
 const literal = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** La cita tal como la escribe el servidor en el texto (`citaEnEscrito`). */
-export function citaEnEscrito(f: Pick<FuenteProblema, 'cita' | 'titulo' | 'pagina'>): string {
+/** Las citas tal como las escribe el servidor en el texto (`formasDeCita`): entera la primera vez y corta después. */
+export function formasDeCita(f: Pick<FuenteProblema, 'cita' | 'titulo' | 'pagina'>): { entera: string; corta: string } {
   const base = (f.cita || f.titulo).trim();
-  return f.pagina ? `${base}, p. ${f.pagina}` : base;
+  const pagina = f.pagina ? `, p. ${f.pagina}` : '';
+  const norma = /^(?:[^,«]+,\s+)?((Ley|Decreto)\b[^\d—]*(\d[\d./]*)\s+—\s+.+?,\s+(arts?\.\s.+?))(?:\s+—\s+.+)?$/.exec(base);
+  if (norma) return { entera: norma[1], corta: `${norma[2]} ${norma[3]}, ${norma[4]}` };
+  const fallo = /«(.+?)(?:\s+c\/.*?)?».*?(\d{2}\/\d{2}\/\d{4})$/.exec(base);
+  if (fallo) return { entera: base + pagina, corta: `«${fallo[1]}», ${fallo[2]}${pagina}` };
+  const dictamen = /\bDictámenes\s+\d+:\d+/.exec(base);
+  return { entera: base + pagina, corta: dictamen ? dictamen[0] + pagina : base + pagina };
+}
+
+/** Los escritos anteriores a las citas cortas las traen siempre completas y entre paréntesis. */
+function citasPosibles(f: FuenteProblema): string[] {
+  const { entera, corta } = formasDeCita(f);
+  const anterior = `${(f.cita || f.titulo).trim()}${f.pagina ? `, p. ${f.pagina}` : ''}`;
+  return [...new Set([`(${anterior})`, `(${entera})`, `(${corta})`, entera, corta])];
 }
 
 function partirEn(texto: string, citadas: FuenteProblema[]): TrozoDeEscrito[] {
   // Primero la cita más larga: una puede ser el comienzo de otra.
-  const citas = citadas.map((f) => ({ f, texto: `(${citaEnEscrito(f)})` })).sort((a, b) => b.texto.length - a.texto.length);
-  const corte = new RegExp(`(${[MARCA_FALTA.source, ...citas.map((c) => literal(c.texto))].join('|')})`, 'gi');
+  const citas = citadas.flatMap((f) => citasPosibles(f).map((t) => ({ f, texto: t }))).sort((a, b) => b.texto.length - a.texto.length);
+  const corte = new RegExp(`(${[MARCA_FALTA.source, ...citas.map((c) => `${literal(c.texto)}(?!\\d)`)].join('|')})`, 'gi');
   return texto
     .split(corte)
     .filter(Boolean)

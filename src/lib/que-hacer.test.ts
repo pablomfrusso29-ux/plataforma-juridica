@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { escritoQueSigue, fechaDelEncabezado, fechasLimite, loQueSigue, ordenarQueHacer, paraAgendar, pasosEnOrden, plazoParaAgendar, POR_CONFIRMAR, yaAgendado } from './que-hacer';
+import { escritoQueSigue, fechasDelEscrito, fechaDelEncabezado, fechasLimite, loQueSigue, ordenarQueHacer, paraAgendar, pasosEnOrden, plazoParaAgendar, POR_CONFIRMAR, yaAgendado } from './que-hacer';
 import { semaforo } from './tablero';
 import type { PasoGuardado, PlazoSugerido, Problema } from './tipos';
 
@@ -143,4 +143,10 @@ test('sugiere el escrito que toca, según lo que se decidió', () => {
   assert.equal(escritoQueSigue(p({ estrategia: simple }), HOY)?.escrito, 'carta-documento');
   assert.equal(escritoQueSigue(p({ estrategia: [simple[0]] }), HOY), null);
   assert.equal(escritoQueSigue(p({ estrategia: [] }), HOY), null);
+});
+
+test('las fechas límite van solo con el escrito que cumple el plazo', () => {
+  const elegido = p({ decisiones: { 'Elegir con la clienta': 'Apelar' } });
+  assert.deepEqual(fechasDelEscrito(elegido, 'apelacion-sancion', HOY).map((f) => f.fecha), ['2026-12-24', '2026-12-17']);
+  assert.deepEqual(fechasDelEscrito(elegido, 'pedido-suspension', HOY), []);
 });
