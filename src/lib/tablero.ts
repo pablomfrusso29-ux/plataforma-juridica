@@ -549,7 +549,7 @@ export function armarInforme(args: {
       const defensas = defensasDelCaso(p.estrategia, p.decisiones).filter((d) => !d.sacada);
       if (defensas.length) {
         l.push('### Defensas, en orden');
-        defensas.forEach((d, j) => l.push(`- ${j + 1}. ${d.rol === 'principal' ? 'Principal: ' : d.rol === 'subsidiaria' ? 'En subsidio: ' : ''}${d.titulo}. ${d.sostiene}`));
+        defensas.forEach((d, j) => l.push(`- ${j + 1}. ${d.rol === 'principal' ? 'Principal: ' : d.rol === 'subsidiaria' ? 'En subsidio: ' : ''}${d.titulo}. ${d.sostiene}${d.por_decidir ? ` Admite deber algo: falta decidir si se plantea.` : ''}`));
       }
       if (p.riesgos.length) {
         l.push('### Riesgos');

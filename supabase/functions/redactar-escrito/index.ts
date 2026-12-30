@@ -25,6 +25,7 @@ import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-
 import { avisosDelCuadro, bloqueDelCuadro, fuenteDelCuadro, sacarMarcas, type CambiosDelCuadro, type Cuadro } from '../_shared/cuadro.ts';
 import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
 import { bloqueDeDefensas, llevaDefensas } from '../_shared/defensas.ts';
+import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
 import { ESQUEMA_ESCENARIOS, INSTRUCCIONES_ESCENARIOS } from '../_shared/escenarios.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
 import { documentosParaRedactar } from '../_shared/lectura.ts';
@@ -274,7 +275,7 @@ const REDACCIONES: Record<string, { titulo: string; lados: Lado[]; estructura: s
     lados: [],
     estructura: 'Encabezado con la causa, presentación, negativa general y particular, versión de los hechos, defensas y excepciones, derecho, prueba, petitorio.',
     reglas: `- Una excepción previa va solo si el defecto surge de la propia demanda, impide de verdad defenderse o terminar el juicio, y hay una norma de la lista que la admite. Si es dudosa, no la opongas: explicala en faltantes con «Confirmá: », con el riesgo de costas.
-- Lo que el cliente tiene que saber por sus propios registros (fechas, pagos, contratos anteriores, categoría, lo que cobraba) se niega solo si un dato del caso respalda la negativa. Si nadie lo confirmó, escribí la negativa con [completar: qué registro hay que mirar], y en faltantes avisá que no se puede negar si el registro dice lo contrario.
+- Lo que el cliente tiene que saber por sus propios registros (fechas, pagos, contratos anteriores, categoría, lo que cobraba) se niega solo si un dato del caso respalda la negativa. Si nadie lo confirmó, la negativa entera va adentro de la marca, por ejemplo [completar: si el legajo lo respalda, «Niego que …»], y en faltantes avisá que no se puede negar si el registro dice lo contrario.
 - Lo que se debe aunque prospere la defensa y el cliente no pagó no se rechaza como improcedente: discutí período, base y monto, y poné en faltantes con «Confirmá: » si conviene reconocerlo y pagarlo, por las costas y los intereses.
 - Para cada rubro reclamado, después de la defensa principal, sumá en subsidio lo que limita la condena: período, base de cálculo, topes, pagos a cuenta y prescripción, aclarando que no es un reconocimiento.
 - Si la ley le da a la otra parte algo que no reclamó, no lo nombres en el escrito, ni siquiera en subsidio: va en faltantes con «Confirmá: », con lo que se gana y lo que se arriesga al plantearlo.`,
@@ -307,6 +308,7 @@ type ArticuloBiblioteca = {
   numero: string;
   epigrafe: string | null;
   texto_vigente: string | null;
+  vigente_segun?: string | null;
   url: string | null;
   biblioteca_normas: { titulo: string; ambito: string | null; url: string | null } | null;
 };
@@ -374,13 +376,17 @@ Te paso el tipo de escrito, de qué lado está el cliente, el problema con sus h
 Reglas que no se negocian:
 - Usá solo los hechos que te paso. Si falta un dato necesario (nombres, domicilios, número de expediente, fechas, montos, órgano), escribí [completar: qué falta] en su lugar. Nunca inventes datos.
 - Si hay <respuestas_del_abogado>, son hechos averiguados después de la consulta: valen más que el relato si se contradicen. Lo que dijo el cliente se afirma como su versión; lo que contó otra persona no va como un hecho probado.
-- Lo que nadie sabe no se afirma. Si una respuesta dice «no se pudo saber», o un hecho que favorece al cliente no surge del relato, de una respuesta ni de un documento, no lo escribas como ocurrido ni digas que se acompaña su prueba: poné [completar: qué hay que confirmar] en lugar del hecho, y en faltantes explicá qué se pierde si no se prueba. Lo que el cliente sostuvo en una carta se cuenta como lo que dijo en esa carta. Vale para todo el escrito, también para las defensas, la buena fe y el cierre.
+- Lo que nadie sabe no se afirma. Si una respuesta dice «no se pudo saber», o un hecho que favorece al cliente no surge del relato, de una respuesta ni de un documento, no lo escribas como ocurrido ni digas que se acompaña su prueba: poné la marca en lugar del hecho, y en faltantes explicá qué se pierde si no se prueba. Lo que el cliente sostuvo en una carta se cuenta como lo que dijo en esa carta. Vale para todo el escrito, también para las defensas, la buena fe y el cierre.
+- La marca reemplaza al hecho, nunca lo acompaña: si al borrarla queda una frase que lo da por ocurrido, está mal escrita. Mal: «El aviso fue dado en tiempo y forma [completar: confirmar la constancia]». Bien: «[completar: fecha y medio del aviso, si se dio y hay constancia]». Ninguna marca empieza con «confirmar» o «verificar»: lo que hay que confirmar va en faltantes.
+- Si el cliente dice que algo se hizo, pero de palabra o sin constancia, contá solo que se hizo, sin sumarle fecha, plazo, forma ni respaldo que nadie dijo («en tiempo y forma», «debidamente», «según surge de los recibos»), y avisá en faltantes que no hay constancia. Que se haya pagado, depositado, entregado o avisado algo no se deduce de que correspondía hacerlo.
+- En la prueba documental van solo los documentos del caso que te paso y los que una respuesta dice que el cliente tiene. Los que habría que buscar no se ofrecen como si estuvieran: cada uno va entero en su marca, por ejemplo [completar: constancia de los aportes, si existe].
 - Antes de decir que un documento de la otra parte omite, no precisa o contradice algo, buscalo en su texto completo. Si el documento lleva leido_en_parte, o no se leyó, no afirmes que algo falta en él ni supongas qué dice lo que no se leyó. De eso el abogado ya recibe un aviso: no lo repitas en faltantes.
 - Al contestar una demanda, respondé cada cláusula de convenio, norma, documento y medio de prueba que la demanda invoca. Si una norma de la lista le da la razón en un punto, no la niegues: defendé con los hechos (que se pagó, que no corresponde ese período) y avisalo en faltantes. Si una norma de la lista perjudica al cliente y la demanda no la invoca, no la nombres en el escrito: explicala en faltantes con «Confirmá: ».
 - Las personas humanas van por su rol entre corchetes cuando el dato no está (por ejemplo [completar: nombre del cliente]). No pongas nombres que no estén en los hechos.
 - Citá normas, artículos, fallos, dictámenes y doctrina solo de la lista de fuentes, y solo con la marca de su número entre dobles corchetes, por ejemplo [[F2]], en el lugar donde va la cita. El servidor reemplaza la marca por la cita entre paréntesis: no repitas en la frase el número de la norma o del artículo, y si van varias juntas ponelas seguidas, [[F2]] [[F5]]. Citá cada fuente donde sostiene lo que decís, no en cada renglón. Nunca escribas una cita, un número de artículo, de ley o de fallo que no salga de una fuente de la lista. Si un argumento depende de una norma que no está en la lista, no lo pongas en el escrito: contalo en faltantes. No dejes normas para completar en el texto.
 - Si transcribís un pasaje, usá solo el pasaje verificado de esa fuente, entre comillas, seguido de su marca.
 - Respetá el lado: si el cliente es la administración, el escrito es del organismo (dictamen, providencia, proyecto de resolución, demanda de lesividad); si es el particular, el escrito lo presenta el particular.
+- ${REGLA_DE_VIGENCIA} Podés nombrar el artículo con su marca para identificar el rubro o la obligación, aclarando «en el texto que regía a esa fecha». Sostené el punto con los hechos y las demás fuentes, y en faltantes poné «Confirmá: » con el artículo, desde cuándo rige el texto que tiene la app y para qué hace falta el anterior. Lo que un cambio parcial no tocó se cita normalmente.
 - No escribas URLs.
 
 Si hay una <guia>, es la del estudio para esta materia. Seguila en la vía, el trámite, los plazos y lo que no se reclama:
@@ -473,6 +479,8 @@ type Fuente = {
   posicion: string;
   regla: string | null;
   texto?: string | null;
+  /** Desde cuándo rige el texto, si cambió. */
+  vigencia?: string;
   /** Artículo de la guía que todavía no es fuente del problema. */
   articulo?: ArticuloBiblioteca;
 };
@@ -496,7 +504,7 @@ async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], deConvenio:
   if (!ids.length) return [];
   const { data, error } = await admin
     .from('biblioteca_articulos')
-    .select('id, norma_id, numero, epigrafe, texto_vigente, url, biblioteca_normas(titulo, ambito, url)')
+    .select('id, norma_id, numero, epigrafe, texto_vigente, vigente_segun, url, biblioteca_normas(titulo, ambito, url)')
     .in('id', ids)
     .eq('derogado', false)
     .order('id');
@@ -515,9 +523,18 @@ async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], deConvenio:
         por_que: delTipo.includes(a.id) ? 'Va en todo juicio.' : deConvenio.includes(a.id) ? 'Es del convenio colectivo que nombra el caso o de un acuerdo que lo completa.' : 'La indica la guía de la materia.',
         posicion: 'neutra',
         regla: recortar(a.texto_vigente, LARGO_ARTICULO),
+        vigencia: notaDeVigencia(a),
         articulo: a,
       };
     });
+}
+
+/** Desde cuándo rige cada artículo que ya es fuente del problema. Sin este dato el escrito sale igual. */
+async function vigenciasDe(admin: SupabaseClient, ids: string[]): Promise<Map<string, string>> {
+  if (!ids.length) return new Map();
+  const { data, error } = await admin.from('biblioteca_articulos').select('id, texto_vigente, vigente_segun').in('id', ids);
+  if (error) console.error('vigencias', error.message);
+  return new Map((data ?? []).map((a) => [a.id as string, notaDeVigencia(a)]));
 }
 
 /** Las normas de la guía que citó el escrito pasan a ser fuentes del problema. Devuelve los ids definitivos. */
@@ -605,7 +622,9 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const guias = e.tipo === 'demanda' && consulta?.clientes?.tipo !== 'empresa' ? deLaMateria.map(sinParteDelEmpleador) : deLaMateria;
     const fuentes = (todas ?? []) as (Fuente & { decision: string | null; fuente_id: string | null; orden: number | null })[];
     const deConvenio = await articulosDeConvenios(admin, [p.titulo, p.materia, p.hechos, p.pretension, ...respuestas.map((r) => `${r.pregunta ?? ''} ${r.respuesta}`)].filter(Boolean).join('\n'));
-    const lista: Fuente[] = [...fuentes.filter((f) => f.decision !== 'descartada'), ...(await articulosDeGuia(admin, guias, deConvenio, e.tipo, jurisdiccion, new Set(fuentes.map((f) => f.fuente_id))))];
+    const elegidas = fuentes.filter((f) => f.decision !== 'descartada');
+    const vigencias = await vigenciasDe(admin, elegidas.flatMap((f) => (f.clase === 'Normativa' && f.fuente_id ? [f.fuente_id] : [])));
+    const lista: Fuente[] = [...elegidas.map((f) => ({ ...f, vigencia: vigencias.get(f.fuente_id ?? '') })), ...(await articulosDeGuia(admin, guias, deConvenio, e.tipo, jurisdiccion, new Set(fuentes.map((f) => f.fuente_id))))];
     const ultima = Math.max(0, ...fuentes.map((f) => f.orden ?? 0));
 
     const plazo = p.plazo_sugerido as { motivo: string | null } | null;
@@ -647,7 +666,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
         lista
           .map(
             (f, i) =>
-              `[F${i + 1}] (${f.clase}, ${f.posicion}) ${citaEnEscrito(f)}\nPor qué aplica: ${f.por_que}${f.pasaje ? `\nPasaje verificado: «${f.pasaje}»` : ''}${(f.regla || f.texto) && !f.pasaje ? `\nQué dice: ${recortar(f.regla || f.texto, f.regla && !f.articulo ? 600 : LARGO_ARTICULO)}` : ''}`,
+              `[F${i + 1}] (${f.clase}, ${f.posicion}) ${citaEnEscrito(f)}${f.vigencia ? `\n${f.vigencia}` : ''}\nPor qué aplica: ${f.por_que}${f.pasaje ? `\nPasaje verificado: «${f.pasaje}»` : ''}${(f.regla || f.texto) && !f.pasaje ? `\nQué dice: ${recortar(f.regla || f.texto, f.regla && !f.articulo ? 600 : LARGO_ARTICULO)}` : ''}`,
           )
           .join('\n\n') || '(no hay fuentes en el tablero)'
       }\n</fuentes>`,
