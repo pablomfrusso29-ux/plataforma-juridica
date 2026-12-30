@@ -1,6 +1,7 @@
 // La cuenta del cliente sin salir de la lista: qué se acordó, qué debe y
 // registrar un cobro. El detalle completo sigue en «Honorarios y tiempo».
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { FormCobro, montos } from '@/components/Honorarios';
@@ -10,9 +11,15 @@ import { Aviso, Boton, Cargando } from '@/components/ui';
 import { honorariosDeCliente } from '@/lib/datos';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
 import { describirAcuerdo, formatoMonto, mesDe, nombreMes, resumenDelMes, vigenteEnMes } from '@/lib/honorarios';
+import { mensajeDeSaldo } from '@/lib/recibos';
 import { useCarga } from '@/lib/useCarga';
 
-export function CuentaCorriente({ cliente, onCerrar, onCobro }: { cliente: { id: string; nombre: string }; onCerrar: () => void; onCobro: () => void }) {
+import { MensajeDePago } from './MensajeDePago';
+import { ReciboDeCobro } from './ReciboDeCobro';
+
+type Quien = { id: string; nombre: string; documento: string | null; telefono: string | null };
+
+export function CuentaCorriente({ cliente, onCerrar, onCobro }: { cliente: Quien; onCerrar: () => void; onCobro: () => void }) {
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onCerrar}>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16, backgroundColor: 'rgba(15, 23, 42, 0.65)' }}>
@@ -45,8 +52,9 @@ export function CuentaCorriente({ cliente, onCerrar, onCobro }: { cliente: { id:
   );
 }
 
-function Cuenta({ cliente, onCobro }: { cliente: { id: string; nombre: string }; onCobro: () => void }) {
+function Cuenta({ cliente, onCobro }: { cliente: Quien; onCobro: () => void }) {
   const { datos, error, recargar } = useCarga(() => honorariosDeCliente(cliente.id), cliente.id);
+  const [recordando, setRecordando] = useState(false);
   if (error) return <Aviso texto={`No se pudo cargar la cuenta: ${error}`} />;
   if (!datos) return <Cargando />;
 
@@ -56,6 +64,7 @@ function Cuenta({ cliente, onCobro }: { cliente: { id: string; nombre: string };
   const ultimo = [...datos.cobros].sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
   const debe = Object.fromEntries(Object.entries(r.saldo).filter(([, n]) => n > 0));
   const hayDeuda = Object.keys(debe).length > 0;
+  const recordatorio = mensajeDeSaldo(debe);
   return (
     <>
       <View style={{ gap: 8, padding: 14, borderRadius: 10, borderWidth: 1, borderColor: color.borde, backgroundColor: color.superficieSuave }}>
@@ -68,6 +77,9 @@ function Cuenta({ cliente, onCobro }: { cliente: { id: string; nombre: string };
       {r.alertas.map((a) => (
         <Aviso key={a} texto={a} />
       ))}
+      {ultimo && !recordando ? <ReciboDeCobro key={ultimo.id} cobro={ultimo} cliente={cliente} /> : null}
+      {recordatorio && recordando ? <MensajeDePago cliente={cliente} inicial={recordatorio} onCerrar={() => setRecordando(false)} /> : null}
+      {recordatorio && !recordando ? <Boton titulo="Recordarle el saldo" icono="whatsapp" variante="exito" onPress={() => setRecordando(true)} /> : null}
       <FormCobro
         boton
         clienteId={cliente.id}

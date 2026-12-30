@@ -48,6 +48,7 @@ export const colorVia = {
   judicial: { fondo: '#DBEAFE', borde: '#BFDBFE', tinta: '#1E40AF' },
   administrativo: { fondo: '#F3E8FF', borde: '#E9D5FF', tinta: '#6B21A8' },
   extrajudicial: { fondo: '#CCFBF1', borde: '#99F6E4', tinta: '#115E59' },
+  contratos: { fondo: '#FFEDD5', borde: '#FED7AA', tinta: '#9A3412' },
 };
 
 /** Barras oscuras: navegación, barra de arriba y menú del tablero. */

@@ -44,6 +44,7 @@ const IONICONS = {
 const MATERIAL = {
   judicial: 'scale-balance',
   extrajudicial: 'handshake-outline',
+  contratos: 'file-sign',
 } satisfies Record<string, ComponentProps<typeof MaterialCommunityIcons>['name']>;
 
 export type NombreIcono = keyof typeof IONICONS | keyof typeof MATERIAL;
