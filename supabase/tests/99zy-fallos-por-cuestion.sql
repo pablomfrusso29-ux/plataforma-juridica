@@ -1,4 +1,4 @@
--- Prueba de 20270311000000_fallos_por_cuestion.sql. Se corre después de esa migración.
+-- Prueba de 20270311000000_fallos_por_cuestion.sql y 20270312000000_fallos_sin_voces.sql. Se corre después de las dos.
 -- Las partes son inventadas. No tiene que dar ningún error.
 begin;
 
@@ -70,6 +70,22 @@ begin
   end if;
   if has_function_privilege('authenticated', 'public.buscar_fallos_por_cuestion(uuid,uuid,text[],text,text[],integer[],integer)', 'execute') then
     raise exception 'solo la usa el servidor';
+  end if;
+end $$;
+
+-- Un fallo sin voces que desarrolla el tema va antes que otro con voces que lo nombra una vez.
+insert into public.fallos_prueba (id, caratula, partes, por_nombre, tribunal, fecha, tipo, cita, url, enlace_propio, resumen_oficial, pdf_sha256, controlado_el, jurisdiccion, con_paginas)
+select 'zq-' || x.id, x.c, x.c, true, 'Cámara de Mendoza', '2024-01-01', 'Sentencia', 'cita ' || x.id, 'https://ejemplo.test/' || x.id, true, 'El preaviso del contrato.', repeat('a', 64), now(), 'Mendoza', true
+from (values ('sinvoz', 'Actor Seis c/ Demandada'), ('convoz', 'Actor Siete c/ Demandada')) x (id, c);
+insert into public.fallos_prueba_paginas (fallo_id, pagina, texto) values
+  ('zq-sinvoz', 1, 'Contrato de trabajo. ' || repeat('El período preavisado corrió completo. ', 12)),
+  ('zq-convoz', 1, 'Contrato de trabajo. Se menciona un período preavisado.');
+insert into public.fallos_prueba_voces values ('zq-convoz', 9411, 'Exacta');
+select public.indexar_fallo_prueba(id) from public.fallos_prueba where id in ('zq-sinvoz', 'zq-convoz');
+do $$
+begin
+  if (select h.id from pg_temp.hallados('{período preavisado}') h limit 1) is distinct from 'zq-sinvoz' then
+    raise exception 'el que desarrolla el tema va primero aunque no tenga voces cargadas';
   end if;
 end $$;
 

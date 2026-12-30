@@ -93,6 +93,51 @@ export function repartirPorCuestion<F extends FalloHallado>(
   }));
 }
 
+/** De cuántos fallos se elige: la IA más barata mira el resumen y el final de cada uno. */
+export const LUGARES_PARA_REVISAR: typeof LUGARES_DE_FALLOS = { total: 64, porCuestion: 10, locales: 3, nacion: 2, minimo: 0.6 };
+
+/** Los que sirven para una cuestión, del más útil al menos útil. */
+export type Seleccion = { a_favor: string[]; en_contra: string[] };
+
+/** Pasa los números que devolvió la IA a ids. Lo que no está en la lista o no es una cuestión se descarta. */
+export function seleccionValida(x: unknown, ids: string[], cuestiones: number): Seleccion[] {
+  const salida: Seleccion[] = Array.from({ length: cuestiones }, () => ({ a_favor: [], en_contra: [] }));
+  const deLaLista = (n: unknown) => (Array.isArray(n) ? [...new Set(n.flatMap((i) => ids[Number(i) - 1] ?? []))] : []);
+  for (const c of Array.isArray(x) ? x : []) {
+    const destino = salida[Number(c?.cuestion) - 1];
+    if (!destino) continue;
+    destino.a_favor = deLaLista(c.a_favor);
+    destino.en_contra = deLaLista(c.en_contra);
+  }
+  return salida;
+}
+
+/**
+ * Reparte los lugares entre los que eligió la IA: el mejor a favor de cada
+ * cuestión, después el que más complica en cada una, y así. No completa con
+ * otros: un fallo que no sirve ocupa lectura y no aporta.
+ */
+export function repartirSeleccion<F extends FalloHallado>(previos: string[], fallos: F[], seleccion: Seleccion[], total = LUGARES_DE_FALLOS.total): { fallo: F; para: number[] }[] {
+  const de = new Map(fallos.map((f) => [f.fallo_id, f]));
+  const usados = new Set(previos);
+  const elegidos: F[] = [];
+  const vueltas = Math.max(0, ...seleccion.flatMap((s) => [s.a_favor.length, s.en_contra.length]));
+  for (let i = 0; i < vueltas; i++) {
+    for (const lado of ['a_favor', 'en_contra'] as const) {
+      for (const s of seleccion) {
+        const f = de.get(s[lado][i]);
+        if (!f || usados.has(f.fallo_id) || usados.size >= total) continue;
+        usados.add(f.fallo_id);
+        elegidos.push(f);
+      }
+    }
+  }
+  return elegidos.map((fallo) => ({
+    fallo,
+    para: seleccion.flatMap((s, i) => (s.a_favor.includes(fallo.fallo_id) || s.en_contra.includes(fallo.fallo_id) ? [i] : [])),
+  }));
+}
+
 const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const paraRegex = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
