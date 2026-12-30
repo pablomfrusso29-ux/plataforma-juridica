@@ -13,7 +13,7 @@ import type { VistaCaso } from '@/lib/caso';
 import { enlaceDocumento, MAX_BYTES_DOCUMENTO, MIMES_DOCUMENTO, subirDocumento } from '@/lib/datos';
 import { rutaPorBloques } from '@/lib/escritos/por-bloques';
 import { fechaDeInstante, formatoCorto } from '@/lib/fechas';
-import { avisoSinLeer } from '@/lib/respuestas';
+import { avisoDeLectura } from '@/lib/respuestas';
 import { NOMBRE_TIPO_MOVIMIENTO } from '@/lib/tipos';
 
 import type { Accion, DatosFicha } from './tipos';
@@ -80,7 +80,7 @@ export function Documentos({
                 <TextoSuave chico>Cargado el {formatoCorto(fechaDeInstante(d.created_at))}</TextoSuave>
                 {d.estado === 'pendiente' ? <Etiqueta texto="Sin leer por el análisis" /> : null}
                 {d.estado === 'error' ? <Etiqueta texto={d.error ?? 'No se pudo leer'} tono="urgente" /> : null}
-                {avisoSinLeer(d) ? <TextoSuave chico>{avisoSinLeer(d)}</TextoSuave> : null}
+                {d.estado === 'listo' && avisoDeLectura(d) ? <TextoSuave chico>{avisoDeLectura(d)}</TextoSuave> : null}
               </Item>
             ))}
             {conAdjuntos.map((m) => (
