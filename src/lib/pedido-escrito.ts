@@ -11,19 +11,39 @@ import type { EscritoProblema, FuenteProblema, Problema } from './tipos';
 export const LARGO_INDICACIONES = 2000;
 
 const CONTRARIAS = 'Los fallos, dictámenes y doctrina marcados en_contra no los cites ni los nombres: el abogado los ve aparte. Una norma en contra sí se contesta.';
+/** Al defenderse se contesta lo que invocó la otra parte. Lo que no invocó, se le avisa al abogado y no se le regala. */
+const CONTRARIAS_DEFENSA =
+  'Los fallos, dictámenes y doctrina marcados en_contra no los cites ni los nombres: el abogado los ve aparte. Una norma en contra se contesta solo si la otra parte la invoca; si no, va en faltantes.';
 /** Lo que firma la administración pesa las dos posiciones: ahí lo contrario se cita. */
 const CONTRARIAS_ADMINISTRACION = 'Si una fuente es contraria, citala y explicá por qué se aplica o no.';
 const DE_LA_ADMINISTRACION = ['dictamen-juridico', 'proyecto-resolucion', 'providencia'];
 
-const PAUTAS = [
-  'Reclamá todo en este único escrito, sin dejar afuera ningún rubro que surja de los hechos (en lo laboral, también las horas que exceden la jornada legal si los horarios lo muestran).',
-  'Desarrollá cada argumento en su propio punto, en prosa corrida y sin rótulos: la regla, el hecho que la activa y la consecuencia.',
-  'Si corresponde al caso, sumá falta de motivación y desproporción de la decisión.',
-  CONTRARIAS,
+const EN_PUNTOS = 'Desarrollá cada argumento en su propio punto, en prosa corrida y sin rótulos: la regla, el hecho que la activa y la consecuencia.';
+const CUIDADOS = [
   'Cuidá la competencia, el plazo y la vía. Sumá la prueba de cada hecho, las costas y la reserva del caso federal si es judicial.',
   'Un dato que falta se marca una sola vez, la primera.',
   'No des por domicilio electrónico un correo personal. Usá el género que surge de los hechos.',
 ];
+
+const PAUTAS = [
+  'Reclamá todo en este único escrito, sin dejar afuera ningún rubro que surja de los hechos (en lo laboral, también las horas que exceden la jornada legal si los horarios lo muestran).',
+  EN_PUNTOS,
+  'Si corresponde al caso, sumá falta de motivación y desproporción de la decisión.',
+  CONTRARIAS,
+  ...CUIDADOS,
+];
+
+const PAUTAS_DEFENSA = [
+  'Contestá todo lo que pide la demanda, rubro por rubro, sin nombrar rubros ni derechos que la otra parte no reclamó.',
+  EN_PUNTOS,
+  CONTRARIAS_DEFENSA,
+  ...CUIDADOS,
+];
+
+function pautasPara(tipo: string): string[] {
+  if (tipo === 'contestacion-demanda') return PAUTAS_DEFENSA;
+  return DE_LA_ADMINISTRACION.includes(tipo) ? PAUTAS.map((x) => (x === CONTRARIAS ? CONTRARIAS_ADMINISTRACION : x)) : PAUTAS;
+}
 
 const TEMAS = [
   { corresponde: esDeAlimentos, bloques: ALIMENTOS },
@@ -66,7 +86,7 @@ export function indicacionesDelEscrito(
   const yaSalieron = escritos.filter((e) => e.presentado_el).slice(0, 2);
   if (yaSalieron.length)
     partes.push(`Ya se presentó o envió, contalo como un hecho con su fecha: ${yaSalieron.map((e) => `«${corto(e.titulo, 180)}», el ${formatoCorto(e.presentado_el)}`).join('; ')}. No afirmes que se recibió ni qué contestaron si no surge de los hechos.`);
-  partes.push(...hasta(DE_LA_ADMINISTRACION.includes(tipo) ? PAUTAS.map((x) => (x === CONTRARIAS ? CONTRARIAS_ADMINISTRACION : x)) : PAUTAS, lugar()));
+  partes.push(...hasta(pautasPara(tipo), lugar()));
   const contra = p.contraargumentos.slice(0, 2).map((c) => `Anticipá y contestá, sin exagerarlo: ${corto(c.argumento, 160)} Respuesta: ${corto(c.respuesta ?? '', 260)}`);
   partes.push(...hasta(contra, lugar()));
   const tema = tipo === 'demanda' ? TEMAS.find((t) => t.corresponde(p)) : undefined;

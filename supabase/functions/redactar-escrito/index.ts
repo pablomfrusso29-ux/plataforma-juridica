@@ -19,6 +19,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
+import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
 
@@ -200,7 +201,7 @@ async function pedirOtraCorrida(token: string, cuerpo: Record<string, unknown>):
 
 type Lado = 'particular' | 'administracion';
 
-const REDACCIONES: Record<string, { titulo: string; lados: Lado[]; estructura: string }> = {
+const REDACCIONES: Record<string, { titulo: string; lados: Lado[]; estructura: string; reglas?: string }> = {
   'carta-documento': {
     titulo: 'Carta documento o telegrama',
     lados: [],
@@ -265,6 +266,11 @@ const REDACCIONES: Record<string, { titulo: string; lados: Lado[]; estructura: s
     titulo: 'Contestación de demanda',
     lados: [],
     estructura: 'Encabezado con la causa, presentación, negativa general y particular, versión de los hechos, defensas y excepciones, derecho, prueba, petitorio.',
+    reglas: `- Una excepción previa va solo si el defecto surge de la propia demanda, impide de verdad defenderse o terminar el juicio, y hay una norma de la lista que la admite. Si es dudosa, no la opongas: explicala en faltantes con «Confirmá: », con el riesgo de costas.
+- Lo que el cliente tiene que saber por sus propios registros (fechas, pagos, contratos anteriores, categoría, lo que cobraba) se niega solo si un dato del caso respalda la negativa. Si nadie lo confirmó, escribí la negativa con [completar: qué registro hay que mirar], y en faltantes avisá que no se puede negar si el registro dice lo contrario.
+- Lo que se debe aunque prospere la defensa y el cliente no pagó no se rechaza como improcedente: discutí período, base y monto, y poné en faltantes con «Confirmá: » si conviene reconocerlo y pagarlo, por las costas y los intereses.
+- Para cada rubro reclamado, después de la defensa principal, sumá en subsidio lo que limita la condena: período, base de cálculo, topes, pagos a cuenta y prescripción, aclarando que no es un reconocimiento.
+- Si la ley le da a la otra parte algo que no reclamó, no lo nombres en el escrito, ni siquiera en subsidio: va en faltantes con «Confirmá: », con lo que se gana y lo que se arriesga al plantearlo.`,
   },
   'dictamen-juridico': {
     titulo: 'Dictamen jurídico',
@@ -403,7 +409,7 @@ Cómo se escribe:
 - En prosa corrida, como lo escribe un abogado con oficio. No pongas rótulos como «Regla», «Hecho», «Consecuencia», «Objeción» o «Respuesta», ni expliques cómo está armado el argumento.
 - El escrito dice lo que se pide y por qué. Lo que no se reclama, y el motivo, va en faltantes con «Confirmá: », nunca en el texto: no le des letra a la otra parte.
 
-Devolvé el texto completo del escrito, listo para copiar, y en faltantes la lista de lo que quedó para completar. El abogado no ve los números de las respuestas (R1, R2…): en faltantes contá qué se contestó, sin el número.`;
+Devolvé el texto completo del escrito, listo para copiar, y en faltantes la lista de lo que quedó para completar. El abogado no ve los números de las respuestas (R1, R2…): en faltantes contá qué se contestó, sin el número. Faltantes lleva hasta 12 puntos, del más grave al menos grave: primero lo que puede hacer perder el caso o un derecho, después lo que el abogado tiene que decidir y al final lo que falta conseguir. Cada uno en no más de tres oraciones. No repitas ahí un dato suelto que ya marcaste con [completar] en el texto.`;
 
 const ESQUEMA_REDACCION = {
   type: 'object',
@@ -573,7 +579,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const tipo = REDACCIONES[e.tipo];
     const { data: p, error: errorP } = await admin
       .from('problemas')
-      .select('titulo, hechos, pretension, por_que_camino, materia, contraparte, plazos, plazo_sugerido, consulta_id, consultas(relato, fecha, caso_id, clientes(tipo))')
+      .select('titulo, hechos, pretension, por_que_camino, materia, contraparte, plazos, plazo_sugerido, estrategia, decisiones, consulta_id, consultas(relato, fecha, caso_id, clientes(tipo))')
       .eq('id', e.problema_id)
       .single();
     if (errorP || !p) throw errorP ?? new Error('problema');
@@ -618,6 +624,8 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       bloqueDeJurisdiccion(jurisdiccion),
       bloqueDeRespuestas(respuestas),
       e.paso && `Paso de la estrategia: ${e.paso}`,
+      bloqueDeDecisiones(p.estrategia, p.decisiones as Record<string, string> | null),
+      tipo.reglas && `<reglas_de_este_escrito>\n${tipo.reglas}\n</reglas_de_este_escrito>`,
       indicaciones && `<indicaciones_del_abogado>\n${indicaciones}\n</indicaciones_del_abogado>`,
       liquidacion && `<liquidacion>\n${liquidacion}\n</liquidacion>`,
       consulta?.relato?.trim() && `<relato>\n${recortar(consulta.relato, 6000)}\n</relato>`,
