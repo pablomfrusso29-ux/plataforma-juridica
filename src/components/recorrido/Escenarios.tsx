@@ -11,8 +11,9 @@ import { leerDatosLiquidacion } from '@/lib/datos';
 import {
   calcularEscenarios,
   conEscenarios,
-  desdeLaLiquidacion,
+  conLiquidacion,
   escenariosGuardados,
+  ESCENARIOS_VACIO,
   faltaParaEscenarios,
   limpiarEscenarios,
   type DatosEscenarios,
@@ -29,7 +30,7 @@ const pedidos = new Set<string>();
 
 const TITULO = 'Cuánto se arriesga en este juicio';
 
-export function Escenarios({ p, liquidacion, onGuardar }: { p: Problema; liquidacion: DatosLiquidacion | null; onGuardar: (decisiones: Record<string, string>) => Promise<unknown> }) {
+export function Escenarios({ p, liquidacion, liquidacionRevisada, onGuardar }: { p: Problema; liquidacion: DatosLiquidacion | null; liquidacionRevisada: boolean; onGuardar: (decisiones: Record<string, string>) => Promise<unknown> }) {
   const ancha = useEscritorio();
   const guardado = escenariosGuardados(p);
   const [leyendo, setLeyendo] = useState(!guardado && !pedidos.has(p.id));
@@ -45,7 +46,8 @@ export function Escenarios({ p, liquidacion, onGuardar }: { p: Problema; liquida
     setLeyendo(true);
     setError(null);
     try {
-      await guardar(limpiarEscenarios({ ...(await leerDatosLiquidacion(p.id, 'datos_escenarios')), revisado: false }));
+      const leido = limpiarEscenarios({ ...(await leerDatosLiquidacion(p.id, 'datos_escenarios')), revisado: false });
+      await guardar(conLiquidacion(leido, liquidacion, liquidacionRevisada));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -73,7 +75,7 @@ export function Escenarios({ p, liquidacion, onGuardar }: { p: Problema; liquida
   }
 
   const hoy = hoyISO();
-  const d = guardado ?? desdeLaLiquidacion(liquidacion);
+  const d = guardado ?? conLiquidacion(ESCENARIOS_VACIO, liquidacion, liquidacionRevisada);
   const r = calcularEscenarios(d, hoy);
   if (corrigiendo || !r) {
     const falta = faltaParaEscenarios(d, hoy);

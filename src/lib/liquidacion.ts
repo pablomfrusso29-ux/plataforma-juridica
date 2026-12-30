@@ -1,8 +1,8 @@
 // Liquidación por despido en el empleo privado (Ley de Contrato de Trabajo).
 // La cuenta la hace la app con reglas fijas, cada una con su norma: la IA solo
-// lee los datos del caso, y el abogado los corrige. Los textos de la ley son los
-// posteriores a la Ley 27.802 (publicada el 6/3/2026). Lo que no se puede saber
-// con los datos cargados se dice; no se estima.
+// lee los datos del caso, y el abogado los corrige. Usa el texto que regía el día
+// del despido: el de la Ley 27.802 desde el 6/3/2026 y el anterior desde el
+// 9/7/2024. Lo que no se puede saber con los datos cargados se dice; no se estima.
 import { formatoCorto, leerFecha } from './fechas';
 import type { Problema, RespuestaProblema } from './tipos';
 
@@ -52,8 +52,14 @@ export type Liquidacion = {
   avisos: string[];
 };
 
-/** Los textos de la LCT de esta cuenta rigen desde acá. */
+/** Ley 27.802, art. 217: cambió, entre otros, el art. 245 de la LCT. */
 export const REFORMA = '2026-03-06';
+/** Ley 27.742: derogó las multas (arts. 99 y 100) y llevó el período de prueba de tres a seis meses (art. 91). */
+export const LEY_BASES = '2024-07-09';
+export const REGIMEN_SIN_CARGAR = 'el régimen anterior al 9/7/2024, que la app todavía no calcula porque tenía otras multas y otro período de prueba';
+
+/** El texto anterior no tenía piso: lo puso la Corte. */
+export const LIMITE_VIZZOTI = 'El tope no puede bajar la base más de un 33%, según la Corte Suprema en «Vizzoti», 14/9/2004.';
 
 const partes = (iso: string) => iso.split('-').map(Number) as [number, number, number];
 const utc = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
@@ -95,7 +101,7 @@ export function faltaParaLiquidar(d: DatosLiquidacion, hoy: string): string[] {
   if (falta.length) return falta;
   if (d.egreso < d.ingreso) return ['una fecha de egreso posterior al ingreso'];
   if (d.egreso > hoy) return ['una fecha de egreso que ya haya pasado'];
-  if (d.egreso < REFORMA) return ['otra regla: el despido es anterior al 6/3/2026 y regía otro texto de la ley'];
+  if (d.egreso < LEY_BASES) return [REGIMEN_SIN_CARGAR];
   return [];
 }
 
@@ -120,20 +126,22 @@ export function hacerCuenta(d: DatosLiquidacion, hoy: string): Liquidacion {
   const rubros: Rubro[] = [];
   const avisos: string[] = [];
   const sumar = (nombre: string, cuenta: string, norma: string, monto: number) => monto > 0 && rubros.push({ nombre, cuenta, norma, monto: centavos(monto) });
-  const aPrueba = masMeses(d.ingreso, 6) > d.egreso;
+  const reformada = d.egreso >= REFORMA;
+  const mesesAPrueba = d.ingreso < LEY_BASES ? 3 : 6;
+  const aPrueba = masMeses(d.ingreso, mesesAPrueba) > d.egreso;
 
-  if (d.despido && aPrueba) avisos.push('No llega a seis meses: está en período de prueba y no corresponde indemnización por despido, preaviso ni integración (LCT, art. 92 bis), salvo que el empleador haya perdido ese período.');
+  if (d.despido && aPrueba) avisos.push(mesesAPrueba === 3 ? 'No llega a tres meses, el período de prueba que regía cuando ingresó: no corresponde indemnización por despido ni integración (LCT, art. 92 bis, texto de la Ley 25.877). Ese texto obligaba a dar quince días de preaviso y no están en la cuenta.' : 'No llega a seis meses: está en período de prueba y no corresponde indemnización por despido, preaviso ni integración (LCT, art. 92 bis), salvo que el empleador haya perdido ese período.');
   if (d.despido && !aPrueba) {
     const tope = d.promedio_convenio * 3;
     const base = tope > 0 ? Math.min(sueldo, Math.max(tope, sueldo * 0.67)) : sueldo;
     const periodos = Math.max(1, anios + (fraccion ? 1 : 0));
-    sumar('Indemnización por antigüedad', `${pesos(base)} × ${periodos} ${periodos === 1 ? 'período' : 'períodos'}`, 'LCT, art. 245', base * periodos);
+    sumar('Indemnización por antigüedad', `${pesos(base)} × ${periodos} ${periodos === 1 ? 'período' : 'períodos'}`, reformada ? 'LCT, art. 245' : 'LCT, art. 245, texto de la Ley 25.877', base * periodos);
     avisos.push(
       tope > 0
         ? base < sueldo
-          ? `Se aplicó el tope del convenio, que baja la base de ${pesos(sueldo)} a ${pesos(base)} (LCT, art. 245).`
+          ? `Se aplicó el tope del convenio, que baja la base de ${pesos(sueldo)} a ${pesos(base)} (LCT, art. 245).${reformada ? '' : ` ${LIMITE_VIZZOTI}`}`
           : 'El tope del convenio no baja la base.'
-        : 'Falta controlar el tope del convenio (LCT, art. 245). Aunque se aplique, la base no baja del 67% del sueldo.',
+        : `Falta controlar el tope del convenio (LCT, art. 245). ${reformada ? 'Aunque se aplique, la base no baja del 67% del sueldo.' : LIMITE_VIZZOTI}`,
     );
     if (!d.preaviso) {
       const n = anios > 5 || (anios === 5 && masMeses(d.ingreso, 60) < diaSiguiente(d.egreso)) ? 2 : 1;
@@ -173,8 +181,9 @@ export function hacerCuenta(d: DatosLiquidacion, hoy: string): Liquidacion {
     avisos.push('Las horas extra están calculadas sobre el último sueldo dividido 200 horas. Ese divisor es de uso habitual y no surge de una norma cargada: controlalo con el convenio y ajustá los meses con los recibos. No descuenta vacaciones ni licencias.');
   }
   if (d.ingreso < corte) avisos.push(`No se reclaman sueldos, diferencias ni horas extra anteriores al ${formatoCorto(corte)}: pasaron más de dos años (LCT, art. 256). Se cuenta desde hoy, sin sumar suspensiones ni interrupciones.`);
+  if (!reformada && d.despido) avisos.push('El despido es anterior al 6/3/2026: la indemnización usa el texto del art. 245 que regía ese día, no el de la Ley 27.802.');
   if (d.sin_registrar > 0) avisos.push(`La base suma lo que figura en el recibo (${pesos(d.registrado)}) y lo pagado sin registrar (${pesos(d.sin_registrar)}).`);
-  avisos.push('No incluye diferencias con el sueldo del convenio, aguinaldo sobre preaviso, integración y horas extra, vacaciones de años anteriores ni intereses (LCT, art. 276).');
+  avisos.push('No incluye diferencias con el sueldo del convenio, aguinaldo sobre preaviso, integración y horas extra, vacaciones de años anteriores ni actualización e intereses (LCT, art. 276, o Ley 27.802, art. 55, si el juicio ya estaba en trámite el 6/3/2026).');
 
   const subtotal = centavos(rubros.reduce((n, r) => n + r.monto, 0));
   const pagado = Math.max(0, d.pagado);
