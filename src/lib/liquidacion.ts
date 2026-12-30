@@ -53,23 +53,23 @@ export type Liquidacion = {
 };
 
 /** Los textos de la LCT de esta cuenta rigen desde acá. */
-const REFORMA = '2026-03-06';
+export const REFORMA = '2026-03-06';
 
 const partes = (iso: string) => iso.split('-').map(Number) as [number, number, number];
 const utc = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 const dias = (a: string, b: string) => Math.round((utc(b) - utc(a)) / 86_400_000);
 const diasDelMes = (a: number, m: number) => new Date(Date.UTC(a, m, 0)).getUTCDate();
-const masMeses = (iso: string, n: number) => {
+export const masMeses = (iso: string, n: number) => {
   const [a, m, d] = partes(iso);
   const total = a * 12 + (m - 1) + n;
   const [aa, mm] = [Math.floor(total / 12), (total % 12) + 1];
   return `${aa}-${String(mm).padStart(2, '0')}-${String(Math.min(d, diasDelMes(aa, mm))).padStart(2, '0')}`;
 };
-const diaSiguiente = (iso: string) => new Date(utc(iso) + 86_400_000).toISOString().slice(0, 10);
+export const diaSiguiente = (iso: string) => new Date(utc(iso) + 86_400_000).toISOString().slice(0, 10);
 const pesos = (n: number) => `$${(Math.round(n * 100) / 100).toLocaleString('es-AR', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 export { pesos };
-const numero = (n: number) => n.toLocaleString('es-AR', { maximumFractionDigits: 2 });
-const centavos = (n: number) => Math.round(n * 100) / 100;
+export const numero = (n: number) => n.toLocaleString('es-AR', { maximumFractionDigits: 2 });
+export const centavos = (n: number) => Math.round(n * 100) / 100;
 
 /** Años cumplidos y si lo que sobra pasa de tres meses. El último día trabajado cuenta. */
 export function antiguedad(ingreso: string, egreso: string) {
@@ -108,7 +108,11 @@ export function horasExtra(d: Pick<DatosLiquidacion, 'horas_dia' | 'horas_sabado
 }
 
 export function liquidar(d: DatosLiquidacion, hoy: string): Liquidacion | null {
-  if (faltaParaLiquidar(d, hoy).length) return null;
+  return faltaParaLiquidar(d, hoy).length ? null : hacerCuenta(d, hoy);
+}
+
+/** La cuenta sin controlar los datos ni la fecha de la ley: eso lo hace quien la llama. */
+export function hacerCuenta(d: DatosLiquidacion, hoy: string): Liquidacion {
   const sueldo = d.registrado + d.sin_registrar;
   const { anios, fraccion } = antiguedad(d.ingreso, d.egreso);
   const [a, m, dia] = partes(d.egreso);
