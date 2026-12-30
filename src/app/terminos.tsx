@@ -90,7 +90,7 @@ const SECCIONES: SeccionLegal[] = [
     titulo: 'Cambios y ley aplicable',
     parrafos: [
       'Si cambian estos términos, te avisamos en la app con al menos 30 días. Si no estás de acuerdo, podés dar de baja la cuenta antes de que rijan. Cada versión lleva su fecha y podés pedirnos las anteriores.',
-      'Se aplica la ley argentina. [completar: tribunales competentes, sin afectar los que la ley le reconoce al consumidor].',
+      'Se aplica la ley argentina. Los conflictos se resuelven en los juzgados ordinarios de la Provincia de Tierra del Fuego, salvo que la ley le reconozca al consumidor otro tribunal.',
     ],
   },
 ];
