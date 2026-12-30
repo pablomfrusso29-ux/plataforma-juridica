@@ -197,9 +197,9 @@ puntos: uno por cada hecho, rubro, cláusula, planteo jurídico, documento o med
 - tramos: los números de todos los tramos que contesta este punto.
 - peso: «decisivo» si define el juicio o la mayor parte del monto; «importante» si cambia la condena o la prueba; «menor» si es accesorio. Los decisivos son pocos.
 - postura: «niega» si el hecho no ocurrió así o no le consta al cliente; «reconoce» si es cierto y negarlo perjudica o es temerario; «discute» si el hecho puede ser cierto pero no la consecuencia, el monto o el derecho.
-- respuesta: lo que se afirma en la contestación, en no más de cuatro oraciones y listo para desarrollar. Decí qué pasó según el cliente o por qué no corresponde. Resolvelo con lo que el caso ya tiene: no dejes la postura a elección ni escribas «debe verificarse». Este texto va al juez: no pongas dudas, puntos débiles del cliente ni concesiones que nadie pidió. Todo eso va en confirmar.
 - prueba: con qué se prueba, nombrando el papel, el testigo o la pericia del caso. Si no hay ninguna, decí cuál hay que conseguir.
-- confirmar: nota solo para el abogado, que nunca va al escrito: lo que hay que mirar o preguntarle al cliente antes de afirmarlo, y lo que lo perjudica en este punto. Vacío si nada. Lo que el cliente tiene que saber por sus registros (fechas, pagos, contratos, categoría) no se niega sin mirarlos: ponelo acá.
+- confirmar: nota solo para el abogado, que nunca va al escrito: lo que hay que mirar o preguntarle al cliente antes de afirmarlo, y lo que lo perjudica en este punto. Vacío si nada. Lo que el cliente tiene que saber por sus registros (fechas, pagos, contratos, categoría) no se niega sin mirarlos: ponelo acá. Si falta el papel o el dato que prueba un hecho útil, decí cuál es y qué frase se agrega a la respuesta si aparece.
+- respuesta: lo que se afirma en la contestación, en no más de cuatro oraciones y listo para desarrollar. Decí qué pasó según el cliente o por qué no corresponde. Resolvelo con lo que el caso ya tiene: no dejes la postura a elección ni escribas «debe verificarse». Este texto va al juez: no pongas dudas, puntos débiles del cliente ni concesiones que nadie pidió. Todo eso va en confirmar. Tiene que seguir siendo cierta aunque no aparezca nada de lo que pusiste en confirmar: el hecho que depende de un papel, una fecha o un dato que falta no se afirma acá, ni siquiera como «mi parte contestó» o «mi parte pagó», aunque lo haya dicho el cliente. Discutí con lo que sí está, por ejemplo lo que la propia demanda admite.
 - fuentes: las marcas de las fuentes que sostienen la respuesta, como «F3». Vacío si ninguna la sostiene.
 
 fallas: hasta seis cosas que la demanda omite, contradice o pide de más, y que sirven para defenderse. En que, la falla; en sirve, para qué se usa; en tramos, dónde está, o vacío si es algo que falta. Antes de decir que algo falta buscalo en todos los tramos. Si se avisa que la demanda no se leyó entera, no digas que falta nada.
@@ -228,9 +228,10 @@ const ESQUEMA = objeto({
       tramos: numeros,
       peso: { type: 'string', enum: ['decisivo', 'importante', 'menor'] },
       postura: { type: 'string', enum: ['niega', 'reconoce', 'discute'] },
-      respuesta: texto,
       prueba: texto,
+      // Antes que la respuesta: primero se ve qué falta y después se escribe sin afirmarlo.
       confirmar: texto,
+      respuesta: texto,
       fuentes: { type: 'array', items: texto },
     }),
   },
@@ -252,7 +253,7 @@ async function armar(admin: SupabaseClient, claude: Anthropic, problemaId: strin
     const consulta = p.consultas as unknown as { relato: string | null; clientes: { tipo: string } | null } | null;
     const [{ data: docs, error: errorD }, { data: fuentes, error: errorF }, respuestas, jurisdiccion] = await Promise.all([
       admin.from('consulta_documentos').select('id, nombre, texto, estado, error, paginas_total, sin_leer').eq('consulta_id', p.consulta_id).order('created_at'),
-      admin.from('problema_fuentes').select('id, clase, cita, titulo, pasaje, por_que, posicion, regla, texto, decision').eq('problema_id', problemaId).order('orden'),
+      admin.from('problema_fuentes').select('id, clave, clase, cita, titulo, pasaje, por_que, posicion, regla, texto, decision').eq('problema_id', problemaId).order('orden'),
       leerRespuestas(admin, problemaId),
       jurisdiccionDelProblema(admin, problemaId),
     ]);
@@ -312,7 +313,7 @@ async function armar(admin: SupabaseClient, claude: Anthropic, problemaId: strin
     const cuadro = armarCuadro(
       salida,
       tramos,
-      lista.map((f) => ({ id: f.id, texto: [f.cita, f.titulo, f.pasaje, f.regla, f.texto].filter(Boolean).join(' . ') })),
+      lista.map((f) => ({ id: f.id, clave: f.clave, cita: f.cita || f.titulo, texto: [f.cita, f.titulo, f.pasaje, f.regla, f.texto].filter(Boolean).join(' . ') })),
       avisos,
     );
     if (cuadro.puntos.length === 0) {

@@ -3641,7 +3641,7 @@ function cambiosPorRespuestas(cambios: { ref: string; cambio: string }[], respue
 // --- Actualizar la conclusión con lo que se contestó ---------------------------
 
 const PARTES_QUE_CAMBIAN = ['estrategia', 'riesgos', 'contraargumentos', 'plazo'] as const;
-type SalidaActualizar = Required<Pick<SalidaTablero, (typeof PARTES_QUE_CAMBIAN)[number] | 'cambios' | 'decisivas'>> & { partes: (typeof PARTES_QUE_CAMBIAN)[number][] };
+type SalidaActualizar = Required<Pick<SalidaTablero, (typeof PARTES_QUE_CAMBIAN)[number] | 'cambios'>> & { partes: (typeof PARTES_QUE_CAMBIAN)[number][] };
 
 /** La app espera la respuesta, y Supabase corta a los 150 segundos. */
 const MS_PARA_ACTUALIZAR = 135_000;
@@ -3652,8 +3652,7 @@ En este pedido no armás el análisis de nuevo: ya está hecho, en <analisis_act
 - partes: cuáles de estas cuatro cambian: estrategia, riesgos, contraargumentos, plazo. Lista vacía si ninguna. No cambies una parte para mejorar la redacción.
 - estrategia, riesgos y contraargumentos: si la parte cambia, entera, con lo que sigue igual copiado sin tocarlo (los pasos, las opciones y las defensas con su mismo texto y su mismo titulo). Si no cambia, lista vacía.
 - plazo: el que corresponde; si no cambia, el mismo.
-- cambios: acá va una entrada por cada respuesta nueva, también si no cambió nada. Si cambió algo, qué es distinto ahora y por qué. Si no, empezá con «No cambia la conclusión:» y decí por qué. Si la respuesta abre un tema que ninguna fuente de la lista cubre, decilo y terminá con «Conviene analizar de nuevo para buscar fuentes.»
-- decisivas: como en el punto 11, con lo que sigue pendiente.
+- cambios: acá va una entrada por cada respuesta nueva, también si no cambió nada, salvo las que no se pudo saber. Si cambió algo, qué es distinto ahora y por qué. Si no, empezá con «No cambia la conclusión:» y decí por qué. Si la respuesta abre un tema que ninguna fuente de la lista cubre, decilo y terminá con «Conviene analizar de nuevo para buscar fuentes.»
 Las fuentes van con su por qué y su pasaje, no con el texto entero: no atribuyas a una norma o a un fallo nada que no esté ahí.`;
 
 /** Devuelve por qué no se pudo, o null si quedó actualizada. */
@@ -3666,13 +3665,15 @@ async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, pr
   ]);
   if (error ?? errorF) throw error ?? errorF;
   const nuevas = respuestas.filter((x) => !x.usada_el);
-  if (!nuevas.length) return 'No hay respuestas nuevas para tener en cuenta.';
+  // «No se sabe» solo no cambia nada: no se le pregunta a la IA.
+  const conDato = nuevas.filter((x) => !x.sin_dato && x.respuesta.trim());
+  if (!conDato.length) return 'No hay respuestas nuevas para tener en cuenta.';
   const pendientes = await preguntasPendientes(admin, problemaId, respuestas);
   const reglas = reglasDelCaso(jurisdiccion);
   const elegidas = opcionesElegidas(p!.estrategia, (p!.decisiones ?? {}) as Record<string, string>);
   const fuentes = (todas ?? []).filter((f) => f.decision !== 'descartada');
   const esquema = esquemaTablero(reglas.ids, []);
-  const pedidas = [...PARTES_QUE_CAMBIAN, 'cambios', 'decisivas'] as const;
+  const pedidas = [...PARTES_QUE_CAMBIAN, 'cambios'] as const;
   const r = await claude.beta.messages.create(
     {
       ...conModelo(MODELOS_TABLERO.sonnet),
@@ -3717,8 +3718,9 @@ async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, pr
 
   const plazo = cambia('plazo') ? plazoGuardado(s.plazo, reglas.ids) : (p!.plazo_sugerido as ReturnType<typeof plazoGuardado> | null);
   const van: Record<string, unknown> = {
-    cambios: cambiosPorRespuestas(s.cambios, respuestas, new Set(nuevas.map((x) => x.id))),
-    clases_preguntas: conDecisivas(pendientes, s.decisivas),
+    cambios: cambiosPorRespuestas(s.cambios, respuestas, new Set(conDato.map((x) => x.id))),
+    // No marca decisivas nuevas: el abogado ya vio todas las que faltan, y cada vuelta cuesta.
+    clases_preguntas: conDecisivas(pendientes),
   };
   if (cambia('plazo')) van.plazo_sugerido = plazo;
   if (cambia('riesgos')) van.riesgos = sinReferencias(s.riesgos).map((x) => x.trim()).filter(Boolean);

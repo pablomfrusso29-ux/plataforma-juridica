@@ -5,7 +5,7 @@
 // Las cuentas son las de la liquidación. No pone probabilidades ni estima lo que
 // falta: lo dice.
 import { formatoCorto } from './fechas';
-import { centavos, diaSiguiente, hacerCuenta, LIQUIDACION_VACIA, llevaLiquidacion, masMeses, pesos, REFORMA, type DatosLiquidacion, type Rubro } from './liquidacion';
+import { centavos, diaSiguiente, hacerCuenta, LEY_BASES, LIMITE_VIZZOTI, LIQUIDACION_VACIA, llevaLiquidacion, masMeses, pesos, REFORMA, REGIMEN_SIN_CARGAR, type DatosLiquidacion, type Rubro } from './liquidacion';
 import type { Problema } from './tipos';
 
 export type DatosEscenarios = {
@@ -25,7 +25,9 @@ export type DatosEscenarios = {
   diferencias: number;
   diferencias_probables: number;
   pagado: number;
-  /** Lo que hay que sumar por actualización e intereses, en porcentaje. */
+  /** Cuándo empezó el juicio: de eso depende cómo se actualiza. */
+  inicio_juicio: string;
+  /** Un porcentaje cargado a mano, que reemplaza a la cuenta con los índices. */
   actualizacion: number;
   /** El abogado ya miró los datos que leyó la IA. */
   revisado: boolean;
@@ -45,17 +47,24 @@ export const ESCENARIOS_VACIO: DatosEscenarios = {
   diferencias: 0,
   diferencias_probables: 0,
   pagado: 0,
+  inicio_juicio: '',
   actualizacion: 0,
   revisado: false,
   dudas: [],
 };
+
+/** `sumas`: cada parte del rubro con el día en que se debía pagar. */
+export type RubroConFecha = Rubro & { sumas: Suma[] };
+export type Suma = { monto: number; debida: string };
+/** Cuánto valen hoy esas sumas; null si faltan índices. */
+export type Actualizar = (sumas: Suma[]) => number | null;
 
 export type Escenario = {
   id: 'mejor' | 'intermedio' | 'peor';
   nombre: string;
   /** Qué tiene que pasar en el juicio para llegar acá. */
   si: string;
-  rubros: Rubro[];
+  rubros: RubroConFecha[];
   subtotal: number;
   actualizacion: number;
   total: number;
@@ -63,9 +72,6 @@ export type Escenario = {
   alerta: string | null;
 };
 export type Escenarios = { lista: [Escenario, Escenario, Escenario]; avisos: string[] };
-
-/** Antes de la Ley 27.742 regían otras multas y otro período de prueba. */
-const LEY_BASES = '2024-07-09';
 
 export function faltaParaEscenarios(d: DatosEscenarios, hoy: string): string[] {
   const falta: string[] = [];
@@ -76,31 +82,34 @@ export function faltaParaEscenarios(d: DatosEscenarios, hoy: string): string[] {
   const ultimo = [d.ingreso_demanda, d.ingreso_empresa].sort()[1];
   if (d.egreso < ultimo) return ['una fecha de despido posterior al ingreso'];
   if (d.egreso > hoy) return ['una fecha de despido que ya haya pasado'];
-  if (d.egreso < LEY_BASES) return ['otra regla: el despido es anterior al 9/7/2024 y regían otras multas'];
+  if (d.inicio_juicio && (d.inicio_juicio < d.egreso || d.inicio_juicio > hoy)) return ['una fecha de inicio del juicio posterior al despido y que ya haya pasado'];
+  if (d.egreso < LEY_BASES) return [REGIMEN_SIN_CARGAR];
   if (d.vencimiento && (d.vencimiento > d.egreso || d.vencimiento < ultimo)) return ['un vencimiento del contrato entre el ingreso y el despido'];
   return [];
 }
 
 const mes = (iso: string) => iso.slice(0, 7);
 const cuantosMeses = (a: string, b: string) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
+const finDeMes = (iso: string, mas: number) => new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) + mas, 0)).toISOString().slice(0, 10);
 const finDelSemestre = (iso: string) => (iso.slice(5, 7) <= '06' ? `${iso.slice(0, 4)}-06-30` : `${iso.slice(0, 4)}-12-31`);
 
-export function calcularEscenarios(d: DatosEscenarios, hoy: string): Escenarios | null {
+export function calcularEscenarios(d: DatosEscenarios, hoy: string, actualizar?: Actualizar): Escenarios | null {
   if (faltaParaEscenarios(d, hoy).length) return null;
   const empresa = { ingreso: d.ingreso_empresa || d.ingreso_demanda, sueldo: d.sueldo_empresa || d.sueldo_demanda };
   const demanda = { ingreso: d.ingreso_demanda || d.ingreso_empresa, sueldo: d.sueldo_demanda || d.sueldo_empresa };
   const reformada = d.egreso >= REFORMA;
 
-  const cuenta = (parte: typeof empresa, x: Partial<DatosLiquidacion>) =>
-    hacerCuenta({ ...LIQUIDACION_VACIA, ingreso: parte.ingreso, registrado: parte.sueldo, promedio_convenio: d.promedio_convenio, preaviso: d.preaviso, egreso: d.egreso, ...x }, hoy).rubros.map((r) =>
-      !reformada && r.norma === 'LCT, art. 245' ? { ...r, norma: 'LCT, art. 245, texto de la Ley 25.877' } : r,
-    );
-  const uno = (rubros: Rubro[], nombre: string) => rubros.find((r) => r.nombre.startsWith(nombre));
+  const cuenta = (parte: typeof empresa, x: Partial<DatosLiquidacion>): RubroConFecha[] =>
+    hacerCuenta({ ...LIQUIDACION_VACIA, ingreso: parte.ingreso, registrado: parte.sueldo, promedio_convenio: d.promedio_convenio, preaviso: d.preaviso, egreso: d.egreso, ...x }, hoy).rubros.map((r) => ({
+      ...r,
+      sumas: [{ monto: r.monto, debida: x.egreso ?? d.egreso }],
+    }));
+  const uno = (rubros: RubroConFecha[], nombre: string) => rubros.find((r) => r.nombre.startsWith(nombre));
 
   /** Si el contrato siguió después del vencimiento, lo que se devengó en el medio. */
-  function hastaElDespido(parte: typeof empresa): Rubro[] {
+  function hastaElDespido(parte: typeof empresa): RubroConFecha[] {
     if (!d.vencimiento) return [];
-    const salida: Rubro[] = [];
+    const salida: RubroConFecha[] = [];
     const meses = cuantosMeses(d.vencimiento, d.egreso);
     if (meses > 0) {
       salida.push({
@@ -108,27 +117,34 @@ export function calcularEscenarios(d: DatosEscenarios, hoy: string): Escenarios 
         cuenta: `${pesos(parte.sueldo)} × ${meses} ${meses === 1 ? 'mes' : 'meses'}, desde el mes en que la empresa dio por vencido el contrato`,
         norma: 'LCT, arts. 78 y 103',
         monto: centavos(parte.sueldo * meses),
+        sumas: Array.from({ length: meses }, (_, i) => ({ monto: parte.sueldo, debida: finDeMes(d.vencimiento, i) })),
       });
     }
     for (let fin = finDelSemestre(d.vencimiento); fin < d.egreso && mes(fin) !== mes(d.egreso); fin = finDelSemestre(diaSiguiente(fin))) {
       const r = uno(cuenta(parte, { egreso: fin, despido: false }), 'Aguinaldo');
-      if (r) salida.push({ ...r, nombre: `Aguinaldo del ${fin.slice(5, 7) === '06' ? 'primer' : 'segundo'} semestre de ${fin.slice(0, 4)}`, norma: 'LCT, arts. 121 y 122' });
+      if (r) salida.push({ ...r, nombre: `Aguinaldo del ${fin.slice(5, 7) === '06' ? 'primer' : 'segundo'} semestre de ${fin.slice(0, 4)}`, norma: 'LCT, arts. 121 y 122', sumas: [{ monto: r.monto, debida: fin.endsWith('12-31') ? `${fin.slice(0, 4)}-12-18` : fin }] });
     }
     const anio = Number(d.vencimiento.slice(0, 4));
     // Las del año anterior se pueden tomar hasta el 31 de mayo.
     if (Number(d.egreso.slice(0, 4)) === anio + 1 && d.egreso <= `${anio + 1}-05-31`) {
       const r = uno(cuenta(parte, { egreso: `${anio}-12-31`, despido: false }), 'Vacaciones');
-      if (r) salida.push({ ...r, nombre: `Vacaciones de ${anio}, si no las tomó`, norma: 'LCT, arts. 154, 156 y 157' });
+      if (r) salida.push({ ...r, nombre: `Vacaciones de ${anio}, si no las tomó`, norma: 'LCT, arts. 154, 156 y 157', sumas: [{ monto: r.monto, debida: d.egreso }] });
     }
     return salida;
   }
 
-  const armar = (id: Escenario['id'], nombre: string, si: string, rubros: Rubro[], alerta: string | null = null): Escenario => {
-    const subtotal = centavos(Math.max(0, rubros.reduce((n, r) => n + r.monto, 0) - Math.max(0, d.pagado)));
-    const actualizacion = centavos((subtotal * Math.max(0, d.actualizacion)) / 100);
+  let sinActualizar = false;
+  const armar = (id: Escenario['id'], nombre: string, si: string, rubros: RubroConFecha[], alerta: string | null = null): Escenario => {
+    const bruto = rubros.reduce((n, r) => n + r.monto, 0);
+    const subtotal = centavos(Math.max(0, bruto - Math.max(0, d.pagado)));
+    // Lo ya pagado se descuenta en proporción: no se sabe a qué rubro fue ni cuándo.
+    const impaga = bruto > 0 ? subtotal / bruto : 0;
+    const hoyVale = d.actualizacion > 0 ? (subtotal * (100 + d.actualizacion)) / 100 : (actualizar?.(rubros.flatMap((r) => r.sumas.map((x) => ({ ...x, monto: x.monto * impaga })))) ?? null);
+    sinActualizar ||= hoyVale === null;
+    const actualizacion = hoyVale === null ? 0 : centavos(hoyVale - subtotal);
     return { id, nombre, si, rubros, subtotal, actualizacion, total: centavos(subtotal + actualizacion), alerta };
   };
-  const diferencias = (monto: number, cuentaDe: string): Rubro[] => (monto > 0 ? [{ nombre: 'Diferencias salariales y otros rubros', cuenta: cuentaDe, norma: 'LCT, art. 256: dos años', monto: centavos(monto) }] : []);
+  const diferencias = (monto: number, cuentaDe: string): RubroConFecha[] => (monto > 0 ? [{ sumas: [{ monto, debida: d.egreso }], nombre: 'Diferencias salariales y otros rubros', cuenta: cuentaDe, norma: 'LCT, art. 256: dos años', monto: centavos(monto) }] : []);
 
   // Mejor: no hubo despido. Lo final se debe igual y, si venció un plazo fijo, media indemnización.
   const mejor = cuenta(empresa, { egreso: d.vencimiento || d.egreso, despido: false });
@@ -136,7 +152,7 @@ export function calcularEscenarios(d: DatosEscenarios, hoy: string): Escenarios 
   if (d.vencimiento) {
     const unAnio = masMeses(empresa.ingreso, 12) <= diaSiguiente(d.vencimiento);
     const entera = unAnio ? uno(cuenta(empresa, { egreso: d.vencimiento, despido: true }), 'Indemnización') : undefined;
-    if (entera) mejor.unshift({ nombre: 'Media indemnización por vencimiento del plazo', cuenta: `${entera.cuenta} ÷ 2`, norma: 'LCT, arts. 95, 247 y 250', monto: centavos(entera.monto / 2) });
+    if (entera) mejor.unshift({ nombre: 'Media indemnización por vencimiento del plazo', cuenta: `${entera.cuenta} ÷ 2`, norma: 'LCT, arts. 95, 247 y 250', monto: centavos(entera.monto / 2), sumas: [{ monto: entera.monto / 2, debida: d.vencimiento }] });
     if (!d.aviso_vencimiento) alerta = 'No consta el aviso del vencimiento. Sin ese aviso, dado entre uno y dos meses antes, el contrato pasa a ser por tiempo indeterminado, salvo renovación expresa (LCT, art. 94), y este caso no se sostiene.';
   }
 
@@ -146,7 +162,7 @@ export function calcularEscenarios(d: DatosEscenarios, hoy: string): Escenarios 
   const sobre = ['Preaviso', 'Integración'].flatMap((n) => uno(peor, n) ?? []);
   if (sobre.length) {
     const base = sobre.reduce((n, r) => n + r.monto, 0);
-    peor.push({ nombre: 'Aguinaldo sobre preaviso e integración', cuenta: `${pesos(base)} ÷ 12. Es discutible: va solo en el peor caso`, norma: 'LCT, arts. 121 y 232', monto: centavos(base / 12) });
+    peor.push({ nombre: 'Aguinaldo sobre preaviso e integración', cuenta: `${pesos(base)} ÷ 12. Es discutible: va solo en el peor caso`, norma: 'LCT, arts. 121 y 232', monto: centavos(base / 12), sumas: [{ monto: base / 12, debida: d.egreso }] });
   }
   peor.push(...diferencias(d.diferencias, 'Lo que reclama la demanda, sin descontar lo prescripto'));
 
@@ -172,14 +188,16 @@ export function calcularEscenarios(d: DatosEscenarios, hoy: string): Escenarios 
   if (d.vencimiento) avisos.push('Si el último contrato duró menos de un año, se puede discutir que no corresponde la media indemnización (LCT, art. 250). Si hubo contratos sucesivos sin una causa que los justifique, se los toma como uno por tiempo indeterminado (art. 90).');
   avisos.push(
     d.promedio_convenio > 0
-      ? `Se controló el tope del convenio. ${reformada ? 'La base no baja del 67% del sueldo (LCT, art. 245).' : 'La base no baja más de un 33%, según la Corte Suprema en «Vizzoti», 14/9/2004.'}`
+      ? `Se controló el tope del convenio. ${reformada ? 'La base no baja del 67% del sueldo (LCT, art. 245).' : LIMITE_VIZZOTI}`
       : 'Falta controlar el tope del convenio (LCT, art. 245): puede bajar la indemnización por antigüedad.',
   );
   if (!reformada) avisos.push('El despido es anterior al 6/3/2026: la indemnización usa el texto que regía ese día, no el de la Ley 27.802.');
   avisos.push(
     d.actualizacion > 0
       ? `Se sumó un ${d.actualizacion.toLocaleString('es-AR')}% de actualización e intereses, el que cargaste.`
-      : 'Los montos están sin actualizar. La regla general es inflación más 3% anual (LCT, art. 276); si el juicio ya estaba en trámite el 6/3/2026, va el art. 55 de la Ley 27.802. Cargá el porcentaje para sumarlo.',
+      : sinActualizar
+        ? 'Los montos están sin actualizar.'
+        : 'La actualización corre desde que se debía pagar cada suma, con cuatro días hábiles para pagar y sin contar feriados. Las diferencias salariales se cuentan desde el despido, aunque algunas se debían antes: el peor caso puede ser más alto.',
   );
   avisos.push(
     `No incluye costas ni los honorarios de tu parte. Si la empresa pierde con costas, las de primera instancia no pasan del 25% de la condena: hasta ${pesos(centavos(lista[1].total / 4))} en el intermedio y ${pesos(centavos(lista[2].total / 4))} en el peor (LCT, art. 277; según la prensa, hay cautelares que suspenden su texto actual).`,
@@ -193,7 +211,7 @@ export function calcularEscenarios(d: DatosEscenarios, hoy: string): Escenarios 
 /** No es el título de ningún paso ni de una defensa: el servidor no la pasa a la IA. */
 export const CLAVE_ESCENARIOS = 'Cuánto se arriesga (solo para el abogado)';
 
-const FECHAS = ['egreso', 'vencimiento', 'ingreso_demanda', 'ingreso_empresa'] as const;
+const FECHAS = ['egreso', 'vencimiento', 'inicio_juicio', 'ingreso_demanda', 'ingreso_empresa'] as const;
 const NUMEROS = ['sueldo_demanda', 'sueldo_empresa', 'promedio_convenio', 'diferencias', 'diferencias_probables', 'pagado', 'actualizacion'] as const;
 const SI_NO = ['aviso_vencimiento', 'preaviso', 'revisado'] as const;
 
@@ -226,9 +244,25 @@ export function escenariosGuardados(p: Pick<Problema, 'decisiones'>): DatosEscen
 
 export const conEscenarios = (p: Pick<Problema, 'decisiones'>, d: DatosEscenarios): Record<string, string> => ({ ...p.decisiones, [CLAVE_ESCENARIOS]: JSON.stringify(d) });
 
-/** Lo que ya se había cargado para la liquidación, si la IA no pudo leer el caso. */
-export const desdeLaLiquidacion = (l: DatosLiquidacion | null): DatosEscenarios =>
-  l ? { ...ESCENARIOS_VACIO, egreso: l.egreso, ingreso_demanda: l.ingreso, sueldo_demanda: l.registrado + l.sin_registrar, pagado: l.pagado, preaviso: l.preaviso, promedio_convenio: l.promedio_convenio } : ESCENARIOS_VACIO;
+/**
+ * Suma lo que ya estaba cargado para la liquidación, así no se pide de nuevo. Si lo
+ * revisó el abogado, vale más que lo que leyó la IA; si no, solo completa lo que falta.
+ * El sueldo del recibo y el ingreso van del lado de la empresa, que es el cliente.
+ */
+export function conLiquidacion(d: DatosEscenarios, l: DatosLiquidacion | null, revisada: boolean): DatosEscenarios {
+  if (!l) return d;
+  const elegir = <T extends string | number>(leido: T, cargado: T): T => (revisada ? cargado || leido : leido || cargado);
+  return {
+    ...d,
+    egreso: elegir(d.egreso, l.egreso),
+    ingreso_empresa: elegir(d.ingreso_empresa, l.ingreso),
+    sueldo_empresa: elegir(d.sueldo_empresa, l.registrado),
+    sueldo_demanda: d.sueldo_demanda || (l.sin_registrar > 0 ? l.registrado + l.sin_registrar : 0),
+    pagado: elegir(d.pagado, l.pagado),
+    promedio_convenio: elegir(d.promedio_convenio, l.promedio_convenio),
+    preaviso: revisada ? l.preaviso : d.preaviso || l.preaviso,
+  };
+}
 
 /** En un despido, cuando se contesta la demanda. Si se demanda, va la liquidación. */
 export const llevaEscenarios = (p: Pick<Problema, 'materia' | 'titulo' | 'hechos' | 'camino'>, escrito: string | undefined) =>

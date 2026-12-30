@@ -13,6 +13,7 @@ export const INSTRUCCIONES_ESCENARIOS = `Leés un juicio laboral argentino en el
 - sueldo_demanda: el sueldo mensual que la demanda toma de base. sueldo_empresa: el sueldo mensual del último recibo o el que sostiene la empresa.
 - diferencias: el total que la demanda reclama por diferencias salariales, horas extra u otros rubros mensuales, si da una suma. No incluyas indemnizaciones, aguinaldo, vacaciones ni sueldos posteriores al vencimiento del contrato.
 - pagado: lo que la empresa pagó al terminar o después, en total; 0 si se dice que no pagó nada.
+- inicio_juicio: el día en que se presentó la demanda, según el cargo, el sello o el sistema del tribunal; si solo consta la fecha del escrito, esa. No uses la fecha del telegrama, de la conciliación previa ni de la notificación.
 - dudas: hasta 3 frases cortas con lo que haya que confirmar porque los papeles se contradicen. No pongas lo que simplemente falta.`;
 
 const fecha = { type: 'string' } as const;
@@ -29,6 +30,7 @@ const propiedades = {
   sueldo_empresa: numero,
   diferencias: numero,
   pagado: numero,
+  inicio_juicio: fecha,
   dudas: { type: 'array', items: { type: 'string' } },
 } as const;
 
