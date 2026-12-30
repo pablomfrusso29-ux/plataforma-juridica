@@ -611,7 +611,7 @@ export default function RecorridoDelCaso() {
             </Caja>
           ) : null}
           {listo && !confirmado && llevaEscenarios(p, camino?.escrito) ? (
-            <Escenarios key={`e${p.id}`} p={p} liquidacion={liquidacionDe(p).datos} onGuardar={(decisiones) => guardarDecisiones(p.id, decisiones).then(recargar)} />
+            <Escenarios key={`e${p.id}`} p={p} liquidacion={liquidacionDe(p).datos} liquidacionRevisada={!!liquidacionDe(p).guardada && !liquidacionDe(p).guardada?.duda} onGuardar={(decisiones) => guardarDecisiones(p.id, decisiones).then(recargar)} />
           ) : listo && !confirmado && llevaLiquidacion(p) ? <LiquidacionLaboral key={`l${p.id}`} problemaId={p.id} guardada={liquidacionDe(p).guardada} recargar={recargar} /> : null}
           {confirmado && camino ? (
             <Confirmar

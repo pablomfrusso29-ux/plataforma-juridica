@@ -5,7 +5,7 @@ import test from 'node:test';
 import { bloqueDeDecisiones } from '../../supabase/functions/_shared/decisiones';
 import { bloqueDeDefensas } from '../../supabase/functions/_shared/defensas';
 import { ESQUEMA_ESCENARIOS } from '../../supabase/functions/_shared/escenarios';
-import { calcularEscenarios, conEscenarios, desdeLaLiquidacion, escenariosGuardados, ESCENARIOS_VACIO, faltaParaEscenarios, limpiarEscenarios, llevaEscenarios, type DatosEscenarios } from './escenarios';
+import { calcularEscenarios, conEscenarios, conLiquidacion, escenariosGuardados, ESCENARIOS_VACIO, faltaParaEscenarios, limpiarEscenarios, llevaEscenarios, type DatosEscenarios } from './escenarios';
 import { LIQUIDACION_VACIA } from './liquidacion';
 
 const HOY = '2026-12-30';
@@ -103,7 +103,19 @@ test('lo guardado vuelve igual y lo que no se entiende queda vacío', () => {
   assert.deepEqual(escenariosGuardados({ decisiones }), caso);
   assert.equal(escenariosGuardados({ decisiones: {} }), null);
   assert.deepEqual(limpiarEscenarios({ egreso: 'febrero', sueldo_demanda: -1, preaviso: 'sí', dudas: [1, 'Una.'] }), { ...ESCENARIOS_VACIO, dudas: ['Una.'] });
-  assert.equal(desdeLaLiquidacion({ ...LIQUIDACION_VACIA, registrado: 2, sin_registrar: 3 }).sueldo_demanda, 5);
+});
+
+test('lo cargado en la liquidación no se vuelve a pedir', () => {
+  const l = { ...LIQUIDACION_VACIA, ingreso: '2024-04-01', egreso: '2026-02-11', registrado: 1_100_000 };
+  const sinSueldo = { ...caso, sueldo_empresa: 0 };
+  // Sin revisar completa lo que falta; revisado por el abogado, manda.
+  const a = conLiquidacion(sinSueldo, l, false);
+  assert.deepEqual([a.sueldo_empresa, a.egreso, a.ingreso_empresa, a.sueldo_demanda], [1_100_000, '2026-02-10', '2024-03-01', 1_500_000]);
+  const b = conLiquidacion(caso, l, true);
+  assert.deepEqual([b.sueldo_empresa, b.egreso, b.ingreso_empresa, b.sueldo_demanda], [1_100_000, '2026-02-11', '2024-04-01', 1_500_000]);
+  assert.deepEqual(conLiquidacion(caso, null, false), caso);
+  // Alcanza con la liquidación para tener los tres montos.
+  assert.ok(calcularEscenarios(conLiquidacion(ESCENARIOS_VACIO, l, true), HOY));
 });
 
 test('ningún monto llega a quien redacta', () => {
