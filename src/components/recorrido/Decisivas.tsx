@@ -12,12 +12,17 @@ import { guardarRespuestas } from '@/lib/datos';
 import { esperaALaConclusion } from '@/lib/respuestas';
 import type { Problema, RespuestaProblema } from '@/lib/tipos';
 
+import type { DefensaDelCaso } from '../../../supabase/functions/_shared/defensas';
+
+import { DecidirDefensa } from './Defensas';
 import { Caja, Negrita, Parrafo } from './piezas';
 
 export function Decisivas({
   p,
   decisivas,
   otras,
+  porDecidir,
+  onDecidirDefensa,
   respuestas,
   sinUsar,
   actualizando,
@@ -29,6 +34,9 @@ export function Decisivas({
   p: Problema;
   decisivas: PreguntaDecisiva[];
   otras: PreguntaDecisiva[];
+  /** Defensas que admiten deber algo. Elegir no usa IA: el escrito sigue lo elegido. */
+  porDecidir: DefensaDelCaso[];
+  onDecidirDefensa: (titulo: string, va: boolean) => Promise<unknown>;
   respuestas: RespuestaProblema[];
   /** Las guardadas que la conclusión no usó, también las que llegaron por otro lado. */
   sinUsar: number;
@@ -115,6 +123,7 @@ export function Decisivas({
     </View>
   );
 
+  const hayParaActualizar = todas.length > 0 || sinUsar > 0;
   const titulo =
     decisivas.length === 1
       ? 'La pregunta que puede cambiar la decisión'
@@ -122,14 +131,19 @@ export function Decisivas({
         ? 'Las dos preguntas que pueden cambiar la decisión'
         : otras.length > 0
           ? 'Lo que falta saber'
-          : 'Hay datos nuevos para la conclusión';
+          : hayParaActualizar
+            ? 'Hay datos nuevos para la conclusión'
+            : 'Antes de redactar, decidí esto';
   const cuantas = otras.length === 1 ? 'la otra pregunta' : `las otras ${otras.length} preguntas`;
 
   return (
     <Caja
       titulo={titulo}
-      detalle={todas.length > 0 ? 'Contestá todas las que sepas y actualizá una sola vez, al final. Se guardan solas; la IA se usa recién con el botón.' : 'Llegaron después del análisis.'}
+      detalle={todas.length > 0 ? 'Contestá todas las que sepas y actualizá una sola vez, al final. Se guardan solas; la IA se usa recién con el botón.' : hayParaActualizar ? 'Llegaron después del análisis.' : 'El escrito sigue lo que elijas.'}
       tono="elegido">
+      {porDecidir.map((d) => (
+        <DecidirDefensa key={d.titulo} defensa={d} onDecidir={onDecidirDefensa} />
+      ))}
       {decisivas.map(pregunta)}
       {otras.length > 0 ? (
         <View style={{ flexDirection: 'row' }}>
@@ -147,9 +161,11 @@ export function Decisivas({
           <Boton titulo="Contestar todas con un audio o un texto" variante="secundario" chico deshabilitado={actualizando} onPress={onContarTodo} />
         </View>
       ) : null}
-      <View style={{ flexDirection: 'row' }}>
-        <Boton titulo={listas > 1 ? `Actualizar con las ${listas} respuestas` : 'Actualizar la conclusión'} cargando={actualizando} deshabilitado={listas === 0} onPress={actualizar} />
-      </View>
+      {hayParaActualizar ? (
+        <View style={{ flexDirection: 'row' }}>
+          <Boton titulo={listas > 1 ? `Actualizar con las ${listas} respuestas` : 'Actualizar la conclusión'} cargando={actualizando} deshabilitado={listas === 0} onPress={actualizar} />
+        </View>
+      ) : null}
       {actualizando ? <TextoSuave>Revisando la conclusión con tus respuestas. Suele tardar alrededor de un minuto.</TextoSuave> : null}
     </Caja>
   );

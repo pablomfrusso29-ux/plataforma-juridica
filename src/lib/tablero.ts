@@ -262,7 +262,7 @@ function trabajada(f: FuenteProblema): boolean {
 export type GrupoFuentes = { visibles: FuenteProblema[]; descartadas: FuenteProblema[] };
 
 /** Cuántas se muestran por clase: las que elige el servidor (12 normas) más las 8 que puede sumar la estrategia. */
-export const MAXIMO_POR_CLASE: Record<ClaseFuente, number> = { Normativa: 20, Precedentes: 5, Fallos: 5, Doctrina: 5 };
+export const MAXIMO_POR_CLASE: Record<ClaseFuente, number> = { Normativa: 20, Precedentes: 5, Fallos: 10, Doctrina: 5 };
 
 /** Agrupa las fuentes de un problema por clase, sin las que no tienen respaldo. */
 export function agruparPorClase(fuentes: FuenteProblema[], maximos = MAXIMO_POR_CLASE): Record<ClaseFuente, GrupoFuentes> {
@@ -549,7 +549,7 @@ export function armarInforme(args: {
       const defensas = defensasDelCaso(p.estrategia, p.decisiones).filter((d) => !d.sacada);
       if (defensas.length) {
         l.push('### Defensas, en orden');
-        defensas.forEach((d, j) => l.push(`- ${j + 1}. ${d.rol === 'principal' ? 'Principal: ' : d.rol === 'subsidiaria' ? 'En subsidio: ' : ''}${d.titulo}. ${d.sostiene}`));
+        defensas.forEach((d, j) => l.push(`- ${j + 1}. ${d.rol === 'principal' ? 'Principal: ' : d.rol === 'subsidiaria' ? 'En subsidio: ' : ''}${d.titulo}. ${d.sostiene}${d.por_decidir ? ` Admite deber algo: falta decidir si se plantea.` : ''}`));
       }
       if (p.riesgos.length) {
         l.push('### Riesgos');
