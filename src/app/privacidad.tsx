@@ -50,7 +50,7 @@ const SECCIONES: SeccionLegal[] = [
     parrafos: [
       'Mientras la cuenta esté abierta. El abogado puede borrar cada cliente, caso, expediente o audio cuando quiera.',
       'Desde Cuenta, «Borrar la cuenta» elimina en el momento la cuenta, todo lo que cargó el abogado y sus archivos. No se puede deshacer.',
-      'Las copias de seguridad automáticas de la base se reemplazan a los 7 días. Las copias que el responsable guarda cifradas fuera de línea, para poder recuperar el servicio, se hacen todos los días y cada una se borra [completar: a los cuántos días]; los datos de una cuenta borrada no se restauran desde ellas.',
+      'Las copias de seguridad automáticas de la base se reemplazan a los 7 días. Las copias que el responsable guarda cifradas fuera de línea, para poder recuperar el servicio, se hacen una vez por semana y cada una se borra a los 30 días; los datos de una cuenta borrada no se restauran desde ellas.',
     ],
   },
   {
