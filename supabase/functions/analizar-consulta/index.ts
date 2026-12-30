@@ -4272,7 +4272,7 @@ async function controlarRespuesta(admin: SupabaseClient, claude: Anthropic, prob
     },
     { signal: AbortSignal.timeout(MS_PARA_CONTROLAR), maxRetries: 0 },
   );
-  await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: r.model, usos: [r.usage] });
+  await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: r.model, usos: [r.usage], caso: { problema_id: problemaId } });
   if (r.stop_reason === 'refusal') return null;
   const s = salidaCompleta<{ contesta: boolean; otra: string; choca: string }>(r);
   return {
