@@ -2,20 +2,21 @@
 // Arriba van las dos que pueden cambiar lo que conviene hacer. Cada respuesta se
 // guarda sola y sin IA; la conclusión se actualiza una vez, con todas juntas.
 import { useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Item } from '@/components/secciones';
-import { color } from '@/components/tema';
-import { Boton, Campo, TextoSuave } from '@/components/ui';
+import { Boton, TextoSuave } from '@/components/ui';
 import type { PreguntaDecisiva } from '@/lib/clases-preguntas';
-import { guardarRespuestas } from '@/lib/datos';
+import { anotarDuda, guardarRespuestas } from '@/lib/datos';
 import { esperaALaConclusion } from '@/lib/respuestas';
 import type { Problema, RespuestaProblema } from '@/lib/tipos';
 
 import type { DefensaDelCaso } from '../../../supabase/functions/_shared/defensas';
+import { claseDe, opcionesDe } from '../../../supabase/functions/_shared/preguntas';
 
 import { DecidirDefensa } from './Defensas';
-import { Caja, Negrita, Parrafo } from './piezas';
+import { Caja, Parrafo } from './piezas';
+import { AvisosDeRespuesta, CampoDeRespuesta, controlar, dudaDeLaOpcion } from './Respuesta';
 
 export function Decisivas({
   p,
@@ -51,6 +52,7 @@ export function Decisivas({
   /** Los guardados van de a uno: la conclusión se pide recién con todo guardado. */
   const cola = useRef<Promise<boolean>>(Promise.resolve(true));
 
+  const opcionesDeEsta = (q: string) => opcionesDe(p.clases_preguntas ?? [], q);
   const todas = [...decisivas, ...otras];
   const de = (q: string) => respuestas.find((r) => r.pregunta === q);
   const textoDe = (q: string) => textos[q] ?? de(q)?.respuesta ?? '';
@@ -68,7 +70,7 @@ export function Decisivas({
     cola.current = cola.current.then(async () => {
       try {
         await guardarRespuestas(p.id, [{ pregunta: d.pregunta, respuesta, // Es la palabra de quien contesta: decir que sale de un documento haría que el escrito lo ofrezca como prueba.
-        origen: sinDato ? null : 'cliente', ...(sinDato ? { sin_dato: true } : {}) }]);
+        origen: sinDato ? null : 'cliente', ...(sinDato ? { sin_dato: true } : { duda: dudaDeLaOpcion(respuesta, opcionesDeEsta(d.pregunta)) }) }]);
         return true;
       } catch (e) {
         onError(e instanceof Error ? e.message : String(e));
@@ -84,45 +86,63 @@ export function Decisivas({
     if (bien.every(Boolean)) await onActualizar();
   }
 
-  const pregunta = (d: PreguntaDecisiva) => (
-    <View key={d.pregunta} style={{ gap: 6 }}>
-      <Text style={{ fontSize: 17, lineHeight: 24, fontWeight: '700', color: color.texto }}>{d.pregunta}</Text>
-      {d.decide ? (
-        <Parrafo>
-          <Negrita>Qué cambia: </Negrita>
-          {d.decide}
-        </Parrafo>
-      ) : null}
-      <Campo
-        etiqueta="Respuesta"
-        accessibilityLabel={`Respuesta: ${d.pregunta}`}
-        value={textoDe(d.pregunta)}
-        onChangeText={(t) => setTextos({ ...textos, [d.pregunta]: t })}
-        onBlur={async () => {
-          if (cambio(d) && (await guardar(d, textoDe(d.pregunta).trim()))) await recargar();
-        }}
-        editable={!actualizando}
-        multiline
-        maxLength={5000}
-        style={{ minHeight: 48 }}
-      />
-      {textoDe(d.pregunta).trim() ? null : de(d.pregunta)?.sin_dato ? (
-        <TextoSuave>No se sabe</TextoSuave>
-      ) : (
-        <View style={{ flexDirection: 'row' }}>
-          <Boton
-            titulo="No se sabe"
-            accesible={`No se sabe: ${d.pregunta}`}
-            variante="texto"
-            chico
-            onPress={async () => {
-              if (await guardar(d, '', true)) await recargar();
+  /** Guarda y después controla lo escrito, sin frenar lo demás. */
+  async function contestar(d: PreguntaDecisiva, t: string) {
+    const respuesta = t.trim();
+    if (!respuesta || respuesta === (de(d.pregunta)?.respuesta ?? '').trim() || !(await guardar(d, respuesta))) return;
+    await recargar();
+    if (await controlar(p.id, d.pregunta, respuesta, opcionesDeEsta(d.pregunta))) await recargar();
+  }
+
+  const pregunta = (d: PreguntaDecisiva) => {
+    const r = de(d.pregunta);
+    const opciones = opcionesDeEsta(d.pregunta);
+    const vacia = !textoDe(d.pregunta).trim();
+    return (
+      <View key={d.pregunta} style={{ gap: 6 }}>
+        <CampoDeRespuesta
+          grande
+          pregunta={d.pregunta}
+          porque={claseDe(p.clases_preguntas ?? [], d.pregunta)?.porque}
+          queCambia={d.decide}
+          opciones={opciones}
+          valor={textoDe(d.pregunta)}
+          sinDato={vacia && !!r?.sin_dato}
+          editable={!actualizando}
+          onValor={(t) => setTextos((ya) => ({ ...ya, [d.pregunta]: t }))}
+          onListo={(t) => contestar(d, t)}
+          onSinDato={async () => {
+            if (await guardar(d, '', true)) await recargar();
+          }}
+        />
+        {r && !cambio(d) ? (
+          <AvisosDeRespuesta
+            respuesta={r}
+            opciones={opciones}
+            onDejar={async () => {
+              await anotarDuda(p.id, { pregunta: d.pregunta, respuesta: r.respuesta }, null).catch((e) => onError(e instanceof Error ? e.message : String(e)));
+              await recargar();
             }}
           />
-        </View>
-      )}
-    </View>
-  );
+        ) : null}
+        {!vacia || opciones.length ? null : r?.sin_dato ? (
+          <TextoSuave>No se sabe</TextoSuave>
+        ) : (
+          <View style={{ flexDirection: 'row' }}>
+            <Boton
+              titulo="No se sabe"
+              accesible={`No se sabe: ${d.pregunta}`}
+              variante="texto"
+              chico
+              onPress={async () => {
+                if (await guardar(d, '', true)) await recargar();
+              }}
+            />
+          </View>
+        )}
+      </View>
+    );
+  };
 
   const hayParaActualizar = todas.length > 0 || sinUsar > 0;
   const titulo =
