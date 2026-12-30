@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BuscarPorVoces } from '@/components/BuscarPorVoces';
 import { PanelDocumento } from '@/components/CitaVerificable';
+import { PasosDeOpcion } from '@/components/PasosDeOpcion';
 import { Enlace, Item } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Boton, Etiqueta, TextoSuave, estilos, useEscritorio } from '@/components/ui';
@@ -73,6 +74,7 @@ export function Evaluar({
           {principal ? loQueSigue(principal).paso : (camino?.paso ?? 'El análisis no propuso ningún paso')}
         </Text>
         {principal && loQueSigue(principal).detalle ? <Parrafo>{loQueSigue(principal).detalle}</Parrafo> : null}
+        {principal ? <PasosDeOpcion pasos={loQueSigue(principal).pasos} /> : null}
         {limite ? (
           <Parrafo tinta={color.urgente}>
             <Negrita>
@@ -203,6 +205,7 @@ export function Opciones({ paso, onElegir }: { paso: PasoAMostrar; onElegir: (ti
             ['Pide', o.requiere],
             ['A favor', o.a_favor],
             ['En contra', o.en_contra],
+            ['Cómo', o.detalle],
           ].map(([t, x]) =>
             x ? (
               <Parrafo key={t}>
@@ -211,6 +214,7 @@ export function Opciones({ paso, onElegir }: { paso: PasoAMostrar; onElegir: (ti
               </Parrafo>
             ) : null,
           )}
+          <PasosDeOpcion pasos={o.pasos} titulo={o.titulo} />
           <View style={{ flexDirection: 'row' }}>
             <Boton titulo="Elegir este" accesible={`Elegir: ${o.titulo}`} variante="secundario" chico onPress={() => onElegir(o.titulo)} />
           </View>
@@ -240,13 +244,14 @@ function OtrosCaminos({
       {pasos.length > 0 ? (
         <Caja titulo="Además, en este caso">
           {pasos.map((x) => {
-            const { paso, detalle, escrito } = loQueSigue(x);
+            const { paso, detalle, pasos: enOrden, escrito } = loQueSigue(x);
             return (
               <Item key={x.paso}>
                 <Text selectable style={{ fontSize: 16, lineHeight: 23, fontWeight: '700', color: color.texto }}>
                   {paso}
                 </Text>
                 {detalle ? <Text style={{ fontSize: 15, lineHeight: 22, color: color.textoSuave }}>{detalle}</Text> : null}
+                <PasosDeOpcion pasos={enOrden} />
                 {x.opciones.length > 0 ? <Opciones paso={x} onElegir={(o) => onElegirOpcion(x.paso, o)} /> : null}
                 {escrito && (x.opciones.length === 0 || x.elegida) ? <Enlace texto={`Elegir este: ${buscarRedaccion(escrito)?.titulo ?? 'escrito'}`} onPress={() => onCamino({ escrito, paso })} /> : null}
               </Item>
