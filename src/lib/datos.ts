@@ -791,8 +791,8 @@ export async function pedirRedaccion(datos: {
 }
 
 /** Las fechas, los montos y los horarios que la IA encuentra en el caso. La cuenta la hace la app. */
-export async function leerDatosLiquidacion(problemaId: string): Promise<Record<string, unknown>> {
-  const { data, error } = await supabase.functions.invoke('redactar-escrito', { body: { accion: 'datos_liquidacion', problema_id: problemaId } });
+export async function leerDatosLiquidacion(problemaId: string, accion: 'datos_liquidacion' | 'datos_escenarios' = 'datos_liquidacion'): Promise<Record<string, unknown>> {
+  const { data, error } = await supabase.functions.invoke('redactar-escrito', { body: { accion, problema_id: problemaId } });
   if (error || !data?.datos) throw new Error('La IA no pudo leer los datos del caso. Cargalos acá abajo.');
   return data.datos as Record<string, unknown>;
 }

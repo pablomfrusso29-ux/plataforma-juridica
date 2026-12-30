@@ -6,6 +6,9 @@
 //     suman a las fuentes del problema. La liquidación viene calculada por la app.
 //   { escrito_id, accion: 'redactar_seguir', desde }
 //     Sigue un escrito que no entró en una corrida.
+//   { problema_id, accion: 'datos_escenarios' }
+//     Lee lo que pide la demanda laboral y lo que dice la empresa, para el cuadro
+//     de cuánto se arriesga. Es solo para el abogado: no llega al escrito.
 //   { problema_id, accion: 'datos_liquidacion' }
 //     Lee del caso las fechas, los montos y los horarios para la liquidación
 //     laboral. No calcula ni guarda nada: la cuenta la hace la app.
@@ -22,6 +25,7 @@ import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-
 import { avisosDelCuadro, bloqueDelCuadro, sacarMarcas, type CambiosDelCuadro, type Cuadro } from '../_shared/cuadro.ts';
 import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
 import { bloqueDeDefensas, llevaDefensas } from '../_shared/defensas.ts';
+import { ESQUEMA_ESCENARIOS, INSTRUCCIONES_ESCENARIOS } from '../_shared/escenarios.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
 import { documentosParaRedactar } from '../_shared/lectura.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
@@ -632,7 +636,8 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       `Fecha de hoy: ${String(e.created_at).slice(0, 10)}`,
       bloqueDeVencimientos(vencimientos),
       bloqueDeJurisdiccion(jurisdiccion),
-      bloqueDeRespuestas(respuestas),
+      // Al contestar, los datos para calcular el reclamo no van: sería hacerle la cuenta al actor.
+      bloqueDeRespuestas(e.tipo === 'contestacion-demanda' ? respuestas.filter((r) => r.pregunta !== 'Datos para la liquidación') : respuestas),
       e.paso && `Paso de la estrategia: ${e.paso}`,
       bloqueDeDecisiones(p.estrategia, p.decisiones as Record<string, string> | null),
       llevaDefensas(p.estrategia, e.tipo) && bloqueDeDefensas(p.estrategia, p.decisiones as Record<string, string> | null),
@@ -777,23 +782,36 @@ const ESQUEMA_DATOS = {
   },
 } as const;
 
-async function datosDeLiquidacion(admin: SupabaseClient, claude: Anthropic, problemaId: string, userId: string) {
+async function datosDeLiquidacion(admin: SupabaseClient, claude: Anthropic, problemaId: string, userId: string, escenarios: boolean) {
   const [{ data: p, error }, respuestas] = await Promise.all([
-    admin.from('problemas').select('titulo, hechos, consultas(relato, fecha)').eq('id', problemaId).single(),
+    admin.from('problemas').select('titulo, hechos, consulta_id, consultas(relato, fecha)').eq('id', problemaId).single(),
     leerRespuestas(admin, problemaId),
   ]);
   if (error || !p) throw error ?? new Error('problema');
   const consulta = p.consultas as unknown as { relato: string | null; fecha: string } | null;
+  // Lo que se reclama está en la demanda, que suele venir como documento.
+  const { data: docs, error: errorD } = escenarios ? await admin.from('consulta_documentos').select('nombre, texto').eq('consulta_id', p.consulta_id).order('created_at') : { data: [], error: null };
+  if (errorD) throw errorD;
+  const conTexto = (docs ?? []).filter((d) => d.texto?.trim());
+  const porDocumento = Math.floor(60_000 / Math.max(1, conTexto.length));
   const r = await claude.beta.messages.create(
     {
       model: MODELO_DATOS,
       max_tokens: 6000,
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA_DATOS } },
-      system: INSTRUCCIONES_DATOS,
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: escenarios ? ESQUEMA_ESCENARIOS : ESQUEMA_DATOS } },
+      system: escenarios ? INSTRUCCIONES_ESCENARIOS : INSTRUCCIONES_DATOS,
       messages: [
         {
           role: 'user',
-          content: [`Problema: ${p.titulo}`, p.hechos && `Hechos: ${p.hechos}`, bloqueDeRespuestas(respuestas), consulta?.relato?.trim() && `<relato>\n${recortar(consulta.relato, 12000)}\n</relato>`].filter(Boolean).join('\n\n'),
+          content: [
+            `Problema: ${p.titulo}`,
+            p.hechos && `Hechos: ${p.hechos}`,
+            bloqueDeRespuestas(respuestas),
+            consulta?.relato?.trim() && `<relato>\n${recortar(consulta.relato, 12000)}\n</relato>`,
+            ...conTexto.map((d) => `<documento nombre="${String(d.nombre).replace(/["<>]/g, '')}">\n${recortar(d.texto!, porDocumento)}\n</documento>`),
+          ]
+            .filter(Boolean)
+            .join('\n\n'),
         },
       ],
     },
@@ -843,18 +861,19 @@ Deno.serve(async (req) => {
     return enSegundoPlano(redactar(admin, claude, cuerpo.escrito_id, userId, token, true), { estado: 'siguiendo' });
   }
 
-  if (cuerpo.accion !== 'redactar' && cuerpo.accion !== 'datos_liquidacion') return responder(400, { error: 'Acción desconocida.' });
+  const escenarios = cuerpo.accion === 'datos_escenarios';
+  if (cuerpo.accion !== 'redactar' && cuerpo.accion !== 'datos_liquidacion' && !escenarios) return responder(400, { error: 'Acción desconocida.' });
   if (!esUuid(cuerpo.problema_id)) return responder(400, { error: 'Falta problema_id.' });
-  const tope = await pedirIA(admin, userId, { accion: cuerpo.accion, grupo: 'analisis', problemaId: cuerpo.problema_id });
+  const tope = await pedirIA(admin, userId, { accion: String(cuerpo.accion), grupo: 'analisis', problemaId: cuerpo.problema_id });
   if (tope) return responder(429, { error: tope });
   const { data: problema } = await admin.from('problemas').select('id').eq('id', cuerpo.problema_id).in('user_id', colegas).maybeSingle();
   if (!problema) return responder(404, { error: 'El problema no existe o no es tuyo.' });
 
-  if (cuerpo.accion === 'datos_liquidacion') {
+  if (cuerpo.accion !== 'redactar') {
     try {
-      return responder(200, { datos: await datosDeLiquidacion(admin, claude, cuerpo.problema_id, userId) });
+      return responder(200, { datos: await datosDeLiquidacion(admin, claude, cuerpo.problema_id, userId, escenarios) });
     } catch (err) {
-      console.error('datos_liquidacion', detalleDeError(err));
+      console.error(cuerpo.accion, detalleDeError(err));
       return responder(502, { error: 'La IA no pudo leer los datos para la liquidación. Cargalos a mano o probá de nuevo.' });
     }
   }
