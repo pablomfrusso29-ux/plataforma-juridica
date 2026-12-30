@@ -352,6 +352,25 @@ function funcionDelServidor(nombre: string, con: string[] = []) {
   return new Function(`${js}; return ${nombre};`)();
 }
 
+test('los lugares que dejan libres los fallos locales los toman los de otras provincias', () => {
+  const repartir = funcionDelServidor('repartirFallos', ['juntarFallos']);
+  const lugares = { total: 15, nacion: 4, otras: 3, otrasSiSobra: 8 };
+  const serie = (letra: string, n: number) => Array.from({ length: n }, (_, i) => ({ fallo_id: `${letra}${i + 1}`, pagina: 1 }));
+  const cuenta = (filas: { fallo_id: string }[], letra: string) => new Set(filas.filter((f) => f.fallo_id.startsWith(letra)).map((f) => f.fallo_id)).size;
+  // Sin fallos locales del tema, entran hasta ocho de otras provincias.
+  const pocos = repartir([], { local: [serie('l', 1)], nacion: [serie('n', 9)], otra: [serie('o', 12)] }, lugares);
+  assert.deepEqual(['l', 'n', 'o'].map((x) => cuenta(pocos, x)), [1, 4, 8]);
+  // Con locales de sobra, todo sigue como antes: el total no crece.
+  const muchos = repartir([], { local: [serie('l', 20)], nacion: [serie('n', 9)], otra: [serie('o', 12)] }, lugares);
+  assert.deepEqual(['l', 'n', 'o'].map((x) => cuenta(muchos, x)), [8, 4, 3]);
+  // La búsqueda con los hechos del caso, que va última, vale doble.
+  const [a, b, h] = ['a', 'b', 'h'].map((fallo_id) => ({ fallo_id, pagina: 1 }));
+  assert.equal(repartir([], { local: [], nacion: [], otra: [[a], [b], [h]] }, lugares)[0].fallo_id, 'h');
+  // Los tres primeros van con sus dos páginas; los que entran por lugar libre, con una.
+  const dobles = serie('o', 5).flatMap((f) => [f, { ...f, pagina: 2 }]);
+  assert.equal(repartir([], { local: [], nacion: [], otra: [dobles] }, lugares).length, 3 * 2 + 2);
+});
+
 test('los fallos de todas las cuestiones se juntan sin perder los que ya estaban', () => {
   const juntar = funcionDelServidor('juntarFallos');
   const f = (fallo_id: string, pagina = 1) => ({ fallo_id, pagina });
