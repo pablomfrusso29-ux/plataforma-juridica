@@ -2,8 +2,9 @@
 
 App para abogados, en celular y web: clientes y casos (con o sin expediente), cálculo de plazos,
 escritos precargados, buscador jurídico por voz, Resolver un caso y toma de
-apuntes de entrevistas. La desarrollan Pablo Russo y Claude. Primera
-jurisdicción: Tierra del Fuego.
+apuntes de entrevistas. La desarrollan Pablo Russo y Claude. Pensada para varias
+provincias, que se suman por tandas: Tierra del Fuego, Mendoza, Córdoba, Buenos
+Aires y la Ciudad de Buenos Aires.
 
 **Etapa actual (2 de 6): plazos.** Sobre la base (ingreso de usuarios,
 expedientes, partes, movimientos con adjuntos, notas y vencimientos), el motor
