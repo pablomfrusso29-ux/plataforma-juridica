@@ -67,7 +67,8 @@ export function Decisivas({
   function guardar(d: PreguntaDecisiva, respuesta: string, sinDato = false): Promise<boolean> {
     cola.current = cola.current.then(async () => {
       try {
-        await guardarRespuestas(p.id, [{ pregunta: d.pregunta, respuesta, origen: sinDato ? null : d.quien === 'cliente' ? 'cliente' : 'documento', ...(sinDato ? { sin_dato: true } : {}) }]);
+        await guardarRespuestas(p.id, [{ pregunta: d.pregunta, respuesta, // Es la palabra de quien contesta: decir que sale de un documento haría que el escrito lo ofrezca como prueba.
+        origen: sinDato ? null : 'cliente', ...(sinDato ? { sin_dato: true } : {}) }]);
         return true;
       } catch (e) {
         onError(e instanceof Error ? e.message : String(e));
