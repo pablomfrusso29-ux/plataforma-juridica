@@ -15,6 +15,7 @@ import type { CuadroProblema, DocumentoConsulta, FuenteProblema, Problema } from
 
 import {
   conCambio,
+  conEleccion,
   fuenteDelCuadro,
   documentosDeLaDemanda,
   LARGO_RESPUESTA,
@@ -114,9 +115,20 @@ export function CuadroDemanda({
 
   const puntos = puntosDelCuadro(cuadro, guardado.cambios);
   const porConfirmar = puntos.filter((x) => x.confirmar).length;
+  const preguntas = puntos.filter((x) => x.pendiente);
   return (
     <Caja titulo={TITULO}>
       <Parrafo>{resumenDelCuadro(puntos)} El escrito los sigue y te avisa si alguno queda sin contestar.</Parrafo>
+      {preguntas.length > 0 ? (
+        <View style={{ gap: 14 }}>
+          <Parrafo tinta={semaforo.amarillo.texto}>
+            {preguntas.length === 1 ? 'Antes de redactar, contestá esta pregunta.' : `Antes de redactar, contestá estas ${preguntas.length} preguntas.`} Cada una ya trae la respuesta para el sí y para el no. No usan IA. Lo que no contestes queda para completar en el escrito.
+          </Parrafo>
+          {preguntas.map((x) => (
+            <PreguntaDelPunto key={x.id} x={x} onElegir={(e) => onCambios(conEleccion(cuadro, guardado.cambios, x.id, e))} />
+          ))}
+        </View>
+      ) : null}
       {porConfirmar > 0 ? <Parrafo tinta={semaforo.amarillo.texto}>{porConfirmar === 1 ? 'Hay 1 punto con algo para confirmar.' : `Hay ${porConfirmar} puntos con algo para confirmar.`}</Parrafo> : null}
       {cuadro.sueltos.length > 0 ? (
         <Parrafo tinta={semaforo.amarillo.texto}>{cuadro.sueltos.length === 1 ? 'Una parte de la demanda no quedó en ningún punto.' : `${cuadro.sueltos.length} partes de la demanda no quedaron en ningún punto.`}</Parrafo>
@@ -196,6 +208,7 @@ export function CuadroEntero({
                 fuentes={textoDeFuentes(cuadro, x.fuentes, fuentes)}
                 editando={editando === x.id}
                 onEditar={(si) => setEditando(si ? x.id : null)}
+                onElegir={(e) => onCambios(conEleccion(cuadro, cambios, x.id, e))}
                 onGuardar={async (nuevo) => {
                   if (await onCambios(conCambio(cuadro, cambios, x.id, nuevo))) setEditando(null);
                 }}
@@ -254,6 +267,37 @@ function textoDeFuentes(cuadro: Cuadro, ids: string[], actuales: FuenteProblema[
 
 const TONO: Record<Postura, 'urgente' | 'ok' | 'primario'> = { niega: 'urgente', reconoce: 'ok', discute: 'primario' };
 
+/** Lo que solo sabe el cliente: se elige y el punto toma la respuesta que ya está escrita. */
+function PreguntaDelPunto({ x, onElegir }: { x: PuntoAMostrar; onElegir: (elegida: 'si' | 'no') => Promise<unknown> }) {
+  const [guardando, setGuardando] = useState<'si' | 'no' | null>(null);
+  if (!x.consulta) return null;
+  const elegir = async (e: 'si' | 'no') => {
+    setGuardando(e);
+    await onElegir(e);
+    setGuardando(null);
+  };
+  return (
+    <View style={{ gap: 8 }}>
+      <Text selectable style={{ fontSize: 17, lineHeight: 24, fontWeight: '700', color: color.texto }}>
+        {x.consulta.texto}
+      </Text>
+      {(['si', 'no'] as const).map((e) => (
+        <View key={e} style={{ gap: 6, padding: 12, borderRadius: radio.chico, borderWidth: 1, borderColor: color.borde }}>
+          <Parrafo>
+            <Negrita>
+              {e === 'si' ? 'Si es que sí' : 'Si es que no'}, {NOMBRE_POSTURA[x.consulta![e].postura].toLowerCase()}:{' '}
+            </Negrita>
+            {x.consulta![e].respuesta}
+          </Parrafo>
+          <View style={{ flexDirection: 'row' }}>
+            <Boton titulo={e === 'si' ? 'Sí' : 'No'} accesible={`${e === 'si' ? 'Sí' : 'No'}: ${x.consulta!.texto}`} variante="secundario" chico cargando={guardando === e} deshabilitado={!!guardando} onPress={() => elegir(e)} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function Punto({
   x,
   numero,
@@ -261,6 +305,7 @@ function Punto({
   fuentes,
   editando,
   onEditar,
+  onElegir,
   onGuardar,
 }: {
   x: PuntoAMostrar;
@@ -270,6 +315,7 @@ function Punto({
   fuentes: string;
   editando: boolean;
   onEditar: (si: boolean) => void;
+  onElegir: (elegida: 'si' | 'no' | null) => Promise<unknown>;
   onGuardar: (nuevo: { postura: Postura; respuesta: string }) => Promise<void>;
 }) {
   const columna = { flex: ancha ? 1 : undefined, minWidth: 0, gap: 8, padding: 16 } as const;
@@ -298,7 +344,8 @@ function Punto({
             <Editar x={x} onCancelar={() => onEditar(false)} onGuardar={onGuardar} />
           ) : (
             <>
-              <TextoSuave>{x.corregido ? 'Le contestamos (lo corregiste vos)' : 'Le contestamos'}</TextoSuave>
+              {x.pendiente ? <PreguntaDelPunto x={x} onElegir={onElegir} /> : null}
+              <TextoSuave>{x.pendiente ? 'Le contestamos, sin contar lo que falta que respondas' : x.elegida ? 'Le contestamos, según lo que respondiste' : x.corregido ? 'Le contestamos (lo corregiste vos)' : 'Le contestamos'}</TextoSuave>
               <Parrafo>{x.respuesta}</Parrafo>
               {x.prueba ? (
                 <Parrafo>
@@ -310,7 +357,7 @@ function Punto({
                 <Negrita>Norma o fallo: </Negrita>
                 {fuentes}
               </Parrafo>
-              {x.confirmar || (x.norma_sin_fuente && !x.corregido) ? (
+              {x.confirmar || (x.norma_sin_fuente && (!x.corregido || x.elegida)) ? (
                 <View style={{ gap: 4, padding: 12, borderRadius: radio.chico, borderWidth: 1, borderColor: semaforo.amarillo.borde, backgroundColor: semaforo.amarillo.fondo }}>
                   {x.confirmar ? (
                     <Parrafo tinta={semaforo.amarillo.texto}>
@@ -318,11 +365,12 @@ function Punto({
                       {x.confirmar}
                     </Parrafo>
                   ) : null}
-                  {x.norma_sin_fuente && !x.corregido ? <Parrafo tinta={semaforo.amarillo.texto}>La respuesta nombra una norma que no está en el análisis ni en la demanda. Verificala o sacala.</Parrafo> : null}
+                  {x.norma_sin_fuente && (!x.corregido || x.elegida) ? <Parrafo tinta={semaforo.amarillo.texto}>La respuesta nombra una norma que no está en el análisis ni en la demanda. Verificala o sacala.</Parrafo> : null}
                 </View>
               ) : null}
               <View style={{ flexDirection: 'row' }}>
                 <Boton titulo="Cambiar" accesible={`Cambiar la respuesta: ${x.titulo}`} variante="secundario" chico onPress={() => onEditar(true)} />
+                {x.elegida ? <Boton titulo="Volver a la pregunta" accesible={`Volver a la pregunta: ${x.titulo}`} variante="texto" chico onPress={() => onElegir(null)} /> : null}
               </View>
             </>
           )}

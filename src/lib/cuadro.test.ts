@@ -7,6 +7,7 @@ import {
   avisosDelCuadro,
   bloqueDelCuadro,
   conCambio,
+  conEleccion,
   demandaNumerada,
   documentosDeLaDemanda,
   fuenteDelCuadro,
@@ -129,4 +130,37 @@ test('si el análisis se rehace, la fuente se encuentra por su clave aunque teng
   assert.equal(fuenteDelCuadro(c, 'b', nuevas.slice(0, 1)), null);
   // Los primeros cuadros no guardaban la clave.
   assert.equal(fuenteDelCuadro({ ...c, citadas: undefined }, 'b', nuevas), null);
+});
+
+test('lo que solo sabe el cliente se pregunta, y el punto toma la respuesta elegida', () => {
+  const c = armarCuadro(
+    salida([
+      punto({
+        titulo: 'El telegrama', postura: 'discute', respuesta: 'Se discuten sus efectos.', pregunta: '¿Recibió el telegrama?',
+        si: { postura: 'reconoce', respuesta: 'Se reconoce la recepción.' }, no: { postura: 'niega', respuesta: 'Se niega la recepción (art. 1078).' },
+      }),
+      punto({ titulo: 'Sin las dos respuestas', pregunta: '¿Y esto?', si: { postura: 'niega', respuesta: 'Se niega.' }, no: { postura: 'niega', respuesta: '' } }),
+    ]),
+    tramos,
+    FUENTES,
+  );
+  assert.deepEqual(puntosDelCuadro(c, {}).map((p) => p.pendiente), [true, false]);
+  // Una norma inventada en cualquiera de las dos también se marca.
+  assert.ok(c.puntos[0].norma_sin_fuente);
+  const sin = bloqueDelCuadro(c, {}, () => null);
+  assert.match(sin, /Falta que el abogado conteste: «¿Recibió el telegrama\?»[^\n]*\[completar: Recibió el telegrama\]/);
+  assert.match(avisosDelCuadro(c, {}, ['P1', 'P2'])[0], /^Confirmá: ¿Recibió el telegrama\? El escrito lo dejó para completar/);
+
+  const no = conEleccion(c, {}, 'P1', 'no');
+  assert.deepEqual(puntosDelCuadro(c, no).map((p) => [p.postura, p.elegida, p.pendiente])[0], ['niega', 'no', false]);
+  assert.match(bloqueDelCuadro(c, no, () => null), /Se niega \(lo decidió el abogado\): Se niega la recepción/);
+  assert.ok(!avisosDelCuadro(c, no, ['P1', 'P2']).some((x) => x.includes('telegrama')));
+  assert.deepEqual(conEleccion(c, no, 'P1', null), {});
+  // Corregirlo a mano también la contesta, aunque deje el mismo texto.
+  assert.equal(puntosDelCuadro(c, conCambio(c, {}, 'P1', { postura: 'discute', respuesta: 'Se discuten sus efectos.' }))[0].pendiente, false);
+});
+
+test('el servidor pide la pregunta antes de escribir la respuesta', () => {
+  const fn = readFileSync('supabase/functions/cuadro-demanda/index.ts', 'utf8');
+  assert.match(fn, /confirmar: texto,\s+pregunta: texto,\s+si: OPCION,\s+no: OPCION,\s+respuesta: texto,/);
 });

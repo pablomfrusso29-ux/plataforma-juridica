@@ -8,17 +8,18 @@ import { NOMBRE_MODALIDAD, mesDe, resumenDelMes, vigenteEnMes, type AcuerdoHonor
 import { documentosPendientes, estaConfirmado, pasoParaRetomar, PASOS_RECORRIDO } from './recorrido';
 import type { CaminoJuridico } from './tipos';
 
-export type Via = 'judicial' | 'administrativo' | 'extrajudicial';
+export type Via = 'judicial' | 'administrativo' | 'extrajudicial' | 'contratos';
 
 export const NOMBRE_VIA: Record<Via, string> = {
   judicial: 'Judicial',
   administrativo: 'Administrativo',
   extrajudicial: 'Extrajudicial',
+  contratos: 'Contratos',
 };
 
 const VIA_DEL_CAMINO: Record<CaminoJuridico, Via | null> = {
   intimacion: 'extrajudicial',
-  negociacion_contractual: 'extrajudicial',
+  negociacion_contractual: 'contratos',
   conciliacion: 'extrajudicial',
   accion_judicial: 'judicial',
   contestacion_demanda: 'judicial',
@@ -32,9 +33,13 @@ type ProblemaDeLista = ConsultaDeLista['problemas'][number];
 export function viaDelAsunto(caso: CasoDeLista | null, camino: CaminoJuridico | null): Via | null {
   if (caso?.expedientes.some((e) => e.tipo === 'judicial')) return 'judicial';
   if (caso?.expedientes.some((e) => e.tipo === 'administrativo')) return 'administrativo';
+  // Un caso cargado a mano no tiene camino: vale la materia que escribió el abogado.
+  const deContratos = camino ? camino === 'negociacion_contractual' : /^contratos?$/i.test(caso?.materia?.trim() ?? '');
+  if (caso?.etapa === 'negociacion' && deContratos) return 'contratos';
   if (caso && ['intimacion', 'negociacion', 'mediacion'].includes(caso.etapa)) return 'extrajudicial';
   if (caso?.tipo === 'juicio') return 'judicial';
   if (caso?.tipo === 'sumario' || caso?.tipo === 'mixto') return 'administrativo';
+  if (deContratos) return 'contratos';
   return (camino && VIA_DEL_CAMINO[camino]) ?? (caso?.tipo === 'reclamo_pago' ? 'extrajudicial' : null);
 }
 
@@ -194,7 +199,7 @@ export function numerosDeCartera(lista: ClienteConAsuntos[], cobros: Cobro[], me
     abonados: 0,
     abonadosAlDia: 0,
     abiertos: 0,
-    porVia: { judicial: 0, administrativo: 0, extrajudicial: 0, sin_via: 0 },
+    porVia: { judicial: 0, administrativo: 0, extrajudicial: 0, contratos: 0, sin_via: 0 },
     saldo: {},
     conSaldo: 0,
     sinDocumentos: 0,

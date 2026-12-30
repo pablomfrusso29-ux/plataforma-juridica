@@ -203,7 +203,13 @@ puntos: uno por cada hecho, rubro, cláusula, planteo jurídico, documento o med
 - postura: «niega» si el hecho no ocurrió así o no le consta al cliente; «reconoce» si es cierto y negarlo perjudica o es temerario; «discute» si el hecho puede ser cierto pero no la consecuencia, el monto o el derecho.
 - prueba: con qué se prueba, nombrando el papel, el testigo o la pericia del caso. Si no hay ninguna, decí cuál hay que conseguir.
 - confirmar: nota solo para el abogado, que nunca va al escrito: lo que hay que mirar o preguntarle al cliente antes de afirmarlo, y lo que lo perjudica en este punto. Vacío si nada. Lo que el cliente tiene que saber por sus registros (fechas, pagos, contratos, categoría) no se niega sin mirarlos: ponelo acá. Si falta el papel o el dato que prueba un hecho útil, decí cuál es y qué frase se agrega a la respuesta si aparece.
-- respuesta: lo que se afirma en la contestación, en no más de cuatro oraciones y listo para desarrollar. Decí qué pasó según el cliente o por qué no corresponde. Resolvelo con lo que el caso ya tiene: no dejes la postura a elección ni escribas «debe verificarse». Este texto va al juez: no pongas dudas, puntos débiles del cliente ni concesiones que nadie pidió. Todo eso va en confirmar. Tiene que seguir siendo cierta aunque no aparezca nada de lo que pusiste en confirmar: el hecho que depende de un papel, una fecha o un dato que falta no se afirma acá, ni siquiera como «mi parte contestó» o «mi parte pagó», aunque lo haya dicho el cliente. Discutí con lo que sí está, por ejemplo lo que la propia demanda admite.
+- pregunta: si la respuesta depende de un hecho que el cliente conoce y nadie confirmó, la pregunta que lo resuelve, para contestar sí o no, en no más de veinte palabras y sobre un solo hecho (por ejemplo: «¿La empresa recibió el telegrama del 3 de marzo?»). Vacío si no hace falta. Va siempre, con peso decisivo o importante, cuando:
+  · habría que reconocer algo que perjudica al cliente (que recibió una intimación, que no contestó, que no pagó, que no avisó) y ninguna respuesta ni documento lo dice de ese hecho en particular. Una respuesta general («sí, los contestó», «en distintas sedes») no confirma cada pieza;
+  · habría que negar un hecho propio del cliente que figura como «no se pudo saber» o que nadie contestó;
+  · dos datos del caso se contradicen, aunque uno venga de una carta del cliente.
+  No preguntes lo que el caso ya responde ni lo que no cambia la respuesta. Si varios puntos dependen del mismo hecho, preguntalo en uno solo y en los demás no lo afirmes. Como mucho diez preguntas en todo el cuadro.
+- si y no: la postura y la respuesta de este punto según lo que se conteste, cada una completa y lista para el juez, con las mismas reglas que respuesta. Lo que la ley procesal manda reconocer o negar (los hechos, la autenticidad de los documentos, la recepción de cartas y telegramas) va en forma categórica, sin evasivas. Si la contestación perjudica, reconocé solo ese hecho y discutí sus consecuencias. Si pregunta va vacía, las dos respuestas van vacías.
+- respuesta: lo que se afirma en la contestación, en no más de cuatro oraciones y listo para desarrollar. Decí qué pasó según el cliente o por qué no corresponde. Resolvelo con lo que el caso ya tiene: no dejes la postura a elección ni escribas «debe verificarse». Este texto va al juez: no pongas dudas, puntos débiles del cliente ni concesiones que nadie pidió. Todo eso va en confirmar. Tiene que seguir siendo cierta aunque no aparezca nada de lo que pusiste en confirmar: el hecho que depende de un papel, una fecha o un dato que falta no se afirma acá, ni siquiera como «mi parte contestó» o «mi parte pagó», aunque lo haya dicho el cliente. Discutí con lo que sí está, por ejemplo lo que la propia demanda admite. Repetir lo que el cliente dijo en una carta («mi parte mantiene que se notificó en tiempo y forma») es afirmarlo de nuevo: si otro dato lo contradice o nadie lo respalda, remitite a la carta por su fecha, sin transcribir ese hecho. Si hay pregunta, acá va solo lo que vale con las dos contestaciones: ni reconozcas ni niegues el hecho preguntado.
 - fuentes: las marcas de las fuentes que sostienen la respuesta, como «F3». Vacío si ninguna la sostiene.
 
 fallas: hasta seis cosas que la demanda omite, contradice o pide de más, y que sirven para defenderse. En que, la falla; en sirve, para qué se usa; en tramos, dónde está, o vacío si es algo que falta. Antes de decir que algo falta buscalo en todos los tramos. Si se avisa que la demanda no se leyó entera, no digas que falta nada.
@@ -211,8 +217,8 @@ fallas: hasta seis cosas que la demanda omite, contradice o pide de más, y que 
 aparte: los tramos que no hay que contestar porque son de forma (encabezado, datos del letrado, firma, transcripción de una norma), como rangos desde-hasta con su motivo. Cada tramo tiene que quedar en un punto o aparte. Si dudás, va en un punto. Los planteos de prueba, las reservas, los intereses, las costas y las medidas cautelares se contestan.
 
 Reglas que no se negocian:
-- Usá solo los hechos que te paso. Si nadie sabe algo, no lo afirmes: negalo por no constarle o ponelo en confirmar, según corresponda. Las respuestas del abogado valen más que el relato.
-- Si hay <revision_del_abogado>, seguila. Sobre lo que está SIN DECIDIR no reconozcas ni niegues nada en respuesta, y no pongas marcas: contestá con lo demás y anotá en confirmar qué falta definir.
+- Usá solo los hechos que te paso. Si nadie sabe algo, no lo afirmes. Un hecho ajeno al cliente se niega por no constarle; uno propio, que tiene que saber, va en pregunta. Las respuestas del abogado valen más que el relato.
+- Si hay <revision_del_abogado>, seguila. Sobre lo que está SIN DECIDIR no reconozcas ni niegues nada en respuesta, y no pongas marcas: contestá con lo demás y poné en pregunta qué falta definir, o en confirmar si no es algo que sepa el cliente.
 - Seguí las defensas: no reconozcas en un punto lo que una defensa niega, no plantees las que el abogado sacó y no te contradigas entre puntos.
 - No nombres en respuesta ninguna norma, artículo ni fallo que no esté en las fuentes; podés nombrar los que invoca la demanda. Si una fuente le da la razón a la otra parte en un punto que la demanda plantea, no la niegues: discutí con los hechos y avisalo en confirmar.
 - Si la ley le da a la otra parte algo que no reclamó, no lo pongas.
@@ -223,6 +229,8 @@ Reglas que no se negocian:
 const texto = { type: 'string' } as const;
 const numeros = { type: 'array', items: { type: 'integer' } } as const;
 const objeto = <P extends Record<string, unknown>>(properties: P) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties }) as const;
+const POSTURA = { type: 'string', enum: ['niega', 'reconoce', 'discute'] } as const;
+const OPCION = objeto({ postura: POSTURA, respuesta: texto });
 const ESQUEMA = objeto({
   puntos: {
     type: 'array',
@@ -232,10 +240,13 @@ const ESQUEMA = objeto({
       cita: texto,
       tramos: numeros,
       peso: { type: 'string', enum: ['decisivo', 'importante', 'menor'] },
-      postura: { type: 'string', enum: ['niega', 'reconoce', 'discute'] },
+      postura: POSTURA,
       prueba: texto,
-      // Antes que la respuesta: primero se ve qué falta y después se escribe sin afirmarlo.
+      // Antes que la respuesta: primero se ve qué falta y qué hay que preguntar, y después se escribe sin afirmarlo.
       confirmar: texto,
+      pregunta: texto,
+      si: OPCION,
+      no: OPCION,
       respuesta: texto,
       fuentes: { type: 'array', items: texto },
     }),
@@ -303,7 +314,7 @@ async function armar(admin: SupabaseClient, claude: Anthropic, problemaId: strin
 
     const { mensaje, entera } = await pedirHastaElTope(claude, {
       model: MODELO,
-      max_tokens: 32000,
+      max_tokens: 38_000,
       output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA } },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
