@@ -28,6 +28,12 @@ const FIN_DE_LA_CORRIDA = Date.now() + 385_000;
 const tiempoRestante = () => FIN_DE_LA_CORRIDA - Date.now();
 const seAcaboElTiempo = () => tiempoRestante() <= 0;
 const MS_PARA_PASAR = 10_000;
+/**
+ * Lo más que puede escribir la IA en una corrida, contando lo que razona. A unas
+ * 105 por segundo entra justo antes del corte por tiempo. Más bajo obliga a otro
+ * pedido, que relee todo; más alto corta por tiempo y no deja registrado el consumo.
+ */
+const TOPE_DE_SALIDA = 38_000;
 
 const fetchConLimite: typeof fetch = (entrada, opciones) => {
   if (seAcaboElTiempo()) return Promise.reject(new DOMException('Se acabó el tiempo de la corrida.', 'TimeoutError'));
@@ -646,7 +652,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const avisosAntes = previo ? (e.faltantes as string[]) : [];
     const { mensaje, entera: r } = await pedirHastaElTope(claude, {
       model: MODELO,
-      max_tokens: 32000,
+      max_tokens: TOPE_DE_SALIDA,
       output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA_REDACCION } },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',

@@ -282,7 +282,7 @@ Si alguien pierde el teléfono: panel de Supabase → Authentication → Users �
 
 ## Cupos y costo de IA
 
-Cada llamada a la IA o a la transcripción deja una fila en `uso_ia` (tipo, tokens de entrada y salida, búsquedas web, minutos de audio y modelo), y el plan de cada abogado está en `planes_usuario`. Todos los planes tienen tope por mes calendario y por caso, en la tabla `limites_ia` (migración `20270301000000_topes_ia.sql`, pruebas `95-cupos.sql` y `99zo-topes-ia.sql`):
+Cada llamada a la IA o a la transcripción deja una fila en `uso_ia` (tipo, tokens de entrada y salida, búsquedas web, minutos de audio, modelo y, desde la migración `20270306000000_uso_ia_por_caso.sql`, la consulta y el problema a los que pertenece; prueba `99zu-uso-por-caso.sql`), y el plan de cada abogado está en `planes_usuario`. Todos los planes tienen tope por mes calendario y por caso, en la tabla `limites_ia` (migración `20270301000000_topes_ia.sql`, pruebas `95-cupos.sql` y `99zo-topes-ia.sql`):
 
 | Plan | Análisis y búsquedas | Cédulas | Minutos de audio | Pedidos por caso |
 |---|---|---|---|---|
