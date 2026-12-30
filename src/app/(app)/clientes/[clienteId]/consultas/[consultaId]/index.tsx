@@ -12,6 +12,7 @@ import { ProblemaSinIA } from '@/components/ProblemaSinIA';
 import { Escrito } from '@/components/recorrido/Actuar';
 import { CasoAlCostado } from '@/components/recorrido/CasoAlCostado';
 import { CargarRelato, LoQueFaltaPreguntar } from '@/components/recorrido/Entrevista';
+import { ProvinciaDelCaso } from '@/components/recorrido/ProvinciaDelCaso';
 import { Evaluar, type Camino } from '@/components/recorrido/Evaluar';
 import { Barra, Caja, Parrafo, TituloDelPaso } from '@/components/recorrido/piezas';
 import { LiquidacionLaboral } from '@/components/recorrido/LiquidacionLaboral';
@@ -23,6 +24,7 @@ import { color, noche } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Cargando, Selector, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import {
   actualizarConsulta,
+  jurisdiccionDelExpediente,
   analizarConsulta,
   borrarConsulta,
   cambiarEstadoProblema,
@@ -78,7 +80,9 @@ export default function RecorridoDelCaso() {
   const { clienteId, consultaId } = params;
   const { datos, error, cargando, recargar } = useCarga(async () => {
     const [tablero, audios, documentos] = await Promise.all([obtenerTablero(consultaId), listarEntrevistas({ consultaId }), listarDocumentos(consultaId)]);
-    return tablero && { ...tablero, audios, documentos };
+    if (!tablero) return null;
+    const casos = [tablero.consulta.caso_id, ...tablero.problemas.map((p) => p.caso_id)].filter((x): x is string => !!x);
+    return { ...tablero, audios, documentos, delExpediente: await jurisdiccionDelExpediente([...new Set(casos)]) };
   }, consultaId);
   const ancha = useEscritorio();
   const [ahora, setAhora] = useState(() => Date.now());
@@ -406,6 +410,13 @@ export default function RecorridoDelCaso() {
             recargar={recargar}
             onError={setErrorAccion}
           />
+          {analizando ? null : (
+            <ProvinciaDelCaso
+              consulta={consulta}
+              delExpediente={datos.delExpediente}
+              onCambio={(jurisdiccion) => intentar(() => actualizarConsulta(consultaId, { jurisdiccion }))}
+            />
+          )}
           {analizando ? null : (
             <CargarRelato
               consulta={consulta}

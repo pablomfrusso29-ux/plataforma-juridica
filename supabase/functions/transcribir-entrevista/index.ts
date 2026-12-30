@@ -418,7 +418,7 @@ async function transcribir(
 
 const MODELO_RESUMEN = 'claude-opus-5-5';
 
-const INSTRUCCIONES_RESUMEN = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina.
+const INSTRUCCIONES_RESUMEN = `Sos asistente de un estudio jurídico argentino.
 Te paso la transcripción automática de una entrevista entre un abogado y su cliente, de un audio que el cliente le mandó al abogado (por ejemplo, por WhatsApp) contando su problema, o de un resumen que el abogado dictó después de la entrevista. La transcripción separa a las personas como "Hablante 1", "Hablante 2", etc., puede tener errores de reconocimiento y a veces corta mal los turnos.
 
 Escribí un resumen para la carpeta del caso, en español rioplatense, claro y sin adornos, con estas secciones en este orden. Cada título va solo en su línea, terminado en dos puntos:

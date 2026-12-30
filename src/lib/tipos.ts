@@ -330,6 +330,8 @@ export type Consulta = {
   informe_at: string | null;
   created_at: string;
   updated_at: string;
+  /** Provincia del caso: con ella busca y razona la IA. Falta si la base no tiene la migración. */
+  jurisdiccion?: Jurisdiccion;
   /** Cuándo cambió el relato por última vez. Falta si la base no tiene la migración. */
   relato_at?: string | null;
 };

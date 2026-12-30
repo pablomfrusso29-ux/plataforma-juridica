@@ -27,7 +27,7 @@ export function fechasLimite(p: ConPlazo, hoy: string): FechaLimite[] {
   const pl = plazoDelProblema(p);
   // Lo que tiene que resolver la Administración no es un vencimiento del abogado.
   if (!pl?.resultado || pl.regla.obligado) return [];
-  const { regla, resultado } = pl;
+  const { regla, regimen, resultado } = pl;
   const corto = plazoCortoPorConfirmar(p);
   const fechas: FechaLimite[] = [
     {
@@ -49,7 +49,7 @@ export function fechasLimite(p: ConPlazo, hoy: string): FechaLimite[] {
   }
   const dias = p.plazo_sugerido?.dias_informados;
   if (dias && Number.isInteger(dias) && dias > 0 && dias <= 365 && dias !== regla.dias && dias !== corto?.regla.dias) {
-    const { vencimiento } = calcularPlazo({ notificacion: resultado.notificacion, dias, fuero: regla.fuero, tipoDias: regla.tipoDias });
+    const { vencimiento } = calcularPlazo({ notificacion: resultado.notificacion, dias, regimen, tipoDias: regla.tipoDias });
     fechas.push({
       fecha: vencimiento,
       vencida: vencimiento < hoy,

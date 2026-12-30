@@ -17,6 +17,8 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@1';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
+import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
+
 const MODELO = 'claude-opus-5-5';
 const MODELO_DATOS = 'claude-haiku-5-5';
 const FIN_DE_LA_CORRIDA = Date.now() + 385_000;
@@ -357,7 +359,7 @@ function bloqueDeRespuestas(respuestas: Respuesta[]): string {
   return `<respuestas_del_abogado>\n${lineas.join('\n')}\n</respuestas_del_abogado>`;
 }
 
-const INSTRUCCIONES_REDACCION = `Sos abogado de un estudio jurídico de Tierra del Fuego, Argentina, y redactás el proyecto de un escrito que el abogado del caso va a revisar y firmar. Escribís en español rioplatense jurídico, claro y sin adornos.
+const INSTRUCCIONES_REDACCION = `Sos abogado de un estudio jurídico argentino, y redactás el proyecto de un escrito que el abogado del caso va a revisar y firmar. Escribís en español rioplatense jurídico, claro y sin adornos.
 
 Te paso el tipo de escrito, de qué lado está el cliente, el problema con sus hechos, el paso de la estrategia que motiva el escrito, las indicaciones del abogado y una lista de fuentes del tablero numeradas (F1, F2…), cada una con su cita, por qué aplica y el pasaje verificado.
 
@@ -462,12 +464,21 @@ type Fuente = {
   articulo?: ArticuloBiblioteca;
 };
 
-/** Costas y caso federal: van en toda demanda y en toda contestación. Código Procesal de TDF, art. 78, y Ley 48, art. 14. */
-const DE_TODO_JUICIO = { tipos: ['demanda', 'contestacion-demanda'], articulos: ['ley-tdf-147-078', 'ley-nac-48-014'] };
+/** Costas (código procesal de la jurisdicción) y caso federal (Ley 48, art. 14): van en toda demanda y en toda contestación. */
+const deTodoJuicio = (tipo: string, jurisdiccion: string): string[] =>
+  ['demanda', 'contestacion-demanda'].includes(tipo) ? [...(Object.hasOwn(COSTAS, jurisdiccion) ? [COSTAS[jurisdiccion]] : []), 'ley-nac-48-014'] : [];
+
+/** La provincia del caso: la de su expediente, la de la consulta o la del perfil (ver 20270228000000_provincia_de_cada_caso.sql). */
+async function jurisdiccionDelProblema(admin: SupabaseClient, problemaId: string): Promise<string> {
+  const { data, error } = await admin.rpc('jurisdiccion_del_problema', { p_problema_id: problemaId });
+  // Sin la migración la función no existe y todo sigue como antes. Otro error corta: peor es redactar con las normas de otra provincia.
+  if (error && !['PGRST202', '42883'].includes(error.code)) throw error;
+  return codigoDeJurisdiccion(error ? null : data);
+}
 
 /** Artículos de la guía que no están entre las fuentes ni los descartó el abogado. */
-async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], tipo: string, yaEstan: Set<string | null>): Promise<Fuente[]> {
-  const delTipo = DE_TODO_JUICIO.tipos.includes(tipo) ? DE_TODO_JUICIO.articulos : [];
+async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], tipo: string, jurisdiccion: string, yaEstan: Set<string | null>): Promise<Fuente[]> {
+  const delTipo = deTodoJuicio(tipo, jurisdiccion);
   const ids = [...new Set([...guias.flatMap((g) => g.articulos), ...delTipo])].filter((id) => !yaEstan.has(id));
   if (!ids.length) return [];
   const { data, error } = await admin
@@ -552,7 +563,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       .single();
     if (errorP || !p) throw errorP ?? new Error('problema');
     const consulta = p.consultas as unknown as { relato: string | null; fecha: string; clientes: { tipo: string } | null } | null;
-    const [{ data: todas, error: errorF }, { data: docs }, respuestas, vigentes] = await Promise.all([
+    const [{ data: todas, error: errorF }, { data: docs }, respuestas, vigentes, jurisdiccion] = await Promise.all([
       admin
         .from('problema_fuentes')
         .select('id, clase, cita, titulo, pagina, pasaje, por_que, posicion, regla, texto, decision, fuente_id, orden')
@@ -561,12 +572,13 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       admin.from('consulta_documentos').select('nombre, texto').eq('consulta_id', p.consulta_id).eq('estado', 'listo'),
       leerRespuestas(admin, e.problema_id),
       guiasVigentes(admin),
+      jurisdiccionDelProblema(admin, e.problema_id),
     ]);
     if (errorF) throw errorF;
-    const deLaMateria = guiasDe(vigentes, p.materia);
+    const deLaMateria = guiasDe(vigentes, p.materia).map((g) => guiaPara(g, jurisdiccion));
     const guias = e.tipo === 'demanda' && consulta?.clientes?.tipo !== 'empresa' ? deLaMateria.map(sinParteDelEmpleador) : deLaMateria;
     const fuentes = (todas ?? []) as (Fuente & { decision: string | null; fuente_id: string | null; orden: number | null })[];
-    const lista: Fuente[] = [...fuentes.filter((f) => f.decision !== 'descartada'), ...(await articulosDeGuia(admin, guias, e.tipo, new Set(fuentes.map((f) => f.fuente_id))))];
+    const lista: Fuente[] = [...fuentes.filter((f) => f.decision !== 'descartada'), ...(await articulosDeGuia(admin, guias, e.tipo, jurisdiccion, new Set(fuentes.map((f) => f.fuente_id))))];
     const ultima = Math.max(0, ...fuentes.map((f) => f.orden ?? 0));
 
     const plazo = p.plazo_sugerido as { motivo: string | null } | null;
@@ -585,6 +597,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       plazo?.motivo && `Plazo según el tablero: ${plazo.motivo}`,
       consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`,
       `Fecha de hoy: ${String(e.created_at).slice(0, 10)}`,
+      bloqueDeJurisdiccion(jurisdiccion),
       bloqueDeRespuestas(respuestas),
       e.paso && `Paso de la estrategia: ${e.paso}`,
       indicaciones && `<indicaciones_del_abogado>\n${indicaciones}\n</indicaciones_del_abogado>`,
@@ -593,6 +606,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       ...((docs ?? []) as { nombre: string; texto: string | null }[])
         .filter((d) => d.texto)
         .map((d) => `<documento nombre="${d.nombre.replace(/"/g, "'")}"${d.texto!.length > 6000 ? ' parte="solo el comienzo; lo demás que importa está en las respuestas del abogado"' : ''}>\n${recortar(d.texto, 6000)}\n</documento>`),
+      jurisdiccion !== 'tdf' && guias.length > 0 && AVISO_GUIA_NACIONAL,
       bloqueDeGuias(guias),
       `<fuentes>\n${
         lista

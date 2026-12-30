@@ -39,6 +39,7 @@ import {
 import { NOMBRE_JURISDICCION } from "@/lib/portales/portales";
 import { opciones } from "@/lib/tipos";
 import { useCarga } from "@/lib/useCarga";
+import { useMiJurisdiccion } from "@/lib/useMiJurisdiccion";
 
 const OTRO = "otro";
 
@@ -59,13 +60,15 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
   }>();
   // Cédula que llegó con «Compartir» desde otra app.
   const [compartida] = useState(() => (cedulaParam ? tomarCompartido() : null));
-  // Desde un expediente viene su jurisdicción; si no, Tierra del Fuego.
-  const [jurisdiccion, setJurisdiccion] = useState<JurisdiccionConPlazos>(
+  // Desde un expediente viene su jurisdicción; si no, la del perfil del abogado.
+  const mia = useMiJurisdiccion();
+  const [elegida, setJurisdiccion] = useState<JurisdiccionConPlazos | null>(
     jurisdiccionParam && tienePlazos(jurisdiccionParam)
       ? jurisdiccionParam
-      : "tdf",
+      : null,
   );
-  const [regimenId, setRegimenId] = useState(regimenesDe(jurisdiccion)[0].id);
+  const jurisdiccion = elegida ?? (mia && tienePlazos(mia) ? mia : "tdf");
+  const [regimenId, setRegimenId] = useState<string | null>(null);
   // La pantalla queda abierta entre visitas: si se entra desde otro expediente, se acomoda.
   const visita = `${expedienteParam ?? ""}|${jurisdiccionParam ?? ""}`;
   const [visitaVista, setVisitaVista] = useState(visita);

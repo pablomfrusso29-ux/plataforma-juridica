@@ -4,7 +4,7 @@
 import { argumentosParaInforme, contraargumentosPorTraer } from './argumentos';
 import { buscarEscrito, escritoPorCamino, type Escrito } from './escritos/catalogo';
 import { plazoCortoPorConfirmar, plazoDelProblema } from './plazo-problema';
-import { NOMBRE_TIPO_DIAS, verboPlazo, type Regla } from './plazos';
+import { NOMBRE_TIPO_DIAS, verboPlazo, type ReglaRegimen } from './plazos';
 import { estadoDeFaltaSaber } from './respuestas';
 import { fechaDelEncabezado, fechasLimite, loQueSigue, NOMBRE_CUANDO, ordenarQueHacer, pasosEnOrden } from './que-hacer';
 import {
@@ -335,17 +335,17 @@ export function rutaVoz(vozId: number): string {
 // --- Plazos y semáforo ------------------------------------------------------------
 
 /** La advertencia para mostrar al lado del vencimiento largo. */
-export function avisoPlazoCorto(c: { regla: Regla; vencimiento: string }, hoy: string): string {
+export function avisoPlazoCorto(c: { regla: ReglaRegimen; vencimiento: string }, hoy: string): string {
   const cuando = `${c.vencimiento < hoy ? 'venció' : 'vence'} el ${fechaDDMMAAAA(c.vencimiento)}`;
   return `Por confirmar con la cédula: si indicó los recursos, el plazo es de ${c.regla.dias} días y ${cuando} (${c.regla.fuente.norma}).`;
 }
 
-export function descripcionRegla(r: Regla): string {
+export function descripcionRegla(r: ReglaRegimen): string {
   const base = `${r.titulo}: ${r.dias} ${NOMBRE_TIPO_DIAS[r.tipoDias]} desde ${r.desde} (${r.fuente.norma}).`;
   return r.alCumplirse ? `${base} Al cumplirse: ${r.alCumplirse}` : base;
 }
 
-export type Vencimiento = { problemaId: string; titulo: string; fecha: string; regla: Regla };
+export type Vencimiento = { problemaId: string; titulo: string; fecha: string; regla: ReglaRegimen };
 
 /** El vencimiento calculado más próximo de los problemas que siguen en juego. */
 export function proximoVencimiento(problemas: Problema[], hoy: string): Vencimiento | null {
