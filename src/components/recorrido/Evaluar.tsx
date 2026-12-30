@@ -21,6 +21,9 @@ import { buscarRedaccion, redaccionesDelLado } from '@/lib/redaccion';
 import { huecosDelTablero, LEYENDA_IA } from '@/lib/tablero';
 import { NOMBRE_POSICION, type FuenteProblema, type Problema, type VozDeProblema } from '@/lib/tipos';
 
+import { defensasDelCaso } from '../../../supabase/functions/_shared/defensas';
+
+import { Defensas } from './Defensas';
 import { Caja, Negrita, Parrafo, semaforo } from './piezas';
 
 /** Lo que se va a redactar: el tipo de escrito y el paso que lo pide. */
@@ -34,6 +37,7 @@ export function Evaluar({
   camino,
   onCamino,
   onElegirOpcion,
+  onSacarDefensa,
   onReanalizar,
   accion,
   recargar,
@@ -46,6 +50,7 @@ export function Evaluar({
   camino: Camino | null;
   onCamino: (c: Camino) => void;
   onElegirOpcion: (paso: string, opcion: string | null) => void;
+  onSacarDefensa: (titulo: string, sacada: boolean) => Promise<unknown>;
   onReanalizar: () => void;
   accion: (f: () => Promise<unknown>) => Promise<unknown>;
   recargar: () => Promise<void>;
@@ -64,6 +69,7 @@ export function Evaluar({
   const [riesgo, ...otrosRiesgos] = p.riesgos;
   const [contra, ...otrosContra] = p.contraargumentos;
   const pendientes = documentosPendientes(p);
+  const defensas = defensasDelCaso(p.estrategia, p.decisiones);
   const [vista, setVista] = useState<FuenteProblema | null>(null);
 
   const izquierda = (
@@ -90,6 +96,12 @@ export function Evaluar({
         ) : null}
         {principal && principal.opciones.length > 0 ? <Opciones paso={principal} onElegir={(o) => onElegirOpcion(principal.paso, o)} /> : null}
       </Caja>
+
+      {defensas.length > 0 ? (
+        <Caja titulo="Las defensas, en orden" detalle="Van todas en el mismo escrito: si una no prospera, se discute la que sigue. Sacá las que no quieras.">
+          <Defensas defensas={defensas} onSacar={onSacarDefensa} />
+        </Caja>
+      ) : null}
 
       {porDecidir.map((x) => (
         <Caja key={x.paso} titulo={`Antes de redactar: ${x.paso}`} detalle="El escrito sigue lo que elijas. Si no elegís, la IA lo deja abierto y te lo avisa.">

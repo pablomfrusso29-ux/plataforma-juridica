@@ -84,6 +84,7 @@ import { getDocumentProxy } from 'npm:unpdf@3.1.0';
 import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, guiaPara } from '../_shared/jurisdiccion.ts';
+import { defensasDelCaso, ordenarDefensas } from '../_shared/defensas.ts';
 import { marcarDecisivas, separarPreguntas, type ClaseGuardada } from '../_shared/preguntas.ts';
 import { REGIMENES_DE, REGLAS_POR_REGIMEN } from '../_shared/plazos.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
@@ -1918,6 +1919,12 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
      En pasos, de cada opción, de 2 a 6 acciones cortas en el orden en que se hacen, desde lo que hay que tener listo antes hasta el cierre (qué se firma o se manda, quién lo hace, qué se paga, qué se entrega), con el plazo de la norma si está en las listas. Sin número adelante y sin repetir el detalle. No pongas como condición lo que se debe igual: un pago o un documento que la ley obliga a entregar no depende de que la otra parte firme.
      Si una misma salida se puede hacer por más de una vía con distinta protección (por ejemplo, terminar de común acuerdo por mutuo acuerdo o por renuncia del trabajador), cada vía es una opción, con su riesgo. En ese caso pueden ser 6.
      Si alguna opción no se puede deshacer (despedir, rescindir, denunciar, demandar) y el hecho que la justifica todavía es una sospecha o le falta prueba, seguir investigando no es una opción más: es un paso anterior al de las opciones, con qué prueba falta, hasta cuándo conviene esperar y qué se arriesga con la demora. Si hay un plazo corriendo, decí qué hay que hacer antes de que venza aunque falte prueba.
+   - defensas: solo en el paso en que se contesta una demanda, una reconvención o el recurso de la otra parte; en los demás, lista vacía. Al contestar las defensas se acumulan: no las pongas en opciones para que elija una, van todas acá, de 2 a 6. En opciones queda solo lo que de verdad excluye a lo otro (por ejemplo, contestar, allanarse o proponer un acuerdo). Para cada una:
+     titulo (hasta diez palabras, qué se sostiene), sostiene (de una a tres oraciones: el argumento con el hecho del caso y su norma, si está en las listas), requiere (qué prueba hace falta y si ya está) y en_contra (lo que más la debilita, una oración).
+     rol: "principal" la que, si prospera, hace caer más del reclamo y se puede sostener con lo que hay; una sola. "subsidiaria" las que van por si la anterior no prospera, en el orden en que se plantean. "aparte" las que no dependen de ninguna: prescripción, certificados, documentos, intereses, costas.
+     Recorré todo el reclamo y fijate si corresponde una capa sobre cada uno de estos puntos: la base de lo que pide (el contrato, el acto, el hecho); cómo se produjo y se comunicó lo que invoca (si se apoya en telegramas, intimaciones o en el silencio: qué se recibió, cuándo, en qué domicilio, qué decía, qué se contestó y hasta dónde llega la presunción); y el monto, rubro por rubro (base, período, topes, pagos). Poné solo las que tengan sustento en el caso.
+     Todas parten de los mismos hechos: una subsidiaria discute las consecuencias, no cuenta otra historia, y ninguna afirma lo que otra niega. No niegues lo que el cliente reconoció o lo que muestra un documento. Si algo se debe igual aunque prospere la defensa, decilo en la que corresponda.
+     Si una norma cambió, cada defensa se apoya en el texto que regía cuando pasó el hecho. Si en las listas solo está el texto nuevo, decí que hay que confirmar el anterior y no lo apliques sin más. No pongas porcentajes ni probabilidades de éxito.
    - solo_con: si el paso solo tiene sentido con una de esas opciones, su titulo exacto; si no, cadena vacía.
    Si el recurso no suspende por sí solo lo que decidió el acto (una multa, una clausura, una cesantía) y las normas de las listas permiten pedir la suspensión, no alcanza con avisarlo en riesgos: va un paso para pedirla, con el escrito "pedido-suspension" si está en la lista. Si solo tiene sentido con una de las opciones, poné su titulo en solo_con. Si el camino elegido ya cumple con el acto (por ejemplo, pagar), no hace falta.
 4. riesgos: de 1 a 4, cada uno en una línea.
@@ -1986,7 +1993,7 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['paso', 'detalle', 'escrito', 'cuando', 'vence', 'decision', 'opciones', 'solo_con'],
+          required: ['paso', 'detalle', 'escrito', 'cuando', 'vence', 'decision', 'opciones', 'defensas', 'solo_con'],
           properties: {
             paso: { type: 'string' },
             detalle: { type: 'string' },
@@ -2009,6 +2016,21 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
                   detalle: { type: 'string' },
                   pasos: { type: 'array', items: { type: 'string' } },
                   escrito: { type: 'string', enum: [...Object.keys(REDACCIONES), 'ninguno'] },
+                },
+              },
+            },
+            defensas: {
+              type: 'array',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['titulo', 'rol', 'sostiene', 'requiere', 'en_contra'],
+                properties: {
+                  titulo: { type: 'string' },
+                  rol: { type: 'string', enum: ['principal', 'subsidiaria', 'aparte'] },
+                  sostiene: { type: 'string' },
+                  requiere: { type: 'string' },
+                  en_contra: { type: 'string' },
                 },
               },
             },
@@ -2075,6 +2097,7 @@ type PasoDeSalida = {
   vence: boolean;
   decision: boolean;
   opciones: { titulo: string; requiere: string; a_favor: string; en_contra: string; paso: string; detalle: string; pasos: string[]; escrito: string }[];
+  defensas: { titulo: string; rol: string; sostiene: string; requiere: string; en_contra: string }[];
   solo_con: string;
 };
 
@@ -3326,6 +3349,7 @@ function ordenarEstrategia(pasos: PasoDeSalida[], plazoAjeno = false) {
       vence: x.vence,
       decision: x.decision && x.opciones.length !== 1,
       opciones: (x.opciones.length > 1 ? x.opciones : []).map((y) => ({ ...y, titulo: y.titulo.trim(), pasos: y.pasos.map((t) => t.trim()).filter(Boolean), escrito: redaccion(y.escrito) })).filter((y) => y.titulo),
+      defensas: ordenarDefensas(x.defensas),
       solo_con: x.solo_con.trim() || null,
     }))
     .filter((x) => x.paso);
@@ -3343,6 +3367,14 @@ function opcionesElegidas(estrategia: unknown, decisiones: Record<string, string
     const o = x?.paso && x.opciones?.find((y) => y.titulo === decisiones[x.paso!]);
     return o ? [{ paso: x.paso!, titulo: o.titulo, escrito: o.escrito ?? null }] : [];
   });
+}
+
+/** Las defensas que el abogado sacó, para que el análisis nuevo no las cambie de nombre y vuelvan a aparecer. */
+function defensasSacadas(estrategia: unknown, decisiones: Record<string, string>): string {
+  const fuera = defensasDelCaso(estrategia, decisiones).filter((d) => d.sacada);
+  return fuera.length
+    ? `<defensas_sacadas>\nEl abogado sacó de la contestación: ${fuera.map((d) => `«${d.titulo}»`).join('; ')}. Si siguen correspondiendo, ponelas igual con exactamente el mismo titulo: la app las muestra como sacadas. No las repitas con otro nombre.\n</defensas_sacadas>`
+    : '';
 }
 
 /**
@@ -3496,6 +3528,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
       elegidas.length
         ? `<ya_elegido>\nEn el análisis anterior el abogado ya eligió:\n${elegidas.map((e) => `- En «${e.paso}»: «${e.titulo}»`).join('\n')}\nSi esa decisión sigue abierta, ponela igual como un paso con todas sus opciones, para que la pueda cambiar, y usá para la elegida exactamente el mismo titulo. No la recomiendes por estar elegida: si tiene un riesgo, decilo.\n</ya_elegido>`
         : '',
+      defensasSacadas(anterior.estrategia, anterior.decisiones),
     ],
     'La IA no pudo armar la estrategia de este problema.',
     'medium',
@@ -3617,7 +3650,7 @@ const INSTRUCCIONES_ACTUALIZAR = `${INSTRUCCIONES_TABLERO}
 
 En este pedido no armás el análisis de nuevo: ya está hecho, en <analisis_actual>, y el abogado contestó algo que faltaba saber (las respuestas marcadas como nuevas). Revisá solo qué cambia por esas respuestas. Devolvé:
 - partes: cuáles de estas cuatro cambian: estrategia, riesgos, contraargumentos, plazo. Lista vacía si ninguna. No cambies una parte para mejorar la redacción.
-- estrategia, riesgos y contraargumentos: si la parte cambia, entera, con lo que sigue igual copiado sin tocarlo (los pasos y las opciones con su mismo texto y su mismo titulo). Si no cambia, lista vacía.
+- estrategia, riesgos y contraargumentos: si la parte cambia, entera, con lo que sigue igual copiado sin tocarlo (los pasos, las opciones y las defensas con su mismo texto y su mismo titulo). Si no cambia, lista vacía.
 - plazo: el que corresponde; si no cambia, el mismo.
 - cambios: acá va una entrada por cada respuesta nueva, también si no cambió nada. Si cambió algo, qué es distinto ahora y por qué. Si no, empezá con «No cambia la conclusión:» y decí por qué. Si la respuesta abre un tema que ninguna fuente de la lista cubre, decilo y terminá con «Conviene analizar de nuevo para buscar fuentes.»
 - decisivas: como en el punto 11, con lo que sigue pendiente.
@@ -3667,6 +3700,7 @@ async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, pr
             `<candidatas>\n${fuentes.map((f) => `- (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}. ${f.por_que}${f.pasaje ? ` Pasaje: «${f.pasaje}»` : ''}`).join('\n') || '(ninguna)'}\n</candidatas>`,
             `<analisis_actual>\n${JSON.stringify({ estrategia: p!.estrategia, riesgos: p!.riesgos, contraargumentos: p!.contraargumentos, plazo: p!.plazo_sugerido })}\n</analisis_actual>`,
             elegidas.length ? `<ya_elegido>\n${elegidas.map((e) => `- En «${e.paso}» el abogado eligió «${e.titulo}»`).join('\n')}\nSi esa decisión sigue abierta, dejá el paso con todas sus opciones y sus mismos titulos.\n</ya_elegido>` : '',
+            defensasSacadas(p!.estrategia, (p!.decisiones ?? {}) as Record<string, string>),
             pendientes.bloque,
           ]
             .filter(Boolean)

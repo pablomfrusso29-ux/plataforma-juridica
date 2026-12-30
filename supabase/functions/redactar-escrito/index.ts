@@ -20,6 +20,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
 import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
+import { bloqueDeDefensas, llevaDefensas } from '../_shared/defensas.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
 import { documentosParaRedactar } from '../_shared/lectura.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
@@ -624,6 +625,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       bloqueDeRespuestas(respuestas),
       e.paso && `Paso de la estrategia: ${e.paso}`,
       bloqueDeDecisiones(p.estrategia, p.decisiones as Record<string, string> | null),
+      llevaDefensas(p.estrategia, e.tipo) && bloqueDeDefensas(p.estrategia, p.decisiones as Record<string, string> | null),
       tipo.reglas && `<reglas_de_este_escrito>\n${tipo.reglas}\n</reglas_de_este_escrito>`,
       indicaciones && `<indicaciones_del_abogado>\n${indicaciones}\n</indicaciones_del_abogado>`,
       liquidacion && `<liquidacion>\n${liquidacion}\n</liquidacion>`,
