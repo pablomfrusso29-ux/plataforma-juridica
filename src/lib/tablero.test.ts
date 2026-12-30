@@ -516,3 +516,23 @@ test('el botón del modelo más caro dice para qué sirve y no nombra el modelo'
     assert.doesNotMatch(texto, /con Sonnet/);
   }
 });
+
+test('un caso de empleo público no lee la guía de despido privado', () => {
+  const fn = leer('supabase/functions/analizar-consulta/index.ts');
+  const desde = fn.indexOf('function guiasDe(');
+  const js = fn
+    .slice(desde, fn.indexOf('\n}\n', desde) + 2)
+    .replace('(guias: Guia[], materia: string | null): Guia[]', '(guias, materia)');
+  const guiasDe = new Function(`${js}; return guiasDe;`)() as (g: { materia: string; alias: string[] }[], m: string | null) => { materia: string }[];
+  const guias = [
+    { materia: 'laboral', alias: ['laboral', 'trabajo'] },
+    { materia: 'administrativo', alias: ['administrativ'] },
+  ];
+  const van = (m: string | null) => guiasDe(guias, m).map((g) => g.materia);
+  assert.deepEqual(van('Administrativo (empleo público provincial), con aspectos laborales.'), ['administrativo']);
+  // Sin la guía administrativa, o si también hay empleo privado, no se saca nada.
+  assert.deepEqual(van('Laboral (empleo público)'), ['laboral']);
+  assert.deepEqual(van('Laboral y administrativo: empleo privado y empleo público'), ['laboral', 'administrativo']);
+  assert.deepEqual(van('Laboral, con multa administrativa'), ['laboral', 'administrativo']);
+  assert.deepEqual(van(null), []);
+});
