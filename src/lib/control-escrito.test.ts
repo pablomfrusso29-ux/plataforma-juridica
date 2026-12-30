@@ -12,6 +12,14 @@ test('avisa las normas en blanco, no los demás datos', () => {
   assert.ok(a.startsWith('Quedaron 2 normas') && otros.length === 0);
 });
 
+test('avisa lo que se afirma con la confirmación al lado, no la marca que reemplaza al hecho', () => {
+  const [a, ...otros] = controlarEscrito('El aviso fue dado en tiempo y forma [completar: confirmar la constancia]. Los aportes fueron ingresados (completo) [completar: verificar en ARCA].', base);
+  assert.match(a, /«El aviso fue dado en tiempo y forma»; «Los aportes fueron ingresados \(completo\)»/);
+  assert.equal(otros.length, 0);
+  assert.equal(cuantos('El aviso se dio [completar: fecha y medio del aviso, si hay constancia].'), 0);
+  assert.equal(cuantos('Documental:\n[completar: verificar qué recibos hay]'), 0);
+});
+
 test('multas derogadas: avisa si las reclama, no si explica que no van', () => {
   assert.equal(cuantos('j) Agravamientos por la incorrecta registración.'), 1);
   assert.equal(cuantos('Se reclama la indemnización del art. 8 de la Ley 24.013.'), 1);

@@ -18,7 +18,7 @@ import type { Consulta, FuenteProblema, Problema } from '@/lib/tipos';
 
 import { defensasDelCaso, llevaDefensas } from '../../../supabase/functions/_shared/defensas';
 
-import { Defensas } from './Defensas';
+import { DecidirDefensa, Defensas } from './Defensas';
 import { Opciones, type Camino } from './Evaluar';
 import { Caja, Parrafo, semaforo } from './piezas';
 
@@ -37,6 +37,7 @@ export function Confirmar({
   onCamino,
   onElegirOpcion,
   onSacarDefensa,
+  onDecidirDefensa,
   onProvincia,
   onReanalizar,
   onVerLoQueFalta,
@@ -59,6 +60,7 @@ export function Confirmar({
   onCamino: (c: Camino) => void;
   onElegirOpcion: (paso: string, opcion: string) => Promise<unknown>;
   onSacarDefensa: (titulo: string, sacada: boolean) => Promise<unknown>;
+  onDecidirDefensa: (titulo: string, va: boolean) => Promise<unknown>;
   onProvincia: (j: Jurisdiccion) => Promise<unknown>;
   onReanalizar: () => void;
   onVerLoQueFalta: () => void;
@@ -74,7 +76,9 @@ export function Confirmar({
     .map((x) => x.paso)
     .filter((x) => x.opciones.length > 0);
   const defensas = llevaDefensas(p.estrategia, camino.escrito) ? defensasDelCaso(p.estrategia, p.decisiones) : [];
-  const van = defensas.filter((d) => !d.sacada);
+  const van = defensas.filter((d) => !d.sacada && !d.por_decidir);
+  const porDecidir = defensas.filter((d) => d.por_decidir);
+  const sacadas = defensas.filter((d) => d.sacada).length;
   const enContra = new Set(enContraParaAvisar(fuentes, camino.escrito).map((f) => f.id));
   const fallos = fuentes.filter((f) => f.clase === 'Fallos' && f.decision !== 'descartada' && !enContra.has(f.id));
   const renglon = (id: string) => ({ abierto: abierto === id, onAbrir: () => setAbierto(abierto === id ? null : id) });
@@ -89,6 +93,13 @@ export function Confirmar({
           <View style={{ flexDirection: 'row' }}>
             <Boton titulo="Analizar de nuevo" chico onPress={onReanalizar} />
           </View>
+        </Caja>
+      ) : null}
+      {porDecidir.length > 0 ? (
+        <Caja titulo="Antes de redactar, decidí esto" detalle="El escrito sigue lo que elijas." tono="elegido">
+          {porDecidir.map((d) => (
+            <DecidirDefensa key={d.titulo} defensa={d} onDecidir={onDecidirDefensa} />
+          ))}
         </Caja>
       ) : null}
       <Caja>
@@ -122,7 +133,7 @@ export function Confirmar({
           <Renglon
             dato="Defensas"
             valor={van.map((d, i) => `${i + 1}. ${d.titulo}`).join('\n')}
-            nota={van.length < defensas.length ? `Sacaste ${defensas.length - van.length}.` : undefined}
+            nota={sacadas > 0 ? `No ${sacadas === 1 ? 'va 1' : `van ${sacadas}`}.` : undefined}
             {...renglon('defensas')}>
             <Defensas defensas={defensas} onSacar={onSacarDefensa} />
           </Renglon>
