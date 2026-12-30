@@ -41,6 +41,7 @@ const SECCIONES: SeccionLegal[] = [
       'La base de datos y los archivos están en Estados Unidos, en servidores contratados a Supabase, que también maneja el inicio de sesión.',
       'Anthropic (Estados Unidos): inteligencia artificial que analiza consultas, resume entrevistas, redacta borradores y lee cédulas y actuaciones, solo cuando el abogado lo pide. Informa que borra lo que recibe y lo que responde dentro de los 30 días, salvo que deba conservarlo por ley o por un uso contrario a sus reglas.',
       'Deepgram (Estados Unidos): transcripción de audios. Se le pide en cada audio que no lo use para entrenar sus modelos, y con ese pedido informa que no conserva ni el audio ni el texto.',
+      'Si sumamos o cambiamos un proveedor que reciba datos de tus casos, te avisamos en la app con al menos 30 días, para que puedas oponerte o dar de baja la cuenta.',
       'La Ley 25.326 regula la transferencia internacional de datos en su artículo 12. [completar: garantía elegida para la transferencia, por ejemplo las cláusulas contractuales modelo de la Agencia de Acceso a la Información Pública firmadas con cada proveedor].',
     ],
   },
@@ -62,14 +63,15 @@ const SECCIONES: SeccionLegal[] = [
   {
     titulo: 'Tus derechos',
     parrafos: [
-      'Podés pedir acceso a tus datos (art. 14 de la Ley 25.326), y su rectificación, actualización o supresión (art. 16), escribiendo al contacto de arriba. La información se entrega en forma clara y completa (art. 15).',
+      'Podés pedir acceso a tus datos (art. 14 de la Ley 25.326), y su rectificación, actualización o supresión (art. 16), escribiendo al contacto de arriba y acreditando tu identidad. La información se entrega en forma clara y completa (art. 15).',
+      'El pedido de acceso se contesta dentro de los 10 días corridos y es gratis cada seis meses, o antes si acreditás un interés legítimo (art. 14). La rectificación, actualización o supresión se hace dentro de los 5 días hábiles y sin cargo (arts. 16 y 19).',
       'Los clientes de un abogado ejercen estos derechos ante su abogado, que es quien cargó sus datos; nosotros lo asistimos para cumplirlos.',
       'La Agencia de Acceso a la Información Pública es el órgano de control de la Ley 25.326 y recibe denuncias y reclamos por incumplimientos.',
     ],
   },
   {
     titulo: 'Cambios',
-    parrafos: ['Si cambia esta política, lo avisamos en la app antes de que rija.'],
+    parrafos: ['Si cambia esta política, lo avisamos en la app con al menos 30 días. Cada versión lleva su fecha y podés pedirnos las anteriores.'],
   },
 ];
 
