@@ -36,6 +36,7 @@ import {
   obtenerExpediente,
   type ArchivoAdjunto,
 } from '@/lib/datos';
+import { analizarElCaso } from '@/lib/empezar-caso';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
 import { tienePlazos } from '@/lib/plazos';
 import { avisoFueraDeTdf, NOMBRE_JURISDICCION } from '@/lib/portales/portales';
@@ -145,6 +146,7 @@ export default function DetalleExpediente() {
               accion(() => actualizarExpediente(id, { estado: exp.estado === 'activo' ? 'archivado' : 'activo' }))
             }
           />
+          <Boton titulo="Analizar el caso" chico onPress={() => accion(() => analizarElCaso(clienteId, casoId))} />
         </>
       }>
       <Stack.Screen options={{ title: exp.numero ? `Exp. ${exp.numero}` : 'Expediente' }} />

@@ -114,7 +114,7 @@ export default function RecorridoDelCaso() {
 
   const consulta = datos?.consulta;
   const problemas = useMemo(() => datos?.problemas ?? [], [datos]);
-  useAgendarPlazos(problemas, (casoId) => (datos?.agendados ?? []).filter((v) => v.caso_id === casoId).map((v) => v.titulo), recargar, setErrorAccion);
+  useAgendarPlazos(problemas, (casoId) => (datos?.agendados ?? []).filter((v) => v.caso_id === casoId), recargar, setErrorAccion);
   const analizando =
     consulta?.analisis_estado === 'generando' &&
     !!consulta.analisis_iniciado_at &&

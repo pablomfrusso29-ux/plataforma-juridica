@@ -18,7 +18,8 @@ import {
   type TipoDias,
   type TipoProceso,
 } from '../plazos';
-import type { TipoExpediente } from '../tipos';
+import { formatoCorto } from '../fechas';
+import type { RolParte, TipoExpediente } from '../tipos';
 import { AVISO_ELECTRONICA } from './lectura';
 
 export type Proceso = 'civil' | 'ejecutivo' | 'laboral' | 'contencioso' | 'administrativo';
@@ -601,4 +602,34 @@ export function movimientoDe(tipo: TipoNotificacion, respuesta: Respuesta, elect
     titulo: varias ? `${tipo.titulo}: ${respuesta.texto.charAt(0).toLowerCase()}${respuesta.texto.slice(1)}` : tipo.titulo,
     descripcion: electronica ? 'Notificación electrónica.' : 'Notificación en papel.',
   };
+}
+
+const ROL_EN_EL_RELATO: Partial<Record<RolParte, string>> = {
+  actora: 'El cliente es la parte actora.',
+  demandada: 'El cliente es la parte demandada.',
+  tercero: 'El cliente interviene como tercero.',
+  recurrente: 'El cliente es quien recurre.',
+};
+
+/** Lo que la cédula ya dice, para empezar el análisis sin volver a escribirlo. */
+export function relatoDeCedula(c: {
+  titulo: string;
+  notificacion: string;
+  electronica: boolean;
+  caratula: string;
+  numero: string | null;
+  organismo: string | null;
+  rol: RolParte | null;
+  vencimientos: VencimientoPropuesto[];
+}): string {
+  const expediente = [`«${c.caratula.trim()}»`, c.numero && `expediente ${c.numero}`, c.organismo].filter(Boolean).join(', ');
+  return [
+    `Llegó una cédula. ${c.titulo}.`,
+    `Se notificó el ${formatoCorto(c.notificacion)}, ${c.electronica ? 'por vía electrónica' : 'en papel'}.`,
+    `Es en ${expediente}.`,
+    (c.rol && ROL_EN_EL_RELATO[c.rol]) ?? null,
+    ...c.vencimientos.map((v) => `Ya está agendado: ${v.titulo}, el ${formatoCorto(v.fecha)}${v.norma ? ` (${v.norma.split('. Cómputo')[0]})` : ''}.`),
+  ]
+    .filter(Boolean)
+    .join('\n');
 }

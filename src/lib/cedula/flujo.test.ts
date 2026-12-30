@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { MODELOS, NORMA_SIN_REGLA, valoresDesdeCedula } from '../escritos/modelos';
 import { rellenar } from '../escritos/rellenar';
 import { buscarRegla, esDiaHabil } from '../plazos';
-import { datosDeProceso, movimientoDe, NOMBRE_PROCESO, procesoDe, proponer, respuestaInicial, respuestasDe, TIPOS, tiposDe, type Entrada, type Proceso, type Propuesta } from './flujo';
+import { datosDeProceso, movimientoDe, NOMBRE_PROCESO, procesoDe, proponer, relatoDeCedula, respuestaInicial, respuestasDe, TIPOS, tiposDe, type Entrada, type Proceso, type Propuesta } from './flujo';
 
 const HOY = '2027-04-12';
 function pedir(proceso: Proceso, id: string, mas: Partial<Entrada> = {}) {
@@ -217,4 +217,20 @@ test('la notificación queda en el historial con lo que se eligió', () => {
   assert.deepEqual(movimientoDe(t, respuestasDe(t, 'civil')[2], true, 'civil'), {
     titulo: 'Traslado de un escrito o de documentos: excepciones previas', descripcion: 'Notificación electrónica.',
   });
+});
+
+test('el análisis empieza con lo que ya dice la cédula', () => {
+  const p = propuesta('laboral', 'demanda', { notificacion: '2026-12-14', hoy: '2026-12-30' });
+  const datos = { titulo: 'Traslado de una demanda: por escrito, en un plazo', notificacion: '2026-12-14', electronica: false, caratula: 'Actora c/ Empresa s/ despido', numero: '100', organismo: 'Juzgado del Trabajo', vencimientos: p.vencimientos };
+  assert.equal(
+    relatoDeCedula({ ...datos, rol: 'demandada' }),
+    [
+      'Llegó una cédula. Traslado de una demanda: por escrito, en un plazo.',
+      'Se notificó el 14/12/2026, en papel.',
+      'Es en «Actora c/ Empresa s/ despido», expediente 100, Juzgado del Trabajo.',
+      'El cliente es la parte demandada.',
+      'Ya está agendado: Contestar la demanda, el 12/02/2027 (Ley 147 (TDF), art. 431.1).',
+    ].join('\n'),
+  );
+  assert.doesNotMatch(relatoDeCedula({ ...datos, rol: null, numero: null, organismo: null }), /null|El cliente/);
 });

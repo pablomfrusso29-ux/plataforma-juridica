@@ -115,7 +115,11 @@ test('al aceptar el problema se agenda el paso que vence, con su norma', () => {
 });
 
 test('no agenda dos veces ni inventa una fecha', () => {
-  assert.equal(plazoParaAgendar(p(), ['Elegir con la clienta'], HOY), 'ya-esta');
+  assert.equal(plazoParaAgendar(p(), [{ titulo: 'Elegir con la clienta', fecha: '2026-12-24', plazo_dias: null }], HOY), 'ya-esta');
+  const deLaCedula = { titulo: 'Contestar', fecha: '2026-12-17', plazo_dias: 5 };
+  const pide = p({ plazo_sugerido: { ...plazo, dias_informados: 5 } });
+  assert.equal(plazoParaAgendar(pide, [deLaCedula], '2026-12-15'), 'ya-esta', 'lo agendó la cédula con otro título');
+  assert.notEqual(plazoParaAgendar(pide, [{ ...deLaCedula, fecha: '2027-03-01' }], '2026-12-15'), 'ya-esta');
   assert.equal(plazoParaAgendar(p(), [], '2026-12-28'), null, 'ya vencieron todas');
   assert.equal(plazoParaAgendar(p({ plazo_sugerido: null }), [], HOY), null);
   // El tablero lo muestra como agendado aunque después se elija una opción.

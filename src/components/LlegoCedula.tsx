@@ -28,6 +28,7 @@ import {
   procesoDe,
   proponer,
   respuestaInicial,
+  relatoDeCedula,
   respuestasDe,
   tiposDe,
   type Proceso,
@@ -35,6 +36,7 @@ import {
 } from '@/lib/cedula/flujo';
 import { avisoFueraDeTdf, type Jurisdiccion } from '@/lib/portales/portales';
 import { agendarCedula, expedientesYCasos, type CedulaCargada } from '@/lib/datos';
+import { analizarElCaso } from '@/lib/empezar-caso';
 import { MODELOS } from '@/lib/escritos/modelos';
 import { diasEntre, formatoCorto, formatoDiaSemana, hoyISO, leerFecha } from '@/lib/fechas';
 import { fechaLarga } from '@/lib/plazos';
@@ -52,6 +54,8 @@ type Guardado = CedulaCargada & {
   renglones: { texto: string; fecha: string | null }[];
   escrito: { modelo: string; regla: string; notificado: string } | null;
   despues: string | null;
+  /** Con lo que empieza el análisis. */
+  relato: string;
 };
 
 /**
@@ -156,6 +160,8 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
     const tareas = p.tareas.filter((t) => !sinTareas.includes(t.titulo));
     const movimiento = movimientoDe(tipo, p.respuesta, electronica, proceso);
     const modelo = MODELOS.find((m) => m.id === p.opcion.modelo);
+    const aDonde = esNuevo ? nuevo.destino() : elegido;
+    const exp = typeof aDonde === 'string' ? expediente : aDonde.expediente;
     try {
       const destino = await agendarCedula({
         fecha: notificacion,
@@ -163,7 +169,7 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
         vencimientos: p.vencimientos,
         tareas,
         ...(esNuevo || procesoElegido ? datosDeProceso(proceso) : { fuero: null, tipo_proceso: null }),
-        destino: esNuevo ? nuevo.destino() : elegido,
+        destino: aDonde,
       });
       setGuardado({
         ...destino,
@@ -175,6 +181,16 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
         ],
         escrito: modelo ? { modelo: modelo.id, regla: p.reglaDelEscrito, notificado: notificacion } : null,
         despues: p.despues,
+        relato: relatoDeCedula({
+          titulo: movimiento.titulo,
+          notificacion,
+          electronica,
+          caratula: exp?.caratula ?? caratula,
+          numero: exp?.numero ?? null,
+          organismo: exp?.organismo ?? null,
+          rol: exp?.rol_cliente ?? null,
+          vencimientos: p.vencimientos,
+        }),
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -441,6 +457,21 @@ function Plan({
 
 function Listo({ g }: { g: Guardado }) {
   const irA = { clienteId: g.cliente_id, casoId: g.caso_id, id: g.expediente_id };
+  const [abriendo, setAbriendo] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function analizar() {
+    setAbriendo(true);
+    setError(null);
+    try {
+      await analizarElCaso(g.cliente_id, g.caso_id, g.relato);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setAbriendo(false);
+    }
+  }
+
   return (
     <Pantalla titulo="Listo" vista="listo">
       <Tarjeta style={{ gap: 10 }}>
@@ -453,9 +484,13 @@ function Listo({ g }: { g: Guardado }) {
           </View>
         ))}
       </Tarjeta>
+      {error ? <Aviso texto={error} /> : null}
+      <Boton titulo="Analizar el caso" cargando={abriendo} onPress={analizar} />
+      <TextoSuave chico>Empieza con los datos de la cédula ya puestos. Ahí sumás los documentos que llegaron y lo que cuente el cliente.</TextoSuave>
       {g.escrito ? (
         <Boton
           titulo="Abrir el escrito"
+          variante="secundario"
           onPress={() =>
             router.push(
               {

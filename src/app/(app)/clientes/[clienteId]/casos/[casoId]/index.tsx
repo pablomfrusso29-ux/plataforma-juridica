@@ -34,7 +34,7 @@ export default function FichaCaso() {
   }, casoId);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
 
-  useAgendarPlazos(datos?.problema ? [datos.problema] : [], () => (datos?.vencimientos ?? []).map((v) => v.titulo), recargar, setErrorAccion);
+  useAgendarPlazos(datos?.problema ? [datos.problema] : [], () => datos?.vencimientos ?? [], recargar, setErrorAccion);
 
   async function accion(f: () => Promise<unknown>) {
     setErrorAccion(null);

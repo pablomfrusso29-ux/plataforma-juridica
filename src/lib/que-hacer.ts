@@ -173,21 +173,26 @@ export function yaAgendado(titulos: string[], x: PasoAMostrar): boolean {
   return titulos.some((t) => [x.paso, loQueSigue(x).paso].includes(tituloSinAclaracion(t)));
 }
 
+/** Un vencimiento que el caso ya tiene. */
+export type Agendado = { titulo: string; fecha: string; plazo_dias: number | null };
+
 /**
  * El vencimiento que se agenda solo al aceptar el problema: la próxima fecha
  * límite, con el paso que la cumple. Null si no hay ninguna por venir;
- * «ya-esta» si el abogado ya lo había agendado.
+ * «ya-esta» si ya lo agendó el abogado o la cédula: el mismo paso, o los
+ * mismos días que vencen en la misma fecha aunque el título sea otro.
  */
 export function plazoParaAgendar(
   p: Pick<Problema, 'titulo' | 'estrategia' | 'decisiones' | 'plazo_sugerido'>,
-  agendados: string[],
+  agendados: Agendado[],
   hoy: string,
 ): ParaAgendar | 'ya-esta' | null {
   const limite = fechasLimite(p, hoy).find((f) => !f.vencida);
   if (!limite) return null;
   const x = pasosVisibles(p).find((y) => y.vence);
-  if (x && yaAgendado(agendados, x)) return 'ya-esta';
+  if (x && yaAgendado(agendados.map((v) => v.titulo), x)) return 'ya-esta';
   const { regla } = limite;
+  if (regla && agendados.some((v) => v.fecha === limite.fecha && v.plazo_dias === regla.dias)) return 'ya-esta';
   return {
     titulo: `${x ? loQueSigue(x).paso : `Vence el plazo: ${p.titulo}`}${limite.porConfirmar ? POR_CONFIRMAR : ''}`,
     fecha: limite.fecha,
