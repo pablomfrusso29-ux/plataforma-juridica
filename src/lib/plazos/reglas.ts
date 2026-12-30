@@ -15,7 +15,7 @@
 
 import type { Fuente } from './calendario';
 
-export type TipoDias = 'habiles_judiciales' | 'habiles_administrativos';
+export type TipoDias = 'habiles_judiciales' | 'habiles_administrativos' | 'corridos';
 
 export type Fuero = 'administrativo' | 'contencioso' | 'civil';
 
@@ -69,6 +69,7 @@ export const NOMBRE_FUERO: Record<Fuero, string> = {
 export const NOMBRE_TIPO_DIAS: Record<TipoDias, string> = {
   habiles_judiciales: 'días hábiles judiciales',
   habiles_administrativos: 'días hábiles administrativos',
+  corridos: 'días corridos',
 };
 
 export const COMPUTO: Record<Fuero, ReglaComputo> = {

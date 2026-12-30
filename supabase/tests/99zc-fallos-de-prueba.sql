@@ -3,7 +3,9 @@
 \set ON_ERROR_STOP 0
 reset role;
 insert into auth.users (id) values ('fa000000-0000-0000-0000-0000000000fa'), ('fb000000-0000-0000-0000-0000000000fb') on conflict do nothing;
-insert into fallos_prueba_lectores values ('fa000000-0000-0000-0000-0000000000fa');
+-- Hoy los ven todas las cuentas (20270302000000): acá se le saca el permiso a una para probar que el control sigue.
+insert into fallos_prueba_lectores values ('fa000000-0000-0000-0000-0000000000fa') on conflict do nothing;
+delete from fallos_prueba_lectores where user_id = 'fb000000-0000-0000-0000-0000000000fb';
 insert into voces (id, codigo, nombre) values (999901, 'PRU-001', 'Voz de prueba') on conflict do nothing;
 insert into fallos_prueba (id, caratula, partes, nombres, por_nombre, tribunal, fecha, tipo, numero, cita, url, enlace_propio, tema, pdf_sha256, controlado_el, jurisdiccion) values
   ('pru-1', 'BIZZOTTI, ANA C/ TALLER SUR S.R.L. - ORDINARIO - DESPIDO', 'BIZZOTTI, ANA C/ TALLER SUR S.R.L.', '{Molino}', true, 'Tribunal', '2024-01-01', 'Sentencia', 1, 'c', 'https://ejemplo.test/1', true, null, repeat('a', 64), now(), 'Córdoba'),

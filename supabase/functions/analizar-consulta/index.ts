@@ -1560,7 +1560,7 @@ function reglasDelCaso(jurisdiccion: string): { ids: string[]; bloque: string } 
   if (!regimenes.length) return { ids: [], bloque: '<reglas_de_plazos>\nNo hay reglas cargadas para esta jurisdicción: va "ninguna".\n</reglas_de_plazos>' };
   return {
     ids: regimenes.flatMap((r) => Object.keys(r.reglas)),
-    bloque: `<reglas_de_plazos>\nSolo sirven para el proceso que dice cada título. En lo laboral, de familia, penal o en sede administrativa, y en cualquier otro proceso que no esté en la lista, va "ninguna", aunque el nombre del trámite coincida.\n${regimenes.map((r) => `## ${r.nombre}\n${lista(r.reglas)}`).join('\n')}\n</reglas_de_plazos>`,
+    bloque: `<reglas_de_plazos>\nSolo sirven para el proceso que dice cada título. Primero ubicá el fuero del caso (civil, laboral, familia, contencioso, consumo o vía administrativa) y elegí solo dentro de ese grupo. En lo penal, y en cualquier otro proceso que no esté en la lista, va "ninguna", aunque el nombre del trámite coincida.\n${regimenes.map((r) => `## ${r.nombre}\n${lista(r.reglas)}`).join('\n')}\n</reglas_de_plazos>`,
   };
 }
 

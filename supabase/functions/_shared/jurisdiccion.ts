@@ -29,7 +29,7 @@ export function bloqueDeJurisdiccion(j: string): string {
   }
   const propio =
     j === 'caba'
-      ? ' Lo civil y comercial tramita ante la justicia nacional, con el Código Procesal Civil y Comercial de la Nación; lo contencioso administrativo y lo de consumo, ante la justicia de la Ciudad.'
+      ? ' Lo civil, lo comercial y lo de familia tramitan ante la justicia nacional, con el Código Procesal Civil y Comercial de la Nación; lo laboral, ante la justicia nacional del trabajo, con la Ley 18.345; lo contencioso administrativo y lo de consumo, ante la justicia de la Ciudad.'
       : '';
   return `Jurisdicción: ${LUGARES[j]}, Argentina. Rigen el derecho nacional y el de esta jurisdicción: no apliques normas, plazos, tribunales ni trámites de otra provincia.${propio}`;
 }

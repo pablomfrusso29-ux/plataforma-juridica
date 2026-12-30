@@ -109,7 +109,7 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
     if (!dias)
       return esOtro ? { error: "Indicá la cantidad de días del plazo." } : {};
     try {
-      return { resultado: calcularPlazo({ notificacion: iso, dias, regimen }) };
+      return { resultado: calcularPlazo({ notificacion: iso, dias, regimen, tipoDias: esOtro ? undefined : regla?.tipoDias }) };
     } catch (e) {
       return { error: e instanceof Error ? e.message : String(e) };
     }
@@ -278,8 +278,8 @@ export function CalculadoraPlazos({ publica = false }: { publica?: boolean }) {
                       }
                     />
                     <LineaNorma
-                      texto="Cómputo desde el día siguiente al de inicio, sin días inhábiles"
-                      fuente={regimen.computo}
+                      texto={r.tipoDias === "corridos" ? "Cómputo desde el día siguiente al de inicio, contando todos los días" : "Cómputo desde el día siguiente al de inicio, sin días inhábiles"}
+                      fuente={r.tipoDias === "corridos" && regla ? regla.fuente : regimen.computo}
                     />
                     {regla?.obligado ? null : (
                       <LineaNorma

@@ -46,7 +46,7 @@ export default function DiasHabiles() {
         }}
       />
       {jurisdiccion === 'tdf' ? (
-        <Selector etiqueta="Tipo de días" opciones={opciones(NOMBRE_TIPO_DIAS)} valor={tipo} onCambio={(v) => v && setTipo(v)} />
+        <Selector etiqueta="Tipo de días" opciones={opciones(NOMBRE_TIPO_DIAS).filter((o) => o.valor !== 'corridos')} valor={tipo} onCambio={(v) => v && setTipo(v)} />
       ) : null}
       <Campo etiqueta="Desde" value={desde} onChangeText={setDesde} placeholder="dd/mm/aaaa" keyboardType="numbers-and-punctuation" />
       <Campo etiqueta="Hasta" value={hasta} onChangeText={setHasta} placeholder="dd/mm/aaaa" keyboardType="numbers-and-punctuation" />
