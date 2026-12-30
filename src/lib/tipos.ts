@@ -330,6 +330,8 @@ export type Consulta = {
   informe_at: string | null;
   created_at: string;
   updated_at: string;
+  /** Provincia del caso: con ella busca y razona la IA. Falta si la base no tiene la migración. */
+  jurisdiccion?: Jurisdiccion;
   /** Cuándo cambió el relato por última vez. Falta si la base no tiene la migración. */
   relato_at?: string | null;
 };
@@ -457,6 +459,8 @@ export type Problema = {
   cambios?: CambioPorRespuesta[];
   /** Cómo preguntarle al cliente cada cosa que falta saber; texto null si no le toca a él. Falta si la base no tiene la migración. */
   preguntas_cliente?: { pregunta: string; texto: string | null }[];
+  /** Quién contesta cada pregunta y si es clave (ver gruposDePreguntas). Falta si la base no tiene la migración. */
+  clases_preguntas?: { pregunta: string; quien: 'cliente' | 'papel' | 'abogado'; clave: boolean }[];
   /** El último mensaje que se armó para el cliente. */
   mensaje_cliente?: string | null;
   /** Desde cuándo se espera su respuesta; null si ya se cargó. */

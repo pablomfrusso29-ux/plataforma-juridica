@@ -1,76 +1,86 @@
-// El recorrido de la consulta: entrevista, problema, lo que falta, análisis y
-// estrategia. Dice qué pasos se pueden abrir, cómo está cada uno y en cuál
-// conviene retomar. El análisis se habilita recién con el problema confirmado.
-import type { Apartado } from './tablero';
+// El recorrido del caso: entrevista, problemas, reunir, evaluar y actuar. Dice
+// qué pasos se pueden abrir, cuáles están hechos y en cuál conviene retomar. El
+// análisis se habilita recién con los problemas validados por el abogado.
 import type { Consulta, Problema } from './tipos';
 
 export type PasoRecorrido = 1 | 2 | 3 | 4 | 5;
 
-export const PASOS_RECORRIDO: { n: PasoRecorrido; titulo: string; pregunta: string; ayuda: string }[] = [
+export const PASOS_RECORRIDO: { n: PasoRecorrido; titulo: string; bajada: string; pregunta: string; ayuda: string }[] = [
   {
     n: 1,
     titulo: 'Entrevista',
+    bajada: 'Preguntar y anotar',
     pregunta: '¿Qué te contó el cliente?',
-    ayuda: 'Subí un audio o escribí. Todo lo que sigue sale de acá, así que leelo antes de avanzar.',
+    ayuda: 'Grabalo, subí un audio o escribilo. La IA saca los datos y te deja solo lo que falta preguntar.',
   },
   {
     n: 2,
-    titulo: 'Problema',
-    pregunta: '¿Cuál es el problema jurídico?',
-    ayuda: 'Confirmalo o corregilo: de acá sale qué falta pedir y qué se analiza.',
+    titulo: 'Problemas',
+    bajada: 'Validarlos',
+    pregunta: 'Estos son los problemas que surgen',
+    ayuda: 'Corregí o sacá lo que no corresponda. Lo que valides es lo que se analiza.',
   },
   {
     n: 3,
-    titulo: 'Lo que falta',
-    pregunta: '¿Qué falta pedirle?',
-    ayuda: 'Los documentos y datos que hacen falta para este problema. Marcá lo que ya tenés y pedile el resto todo junto.',
+    titulo: 'Reunir',
+    bajada: 'Documentos',
+    pregunta: '¿Qué hay que reunir?',
+    ayuda: 'Marcá lo que ya tenés y pedile el resto al cliente en un solo mensaje.',
   },
   {
     n: 4,
-    titulo: 'Análisis',
-    pregunta: '¿Qué dice el derecho?',
-    ayuda: 'Normas y fallos que aplican, tus argumentos y lo que va a contestar la otra parte. Cotejá las citas antes de usarlas.',
+    titulo: 'Evaluar',
+    bajada: 'Qué conviene hacer',
+    pregunta: '¿Qué conviene hacer?',
+    ayuda: 'La IA busca en la Biblioteca y te propone el camino. La decisión es tuya.',
   },
   {
     n: 5,
-    titulo: 'Estrategia',
-    pregunta: '¿Qué estrategia elegís?',
-    ayuda: 'Vos decidís el camino. Con eso quedan los pasos a seguir, y podés sumar los que quieras.',
+    titulo: 'Actuar',
+    bajada: 'El escrito',
+    pregunta: 'El escrito',
+    ayuda: 'Lo redacta la IA con lo que validaste. Revisalo, completá lo que falta y bajalo.',
   },
 ];
+
+type ProblemaDelRecorrido = Pick<Problema, 'id' | 'estado' | 'tablero_estado'>;
 
 export type SituacionRecorrido = {
   /** Hay relato, un audio transcripto o un documento. */
   hayMaterial: boolean;
-  /** El servidor está separando los problemas. */
+  /** El servidor está sacando los datos del relato. */
   analizando: boolean;
   /** Problemas sin descartar. */
-  problemas: Pick<Problema, 'id' | 'estado' | 'tablero_estado' | 'decisiones'>[];
+  problemas: ProblemaDelRecorrido[];
   /** El que se está mirando. */
-  problema: Pick<Problema, 'id' | 'estado' | 'tablero_estado' | 'decisiones'> | null;
+  problema: ProblemaDelRecorrido | null;
   /** La IA está analizando ese problema. */
   armando: boolean;
   /** Documentos y datos pendientes de ese problema. */
   faltan: number;
+  /** Escritos de ese problema y si alguno ya se presentó. */
+  escritos: number;
+  presentado: boolean;
 };
 
-/** Confirmado por el abogado. Los que ya se habían analizado antes de este recorrido también cuentan. */
+/** Validado por el abogado. Los que ya se habían analizado antes de este recorrido también cuentan. */
 export function estaConfirmado(p: Pick<Problema, 'estado' | 'tablero_estado'> | null): boolean {
   return !!p && p.estado !== 'descartado' && (p.estado === 'aceptado' || !!p.tablero_estado);
 }
 
 export function sePuedeAbrir(n: PasoRecorrido, s: SituacionRecorrido): boolean {
   if (n === 1) return true;
-  if (n === 2) return s.hayMaterial || s.analizando || s.problemas.length > 0;
+  if (n === 2) return s.problemas.length > 0;
+  if (n === 5) return estaConfirmado(s.problema) && (s.escritos > 0 || s.problema!.tablero_estado === 'listo');
   return estaConfirmado(s.problema);
 }
 
 /** Dónde retomar: el paso más avanzado que tiene algo para hacer. */
 export function pasoParaRetomar(s: SituacionRecorrido): PasoRecorrido {
-  if (!estaConfirmado(s.problema)) return s.analizando || s.problemas.length > 0 ? 2 : 1;
-  if (s.problema!.tablero_estado === 'listo') return 5;
-  if (s.problema!.tablero_estado) return 4;
-  return s.faltan > 0 ? 3 : 4;
+  if (s.analizando || s.problemas.length === 0) return 1;
+  if (!estaConfirmado(s.problema)) return 2;
+  if (s.escritos > 0) return 5;
+  return s.problema!.tablero_estado ? 4 : 3;
 }
 
 /** El paso que pide la dirección. Los enlaces de antes piden un apartado del tablero. */
@@ -78,40 +88,21 @@ export function pasoPedido(paso: string | undefined, apartado: string | undefine
   const n = Number(paso);
   if (PASOS_RECORRIDO.some((x) => x.n === n)) return n as PasoRecorrido;
   if (!apartado) return null;
-  return apartado === 'saber' ? 3 : apartado === 'hacer' ? 5 : 4;
+  return apartado === 'saber' ? 3 : 4;
 }
 
-/** Los apartados del tablero que quedan en el paso «Análisis»; los demás tienen su propio paso. */
-export const APARTADOS_DEL_ANALISIS: { id: Apartado; titulo: string }[] = [
-  { id: 'fuentes', titulo: 'Fuentes' },
-  { id: 'argumentos', titulo: 'Argumentos' },
-  { id: 'contra', titulo: 'En contra' },
-  { id: 'plazos', titulo: 'Plazos' },
-  { id: 'falta', titulo: 'Puntos sin fuente' },
-];
+/** Si ese paso ya está hecho: en la barra queda en verde. */
+export function pasoHecho(n: PasoRecorrido, s: SituacionRecorrido): boolean {
+  if (n === 1) return s.problemas.length > 0 && !s.analizando;
+  if (n === 2) return s.problemas.length > 0 && s.problemas.every(estaConfirmado);
+  if (!estaConfirmado(s.problema)) return false;
+  // Con el análisis pedido se siguió con lo que había: lo pendiente se ve al costado.
+  if (n === 3) return s.faltan === 0 || !!s.problema!.tablero_estado;
+  if (n === 4) return s.problema!.tablero_estado === 'listo' && !s.armando;
+  return s.presentado;
+}
 
 export const cuantoFalta = (n: number) => (n === 1 ? 'Falta 1' : `Faltan ${n}`);
-
-/** Cómo está cada paso, en pocas palabras, para la barra de arriba. */
-export function estadoDelPaso(n: PasoRecorrido, s: SituacionRecorrido): { texto: string; hecho: boolean } {
-  const listo = s.problema?.tablero_estado === 'listo';
-  const confirmado = estaConfirmado(s.problema);
-  if (n === 1) return s.hayMaterial ? { texto: 'Relato cargado', hecho: true } : { texto: 'Para cargar', hecho: false };
-  if (n === 2) {
-    if (s.analizando) return { texto: 'Buscando…', hecho: false };
-    if (confirmado) return { texto: 'Confirmado', hecho: true };
-    if (s.problemas.length > 0) return { texto: 'Para confirmar', hecho: false };
-    return { texto: s.hayMaterial ? 'Para definir' : 'Todavía no', hecho: false };
-  }
-  if (!confirmado) return { texto: 'Todavía no', hecho: false };
-  if (n === 3) return s.faltan ? { texto: cuantoFalta(s.faltan), hecho: false } : { texto: 'Completo', hecho: true };
-  if (n === 4) {
-    if (s.armando) return { texto: 'Analizando…', hecho: false };
-    return listo ? { texto: 'Hecho', hecho: true } : { texto: s.problema?.tablero_estado === 'error' ? 'Se cortó' : 'Para hacer', hecho: false };
-  }
-  if (!listo) return { texto: 'Después del análisis', hecho: false };
-  return Object.keys(s.problema?.decisiones ?? {}).length > 0 ? { texto: 'Elegida', hecho: true } : { texto: 'Para revisar', hecho: false };
-}
 
 /** Si el relato cambió después de separar los problemas o de analizar. Falso sin la migración. */
 export function relatoMasNuevo(c: Pick<Consulta, 'relato_at'>, hecho: string | null): boolean {
@@ -160,7 +151,7 @@ export function documentosDelProblema(texto: string | null): DocumentosDelProble
   if (!t) return { tiene: null, aPedir: [], nota: null };
   const pedir = /(?:hay que pedir(?:le|les)?|(?:a|para) pedir(?:le|les)?|pedir(?:le|les)?|faltan?)(?:\s+(?:al cliente|a la clienta))?\s*:/i.exec(t);
   if (!pedir) return { tiene: null, aPedir: [], nota: t };
-  const antes = limpio(t.slice(0, pedir.index).replace(/^[^:.]{0,30}\btiene[^:.]{0,20}:\s*/i, ''));
+  const antes = limpio(t.slice(0, pedir.index).replace(/^[^:.]{0,30}\b(?:tienen?|tener)\b[^:.]{0,20}:\s*/i, ''));
   const resto = t.slice(pedir.index + pedir[0].length);
   // La lista termina en el primer punto seguido de una oración nueva.
   const fin = /\.\s+(?=\p{Lu})/u.exec(resto);
@@ -173,4 +164,12 @@ export function documentosDelProblema(texto: string | null): DocumentosDelProble
 export function documentosPendientes(p: Pick<Problema, 'documentos' | 'documentos_recibidos'>): string[] {
   const ya = new Set(p.documentos_recibidos ?? []);
   return documentosDelProblema(p.documentos).aPedir.filter((d) => !ya.has(d));
+}
+
+/**
+ * Quién lo consigue: lo que sale de una oficina o de un expediente lo pide el
+ * abogado; el resto lo trae el cliente. Es solo para ordenar la lista.
+ */
+export function loConsigueElAbogado(documento: string): boolean {
+  return /\b(?:vista (?:del|de)|expediente|oficio|informes? (?:de|del|a)\b|legajo|sumario administrativo|registro (?:de|del) |dominio|normativa|reglamento|convenio colectivo)/i.test(documento);
 }

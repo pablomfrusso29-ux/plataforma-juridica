@@ -1,5 +1,5 @@
 // Paso 2: lo que la app entendió de la entrevista. El abogado confirma, corrige
-// o descarta cada problema; al confirmarlo se abre su caso.
+// o saca cada problema; los que quedan se validan juntos con el botón de abajo.
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -11,25 +11,17 @@ import type { Problema } from '@/lib/tipos';
 
 export function TarjetaConfirmar({
   p,
-  unico,
-  onConfirmar,
   onDescartar,
   onRestaurar,
-  onVerCaso,
   recargar,
 }: {
   p: Problema;
-  /** Con uno solo se confirma con el botón de abajo. */
-  unico: boolean;
-  onConfirmar: () => Promise<void>;
   onDescartar: () => Promise<void>;
   onRestaurar: () => Promise<void>;
-  onVerCaso: (casoId: string) => void;
   recargar: () => Promise<void>;
 }) {
   const ancha = useEscritorio();
   const [corrigiendo, setCorrigiendo] = useState(false);
-  const [confirmando, setConfirmando] = useState(false);
   const propuesto = p.estado === 'propuesto';
   const columna = { flexGrow: 1, flexShrink: 1, flexBasis: ancha ? '40%' : '100%' } as const;
 
@@ -51,7 +43,7 @@ export function TarjetaConfirmar({
       </View>
       {p.estado === 'descartado' ? (
         <View style={estilos.fila}>
-          <Boton titulo="Volver a proponer" variante="secundario" chico onPress={onRestaurar} />
+          <Boton titulo="Volver a ponerlo" variante="secundario" chico onPress={onRestaurar} />
         </View>
       ) : corrigiendo ? (
         <Correccion
@@ -80,22 +72,8 @@ export function TarjetaConfirmar({
             )}
           </View>
           <View style={estilos.fila}>
-            {propuesto && !unico ? (
-              <Boton
-                titulo="Confirmar"
-                accesible={`Confirmar: ${p.titulo}`}
-                chico
-                cargando={confirmando}
-                onPress={async () => {
-                  setConfirmando(true);
-                  await onConfirmar();
-                  setConfirmando(false);
-                }}
-              />
-            ) : null}
             <Boton titulo="Corregir" accesible={`Corregir: ${p.titulo}`} variante="secundario" chico onPress={() => setCorrigiendo(true)} />
-            {propuesto ? <Boton titulo="Descartar" accesible={`Descartar: ${p.titulo}`} variante="texto" chico onPress={onDescartar} /> : null}
-            {p.caso_id ? <Boton titulo="Ver el caso" variante="texto" chico onPress={() => onVerCaso(p.caso_id!)} /> : null}
+            {propuesto ? <Boton titulo="Sacarlo" accesible={`Sacar: ${p.titulo}`} variante="texto" chico onPress={onDescartar} /> : null}
           </View>
         </>
       )}

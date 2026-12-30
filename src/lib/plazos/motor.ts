@@ -53,6 +53,8 @@ export function motivoInhabil(
   tipoDias: TipoDias,
   jurisdiccion: JurisdiccionConPlazos = 'tdf',
 ): { inhabil: boolean; motivo?: string; fuente?: Fuente; dudoso?: DiaEspecial; aviso?: string } {
+  // Los corridos cuentan todos los días, también feriados y feria.
+  if (tipoDias === 'corridos') return { inhabil: false };
   const especiales = diasEspeciales(f, jurisdiccion).filter((d) => d.alcance !== 'judicial' || tipoDias === 'habiles_judiciales');
   const feriado = especiales.find((d) => d.tipo === 'feriado');
   const noLaborable = especiales.find((d) => d.tipo === 'no_laborable');
@@ -127,7 +129,14 @@ export function calcularPlazo(args: Argumentos & ({ fuero: Fuero; regimen?: unde
   }
   const vencimiento = d;
 
-  const fechaGracia = proximoDiaHabil(vencimiento, tipoDias, jurisdiccion);
+  // Los corridos cuentan todos los días, pero se presenta en un día hábil del tribunal.
+  const paraPresentar = tipoDias === 'corridos' ? 'habiles_judiciales' : tipoDias;
+  const fechaGracia = proximoDiaHabil(vencimiento, paraPresentar, jurisdiccion);
+  if (tipoDias === 'corridos') {
+    avisos.push('Son días corridos: se contaron también los fines de semana, los feriados y la feria.');
+    const m = motivoInhabil(vencimiento, paraPresentar, jurisdiccion);
+    if (m.inhabil) avisos.push('El plazo termina en un día inhábil. Presentá el último día hábil anterior: no te confíes en que se corra al siguiente.');
+  }
   const gracia = {
     fecha: fechaGracia,
     detalle: reglas.gracia.detalle,
@@ -135,11 +144,11 @@ export function calcularPlazo(args: Argumentos & ({ fuero: Fuero; regimen?: unde
   };
 
   avisos.push(...avisosFeria);
-  avisos.push(...avisosDeCobertura(notificacion, fechaGracia, tipoDias === 'habiles_judiciales', jurisdiccion));
+  avisos.push(...avisosDeCobertura(notificacion, fechaGracia, paraPresentar === 'habiles_judiciales', jurisdiccion));
   avisos.push(...(regimen?.avisos ?? []));
   if (tipoDias === 'habiles_administrativos') {
     avisos.push(
-      'No están cargados los asuetos ni los días inhábiles que pueda declarar la Administración provincial por decreto.',
+      'No están cargados los asuetos ni los días inhábiles que pueda declarar la Administración por decreto.',
     );
   }
 

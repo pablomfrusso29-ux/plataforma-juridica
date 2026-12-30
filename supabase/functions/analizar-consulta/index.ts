@@ -76,6 +76,12 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { PDFDocument } from 'npm:pdf-lib@1.17.1';
 import { getDocumentProxy } from 'npm:unpdf@3.1.0';
 
+import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
+import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
+import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, guiaPara } from '../_shared/jurisdiccion.ts';
+import { REGIMENES_DE, REGLAS_POR_REGIMEN } from '../_shared/plazos.ts';
+import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
+
 const MODELO = 'claude-opus-5-5';
 
 /**
@@ -174,20 +180,16 @@ async function colegasDe(admin: SupabaseClient, userId: string): Promise<string[
 
 // --- Cupos y registro de uso (ver 20261230000000_cupos_ia.sql) ---------------
 
-const NOMBRE_GRUPO: Record<string, string> = {
-  analisis: 'análisis y búsquedas de fuentes',
-  cedula: 'lecturas de cédulas',
-  audio: 'minutos de audio',
+/** Qué cupo del mes mira cada pedido. Null: no descuenta, pero cuenta para el tope del caso. */
+const GRUPO_DE: Record<string, 'analisis' | null | undefined> = {
+  analizar: 'analisis',
+  fuentes: 'analisis',
+  tablero: 'analisis',
+  redactar: 'analisis',
+  repartir: 'analisis',
+  preguntas_cliente: 'analisis',
+  proponer_argumentos: null,
 };
-
-/** Mensaje de error si el usuario agotó el cupo del mes, o null si puede seguir. */
-async function cupoAgotado(admin: SupabaseClient, userId: string, grupo: 'analisis' | 'cedula' | 'audio'): Promise<string | null> {
-  const { data, error } = await admin.rpc('cupo_de', { p_user_id: userId });
-  if (error || !Array.isArray(data)) return null; // sin la migración, no se limita
-  const fila = (data as { grupo: string; limite: number | null; queda: number | null }[]).find((f) => f.grupo === grupo);
-  if (!fila || fila.limite === null || fila.queda === null || Number(fila.queda) > 0) return null;
-  return `Llegaste al cupo mensual del plan gratuito (${fila.limite} ${NOMBRE_GRUPO[grupo]}). Se renueva el primer día del mes.`;
-}
 
 type Uso = { input_tokens?: number | null; output_tokens?: number | null; server_tool_use?: { web_search_requests?: number | null } | null };
 
@@ -224,6 +226,8 @@ Deno.serve(async (req) => {
   const { data: usuario, error: errorUsuario } = await admin.auth.getUser(token);
   if (errorUsuario || !usuario.user) return responder(401, { error: 'La sesión no es válida. Volvé a ingresar.' });
   const userId = usuario.user.id;
+  const falta = await faltaDosPasos(admin, token, usuario.user);
+  if (falta) return responder(403, { error: falta });
   const colegas = await colegasDe(admin, userId);
 
   let cuerpo: Record<string, unknown> = {};
@@ -238,9 +242,11 @@ Deno.serve(async (req) => {
   const claude = new Anthropic({ apiKey: clave, maxRetries: 2, timeout: 380_000, fetch: fetchConLimite });
   const limite = new Date(Date.now() - MINUTOS_REINTENTO * 60_000).toISOString();
 
-  if (cuerpo.accion === 'analizar' || cuerpo.accion === 'fuentes' || cuerpo.accion === 'tablero' || cuerpo.accion === 'redactar' || cuerpo.accion === 'repartir' || cuerpo.accion === 'preguntas_cliente') {
-    const agotado = await cupoAgotado(admin, userId, 'analisis');
-    if (agotado) return responder(429, { error: agotado });
+  // Las corridas que siguen un trabajo ya empezado («…_seguir») no cuentan de nuevo.
+  const grupo = typeof cuerpo.accion === 'string' && Object.hasOwn(GRUPO_DE, cuerpo.accion) ? GRUPO_DE[cuerpo.accion] : undefined;
+  if (grupo !== undefined) {
+    const tope = await pedirIA(admin, userId, { accion: String(cuerpo.accion), grupo, consultaId: cuerpo.consulta_id, problemaId: cuerpo.problema_id });
+    if (tope) return responder(429, { error: tope });
   }
 
   if (cuerpo.accion === 'analizar') {
@@ -613,9 +619,28 @@ function guiasDe(guias: Guia[], materia: string | null): Guia[] {
   return soloPublico ? van.filter((g) => g.materia !== 'laboral') : van;
 }
 
-function bloqueDeGuias(guias: Guia[]): string {
-  return guias.map((g) => `<guia materia="${g.materia}" titulo="${g.titulo}">\n${g.contenido}\n</guia>`).join('\n\n');
+/** Las guías que se leen en un caso de esa jurisdicción: fuera de Tierra del Fuego, solo su parte nacional. */
+async function guiasDelCaso(admin: SupabaseClient, jurisdiccion: string): Promise<Guia[]> {
+  return (await guiasVigentes(admin)).map((g) => guiaPara(g, jurisdiccion)).filter((g) => g.contenido || g.articulos.length);
 }
+
+function bloqueDeGuias(guias: Guia[], jurisdiccion: string): string {
+  const conTexto = guias.filter((g) => g.contenido);
+  if (!conTexto.length) return '';
+  const aviso = jurisdiccion === 'tdf' ? '' : `${AVISO_GUIA_NACIONAL}\n\n`;
+  return aviso + conTexto.map((g) => `<guia materia="${g.materia}" titulo="${g.titulo}">\n${g.contenido}\n</guia>`).join('\n\n');
+}
+
+/** La provincia del caso: la de su expediente, la de la consulta o la del perfil (ver 20270228000000_provincia_de_cada_caso.sql). */
+async function jurisdiccionDe(admin: SupabaseClient, funcion: string, id: Record<string, string>): Promise<string> {
+  const { data, error } = await admin.rpc(funcion, id);
+  // Sin la migración la función no existe y todo sigue como antes. Otro error corta: peor es analizar con las normas de otra provincia.
+  if (error && !['PGRST202', '42883'].includes(error.code)) throw error;
+  return codigoDeJurisdiccion(error ? null : data);
+}
+
+const jurisdiccionDelProblema = (admin: SupabaseClient, problemaId: string) =>
+  jurisdiccionDe(admin, 'jurisdiccion_del_problema', { p_problema_id: problemaId });
 
 // --- Análisis de la consulta -------------------------------------------------
 
@@ -628,6 +653,9 @@ const CAMINOS = [
   'tramite_administrativo',
   'otro',
 ] as const;
+
+// Quién contesta cada pregunta de «Falta saber» (lo mismo que en src/lib/clases-preguntas.ts).
+const QUIEN_CONTESTA = ['cliente', 'papel', 'abogado'] as const;
 
 const ESQUEMA_ANALISIS = {
   type: 'object',
@@ -662,7 +690,15 @@ const ESQUEMA_ANALISIS = {
           urgencia: { type: 'string', enum: ['alta', 'media', 'baja'] },
           plazos: { type: 'string' },
           documentos: { type: 'string' },
-          preguntas: { type: 'string' },
+          preguntas: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['texto', 'quien', 'clave'],
+              properties: { texto: { type: 'string' }, quien: { type: 'string', enum: [...QUIEN_CONTESTA] }, clave: { type: 'boolean' } },
+            },
+          },
           materia: { type: 'string' },
           contraparte: { type: 'string' },
         },
@@ -680,12 +716,12 @@ type ProblemaIA = {
   urgencia: 'alta' | 'media' | 'baja';
   plazos: string;
   documentos: string;
-  preguntas: string;
+  preguntas: { texto: string; quien: (typeof QUIEN_CONTESTA)[number]; clave: boolean }[];
   materia: string;
   contraparte: string;
 };
 
-const INSTRUCCIONES_ANALISIS = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina. Escribís en español rioplatense, claro y sin adornos.
+const INSTRUCCIONES_ANALISIS = `Sos asistente de un estudio jurídico argentino. Escribís en español rioplatense, claro y sin adornos.
 
 Te paso lo que contó un cliente en una consulta: el relato que escribió el abogado, el texto de documentos que adjuntó (pólizas, contratos, cartas, notificaciones) y las transcripciones automáticas de audios (audios que el cliente mandó por WhatsApp, grabaciones de la entrevista o resúmenes dictados por el abogado). Las transcripciones pueden tener errores de reconocimiento.
 
@@ -707,7 +743,10 @@ Para cada problema:
 - urgencia: alta si puede haber un plazo corriendo o vencido (un traslado, una intimación recibida, una prescripción cercana), media o baja en otro caso.
 - plazos: las fechas y plazos que surgen del relato tal como se dijeron, y los que podrían estar corriendo según el camino, aclarando que hay que verificarlos. No calcules fechas de vencimiento.
 - documentos: los que el cliente dice tener y los que hay que pedirle.
-- preguntas: lo que falta saber para avanzar, contradicciones y palabras que la transcripción pudo haber entendido mal.
+- preguntas: lo que falta saber para avanzar, contradicciones y palabras que la transcripción pudo haber entendido mal. Una entrada por cada dato, sin numerarlas y sin repetir en una lo que ya pregunta otra. No dejes afuera ninguna que haga falta. En cada una:
+  texto: una sola pregunta o un solo control, corto y entendible sin leer los demás.
+  quien: "cliente" si solo lo sabe quien lo vivió o lo decidió (qué pasó, quién estaba, qué se habló, qué quiere hacer); "papel" si la respuesta está escrita en un documento que se puede pedir (recibos, contratos, constancias, cartas), y en ese caso nombrá ese papel en documentos; "abogado" si es un control profesional o del expediente (prescripción, plazos, competencia, convenio aplicable, copias de traslado completas, fechas que no coinciden entre los escritos). Si dudás entre el cliente y un papel, poné "cliente".
+  clave: true solo si la respuesta puede cambiar la estrategia, el plazo o el resultado; false si suma detalle o prueba. Pocas: en general, no más de seis por problema.
 - materia: laboral, civil, comercial, familia, administrativo, etc.
 - contraparte: frente a quién, por su rol.
 
@@ -752,7 +791,8 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
 
     const partes: string[] = [];
     const cliente = (consulta.clientes as unknown as { tipo: string } | null)?.tipo === 'empresa' ? 'una empresa' : 'una persona';
-    partes.push(`El cliente es ${cliente}. Fecha de la consulta: ${consulta.fecha}.`);
+    const jurisdiccion = await jurisdiccionDe(admin, 'jurisdiccion_de_la_consulta', { p_consulta_id: consultaId });
+    partes.push(`El cliente es ${cliente}. Fecha de la consulta: ${consulta.fecha}. ${bloqueDeJurisdiccion(jurisdiccion)}`);
     if (consulta.relato?.trim()) partes.push(`<relato_del_abogado>\n${consulta.relato.trim()}\n</relato_del_abogado>`);
     for (const a of audios ?? []) {
       if (!a.transcripcion?.trim()) continue;
@@ -798,8 +838,8 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
       );
     }
 
-    const guias = await guiasVigentes(admin);
-    if (guias.length) partes.push(bloqueDeGuias(guias));
+    const guias = bloqueDeGuias(await guiasDelCaso(admin, jurisdiccion), jurisdiccion);
+    if (guias) partes.push(guias);
 
     if (tiempoRestante() < MS_PARA_PEDIR && (await seguirEnOtra(intento))) return;
     const pedir = async (modelo: string) => {
@@ -836,22 +876,27 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
     if (errorLimpiar) throw errorLimpiar;
     if (salida.problemas.length > 0) {
       const { error: errorInsert } = await admin.from('problemas').insert(
-        salida.problemas.map((p, i) => ({
-          user_id: userId,
-          consulta_id: consultaId,
-          orden: i + 1,
-          titulo: p.titulo.trim() || `Problema ${i + 1}`,
-          hechos: p.hechos || null,
-          pretension: p.pretension || null,
-          camino: CAMINOS.includes(p.camino) ? p.camino : 'otro',
-          por_que_camino: p.por_que_camino || null,
-          urgencia: p.urgencia,
-          plazos: p.plazos || null,
-          documentos: p.documentos || null,
-          preguntas: p.preguntas || null,
-          materia: p.materia || null,
-          contraparte: p.contraparte || null,
-        })),
+        salida.problemas.map((p, i) => {
+          const preguntas = p.preguntas.map((q) => ({ pregunta: q.texto.replace(/\s+/g, ' ').trim(), quien: q.quien, clave: q.clave })).filter((q) => q.pregunta);
+          return {
+            user_id: userId,
+            consulta_id: consultaId,
+            orden: i + 1,
+            titulo: p.titulo.trim() || `Problema ${i + 1}`,
+            hechos: p.hechos || null,
+            pretension: p.pretension || null,
+            camino: CAMINOS.includes(p.camino) ? p.camino : 'otro',
+            por_que_camino: p.por_que_camino || null,
+            urgencia: p.urgencia,
+            plazos: p.plazos || null,
+            documentos: p.documentos || null,
+            // Una por renglón, como las separa la app; la clase va aparte porque la respuesta se guarda con el texto de la pregunta.
+            preguntas: preguntas.map((q) => q.pregunta).join('\n') || null,
+            clases_preguntas: preguntas,
+            materia: p.materia || null,
+            contraparte: p.contraparte || null,
+          };
+        }),
       );
       if (errorInsert) throw errorInsert;
     }
@@ -874,10 +919,10 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
 
 // --- Búsqueda de fuentes -------------------------------------------------------
 
-const INSTRUCCIONES_BUSQUEDA = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina. Escribís en español rioplatense.
+const INSTRUCCIONES_BUSQUEDA = `Sos asistente de un estudio jurídico argentino. Escribís en español rioplatense.
 
 Buscá fuentes jurídicas para el problema que te paso, con la búsqueda web (limitada a sitios oficiales). Buscá siempre antes de escribir, con consultas cortas de pocas palabras clave; no respondas de memoria. Seguí este orden:
-1. Norma aplicable: texto vigente en la fuente oficial (InfoLEG, SAIJ, Boletín Oficial, Legislatura de Tierra del Fuego). Prestá atención a modificaciones y derogaciones.
+1. Norma aplicable: texto vigente en la fuente oficial (InfoLEG, SAIJ, Boletín Oficial, el sitio oficial de la jurisdicción del caso). Prestá atención a modificaciones y derogaciones.
 2. Dictámenes de la Procuración del Tesoro, si la cuestión es de derecho administrativo.
 No busques ni cites fallos: salen de la base propia del estudio, no de la web.
 Buscá a favor y en contra de la posición del cliente.
@@ -909,7 +954,7 @@ const ESQUEMA_FUENTES = {
   },
 } as const;
 
-const INSTRUCCIONES_FICHAS = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina. Escribís en español rioplatense.
+const INSTRUCCIONES_FICHAS = `Sos asistente de un estudio jurídico argentino. Escribís en español rioplatense.
 
 Te paso un problema jurídico, un informe de búsqueda y una lista de fragmentos numerados (W1, W2…) tomados de resultados reales de búsqueda, más fuentes de la biblioteca del abogado (B1, B2…). Armá una ficha por cada fuente útil para el problema:
 - ref: el número del fragmento o de la fuente de biblioteca (por ejemplo "W3" o "B1"). Solo podés usar números de la lista.
@@ -1008,7 +1053,7 @@ async function buscarFuentes(admin: SupabaseClient, claude: Anthropic, problemaI
       p.hechos && `Hechos: ${p.hechos}`,
       p.pretension && `Lo que pide el cliente: ${p.pretension}`,
       `Camino sugerido: ${p.camino}. ${p.por_que_camino ?? ''}`,
-      'Jurisdicción: Tierra del Fuego, Argentina.',
+      bloqueDeJurisdiccion(await jurisdiccionDelProblema(admin, problemaId)),
     ]
       .filter(Boolean)
       .join('\n');
@@ -1531,6 +1576,18 @@ const REGLAS_PLAZO: Record<string, string> = {
   'lab-ofrecer-prueba': 'Ofrecer la prueba en el juicio laboral (desde la audiencia)',
 };
 
+/** Las reglas que se le ofrecen a la IA en un caso, y para qué procesos sirven. */
+function reglasDelCaso(jurisdiccion: string): { ids: string[]; bloque: string } {
+  const lista = (r: Record<string, string>) => Object.entries(r).map(([id, t]) => `${id}: ${t}`).join('\n');
+  if (jurisdiccion === 'tdf') return { ids: Object.keys(REGLAS_PLAZO), bloque: `<reglas_de_plazos>\n${lista(REGLAS_PLAZO)}\n</reglas_de_plazos>` };
+  const regimenes = (REGIMENES_DE[jurisdiccion] ?? []).map((id) => REGLAS_POR_REGIMEN[id]);
+  if (!regimenes.length) return { ids: [], bloque: '<reglas_de_plazos>\nNo hay reglas cargadas para esta jurisdicción: va "ninguna".\n</reglas_de_plazos>' };
+  return {
+    ids: regimenes.flatMap((r) => Object.keys(r.reglas)),
+    bloque: `<reglas_de_plazos>\nSolo sirven para el proceso que dice cada título. Primero ubicá el fuero del caso (civil, laboral, familia, contencioso, consumo o vía administrativa) y elegí solo dentro de ese grupo. En lo penal, y en cualquier otro proceso que no esté en la lista, va "ninguna", aunque el nombre del trámite coincida.\n${regimenes.map((r) => `## ${r.nombre}\n${lista(r.reglas)}`).join('\n')}\n</reglas_de_plazos>`,
+  };
+}
+
 /** Los que corren para la Administración: no vence nada del abogado (`obligado` en las reglas de la app). */
 const PLAZOS_DE_LA_ADMINISTRACION = new Set(['adm-silencio', 'adm-silencio-pronto-despacho', 'adm-resolver-reconsideracion', 'adm-resolver-jerarquico', 'adm-resolver-reclamo']);
 
@@ -1659,6 +1716,8 @@ const CLASES = ['Normativa', 'Precedentes', 'Fallos', 'Doctrina'] as const;
 type Clase = (typeof CLASES)[number];
 /** Cuántas trae la búsqueda de la Biblioteca por clase. */
 const POR_CLASE = 5;
+/** Normas que se traen por jurisdicción fuera de Tierra del Fuego, donde no hay una guía que las señale. */
+const NORMAS_SIN_GUIA = 12;
 /** Cuántas se muestran por clase (igual que en src/lib/tablero.ts). */
 const MAXIMO_POR_CLASE: Record<Clase, number> = { Normativa: 12, Precedentes: 5, Fallos: 5, Doctrina: 5 };
 /** Normas de la guía que la estrategia puede sumar a las fuentes, porque las nombra. */
@@ -1784,7 +1843,7 @@ type ArticuloBiblioteca = {
   biblioteca_normas: { titulo: string; ambito: string | null; url: string | null } | null;
 };
 
-const INSTRUCCIONES_VOCES = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina.
+const INSTRUCCIONES_VOCES = `Sos asistente de un estudio jurídico argentino.
 
 Te paso un problema jurídico y la lista cerrada de voces del tesauro del estudio (id y nombre). Elegí:
 - voces: de 2 a 5 ids de la lista que mejor describan el problema. Solo ids que estén en la lista; nunca inventes voces.
@@ -1793,7 +1852,7 @@ Te paso un problema jurídico y la lista cerrada de voces del tesauro del estudi
 - cuestiones: de 2 a 5 búsquedas para encontrar fallos, una por cada cuestión jurídica que tendría que resolver un tribunal. Cada una, de 3 a 7 palabras, con los términos que usaría una sentencia y sin los hechos del caso: un fallo útil puede venir de un caso con otros hechos. Por ejemplo, si a un comercio lo clausuraron sin recibirle la prueba: «debido proceso falta de producción de prueba», «motivación del acto administrativo», «proporcionalidad de la sanción». Incluí lo que probablemente oponga la otra parte y, si hay un plazo para recurrir o demandar, qué pasa si venció (por ejemplo, «acto firme y consentido plazo vencido»).
 - regimenes: qué regímenes especiales toca el problema, todos los que correspondan. empleo_publico: el vínculo de un agente con el Estado (cesantía, sanción, licencias, sueldo). contrataciones: licitaciones, compras y contratos del Estado. consumo: Defensa del Consumidor, incluidas sus multas a comercios. Si no toca ninguno de los tres, solo «otro». Ante la duda, incluilo: el tablero lee solo las normas de los que marques.`;
 
-const INSTRUCCIONES_TABLERO = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina. Escribís en español rioplatense, claro, corto y concreto: el abogado lee esto en un tablero, no en un informe.
+const INSTRUCCIONES_TABLERO = `Sos asistente de un estudio jurídico argentino. Escribís en español rioplatense, claro, corto y concreto: el abogado lee esto en un tablero, no en un informe.
 
 Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la Biblioteca del estudio (B…), artículos del Código Civil y Comercial con su texto oficial (C…), páginas de fallos de la base propia (J…), la biblioteca personal del abogado (P…) y fragmentos de búsqueda web en sitios oficiales (W…). Los fallos salen solo de la Biblioteca, de la base propia o de la biblioteca del abogado: un fragmento W nunca es un fallo. Tu tarea:
 
@@ -1812,7 +1871,7 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - Si el pasaje es una cita de otro tribunal, decilo en por_que con el nombre de ese tribunal y del precedente: su peso es el de quien lo dijo. No lo presentes como criterio propio del fallo que lo cita.
    - No tomes como criterio del tribunal lo que la página atribuye a una de las partes o a la sentencia apelada.
    - Si el tribunal lo dijo de paso, no lo presentes como lo que decidió. Entre varios pasajes del mismo fallo, elegí uno solo: el que más pesa para este caso, a favor o en contra.
-   - Mirá de qué tribunal es. Primero los del Superior Tribunal y las cámaras de la jurisdicción del caso y los de la Corte Suprema. Los que dicen «otra jurisdicción» y los de cámaras nacionales no obligan: usalos si aportan algo que los otros no dicen, y decí en por_que de dónde son. No los presentes como criterio de los tribunales de acá.
+   - Mirá de qué tribunal es. Primero los del máximo tribunal y las cámaras de la jurisdicción del caso y los de la Corte Suprema. Los que dicen «otra jurisdicción» y los de cámaras nacionales no obligan: usalos si aportan algo que los otros no dicen, y decí en por_que de dónde son. No los presentes como criterio de los tribunales de esa jurisdicción.
    por_que puede tener dos oraciones en estos fallos.
    No elijas una norma de otra materia para apoyar una idea que ya está en la norma propia del caso. Un contenido que termina en «…» está cortado: no afirmes nada de lo que falta.
    Ordenalas por importancia: hasta ${MAXIMO_POR_CLASE.Normativa} de Normativa y hasta ${MAXIMO_POR_CLASE.Fallos} de cada una de las otras clases; las que pasen de ahí se pierden. No gastes lugar en artículos que digan lo mismo. Si están en la lista y aplican, no pueden faltar las normas que fijan el plazo para actuar, lo que lo suspende o interrumpe, la vía y el tribunal competente, y las medidas urgentes, además de las de fondo.
@@ -2374,12 +2433,13 @@ function bloqueDeRespuestas(respuestas: Respuesta[]): string {
 async function leerProblema(admin: SupabaseClient, problemaId: string) {
   const { data: p, error } = await admin
     .from('problemas')
-    .select('titulo, hechos, pretension, camino, por_que_camino, materia, contraparte, plazos, consultas(relato, fecha)')
+    .select('titulo, hechos, pretension, camino, por_que_camino, materia, contraparte, plazos, consultas(relato, fecha, caso_id)')
     .eq('id', problemaId)
     .single();
   if (error || !p) throw error ?? new Error('problema');
-  const respuestas = await leerRespuestas(admin, problemaId);
-  const consulta = p.consultas as unknown as { relato: string | null; fecha: string } | null;
+  const [respuestas, jurisdiccion] = await Promise.all([leerRespuestas(admin, problemaId), jurisdiccionDelProblema(admin, problemaId)]);
+  const consulta = p.consultas as unknown as { relato: string | null; fecha: string; caso_id: string | null } | null;
+  const vencimientos = await vencimientosDelCaso(admin, consulta?.caso_id);
   const problema = [
     `Problema: ${p.titulo}`,
     p.materia && `Materia: ${p.materia}`,
@@ -2389,12 +2449,13 @@ async function leerProblema(admin: SupabaseClient, problemaId: string) {
     `Camino sugerido: ${p.camino}. ${p.por_que_camino ?? ''}`,
     p.plazos && `Plazos mencionados: ${p.plazos}`,
     consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`,
-    'Jurisdicción: Tierra del Fuego, Argentina.',
+    bloqueDeVencimientos(vencimientos),
+    bloqueDeJurisdiccion(jurisdiccion),
     bloqueDeRespuestas(respuestas),
   ]
     .filter(Boolean)
     .join('\n');
-  return { problema, titulo: p.titulo as string, materia: p.materia as string | null, respuestas };
+  return { problema, titulo: p.titulo as string, materia: p.materia as string | null, respuestas, jurisdiccion };
 }
 
 /** Paso 1: voces del tesauro y candidatas de la Biblioteca. */
@@ -2464,24 +2525,29 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
   await ctx.etapa('biblioteca');
   const candidatas: Candidata[] = [];
   const q = [p.titulo, s1.busqueda].filter(Boolean).join(' ');
-  const { data: filas, error: errorBuscar } = await admin.rpc('buscar_biblioteca', {
-    q,
-    clases: null,
-    voces: vozIds.length ? vozIds : null,
-    limite: POR_CLASE,
-  });
+  const buscar = (jurisdiccion: string, clases: Clase[] | null, limite: number) =>
+    admin.rpc('buscar_biblioteca', { q, clases, voces: vozIds.length ? vozIds : null, limite, jurisdiccion });
+  // Fuera de Tierra del Fuego no hay guía que señale los artículos locales: se traen más normas.
+  const busquedas = await Promise.all([
+    buscar(p.jurisdiccion, null, POR_CLASE),
+    ...(p.jurisdiccion === 'tdf' ? [] : busquedasDe(p.jurisdiccion).map((j) => buscar(j, ['Normativa'], NORMAS_SIN_GUIA))),
+  ]);
+  const errorBuscar = busquedas.find((b) => b.error)?.error;
+  const halladas = busquedas.flatMap((b) => (b.data ?? []) as FilaBuscar[]);
+  const filas = halladas.filter((f, i) => halladas.findIndex((x) => x.tipo === f.tipo && x.fuente_id === f.fuente_id) === i);
   if (errorBuscar) {
     console.error('buscar_biblioteca', errorBuscar.message);
     huecosServidor.push('La búsqueda en la Biblioteca no está disponible todavía; solo se usaron el CCyC y sitios oficiales.');
   }
-  const deBiblioteca = ((filas ?? []) as FilaBuscar[]).filter(
+  const deBiblioteca = filas.filter(
     (f) => (CLASES as readonly string[]).includes(f.clase) && !esDelTribunalDeCuentas(f.url),
   );
 
   // Artículos que la guía de la materia pide tener siempre a la vista.
   const yaEstan = new Set(deBiblioteca.filter((f) => f.tipo === 'articulo').map((f) => f.fuente_id));
-  const guias = guiasDe(await guiasVigentes(admin), p.materia);
-  const deGuia = [...new Set(guias.flatMap((g) => g.articulos))].filter((id) => !yaEstan.has(id));
+  const guias = guiasDe(await guiasDelCaso(admin, p.jurisdiccion), p.materia);
+  const deConvenio = await articulosDeConvenios(admin, [problema, s1.busqueda, ...s1.cuestiones].join('\n'));
+  const deGuia = [...new Set([...guias.flatMap((g) => g.articulos), ...deConvenio])].filter((id) => !yaEstan.has(id));
 
   // Texto vigente de los artículos (resumen trae la regla del sumario validado o el texto).
   const idsArticulos = [...yaEstan, ...deGuia];
@@ -2922,11 +2988,11 @@ async function desenlacesDe(admin: SupabaseClient, ids: string[]): Promise<Map<s
 async function pasoWeb(ctx: Contexto, datos: DatosBorrador): Promise<DatosBorrador> {
   const { candidatas } = datos;
   const porClase = (c: Clase) => candidatas.filter((x) => x.clase === c && x.origen !== 'propia').length;
-  const { problema, materia } = await leerProblema(ctx.admin, ctx.problemaId);
+  const { problema, materia, jurisdiccion } = await leerProblema(ctx.admin, ctx.problemaId);
   // Los dictámenes son fuente de derecho administrativo; en otras materias no se buscan.
   const faltanDictamenes = /administrativ/i.test(materia ?? '') && porClase('Precedentes') < MINIMO_DICTAMENES;
   const [, web] = await Promise.all([
-    elegirFuentes(ctx, datos, problema, materia, true),
+    elegirFuentes(ctx, datos, problema, materia, jurisdiccion, true),
     faltanDictamenes || porClase('Normativa') < 2 ? candidatasDeLaWeb(ctx, problema) : null,
   ]);
   // Lo elegido ya quedó en problema_fuentes: de acá en más solo falta lo de la web.
@@ -2984,8 +3050,9 @@ async function pedirParte<T>(
   bloques: string[],
   siRechaza: string,
   effort: 'low' | 'medium' = 'medium',
+  reglas: string[] = [],
 ): Promise<{ salida: T; respuesta: Anthropic.Beta.BetaMessage }> {
-  const esquema = esquemaTablero(Object.keys(REGLAS_PLAZO), Object.keys(ESCRITOS_IDS));
+  const esquema = esquemaTablero(reglas, Object.keys(ESCRITOS_IDS));
   const schema = {
     ...esquema,
     required: partes,
@@ -3014,8 +3081,8 @@ async function pedirParte<T>(
 /** Paso 3: suma a las fuentes de la Biblioteca lo que sirve de la búsqueda web. */
 async function pasoFuentes(ctx: Contexto, datos: DatosBorrador): Promise<DatosBorrador> {
   if (datos.candidatas.length > 0) {
-    const { problema, materia } = await leerProblema(ctx.admin, ctx.problemaId);
-    await elegirFuentes(ctx, datos, problema, materia, false);
+    const { problema, materia, jurisdiccion } = await leerProblema(ctx.admin, ctx.problemaId);
+    await elegirFuentes(ctx, datos, problema, materia, jurisdiccion, false);
   }
   return { candidatas: [], informe: '', comentarios: {}, huecos: datos.huecos };
 }
@@ -3031,7 +3098,7 @@ async function limpiarFuentes(admin: SupabaseClient, problemaId: string) {
  * enlaces y registros los pone el servidor. Con «reemplazar» borra lo que el
  * abogado no decidió, cotejó ni usó en un argumento; si no, suma a lo ya elegido.
  */
-async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: string, materia: string | null, reemplazar: boolean) {
+async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: string, materia: string | null, jurisdiccion: string, reemplazar: boolean) {
   const { admin, problemaId, userId } = ctx;
   const { candidatas, informe } = datos;
   const comentarioDe = new Map(Object.entries(datos.comentarios).map(([n, url]) => [Number(n), url]));
@@ -3053,8 +3120,8 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
     for (const f of elegidas) cuenta[f.clase as Clase]++;
   }
   const previas = elegidas.length;
-  const guias = guiasDe(await guiasVigentes(admin), materia);
-  const guia = bloqueDeGuias(guias);
+  const guias = guiasDe(await guiasDelCaso(admin, jurisdiccion), materia);
+  const guia = bloqueDeGuias(guias, jurisdiccion);
   const encabezados = candidatas.map((c) => `[${c.ref}]${c.clase ? ` (${c.clase})` : ''} ${c.titulo}${c.organo ? ` · ${c.organo}` : ''}${c.fecha ? ` · ${c.fecha}` : ''}\n`);
   const fijo = [problema, guia, informe, ...encabezados, ...candidatas.map((c) => c.desenlace ?? '')].reduce((n, t) => n + t.length, 0);
   const contenidos = ajustarLargo(candidatas.map((c) => c.contenido), LARGO_PEDIDO - fijo);
@@ -3234,13 +3301,13 @@ async function decisionesDe(admin: SupabaseClient, problemaId: string) {
 /** Paso 4: contraargumentos, estrategia, riesgos, plazo, escrito y huecos, sobre las fuentes elegidas. */
 async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const { admin, problemaId } = ctx;
-  const { problema, materia, respuestas } = await leerProblema(admin, problemaId);
+  const { problema, materia, respuestas, jurisdiccion } = await leerProblema(admin, problemaId);
   // Las que se cargaron con el armado ya empezado no pasaron por la elección de
   // fuentes: se leen, pero quedan sin usar hasta el próximo.
   const hasta = new Date(datos.respuestas_hasta ?? 0);
   const leidas = respuestas.filter((x) => !x.usada_el && new Date(x.updated_at) <= hasta);
   const previo = leidas.length ? await analisisAnterior(admin, problemaId) : '';
-  const guias = guiasDe(await guiasVigentes(admin), materia);
+  const guias = guiasDe(await guiasDelCaso(admin, jurisdiccion), materia);
   const { data: todas, error } = await admin
     .from('problema_fuentes')
     .select('clase, fuente_tipo, fuente_id, titulo, cita, posicion, por_que, pasaje, regla, texto, decision, orden')
@@ -3270,13 +3337,14 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const lista = fuentes
     .map((f, i) => `[F${i + 1}] (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}\nPor qué aplica: ${f.por_que}\n${recortar(f.texto ?? f.regla ?? f.pasaje, LARGO_ARTICULO)}${fichaDe(f)}`)
     .join('\n\n');
-  const guia = bloqueDeGuias(guias);
+  const guia = bloqueDeGuias(guias, jurisdiccion);
   const textosCargadas = ajustarLargo(
     cargadas.map((a) => recortar(a.texto_vigente, LARGO_ARTICULO)),
     LARGO_PEDIDO - [problema, guia, lista, previo, ...cargadas.map((a) => a.titulo)].reduce((n, t) => n + t.length, 0),
   );
   const anterior = await decisionesDe(admin, problemaId);
   const elegidas = opcionesElegidas(anterior.estrategia, anterior.decisiones);
+  const reglas = reglasDelCaso(jurisdiccion);
   const { salida: s2, respuesta } = await pedirParte<Omit<SalidaTablero, 'fuentes'>>(
     ctx,
     [
@@ -3286,7 +3354,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     [
       problema,
       guia,
-      `<reglas_de_plazos>\n${Object.entries(REGLAS_PLAZO).map(([id, t]) => `${id}: ${t}`).join('\n')}\n</reglas_de_plazos>`,
+      reglas.bloque,
       `<escritos>\n${Object.entries(ESCRITOS_IDS).map(([id, t]) => `${id}: ${t}`).join('\n')}\n</escritos>`,
       `<redacciones>\n${Object.entries(REDACCIONES).map(([id, r]) => `${id}: ${r.titulo}${r.lados.length ? ` (${r.lados.join(', ')})` : ''}`).join('\n')}\n</redacciones>`,
       `Fuentes ya elegidas para este problema. Al mencionarlas, usá su cita y no el número entre corchetes.\n<candidatas>\n${lista || '(ninguna)'}\n</candidatas>`,
@@ -3299,6 +3367,8 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
         : '',
     ],
     'La IA no pudo armar la estrategia de este problema.',
+    'medium',
+    reglas.ids,
   );
 
   // Las normas que nombró van también a las fuentes, con el enlace que pone el servidor.
@@ -3346,7 +3416,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     ? `La IA leyó solo ${fuentes.length === 1 ? 'la fuente que elegiste' : `las ${fuentes.length} fuentes que elegiste`}, sin buscar otras.${fuentes.some((f) => f.clase === 'Fallos') ? '' : ' No elegiste ningún fallo.'}`
     : '';
   const huecos = [soloLeidas, sinFallos, ...datos.huecos, sinReferencias(s2.huecos).trim(), !datos.solo_elegidas && vacias.length ? `Ninguna fuente de la Biblioteca elegida en: ${vacias.join(', ')}. Puede haber alguna que no se consideró aplicable.` : ''].filter(Boolean);
-  const regla = s2.plazo.regla_id in REGLAS_PLAZO ? s2.plazo.regla_id : null;
+  const regla = reglas.ids.includes(s2.plazo.regla_id) ? s2.plazo.regla_id : null;
   const notificacion = /^\d{4}-\d{2}-\d{2}$/.test(s2.plazo.notificacion) ? s2.plazo.notificacion : null;
   const dias = s2.plazo.dias_informados;
   const diasInformados = Number.isInteger(dias) && dias > 0 && dias <= 365 ? dias : null;
@@ -3415,7 +3485,7 @@ function cambiosPorRespuestas(cambios: { ref: string; cambio: string }[], respue
 
 // --- Repartir respuestas entre las preguntas ---------------------------------
 
-const INSTRUCCIONES_REPARTO = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina. Escribís en español rioplatense, claro y corto.
+const INSTRUCCIONES_REPARTO = `Sos asistente de un estudio jurídico argentino. Escribís en español rioplatense, claro y corto.
 
 Te paso las preguntas de un problema jurídico (Q1, Q2…), lo que ya se respondió y un material nuevo: un texto pegado (un mensaje, un mail, notas), la transcripción automática de un audio, que puede tener errores de reconocimiento, o un documento (un pliego, una resolución, un contrato). Encontrá en el material las respuestas.
 
@@ -3618,7 +3688,7 @@ async function repartir(admin: SupabaseClient, claude: Anthropic, cargaId: strin
 
 // --- Preguntas para el cliente ------------------------------------------------
 
-const INSTRUCCIONES_PREGUNTAS = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina. El abogado le va a mandar a su cliente un WhatsApp para averiguar lo que falta saber del caso.
+const INSTRUCCIONES_PREGUNTAS = `Sos asistente de un estudio jurídico argentino. El abogado le va a mandar a su cliente un WhatsApp para averiguar lo que falta saber del caso.
 
 Te paso el problema y las preguntas pendientes (Q1, Q2…). Devolvé una entrada por cada pregunta, en el mismo orden:
 - ref: el número de la pregunta.
@@ -3678,7 +3748,7 @@ async function prepararPreguntasAlCliente(admin: SupabaseClient, claude: Anthrop
 
 // --- Título y fundamento de los argumentos -------------------------------------
 
-const INSTRUCCIONES_ARGUMENTOS = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina. Escribís en español rioplatense jurídico, claro y corto. El abogado arma los argumentos de su caso y te pide que le propongas el título y el fundamento que faltan; después los corrige.
+const INSTRUCCIONES_ARGUMENTOS = `Sos asistente de un estudio jurídico argentino. Escribís en español rioplatense jurídico, claro y corto. El abogado arma los argumentos de su caso y te pide que le propongas el título y el fundamento que faltan; después los corrige.
 
 Te paso el problema y los argumentos (A1, A2…), cada uno con la objeción que se espera de la otra parte, la respuesta del abogado y las fuentes que le asignó. Devolvé una entrada por cada argumento, en el mismo orden:
 - ref: el número del argumento.
@@ -3819,7 +3889,7 @@ async function proponerArgumentos(admin: SupabaseClient, claude: Anthropic, prob
 
 // --- Redacción de escritos ---------------------------------------------------
 
-const INSTRUCCIONES_REDACCION = `Sos abogado de un estudio jurídico de Tierra del Fuego, Argentina, y redactás el proyecto de un escrito que el abogado del caso va a revisar y firmar. Escribís en español rioplatense jurídico, claro y sin adornos.
+const INSTRUCCIONES_REDACCION = `Sos abogado de un estudio jurídico argentino, y redactás el proyecto de un escrito que el abogado del caso va a revisar y firmar. Escribís en español rioplatense jurídico, claro y sin adornos.
 
 Te paso el tipo de escrito, de qué lado está el cliente, el problema con sus hechos, el paso de la estrategia que motiva el escrito, las indicaciones del abogado y una lista de fuentes del tablero numeradas (F1, F2…), cada una con su cita, por qué aplica y el pasaje verificado.
 
@@ -4090,6 +4160,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       p.plazos && `Plazos mencionados: ${p.plazos}`,
       plazo?.motivo && `Plazo según el tablero: ${plazo.motivo}`,
       consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`,
+      bloqueDeJurisdiccion(await jurisdiccionDelProblema(admin, e.problema_id)),
       bloqueDeRespuestas(respuestas),
       e.paso && `Paso de la estrategia: ${e.paso}`,
       e.indicaciones && `<indicaciones_del_abogado>\n${e.indicaciones}\n</indicaciones_del_abogado>`,

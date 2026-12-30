@@ -13,7 +13,7 @@ select grupo, usado, limite, queda from cupo_de('e0000000-0000-0000-0000-0000000
 -- esperado: analisis 4/5 queda 1; audio 45.5/60 queda 14.5; cedula 0/10 queda 10
 
 insert into planes_usuario (user_id, plan) values ('e0000000-0000-0000-0000-00000000000e', 'pago');
-select count(*) = 3 and bool_and(limite is null) as "plan pago sin límite" from cupo_de('e0000000-0000-0000-0000-00000000000e');
+select count(*) = 3 and bool_and(limite is not null) as "el plan pago también tiene tope" from cupo_de('e0000000-0000-0000-0000-00000000000e');
 
 set role authenticated;
 set request.jwt.claim.sub = 'f0000000-0000-0000-0000-00000000000f';

@@ -53,7 +53,7 @@ const MAX_TEXTO = 40_000;
 
 const mensajeDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-type CargaConPaso = { carga: CargaRespuestas; paso: PasoDeCarga };
+export type CargaConPaso = { carga: CargaRespuestas; paso: PasoDeCarga };
 
 /**
  * Las cargas sin revisar, cada una con su paso. La que espera un pedido al
@@ -293,6 +293,62 @@ export function SeccionFaltaSaber({
       ) : null}
     </View>
   );
+}
+
+/**
+ * El recorrido del caso muestra las preguntas a su manera y abre solo la hoja:
+ * el mensaje para el cliente, contar todo junto o revisar lo que se repartió.
+ */
+export function HojaDelCaso({
+  inicial,
+  onCerrar,
+  ...resto
+}: {
+  inicial: { tipo: 'cliente' } | { tipo: 'documento' } | { tipo: 'contar'; deCliente?: boolean } | { tipo: 'carga'; id: string };
+  onCerrar: () => void;
+  p: Problema;
+  estado: EstadoFaltaSaber;
+  documentos: string[];
+  telefono: string | null;
+  respuestas: RespuestaProblema[];
+  cargas: CargaConPaso[];
+  onReintentarCarga: (c: CargaRespuestas) => Promise<void>;
+  recargar: () => Promise<void>;
+}) {
+  const [hoja, setHoja] = useState<Hoja>(inicial);
+  return (
+    <HojaRespuestas
+      {...resto}
+      hoja={hoja}
+      onReanalizar={async () => onCerrar()}
+      onCambio={(h) => {
+        // «Volver» lleva al menú de cargas, que acá no hace falta.
+        if (!h || h.tipo === 'cargar') onCerrar();
+        else setHoja(h);
+      }}
+    />
+  );
+}
+
+/** Lo que falta revisar de un audio o un texto con respuestas. */
+export function CargasPorRevisar({ cargas, onVer }: { cargas: CargaConPaso[]; onVer: (id: string) => void }) {
+  return cargas.map(({ carga, paso }) => (
+    <Franja
+      key={carga.id}
+      titulo={
+        paso.tipo === 'revisar'
+          ? paso.cantidad
+            ? contar(paso.cantidad, 'respuesta para revisar', 'respuestas para revisar')
+            : 'No se encontraron respuestas nuevas'
+          : paso.tipo === 'error'
+            ? 'No se pudieron sacar las respuestas'
+            : paso.mensaje
+      }
+      texto={paso.tipo === 'revisar' ? 'Nada se guarda sin tu confirmación.' : paso.tipo === 'error' ? paso.mensaje : 'Podés seguir con otra cosa.'}
+      ocupada={paso.tipo === 'pendiente' || paso.tipo === 'trabajando'}
+      boton={<Boton titulo={paso.tipo === 'revisar' && paso.cantidad ? 'Revisar' : 'Ver'} chico variante="secundario" onPress={() => onVer(carga.id)} />}
+    />
+  ));
 }
 
 function Grupo({ children }: { children: ReactNode }) {

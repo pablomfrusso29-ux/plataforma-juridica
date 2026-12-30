@@ -2,8 +2,9 @@
 
 App para abogados, en celular y web: clientes y casos (con o sin expediente), cálculo de plazos,
 escritos precargados, buscador jurídico por voz, Resolver un caso y toma de
-apuntes de entrevistas. La desarrollan Pablo Russo y Claude. Primera
-jurisdicción: Tierra del Fuego.
+apuntes de entrevistas. La desarrollan Pablo Russo y Claude. Pensada para varias
+provincias, que se suman por tandas: Tierra del Fuego, Mendoza, Córdoba, Buenos
+Aires y la Ciudad de Buenos Aires.
 
 **Etapa actual (2 de 6): plazos.** Sobre la base (ingreso de usuarios,
 expedientes, partes, movimientos con adjuntos, notas y vencimientos), el motor
@@ -22,8 +23,9 @@ expediente.
 src/app/                 pantallas (cada archivo es una ruta)
   ingresar.tsx           ingreso y alta de cuenta
   (app)/index.tsx        Hoy: vencimientos atrasados, de hoy y de la semana
-  (app)/clientes/        lista por urgencia con la ficha del cliente al lado (en el
-                         celular, una pantalla para cada una) y alta
+  (app)/clientes/        «Para atender» (lo que vence en 7 días), «Casos» y «Clientes»
+                         con filtros, orden y páginas, y un solo buscador (reglas en
+                         src/lib/asuntos.ts); ficha y alta
     [clienteId]/casos/   alta y ficha del caso, con pestañas: Resumen, Análisis,
                          Actuaciones, Documentos, Tareas y plazos
       [casoId]/audio     subir audio del cliente (WhatsApp) o de una entrevista
@@ -120,7 +122,17 @@ Leyes nacionales: 103 leyes de uso frecuente (trabajo, sociedades, seguros, trib
 
 Reglamentación laboral: los decretos vigentes que reglamentan la Ley de Contrato de Trabajo, la 27.802 y las leyes que la complementan, y la resolución de ARCA sobre el certificado de trabajo, elegidos en `scripts/reglamentacion-laboral.py`. Se usa igual que los anteriores y también escribe las voces. No están los decretos derogados (por ejemplo, el 146/2001 y el 1694/2006).
 
-El texto no se mezcla entre jurisdicciones. `buscar_biblioteca` tiene el parámetro `jurisdiccion` (`tdf` si no se pasa, y entonces devuelve lo de siempre: Tierra del Fuego y lo nacional; `mendoza`, `cordoba`, `pba`, `caba`, `nacion` o `todas`), y `fuentes_por_voces` usa la de los expedientes del caso o, si no hay, la del perfil. Migraciones `20270210000000_leyes_de_otras_provincias.sql` y `20270210010000_voces_por_jurisdiccion.sql`, pruebas `supabase/tests/99ze-leyes-de-otras-provincias.sql` y `99zf-voces-por-jurisdiccion.sql`. El análisis de consultas todavía busca siempre en Tierra del Fuego.
+El texto no se mezcla entre jurisdicciones. `buscar_biblioteca` tiene el parámetro `jurisdiccion` (`tdf` si no se pasa, y entonces devuelve lo de siempre: Tierra del Fuego y lo nacional; `mendoza`, `cordoba`, `pba`, `caba`, `nacion` o `todas`), y `fuentes_por_voces` usa la de los expedientes del caso o, si no hay, la del perfil. Migraciones `20270210000000_leyes_de_otras_provincias.sql` y `20270210010000_voces_por_jurisdiccion.sql`, pruebas `supabase/tests/99ze-leyes-de-otras-provincias.sql` y `99zf-voces-por-jurisdiccion.sql`. El análisis con IA pasa la del caso.
+
+### La provincia de cada caso
+
+La app no supone una provincia. Cada consulta guarda la suya (`consultas.jurisdiccion`): nace con la del expediente del caso o, si no hay, con la del perfil (Cuenta → Dónde trabajás), y se cambia en el paso 1 del recorrido. Si el caso tiene expediente, manda la de ese expediente. Con ella la IA busca en la Biblioteca, elige plazos y redacta; las instrucciones fijas no nombran ninguna provincia.
+
+- `supabase/functions/_shared/jurisdiccion.ts`: qué se le dice a la IA en cada jurisdicción, qué parte de las guías se usa fuera de Tierra del Fuego (solo la nacional) y el artículo de costas de cada código.
+- `supabase/functions/_shared/plazos.ts`: los plazos de `src/lib/plazos/regimenes.ts` que puede elegir la IA. Un test controla que coincidan.
+- Migración `20270228000000_provincia_de_cada_caso.sql` (prueba `supabase/tests/99zn-provincia-de-cada-caso.sql`). **Orden: primero la migración, después `analizar-consulta`, `redactar-escrito`, `leer-cedula` y `transcribir-entrevista`, y al final la app.** Sin la migración, las funciones siguen con Tierra del Fuego y el selector del caso no aparece.
+
+Para sumar una provincia: el código en `src/lib/portales/portales.ts`, en `_shared/jurisdiccion.ts` y en los controles de la base (`perfiles`, `consultas`, `expedientes`, `ambitos_ajenos`, `buscar_biblioteca`); sus normas; y su régimen de plazos. Todavía son solo de Tierra del Fuego las guías por materia, los plazos administrativos, laborales y de familia, la caducidad y «Llegó una cédula».
 
 Velocidad de la búsqueda: `buscar_biblioteca` compara lo escrito con el título de cada artículo, y esos títulos están guardados con un índice en `biblioteca_titulos` (migración `20270223000000_titulos_de_la_biblioteca.sql`, prueba `supabase/tests/99zl-titulos-de-la-biblioteca.sql`). La llenan los disparadores al cargar o cambiar una norma o un artículo: no hay que escribirla a mano. Si cambia cómo arma el título la vista `biblioteca_fuentes`, hay que cambiar también `titulo_de_articulo`.
 
@@ -249,9 +261,36 @@ Descarga: Word con la librería `docx` y PDF con `expo-print` en el teléfono (s
 
 Las dos usan la migración `20270119000000_presentar_escritos.sql` (prueba `supabase/tests/99n-presentar.sql`). **La migración va antes que la app:** las listas de escritos ya leen las columnas nuevas.
 
+## Seguridad de la cuenta
+
+**Verificación en dos pasos** (`src/app/dos-pasos.tsx`, se activa en Cuenta). Quien vincula una app autenticadora no ve ni cambia nada hasta poner el código. Lo controlan tres lugares, y la app es solo la cara visible:
+
+- La base: política restrictiva «dos pasos» en todas las tablas y en los archivos, y `antes_de_cada_pedido()`, que corre antes de cada pedido a la API y cubre las funciones `security definer` (migración `20270301020000_dos_pasos.sql`, prueba `99zq-dos-pasos.sql`). Toda tabla nueva lleva su política «dos pasos»: la prueba falla si falta.
+- Las funciones del servidor: `faltaDosPasos` en `supabase/functions/_shared/acceso.ts`.
+
+Es optativa hasta que se la haga obligatoria. **Orden:** activar TOTP en el panel (Authentication → Multi-Factor), aplicar la migración, publicar las funciones y la app, y recién después:
+
+```sql
+update public.ajustes_app set dos_pasos_obligatorio = true;  -- false para volver atrás
+```
+
+Si alguien pierde el teléfono: panel de Supabase → Authentication → Users → la cuenta → borrar su factor. En el celular, la sesión va cifrada en el Llavero o el Keystore (`src/lib/almacenSeguro.ts`).
+
+**Baja de cuenta** (Cuenta → Borrar la cuenta; función `borrar-cuenta`, migración `20270301010000_baja_de_cuenta.sql`, prueba `99zp-baja-de-cuenta.sql`). Pide la contraseña, deja el estudio a otro titular, borra los archivos y al final la cuenta, que arrastra sus tablas. Toda tabla nueva que apunte a `auth.users` tiene que decir qué pasa al borrar (`on delete cascade` o `set null`): la prueba falla si no. El administrador no puede borrarse desde la app.
+
+**Textos legales** (`/privacidad` y `/terminos`): son borradores hasta que se completen los datos de `src/lib/responsable.ts`. Con los datos cargados, desaparece el aviso y al crear la cuenta se pide aceptarlos; la versión aceptada queda en los datos de la cuenta.
+
 ## Cupos y costo de IA
 
-Cada llamada a la IA o a la transcripción deja una fila en `uso_ia` (tipo, tokens de entrada y salida, búsquedas web, minutos de audio y modelo), y el plan de cada abogado está en `planes_usuario` (migración `20261230000000_cupos_ia.sql`, prueba en `supabase/tests/95-cupos.sql`). Plan gratuito por mes calendario: 5 análisis o búsquedas de fuentes, 10 cédulas y 60 minutos de audio. El plan pago no tiene cupo. Las funciones del servidor controlan el cupo antes de llamar a la IA (`cupo_de`, solo rol de servicio) y responden 429 con un mensaje si se agotó; en Cuenta se ve el uso del mes (`mi_cupo`). Los resúmenes de entrevistas se registran pero no tienen cupo propio.
+Cada llamada a la IA o a la transcripción deja una fila en `uso_ia` (tipo, tokens de entrada y salida, búsquedas web, minutos de audio y modelo), y el plan de cada abogado está en `planes_usuario`. Todos los planes tienen tope por mes calendario y por caso, en la tabla `limites_ia` (migración `20270301000000_topes_ia.sql`, pruebas `95-cupos.sql` y `99zo-topes-ia.sql`):
+
+| Plan | Análisis y búsquedas | Cédulas | Minutos de audio | Pedidos por caso |
+|---|---|---|---|---|
+| `gratuito` | 5 | 10 | 60 | 30 |
+| `pago` (propuesta, sin decidir) | 60 | 100 | 600 | 60 |
+| `pruebas` | 500 | 500 | 3000 | 300 |
+
+Antes de llamar a la IA, las funciones preguntan con `pedir_ia` (solo rol de servicio), que anota el pedido en `pedidos_ia` o devuelve el mensaje para el abogado (429). El tope por caso cuenta también los pasos que no descuentan del cupo, como los resúmenes. Los pedidos que fallan no descuentan, pero a las cinco veces el tope del mes se frenan. Para cambiar un número: `update limites_ia set limite = 80 where plan = 'pago' and grupo = 'analisis';`. En Cuenta se ve el uso del mes (`mi_cupo`, `mi_plan`).
 
 Para pasar a alguien al plan pago (desde el editor SQL de Supabase):
 
@@ -324,7 +363,7 @@ La primera lectura, de 72 fallos, costó US$7,18 con las dos pasadas. El tope de
 
 ## Fallos con texto completo
 
-La pantalla «Fallos» (`src/app/(app)/biblioteca/fallos/`) reúne los de Tierra del Fuego, la Corte Suprema y la Cámara Contencioso Administrativo Federal, Buenos Aires, la Ciudad de Buenos Aires, Mendoza y Córdoba. Las tablas conservan el nombre con el que nacieron (`fallos_prueba`, `fallos_prueba_paginas`, `fallos_prueba_voces`). Los ven solo las cuentas anotadas en `fallos_prueba_lectores`; lo asegura la base. Mendoza, Buenos Aires y la Ciudad no numeran páginas: su texto va en partes (`con_paginas` en false).
+La pantalla «Fallos» (`src/app/(app)/biblioteca/fallos/`) reúne los de Tierra del Fuego, la Corte Suprema y la Cámara Contencioso Administrativo Federal, Buenos Aires, la Ciudad de Buenos Aires, Mendoza y Córdoba. Las tablas conservan el nombre con el que nacieron (`fallos_prueba`, `fallos_prueba_paginas`, `fallos_prueba_voces`). Los ven todas las cuentas: cada una queda anotada en `fallos_prueba_lectores` y `fallos_lectores` al crearse (migración `20270302000000_fallos_para_todas_las_cuentas.sql`, prueba `99zr-fallos-para-todas.sql`). La base sigue controlando esas tablas, por si hay que volver a restringir. Mendoza, Buenos Aires y la Ciudad no numeran páginas: su texto va en partes (`con_paginas` en false).
 
 El análisis también los consulta (migración `20270225000000_fallos_en_una_sola_biblioteca.sql`, prueba `supabase/tests/99zm-fallos-en-una-sola-biblioteca.sql`; va antes de publicar la web y la función `analizar-consulta`):
 
@@ -342,7 +381,7 @@ Cómo busca la pantalla:
 - **Sin resumen:** si la fuente solo dice cómo se resolvió, va en `resultado_oficial` y la pantalla lo avisa.
 - **Qué se carga:** solo lo que coincide en el control contra la fuente. Las voces son propuestas sin validar.
 
-Los textos y la lista de cuentas no van al repositorio. Para sumar una cuenta: `insert into fallos_prueba_lectores values ('<id del usuario>');`
+Los textos no van al repositorio.
 
 ## Índice de fallos de Tierra del Fuego
 
@@ -543,9 +582,16 @@ Todo el cálculo vive en `src/lib/plazos/` y no depende de la base ni de la red.
   gracia, sus plazos y los avisos que siempre hay que controlar (notificación
   electrónica, distancia, asuetos). Cargados: CPCCN (Ley 17.454), CPCC de Buenos
   Aires (Decreto-Ley 7425/68), de Córdoba (Ley 8465) y de Mendoza (Ley 9001), y en
-  la Ciudad el contencioso (Ley 189) y el de consumo (Ley 6407). Lo civil de la
-  Ciudad usa el código y el calendario nacionales. `FALTA_CARGAR` dice en pantalla
-  qué fueros no están.
+  la Ciudad el contencioso (Ley 189) y el de consumo (Ley 6407). Lo civil y lo
+  laboral de la Ciudad usan las normas y el calendario nacionales.
+- `regimenes-fueros.ts`: laboral, familia, contencioso y vía administrativa. Nación:
+  Ley 18.345. Ciudad: DNU 1510/97. Buenos Aires: Ley 15.057 (sin la apelación, que
+  no rige hasta que haya cámaras del trabajo: Resolución SCBA 1840/24), CPCC libro
+  VIII, Ley 12.008 y Decreto-Ley 7647/70. Córdoba: Leyes 7987, 10.305, 7182 y 5350.
+  Mendoza: Leyes 2144, 9120, 3918 y 9003. El tipo `corridos` existe solo para la
+  demanda de la Ley 3918 de Mendoza. **A vigilar:** la apertura del fuero laboral de
+  la Ciudad (Ley 6790) y de las cámaras del trabajo bonaerenses.
+- `FALTA_CARGAR` dice en pantalla qué no está.
 - `calendarios-otras.ts`: feriados locales y ferias. Lo que solo se encontró en una
   fuente secundaria queda `no_laborable`: se cuenta como hábil y se avisa.
 - `calcularPlazo` recibe `fuero` (Tierra del Fuego) o `regimen`. La lectura de

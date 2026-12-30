@@ -89,6 +89,17 @@ export function datoQuePide(etiqueta: string, antes = ''): DatoDelEscrito | null
   return regla[1] !== 'letrado' && DE_OTRO.test(e) ? null : regla[1];
 }
 
+/**
+ * Con qué nombre llama el escrito al cliente. En una demanda, el actor es quien
+ * la presenta; el telegrama laboral lo manda siempre el trabajador (Ley 23.789).
+ * En lo demás puede ser la otra parte, y la marca queda.
+ */
+export function comoLlamaAlCliente(escrito: { tipo: string; titulo: string }): RegExp | null {
+  if (escrito.tipo === 'demanda') return /\b(del actor|de la actora|de la parte actora)\b/;
+  if (escrito.tipo === 'carta-documento' && /^telegrama laboral\b/.test(limpio(escrito.titulo))) return /\b(del trabajador|de la trabajadora|del remitente)\b/;
+  return null;
+}
+
 /** Un DNI no va donde piden el CUIT, ni al revés. */
 function documentoPara(etiqueta: string, documento: string): string | null {
   const digitos = documento.replace(/\D/g, '').length;
@@ -108,11 +119,12 @@ export type Completado = {
 
 const contenido = (marca: string) => marca.replace(/^\[completar:\s*|\]$/gi, '').trim();
 
-export function completarDatos(texto: string, datos: DatosDelEscrito): Completado {
+export function completarDatos(texto: string, datos: DatosDelEscrito, alCliente: RegExp | null = null): Completado {
   let completadas = 0;
   const sinCargar = new Set<DatoDelEscrito>();
   const salida = texto.replace(MARCA_FALTA, (marca, desde: number) => {
-    const etiqueta = contenido(marca);
+    const original = contenido(marca);
+    const etiqueta = alCliente ? limpio(original).replace(alCliente, 'del cliente') : original;
     const dato = datoQuePide(etiqueta, texto.slice(Math.max(0, desde - 60), desde));
     if (!dato) return marca;
     const cargado = datos[dato]?.trim();

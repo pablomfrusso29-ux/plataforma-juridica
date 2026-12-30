@@ -34,7 +34,7 @@ export default function FichaCaso() {
   }, casoId);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
 
-  useAgendarPlazos(datos?.problema ? [datos.problema] : [], () => (datos?.vencimientos ?? []).map((v) => v.titulo), recargar, setErrorAccion);
+  useAgendarPlazos(datos?.problema ? [datos.problema] : [], () => datos?.vencimientos ?? [], recargar, setErrorAccion);
 
   async function accion(f: () => Promise<unknown>) {
     setErrorAccion(null);
@@ -137,24 +137,18 @@ export default function FichaCaso() {
               <Boton titulo="Agregar documento" variante="secundario" chico onPress={() => irA('documentos')} />
             </>
           ) : null}
-          {problema ? (
-            <Boton
-              titulo="Redactar escrito"
-              chico
-              onPress={() =>
-                router.push({
-                  pathname: '/clientes/[clienteId]/consultas/[consultaId]/redactar',
-                  params: { clienteId, consultaId: problema.consulta_id, problemaId: problema.id },
-                })
-              }
-            />
-          ) : (
-            <Boton
-              titulo="Analizar un caso"
-              chico
-              onPress={() => router.push({ pathname: '/clientes/analizar', params: { clienteId, casoId } })}
-            />
-          )}
+          <Boton
+            titulo={problema ? 'Seguir el caso' : 'Empezar el análisis'}
+            chico
+            onPress={() =>
+              problema
+                ? router.push({
+                    pathname: '/clientes/[clienteId]/consultas/[consultaId]',
+                    params: { clienteId, consultaId: problema.consulta_id, problemaId: problema.id },
+                  })
+                : router.push({ pathname: '/clientes/analizar', params: { clienteId, casoId } })
+            }
+          />
         </>
       }>
       <Stack.Screen options={{ title: 'Caso' }} />

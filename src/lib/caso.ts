@@ -89,13 +89,20 @@ export function cuantoFalta(hoy: string, fecha: string): string {
   return dif > 0 ? `Vence en ${dif} días` : `Venció hace ${-dif} días`;
 }
 
+/** «1) … 2) … 3) …» en un solo renglón: cada número, si siguen el orden, abre el suyo. */
+function enRenglones(texto: string): string {
+  if (!/^\s*1[.)]\s/.test(texto)) return texto;
+  let sigue = 2;
+  return texto.replace(/\s+(\d{1,2})([.)])\s+/g, (m, n: string, cierre: string) => (Number(n) === sigue ? `\n${sigue++}${cierre} ` : m));
+}
+
 /**
  * Separa «Falta saber» en renglones para tildar, sin perder texto: lo que no es
  * pregunta queda como renglón propio, y una introducción («Sobre el pago, ¿…?»)
  * va con su pregunta.
  */
 export function separarPreguntas(texto: string | null): string[] {
-  const lineas = (texto ?? '')
+  const lineas = enRenglones(texto ?? '')
     .split(/\n+/)
     .map((l) => l.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, '').trim())
     .filter(Boolean);

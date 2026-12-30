@@ -1,0 +1,83 @@
+// La provincia de cada caso: lo que la app y las funciones del servidor tienen que decir igual.
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import test from 'node:test';
+
+import { bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, COSTAS, guiaPara, LUGARES } from '../../supabase/functions/_shared/jurisdiccion';
+import { REGIMENES_DE, REGLAS_POR_REGIMEN } from '../../supabase/functions/_shared/plazos';
+import { plazoCortoPorConfirmar, plazoDelProblema } from './plazo-problema';
+import { REGIMENES, regimenesDe, type JurisdiccionConPlazos } from './plazos';
+import { NOMBRE_JURISDICCION } from './portales/portales';
+import { fechasLimite } from './que-hacer';
+
+const leer = (ruta: string) => readFileSync(new URL(`../../${ruta}`, import.meta.url), 'utf8');
+const GUIAS = 'supabase/datos/guias';
+
+test('el servidor conoce las mismas jurisdicciones que la app', () => {
+  assert.deepEqual([...Object.keys(LUGARES), 'otra'].sort(), Object.keys(NOMBRE_JURISDICCION).sort());
+  const migracion = leer('supabase/migrations/20270228000000_provincia_de_cada_caso.sql');
+  for (const lista of migracion.matchAll(/ in \(('tdf'[^)]*)\)/g)) {
+    assert.deepEqual([...lista[1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]).sort(), Object.keys(NOMBRE_JURISDICCION).sort());
+  }
+  assert.equal(codigoDeJurisdiccion(null), 'tdf');
+  assert.equal(codigoDeJurisdiccion('mendoza'), 'mendoza');
+  assert.equal(codigoDeJurisdiccion('salta'), 'otra');
+});
+
+test('las instrucciones de la IA no dan por hecha una provincia', () => {
+  for (const f of ['analizar-consulta', 'redactar-escrito', 'leer-cedula', 'transcribir-entrevista']) {
+    const fn = leer(`supabase/functions/${f}/index.ts`);
+    const textos = [...fn.matchAll(/const INSTRUCCIONES\w* = `([\s\S]*?)`;/g)].map((m) => m[1]);
+    assert.ok(textos.length > 0, f);
+    // La de las cédulas solo aclara de dónde son los plazos que se le ofrecen.
+    for (const t of textos) assert.doesNotMatch(t.replace('Son plazos de Tierra del Fuego:', ''), /Tierra del Fuego|Superior Tribunal/, f);
+    assert.doesNotMatch(fn, /Jurisdicción: Tierra del Fuego/);
+  }
+});
+
+test('a cada jurisdicción se le dice qué derecho rige', () => {
+  assert.match(bloqueDeJurisdiccion('mendoza'), /^Jurisdicción: Mendoza, Argentina\..*no apliques normas, plazos, tribunales ni trámites de otra provincia/);
+  assert.match(bloqueDeJurisdiccion('caba'), /justicia nacional/);
+  assert.match(bloqueDeJurisdiccion('otra'), /todavía no están cargadas/);
+  assert.deepEqual(busquedasDe('caba'), ['caba', 'nacion']);
+  assert.deepEqual(busquedasDe('pba'), ['pba']);
+  // Costas: el artículo es de un código de esa jurisdicción.
+  assert.deepEqual(Object.keys(COSTAS).sort(), Object.keys(LUGARES).sort());
+});
+
+test('el servidor ofrece los mismos plazos que calcula la app', () => {
+  const deLaApp = Object.fromEntries(
+    REGIMENES.filter((r) => r.jurisdiccion !== 'tdf').map((r) => [r.id, { nombre: r.nombre, reglas: Object.fromEntries(r.reglas.map((x) => [x.id, `${x.titulo} (desde ${x.desde})`])) }]),
+  );
+  assert.deepEqual(REGLAS_POR_REGIMEN, deLaApp);
+  for (const [j, ids] of Object.entries(REGIMENES_DE)) assert.deepEqual(ids, regimenesDe(j as JurisdiccionConPlazos).map((r) => r.id));
+});
+
+test('fuera de Tierra del Fuego, de las guías queda solo lo nacional', () => {
+  const guias = readdirSync(new URL(`../../${GUIAS}`, import.meta.url)).filter((f) => /^[a-z].*\.md$/.test(f));
+  assert.ok(guias.length >= 3);
+  for (const archivo of guias) {
+    const materia = archivo.replace('.md', '');
+    const guia = { materia, titulo: 'Guía de Tierra del Fuego', articulos: ['ley-tdf-141-001', 'ley-nac-20744-245', 'cp-tdf-016', 'ley-nac-22140-032'], contenido: leer(`${GUIAS}/${archivo}`).split('\n---\n').slice(1).join('\n---\n').trim() };
+    assert.equal(guiaPara(guia, 'tdf'), guia);
+    const otra = guiaPara(guia, 'mendoza');
+    assert.deepEqual(otra.articulos, ['ley-nac-20744-245']);
+    assert.match(otra.contenido, /## Qué preguntar primero\n+1\. /, materia);
+    assert.doesNotMatch(otra.contenido, /Tierra del Fuego|Superior Tribunal|Cámara Norte|\bLey (147|141|133|804|1015|962)\b|(?<!in)justierra|legistdf|Provincia\b/, materia);
+    if (materia === 'laboral') assert.match(otra.contenido, /LCT, art\. 245/);
+    else assert.doesNotMatch(otra.contenido, /## Qué normas/, materia);
+  }
+});
+
+test('el plazo de un problema de otra provincia se calcula con su código y su calendario', () => {
+  const p = { plazo_sugerido: { regla_id: 'mza-contestacion', notificacion: '2026-11-02', motivo: null } };
+  const pl = plazoDelProblema(p)!;
+  assert.equal(pl.regimen.jurisdiccion, 'mendoza');
+  assert.equal(pl.regla.dias, 20);
+  // Los feriados del 9 y el 23 de noviembre no se cuentan.
+  assert.equal(pl.resultado!.vencimiento, '2026-12-02');
+  assert.match(fechasLimite(p, '2026-11-03')[0].origen, /CPCCT Mendoza \(Ley 9001\), art\. 160/);
+  assert.equal(plazoCortoPorConfirmar(p), null);
+  // Los de Tierra del Fuego siguen igual.
+  assert.equal(plazoDelProblema({ plazo_sugerido: { regla_id: 'adm-reconsideracion', notificacion: null, motivo: null } })!.regimen.jurisdiccion, 'tdf');
+});

@@ -41,7 +41,7 @@ export function contarHabiles(
   }
   const avisos = avisosDeCobertura(desde, hasta, tipoDias === 'habiles_judiciales', jurisdiccion);
   if (tipoDias === 'habiles_administrativos') {
-    avisos.push('No están cargados los asuetos ni los días inhábiles que pueda declarar la Administración provincial por decreto.');
+    avisos.push('No están cargados los asuetos ni los días inhábiles que pueda declarar la Administración por decreto.');
   }
   return { habiles, corridos, inhabiles, avisos };
 }

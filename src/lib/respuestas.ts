@@ -1,6 +1,7 @@
 // Respuestas a «Falta saber»: qué queda pendiente, qué no usó todavía el
 // análisis y en qué anda cada texto o audio que se está repartiendo.
 import { separarPreguntas } from './caso';
+import { PREGUNTA_LIQUIDACION } from './liquidacion';
 import type { CargaRespuestas, DocumentoConsulta, ItemDeCarga, Problema, RespuestaProblema } from './tipos';
 
 export type EstadoFaltaSaber = {
@@ -20,7 +21,7 @@ export function estadoDeFaltaSaber(
   respuestas: RespuestaProblema[],
 ): EstadoFaltaSaber {
   const preguntas = separarPreguntas(p.preguntas);
-  const mias = respuestas.filter((r) => r.problema_id === p.id);
+  const mias = respuestas.filter((r) => r.problema_id === p.id && r.pregunta !== PREGUNTA_LIQUIDACION);
   const de = new Map(mias.map((r) => [r.pregunta, r]));
   const tildadas = new Set(p.preguntas_averiguadas ?? []);
   const lista = new Set(preguntas);

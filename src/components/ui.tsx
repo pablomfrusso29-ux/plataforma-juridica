@@ -268,6 +268,7 @@ export function Campo({
     <View style={{ gap: 6 }}>
       <Text style={estilos.etiqueta}>{etiqueta}</Text>
       <TextInput
+        accessibilityLabel={etiqueta}
         placeholderTextColor={color.textoAyuda}
         {...props}
         style={[estilos.campo, props.multiline && { minHeight: 80, textAlignVertical: 'top' }, props.style]}

@@ -5,70 +5,19 @@
  * Cada plazo se leyó entre el 23 y el 27/12/2026 en el texto actualizado de
  * InfoLEG (Nación), de SAIJ, en argentina.gob.ar (provincias), o de la Juristeca
  * del Consejo de la Magistratura (Ciudad, texto consolidado por Ley 6764). Lo que el código no fija en días
- * no se carga. Alcance: proceso civil y comercial, y en la
- * Ciudad el contencioso y el de consumo. No están cargados los fueros
- * laboral, de familia ni contencioso de las provincias.
+ * no se carga. Acá están el proceso civil y comercial y, de la Ciudad, el
+ * contencioso y el de consumo; lo laboral, lo de familia, lo contencioso de las
+ * provincias y la vía administrativa, en `regimenes-fueros.ts`.
  */
 
 import type { Fuente } from './calendario';
 import type { JurisdiccionConPlazos } from './jurisdicciones';
-import { COMPUTO, NOMBRE_FUERO, reglasDelFuero, TIPO_DIAS_FUERO, type Fuero, type Regla, type ReglaComputo, type TipoDias } from './reglas';
+import { armar, ASUETOS, cba, cpccn, D, mza, pba, R, S, T, type Regimen, type ReglaRegimen } from './armar';
+import { FUEROS } from './regimenes-fueros';
+import { COMPUTO, NOMBRE_FUERO, reglasDelFuero, TIPO_DIAS_FUERO, type Fuero, type Regla } from './reglas';
 
-export type ReglaRegimen = Omit<Regla, 'fuero'>;
+export type { Regimen, ReglaRegimen } from './armar';
 
-export type Regimen = ReglaComputo & {
-  id: string;
-  jurisdiccion: JurisdiccionConPlazos;
-  nombre: string;
-  tipoDias: TipoDias;
-  /** Lo que el cálculo no puede resolver solo y hay que controlar siempre. */
-  avisos: string[];
-  reglas: ReglaRegimen[];
-};
-
-/** [id, título, días, desde qué acto corre, artículo, nota] */
-type Fila = [string, string, number, string, string, string?];
-
-const T = 'la notificación del traslado';
-const R = 'la notificación de la resolución';
-const S = 'la notificación de la sentencia';
-const D = 'la notificación de la demanda';
-
-function armar(prefijo: string, cita: (articulo: string) => Fuente, filas: Fila[]): ReglaRegimen[] {
-  return filas.map(([id, titulo, dias, desde, articulo, nota]) => ({
-    id: `${prefijo}-${id}`,
-    titulo,
-    dias,
-    tipoDias: 'habiles_judiciales',
-    desde,
-    fuente: cita(articulo),
-    nota,
-  }));
-}
-
-const SAIJ = 'https://www.argentina.gob.ar/normativa/provincial';
-const cpccn = (a: string): Fuente => ({
-  norma: `CPCCN (Ley 17.454), ${a}`,
-  url: 'https://servicios.infoleg.gob.ar/infolegInternet/anexos/15000-19999/16547/texact.htm',
-  oficial: true,
-});
-const pba = (a: string): Fuente => ({
-  norma: `CPCC Buenos Aires (Decreto-Ley 7425/68), ${a}`,
-  url: `${SAIJ}/ley-7425-123456789-0abc-defg-524-7000bvorpyel/actualizacion`,
-  oficial: true,
-});
-const cba = (a: string): Fuente => ({
-  norma: `CPCC Córdoba (Ley 8465), ${a}`,
-  url: `${SAIJ}/ley-8465-123456789-0abc-defg-564-8000ovorpyel/actualizacion`,
-  oficial: true,
-});
-const mza = (a: string): Fuente => ({
-  norma: `CPCCT Mendoza (Ley 9001), ${a}`,
-  url: `${SAIJ}/ley-9001-123456789-0abc-defg-100-9000mvorpyel/actualizacion`,
-  oficial: true,
-});
-
-const ASUETOS = 'No están cargados los asuetos ni las suspensiones de plazos por juzgado, ciudad o departamento judicial.';
 
 const NACION: Regimen = {
   id: 'nac-civil',
@@ -362,15 +311,24 @@ const TDF: Regimen[] = (Object.keys(NOMBRE_FUERO) as Fuero[]).map((fuero) => ({
   reglas: reglasDelFuero(fuero),
 }));
 
-export const REGIMENES: Regimen[] = [...TDF, NACION, CABA_CONTENCIOSO, CABA_CONSUMO, PBA, CORDOBA, MENDOZA];
+export const REGIMENES: Regimen[] = [...TDF, NACION, CABA_CONTENCIOSO, CABA_CONSUMO, PBA, CORDOBA, MENDOZA, ...FUEROS];
 
 /**
  * Regímenes que se ofrecen en cada jurisdicción. En la Ciudad, lo civil y
- * comercial tramita ante la justicia nacional: rigen su código y su calendario.
+ * comercial y lo laboral tramitan ante la justicia nacional: rigen sus normas y su calendario.
  */
 export function regimenesDe(j: JurisdiccionConPlazos): Regimen[] {
-  const propios = REGIMENES.filter((r) => r.jurisdiccion === j);
-  return j === 'caba' ? [NACION, ...propios] : propios;
+  const de = (x: JurisdiccionConPlazos) => REGIMENES.filter((r) => r.jurisdiccion === x);
+  return j === 'caba' ? [...de('nacion'), ...de('caba')] : de(j);
+}
+
+/** Una regla de cualquier jurisdicción, con el régimen que dice cómo se cuenta. */
+export function buscarPlazo(id: string): { regla: ReglaRegimen; regimen: Regimen } | null {
+  for (const regimen of REGIMENES) {
+    const regla = regimen.reglas.find((r) => r.id === id);
+    if (regla) return { regla, regimen };
+  }
+  return null;
 }
 
 /** Texto de norma que se guarda en el vencimiento, para cualquier régimen. */
@@ -381,9 +339,9 @@ export function normaDelRegimen(regimen: Regimen, regla: Pick<Regla, 'fuente'>):
 /** Lo que no está cargado en cada jurisdicción, para decirlo en la pantalla. */
 export const FALTA_CARGAR: Record<JurisdiccionConPlazos, string | null> = {
   tdf: null,
-  nacion: 'No están cargados los plazos del fuero laboral, de la seguridad social ni del procedimiento administrativo nacional.',
-  caba: 'Lo civil y comercial de la Ciudad tramita ante la justicia nacional: por eso rige el código nacional. No están cargados el fuero laboral ni el recurso de inconstitucionalidad y la queja ante el Tribunal Superior (Ley 402).',
-  pba: 'No están cargados los fueros laboral, de familia ni contencioso administrativo.',
-  cordoba: 'No están cargados los fueros laboral, de familia ni contencioso administrativo, ni el proceso oral de la Ley 10.555.',
-  mendoza: 'No están cargados los fueros laboral, de familia ni procesal administrativo.',
+  nacion: 'No están cargados los plazos de la seguridad social ni del procedimiento administrativo nacional.',
+  caba: 'Lo civil y comercial, lo de familia y lo laboral de la Ciudad tramitan ante la justicia nacional: por eso rigen sus normas. No están cargados el recurso de inconstitucionalidad ni la queja ante el Tribunal Superior (Ley 402).',
+  pba: 'En lo laboral no se cargó la apelación ante la Cámara: esas cámaras todavía no funcionan (Resolución SCBA 1840/24).',
+  cordoba: 'No está cargado el proceso oral de la Ley 10.555.',
+  mendoza: null,
 };

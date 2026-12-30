@@ -1,6 +1,6 @@
 // Fallos con texto completo, de todas las jurisdicciones (tablas fallos_prueba*).
-// Los ven solo las cuentas anotadas en fallos_prueba_lectores: lo controla la
-// base, no la app.
+// Los ven las cuentas anotadas en fallos_prueba_lectores, que hoy son todas: lo
+// controla la base, no la app.
 
 import { ordenarFallos, type FalloDelBloque } from './escritos/fallos-del-bloque';
 import { supabase } from './supabase';

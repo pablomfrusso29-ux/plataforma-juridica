@@ -68,6 +68,13 @@ const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 2,
 
 type Usuario = { id: string; email: string };
 
+async function dosPasosObligatorio(): Promise<boolean> {
+  const [hay] = await sql`select to_regclass('public.ajustes_app') is not null as si`;
+  if (!hay.si) return false; // la base todavía no tiene la migración
+  const [fila] = await sql`select public.dos_pasos_obligatorio() as si`;
+  return fila.si === true;
+}
+
 async function administrador(req: Request): Promise<Usuario> {
   const autorizacion = req.headers.get('Authorization') ?? '';
   const r = await fetch(`${URL_BASE()}/auth/v1/user`, { headers: { Authorization: autorizacion, apikey: clavePublica() } });
@@ -82,8 +89,8 @@ async function administrador(req: Request): Promise<Usuario> {
     factors?: { status: string }[] | null;
   };
   if (u.app_metadata?.administrador !== true) throw new ErrorPedido(403, 'Solo el administrador puede hacer el respaldo.');
-  // Si activó la verificación en dos pasos, la sesión tiene que haberla pasado.
-  if (u.factors?.some((f) => f.status === 'verified')) {
+  // Si activó la verificación en dos pasos, o es obligatoria, la sesión tiene que haberla pasado.
+  if (u.factors?.some((f) => f.status === 'verified') || (await dosPasosObligatorio())) {
     const parte = autorizacion.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/') ?? '';
     const datos = JSON.parse(atob(parte.padEnd(Math.ceil(parte.length / 4) * 4, '='))) as { aal?: string };
     if (datos.aal !== 'aal2') throw new ErrorPedido(403, 'Falta la verificación en dos pasos. Cerrá sesión y volvé a ingresar.');
