@@ -314,13 +314,19 @@ function EnQueSeBasa({
   const [cambiando, setCambiando] = useState(false);
   const visibles = fuentesVisibles(fuentes);
   const sacadas = fuentes.filter((f) => f.decision === 'descartada');
-  const cuantas = (c: 'a_favor' | 'en_contra') => visibles.filter((f) => f.posicion === c).length;
+  const fallos = visibles.filter((f) => f.clase === 'Fallos');
+  const cuantas = (c: 'a_favor' | 'en_contra', de = visibles) => de.filter((f) => f.posicion === c).length;
   const huecos = huecosDelTablero(p);
   return (
     <Caja>
       <Parrafo>
         {visibles.length} normas y fallos con su pasaje ({cuantas('a_favor')} a favor, {cuantas('en_contra')} en contra) y {voces.length} voces jurídicas.
       </Parrafo>
+      <TextoSuave>
+        {fallos.length === 0
+          ? 'Ningún fallo de la biblioteca.'
+          : `${fallos.length === 1 ? 'Un fallo' : `${fallos.length} fallos`} de la biblioteca: ${cuantas('a_favor', fallos)} a favor y ${cuantas('en_contra', fallos)} en contra.`}
+      </TextoSuave>
       <Enlace texto={abierto ? 'Ocultar en qué se basa' : 'Ver en qué se basa'} onPress={() => setAbierto(!abierto)} />
       <View style={{ flexDirection: 'row' }}>
         <Boton titulo="Analizar de nuevo" variante="secundario" chico onPress={onReanalizar} />

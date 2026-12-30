@@ -352,56 +352,11 @@ function funcionDelServidor(nombre: string, con: string[] = []) {
   return new Function(`${js}; return ${nombre};`)();
 }
 
-test('los lugares que dejan libres los fallos locales los toman los de otras provincias', () => {
-  const repartir = funcionDelServidor('repartirFallos', ['juntarFallos', 'pesoDeOrientador']);
-  const lugares = { total: 15, nacion: 4, otras: 3, otrasSiSobra: 8 };
-  const serie = (letra: string, n: number) => Array.from({ length: n }, (_, i) => ({ fallo_id: `${letra}${i + 1}`, pagina: 1 }));
-  const cuenta = (filas: { fallo_id: string }[], letra: string) => new Set(filas.filter((f) => f.fallo_id.startsWith(letra)).map((f) => f.fallo_id)).size;
-  // Sin fallos locales del tema, entran hasta ocho de otras provincias.
-  const pocos = repartir([], { local: [serie('l', 1)], nacion: [serie('n', 9)], otra: [serie('o', 12)] }, lugares);
-  assert.deepEqual(['l', 'n', 'o'].map((x) => cuenta(pocos, x)), [1, 4, 8]);
-  // Con locales de sobra, todo sigue como antes: el total no crece.
-  const muchos = repartir([], { local: [serie('l', 20)], nacion: [serie('n', 9)], otra: [serie('o', 12)] }, lugares);
-  assert.deepEqual(['l', 'n', 'o'].map((x) => cuenta(muchos, x)), [8, 4, 3]);
-  // La búsqueda con los hechos del caso, que va última, vale doble.
-  const [a, b, h] = ['a', 'b', 'h'].map((fallo_id) => ({ fallo_id, pagina: 1 }));
-  assert.equal(repartir([], { local: [], nacion: [], otra: [[a], [b], [h]] }, lugares)[0].fallo_id, 'h');
-  // Los tres primeros van con sus dos páginas; los que entran por lugar libre, con una.
-  const dobles = serie('o', 5).flatMap((f) => [f, { ...f, pagina: 2 }]);
-  assert.equal(repartir([], { local: [], nacion: [], otra: [dobles] }, lugares).length, 3 * 2 + 2);
-});
-
-test('entre los de otras provincias pesan el tribunal superior y la fecha, sin tapar al más parecido', () => {
-  const repartir = funcionDelServidor('repartirFallos', ['juntarFallos', 'pesoDeOrientador']);
-  const lugares = { total: 15, nacion: 4, otras: 3, otrasSiSobra: 8 };
-  const f = (fallo_id: string, tribunal: string, fecha: string) => ({ fallo_id, pagina: 1, tribunal, fecha });
-  const camara = f('camara', 'Primera Cámara del Trabajo de Mendoza', '2014-05-02');
-  const corte = f('corte', 'Suprema Corte de Justicia de Mendoza', `${new Date().getFullYear()}-01-02`);
-  const orden = (otra: object[][]) => repartir([], { local: [], nacion: [], otra }, lugares).map((x: { fallo_id: string }) => x.fallo_id);
-  // Uno detrás del otro, gana el de la Corte.
-  assert.deepEqual(orden([[camara, corte]]), ['corte', 'camara']);
-  // Si el de la cámara es mucho más parecido, sigue primero.
-  const relleno = [1, 2, 3].map((n) => f(`r${n}`, 'Cámara', '2010-01-01'));
-  assert.equal(orden([[camara, ...relleno, corte]])[0], 'camara');
-});
-
-test('los fallos de todas las cuestiones se juntan sin perder los que ya estaban', () => {
-  const juntar = funcionDelServidor('juntarFallos');
-  const f = (fallo_id: string, pagina = 1) => ({ fallo_id, pagina });
-  const ids = (filas: { fallo_id: string }[]) => filas.map((x) => x.fallo_id);
-  // «c» está segundo en dos búsquedas: pasa a los que aparecen primeros en una sola.
-  assert.deepEqual(ids(juntar([], [[f('a'), f('c')], [f('b'), f('c')]], 3)), ['c', 'a', 'b']);
-  // El fallo previo entra una sola vez, primero y aunque la búsqueda no lo traiga.
-  assert.deepEqual(ids(juntar([f('x')], [[f('a'), f('b')]], 2)), ['x', 'a']);
-  assert.deepEqual(ids(juntar([f('a')], [[f('a'), f('b')]], 5)), ['a', 'b']);
-  // Se conservan las dos páginas de un mismo fallo.
-  assert.deepEqual(juntar([], [[f('a', 3), f('a', 7)]], 5), [f('a', 3), f('a', 7)]);
-  assert.deepEqual(juntar([], [[]], 5), []);
-});
-
 test('la IA busca fallos por cuestión y no escribe fechas relativas', () => {
   const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
-  assert.match(fn, /required: \['voces', 'ccyc', 'busqueda', 'cuestiones', 'regimenes'\]/);
+  assert.match(fn, /required: \['voces', 'ccyc', 'busqueda', 'cuestiones', 'rama', 'regimenes'\]/);
+  // La app muestra todos los que elige el servidor.
+  assert.match(fn, new RegExp(`Fallos: ${MAXIMO_POR_CLASE.Fallos}, `));
   assert.match(fn, /En ningún campo escribas «hoy»/);
   assert.match(fn, /un paso para pedirla, con el escrito "pedido-suspension"/);
 });

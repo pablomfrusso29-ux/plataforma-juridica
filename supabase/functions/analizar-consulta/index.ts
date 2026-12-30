@@ -13,7 +13,7 @@
 //     Arma el Tablero de análisis de un problema: voces del tesauro (solo de
 //     la tabla voces), fuentes de la Biblioteca primero (buscar_biblioteca y
 //     artículos del CCyC con su texto), fallos solo de la base propia
-//     (buscar_fallos), sitios oficiales para completar normas y dictámenes, y
+//     (buscar_fallos_por_cuestion), sitios oficiales para completar normas y dictámenes, y
 //     por cada fuente «por qué aplica», posición y fuerza. Además
 //     contraargumentos, estrategia, riesgos, plazo (regla del motor de plazos)
 //     y escrito sugerido. Conserva las fuentes que el abogado ya aceptó o
@@ -85,6 +85,7 @@ import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, guiaPara } from '../_shared/jurisdiccion.ts';
 import { defensasDelCaso, ordenarDefensas } from '../_shared/defensas.ts';
+import { cuestionesValidas, extractoDe, repartirPorCuestion, type Cuestion } from '../_shared/fallos.ts';
 import { marcarDecisivas, separarPreguntas, type ClaseGuardada } from '../_shared/preguntas.ts';
 import { REGIMENES_DE, REGLAS_POR_REGIMEN } from '../_shared/plazos.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
@@ -1740,24 +1741,19 @@ const POR_CLASE = 5;
 /** Normas que se traen por jurisdicción fuera de Tierra del Fuego, donde no hay una guía que las señale. */
 const NORMAS_SIN_GUIA = 12;
 /** Cuántas se muestran por clase (igual que en src/lib/tablero.ts). */
-const MAXIMO_POR_CLASE: Record<Clase, number> = { Normativa: 12, Precedentes: 5, Fallos: 5, Doctrina: 5 };
+const MAXIMO_POR_CLASE: Record<Clase, number> = { Normativa: 12, Precedentes: 5, Fallos: 10, Doctrina: 5 };
 /** Normas de la guía que la estrategia puede sumar a las fuentes, porque las nombra. */
 const MAXIMO_CITADAS = 8;
-/** Páginas de fallos de la base propia que lee la IA, y cuánto de cada una. */
-const PAGINAS_DE_FALLOS = 12;
-const LARGO_PAGINA_FALLO = 8000;
-/** Fallos distintos entre los que elige la IA, sumando todas las búsquedas. */
-const MAXIMO_FALLOS_CANDIDATOS = 15;
-/**
- * De esos, cuántos lugares se guardan para los de la Nación y los de otras
- * provincias, si los hay. Los que dejan libres los locales los toman los de
- * otras provincias: donde la base no tiene fallos del tema, son los que orientan.
- */
-const LUGARES_DE_FALLOS = { total: MAXIMO_FALLOS_CANDIDATOS, nacion: 4, otras: 3, otrasSiSobra: 8 };
+/** De cada fallo la IA lee el tramo de la página que trata el tema, no la página entera. */
+const LARGO_EXTRACTO_FALLO = 2600;
+/** Al armar la estrategia, de un fallo ya elegido alcanza con lo que rodea al pasaje. */
+const LARGO_FALLO_ELEGIDO = 1800;
+/** Fallos que se traen por cuestión de cada grupo (la provincia, la Nación, otras), para repartir después. */
+const FALLOS_POR_GRUPO = 6;
 const LARGO_RESUMEN_FALLO = 900;
 /** La resolución está al final: se lee de estas últimas páginas. */
 const PAGINAS_DEL_FINAL = 3;
-const LARGO_DESENLACE = 1200;
+const LARGO_DESENLACE = 800;
 /** Doctrinas de la ficha de un fallo que se ofrecen para citar. */
 const DOCTRINAS_POR_FALLO = 7;
 /** Con menos dictámenes que esto en la Biblioteca, se buscan más en sitios oficiales. */
@@ -1818,7 +1814,7 @@ type Candidata = {
   solo_orienta?: boolean;
 };
 
-/** Lo que devuelve buscar_fallos: una fila por página del fallo. */
+/** Lo que devuelve buscar_fallos_por_cuestion: cada fallo con la página que mejor trata el tema. */
 type FilaFallo = {
   fallo_id: string;
   tribunal: string | null;
@@ -1829,12 +1825,10 @@ type FilaFallo = {
   pagina: number | null;
   /** Texto de esa página. */
   texto: string | null;
-  pasaje: string | null;
-  regla: string | null;
-  lado: string | null;
-  verificado: boolean | null;
+  /** De uno ya elegido en un análisis anterior: el pasaje que se había citado. */
+  pasaje?: string | null;
+  puntaje?: number | null;
   texto_calidad: string | null;
-  /** Lo que sigue lo traen solo los de la base con texto completo. */
   jurisdiccion?: string | null;
   grupo?: 'local' | 'nacion' | 'otra';
   /** false: la fuente no numera páginas y el texto va en partes. */
@@ -1873,7 +1867,11 @@ Te paso un problema jurídico y la lista cerrada de voces del tesauro del estudi
 - voces: de 2 a 5 ids de la lista que mejor describan el problema. Solo ids que estén en la lista; nunca inventes voces.
 - ccyc: números de artículos del Código Civil y Comercial de la Nación que probablemente apliquen (hasta 10). El servidor trae el texto oficial de cada uno y después se decide si aplica; si la materia no es civil o comercial, devolvé la lista vacía.
 - busqueda: de 3 a 8 palabras clave para buscar en la biblioteca.
-- cuestiones: de 2 a 5 búsquedas para encontrar fallos, una por cada cuestión jurídica que tendría que resolver un tribunal. Cada una, de 3 a 7 palabras, con los términos que usaría una sentencia y sin los hechos del caso: un fallo útil puede venir de un caso con otros hechos. Por ejemplo, si a un comercio lo clausuraron sin recibirle la prueba: «debido proceso falta de producción de prueba», «motivación del acto administrativo», «proporcionalidad de la sanción». Si el caso gira sobre una conducta o un contrato típico, una de las búsquedas lo nombra como lo haría una sentencia (por ejemplo, «pérdida de confianza sustracción de mercadería»). Incluí lo que probablemente oponga la otra parte y, si hay un plazo para recurrir o demandar, qué pasa si venció (por ejemplo, «acto firme y consentido plazo vencido»).
+- cuestiones: de 4 a 8, para buscar fallos de cada una por separado. Son los puntos que tendría que resolver un tribunal: cada defensa que puede plantear el cliente (o cada fundamento de su reclamo), cada rubro o punto que se discute y lo que probablemente oponga la otra parte. Si hay un plazo para recurrir o demandar, también qué pasa si venció. Si te paso las defensas del análisis anterior, que cada una quede cubierta. Primero las que más pesan. Para cada una:
+  - cuestion: qué se discute, en menos de diez palabras (por ejemplo «Si el plazo fijo es válido sin causa escrita»).
+  - expresiones: de 1 a 4 expresiones de 1 a 4 palabras, tal como las escribe una sentencia, que tendría cualquier fallo sobre ese punto. Se buscan así, letra por letra: cortas y usuales, sin los hechos del caso ni números de artículos. La primera, la más propia del tema; las otras, sus sinónimos o variantes (por ejemplo «contrato a plazo fijo», «contrato de trabajo a plazo fijo»; o «pérdida de confianza»; o «falta de motivación», «motivación del acto»). Una palabra sola, únicamente si alcanza para reconocer el tema («preaviso», «prescripción»).
+  - palabras: de 3 a 6 palabras sueltas que acercan al punto exacto que se discute (por ejemplo «forma escrita causa objetiva sucesivos»).
+- rama: de 3 a 6 expresiones que aparecen en casi todos los fallos de esta materia y no en los de otras, para no traer fallos ajenos. En un despido: «contrato de trabajo», «ley de contrato de trabajo», «indemnización por despido». En una sanción a un agente público: «empleo público», «agente público», «sumario administrativo». En alimentos: «cuota alimentaria», «alimentos», «progenitor».
 - regimenes: qué regímenes especiales toca el problema, todos los que correspondan. empleo_publico: el vínculo de un agente con el Estado (cesantía, sanción, licencias, sueldo). contrataciones: licitaciones, compras y contratos del Estado. consumo: Defensa del Consumidor, incluidas sus multas a comercios. Si no toca ninguno de los tres, solo «otro». Ante la duda, incluilo: el tablero lee solo las normas de los que marques.`;
 
 const INSTRUCCIONES_TABLERO = `Sos asistente de un estudio jurídico argentino. Escribís en español rioplatense, claro, corto y concreto: el abogado lee esto en un tablero, no en un informe.
@@ -1888,6 +1886,7 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - fuerza: vinculante (norma aplicable o fallo obligatorio para el tribunal que resuelve), orientadora (fallos de otros tribunales, dictámenes) o doctrinaria.
    - cita: solo para fragmentos W, la cita tal como surge del fragmento (tribunal, carátula, fecha; o norma y artículo). Para las demás, cadena vacía.
    - pasaje: la frase o el párrafo corto (de 1 a 3 oraciones) que respalda el por_que, copiado letra por letra del contenido de esa candidata, sin cambiar ni agregar nada. El abogado lo ve marcado en el documento oficial. Si ningún pasaje del contenido lo respalda, cadena vacía.
+   En los fallos no te quedes con uno solo: cada candidato dice para qué cuestión se buscó. Para cada cuestión elegí, si los hay, el que mejor respalda al cliente y el que más lo complica, y repartí los lugares entre todas las cuestiones antes de sumar otro sobre la misma. Uno que apenas nombra el tema, o que es de otra materia, no va aunque quede lugar.
    Incluí también las que juegan en contra: el abogado tiene que verlas. Si un dictamen de la lista trata el mismo supuesto (por ejemplo, cesantía por abandono de servicio), va aunque un fallo o una norma local lo superen: la otra parte lo puede citar. Decí en por_que qué lo supera.
    En los fallos J, además:
    - Fijate cómo terminó y qué hechos tenía. Si la doctrina ayuda pero el que estaba en el lugar del cliente perdió, decilo en por_que con el motivo (por ejemplo "exige sumario previo, aunque el agente perdió porque ahí sí hubo sumario"). La otra parte lo va a señalar. Si no surge cómo terminó, no lo afirmes.
@@ -1896,9 +1895,9 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - No tomes como criterio del tribunal lo que la página atribuye a una de las partes o a la sentencia apelada.
    - Si el tribunal lo dijo de paso, no lo presentes como lo que decidió. Entre varios pasajes del mismo fallo, elegí uno solo: el que más pesa para este caso, a favor o en contra.
    - Mirá de qué tribunal es. Primero los del máximo tribunal y las cámaras de la jurisdicción del caso y los de la Corte Suprema. Los que dicen «otra jurisdicción» y los de cámaras nacionales no obligan: usalos si aportan algo que los otros no dicen, y decí en por_que de dónde son. No los presentes como criterio de los tribunales de esa jurisdicción. Si varios de otra jurisdicción dicen lo mismo, quedate con el del tribunal superior y el más nuevo. No dejes afuera el que habla de un paso que el cliente todavía tiene que dar (por ejemplo, pedir el descargo antes de despedir): es el que más le sirve.
-   por_que puede tener dos oraciones en estos fallos.
+   por_que puede tener dos oraciones en estos fallos, y dice a qué defensa o punto del reclamo sirve.
    No elijas una norma de otra materia para apoyar una idea que ya está en la norma propia del caso. Un contenido que termina en «…» está cortado: no afirmes nada de lo que falta.
-   Ordenalas por importancia: hasta ${MAXIMO_POR_CLASE.Normativa} de Normativa y hasta ${MAXIMO_POR_CLASE.Fallos} de cada una de las otras clases; las que pasen de ahí se pierden. No gastes lugar en artículos que digan lo mismo. Si están en la lista y aplican, no pueden faltar las normas que fijan el plazo para actuar, lo que lo suspende o interrumpe, la vía y el tribunal competente, y las medidas urgentes, además de las de fondo.
+   Ordenalas por importancia: hasta ${MAXIMO_POR_CLASE.Normativa} de Normativa hasta ${MAXIMO_POR_CLASE.Fallos} Fallos y hasta ${MAXIMO_POR_CLASE.Doctrina} de cada una de las otras dos; las que pasen de ahí se pierden. No gastes lugar en artículos que digan lo mismo. Si están en la lista y aplican, no pueden faltar las normas que fijan el plazo para actuar, lo que lo suspende o interrumpe, la vía y el tribunal competente, y las medidas urgentes, además de las de fondo.
 2. contraargumentos: lo que probablemente diga la otra parte y cómo responderlo (de 2 a 5), con hasta tres oraciones en cada respuesta.
 3. estrategia: de 3 a 6 pasos concretos, primero el más urgente: el abogado ve arriba y destacado lo que hay que hacer ya. Para cada uno:
    - paso: qué hacer, empezando con un verbo y en menos de doce palabras. Si hay que hacer varias cosas, son varios pasos.
@@ -1916,7 +1915,7 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
      Si una misma salida se puede hacer por más de una vía con distinta protección (por ejemplo, terminar de común acuerdo por mutuo acuerdo o por renuncia del trabajador), cada vía es una opción, con su riesgo. En ese caso pueden ser 6.
      Si alguna opción no se puede deshacer (despedir, rescindir, denunciar, demandar) y el hecho que la justifica todavía es una sospecha o le falta prueba, seguir investigando no es una opción más: es un paso anterior al de las opciones, con qué prueba falta, hasta cuándo conviene esperar y qué se arriesga con la demora. Si hay un plazo corriendo, decí qué hay que hacer antes de que venza aunque falte prueba.
    - defensas: solo en el paso en que se contesta una demanda, una reconvención o el recurso de la otra parte; en los demás, lista vacía. Al contestar las defensas se acumulan: no las pongas en opciones para que elija una, van todas acá, de 2 a 6. En opciones queda solo lo que de verdad excluye a lo otro (por ejemplo, contestar, allanarse o proponer un acuerdo). Para cada una:
-     titulo (hasta diez palabras, qué se sostiene), sostiene (de una a tres oraciones: el argumento con el hecho del caso y su norma, si está en las listas), requiere (qué prueba hace falta y si ya está) y en_contra (lo que más la debilita, una oración).
+     titulo (hasta diez palabras, qué se sostiene), sostiene (de una a tres oraciones: el argumento con el hecho del caso y su norma, y el fallo que lo respalda, si están en las listas; si el fallo es de otra provincia, decilo), requiere (qué prueba hace falta y si ya está) y en_contra (lo que más la debilita, una oración, con el fallo de la lista que la contradice, si hay).
      rol: "principal" la que, si prospera, hace caer más del reclamo y se puede sostener con lo que hay; una sola. "subsidiaria" las que van por si la anterior no prospera, en el orden en que se plantean. "aparte" las que no dependen de ninguna: prescripción, certificados, documentos, intereses, costas.
      Recorré todo el reclamo y fijate si corresponde una capa sobre cada uno de estos puntos: la base de lo que pide (el contrato, el acto, el hecho); cómo se produjo y se comunicó lo que invoca (si se apoya en telegramas, intimaciones o en el silencio: qué se recibió, cuándo, en qué domicilio, qué decía, qué se contestó y hasta dónde llega la presunción); y el monto, rubro por rubro (base, período, topes, pagos). Poné solo las que tengan sustento en el caso.
      Todas parten de los mismos hechos: una subsidiaria discute las consecuencias, no cuenta otra historia, y ninguna afirma lo que otra niega. No niegues lo que el cliente reconoció o lo que muestra un documento. Si algo se debe igual aunque prospere la defensa, decilo en la que corresponda.
@@ -2543,6 +2542,10 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
   const listaVoces = (voces ?? []) as { id: number; nombre: string; materia: string | null }[];
   if (errorVoces) huecosServidor.push('El tesauro de voces no está disponible todavía.');
 
+  // Al analizar de nuevo ya se sabe qué defensas hay: se busca por cada una.
+  const { estrategia, decisiones } = await decisionesDe(admin, problemaId);
+  const defensas = defensasDelCaso(estrategia, decisiones).filter((d) => !d.sacada);
+
   const r1 = await claude.beta.messages.create({
     ...conModelo(ctx.modelo),
     max_tokens: 4000,
@@ -2553,12 +2556,25 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
         schema: {
           type: 'object',
           additionalProperties: false,
-          required: ['voces', 'ccyc', 'busqueda', 'cuestiones', 'regimenes'],
+          required: ['voces', 'ccyc', 'busqueda', 'cuestiones', 'rama', 'regimenes'],
           properties: {
             voces: { type: 'array', items: { type: 'integer' } },
             ccyc: { type: 'array', items: { type: 'integer' } },
             busqueda: { type: 'string' },
-            cuestiones: { type: 'array', items: { type: 'string' } },
+            cuestiones: {
+              type: 'array',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['cuestion', 'expresiones', 'palabras'],
+                properties: {
+                  cuestion: { type: 'string' },
+                  expresiones: { type: 'array', items: { type: 'string' } },
+                  palabras: { type: 'string' },
+                },
+              },
+            },
+            rama: { type: 'array', items: { type: 'string' } },
             regimenes: { type: 'array', items: { type: 'string', enum: [...Object.keys(REGIMENES), 'otro'] } },
           },
         },
@@ -2568,14 +2584,15 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
     messages: [
       {
         role: 'user',
-        content: `${problema}\n\n<voces>\n${listaVoces.map((v) => `${v.id}|${v.nombre}${v.materia ? ` (${v.materia})` : ''}`).join('\n')}\n</voces>`,
+        content: `${problema}${defensas.length ? `\n\n<defensas_del_analisis_anterior>\n${defensas.map((d) => `- ${d.titulo}`).join('\n')}\n</defensas_del_analisis_anterior>` : ''}\n\n<voces>\n${listaVoces.map((v) => `${v.id}|${v.nombre}${v.materia ? ` (${v.materia})` : ''}`).join('\n')}\n</voces>`,
       },
     ],
   });
   await consumo(ctx, r1);
   if (r1.stop_reason === 'refusal') throw new Rechazo(alRechazar(ctx, 'La IA no pudo analizar este problema.'));
-  const s1 = salidaCompleta<{ voces: number[]; ccyc: number[]; busqueda: string; cuestiones: string[]; regimenes: string[] }>(r1);
+  const s1 = salidaCompleta<{ voces: number[]; ccyc: number[]; busqueda: string; cuestiones: Cuestion[]; rama: string[]; regimenes: string[] }>(r1);
   const { regimenes } = s1;
+  const cuestiones = cuestionesValidas(s1.cuestiones);
   const validas = new Set(listaVoces.map((v) => v.id));
   const vozIds = [...new Set(s1.voces.filter((id) => validas.has(id)))].slice(0, 5);
   await admin.from('problema_voces').delete().eq('problema_id', problemaId).eq('origen', 'ia');
@@ -2614,7 +2631,7 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
   // Artículos que la guía de la materia pide tener siempre a la vista.
   const yaEstan = new Set(deBiblioteca.filter((f) => f.tipo === 'articulo').map((f) => f.fuente_id));
   const guias = guiasDe(await guiasDelCaso(admin, p.jurisdiccion), p.materia);
-  const deConvenio = await articulosDeConvenios(admin, [problema, s1.busqueda, ...s1.cuestiones].join('\n'));
+  const deConvenio = await articulosDeConvenios(admin, [problema, s1.busqueda, ...cuestiones.flatMap((c) => [c.cuestion, ...c.expresiones, c.palabras])].join('\n'));
   const deGuia = [...new Set([...guias.flatMap((g) => g.articulos), ...deConvenio])].filter((id) => !yaEstan.has(id));
 
   // Texto vigente de los artículos (resumen trae la regla del sumario validado o el texto).
@@ -2724,10 +2741,7 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
     if (faltan.length) console.warn('ccyc sin texto', faltan.join(','));
   }
 
-  // Una búsqueda por cuestión: en una sola, las palabras de los hechos (el objeto,
-  // el rubro) no están en ningún fallo y bajan el parecido de todos.
-  const cuestiones = s1.cuestiones.map((c) => c.trim()).filter(Boolean).slice(0, 5);
-  candidatas.push(...(await candidatasDeFallos(admin, { problemaId, userId }, [...cuestiones, q], vozIds, await fallosYaElegidos(admin, problemaId))));
+  candidatas.push(...(await candidatasDeFallos(admin, { problemaId, userId }, cuestiones, s1.rama, vozIds, await fallosYaElegidos(admin, problemaId))));
 
   // Biblioteca personal del abogado (con enlace).
   const { data: propias } = await admin
@@ -2806,10 +2820,7 @@ async function fallosYaElegidos(admin: SupabaseClient, problemaId: string): Prom
         url: f.url,
         pagina: hoja?.pagina ?? p.pagina ?? 1,
         texto: hoja?.texto ?? null,
-        pasaje: null,
-        regla: null,
-        lado: null,
-        verificado: false,
+        pasaje: p.pasaje,
         texto_calidad: f.texto_calidad,
         ...deDonde(f.jurisdiccion, (ajenos ?? []) as string[]),
         con_paginas: f.con_paginas,
@@ -2832,102 +2843,45 @@ function deDonde(jurisdiccion: string | null, ajenos: string[]): Pick<FilaFallo,
 }
 
 /**
- * Junta las búsquedas en una sola lista de fallos distintos: suma más el que
- * aparece arriba y en varias cuestiones. Los previos van siempre, y primero.
- * `peso` multiplica los puntos de un fallo.
- */
-function juntarFallos<F extends { fallo_id: string }>(previos: F[], busquedas: F[][], maximo: number, peso: (f: F) => number = () => 1): F[] {
-  const elegidos = new Map(previos.map((f) => [f.fallo_id, [f]]));
-  const puntos = new Map<string, number>();
-  const filasDe = new Map<string, F[]>();
-  for (const filas of busquedas) {
-    [...new Set(filas.map((f) => f.fallo_id))].forEach((id, puesto) => {
-      puntos.set(id, (puntos.get(id) ?? 0) + peso(filas.find((f) => f.fallo_id === id)!) / (puesto + 2));
-      if (!filasDe.has(id)) filasDe.set(id, filas.filter((f) => f.fallo_id === id));
-    });
-  }
-  for (const [id] of [...puntos].sort((a, b) => b[1] - a[1])) {
-    if (elegidos.size >= maximo) break;
-    if (!elegidos.has(id)) elegidos.set(id, filasDe.get(id)!);
-  }
-  return [...elegidos.values()].flat();
-}
-
-/**
- * Entre fallos que no obligan orienta más el de un tribunal superior, y el más
- * nuevo. Es un empujón: uno más parecido al caso igual queda arriba.
- */
-function pesoDeOrientador(f: { tribunal: string | null; fecha: string | null }, hoy = new Date()): number {
-  const superior = /^(Suprema Corte|Superior Tribunal|Tribunal Superior|Corte Suprema)/.test(f.tribunal ?? '');
-  const nuevo = !!f.fecha && Number(f.fecha.slice(0, 4)) >= hoy.getFullYear() - 5;
-  return (superior ? 1.5 : 1) * (nuevo ? 1.25 : 1);
-}
-
-/**
- * Reparte los lugares: cada jurisdicción compite con las suyas, y los de otra
- * provincia no le sacan el lugar a los que obligan. La última búsqueda es la que
- * nombra los hechos del caso: en los de otras provincias vale doble, porque
- * sirven por el parecido. De los que entran en los lugares libres va una página.
- */
-function repartirFallos<F extends { fallo_id: string; tribunal: string | null; fecha: string | null }>(
-  previos: F[],
-  busquedas: { local: F[][]; nacion: F[][]; otra: F[][] },
-  lugares: { total: number; nacion: number; otras: number; otrasSiSobra: number },
-): F[] {
-  const cuantos = (filas: F[]) => new Set(filas.map((f) => f.fallo_id)).size;
-  const deOtras = [...busquedas.otra, ...busquedas.otra.slice(-1)];
-  const nacion = juntarFallos([], busquedas.nacion, lugares.nacion);
-  const seguras = cuantos(juntarFallos([], deOtras, lugares.otras, pesoDeOrientador));
-  const locales = juntarFallos(previos, busquedas.local, lugares.total - cuantos(nacion) - seguras);
-  const libres = lugares.total - cuantos(nacion) - cuantos(locales);
-  const otras = juntarFallos([], deOtras, Math.max(lugares.otras, Math.min(lugares.otrasSiSobra, libres)), pesoDeOrientador);
-  const orden = [...new Set(otras.map((f) => f.fallo_id))];
-  return [...locales, ...nacion, ...otras.filter((f, i) => orden.indexOf(f.fallo_id) < lugares.otras || otras[i - 1]?.fallo_id !== f.fallo_id)];
-}
-
-/**
- * Fallos de la base propia, con el enlace a la página justa. Si no hay, el
- * tablero lo dice. La base con texto completo se consulta con la cuenta de
- * quien pide el análisis: a quien no puede verla no le trae nada.
+ * Fallos de la base propia, con el enlace a la página justa: se buscan por cada
+ * cuestión y se reparten los lugares entre todas. Si no hay, el tablero lo dice.
+ * La base se consulta con la cuenta de quien pide el análisis: a quien no puede
+ * verla no le trae nada.
  */
 async function candidatasDeFallos(
   admin: SupabaseClient,
   de: { problemaId: string; userId: string },
-  consultas: string[],
+  cuestiones: Cuestion[],
+  rama: string[],
   voces: number[],
   previos: FilaFallo[],
 ): Promise<Candidata[]> {
-  const buscar = async (nombre: string, q: string, mas: Record<string, unknown>) => {
-    const { data, error } = await admin.rpc(nombre, { q, voces: voces.length ? voces : null, ...mas });
-    if (error) console.error(nombre, error.message);
+  const buscar = async (c: Cuestion): Promise<FilaFallo[]> => {
+    const { data, error } = await admin.rpc('buscar_fallos_por_cuestion', {
+      p_usuario: de.userId,
+      p_problema_id: de.problemaId,
+      expresiones: c.expresiones,
+      palabras: c.palabras,
+      rama: rama.length ? rama : null,
+      voces: voces.length ? voces : null,
+      por_grupo: FALLOS_POR_GRUPO,
+    });
+    if (error) console.error('buscar_fallos_por_cuestion', c.cuestion, error.message);
     return ((data ?? []) as FilaFallo[]).filter((f) => f.url && !esDelTribunalDeCuentas(f.url));
   };
   // De a dos: todas juntas se demoran entre sí y el servidor corta las que pasan los 8 segundos.
-  const buscarEnLaBase = async () => {
-    const filas: FilaFallo[][] = [];
-    for (let i = 0; i < consultas.length; i += 2) {
-      const dos = consultas.slice(i, i + 2);
-      filas.push(...(await Promise.all(dos.map((q) => buscar('buscar_fallos_de_la_base', q, { p_usuario: de.userId, p_problema_id: de.problemaId })))));
-    }
-    return filas;
-  };
-  const [{ data: ajenos, error: errorAjenos }, sinLugar, base] = await Promise.all([
-    admin.rpc('ambitos_ajenos', { p_problema_id: de.problemaId }),
-    Promise.all(consultas.map((q) => buscar('buscar_fallos', q, { limite: PAGINAS_DE_FALLOS }))),
-    buscarEnLaBase(),
-  ]);
-  if (errorAjenos) console.error('ambitos_ajenos', errorAjenos.message);
-  const propios = sinLugar.map((filas) => filas.map((f) => ({ ...f, ...deDonde(null, (ajenos ?? []) as string[]) })));
-  const yaEstan = new Set(previos.map((f) => f.fallo_id));
-  const deGrupo = (grupo: FilaFallo['grupo']) => [...propios, ...base].map((filas) => filas.filter((f) => f.grupo === grupo && !yaEstan.has(f.fallo_id)));
-  const filas = repartirFallos(previos, { local: deGrupo('local'), nacion: deGrupo('nacion'), otra: deGrupo('otra') }, LUGARES_DE_FALLOS);
+  const halladas: FilaFallo[][] = [];
+  for (let i = 0; i < cuestiones.length; i += 2) halladas.push(...(await Promise.all(cuestiones.slice(i, i + 2).map(buscar))));
+  const elegidos = repartirPorCuestion(previos.map((f) => f.fallo_id), halladas);
+  const cuestionesDe = new Map(elegidos.map((e) => [e.fallo.fallo_id, e.para]));
+  const filas = [...previos, ...elegidos.map((e) => e.fallo)];
   const ids = [...new Set(filas.map((f) => f.fallo_id))];
   // Para saber después si un fallo no llegó o si la IA no lo eligió. Son solo números de la Biblioteca.
-  console.log('fallos candidatos', de.problemaId, ids.join(' '));
+  console.log('fallos candidatos', de.problemaId, halladas.map((x) => x.length).join('+'), ids.join(' '));
   const fichas = await fichasDe(admin, ids);
   const desenlaces = await desenlacesDe(admin, ids.filter((id) => !fichas.has(id)));
   const salida: Candidata[] = [];
-  const agregar = (f: FilaFallo, pagina: number | null, contenido: string, desenlace: string | undefined) =>
+  const agregar = (f: FilaFallo, pagina: number | null, contenido: string, desenlace: string | undefined, conFicha = false) =>
     salida.push({
       ref: `J${salida.length + 1}`,
       clase: 'Fallos',
@@ -2942,11 +2896,11 @@ async function candidatasDeFallos(
       url: pagina && f.con_paginas !== false ? `${f.url!.replace(/#.*$/, '')}#page=${pagina}` : f.url,
       enlace_publico: true,
       regla: null,
-      // De la base con texto completo se guarda la página: se lee al lado de la cita, con el pasaje marcado.
-      texto: f.jurisdiccion ? f.texto : null,
+      // Se guarda la página entera: se lee al lado de la cita, con el pasaje marcado. Las doctrinas de una ficha son de otras páginas.
+      texto: conFicha ? null : f.texto,
       ccyc_articulo: null,
       jerarquia: null,
-      contenido: [f.grupo === 'otra' && `Tribunal de otra jurisdicción (${f.jurisdiccion}): no obliga en este caso, solo orienta.`, contenido].filter(Boolean).join('\n'),
+      contenido: [f.grupo === 'otra' && `Tribunal de otra jurisdicción (${f.jurisdiccion}): no obliga en este caso, solo orienta.`, cuestionesDe.get(f.fallo_id)?.length && `Se buscó para: ${cuestionesDe.get(f.fallo_id)!.map((i) => cuestiones[i].cuestion).join('; ')}.`, contenido].filter(Boolean).join('\n'),
       aviso:
         [
           f.grupo === 'otra' && `Es un fallo de ${f.jurisdiccion}: orienta, no obliga.`,
@@ -2971,6 +2925,7 @@ async function candidatasDeFallos(
             .filter(Boolean)
             .join('\n'),
           i === 0 ? `\n${bloqueDeFicha(ficha)}` : undefined,
+          true,
         ),
       );
       continue;
@@ -2983,9 +2938,7 @@ async function candidatasDeFallos(
         [
           f.pagina && `${f.con_paginas === false ? 'Parte' : 'Página'} ${f.pagina}.`,
           i === 0 && f.resumen && `Resumen publicado por el tribunal (para ubicarte; no copies el pasaje de acá): ${recortar(f.resumen, LARGO_RESUMEN_FALLO)}`,
-          f.verificado && f.regla && `Regla: ${f.regla}`,
-          f.verificado && f.pasaje && `Pasaje: ${f.pasaje}`,
-          recortar(f.texto, LARGO_PAGINA_FALLO),
+          extractoDe(f.texto, f.pasaje ? [f.pasaje.slice(0, 80)] : (cuestionesDe.get(id) ?? []).flatMap((n) => cuestiones[n].expresiones), LARGO_EXTRACTO_FALLO),
         ]
           .filter(Boolean)
           .join('\n'),
@@ -3491,7 +3444,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     return ficha ? `\n${bloqueDeFicha(ficha, true)}` : '';
   };
   const lista = fuentes
-    .map((f, i) => `[F${i + 1}] (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}\nPor qué aplica: ${f.por_que}\n${recortar(f.texto ?? f.regla ?? f.pasaje, LARGO_ARTICULO)}${fichaDe(f)}`)
+    .map((f, i) => `[F${i + 1}] (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}\nPor qué aplica: ${f.por_que}\n${f.fuente_tipo === 'fallo' && f.texto ? extractoDe(f.texto, [(f.pasaje ?? '').slice(0, 80)], LARGO_FALLO_ELEGIDO) : recortar(f.texto ?? f.regla ?? f.pasaje, LARGO_ARTICULO)}${fichaDe(f)}`)
     .join('\n\n');
   const guia = bloqueDeGuias(guias, jurisdiccion);
   const textosCargadas = ajustarLargo(
