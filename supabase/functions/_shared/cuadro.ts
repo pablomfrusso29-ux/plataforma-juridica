@@ -7,6 +7,9 @@ export type Postura = 'niega' | 'reconoce' | 'discute';
 export type Peso = 'decisivo' | 'importante' | 'menor';
 export type Tramo = { pagina: number | null; texto: string };
 
+/** Las dos formas de contestar un punto que depende de algo que solo sabe el cliente. */
+export type Consulta = { texto: string; si: { postura: Postura; respuesta: string }; no: { postura: Postura; respuesta: string } };
+
 export type Punto = {
   /** «P1», «P2»…: no cambia aunque se reordene o se corrija. */
   id: string;
@@ -25,6 +28,8 @@ export type Punto = {
   fuentes: string[];
   /** La respuesta nombra un artículo o una ley que no está en el análisis ni en la demanda. */
   norma_sin_fuente: boolean;
+  /** Mientras no se conteste, la respuesta no se juega en ese hecho. Falta si no hay nada que preguntar y en los primeros cuadros. */
+  consulta?: Consulta;
 };
 
 export type Cuadro = {
@@ -42,7 +47,7 @@ export type Cuadro = {
 };
 
 /** Lo que corrigió el abogado, por punto. */
-export type CambiosDelCuadro = Record<string, { postura?: Postura; respuesta?: string }>;
+export type CambiosDelCuadro = Record<string, { postura?: Postura; respuesta?: string; elegida?: 'si' | 'no' }>;
 
 export const LARGO_RESPUESTA = 2000;
 const POSTURAS: Postura[] = ['niega', 'reconoce', 'discute'];
@@ -102,11 +107,23 @@ function normasNombradas(t: string): string[] {
   return salida;
 }
 
+type SalidaDeOpcion = { postura: string; respuesta: string };
+
 export type SalidaDelCuadro = {
-  puntos: { titulo: string; dice: string; cita: string; tramos: number[]; peso: string; postura: string; respuesta: string; prueba: string; confirmar: string; fuentes: string[] }[];
+  puntos: { titulo: string; dice: string; cita: string; tramos: number[]; peso: string; postura: string; respuesta: string; prueba: string; confirmar: string; fuentes: string[]; pregunta?: string; si?: SalidaDeOpcion; no?: SalidaDeOpcion }[];
   fallas: { que: string; sirve: string; tramos: number[] }[];
   aparte: { desde: number; hasta: number; motivo: string }[];
 };
+
+const posturaDe = (x: unknown): Postura => (POSTURAS.includes(x as Postura) ? (x as Postura) : 'discute');
+
+/** Sin las dos respuestas no hay qué elegir: queda como un punto común. */
+function consultaDe(p: SalidaDelCuadro['puntos'][number]): Consulta | undefined {
+  const texto = una(p.pregunta);
+  const de = (o?: SalidaDeOpcion) => ({ postura: posturaDe(o?.postura), respuesta: una(o?.respuesta).slice(0, LARGO_RESPUESTA) });
+  const [si, no] = [de(p.si), de(p.no)];
+  return texto && si.respuesta && no.respuesta ? { texto, si, no } : undefined;
+}
 
 /**
  * Deja la salida de la IA lista para guardar: citas verificadas, fuentes que
@@ -122,6 +139,7 @@ export function armarCuadro(s: SalidaDelCuadro, tramos: Tramo[], fuentes: { id: 
     .filter((p) => una(p.titulo) && una(p.respuesta))
     .map((p) => {
       p.tramos.filter(valido).forEach((n) => usados.add(n));
+      const consulta = consultaDe(p);
       const cita = una(p.cita).replace(/^[«"“]|[»"”]$/g, '');
       return {
         titulo: una(p.titulo),
@@ -129,12 +147,13 @@ export function armarCuadro(s: SalidaDelCuadro, tramos: Tramo[], fuentes: { id: 
         cita: plano(cita) && entera.includes(` ${plano(cita)} `) ? cita : '',
         pagina: pagina(p.tramos),
         peso: PESOS.includes(p.peso as Peso) ? (p.peso as Peso) : 'importante',
-        postura: POSTURAS.includes(p.postura as Postura) ? (p.postura as Postura) : 'discute',
+        postura: posturaDe(p.postura),
         respuesta: una(p.respuesta).slice(0, LARGO_RESPUESTA),
         prueba: una(p.prueba),
         confirmar: una(p.confirmar),
         fuentes: [...new Set(p.fuentes.flatMap((f) => fuentes[Number(/^\[*F(\d+)/i.exec(una(f))?.[1]) - 1]?.id ?? []))],
-        norma_sin_fuente: normasNombradas(p.respuesta).some((n) => !conocidas.has(n)),
+        norma_sin_fuente: normasNombradas([p.respuesta, consulta?.si.respuesta, consulta?.no.respuesta].filter(Boolean).join(' . ')).some((n) => !conocidas.has(n)),
+        ...(consulta ? { consulta } : {}),
       } satisfies Omit<Punto, 'id'>;
     })
     .sort((a, b) => PESOS.indexOf(a.peso) - PESOS.indexOf(b.peso))
@@ -161,12 +180,12 @@ export function fuenteDelCuadro<F extends { id: string; clave?: string | null }>
 }
 
 /** Los puntos como quedaron después de lo que corrigió el abogado. */
-export function puntosDelCuadro(cuadro: Cuadro, cambios: CambiosDelCuadro | null | undefined): (Punto & { corregido: boolean })[] {
+export function puntosDelCuadro(cuadro: Cuadro, cambios: CambiosDelCuadro | null | undefined): (Punto & { corregido: boolean; elegida: 'si' | 'no' | null; pendiente: boolean })[] {
   return cuadro.puntos.map((p) => {
     const c = cambios?.[p.id];
     const respuesta = una(c?.respuesta) || p.respuesta;
     const postura = c?.postura && POSTURAS.includes(c.postura) ? c.postura : p.postura;
-    return { ...p, postura, respuesta, corregido: respuesta !== p.respuesta || postura !== p.postura };
+    return { ...p, postura, respuesta, corregido: respuesta !== p.respuesta || postura !== p.postura || !!(p.consulta && c), elegida: (p.consulta && c?.elegida) || null, pendiente: !!p.consulta && !c };
   });
 }
 
@@ -176,8 +195,17 @@ export function conCambio(cuadro: Cuadro, cambios: CambiosDelCuadro, id: string,
   const p = cuadro.puntos.find((x) => x.id === id);
   if (!p) return resto;
   const respuesta = una(nuevo.respuesta).slice(0, LARGO_RESPUESTA);
+  // Si había una pregunta, guardar el punto es contestarla, aunque el texto quede igual.
+  if (p.consulta) return { ...resto, [id]: { postura: nuevo.postura, respuesta: respuesta || p.respuesta } };
   const c = { ...(nuevo.postura !== p.postura ? { postura: nuevo.postura } : {}), ...(respuesta && respuesta !== p.respuesta ? { respuesta } : {}) };
   return Object.keys(c).length ? { ...resto, [id]: c } : resto;
+}
+
+/** Los cambios con la pregunta de un punto contestada; con null vuelve a quedar sin contestar. */
+export function conEleccion(cuadro: Cuadro, cambios: CambiosDelCuadro, id: string, elegida: 'si' | 'no' | null): CambiosDelCuadro {
+  const { [id]: _, ...resto } = cambios;
+  const consulta = cuadro.puntos.find((x) => x.id === id)?.consulta;
+  return consulta && elegida ? { ...resto, [id]: { ...consulta[elegida], elegida } } : resto;
 }
 
 /** Qué documento es la demanda: por el nombre, y si no, por cómo empieza. Vacío si no se reconoce. */
@@ -204,6 +232,7 @@ export function bloqueDelCuadro(cuadro: Cuadro, cambios: CambiosDelCuadro | null
       return [
         `[[${p.id}]] ${p.titulo}. La demanda dice: ${p.dice}`,
         `${NOMBRE_POSTURA[p.postura]}${p.corregido ? ' (lo decidió el abogado)' : ''}: ${p.respuesta}`,
+        p.pendiente && `Falta que el abogado conteste: «${p.consulta!.texto}» No afirmes, reconozcas ni niegues ese hecho en ningún lado del escrito: en su lugar poné [completar: ${p.consulta!.texto.replace(/[[\]¿?]/g, '')}].`,
         p.prueba && `Prueba: ${p.prueba}`,
         marcas.length && `Fuentes: ${marcas.join(' ')}`,
         p.confirmar && `Solo para vos, no va en el escrito: ${p.confirmar}`,
@@ -236,8 +265,10 @@ export function avisosDelCuadro(cuadro: Cuadro, cambios: CambiosDelCuadro | null
   const puntos = puntosDelCuadro(cuadro, cambios);
   const lista = (ps: Punto[]) => ps.map((p) => `«${p.titulo}»`).join('; ');
   const sin = puntos.filter((p) => !contestados.includes(p.id));
+  const pendientes = puntos.filter((p) => p.pendiente);
   const reconocidos = puntos.filter((p) => p.postura === 'reconoce');
   return [
+    ...(pendientes.length ? [`Confirmá: ${pendientes.map((p) => p.consulta!.texto).join(' ')} El escrito lo dejó para completar. No lo presentes así: lo que no se reconoce ni se niega puede tomarse como reconocido.`] : []),
     ...(sin.length ? [`Puntos de la demanda que el escrito no contestó: ${lista(sin)}. Sumalos antes de presentar.`] : []),
     ...(cuadro.sueltos.length ? [`${cuadro.sueltos.length === 1 ? 'Una parte de la demanda no quedó' : `${cuadro.sueltos.length} partes de la demanda no quedaron`} en el cuadro. Miralas en Evaluar antes de presentar.`] : []),
     ...(reconocidos.length ? [`Confirmá: el escrito reconoce ${lista(reconocidos)}. Hablalo con el cliente antes de firmar, porque después no se puede volver atrás.`] : []),
