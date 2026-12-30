@@ -1724,9 +1724,12 @@ const PAGINAS_DE_FALLOS = 12;
 const LARGO_PAGINA_FALLO = 8000;
 /** Fallos distintos entre los que elige la IA, sumando todas las búsquedas. */
 const MAXIMO_FALLOS_CANDIDATOS = 15;
-/** De esos, cuántos lugares se guardan para los de la Nación y los de otras provincias, si los hay. */
-const LUGAR_PARA_NACION = 4;
-const LUGAR_PARA_OTRAS_PROVINCIAS = 3;
+/**
+ * De esos, cuántos lugares se guardan para los de la Nación y los de otras
+ * provincias, si los hay. Los que dejan libres los locales los toman los de
+ * otras provincias: donde la base no tiene fallos del tema, son los que orientan.
+ */
+const LUGARES_DE_FALLOS = { total: MAXIMO_FALLOS_CANDIDATOS, nacion: 4, otras: 3, otrasSiSobra: 8 };
 const LARGO_RESUMEN_FALLO = 900;
 /** La resolución está al final: se lee de estas últimas páginas. */
 const PAGINAS_DEL_FINAL = 3;
@@ -1846,7 +1849,7 @@ Te paso un problema jurídico y la lista cerrada de voces del tesauro del estudi
 - voces: de 2 a 5 ids de la lista que mejor describan el problema. Solo ids que estén en la lista; nunca inventes voces.
 - ccyc: números de artículos del Código Civil y Comercial de la Nación que probablemente apliquen (hasta 10). El servidor trae el texto oficial de cada uno y después se decide si aplica; si la materia no es civil o comercial, devolvé la lista vacía.
 - busqueda: de 3 a 8 palabras clave para buscar en la biblioteca.
-- cuestiones: de 2 a 5 búsquedas para encontrar fallos, una por cada cuestión jurídica que tendría que resolver un tribunal. Cada una, de 3 a 7 palabras, con los términos que usaría una sentencia y sin los hechos del caso: un fallo útil puede venir de un caso con otros hechos. Por ejemplo, si a un comercio lo clausuraron sin recibirle la prueba: «debido proceso falta de producción de prueba», «motivación del acto administrativo», «proporcionalidad de la sanción». Incluí lo que probablemente oponga la otra parte y, si hay un plazo para recurrir o demandar, qué pasa si venció (por ejemplo, «acto firme y consentido plazo vencido»).
+- cuestiones: de 2 a 5 búsquedas para encontrar fallos, una por cada cuestión jurídica que tendría que resolver un tribunal. Cada una, de 3 a 7 palabras, con los términos que usaría una sentencia y sin los hechos del caso: un fallo útil puede venir de un caso con otros hechos. Por ejemplo, si a un comercio lo clausuraron sin recibirle la prueba: «debido proceso falta de producción de prueba», «motivación del acto administrativo», «proporcionalidad de la sanción». Si el caso gira sobre una conducta o un contrato típico, una de las búsquedas lo nombra como lo haría una sentencia (por ejemplo, «pérdida de confianza sustracción de mercadería»). Incluí lo que probablemente oponga la otra parte y, si hay un plazo para recurrir o demandar, qué pasa si venció (por ejemplo, «acto firme y consentido plazo vencido»).
 - regimenes: qué regímenes especiales toca el problema, todos los que correspondan. empleo_publico: el vínculo de un agente con el Estado (cesantía, sanción, licencias, sueldo). contrataciones: licitaciones, compras y contratos del Estado. consumo: Defensa del Consumidor, incluidas sus multas a comercios. Si no toca ninguno de los tres, solo «otro». Ante la duda, incluilo: el tablero lee solo las normas de los que marques.`;
 
 const INSTRUCCIONES_TABLERO = `Sos asistente de un estudio jurídico argentino. Escribís en español rioplatense, claro, corto y concreto: el abogado lee esto en un tablero, no en un informe.
@@ -2782,6 +2785,28 @@ function juntarFallos<F extends { fallo_id: string }>(previos: F[], busquedas: F
 }
 
 /**
+ * Reparte los lugares: cada jurisdicción compite con las suyas, y los de otra
+ * provincia no le sacan el lugar a los que obligan. La última búsqueda es la que
+ * nombra los hechos del caso: en los de otras provincias vale doble, porque
+ * sirven por el parecido. De los que entran en los lugares libres va una página.
+ */
+function repartirFallos<F extends { fallo_id: string }>(
+  previos: F[],
+  busquedas: { local: F[][]; nacion: F[][]; otra: F[][] },
+  lugares: { total: number; nacion: number; otras: number; otrasSiSobra: number },
+): F[] {
+  const cuantos = (filas: F[]) => new Set(filas.map((f) => f.fallo_id)).size;
+  const deOtras = [...busquedas.otra, ...busquedas.otra.slice(-1)];
+  const nacion = juntarFallos([], busquedas.nacion, lugares.nacion);
+  const seguras = cuantos(juntarFallos([], deOtras, lugares.otras));
+  const locales = juntarFallos(previos, busquedas.local, lugares.total - cuantos(nacion) - seguras);
+  const libres = lugares.total - cuantos(nacion) - cuantos(locales);
+  const otras = juntarFallos([], deOtras, Math.max(lugares.otras, Math.min(lugares.otrasSiSobra, libres)));
+  const orden = [...new Set(otras.map((f) => f.fallo_id))];
+  return [...locales, ...nacion, ...otras.filter((f, i) => orden.indexOf(f.fallo_id) < lugares.otras || otras[i - 1]?.fallo_id !== f.fallo_id)];
+}
+
+/**
  * Fallos de la base propia, con el enlace a la página justa. Si no hay, el
  * tablero lo dice. La base con texto completo se consulta con la cuenta de
  * quien pide el análisis: a quien no puede verla no le trae nada.
@@ -2816,12 +2841,7 @@ async function candidatasDeFallos(
   const propios = sinLugar.map((filas) => filas.map((f) => ({ ...f, ...deDonde(null, (ajenos ?? []) as string[]) })));
   const yaEstan = new Set(previos.map((f) => f.fallo_id));
   const deGrupo = (grupo: FilaFallo['grupo']) => [...propios, ...base].map((filas) => filas.filter((f) => f.grupo === grupo && !yaEstan.has(f.fallo_id)));
-  const cuantos = (filas: FilaFallo[]) => new Set(filas.map((f) => f.fallo_id)).size;
-  // Cada jurisdicción compite con las suyas: los de otra provincia no le sacan el lugar a los que obligan.
-  const nacion = juntarFallos([], deGrupo('nacion'), LUGAR_PARA_NACION);
-  const otras = juntarFallos([], deGrupo('otra'), LUGAR_PARA_OTRAS_PROVINCIAS);
-  const locales = juntarFallos(previos, deGrupo('local'), MAXIMO_FALLOS_CANDIDATOS - cuantos(nacion) - cuantos(otras));
-  const filas = [...locales, ...nacion, ...otras];
+  const filas = repartirFallos(previos, { local: deGrupo('local'), nacion: deGrupo('nacion'), otra: deGrupo('otra') }, LUGARES_DE_FALLOS);
   const ids = [...new Set(filas.map((f) => f.fallo_id))];
   const fichas = await fichasDe(admin, ids);
   const desenlaces = await desenlacesDe(admin, ids.filter((id) => !fichas.has(id)));
