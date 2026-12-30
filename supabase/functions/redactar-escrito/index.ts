@@ -17,6 +17,7 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@1';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
+import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
 
 const MODELO = 'claude-opus-5-5';
@@ -72,14 +73,6 @@ async function colegasDe(admin: SupabaseClient, userId: string): Promise<string[
   if (error || !Array.isArray(data)) return [userId];
   const ids = data.map((x: unknown) => (typeof x === 'string' ? x : (x as Record<string, string>).colegas_de)).filter(Boolean);
   return ids.length ? ids : [userId];
-}
-
-async function cupoAgotado(admin: SupabaseClient, userId: string, grupo: 'analisis' | 'cedula' | 'audio'): Promise<string | null> {
-  const { data, error } = await admin.rpc('cupo_de', { p_user_id: userId });
-  if (error || !Array.isArray(data)) return null; // sin la migración, no se limita
-  const fila = (data as { grupo: string; limite: number | null; queda: number | null }[]).find((f) => f.grupo === grupo);
-  if (!fila || fila.limite === null || fila.queda === null || Number(fila.queda) > 0) return null;
-  return `Llegaste al cupo mensual del plan gratuito (${fila.limite} análisis). Se renueva el primer día del mes.`;
 }
 
 type Uso = { input_tokens?: number | null; output_tokens?: number | null; server_tool_use?: { web_search_requests?: number | null } | null };
@@ -776,6 +769,8 @@ Deno.serve(async (req) => {
   const { data: usuario, error: errorUsuario } = await admin.auth.getUser(token);
   if (errorUsuario || !usuario.user) return responder(401, { error: 'La sesión no es válida. Volvé a ingresar.' });
   const userId = usuario.user.id;
+  const falta = await faltaDosPasos(admin, token, usuario.user);
+  if (falta) return responder(403, { error: falta });
   const colegas = await colegasDe(admin, userId);
   const cuerpo = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const clave = Deno.env.get('ANTHROPIC_API_KEY');
@@ -800,8 +795,8 @@ Deno.serve(async (req) => {
 
   if (cuerpo.accion !== 'redactar' && cuerpo.accion !== 'datos_liquidacion') return responder(400, { error: 'Acción desconocida.' });
   if (!esUuid(cuerpo.problema_id)) return responder(400, { error: 'Falta problema_id.' });
-  const agotado = await cupoAgotado(admin, userId, 'analisis');
-  if (agotado) return responder(429, { error: agotado });
+  const tope = await pedirIA(admin, userId, { accion: cuerpo.accion, grupo: 'analisis', problemaId: cuerpo.problema_id });
+  if (tope) return responder(429, { error: tope });
   const { data: problema } = await admin.from('problemas').select('id').eq('id', cuerpo.problema_id).in('user_id', colegas).maybeSingle();
   if (!problema) return responder(404, { error: 'El problema no existe o no es tuyo.' });
 

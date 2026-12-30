@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { TextoSuave } from '@/components/ui';
-import { miCupo, type CupoGrupo } from '@/lib/datos';
+import { miCupo, miPlan, type CupoGrupo, type PlanIA } from '@/lib/datos';
 import { useCarga } from '@/lib/useCarga';
 
 const NOMBRE: Record<CupoGrupo['grupo'], string> = {
@@ -12,16 +12,19 @@ const NOMBRE: Record<CupoGrupo['grupo'], string> = {
   audio: 'Minutos de audio transcriptos',
 };
 
+const NOMBRE_PLAN: Record<PlanIA, string> = { gratuito: 'Plan gratuito', pago: 'Plan pago', pruebas: 'Cuenta de pruebas' };
+
 const numero = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ','));
 
 /** Uso de IA del mes y cupo del plan. */
 export function SeccionCupo() {
   const { datos } = useCarga(miCupo);
+  const { datos: plan } = useCarga(miPlan);
   if (!datos || datos.length === 0) return null;
-  const pago = datos.every((d) => d.limite === null);
+  const sinTope = datos.every((d) => d.limite === null);
   return (
     <Seccion titulo="Uso de IA este mes">
-      <TextoSuave chico>{pago ? 'Plan pago: sin cupo.' : 'Plan gratuito. El cupo se renueva el primer día de cada mes.'}</TextoSuave>
+      <TextoSuave chico>{sinTope ? 'Plan pago: sin cupo.' : `${NOMBRE_PLAN[plan ?? 'gratuito']}. El cupo se renueva el primer día de cada mes.`}</TextoSuave>
       {datos.map((d) => {
         const lleno = d.limite !== null && d.queda === 0;
         return (

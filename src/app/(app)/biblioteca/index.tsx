@@ -132,16 +132,12 @@ export default function Biblioteca() {
           titulo: 'Índice completo, con las derogadas',
           onPress: () => router.push('/biblioteca/leyes-tdf'),
         },
-        ...(veoFallos
-          ? [
-              {
-                seccion: 'fallos' as const,
-                lugar: 'nacion' as const,
-                titulo: 'Doctrina de la Corte por tema: recurso extraordinario',
-                onPress: () => router.push('/biblioteca/doctrina'),
-              },
-            ]
-          : []),
+        {
+          seccion: 'fallos' as const,
+          lugar: 'nacion' as const,
+          titulo: 'Doctrina de la Corte por tema: recurso extraordinario',
+          onPress: () => router.push('/biblioteca/doctrina'),
+        },
         ...(veoFallos
           ? LUGARES_CON_FALLOS.flatMap((nombre) => {
               const l = nombre === 'Nación' ? ('nacion' as const) : PROVINCIAS.find((p) => NOMBRE_LUGAR[p] === nombre || NOMBRE_CORTO[p] === nombre);

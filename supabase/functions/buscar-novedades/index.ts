@@ -18,6 +18,7 @@
 // automática: esas se revisan a mano.
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { faltaDosPasos } from '../_shared/acceso.ts';
 
 import {
   cambiosDe,
@@ -321,6 +322,8 @@ Deno.serve(async (req) => {
     const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
     const { data: sesion, error } = await admin.auth.getUser(token);
     if (error || !sesion.user) return responder(401, { error: 'La sesión no es válida. Volvé a ingresar.' });
+    const falta = await faltaDosPasos(admin, token, sesion.user);
+    if (falta) return responder(403, { error: falta });
     const permisos = sesion.user.app_metadata ?? {};
     if (permisos.rol !== 'editor' && permisos.administrador !== true) return responder(403, { error: 'Esta función es solo para quienes administran la app.' });
 
