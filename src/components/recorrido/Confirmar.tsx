@@ -16,6 +16,9 @@ import { fechasLimite, ordenarQueHacer, pasosEnOrden } from '@/lib/que-hacer';
 import { buscarRedaccion, redaccionesDelLado } from '@/lib/redaccion';
 import type { Consulta, FuenteProblema, Problema } from '@/lib/tipos';
 
+import { defensasDelCaso, llevaDefensas } from '../../../supabase/functions/_shared/defensas';
+
+import { Defensas } from './Defensas';
 import { Opciones, type Camino } from './Evaluar';
 import { Caja, Parrafo, semaforo } from './piezas';
 
@@ -33,6 +36,7 @@ export function Confirmar({
   onEleccion,
   onCamino,
   onElegirOpcion,
+  onSacarDefensa,
   onProvincia,
   onReanalizar,
   onVerLoQueFalta,
@@ -53,6 +57,7 @@ export function Confirmar({
   onEleccion: (e: Eleccion) => void;
   onCamino: (c: Camino) => void;
   onElegirOpcion: (paso: string, opcion: string) => Promise<unknown>;
+  onSacarDefensa: (titulo: string, sacada: boolean) => Promise<unknown>;
   onProvincia: (j: Jurisdiccion) => Promise<unknown>;
   onReanalizar: () => void;
   onVerLoQueFalta: () => void;
@@ -65,6 +70,8 @@ export function Confirmar({
   const decisiones = pasosEnOrden(ordenarQueHacer(p, hoy))
     .map((x) => x.paso)
     .filter((x) => x.opciones.length > 0);
+  const defensas = llevaDefensas(p.estrategia, camino.escrito) ? defensasDelCaso(p.estrategia, p.decisiones) : [];
+  const van = defensas.filter((d) => !d.sacada);
   const enContra = new Set(enContraParaAvisar(fuentes, camino.escrito).map((f) => f.id));
   const fallos = fuentes.filter((f) => f.clase === 'Fallos' && f.decision !== 'descartada' && !enContra.has(f.id));
   const renglon = (id: string) => ({ abierto: abierto === id, onAbrir: () => setAbierto(abierto === id ? null : id) });
@@ -108,6 +115,15 @@ export function Confirmar({
           </Renglon>
         ) : null}
         {limite ? <Renglon dato={limite.vencida ? 'Venció' : 'Vence'} valor={formatoLargo(limite.fecha)} nota={limite.origen} alerta /> : null}
+        {van.length > 0 ? (
+          <Renglon
+            dato="Defensas"
+            valor={van.map((d, i) => `${i + 1}. ${d.titulo}`).join('\n')}
+            nota={van.length < defensas.length ? `Sacaste ${defensas.length - van.length}.` : undefined}
+            {...renglon('defensas')}>
+            <Defensas defensas={defensas} onSacar={onSacarDefensa} />
+          </Renglon>
+        ) : null}
         {decisiones.map((x) => (
           <Renglon
             key={x.paso}

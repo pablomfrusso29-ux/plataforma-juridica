@@ -1,3 +1,4 @@
+import type { Defensa } from '../../supabase/functions/_shared/defensas';
 import type { ClaseGuardada } from '../../supabase/functions/_shared/preguntas';
 import type { Jurisdiccion } from './portales/portales';
 import type { Instancia, MotivoPausa, Promotor, TipoProceso } from './plazos/caducidad';
@@ -551,6 +552,8 @@ export type PasoGuardado = {
   /** Depende de que elijan el abogado o el cliente. */
   decision?: boolean;
   opciones?: OpcionDePaso[];
+  /** En una contestación, las defensas en capas. Los análisis viejos no las traen. */
+  defensas?: Defensa[];
   /** Título de la opción de otro paso de la que depende este. */
   solo_con?: string | null;
 };
