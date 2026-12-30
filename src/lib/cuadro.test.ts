@@ -9,6 +9,7 @@ import {
   conCambio,
   demandaNumerada,
   documentosDeLaDemanda,
+  fuenteDelCuadro,
   partirDemanda,
   puntosDelCuadro,
   sacarMarcas,
@@ -29,7 +30,7 @@ const punto = (x: Partial<SalidaDelCuadro['puntos'][number]>): SalidaDelCuadro['
   titulo: 'Punto', dice: 'Dice.', cita: '', tramos: [], peso: 'importante', postura: 'niega', respuesta: 'Se niega.', prueba: '', confirmar: '', fuentes: [], ...x,
 });
 const salida = (puntos: SalidaDelCuadro['puntos'], x: Partial<SalidaDelCuadro> = {}): SalidaDelCuadro => ({ puntos, fallas: [], aparte: [], ...x });
-const FUENTES = [{ id: 'a', texto: 'Ley de Contrato de Trabajo, art. 90' }, { id: 'b', texto: 'Ley 20.744, art. 243' }];
+const FUENTES = [{ id: 'a', clave: 'articulo:a', cita: 'Norma a', texto: 'Ley de Contrato de Trabajo, art. 90' }, { id: 'b', clave: 'articulo:b', cita: 'Norma b', texto: 'Ley 20.744, art. 243' }];
 
 test('la demanda se parte sin perder texto y cada tramo sabe su página', () => {
   const sinEspacios = (t: string) => t.replace(/\s+/g, '');
@@ -117,4 +118,15 @@ test('el armado cortado se puede volver a pedir y se nota si el análisis cambi�
   assert.ok(cuadroViejo({ hecho_at: '2026-01-01T10:00:00Z' }, { tablero_at: '2026-01-02T10:00:00Z' }));
   const servidor = readFileSync('supabase/functions/cuadro-demanda/index.ts', 'utf8');
   assert.match(servidor, /MINUTOS_REINTENTO = 7;/);
+});
+
+test('si el análisis se rehace, la fuente se encuentra por su clave aunque tenga otro id', () => {
+  const c = armarCuadro(salida([punto({ fuentes: ['F2'] })]), tramos, FUENTES);
+  assert.deepEqual(c.citadas, [{ id: 'b', clave: 'articulo:b', cita: 'Norma b' }]);
+  const nuevas = [{ id: 'z', clave: 'articulo:a' }, { id: 'y', clave: 'articulo:b' }];
+  assert.equal(fuenteDelCuadro(c, 'b', nuevas)?.id, 'y');
+  assert.equal(fuenteDelCuadro(c, 'b', [{ id: 'b', clave: 'articulo:b' }])?.id, 'b');
+  assert.equal(fuenteDelCuadro(c, 'b', nuevas.slice(0, 1)), null);
+  // Los primeros cuadros no guardaban la clave.
+  assert.equal(fuenteDelCuadro({ ...c, citadas: undefined }, 'b', nuevas), null);
 });
