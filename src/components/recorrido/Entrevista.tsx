@@ -1,5 +1,5 @@
-// Paso 1: lo que contó el cliente (grabado, en un audio o escrito). Las preguntas
-// que quedaron sin responder están en Preguntas.tsx.
+// Paso 1: lo que contó el cliente (grabado, en un audio o escrito). Los papeles
+// están en LosPapeles.tsx y lo que falta preguntar, en Preguntas.tsx.
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -10,10 +10,9 @@ import { Item } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Casilla, Etiqueta, TextoSuave, estilos } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { MAX_BYTES_AUDIO, MAX_BYTES_DOCUMENTO, mimeDeAudio, MIMES_DOCUMENTO, subirDocumento, subirEntrevista } from '@/lib/datos';
+import { MAX_BYTES_AUDIO, mimeDeAudio, subirEntrevista } from '@/lib/datos';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
-import { avisoDeLectura } from '@/lib/respuestas';
-import { NOMBRE_ESTADO_ENTREVISTA, type Consulta, type DocumentoConsulta, type Entrevista } from '@/lib/tipos';
+import { NOMBRE_ESTADO_ENTREVISTA, type Consulta, type Entrevista } from '@/lib/tipos';
 
 import { Caja } from './piezas';
 
@@ -23,7 +22,6 @@ type Audio = { uri: string; nombre: string; mime: string };
 export function CargarRelato({
   consulta,
   audios,
-  documentos,
   texto,
   onTexto,
   onGuardarTexto,
@@ -31,7 +29,6 @@ export function CargarRelato({
 }: {
   consulta: Consulta;
   audios: Entrevista[];
-  documentos: DocumentoConsulta[];
   /** Lo que se está escribiendo; lo guarda la pantalla al salir del campo y antes de seguir. */
   texto: string;
   onTexto: (t: string) => void;
@@ -43,12 +40,12 @@ export function CargarRelato({
   const [grabacion, setGrabacion] = useState<Grabacion | null>(null);
   const [archivo, setArchivo] = useState<Audio | null>(null);
   const [consiente, setConsiente] = useState(false);
-  const [subiendo, setSubiendo] = useState<'audio' | 'documento' | null>(null);
+  const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const audio = forma === 'grabar' ? grabacion : forma === 'subir' ? archivo : null;
 
-  async function subir(que: 'audio' | 'documento', f: () => Promise<void>) {
-    setSubiendo(que);
+  async function subir(f: () => Promise<void>) {
+    setSubiendo(true);
     setError(null);
     try {
       await f();
@@ -56,7 +53,7 @@ export function CargarRelato({
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       await recargar();
-      setSubiendo(null);
+      setSubiendo(false);
     }
   }
 
@@ -73,7 +70,7 @@ export function CargarRelato({
   }
 
   const guardarAudio = (x: Audio) =>
-    subir('audio', async () => {
+    subir(async () => {
       if (!sesion) throw new Error('La sesión venció. Volvé a ingresar.');
       const hoy = hoyISO();
       const r = await subirEntrevista({
@@ -93,18 +90,6 @@ export function CargarRelato({
       setForma('escribir');
       if (r.errorTranscripcion) throw new Error(r.errorTranscripcion);
     });
-
-  async function sumarDocumentos() {
-    const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], copyToCacheDirectory: true, multiple: true });
-    if (r.canceled || !sesion) return;
-    await subir('documento', async () => {
-      for (const a of r.assets) {
-        if (!MIMES_DOCUMENTO.includes(a.mimeType ?? '')) throw new Error(`«${a.name}»: subí un PDF o una foto en JPG o PNG.`);
-        if ((a.size ?? 0) > MAX_BYTES_DOCUMENTO) throw new Error(`«${a.name}» pesa más de 20 MB.`);
-        await subirDocumento({ userId: sesion.user.id, consultaId: consulta.id, uri: a.uri, nombre: a.name, mime: a.mimeType! });
-      }
-    });
-  }
 
   const formas: { id: Forma; titulo: string; detalle: string }[] = [
     ...(sePuedeGrabar() ? [{ id: 'grabar' as const, titulo: 'Grabar la entrevista', detalle: 'Con el micrófono de la computadora.' }] : []),
@@ -165,7 +150,7 @@ export function CargarRelato({
       {audio ? (
         <View style={{ gap: 8, alignItems: 'flex-start' }}>
           <Casilla marcada={consiente} onCambio={setConsiente} texto="El cliente autorizó que el audio se procese con un servicio externo de transcripción." />
-          <Boton titulo="Pasar el audio a texto" chico cargando={subiendo === 'audio'} deshabilitado={!consiente} onPress={() => guardarAudio(audio)} />
+          <Boton titulo="Pasar el audio a texto" chico cargando={subiendo} deshabilitado={!consiente} onPress={() => guardarAudio(audio)} />
         </View>
       ) : null}
 
@@ -186,18 +171,7 @@ export function CargarRelato({
           {a.estado === 'error' ? <TextoSuave>{a.error_mensaje ?? 'No se pudo pasar a texto.'}</TextoSuave> : null}
         </Item>
       ))}
-      {documentos.map((d) => (
-        <Item key={d.id}>
-          <Text style={{ fontSize: 15, lineHeight: 21, color: color.texto }}>Documento: {d.nombre}</Text>
-          {d.estado === 'error' ? <TextoSuave>{d.error ?? 'No se pudo leer.'}</TextoSuave> : null}
-          {d.estado === 'listo' && avisoDeLectura(d) ? <TextoSuave>{avisoDeLectura(d)}</TextoSuave> : null}
-        </Item>
-      ))}
       {error ? <Aviso texto={error} /> : null}
-      <View style={[estilos.fila, { alignItems: 'center' }]}>
-        <Boton titulo="Sumar un documento" variante="texto" chico cargando={subiendo === 'documento'} onPress={sumarDocumentos} />
-        <TextoSuave>PDF o fotos: una carta, un contrato, una resolución. También los lee.</TextoSuave>
-      </View>
     </Caja>
   );
 }

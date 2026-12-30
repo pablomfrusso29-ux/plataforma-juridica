@@ -337,6 +337,8 @@ export type Consulta = {
   jurisdiccion?: Jurisdiccion;
   /** Cuándo cambió el relato por última vez. Falta si la base no tiene la migración. */
   relato_at?: string | null;
+  /** Lo que dicen los papeles (ver _shared/papeles.ts). Falta si la base no tiene la migración. */
+  datos_papeles?: unknown;
 };
 
 export type CaminoJuridico =

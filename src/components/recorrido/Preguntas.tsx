@@ -4,14 +4,17 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { color } from '@/components/tema';
-import { Boton, Campo, Etiqueta, TextoSuave } from '@/components/ui';
+import { Boton, Etiqueta, TextoSuave } from '@/components/ui';
 import { separarPreguntas } from '@/lib/caso';
 import { gruposDePreguntas, type PreguntaDeGrupo, type QuienContesta } from '@/lib/clases-preguntas';
-import { guardarAveriguadas, guardarRespuestas } from '@/lib/datos';
+import { anotarDuda, borrarRespuesta, guardarAveriguadas, guardarRespuestas } from '@/lib/datos';
 import type { EstadoFaltaSaber } from '@/lib/respuestas';
-import type { Problema } from '@/lib/tipos';
+import type { Problema, RespuestaProblema } from '@/lib/tipos';
+
+import { claseDe, opcionesDe } from '../../../supabase/functions/_shared/preguntas';
 
 import { Caja } from './piezas';
+import { AvisosDeRespuesta, CampoDeRespuesta, controlar, dudaDeLaOpcion } from './Respuesta';
 
 type ParaGuardar = { recargar: () => Promise<void>; onError: (e: string) => void };
 
@@ -115,9 +118,9 @@ function Lista({ p, estado, preguntas, quien, recargar, onError }: ParaListar) {
         pregunta={pregunta}
         clave={clave}
         quien={quien}
-        inicial={r?.respuesta?.respuesta ?? ''}
-        sinDato={!!r?.respuesta?.sin_dato}
+        guardada={r?.respuesta ?? null}
         tildada={!!r && !r.respuesta}
+        pendientes={estado.pendientes}
         recargar={recargar}
         onError={onError}
       />
@@ -130,9 +133,9 @@ function Pregunta({
   pregunta,
   clave,
   quien,
-  inicial,
-  sinDato,
+  guardada,
   tildada,
+  pendientes,
   recargar,
   onError,
 }: ParaGuardar & {
@@ -140,14 +143,27 @@ function Pregunta({
   pregunta: string;
   clave: boolean;
   quien: QuienContesta;
-  inicial: string;
-  /** No se pudo saber: queda dicho, y se puede contestar después. */
-  sinDato: boolean;
+  guardada: RespuestaProblema | null;
   /** Dada por averiguada, sin escribir la respuesta. */
   tildada: boolean;
+  /** Las que siguen sin contestar: a una de estas se puede pasar lo escrito. */
+  pendientes: string[];
 }) {
+  const inicial = guardada?.respuesta ?? '';
+  /** No se pudo saber: queda dicho, y se puede contestar después. */
+  const sinDato = !!guardada?.sin_dato;
   const [texto, setTexto] = useState(inicial);
+  const [vista, setVista] = useState(inicial);
   const [guardando, setGuardando] = useState(false);
+  const [otra, setOtra] = useState<string | null>(null);
+  // Si cambió por otro lado (se la pasó desde otra pregunta), se muestra; lo que se está escribiendo no se pisa.
+  if (inicial !== vista) {
+    setVista(inicial);
+    if (texto.trim() === vista.trim()) setTexto(inicial);
+  }
+  const clases = p.clases_preguntas ?? [];
+  const opciones = opcionesDe(clases, pregunta);
+  const porque = claseDe(clases, pregunta)?.porque;
 
   async function guardar(f: () => Promise<unknown>) {
     setGuardando(true);
@@ -161,35 +177,70 @@ function Pregunta({
     }
   }
 
-  const responder = (respuesta: string) =>
-    guardar(() => guardarRespuestas(p.id, [{ pregunta, respuesta, origen: quien === 'cliente' ? 'cliente' : 'documento' }]));
+  async function responder(respuesta: string) {
+    setOtra(null);
+    await guardar(() => guardarRespuestas(p.id, [{ pregunta, respuesta, origen: quien === 'cliente' ? 'cliente' : 'documento', duda: dudaDeLaOpcion(respuesta, opciones) }]));
+    // Después de guardar y sin frenar: lo que vuelva se muestra debajo.
+    const c = await controlar(p.id, pregunta, respuesta, opciones);
+    if (!c) return;
+    setOtra(c.otra);
+    await recargar();
+  }
   const sinSaber = () => guardar(() => guardarRespuestas(p.id, [{ pregunta, respuesta: '', origen: null, sin_dato: true }]));
-  const controlar = () =>
+  const tildar = () =>
     // Solo se guardan las que siguen en la lista.
     guardar(() => guardarAveriguadas(p.id, separarPreguntas(p.preguntas).filter((x) => x === pregunta || p.preguntas_averiguadas?.includes(x))));
+  const pasar = (destino: string) =>
+    guardar(async () => {
+      if (!guardada) return;
+      await guardarRespuestas(p.id, [{ pregunta: destino, respuesta: guardada.respuesta, origen: guardada.origen }]);
+      await borrarRespuesta(guardada.id);
+      setTexto('');
+      setOtra(null);
+    });
 
-  const estado = sinDato ? (quien === 'cliente' ? 'No lo sabe' : 'No se pudo saber') : tildada ? 'Controlado' : inicial ? 'Guardada' : null;
-  const rapido = quien === 'abogado' ? { titulo: 'Ya lo controlé', f: controlar } : quien === 'cliente' ? { titulo: 'No lo sabe', f: sinSaber } : null;
+  const estado = sinDato
+    ? clave
+      ? 'No se sabe. Queda sin confirmar y lo decidís en la revisión, antes del escrito.'
+      : quien === 'cliente'
+        ? 'No lo sabe'
+        : 'No se pudo saber'
+    : tildada
+      ? 'Controlado'
+      : inicial
+        ? 'Guardada'
+        : null;
+  const rapido = quien === 'abogado' ? { titulo: 'Ya lo controlé', f: tildar } : quien === 'cliente' && !opciones.length ? { titulo: 'No lo sabe', f: sinSaber } : null;
 
   return (
-    <View style={{ gap: 4 }}>
+    <View style={{ gap: 6 }}>
       {clave ? (
         <View style={{ flexDirection: 'row' }}>
           <Etiqueta texto="Clave para el caso" tono="urgente" />
         </View>
       ) : null}
-      <Campo
-        etiqueta={pregunta}
-        value={texto}
-        onChangeText={setTexto}
-        onBlur={() => {
-          const t = texto.trim();
-          if (t && t !== inicial.trim()) responder(t);
+      <CampoDeRespuesta
+        pregunta={pregunta}
+        porque={porque}
+        opciones={opciones}
+        valor={texto}
+        sinDato={sinDato && !texto.trim()}
+        onValor={setTexto}
+        onListo={(t) => {
+          if (t.trim() && t.trim() !== inicial.trim()) responder(t.trim());
         }}
-        multiline
-        maxLength={5000}
-        style={{ minHeight: 48 }}
+        onSinDato={sinSaber}
       />
+      {texto.trim() === inicial.trim() && guardada ? (
+        <AvisosDeRespuesta
+          respuesta={guardada}
+          opciones={opciones}
+          otra={otra && pendientes.includes(otra) ? otra : null}
+          ocupado={guardando}
+          onPasar={pasar}
+          onDejar={() => guardar(() => anotarDuda(p.id, { pregunta, respuesta: guardada.respuesta }, null))}
+        />
+      ) : null}
       {guardando ? (
         <TextoSuave>Guardando…</TextoSuave>
       ) : estado ? (

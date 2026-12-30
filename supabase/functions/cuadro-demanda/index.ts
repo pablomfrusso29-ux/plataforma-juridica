@@ -19,6 +19,7 @@ import { armarCuadro, demandaNumerada, documentosDeLaDemanda, partirDemanda, typ
 import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
 import { bloqueDeDefensas } from '../_shared/defensas.ts';
 import { bloqueDeJurisdiccion, codigoDeJurisdiccion } from '../_shared/jurisdiccion.ts';
+import { bloqueDeRevision, revisionDelProblema } from '../_shared/revision.ts';
 import { avisoDeLectura, documentosParaRedactar, paginasIlegibles } from '../_shared/lectura.ts';
 
 const MODELO = 'claude-sonnet-5-6';
@@ -217,6 +218,7 @@ aparte: los tramos que no hay que contestar porque son de forma (encabezado, dat
 
 Reglas que no se negocian:
 - Usá solo los hechos que te paso. Si nadie sabe algo, no lo afirmes. Un hecho ajeno al cliente se niega por no constarle; uno propio, que tiene que saber, va en pregunta. Las respuestas del abogado valen más que el relato.
+- Si hay <revision_del_abogado>, seguila. Sobre lo que está SIN DECIDIR no reconozcas ni niegues nada en respuesta, y no pongas marcas: contestá con lo demás y poné en pregunta qué falta definir, o en confirmar si no es algo que sepa el cliente.
 - Seguí las defensas: no reconozcas en un punto lo que una defensa niega, no plantees las que el abogado sacó y no te contradigas entre puntos.
 - No nombres en respuesta ninguna norma, artículo ni fallo que no esté en las fuentes; podés nombrar los que invoca la demanda. Si una fuente le da la razón a la otra parte en un punto que la demanda plantea, no la niegues: discutí con los hechos y avisalo en confirmar.
 - Si la ley le da a la otra parte algo que no reclamó, no lo pongas.
@@ -298,6 +300,7 @@ async function armar(admin: SupabaseClient, claude: Anthropic, problemaId: strin
       p.pretension && `Lo que quiere el cliente: ${p.pretension}`,
       bloqueDeJurisdiccion(jurisdiccion),
       bloqueDeRespuestas(respuestas),
+      bloqueDeRevision(await revisionDelProblema(admin, problemaId, respuestas)),
       bloqueDeDecisiones(p.estrategia, p.decisiones as Record<string, string> | null),
       bloqueDeDefensas(p.estrategia, p.decisiones as Record<string, string> | null),
       relato && `<relato>\n${recortar(relato, 6000)}\n</relato>`,

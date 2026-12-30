@@ -709,6 +709,16 @@ error con «Reintentar», que sigue desde ese paso. El cupo se descuenta recién
 cuando el tablero queda listo. Puesta en marcha: migración
 `20270105000000_tablero_por_pasos.sql` y volver a publicar `analizar-consulta`.
 
+## Papeles, preguntas y revisión
+
+Los datos del caso salen de tres lugares, en este orden: los papeles, la entrevista y lo que decide el abogado. Un papel prueba que alguien dijo algo, no que sea cierto.
+
+- **Los papeles** (paso 1): `analizar` saca los datos de cada documento con quién lo dice, la hoja y la frase copiada, y marca los que se contradicen. El servidor busca la frase en el texto: si no está, la app avisa que hay que controlarla en el original. Se guarda en `consultas.datos_papeles` (`_shared/papeles.ts`).
+- **Las preguntas** (paso 1): cada una dice por qué se hace y trae opciones, en `problemas.clases_preguntas`. Si se elige una que no coincide con un papel, se avisa en el momento y sin IA. Lo que se escribe pasa por la acción `controlar_respuesta` (Haiku, esfuerzo bajo), que mira si contesta esa pregunta y si choca con un papel. No gasta el cupo del caso; tiene un tope propio de 600 por cuenta cada 30 días, y si falla la respuesta queda guardada igual.
+- **La revisión** (paso 4): lo que se contradice, lo que no coincide, lo clave que nadie sabe y lo que puede perjudicar (`_shared/revision.ts`). La decisión va en `problemas.decisiones` y vale mientras no cambien las versiones. El análisis, el cuadro de la demanda y el escrito siguen lo decidido; lo que quedó sin decidir no se afirma ni se niega y va como `[completar: …]`.
+
+Los casos anteriores se ven como antes hasta que se vuelven a leer. Para publicarlo: migración `20270313000000_datos_de_los_papeles.sql`, después `analizar-consulta`, `cuadro-demanda` y `redactar-escrito`, y al final la app. Pruebas: `npm run test:tablero` y `supabase/tests/99zz-datos-de-los-papeles.sql`. Capturas en `docs/capturas/papeles-y-revision/`.
+
 ## Controles antes de subir cambios
 
 ```bash
