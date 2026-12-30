@@ -136,6 +136,31 @@ function guiasDe(guias: Guia[], materia: string | null): Guia[] {
   return m ? guias.filter((g) => g.alias.some((a) => m.includes(a))) : [];
 }
 
+/** Los artículos que nombra un texto: «245», «92 bis» y también los de «231 a 233». */
+function articulosNombrados(texto: string): Set<string> {
+  const n = new Set<string>(texto.match(/\d+( (bis|ter|quater))?/g));
+  for (const [, desde, hasta] of texto.matchAll(/arts?\. (\d+) a (\d+)/g)) for (let i = Number(desde); i <= Number(hasta); i++) n.add(String(i));
+  return n;
+}
+
+/** Lo nombra la parte del empleador, pero también le sirve al trabajador: no se presume la renuncia (LCT, art. 58). */
+const PARA_LOS_DOS = ['ley-nac-20744-058'];
+
+/** En la demanda de una persona sobra lo que la guía dice para el empleador, con los artículos que nombra solo ahí. */
+function sinParteDelEmpleador(g: Guia): Guia {
+  const parte = /\n### Si el cliente es el empleador\n[\s\S]*?(?=\n#{2,3} )/.exec(g.contenido)?.[0];
+  if (!parte) return g;
+  const contenido = g.contenido.replace(parte, () => '');
+  const quedan = articulosNombrados(contenido);
+  const suyos = articulosNombrados(parte);
+  const articulos = g.articulos.filter((id) => {
+    const m = /-0*(\d+)(?:-(bis|ter|quater))?$/.exec(id);
+    const numero = m ? [m[1], m[2]].filter(Boolean).join(' ') : '';
+    return PARA_LOS_DOS.includes(id) || quedan.has(numero) || !suyos.has(numero);
+  });
+  return { ...g, contenido, articulos };
+}
+
 function bloqueDeGuias(guias: Guia[]): string {
   return guias.map((g) => `<guia materia="${g.materia}" titulo="${g.titulo}">\n${g.contenido}\n</guia>`).join('\n\n');
 }
@@ -538,7 +563,8 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       guiasVigentes(admin),
     ]);
     if (errorF) throw errorF;
-    const guias = guiasDe(vigentes, p.materia);
+    const deLaMateria = guiasDe(vigentes, p.materia);
+    const guias = e.tipo === 'demanda' && consulta?.clientes?.tipo !== 'empresa' ? deLaMateria.map(sinParteDelEmpleador) : deLaMateria;
     const fuentes = (todas ?? []) as (Fuente & { decision: string | null; fuente_id: string | null; orden: number | null })[];
     const lista: Fuente[] = [...fuentes.filter((f) => f.decision !== 'descartada'), ...(await articulosDeGuia(admin, guias, e.tipo, new Set(fuentes.map((f) => f.fuente_id))))];
     const ultima = Math.max(0, ...fuentes.map((f) => f.orden ?? 0));
@@ -586,7 +612,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const { mensaje, entera: r } = await pedirHastaElTope(claude, {
       model: MODELO,
       max_tokens: 32000,
-      output_config: { effort: sigue ? 'medium' : 'high', format: { type: 'json_schema', schema: ESQUEMA_REDACCION } },
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA_REDACCION } },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       system: INSTRUCCIONES_REDACCION,
