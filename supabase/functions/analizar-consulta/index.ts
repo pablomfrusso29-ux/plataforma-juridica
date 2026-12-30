@@ -1894,7 +1894,7 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - Si el pasaje es una cita de otro tribunal, decilo en por_que con el nombre de ese tribunal y del precedente: su peso es el de quien lo dijo. No lo presentes como criterio propio del fallo que lo cita.
    - No tomes como criterio del tribunal lo que la página atribuye a una de las partes o a la sentencia apelada.
    - Si el tribunal lo dijo de paso, no lo presentes como lo que decidió. Entre varios pasajes del mismo fallo, elegí uno solo: el que más pesa para este caso, a favor o en contra.
-   - Mirá de qué tribunal es. Primero los del máximo tribunal y las cámaras de la jurisdicción del caso y los de la Corte Suprema. Los que dicen «otra jurisdicción» y los de cámaras nacionales no obligan: usalos si aportan algo que los otros no dicen, y decí en por_que de dónde son. No los presentes como criterio de los tribunales de esa jurisdicción.
+   - Mirá de qué tribunal es. Primero los del máximo tribunal y las cámaras de la jurisdicción del caso y los de la Corte Suprema. Los que dicen «otra jurisdicción» y los de cámaras nacionales no obligan: usalos si aportan algo que los otros no dicen, y decí en por_que de dónde son. No los presentes como criterio de los tribunales de esa jurisdicción. Si varios de otra jurisdicción dicen lo mismo, quedate con el del tribunal superior y el más nuevo. No dejes afuera el que habla de un paso que el cliente todavía tiene que dar (por ejemplo, pedir el descargo antes de despedir): es el que más le sirve.
    por_que puede tener dos oraciones en estos fallos.
    No elijas una norma de otra materia para apoyar una idea que ya está en la norma propia del caso. Un contenido que termina en «…» está cortado: no afirmes nada de lo que falta.
    Ordenalas por importancia: hasta ${MAXIMO_POR_CLASE.Normativa} de Normativa y hasta ${MAXIMO_POR_CLASE.Fallos} de cada una de las otras clases; las que pasen de ahí se pierden. No gastes lugar en artículos que digan lo mismo. Si están en la lista y aplican, no pueden faltar las normas que fijan el plazo para actuar, lo que lo suspende o interrumpe, la vía y el tribunal competente, y las medidas urgentes, además de las de fondo.
@@ -1907,6 +1907,7 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - vence: true solo en el paso con el que se cumple el plazo del punto 5; a lo sumo uno. En los demás, false. Si el plazo del punto 5 le corre a la Administración (para resolver, o por silencio), false en todos.
    - decision: true si el paso depende de que elijan el abogado o el cliente.
    - opciones: si hay que elegir ahora entre caminos distintos (por ejemplo, apelar o pagar con descuento), un solo paso con los caminos acá, no un paso para cada uno: de 2 a 3 opciones, nunca una sola. titulo (de una a cuatro palabras, con verbo), requiere (qué hace falta, con el monto si surge del relato), a_favor y en_contra (una oración corta cada uno, sin prometer resultados), y paso, detalle y escrito con lo que hay que hacer si se elige esa. Si no hay nada que elegir ahora, lista vacía.
+     Si alguna opción no se puede deshacer (despedir, rescindir, denunciar, demandar) y el hecho que la justifica todavía es una sospecha o le falta prueba, una de las opciones es no tomarla por ahora y seguir reuniendo prueba: qué falta, hasta cuándo conviene esperar y qué se arriesga con la demora. En ese caso pueden ser 4.
    - solo_con: si el paso solo tiene sentido con una de esas opciones, su titulo exacto; si no, cadena vacía.
    Si el recurso no suspende por sí solo lo que decidió el acto (una multa, una clausura, una cesantía) y las normas de las listas permiten pedir la suspensión, no alcanza con avisarlo en riesgos: va un paso para pedirla, con el escrito "pedido-suspension" si está en la lista. Si solo tiene sentido con una de las opciones, poné su titulo en solo_con. Si el camino elegido ya cumple con el acto (por ejemplo, pagar), no hace falta.
 4. riesgos: de 1 a 4, cada uno en una línea.
@@ -2803,14 +2804,15 @@ function deDonde(jurisdiccion: string | null, ajenos: string[]): Pick<FilaFallo,
 /**
  * Junta las búsquedas en una sola lista de fallos distintos: suma más el que
  * aparece arriba y en varias cuestiones. Los previos van siempre, y primero.
+ * `peso` multiplica los puntos de un fallo.
  */
-function juntarFallos<F extends { fallo_id: string }>(previos: F[], busquedas: F[][], maximo: number): F[] {
+function juntarFallos<F extends { fallo_id: string }>(previos: F[], busquedas: F[][], maximo: number, peso: (f: F) => number = () => 1): F[] {
   const elegidos = new Map(previos.map((f) => [f.fallo_id, [f]]));
   const puntos = new Map<string, number>();
   const filasDe = new Map<string, F[]>();
   for (const filas of busquedas) {
     [...new Set(filas.map((f) => f.fallo_id))].forEach((id, puesto) => {
-      puntos.set(id, (puntos.get(id) ?? 0) + 1 / (puesto + 2));
+      puntos.set(id, (puntos.get(id) ?? 0) + peso(filas.find((f) => f.fallo_id === id)!) / (puesto + 2));
       if (!filasDe.has(id)) filasDe.set(id, filas.filter((f) => f.fallo_id === id));
     });
   }
@@ -2822,12 +2824,22 @@ function juntarFallos<F extends { fallo_id: string }>(previos: F[], busquedas: F
 }
 
 /**
+ * Entre fallos que no obligan orienta más el de un tribunal superior, y el más
+ * nuevo. Es un empujón: uno más parecido al caso igual queda arriba.
+ */
+function pesoDeOrientador(f: { tribunal: string | null; fecha: string | null }, hoy = new Date()): number {
+  const superior = /^(Suprema Corte|Superior Tribunal|Tribunal Superior|Corte Suprema)/.test(f.tribunal ?? '');
+  const nuevo = !!f.fecha && Number(f.fecha.slice(0, 4)) >= hoy.getFullYear() - 5;
+  return (superior ? 1.5 : 1) * (nuevo ? 1.25 : 1);
+}
+
+/**
  * Reparte los lugares: cada jurisdicción compite con las suyas, y los de otra
  * provincia no le sacan el lugar a los que obligan. La última búsqueda es la que
  * nombra los hechos del caso: en los de otras provincias vale doble, porque
  * sirven por el parecido. De los que entran en los lugares libres va una página.
  */
-function repartirFallos<F extends { fallo_id: string }>(
+function repartirFallos<F extends { fallo_id: string; tribunal: string | null; fecha: string | null }>(
   previos: F[],
   busquedas: { local: F[][]; nacion: F[][]; otra: F[][] },
   lugares: { total: number; nacion: number; otras: number; otrasSiSobra: number },
@@ -2835,10 +2847,10 @@ function repartirFallos<F extends { fallo_id: string }>(
   const cuantos = (filas: F[]) => new Set(filas.map((f) => f.fallo_id)).size;
   const deOtras = [...busquedas.otra, ...busquedas.otra.slice(-1)];
   const nacion = juntarFallos([], busquedas.nacion, lugares.nacion);
-  const seguras = cuantos(juntarFallos([], deOtras, lugares.otras));
+  const seguras = cuantos(juntarFallos([], deOtras, lugares.otras, pesoDeOrientador));
   const locales = juntarFallos(previos, busquedas.local, lugares.total - cuantos(nacion) - seguras);
   const libres = lugares.total - cuantos(nacion) - cuantos(locales);
-  const otras = juntarFallos([], deOtras, Math.max(lugares.otras, Math.min(lugares.otrasSiSobra, libres)));
+  const otras = juntarFallos([], deOtras, Math.max(lugares.otras, Math.min(lugares.otrasSiSobra, libres)), pesoDeOrientador);
   const orden = [...new Set(otras.map((f) => f.fallo_id))];
   return [...locales, ...nacion, ...otras.filter((f, i) => orden.indexOf(f.fallo_id) < lugares.otras || otras[i - 1]?.fallo_id !== f.fallo_id)];
 }
@@ -2880,6 +2892,8 @@ async function candidatasDeFallos(
   const deGrupo = (grupo: FilaFallo['grupo']) => [...propios, ...base].map((filas) => filas.filter((f) => f.grupo === grupo && !yaEstan.has(f.fallo_id)));
   const filas = repartirFallos(previos, { local: deGrupo('local'), nacion: deGrupo('nacion'), otra: deGrupo('otra') }, LUGARES_DE_FALLOS);
   const ids = [...new Set(filas.map((f) => f.fallo_id))];
+  // Para saber después si un fallo no llegó o si la IA no lo eligió. Son solo números de la Biblioteca.
+  console.log('fallos candidatos', de.problemaId, ids.join(' '));
   const fichas = await fichasDe(admin, ids);
   const desenlaces = await desenlacesDe(admin, ids.filter((id) => !fichas.has(id)));
   const salida: Candidata[] = [];
