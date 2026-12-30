@@ -1905,13 +1905,19 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
 2. contraargumentos: lo que probablemente diga la otra parte y cómo responderlo (de 2 a 5), con hasta tres oraciones en cada respuesta.
 3. estrategia: de 3 a 6 pasos concretos, primero el más urgente: el abogado ve arriba y destacado lo que hay que hacer ya. Para cada uno:
    - paso: qué hacer, empezando con un verbo y en menos de doce palabras. Si hay que hacer varias cosas, son varios pasos.
-   - detalle: una o dos oraciones con cómo se hace, qué requisito tiene o por qué importa, y su norma si está en las listas. No repitas el paso ni calcules fechas: las calcula la app. En ningún campo escribas «hoy», «mañana» ni «esta semana»: el abogado puede leerlo otro día. La urgencia va en cuando.
+   - detalle: una o dos oraciones con cómo se hace, qué requisito tiene o por qué importa, y su norma si está en las listas (hasta tres oraciones en el paso que lleva opciones). No repitas el paso ni calcules fechas: las calcula la app. En ningún campo escribas «hoy», «mañana» ni «esta semana»: el abogado puede leerlo otro día. La urgencia va en cuando.
    - escrito: el id del escrito de la lista de redacciones que hay que presentar o preparar en ese paso, o "ninguno" si no termina en un escrito (por ejemplo, pedir documentos al cliente). "pronto-despacho" es solo para que resuelvan un pedido o un recurso ya presentado y demorado; para pedir o reiterar una vista, copias o documentos va "nota". "pedido-suspension" es solo ante la Administración: si la suspensión o la cautelar se pide al juez, va "demanda" si se pide junto con ella o "ninguno" si no.
    - cuando: "ya" si tiene que estar hecho antes de que venza el plazo que corre, si ese plazo puede estar vencido o si sin ese paso no se puede presentar a tiempo; "proximos" si conviene hacerlo pronto pero no vence ahora; "despues" si depende de algo que todavía no pasó (una respuesta, un rechazo, una sentencia).
    - vence: true solo en el paso con el que se cumple el plazo del punto 5; a lo sumo uno. En los demás, false. Si el plazo del punto 5 le corre a la Administración (para resolver, o por silencio), false en todos.
    - decision: true si el paso depende de que elijan el abogado o el cliente.
-   - opciones: si hay que elegir ahora entre caminos distintos (por ejemplo, apelar o pagar con descuento), un solo paso con los caminos acá, no un paso para cada uno: de 2 a 3 opciones, nunca una sola. titulo (de una a cuatro palabras, con verbo), requiere (qué hace falta, con el monto si surge del relato), a_favor y en_contra (una oración corta cada uno, sin prometer resultados), y paso, detalle y escrito con lo que hay que hacer si se elige esa. Si no hay nada que elegir ahora, lista vacía.
-     Si alguna opción no se puede deshacer (despedir, rescindir, denunciar, demandar) y el hecho que la justifica todavía es una sospecha o le falta prueba, una de las opciones es no tomarla por ahora y seguir reuniendo prueba: qué falta, hasta cuándo conviene esperar y qué se arriesga con la demora. En ese caso pueden ser 4.
+   - opciones: si hay que elegir ahora entre caminos distintos (por ejemplo, apelar o pagar con descuento), un solo paso con los caminos acá, no un paso para cada uno: nunca una sola opción. Van todas las salidas viables, hasta 5, aunque alguna te parezca la menos conveniente: elige el abogado con el cliente. Incluí la de no cambiar la situación y corregir lo que la causó, si es viable, y la de acordar. Por ejemplo, ante una falta de un empleado: mantener la relación con mejores controles, despedir con causa, despedir sin causa y acordar la salida. Una salida que la ley no permite o que ya no está a tiempo no va como opción. titulo (de una a cuatro palabras, con verbo), requiere (qué hace falta, con el monto si surge del relato), a_favor y en_contra (una oración corta cada uno, sin prometer resultados), y paso, detalle, pasos y escrito con lo que hay que hacer si se elige esa. Si no hay nada que elegir ahora, lista vacía.
+     En a_favor y en_contra pesá también lo práctico, no solo lo jurídico: si la relación puede seguir después de lo que pasó (por ejemplo, un empleador que ya perdió la confianza), el costo, el tiempo y la prueba que hay. En el detalle del paso que lleva las opciones, decí cuál parece más conveniente con lo que se sabe hasta ahora, por qué y qué dato la cambiaría, sin darla por decidida.
+     Las opciones se leen como un plan, no como una lista suelta: van en el orden en que conviene intentarlas en este caso, no en un orden fijo. Ese orden sale de comparar lo que cuesta cada una (qué rubros se pagan, contra qué se ahorra y qué se arriesga en un juicio), lo que se puede probar y lo que quiere el cliente. Si falta un dato para calcular un costo, decí cuál y no inventes el monto.
+     En el detalle de cada opción, hasta tres oraciones: si depende de que otro acepte, qué se le ofrece, con qué motivo, y qué opción sigue y cuándo si dice que no. Si se puede volver a negociar más adelante, incluso con el juicio empezado, decilo.
+     En en_contra o en el detalle va el riesgo de forma que puede hacer caer esa opción, con su norma si está en las listas: por ejemplo, ante quién se firma un acuerdo y si hay que homologarlo, o que la causa de un despido va clara en la carta y después no se cambia. Distinguí lo que se debe siempre de lo que se ofrece para acordar: pagar solo lo que ya se debe no compensa una renuncia a otros derechos. Una opción más dura no se usa como amenaza para que acepten otra.
+     En pasos, de cada opción, de 2 a 6 acciones cortas en el orden en que se hacen, desde lo que hay que tener listo antes hasta el cierre (qué se firma o se manda, quién lo hace, qué se paga, qué se entrega), con el plazo de la norma si está en las listas. Sin número adelante y sin repetir el detalle. No pongas como condición lo que se debe igual: un pago o un documento que la ley obliga a entregar no depende de que la otra parte firme.
+     Si una misma salida se puede hacer por más de una vía con distinta protección (por ejemplo, terminar de común acuerdo por mutuo acuerdo o por renuncia del trabajador), cada vía es una opción, con su riesgo. En ese caso pueden ser 6.
+     Si alguna opción no se puede deshacer (despedir, rescindir, denunciar, demandar) y el hecho que la justifica todavía es una sospecha o le falta prueba, seguir investigando no es una opción más: es un paso anterior al de las opciones, con qué prueba falta, hasta cuándo conviene esperar y qué se arriesga con la demora. Si hay un plazo corriendo, decí qué hay que hacer antes de que venza aunque falte prueba.
    - solo_con: si el paso solo tiene sentido con una de esas opciones, su titulo exacto; si no, cadena vacía.
    Si el recurso no suspende por sí solo lo que decidió el acto (una multa, una clausura, una cesantía) y las normas de las listas permiten pedir la suspensión, no alcanza con avisarlo en riesgos: va un paso para pedirla, con el escrito "pedido-suspension" si está en la lista. Si solo tiene sentido con una de las opciones, poné su titulo en solo_con. Si el camino elegido ya cumple con el acto (por ejemplo, pagar), no hace falta.
 4. riesgos: de 1 a 4, cada uno en una línea.
@@ -1993,7 +1999,7 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
               items: {
                 type: 'object',
                 additionalProperties: false,
-                required: ['titulo', 'requiere', 'a_favor', 'en_contra', 'paso', 'detalle', 'escrito'],
+                required: ['titulo', 'requiere', 'a_favor', 'en_contra', 'paso', 'detalle', 'pasos', 'escrito'],
                 properties: {
                   titulo: { type: 'string' },
                   requiere: { type: 'string' },
@@ -2001,6 +2007,7 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
                   en_contra: { type: 'string' },
                   paso: { type: 'string' },
                   detalle: { type: 'string' },
+                  pasos: { type: 'array', items: { type: 'string' } },
                   escrito: { type: 'string', enum: [...Object.keys(REDACCIONES), 'ninguno'] },
                 },
               },
@@ -2067,7 +2074,7 @@ type PasoDeSalida = {
   cuando: 'ya' | 'proximos' | 'despues';
   vence: boolean;
   decision: boolean;
-  opciones: { titulo: string; requiere: string; a_favor: string; en_contra: string; paso: string; detalle: string; escrito: string }[];
+  opciones: { titulo: string; requiere: string; a_favor: string; en_contra: string; paso: string; detalle: string; pasos: string[]; escrito: string }[];
   solo_con: string;
 };
 
@@ -3318,7 +3325,7 @@ function ordenarEstrategia(pasos: PasoDeSalida[], plazoAjeno = false) {
       cuando: x.cuando,
       vence: x.vence,
       decision: x.decision && x.opciones.length !== 1,
-      opciones: (x.opciones.length > 1 ? x.opciones : []).map((y) => ({ ...y, titulo: y.titulo.trim(), escrito: redaccion(y.escrito) })).filter((y) => y.titulo),
+      opciones: (x.opciones.length > 1 ? x.opciones : []).map((y) => ({ ...y, titulo: y.titulo.trim(), pasos: y.pasos.map((t) => t.trim()).filter(Boolean), escrito: redaccion(y.escrito) })).filter((y) => y.titulo),
       solo_con: x.solo_con.trim() || null,
     }))
     .filter((x) => x.paso);

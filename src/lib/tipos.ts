@@ -535,6 +535,8 @@ export type OpcionDePaso = {
   /** El paso concreto si se elige este camino. */
   paso: string;
   detalle: string;
+  /** Lo que hay que hacer, en orden. Los análisis viejos no lo traen. */
+  pasos: string[];
   escrito: string | null;
 };
 
