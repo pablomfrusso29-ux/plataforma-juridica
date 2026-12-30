@@ -373,6 +373,15 @@ export function regimenesDe(j: JurisdiccionConPlazos): Regimen[] {
   return j === 'caba' ? [NACION, ...propios] : propios;
 }
 
+/** Una regla de cualquier jurisdicción, con el régimen que dice cómo se cuenta. */
+export function buscarPlazo(id: string): { regla: ReglaRegimen; regimen: Regimen } | null {
+  for (const regimen of REGIMENES) {
+    const regla = regimen.reglas.find((r) => r.id === id);
+    if (regla) return { regla, regimen };
+  }
+  return null;
+}
+
 /** Texto de norma que se guarda en el vencimiento, para cualquier régimen. */
 export function normaDelRegimen(regimen: Regimen, regla: Pick<Regla, 'fuente'>): string {
   return `${regla.fuente.norma}. Cómputo: ${regimen.computo.norma}`;

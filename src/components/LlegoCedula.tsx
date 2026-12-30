@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
+import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
 import { useExpedienteNuevo, type CargadoEnLaApp } from '@/components/ExpedienteNuevo';
 import { Recorrido } from '@/components/Recorrido';
 import { color, radio } from '@/components/tema';
@@ -32,7 +33,7 @@ import {
   type Proceso,
   type Propuesta,
 } from '@/lib/cedula/flujo';
-import { avisoFueraDeTdf } from '@/lib/portales/portales';
+import { avisoFueraDeTdf, type Jurisdiccion } from '@/lib/portales/portales';
 import { agendarCedula, expedientesYCasos, type CedulaCargada } from '@/lib/datos';
 import { MODELOS } from '@/lib/escritos/modelos';
 import { diasEntre, formatoCorto, formatoDiaSemana, hoyISO, leerFecha } from '@/lib/fechas';
@@ -40,6 +41,7 @@ import { fechaLarga } from '@/lib/plazos';
 import { normalizar } from '@/lib/tesauro';
 import { opciones } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
+import { useMiJurisdiccion } from '@/lib/useMiJurisdiccion';
 
 const NUEVO = 'nuevo';
 /** Cuántos expedientes se ven antes de buscar. */
@@ -93,7 +95,11 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
   const expediente = activos.find((e) => e.id === elegido) ?? null;
   const esNuevo = elegido === NUEVO;
   const proceso: Proceso = procesoElegido ?? (expediente ? procesoDe(expediente) : 'civil');
+  const mia = useMiJurisdiccion();
+  const [provinciaNueva, setProvinciaNueva] = useState<Jurisdiccion | null>(null);
+  const jurisdiccionNueva = provinciaNueva ?? mia ?? 'tdf';
   const nuevo = useExpedienteNuevo(datos, {
+    jurisdiccion: jurisdiccionNueva,
     inicial: { caratula: '', numero: '', organismo: '', tipo: proceso === 'administrativo' ? 'administrativo' : 'judicial' },
     sinTipo: true,
   });
@@ -105,8 +111,9 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
   const respuesta = respuestaElegida ?? (tipo ? respuestaInicial(tipo, proceso, tipoProceso, caratula) : 0);
   const opcionesTipo = respuestas[respuesta]?.opciones ?? [];
   const notificacion = leerFecha(fecha);
-  const propuesta = expediente && expediente.jurisdiccion !== 'tdf'
-    ? { falta: avisoFueraDeTdf(expediente.jurisdiccion) }
+  const jurisdiccion = expediente?.jurisdiccion ?? (esNuevo ? jurisdiccionNueva : 'tdf');
+  const propuesta = jurisdiccion !== 'tdf'
+    ? { falta: avisoFueraDeTdf(jurisdiccion) }
     : tipo
     ? proponer({
         proceso,
@@ -218,6 +225,7 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
             }}
           />
         ) : null}
+        {esNuevo ? <SelectorJurisdiccion etiqueta="Provincia" valor={jurisdiccionNueva} onCambio={setProvinciaNueva} /> : null}
         {esNuevo || expediente?.tipo === 'judicial' ? (
           <Selector
             etiqueta="Fuero"
@@ -355,7 +363,7 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
     );
   }
   // Lo que falta del formulario se dice acá, para no pasar a una pantalla vacía.
-  const falta = faltaExpediente ?? ('falta' in propuesta ? (tipo || (expediente && expediente.jurisdiccion !== 'tdf') ? propuesta.falta : 'Elegí qué te notifican.') : null);
+  const falta = faltaExpediente ?? ('falta' in propuesta ? (tipo || jurisdiccion !== 'tdf' ? propuesta.falta : 'Elegí qué te notifican.') : null);
   return (
     <Pantalla titulo="Llegó una cédula" vista="completar">
       {formulario}

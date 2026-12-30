@@ -5,15 +5,18 @@ import { Text, View } from 'react-native';
 import { color } from '@/components/tema';
 import { Aviso, Campo, Pantalla, Selector, Tarjeta, TextoSuave } from '@/components/ui';
 import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
-import { contarHabiles, fechaCorta, NOMBRE_TIPO_DIAS, type JurisdiccionConPlazos, type TipoDias } from '@/lib/plazos';
+import { contarHabiles, fechaCorta, NOMBRE_TIPO_DIAS, tienePlazos, type JurisdiccionConPlazos, type TipoDias } from '@/lib/plazos';
 import { NOMBRE_JURISDICCION } from '@/lib/portales/portales';
 import { opciones } from '@/lib/tipos';
+import { useMiJurisdiccion } from '@/lib/useMiJurisdiccion';
 
 const { otra: _sinPlazos, ...JURISDICCIONES } = NOMBRE_JURISDICCION;
 
 export default function DiasHabiles() {
   const [tipo, setTipo] = useState<TipoDias>('habiles_judiciales');
-  const [jurisdiccion, setJurisdiccion] = useState<JurisdiccionConPlazos>('tdf');
+  const mia = useMiJurisdiccion();
+  const [elegida, setJurisdiccion] = useState<JurisdiccionConPlazos | null>(null);
+  const jurisdiccion = elegida ?? (mia && tienePlazos(mia) ? mia : 'tdf');
   const [desde, setDesde] = useState(formatoCorto(hoyISO()));
   const [hasta, setHasta] = useState('');
 

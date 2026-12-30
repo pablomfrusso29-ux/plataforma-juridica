@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Campo, Selector } from '@/components/ui';
 import { leerCaratula, mismoNombre, tipoDeCliente, tituloDeCaso } from '@/lib/cedula/expediente';
 import type { DestinoDeCedula, expedientesYCasos } from '@/lib/datos';
+import type { Jurisdiccion } from '@/lib/portales/portales';
 import type { TipoExpediente } from '@/lib/tipos';
 
 const NUEVO = 'nuevo';
@@ -21,11 +22,13 @@ export function useExpedienteNuevo(
     inicial,
     casoFijo,
     sinTipo,
+    jurisdiccion,
   }: {
     inicial: { caratula: string; numero: string; organismo: string; tipo: TipoExpediente };
     casoFijo?: string;
     /** El tipo ya lo eligió la pantalla que lo usa. */
     sinTipo?: boolean;
+    jurisdiccion: Jurisdiccion;
   },
 ) {
   const [caratula, setCaratula] = useState(inicial.caratula);
@@ -77,6 +80,7 @@ export function useExpedienteNuevo(
       organismo: organismo.trim() || null,
       tipo,
       rol_cliente: rolDelCliente(),
+      jurisdiccion,
     },
     caso: casoNuevo
       ? {

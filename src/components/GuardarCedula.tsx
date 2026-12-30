@@ -44,7 +44,7 @@ export function GuardarCedula({
   const { datos, error: errorCarga } = useCarga(expedientesYCasos);
   const leido = expedienteDeLectura(lectura);
   const [destinoElegido, setDestino] = useState<string | null>(null);
-  const nuevo = useExpedienteNuevo(datos, { inicial: leido, casoFijo });
+  const nuevo = useExpedienteNuevo(datos, { inicial: leido, casoFijo, jurisdiccion });
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hecho, setHecho] = useState<(Awaited<ReturnType<typeof cargarCedula>> & { texto: string }) | null>(null);
@@ -63,13 +63,13 @@ export function GuardarCedula({
       ? `La cédula dice «${leido.numero}» y este expediente tiene cargado «${hallados[0].numero}». Fijate que sea el mismo.`
       : null;
 
-  // El vencimiento tiene que haberse calculado con las reglas de la jurisdicción del expediente. Los nuevos nacen en Tierra del Fuego.
-  const delDestino = esNuevo ? 'tdf' : (hallados.find((e) => e.id === destino)?.jurisdiccion ?? jurisdiccion);
+  // El vencimiento tiene que haberse calculado con las reglas de la jurisdicción del expediente. Los nuevos nacen con la del cálculo.
+  const delDestino = esNuevo ? jurisdiccion : (hallados.find((e) => e.id === destino)?.jurisdiccion ?? jurisdiccion);
   const deOtra = !!vencimiento && delDestino !== jurisdiccion;
   const pendiente = !destino
     ? 'Elegí en qué expediente va.'
     : deOtra
-    ? `El plazo está calculado para ${NOMBRE_JURISDICCION[jurisdiccion]} y el expediente ${esNuevo ? 'nuevo se crea en' : 'es de'} ${NOMBRE_JURISDICCION[delDestino]}. Cambiá la jurisdicción del cálculo o dejá el plazo sin elegir.`
+    ? `El plazo está calculado para ${NOMBRE_JURISDICCION[jurisdiccion]} y el expediente es de ${NOMBRE_JURISDICCION[delDestino]}. Cambiá la jurisdicción del cálculo o dejá el plazo sin elegir.`
     : ((esNuevo && nuevo.falta) || (!fecha ? 'Falta la fecha de notificación.' : falta));
 
   async function guardar() {

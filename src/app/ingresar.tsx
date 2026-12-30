@@ -2,9 +2,11 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 
+import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Pantalla, Selector, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
 import { pedirClaveNueva } from '@/lib/clave';
+import type { Jurisdiccion } from '@/lib/portales/portales';
 import { faltaConfiguracion, supabase } from '@/lib/supabase';
 
 type Modo = 'ingresar' | 'registrarse' | 'olvide';
@@ -12,6 +14,7 @@ type Modo = 'ingresar' | 'registrarse' | 'olvide';
 export default function Ingresar() {
   const [modo, setModo] = useState<Modo>('ingresar');
   const [nombre, setNombre] = useState('');
+  const [jurisdiccion, setJurisdiccion] = useState<Jurisdiccion | null>(null);
   const [email, setEmail] = useState('');
   const [clave, setClave] = useState('');
   const [cargando, setCargando] = useState(false);
@@ -53,10 +56,14 @@ export default function Ingresar() {
           setError('La contraseña tiene que tener al menos 8 caracteres.');
           return;
         }
+        if (!jurisdiccion) {
+          setError('Elegí en qué provincia trabajás.');
+          return;
+        }
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password: clave,
-          options: { data: { nombre: nombre.trim() || null } },
+          options: { data: { nombre: nombre.trim() || null, jurisdiccion } },
         });
         if (error) setError(traducirError(error.message));
         else if (!data.session) setMensaje('Te enviamos un correo para confirmar la cuenta. Después ingresá desde acá.');
@@ -97,6 +104,9 @@ export default function Ingresar() {
                 autoComplete="name"
                 placeholder="Cómo querés que te llamemos"
               />
+            ) : null}
+            {modo === 'registrarse' ? (
+              <SelectorJurisdiccion etiqueta="¿Dónde trabajás?" valor={jurisdiccion} onCambio={setJurisdiccion} />
             ) : null}
             <Campo
               etiqueta="Correo electrónico"

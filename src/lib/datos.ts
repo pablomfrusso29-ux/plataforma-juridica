@@ -13,6 +13,7 @@ import { juntar } from './juntar-problemas';
 import type { DatosDelEscrito } from './escritos/completar';
 import type { ParaAgendar } from './que-hacer';
 import type { AvisoPortal } from './portales/avisos';
+import type { Jurisdiccion } from './portales/portales';
 import { interpretarMovimiento, type MovimientoIA, type MovimientoPropuesto } from './kayen/movimiento';
 import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
 import { calcularCaducidad, valoresParaEscrito, type EstadoCaducidad, type TipoProceso } from './plazos/caducidad';
@@ -495,7 +496,7 @@ export async function crearConsulta(datos: { cliente_id: string; titulo: string;
   return o<Consulta>(await supabase.from('consultas').insert(datos).select().single());
 }
 
-export async function actualizarConsulta(id: string, datos: Partial<Pick<Consulta, 'titulo' | 'fecha' | 'relato'>>) {
+export async function actualizarConsulta(id: string, datos: Partial<Pick<Consulta, 'titulo' | 'fecha' | 'relato' | 'jurisdiccion'>>) {
   o(await supabase.from('consultas').update(datos).eq('id', id).select('id'));
 }
 
@@ -1162,9 +1163,10 @@ export async function obtenerExpediente(id: string): Promise<Expediente | null> 
 export async function datosParaExpediente(casoId: string) {
   const [caso, problema] = await Promise.all([
     obtenerCaso(casoId),
-    supabase.from('problemas').select('camino').eq('caso_id', casoId).limit(1).maybeSingle(),
+    // Con «*», la consulta trae su jurisdicción si la base ya la tiene.
+    supabase.from('problemas').select('camino, consultas(*)').eq('caso_id', casoId).limit(1).maybeSingle(),
   ]);
-  return { caso, problema: o(problema) as Pick<Problema, 'camino'> | null };
+  return { caso, problema: o(problema) as (Pick<Problema, 'camino'> & { consultas: Pick<Consulta, 'jurisdiccion'> | null }) | null };
 }
 
 export async function crearExpediente(casoId: string, datos: DatosExpediente): Promise<Expediente> {
@@ -1409,7 +1411,7 @@ export async function expedientesYCasos() {
   };
 }
 
-type ExpedienteDeCedula = Pick<Expediente, 'caratula' | 'numero' | 'organismo' | 'tipo' | 'rol_cliente'>;
+type ExpedienteDeCedula = Pick<Expediente, 'caratula' | 'numero' | 'organismo' | 'tipo' | 'rol_cliente' | 'jurisdiccion'>;
 type CasoDeCedula = Pick<Caso, 'titulo' | 'contraparte'> & {
   /** Id del cliente, o los datos de uno nuevo. */
   cliente: string | Pick<Cliente, 'nombre' | 'tipo'>;
@@ -1885,6 +1887,25 @@ export async function misDatos(userId: string): Promise<MisDatos> {
 
 export async function guardarMisDatos(userId: string, datos: MisDatos) {
   o(await supabase.from('perfiles').update(datos).eq('id', userId).select('id'));
+}
+
+/** La provincia donde trabaja el abogado: con ella nacen sus casos nuevos. */
+export async function miJurisdiccion(userId: string): Promise<Jurisdiccion> {
+  const r = o(await supabase.from('perfiles').select('jurisdiccion').eq('id', userId).maybeSingle()) as { jurisdiccion: Jurisdiccion } | null;
+  return r?.jurisdiccion ?? 'tdf';
+}
+
+export async function guardarMiJurisdiccion(userId: string, jurisdiccion: Jurisdiccion) {
+  o(await supabase.from('perfiles').update({ jurisdiccion }).eq('id', userId).select('id'));
+}
+
+/** La del expediente del caso de la consulta, que manda sobre la elegida en la entrevista. Null si no hay expediente. */
+export async function jurisdiccionDelExpediente(casoIds: string[]): Promise<Jurisdiccion | null> {
+  if (casoIds.length === 0) return null;
+  const r = o(
+    await supabase.from('expedientes').select('jurisdiccion').in('caso_id', casoIds).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+  ) as { jurisdiccion: Jurisdiccion } | null;
+  return r?.jurisdiccion ?? null;
 }
 
 /** Lo que ya está cargado y puede ir en un escrito del caso. No sale del dispositivo hacia la IA. */
