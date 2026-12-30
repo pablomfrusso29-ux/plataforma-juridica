@@ -19,10 +19,13 @@ import {
   type DatosEscenarios,
   type Escenario,
 } from '@/lib/escenarios';
+import { actualizar, avisoDeFecha, primerDiaDeMora, regimenDe, type Buscar } from '@/lib/creditos';
 import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import { leerNumero, pesos, type DatosLiquidacion } from '@/lib/liquidacion';
 import type { Problema } from '@/lib/tipos';
+import { useIndices } from '@/lib/useIndices';
 
+import { Fundamento } from './Actualizacion';
 import { Caja, Negrita, Parrafo, semaforo } from './piezas';
 
 /** Problemas cuyos datos ya se le pidieron a la IA desde que se abrió la app: no se paga dos veces. */
@@ -30,7 +33,22 @@ const pedidos = new Set<string>();
 
 const TITULO = 'Cuánto se arriesga en este juicio';
 
-export function Escenarios({ p, liquidacion, liquidacionRevisada, onGuardar }: { p: Problema; liquidacion: DatosLiquidacion | null; liquidacionRevisada: boolean; onGuardar: (decisiones: Record<string, string>) => Promise<unknown> }) {
+export function Escenarios({
+  p,
+  liquidacion,
+  liquidacionRevisada,
+  jurisdiccion,
+  inicioJuicio,
+  onGuardar,
+}: {
+  p: Problema;
+  liquidacion: DatosLiquidacion | null;
+  liquidacionRevisada: boolean;
+  jurisdiccion: string;
+  /** Del expediente, si está cargado. */
+  inicioJuicio: string;
+  onGuardar: (decisiones: Record<string, string>) => Promise<unknown>;
+}) {
   const ancha = useEscritorio();
   const guardado = escenariosGuardados(p);
   const [leyendo, setLeyendo] = useState(!guardado && !pedidos.has(p.id));
@@ -38,6 +56,24 @@ export function Escenarios({ p, liquidacion, liquidacionRevisada, onGuardar }: {
   const [abierto, setAbierto] = useState<Escenario['id'] | null>(null);
   const [verAvisos, setVerAvisos] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const hoy = hoyISO();
+  const base = guardado ?? conLiquidacion(ESCENARIOS_VACIO, liquidacion, liquidacionRevisada);
+  // Lo cargado a mano o leído de la demanda vale más que la fecha del expediente.
+  const d = base.inicio_juicio || inicioJuicio < base.egreso ? base : { ...base, inicio_juicio: inicioJuicio };
+  const regimen = d.egreso ? regimenDe(d.egreso, d.inicio_juicio) : null;
+  const indices = useIndices((buscar: Buscar) => {
+    let hasta: string | null = null;
+    const r = calcularEscenarios(d, hoy, (sumas) => {
+      if (!regimen) return null;
+      // Se recorren todas aunque falte alguna: así los índices se piden de una vez.
+      const partes = sumas.map((x) => actualizar({ capital: x.monto, inicio: primerDiaDeMora(x.debida), hoy, regimen, jurisdiccion }, buscar));
+      hasta = partes[0]?.hasta ?? null;
+      return partes.reduce<number | null>((n, x) => (n === null || !x ? null : n + x.total), 0);
+    });
+    return { r, hasta: hasta as string | null };
+  });
+  const { r, hasta } = indices.r;
 
   const guardar = (d: DatosEscenarios) => onGuardar(conEscenarios(p, d));
 
@@ -74,9 +110,6 @@ export function Escenarios({ p, liquidacion, liquidacionRevisada, onGuardar }: {
     );
   }
 
-  const hoy = hoyISO();
-  const d = guardado ?? conLiquidacion(ESCENARIOS_VACIO, liquidacion, liquidacionRevisada);
-  const r = calcularEscenarios(d, hoy);
   if (corrigiendo || !r) {
     const falta = faltaParaEscenarios(d, hoy);
     return (
@@ -118,6 +151,11 @@ export function Escenarios({ p, liquidacion, liquidacionRevisada, onGuardar }: {
             <Text selectable style={{ fontSize: 22, lineHeight: 29, fontWeight: '700', color: color.texto, fontVariant: ['tabular-nums'] }}>
               {pesos(Math.round(x.total))}
             </Text>
+            {x.actualizacion > 0 ? (
+              <TextoSuave>
+                {pesos(Math.round(x.subtotal))} más {pesos(Math.round(x.actualizacion))} de actualización
+              </TextoSuave>
+            ) : null}
             <TextoSuave>{x.si}</TextoSuave>
             <View style={{ marginTop: 'auto' }}>
               <Enlace texto={abierto === x.id ? 'Ocultar la cuenta' : 'Ver la cuenta'} onPress={() => setAbierto(abierto === x.id ? null : x.id)} />
@@ -125,6 +163,25 @@ export function Escenarios({ p, liquidacion, liquidacionRevisada, onGuardar }: {
           </View>
         ))}
       </View>
+      {d.actualizacion > 0 ? null : !regimen ? (
+        <View style={{ gap: 10, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: semaforo.amarillo.borde, backgroundColor: semaforo.amarillo.fondo }}>
+          <Parrafo tinta={semaforo.amarillo.texto}>
+            <Negrita>Los montos están sin actualizar. </Negrita>
+            Falta cuándo empezó el juicio: si fue antes del 6/3/2026 va una regla, y si fue después, otra.
+          </Parrafo>
+          <View style={estilos.fila}>
+            <Boton titulo="Cargar la fecha" chico onPress={() => setCorrigiendo(true)} />
+          </View>
+        </View>
+      ) : indices.error ? (
+        <Parrafo tinta={color.urgente}>Los montos están sin actualizar. {indices.error}</Parrafo>
+      ) : indices.cargando ? (
+        <TextoSuave>Actualizando los montos con los índices del Banco Central…</TextoSuave>
+      ) : hasta ? (
+        <TextoSuave>{avisoDeFecha(hasta, hoy)}</TextoSuave>
+      ) : (
+        <Parrafo tinta={color.urgente}>Los montos están sin actualizar: no hay índices para todo el período.</Parrafo>
+      )}
       {alerta ? (
         <View style={{ padding: 12, borderRadius: 8, borderWidth: 1, borderColor: semaforo.amarillo.borde, backgroundColor: semaforo.amarillo.fondo }}>
           <Parrafo tinta={semaforo.amarillo.texto}>
@@ -140,6 +197,7 @@ export function Escenarios({ p, liquidacion, liquidacionRevisada, onGuardar }: {
       </Parrafo>
       {verAvisos ? (
         <View style={{ gap: 6 }}>
+          {regimen && !(d.actualizacion > 0) ? <Fundamento regimen={regimen} jurisdiccion={jurisdiccion} /> : null}
           {r.avisos.map((x) => (
             <TextoSuave key={x}>{x}</TextoSuave>
           ))}
@@ -219,9 +277,10 @@ const CAMPOS: { clave: Clave; etiqueta: string; ayuda?: string }[] = [
   { clave: 'diferencias_probables', etiqueta: 'De eso, lo que podría prosperar', ayuda: 'Sin lo anterior a dos años (LCT, art. 256).' },
   { clave: 'pagado', etiqueta: 'Ya pagado', ayuda: 'Desde el vencimiento o el despido, en total.' },
   { clave: 'promedio_convenio', etiqueta: 'Sueldo promedio del convenio', ayuda: 'Para el tope del art. 245. Si no lo tenés, dejalo vacío.' },
-  { clave: 'actualizacion', etiqueta: 'Actualización a sumar, en %', ayuda: 'Inflación desde el despido más 3% anual (LCT, art. 276).' },
+  { clave: 'inicio_juicio', etiqueta: 'Cuándo empezó el juicio', ayuda: 'De eso depende cómo se actualiza.' },
+  { clave: 'actualizacion', etiqueta: 'Otra actualización, en %', ayuda: 'Vacío, la calcula la app con los índices del Banco Central.' },
 ];
-const esFecha = (k: Clave): k is 'egreso' | 'vencimiento' | 'ingreso_demanda' | 'ingreso_empresa' => k === 'egreso' || k === 'vencimiento' || k === 'ingreso_demanda' || k === 'ingreso_empresa';
+const esFecha = (k: Clave): k is 'egreso' | 'vencimiento' | 'ingreso_demanda' | 'ingreso_empresa' | 'inicio_juicio' => k === 'inicio_juicio' || k === 'egreso' || k === 'vencimiento' || k === 'ingreso_demanda' || k === 'ingreso_empresa';
 const siNo = [
   { valor: 'si' as const, etiqueta: 'Sí' },
   { valor: 'no' as const, etiqueta: 'No' },

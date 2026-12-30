@@ -504,6 +504,8 @@ Migración `20270121000000_buscar_por_voces.sql` y prueba `supabase/tests/99o-bu
 
 La versión web se publica sola en Expo (EAS Hosting) cada vez que se suma un cambio a `main`. Lo hace GitHub Actions con `.github/workflows/publicar-web.yml`, que usa las variables públicas de `.env.production` y el secreto `EXPO_TOKEN` del repositorio (una clave de acceso de Expo; si vence o se borra, hay que cargar otra). El proyecto de Expo es `plataforma-juridica`, de la organización `plataforma-juridica`. El historial se ve en la pestaña Actions del repositorio, y desde ahí también se puede publicar a mano. Los flujos de Expo no se usan porque su plan gratuito tiene 60 minutos por mes.
 
+Intereses y actualización de créditos laborales (`src/lib/creditos.ts`, en «Actualizar un monto a hoy» del caso, en la liquidación y en «Cuánto se arriesga»): LCT, art. 276, o Ley 27.802, art. 55, según cuándo empezó el juicio, con el criterio de los tribunales de cada provincia (`criterio`, controlado en la fecha `CRITERIOS_AL`: hay que revisarlo cuando salga un fallo nuevo). Los índices salen de `tas5_ser.txt`, del Banco Central: los trae la función `indices-bcra` cuando faltan días y quedan en `indices_diarios`. Migración `20270310000000_indices_bcra.sql`, prueba `supabase/tests/99zx-indices-bcra.sql`, y `npm run test:tablero`. **Orden: la migración, después `indices-bcra` y `redactar-escrito`, y al final la app.** Capturas en `docs/capturas/actualizar-credito/`.
+
 ## Probar la seguridad de la base
 
 Con un Postgres 15 o superior local:

@@ -30,7 +30,7 @@ import { Aviso, Boton, BotonBorrar, Cargando, Selector, TextoSuave, estilos, use
 import {
   actualizarConclusion,
   actualizarConsulta,
-  jurisdiccionDelExpediente,
+  expedienteDelCaso,
   analizarConsulta,
   borrarConsulta,
   cambiarEstadoProblema,
@@ -96,7 +96,8 @@ export default function RecorridoDelCaso() {
     const [tablero, audios, documentos] = await Promise.all([obtenerTablero(consultaId), listarEntrevistas({ consultaId }), listarDocumentos(consultaId)]);
     if (!tablero) return null;
     const casos = [tablero.consulta.caso_id, ...tablero.problemas.map((p) => p.caso_id)].filter((x): x is string => !!x);
-    return { ...tablero, audios, documentos, delExpediente: await jurisdiccionDelExpediente([...new Set(casos)]) };
+    const expediente = await expedienteDelCaso([...new Set(casos)]);
+    return { ...tablero, audios, documentos, expediente, delExpediente: expediente?.jurisdiccion ?? null };
   }, consultaId);
   const ancha = useEscritorio();
   const [ahora, setAhora] = useState(() => Date.now());
@@ -310,6 +311,10 @@ export default function RecorridoDelCaso() {
     setActualizando(false);
     if (bien) subir();
   }
+
+  const expediente = datos.expediente;
+  const provincia = expediente?.jurisdiccion ?? consulta.jurisdiccion ?? 'otra';
+  const inicioJuicio = (expediente?.tipo === 'judicial' && expediente.fecha_inicio) || '';
 
   /** Los datos de la liquidación del problema y la cuenta, si alcanzan para hacerla. */
   function liquidacionDe(x: Problema) {
@@ -611,8 +616,8 @@ export default function RecorridoDelCaso() {
             </Caja>
           ) : null}
           {listo && !confirmado && llevaEscenarios(p, camino?.escrito) ? (
-            <Escenarios key={`e${p.id}`} p={p} liquidacion={liquidacionDe(p).datos} liquidacionRevisada={!!liquidacionDe(p).guardada && !liquidacionDe(p).guardada?.duda} onGuardar={(decisiones) => guardarDecisiones(p.id, decisiones).then(recargar)} />
-          ) : listo && !confirmado && llevaLiquidacion(p) ? <LiquidacionLaboral key={`l${p.id}`} problemaId={p.id} guardada={liquidacionDe(p).guardada} recargar={recargar} /> : null}
+            <Escenarios key={`e${p.id}`} p={p} liquidacion={liquidacionDe(p).datos} liquidacionRevisada={!!liquidacionDe(p).guardada && !liquidacionDe(p).guardada?.duda} jurisdiccion={provincia} inicioJuicio={inicioJuicio} onGuardar={(decisiones) => guardarDecisiones(p.id, decisiones).then(recargar)} />
+          ) : listo && !confirmado && llevaLiquidacion(p) ? <LiquidacionLaboral key={`l${p.id}`} problemaId={p.id} guardada={liquidacionDe(p).guardada} jurisdiccion={provincia} inicioJuicio={inicioJuicio} recargar={recargar} /> : null}
           {confirmado && camino ? (
             <Confirmar
               key={`c${p.id}`}
