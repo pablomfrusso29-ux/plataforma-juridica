@@ -77,8 +77,10 @@ import { PDFDocument } from 'npm:pdf-lib@1.17.1';
 import { getDocumentProxy } from 'npm:unpdf@3.1.0';
 
 import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
+import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, guiaPara } from '../_shared/jurisdiccion.ts';
 import { REGIMENES_DE, REGLAS_POR_REGIMEN } from '../_shared/plazos.ts';
+import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
 
 const MODELO = 'claude-opus-5-5';
 
@@ -2428,12 +2430,13 @@ function bloqueDeRespuestas(respuestas: Respuesta[]): string {
 async function leerProblema(admin: SupabaseClient, problemaId: string) {
   const { data: p, error } = await admin
     .from('problemas')
-    .select('titulo, hechos, pretension, camino, por_que_camino, materia, contraparte, plazos, consultas(relato, fecha)')
+    .select('titulo, hechos, pretension, camino, por_que_camino, materia, contraparte, plazos, consultas(relato, fecha, caso_id)')
     .eq('id', problemaId)
     .single();
   if (error || !p) throw error ?? new Error('problema');
   const [respuestas, jurisdiccion] = await Promise.all([leerRespuestas(admin, problemaId), jurisdiccionDelProblema(admin, problemaId)]);
-  const consulta = p.consultas as unknown as { relato: string | null; fecha: string } | null;
+  const consulta = p.consultas as unknown as { relato: string | null; fecha: string; caso_id: string | null } | null;
+  const vencimientos = await vencimientosDelCaso(admin, consulta?.caso_id);
   const problema = [
     `Problema: ${p.titulo}`,
     p.materia && `Materia: ${p.materia}`,
@@ -2443,6 +2446,7 @@ async function leerProblema(admin: SupabaseClient, problemaId: string) {
     `Camino sugerido: ${p.camino}. ${p.por_que_camino ?? ''}`,
     p.plazos && `Plazos mencionados: ${p.plazos}`,
     consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`,
+    bloqueDeVencimientos(vencimientos),
     bloqueDeJurisdiccion(jurisdiccion),
     bloqueDeRespuestas(respuestas),
   ]
@@ -2539,7 +2543,8 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
   // Artículos que la guía de la materia pide tener siempre a la vista.
   const yaEstan = new Set(deBiblioteca.filter((f) => f.tipo === 'articulo').map((f) => f.fuente_id));
   const guias = guiasDe(await guiasDelCaso(admin, p.jurisdiccion), p.materia);
-  const deGuia = [...new Set(guias.flatMap((g) => g.articulos))].filter((id) => !yaEstan.has(id));
+  const deConvenio = await articulosDeConvenios(admin, [problema, s1.busqueda, ...s1.cuestiones].join('\n'));
+  const deGuia = [...new Set([...guias.flatMap((g) => g.articulos), ...deConvenio])].filter((id) => !yaEstan.has(id));
 
   // Texto vigente de los artículos (resumen trae la regla del sumario validado o el texto).
   const idsArticulos = [...yaEstan, ...deGuia];
