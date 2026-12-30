@@ -21,7 +21,7 @@ export function TextoLegal({
 }) {
   return (
     <Pantalla titulo={titulo}>
-      {textosListos ? null : <Aviso tono="primario" texto="Borrador: faltan los datos del responsable y la revisión de un especialista." />}
+      {textosListos ? null : <Aviso tono="primario" texto="Borrador: faltan datos por completar y la revisión de un especialista." />}
       <TextoSuave>{resumen}</TextoSuave>
       {secciones.map((s) => (
         <View key={s.titulo} style={{ gap: 6 }}>
