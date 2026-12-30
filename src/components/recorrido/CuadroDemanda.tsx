@@ -15,6 +15,7 @@ import type { CuadroProblema, DocumentoConsulta, FuenteProblema, Problema } from
 
 import {
   conCambio,
+  fuenteDelCuadro,
   documentosDeLaDemanda,
   LARGO_RESPUESTA,
   puntosDelCuadro,
@@ -192,7 +193,7 @@ export function CuadroEntero({
                 x={x}
                 numero={puntos.indexOf(x) + 1}
                 ancha={ancha}
-                fuentes={fuentes.filter((f) => x.fuentes.includes(f.id))}
+                fuentes={textoDeFuentes(cuadro, x.fuentes, fuentes)}
                 editando={editando === x.id}
                 onEditar={(si) => setEditando(si ? x.id : null)}
                 onGuardar={async (nuevo) => {
@@ -239,6 +240,18 @@ function Pasaje({ t, motivo }: { t: Tramo; motivo?: string }) {
   );
 }
 
+/** Si el análisis cambió, la fuente se busca por su clave; la que ya no está se nombra igual y se avisa. */
+function textoDeFuentes(cuadro: Cuadro, ids: string[], actuales: FuenteProblema[]): string {
+  if (ids.length === 0) return 'ninguna del análisis lo sostiene';
+  const nombres = ids.flatMap((id) => {
+    const f = fuenteDelCuadro(cuadro, id, actuales);
+    if (f) return nombreConFecha(f);
+    const cita = cuadro.citadas?.find((c) => c.id === id)?.cita;
+    return cita ? `${cita} (ya no está en el análisis)` : [];
+  });
+  return nombres.length > 0 ? nombres.join('; ') : 'cambiaron con el último análisis. Armá el cuadro de nuevo para verlas';
+}
+
 const TONO: Record<Postura, 'urgente' | 'ok' | 'primario'> = { niega: 'urgente', reconoce: 'ok', discute: 'primario' };
 
 function Punto({
@@ -253,7 +266,8 @@ function Punto({
   x: PuntoAMostrar;
   numero: number;
   ancha: boolean;
-  fuentes: FuenteProblema[];
+  /** Las normas y fallos que la sostienen, ya escritos. */
+  fuentes: string;
   editando: boolean;
   onEditar: (si: boolean) => void;
   onGuardar: (nuevo: { postura: Postura; respuesta: string }) => Promise<void>;
@@ -294,7 +308,7 @@ function Punto({
               ) : null}
               <Parrafo>
                 <Negrita>Norma o fallo: </Negrita>
-                {fuentes.length > 0 ? fuentes.map(nombreConFecha).join('; ') : 'ninguna del análisis lo sostiene'}
+                {fuentes}
               </Parrafo>
               {x.confirmar || (x.norma_sin_fuente && !x.corregido) ? (
                 <View style={{ gap: 4, padding: 12, borderRadius: radio.chico, borderWidth: 1, borderColor: semaforo.amarillo.borde, backgroundColor: semaforo.amarillo.fondo }}>

@@ -21,7 +21,7 @@ export type Punto = {
   prueba: string;
   /** Solo para el abogado: qué mirar o preguntar antes de afirmarlo, y qué juega en contra. Nunca va al escrito. */
   confirmar: string;
-  /** Ids de problema_fuentes. */
+  /** Ids de problema_fuentes cuando se armó. Para usarlos, ver fuenteDelCuadro. */
   fuentes: string[];
   /** La respuesta nombra un artículo o una ley que no está en el análisis ni en la demanda. */
   norma_sin_fuente: boolean;
@@ -37,6 +37,8 @@ export type Cuadro = {
   sueltos: Tramo[];
   /** Lo que no se leyó de la demanda. */
   avisos: string[];
+  /** Las fuentes que citan los puntos. Reanalizar las borra y las crea con otro id; la clave es la misma. Falta en los primeros cuadros. */
+  citadas?: { id: string; clave: string; cita: string }[];
 };
 
 /** Lo que corrigió el abogado, por punto. */
@@ -110,7 +112,7 @@ export type SalidaDelCuadro = {
  * Deja la salida de la IA lista para guardar: citas verificadas, fuentes que
  * existen, los puntos por peso y los tramos que quedaron sin respuesta.
  */
-export function armarCuadro(s: SalidaDelCuadro, tramos: Tramo[], fuentes: { id: string; texto: string }[], avisos: string[] = []): Cuadro {
+export function armarCuadro(s: SalidaDelCuadro, tramos: Tramo[], fuentes: { id: string; clave: string; cita: string; texto: string }[], avisos: string[] = []): Cuadro {
   const entera = ` ${plano(tramos.map((t) => t.texto).join(' '))} `;
   const conocidas = new Set(normasNombradas([...tramos.map((t) => t.texto), ...fuentes.map((f) => f.texto)].join(' . ')));
   const valido = (n: number) => Number.isInteger(n) && n >= 1 && n <= tramos.length;
@@ -147,7 +149,15 @@ export function armarCuadro(s: SalidaDelCuadro, tramos: Tramo[], fuentes: { id: 
       aparte.push({ ...tramos[n - 1], motivo: una(motivo) });
     }
   }
-  return { puntos, fallas, aparte, sueltos: tramos.filter((_, i) => !usados.has(i + 1)), avisos };
+  const enUso = new Set(puntos.flatMap((p) => p.fuentes));
+  const citadas = fuentes.filter((f) => enUso.has(f.id)).map(({ id, clave, cita }) => ({ id, clave, cita: una(cita) }));
+  return { puntos, fallas, aparte, sueltos: tramos.filter((_, i) => !usados.has(i + 1)), avisos, citadas };
+}
+
+/** La fuente que citó un punto entre las que hoy tiene el análisis, o null si ya no está. */
+export function fuenteDelCuadro<F extends { id: string; clave?: string | null }>(cuadro: Cuadro, id: string, actuales: F[]): F | null {
+  const clave = cuadro.citadas?.find((f) => f.id === id)?.clave;
+  return actuales.find((f) => f.id === id) ?? (clave ? actuales.find((f) => f.clave === clave) : undefined) ?? null;
 }
 
 /** Los puntos como quedaron después de lo que corrigió el abogado. */

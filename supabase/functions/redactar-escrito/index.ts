@@ -22,7 +22,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
-import { avisosDelCuadro, bloqueDelCuadro, sacarMarcas, type CambiosDelCuadro, type Cuadro } from '../_shared/cuadro.ts';
+import { avisosDelCuadro, bloqueDelCuadro, fuenteDelCuadro, sacarMarcas, type CambiosDelCuadro, type Cuadro } from '../_shared/cuadro.ts';
 import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
 import { bloqueDeDefensas, llevaDefensas } from '../_shared/defensas.ts';
 import { ESQUEMA_ESCENARIOS, INSTRUCCIONES_ESCENARIOS } from '../_shared/escenarios.ts';
@@ -463,6 +463,7 @@ const CON_LIQUIDACION = /\n*<liquidacion>\n([\s\S]*?)\n<\/liquidacion>$/;
 
 type Fuente = {
   id: string;
+  clave?: string | null;
   clase: string;
   cita: string;
   titulo: string;
@@ -586,7 +587,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const [{ data: todas, error: errorF }, { data: docs, error: errorD }, respuestas, vigentes, jurisdiccion, vencimientos, cuadro] = await Promise.all([
       admin
         .from('problema_fuentes')
-        .select('id, clase, cita, titulo, pagina, pasaje, por_que, posicion, regla, texto, decision, fuente_id, orden')
+        .select('id, clave, clase, cita, titulo, pagina, pasaje, por_que, posicion, regla, texto, decision, fuente_id, orden')
         .eq('problema_id', e.problema_id)
         .order('orden'),
       admin.from('consulta_documentos').select('nombre, texto, estado, error, paginas_total, sin_leer').eq('consulta_id', p.consulta_id).order('created_at'),
@@ -632,8 +633,8 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       llevaDefensas(p.estrategia, e.tipo) && bloqueDeDefensas(p.estrategia, p.decisiones as Record<string, string> | null),
       cuadro &&
         bloqueDelCuadro(cuadro.cuadro, cuadro.cambios, (id) => {
-          const i = lista.findIndex((f) => f.id === id);
-          return i < 0 ? null : `[[F${i + 1}]]`;
+          const f = fuenteDelCuadro(cuadro.cuadro, id, lista);
+          return f && `[[F${lista.indexOf(f) + 1}]]`;
         }),
       tipo.reglas && `<reglas_de_este_escrito>\n${tipo.reglas}\n</reglas_de_este_escrito>`,
       indicaciones && `<indicaciones_del_abogado>\n${indicaciones}\n</indicaciones_del_abogado>`,
