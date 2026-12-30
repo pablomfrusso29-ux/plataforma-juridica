@@ -11,6 +11,7 @@ import type { CambiosDelCuadro } from '../../supabase/functions/_shared/cuadro';
 import { etapaDelPaso, type Guia } from './etapas';
 import { hoyISO, sumarDias } from './fechas';
 import { juntar } from './juntar-problemas';
+import { PREGUNTA_LIQUIDACION } from './liquidacion';
 import type { DatosDelEscrito } from './escritos/completar';
 import type { ParaAgendar } from './que-hacer';
 import type { AvisoPortal } from './portales/avisos';
@@ -1937,13 +1938,18 @@ export async function guardarMiJurisdiccion(userId: string, jurisdiccion: Jurisd
   o(await supabase.from('perfiles').update({ jurisdiccion }).eq('id', userId).select('id'));
 }
 
-/** La del expediente del caso de la consulta, que manda sobre la elegida en la entrevista. Null si no hay expediente. */
-export async function jurisdiccionDelExpediente(casoIds: string[]): Promise<Jurisdiccion | null> {
+/** El último expediente del caso de la consulta: su provincia manda sobre la elegida en la entrevista. Null si no hay. */
+export async function expedienteDelCaso(casoIds: string[]): Promise<Pick<Expediente, 'jurisdiccion' | 'fecha_inicio' | 'tipo'> | null> {
   if (casoIds.length === 0) return null;
-  const r = o(
-    await supabase.from('expedientes').select('jurisdiccion').in('caso_id', casoIds).order('created_at', { ascending: false }).limit(1).maybeSingle(),
-  ) as { jurisdiccion: Jurisdiccion } | null;
-  return r?.jurisdiccion ?? null;
+  return o(
+    await supabase.from('expedientes').select('jurisdiccion, fecha_inicio, tipo').in('caso_id', casoIds).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+  ) as Pick<Expediente, 'jurisdiccion' | 'fecha_inicio' | 'tipo'> | null;
+}
+
+/** Los datos de la liquidación laboral que ya se cargaron para un problema. */
+export async function liquidacionGuardada(problemaId: string): Promise<string | null> {
+  const r = o(await supabase.from('problema_respuestas').select('respuesta').eq('problema_id', problemaId).eq('pregunta', PREGUNTA_LIQUIDACION).limit(1).maybeSingle()) as { respuesta: string } | null;
+  return r?.respuesta ?? null;
 }
 
 /** Lo que ya está cargado y puede ir en un escrito del caso. No sale del dispositivo hacia la IA. */

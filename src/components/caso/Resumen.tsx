@@ -13,6 +13,7 @@ import { cuentaDeCotejo, estadoDelArgumento } from '@/lib/argumentos';
 import { cuantoFalta, type VistaCaso } from '@/lib/caso';
 import { borrarCaso, cambiarEtapa, guardarGuia } from '@/lib/datos';
 import { guiaDelCaso } from '@/lib/etapas';
+import { esLaboralPrivado } from '@/lib/liquidacion';
 import { formatoCorto, formatoLargo, hoyISO, leerFecha } from '@/lib/fechas';
 import { NOMBRE_CAMINO, NOMBRE_RESULTADO, opciones, type ResultadoCaso } from '@/lib/tipos';
 
@@ -92,6 +93,16 @@ export function Resumen({
               <Etiqueta texto={NOMBRE_CAMINO[problema.camino]} tono="primario" />
               {problema.por_que_camino ? <Parrafo texto={problema.por_que_camino} /> : null}
               <Enlace texto="Ver el análisis y las fuentes" onPress={() => irA('analisis')} />
+            </Seccion>
+          ) : null}
+
+          {esLaboralPrivado(problema?.materia ?? caso.materia) ? (
+            <Seccion titulo="Cuentas">
+              <TextoSuave>Intereses y actualización de una liquidación, una condena o lo que falte pagar.</TextoSuave>
+              <Enlace
+                texto="Actualizar un monto a hoy"
+                onPress={() => router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]/actualizar-credito', params: { clienteId, casoId } })}
+              />
             </Seccion>
           ) : null}
 

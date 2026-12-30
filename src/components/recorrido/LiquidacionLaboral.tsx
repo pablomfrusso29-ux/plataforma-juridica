@@ -7,6 +7,7 @@ import { Enlace, Item } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Boton, Campo, Selector, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { guardarRespuestas, leerDatosLiquidacion } from '@/lib/datos';
+import { actualizar, primerDiaDeMora } from '@/lib/creditos';
 import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import {
   desdeLaIA,
@@ -22,7 +23,9 @@ import {
   type DatosLiquidacion,
 } from '@/lib/liquidacion';
 import type { RespuestaProblema } from '@/lib/tipos';
+import { useIndices } from '@/lib/useIndices';
 
+import { Detalle, Fundamento } from './Actualizacion';
 import { Caja, Negrita, Parrafo, semaforo } from './piezas';
 
 /** Problemas cuyos datos ya se le pidieron a la IA desde que se abrió la app: no se paga dos veces. */
@@ -33,6 +36,14 @@ export function LiquidacionLaboral({ problemaId, guardada, recargar }: { problem
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [leyendo, setLeyendo] = useState(!guardada && !pedidos.has(problemaId));
   const [error, setError] = useState<string | null>(null);
+
+  const hoy = hoyISO();
+  const d = guardada ? leerDeTexto(guardada.respuesta) : LIQUIDACION_VACIA;
+  const l = liquidar(d, hoy);
+  // Acá el despido es siempre posterior a la reforma: va el art. 276 en todas las provincias.
+  const { r: actualizada, error: sinIndices } = useIndices((buscar) =>
+    l && l.total > 0 ? actualizar({ capital: l.total, inicio: primerDiaDeMora(d.egreso), hoy, regimen: 'art276', jurisdiccion: '' }, buscar) : null,
+  );
 
   async function guardar(d: DatosLiquidacion, duda: string | null) {
     await guardarRespuestas(problemaId, [{ pregunta: PREGUNTA_LIQUIDACION, respuesta: guardarComoTexto(d), origen: 'cliente', duda }]);
@@ -73,10 +84,7 @@ export function LiquidacionLaboral({ problemaId, guardada, recargar }: { problem
     );
   }
 
-  const hoy = hoyISO();
-  const d = guardada ? leerDeTexto(guardada.respuesta) : LIQUIDACION_VACIA;
   const falta = faltaParaLiquidar(d, hoy);
-  const l = liquidar(d, hoy);
   if (corrigiendo || !l) {
     return (
       <Caja titulo="La liquidación" detalle={l ? undefined : `Para calcularla falta ${falta.join(', ').replace(/, ([^,]*)$/, ' y $1')}.`}>
@@ -130,6 +138,16 @@ export function LiquidacionLaboral({ problemaId, guardada, recargar }: { problem
       <Item>
         <Monto nombre="Total" monto={pesos(l.total)} fuerte />
       </Item>
+      {actualizada && actualizada.total > l.total ? (
+        <Item>
+          <Monto nombre={`Actualizada al ${formatoCorto(actualizada.hasta)}`} monto={pesos(actualizada.total)} />
+          <TextoSuave>Es para vos: a la demanda va el total sin actualizar. Se cuenta desde el despido, con los días para pagar.</TextoSuave>
+          {ver ? <Detalle a={actualizada} hoy={hoy} /> : null}
+          {ver ? <Fundamento regimen="art276" jurisdiccion="" /> : null}
+        </Item>
+      ) : sinIndices ? (
+        <TextoSuave>{sinIndices}</TextoSuave>
+      ) : null}
       {ver ? (
         <View style={{ gap: 6 }}>
           <Parrafo>

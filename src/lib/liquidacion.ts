@@ -271,9 +271,13 @@ export const respuestaDeLiquidacion = (problemaId: string, respuestas: Respuesta
 
 const llano = (t: string | null | undefined) => (t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-/** Un problema laboral privado en el que terminó la relación. El empleo público tiene otro régimen. */
+/** El empleo público tiene otro régimen. */
+export function esLaboralPrivado(materia: string | null | undefined): boolean {
+  const m = llano(materia);
+  return /laboral|contrato de trabajo|derecho del trabajo/.test(m) && !/public/.test(m);
+}
+
+/** Un problema laboral privado en el que terminó la relación. */
 export function llevaLiquidacion(p: Pick<Problema, 'materia' | 'titulo' | 'hechos'>): boolean {
-  const materia = llano(p.materia);
-  if (!/laboral|contrato de trabajo|derecho del trabajo/.test(materia) || /public/.test(materia)) return false;
-  return /despid|despedid|renunci|extincion|desvincul|echaron/.test(llano(`${p.titulo} ${p.hechos}`));
+  return esLaboralPrivado(p.materia) && /despid|despedid|renunci|extincion|desvincul|echaron/.test(llano(`${p.titulo} ${p.hechos}`));
 }
