@@ -14,8 +14,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BarraSuperior } from './BarraSuperior';
 import { Icono, type NombreIcono } from './Icono';
-import { anchoCentrado, anchoEscritorio, anchoMaximo, anchoMaximoDoble, color, noche, radio, sombra, toque } from './tema';
+import { anchoCentrado, anchoEscritorio, anchoMaximo, anchoMaximoDoble, color, radio, sombra, toque } from './tema';
 
 /** Si la ventana da para la navegación al costado y dos columnas. */
 export function useEscritorio() {
@@ -23,9 +24,9 @@ export function useEscritorio() {
 }
 
 /**
- * Base de cada pantalla. Con `titulo` arma la franja de arriba, igual en toda
- * la app: blanca, con las acciones a la derecha; en el celular, las pantallas
- * de la barra de navegación llevan el título sobre azul noche.
+ * Base de cada pantalla. Con `titulo`, las principales llevan la barra oscura
+ * fija arriba; las internas (`arriba={false}`), el título en una franja blanca.
+ * El detalle y las acciones van siempre en la franja.
  */
 export function Pantalla({
   children,
@@ -60,59 +61,50 @@ export function Pantalla({
 }) {
   const insets = useSafeAreaInsets();
   const escritorio = useEscritorio();
-  const enAzul = arriba && !escritorio;
+  // Las pantallas principales llevan la barra oscura; las internas ya tienen el encabezado para volver.
+  const deArriba = barra ?? (titulo && arriba ? <BarraSuperior titulo={titulo} bajada={typeof sobre === 'string' ? sobre : undefined} /> : null);
   const rollo = useRef<ScrollViewInstance>(null);
   useEffect(() => {
     rollo.current?.scrollTo({ y: 0, animated: false });
   }, [vista]);
   const margen = { paddingHorizontal: escritorio ? 24 : 16 };
-  const cabeza = titulo ? (
-    <View style={{ gap: 2 }}>
-      {typeof sobre === 'string' ? (
-        <Text style={{ fontSize: 14, color: enAzul ? noche.texto : color.textoSuave }}>{sobre}</Text>
-      ) : (
-        sobre
-      )}
-      <Text selectable accessibilityRole="header" style={[estilos.titulo, !escritorio && estilos.tituloChico, enAzul && { color: '#FFFFFF' }]}>
-        {titulo}
-      </Text>
-    </View>
-  ) : null;
+  const medida = { width: '100%', maxWidth: doble ? (deArriba ? anchoCentrado : anchoMaximoDoble) : anchoMaximo, alignSelf: deArriba || (!titulo && arriba) ? 'center' : 'flex-start' } as const;
+  const cabeza =
+    titulo && !deArriba ? (
+      <View style={{ gap: 2 }}>
+        {typeof sobre === 'string' ? <Text style={{ fontSize: 14, color: color.textoSuave }}>{sobre}</Text> : sobre}
+        <Text selectable accessibilityRole="header" style={[estilos.titulo, !escritorio && estilos.tituloChico]}>
+          {titulo}
+        </Text>
+      </View>
+    ) : null;
 
-  const rolloDePantalla = (
+  const contenido = (
     <ScrollView ref={rollo} style={estilos.pantalla} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-      {enAzul && cabeza ? (
-        <View style={[margen, { backgroundColor: noche.fondo, paddingTop: insets.top + 14, paddingBottom: 14 }]}>{cabeza}</View>
-      ) : null}
-      {cabeza && (!enAzul || detalle || acciones) ? (
-        <View style={[estilos.franja, margen, { paddingTop: 14 + (arriba && !enAzul ? insets.top : 0) }, !!pestanas && { borderBottomWidth: 0, paddingBottom: 6 }]}>
-          {enAzul && !detalle ? null : (
-            <View style={{ flexShrink: 1, flexGrow: 1, flexBasis: escritorio ? 320 : '100%', gap: 8 }}>
-              {enAzul ? null : cabeza}
-              {detalle}
-            </View>
-          )}
-          {acciones ? <View style={estilos.acciones}>{acciones}</View> : null}
+      {cabeza || detalle || acciones ? (
+        <View style={[estilos.franja, margen, { paddingTop: 14 }, !!pestanas && { borderBottomWidth: 0, paddingBottom: 6 }]}>
+          <View style={[estilos.dentroDeLaFranja, medida]}>
+            {cabeza || detalle ? (
+              <View style={{ flexShrink: 1, flexGrow: 1, flexBasis: escritorio ? 320 : '100%', gap: 8 }}>
+                {cabeza}
+                {detalle}
+              </View>
+            ) : null}
+            {acciones ? <View style={estilos.acciones}>{acciones}</View> : null}
+          </View>
         </View>
       ) : null}
       {pestanas}
-      <View
-        style={[
-          estilos.contenido,
-          margen,
-          { maxWidth: barra ? anchoCentrado : doble ? anchoMaximoDoble : anchoMaximo, paddingTop: barra || titulo || !arriba ? 16 : insets.top + 20 },
-          // Sin franja (el ingreso) el contenido va centrado; con franja, alineado con el título.
-          !titulo && arriba && { alignSelf: 'center' },
-        ]}>
-        {children}
+      <View style={margen}>
+        <View style={[estilos.contenido, medida, { paddingTop: deArriba || titulo || !arriba ? 16 : insets.top + 20 }]}>{children}</View>
       </View>
     </ScrollView>
   );
-  if (!barra) return rolloDePantalla;
+  if (!deArriba) return contenido;
   return (
     <View style={estilos.pantalla}>
-      {barra}
-      {rolloDePantalla}
+      {deArriba}
+      {contenido}
     </View>
   );
 }
@@ -443,16 +435,12 @@ export const estilos = StyleSheet.create({
     gap: 12,
   },
   franja: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 12,
-    columnGap: 24,
     paddingBottom: 14,
     backgroundColor: color.superficie,
     borderBottomWidth: 1,
     borderBottomColor: color.borde,
   },
+  dentroDeLaFranja: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, columnGap: 24 },
   acciones: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, flexShrink: 1 },
   titulo: { fontSize: 24, lineHeight: 30, fontWeight: '700', color: color.texto },
   tituloChico: { fontSize: 21, lineHeight: 27 },

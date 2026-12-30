@@ -9,6 +9,7 @@ import { fechasLimite, loQueSigue, ordenarQueHacer, type FechaLimite, type PasoA
 import { buscarRedaccion } from '@/lib/redaccion';
 import type { EscritoProblema, OpcionDePaso, Problema } from '@/lib/tipos';
 
+import { Icono } from '@/components/Icono';
 import { PasosDeOpcion } from './PasosDeOpcion';
 import { color, radio } from './tema';
 import { Boton, Etiqueta, TextoSuave } from './ui';
@@ -268,7 +269,7 @@ function Botones({ x, agendable, principal, redaccion, acciones }: { x: PasoAMos
       {!agendable ? null : acciones.agendados === null ? (
         principal ? <TextoSuave chico>Abrí el caso para poder pasarlo a «Tareas y plazos».</TextoSuave> : null
       ) : agendado ? (
-        <Text style={{ fontSize: 15, lineHeight: 22, fontWeight: '600', color: color.ok }}>✓ En «Tareas y plazos»</Text>
+        <Text style={{ fontSize: 15, lineHeight: 22, fontWeight: '600', color: color.ok }}><Icono nombre="bien" tinta={color.okFuerte} /> En «Tareas y plazos»</Text>
       ) : (
         <Boton
           titulo="Pasar a Tareas y plazos"

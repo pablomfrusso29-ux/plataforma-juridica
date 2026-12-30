@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { Icono } from '@/components/Icono';
 import { Enlace } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Aviso, TextoSuave } from '@/components/ui';
@@ -49,7 +50,7 @@ export function BloqueElegible({
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          {marcado ? <Text style={{ color: '#FFFFFF', fontSize: 14, lineHeight: 18, fontWeight: '700' }}>✓</Text> : null}
+          {marcado ? <Icono nombre="hecho" tam={15} tinta="#FFFFFF" /> : null}
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '600', color: color.texto }}>{b.titulo}</Text>

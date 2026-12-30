@@ -43,7 +43,7 @@ function TarjetaNovedades() {
                 tono: datos.nuevas > 0 ? 'primario' : ultima ? 'ok' : 'neutro',
               }
       }
-      icono={{ ios: 'newspaper', android: 'newspaper', web: 'newspaper' }}
+      icono="novedades"
       href="/administracion/novedades"
     />
   );
@@ -56,7 +56,7 @@ function TarjetaRespaldo() {
       titulo="Respaldo"
       paraQue="Guardá una copia de toda la app en un disco tuyo, cerrada con clave."
       estado={cargando && !datos ? null : error ? { texto: 'No se pudo ver el último respaldo', tono: 'neutro' } : estadoDelRespaldo(datos?.terminado_at ?? null)}
-      icono={{ ios: 'externaldrive', android: 'save', web: 'save' }}
+      icono="respaldo"
       href="/administracion/respaldo"
     />
   );

@@ -11,6 +11,7 @@ import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import { propuestosParaCerrar } from '@/lib/presentar';
 import type { Presentacion } from '@/lib/tipos';
 
+import { Icono } from '@/components/Icono';
 import { comoAdjunto, SelectorImpulso } from './Movimientos';
 import { Enlace } from './secciones';
 import { color, radio } from './tema';
@@ -69,7 +70,7 @@ export function Presentar({
   if (escrito.presentado_el) {
     return (
       <View style={{ gap: 6, backgroundColor: color.neutroSuave, borderRadius: radio.chico, padding: 12 }}>
-        <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '700', color: color.ok }}>✓ Presentado el {formatoCorto(escrito.presentado_el)}</Text>
+        <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '700', color: color.ok }}><Icono nombre="bien" tam={18} tinta={color.okFuerte} /> Presentado el {formatoCorto(escrito.presentado_el)}</Text>
         <TextoSuave chico>
           {escrito.presentado_en ? 'Está en Actuaciones como «Escrito propio». ' : ''}
           El texto queda como lo presentaste. Si quitás la marca, {escrito.presentado_en ? 'se borra ese movimiento con su constancia y ' : ''}

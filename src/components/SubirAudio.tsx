@@ -2,6 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { Icono } from '@/components/Icono';
 import { color } from './tema';
 import { Aviso, Boton, Campo, Pantalla, Selector, Tarjeta, TextoSuave } from './ui';
 import { useAuth } from '@/lib/auth';
@@ -163,7 +164,7 @@ export function SubirAudio({
               justifyContent: 'center',
               marginTop: 1,
             }}>
-            {consiente ? <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>✓</Text> : null}
+            {consiente ? <Icono nombre="hecho" tam={15} tinta="#FFFFFF" /> : null}
           </View>
           <Text style={{ flex: 1, fontSize: 14, color: color.texto }}>
             {esDelCliente

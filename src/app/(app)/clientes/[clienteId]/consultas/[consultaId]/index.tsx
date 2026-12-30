@@ -8,6 +8,7 @@ import { Modal, Pressable, ScrollView, Text, View, type ScrollViewInstance } fro
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TarjetaConfirmar } from '@/components/consulta/PasoProblema';
+import { Icono } from '@/components/Icono';
 import { ProblemaSinIA } from '@/components/ProblemaSinIA';
 import { Escrito } from '@/components/recorrido/Actuar';
 import { Confirmar } from '@/components/recorrido/Confirmar';
@@ -25,7 +26,7 @@ import { Reunir } from '@/components/recorrido/Reunir';
 import { CargasPorRevisar, HojaDelCaso, useCargasDeRespuestas } from '@/components/Respuestas';
 import { Enlace } from '@/components/secciones';
 import { EstadoDelArmado } from '@/components/Tablero';
-import { color, noche } from '@/components/tema';
+import { color, noche, radio } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Cargando, Selector, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import {
   actualizarConclusion,
@@ -369,25 +370,36 @@ export default function RecorridoDelCaso() {
           paddingVertical: 12,
           backgroundColor: noche.fondo,
         }}>
+        {/* En el celular el botón para volver está en el encabezado. */}
+        {ancha ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Volver"
+            onPress={() => (router.canGoBack() ? router.back() : router.navigate('/clientes'))}
+            style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radio.chico, borderWidth: 1, borderColor: noche.linea, backgroundColor: pressed ? noche.linea : noche.pildora })}>
+            <Icono nombre="volver" tam={20} tinta="#FFFFFF" />
+          </Pressable>
+        ) : null}
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0 }}>
           <Pressable accessibilityRole="link" onPress={() => router.navigate({ pathname: '/clientes/[clienteId]', params: { clienteId } })} style={{ alignSelf: 'flex-start' }}>
             <Text style={{ fontSize: 14, lineHeight: 19, color: noche.texto, textDecorationLine: 'underline' }}>{datos.cliente?.nombre}</Text>
           </Pressable>
-          <Text accessibilityRole="header" numberOfLines={2} style={{ fontSize: 20, lineHeight: 26, fontWeight: '700', color: '#FFFFFF' }}>
+          <Text accessibilityRole="header" numberOfLines={2} style={{ fontSize: 18, lineHeight: 24, fontWeight: '700', color: '#FFFFFF' }}>
             {consulta.titulo}
           </Text>
         </View>
         {limite ? (
-          <View accessible accessibilityLabel={`${limite.vencida ? 'Venció' : 'Vence'} el ${formatoLargo(limite.fecha)}. ${limite.origen}`} style={{ borderRadius: 6, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: color.urgenteSuave }}>
-            <Text style={{ fontSize: 16, lineHeight: 21, fontWeight: '700', color: color.urgente }}>
+          <View accessible accessibilityLabel={`${limite.vencida ? 'Venció' : 'Vence'} el ${formatoLargo(limite.fecha)}. ${limite.origen}`} style={{ borderRadius: radio.chico, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: limite.vencida ? color.peligroSuave : color.urgenteSuave }}>
+            <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '700', color: limite.vencida ? color.peligro : color.urgente }}>
               {limite.vencida ? 'Venció' : 'Vence'} el {formatoCorto(limite.fecha)}
             </Text>
-            {limite.porConfirmar ? <Text style={{ fontSize: 13, color: color.urgente }}>Plazo por confirmar</Text> : null}
+            {limite.porConfirmar ? <Text style={{ fontSize: 13, color: limite.vencida ? color.peligro : color.urgente }}>Plazo por confirmar</Text> : null}
           </View>
         ) : null}
         {p?.caso_id ? (
           <Boton
             titulo="Ver la carpeta"
+            icono="carpeta"
             variante="secundario"
             chico
             onPress={() => router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]', params: { clienteId, casoId: p.caso_id! } })}

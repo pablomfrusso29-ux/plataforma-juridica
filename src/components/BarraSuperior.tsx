@@ -25,12 +25,12 @@ export function BarraSuperior({ titulo, bajada, children }: { titulo: string; ba
       <View style={{ width: 36, height: 36, borderRadius: radio.chico, alignItems: 'center', justifyContent: 'center', backgroundColor: color.primarioVivo }}>
         <Icono nombre="judicial" tam={20} tinta="#FFFFFF" />
       </View>
-      <View style={{ flexGrow: 1, flexShrink: ancha ? 1 : 0, minWidth: 0 }}>
-        <Text accessibilityRole="header" numberOfLines={1} style={{ fontSize: 17, lineHeight: 22, fontWeight: '700', color: '#FFFFFF' }}>
+      <View style={{ flexGrow: 1, flexShrink: ancha || !children ? 1 : 0, flexBasis: 'auto', minWidth: 0 }}>
+        <Text accessibilityRole="header" numberOfLines={2} style={{ fontSize: 17, lineHeight: 22, fontWeight: '700', color: '#FFFFFF' }}>
           {titulo}
         </Text>
-        {bajada && ancha ? (
-          <Text numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, color: noche.texto }}>
+        {bajada ? (
+          <Text numberOfLines={1} style={{ fontSize: 13, lineHeight: 18, color: noche.texto }}>
             {bajada}
           </Text>
         ) : null}

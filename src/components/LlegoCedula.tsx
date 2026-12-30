@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
+import { Icono } from '@/components/Icono';
 import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
 import { useExpedienteNuevo, type CargadoEnLaApp } from '@/components/ExpedienteNuevo';
 import { Recorrido } from '@/components/Recorrido';
@@ -478,7 +479,7 @@ function Listo({ g }: { g: Guardado }) {
         <Subtitulo>Quedó agendado</Subtitulo>
         {g.renglones.map((r, i) => (
           <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
-            <Text style={{ color: color.ok, fontWeight: '700', fontSize: 15 }}>✓</Text>
+            <Icono nombre="bien" tam={18} tinta={color.okFuerte} />
             <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, color: color.texto }}>{r.texto}</Text>
             {r.fecha ? <Text style={{ fontSize: 14, lineHeight: 21, color: color.textoSuave }}>{formatoCorto(r.fecha)}</Text> : null}
           </View>

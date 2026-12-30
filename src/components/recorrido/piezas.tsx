@@ -1,9 +1,10 @@
 // Piezas del recorrido del caso: tarjetas, renglones con semáforo y la barra de
-// los cinco pasos. En el celular la barra muestra solo los números.
-import type { ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+// los cinco pasos. En el celular la barra se desliza y el paso actual queda siempre a la vista.
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 
-import { color, radio } from '@/components/tema';
+import { Icono } from '@/components/Icono';
+import { color, radio, rotuloChico, sombra } from '@/components/tema';
 import { useEscritorio } from '@/components/ui';
 import { pasoHecho, PASOS_RECORRIDO, sePuedeAbrir, type PasoRecorrido, type SituacionRecorrido } from '@/lib/recorrido';
 
@@ -12,24 +13,30 @@ export const semaforo = {
   amarillo: { fondo: '#FFFBEB', borde: '#FDE68A', texto: '#92400E' },
 } as const;
 
-export function Caja({ titulo, detalle, children, tono }: { titulo?: string; detalle?: string; children?: ReactNode; tono?: 'elegido' | 'amarillo' }) {
+export function Caja({ titulo, rotulo, detalle, children, tono }: { titulo?: string; /** Título chico en mayúsculas, para el costado. */ rotulo?: string; detalle?: string; children?: ReactNode; tono?: 'elegido' | 'amarillo' }) {
   const amarillo = tono === 'amarillo';
   return (
     <View
       style={{
         gap: 12,
         padding: 18,
-        borderRadius: 12,
+        borderRadius: radio.medio,
         borderWidth: tono === 'elegido' ? 2 : 1,
         borderColor: tono === 'elegido' ? color.primario : amarillo ? semaforo.amarillo.borde : color.borde,
         backgroundColor: amarillo ? semaforo.amarillo.fondo : color.superficie,
+        ...sombra,
       }}>
+      {rotulo ? (
+        <Text accessibilityRole="header" style={rotuloChico}>
+          {rotulo}
+        </Text>
+      ) : null}
       {titulo ? (
         <View style={{ gap: 2 }}>
-          <Text accessibilityRole="header" style={{ fontSize: 18, lineHeight: 24, fontWeight: '700', color: amarillo ? semaforo.amarillo.texto : color.texto }}>
+          <Text accessibilityRole="header" style={{ fontSize: 17, lineHeight: 23, fontWeight: '700', color: amarillo ? semaforo.amarillo.texto : color.texto }}>
             {titulo}
           </Text>
-          {detalle ? <Text style={{ fontSize: 15, lineHeight: 21, color: color.textoSuave }}>{detalle}</Text> : null}
+          {detalle ? <Text style={{ fontSize: 14, lineHeight: 20, color: color.textoSuave }}>{detalle}</Text> : null}
         </View>
       ) : null}
       {children}
@@ -39,7 +46,7 @@ export function Caja({ titulo, detalle, children, tono }: { titulo?: string; det
 
 export function Parrafo({ children, tinta = color.texto }: { children: ReactNode; tinta?: string }) {
   return (
-    <Text selectable style={{ fontSize: 16, lineHeight: 24, color: tinta }}>
+    <Text selectable style={{ fontSize: 15, lineHeight: 23, color: tinta }}>
       {children}
     </Text>
   );
@@ -65,64 +72,93 @@ export function Renglon({ texto, estado, tono }: { texto: string; estado?: strin
         borderColor: c.borde,
         backgroundColor: c.fondo,
       }}>
-      <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, fontWeight: estado ? '400' : '600', color: c.texto }}>{texto}</Text>
-      {estado ? <Text style={{ fontSize: 14, fontWeight: '700', color: c.texto }}>{estado}</Text> : null}
+      <Icono nombre={tono === 'verde' ? 'bien' : 'alerta'} tam={17} tinta={tono === 'verde' ? color.okFuerte : color.urgenteFuerte} />
+      <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, fontWeight: estado ? '400' : '600', color: c.texto }}>{texto}</Text>
+      {estado ? <Text style={{ fontSize: 13, fontWeight: '700', color: c.texto }}>{estado}</Text> : null}
     </View>
   );
 }
 
 export function Barra({ paso, situacion, onIr }: { paso: PasoRecorrido; situacion: SituacionRecorrido; onIr: (n: PasoRecorrido) => void }) {
   const ancha = useEscritorio();
+  const tira = useRef<ScrollViewInstance>(null);
+  const lugares = useRef(new Map<PasoRecorrido, number>());
+  const mostrar = useCallback((n: PasoRecorrido) => {
+    const x = lugares.current.get(n);
+    if (x !== undefined) tira.current?.scrollTo({ x: Math.max(0, x - 48), animated: true });
+  }, []);
+  useEffect(() => {
+    mostrar(paso);
+  }, [mostrar, paso]);
+
+  const pasos = PASOS_RECORRIDO.map(({ n, titulo, bajada }) => {
+    const actual = n === paso;
+    const abierto = sePuedeAbrir(n, situacion);
+    const hecho = pasoHecho(n, situacion);
+    const verde = hecho && !actual;
+    const tinta = actual ? color.primario : verde ? semaforo.verde.texto : color.textoSuave;
+    return (
+      <Pressable
+        key={n}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: actual, disabled: !abierto }}
+        aria-selected={actual}
+        accessibilityLabel={`Paso ${n}, ${titulo}${hecho ? ', hecho' : ''}`}
+        disabled={!abierto}
+        onPress={() => onIr(n)}
+        onLayout={(e) => {
+          lugares.current.set(n, e.nativeEvent.layout.x);
+          if (n === paso) mostrar(n);
+        }}
+        style={({ pressed }) => ({
+          ...(ancha && { flex: 1, minWidth: 0 }),
+          minHeight: ancha ? 54 : 46,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+          // El borde del activo es más grueso: el relleno lo compensa para que nada se mueva.
+          paddingHorizontal: actual ? 11 : 12,
+          paddingVertical: actual ? 5 : 6,
+          borderRadius: radio.chico,
+          borderWidth: actual ? 2 : 1,
+          borderColor: actual ? '#1E40AF' : verde ? '#6EE7B7' : color.borde,
+          backgroundColor: actual ? color.primarioSuave : verde ? semaforo.verde.fondo : color.superficie,
+          opacity: pressed ? 0.8 : 1,
+        })}>
+        <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: actual ? color.primario : hecho ? '#047857' : color.borde }}>
+          {verde ? <Icono nombre="hecho" tam={15} tinta="#FFFFFF" /> : <Text style={{ fontSize: 12, fontWeight: '700', color: actual ? '#FFFFFF' : color.neutroTexto }}>{n}</Text>}
+        </View>
+        <View style={ancha ? { flex: 1, minWidth: 0 } : undefined}>
+          <Text numberOfLines={1} style={{ fontSize: 14, lineHeight: 19, fontWeight: '700', color: tinta }}>
+            {titulo}
+          </Text>
+          {ancha ? (
+            <Text numberOfLines={1} style={{ fontSize: 13, lineHeight: 17, color: tinta }}>
+              {bajada}
+            </Text>
+          ) : null}
+        </View>
+      </Pressable>
+    );
+  });
+  if (ancha) {
+    return (
+      <View accessibilityRole="tablist" accessibilityLabel="Pasos del caso" style={{ flexDirection: 'row', gap: 8 }}>
+        {pasos}
+      </View>
+    );
+  }
   return (
-    <View accessibilityRole="tablist" accessibilityLabel="Pasos del caso" style={{ flexDirection: 'row', gap: ancha ? 10 : 6 }}>
-      {PASOS_RECORRIDO.map(({ n, titulo, bajada }) => {
-        const actual = n === paso;
-        const abierto = sePuedeAbrir(n, situacion);
-        const hecho = pasoHecho(n, situacion);
-        const verde = hecho && !actual;
-        const redondel = actual ? color.primario : hecho ? '#047857' : color.neutroSuave;
-        return (
-          <Pressable
-            key={n}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: actual, disabled: !abierto }}
-            aria-selected={actual}
-            accessibilityLabel={`Paso ${n}, ${titulo}${hecho ? ', hecho' : ''}`}
-            disabled={!abierto}
-            onPress={() => onIr(n)}
-            style={({ pressed }) => ({
-              flex: 1,
-              minWidth: 0,
-              minHeight: ancha ? 56 : 46,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: ancha ? 'flex-start' : 'center',
-              gap: 10,
-              paddingHorizontal: ancha ? 12 : 0,
-              paddingVertical: 6,
-              borderRadius: radio.medio,
-              borderWidth: 2,
-              borderColor: actual ? color.primario : verde ? semaforo.verde.borde : color.borde,
-              backgroundColor: actual ? color.primarioSuave : verde ? semaforo.verde.fondo : color.superficie,
-              opacity: pressed ? 0.8 : 1,
-            })}>
-            <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: redondel }}>
-              <Text style={{ fontSize: 14, fontWeight: '700', color: actual || hecho ? '#FFFFFF' : color.textoSuave }}>{verde ? '✓' : n}</Text>
-            </View>
-            {ancha ? (
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text numberOfLines={1} style={{ fontSize: 16, lineHeight: 21, fontWeight: '700', color: actual ? color.primario : verde ? semaforo.verde.texto : color.textoSuave }}>
-                  {titulo}
-                </Text>
-                <Text numberOfLines={1} style={{ fontSize: 14, lineHeight: 19, color: actual ? color.primario : verde ? semaforo.verde.texto : color.textoSuave }}>
-                  {bajada}
-                </Text>
-              </View>
-            ) : null}
-          </Pressable>
-        );
-      })}
-    </View>
+    <ScrollView
+      ref={tira}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      accessibilityRole="tablist"
+      accessibilityLabel="Pasos del caso"
+      style={{ marginHorizontal: -16, flexGrow: 0 }}
+      contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
+      {pasos}
+    </ScrollView>
   );
 }
 
@@ -131,13 +167,13 @@ export function TituloDelPaso({ paso, titulo, ayuda }: { paso: PasoRecorrido; ti
   const x = PASOS_RECORRIDO[paso - 1];
   return (
     <View style={{ gap: 4, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: color.borde }}>
-      <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '700', color: color.primario }}>
+      <Text style={[rotuloChico, { color: color.primario }]}>
         Paso {paso} de 5 · {x.titulo}
       </Text>
-      <Text accessibilityRole="header" style={{ fontSize: ancha ? 28 : 24, lineHeight: ancha ? 35 : 30, fontWeight: '700', color: color.texto }}>
+      <Text accessibilityRole="header" style={{ fontSize: ancha ? 22 : 20, lineHeight: ancha ? 29 : 27, fontWeight: '700', color: color.texto }}>
         {titulo ?? x.pregunta}
       </Text>
-      <Text style={{ maxWidth: 760, fontSize: 16, lineHeight: 23, color: color.textoSuave }}>{ayuda ?? x.ayuda}</Text>
+      <Text style={{ maxWidth: 760, fontSize: 14, lineHeight: 20, color: color.textoSuave }}>{ayuda ?? x.ayuda}</Text>
     </View>
   );
 }
