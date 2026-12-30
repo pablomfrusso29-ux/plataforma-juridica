@@ -278,6 +278,9 @@ function EnQueSeBasa({
         {visibles.length} normas y fallos con su pasaje ({cuantas('a_favor')} a favor, {cuantas('en_contra')} en contra) y {voces.length} voces jurídicas.
       </Parrafo>
       <Enlace texto={abierto ? 'Ocultar en qué se basa' : 'Ver en qué se basa'} onPress={() => setAbierto(!abierto)} />
+      <View style={{ flexDirection: 'row' }}>
+        <Boton titulo="Analizar de nuevo" variante="secundario" chico onPress={onReanalizar} />
+      </View>
       {abierto ? (
         <>
           <View style={{ gap: 8 }}>
@@ -293,11 +296,8 @@ function EnQueSeBasa({
           </View>
           {cambiando ? (
             <View style={{ gap: 10 }}>
-              <TextoSuave>Lo que marques a favor o en contra se suma. Después tocá «Analizar de nuevo».</TextoSuave>
+              <TextoSuave>Lo que marques a favor o en contra se suma. Después tocá «Analizar de nuevo», arriba.</TextoSuave>
               <BuscarPorVoces problemaId={p.id} guardadas={voces} fuentes={fuentes} sinAnalisis margen={0} recargar={recargar} />
-              <View style={{ flexDirection: 'row' }}>
-                <Boton titulo="Analizar de nuevo" variante="secundario" chico onPress={onReanalizar} />
-              </View>
             </View>
           ) : null}
           {visibles.map((f) => (
