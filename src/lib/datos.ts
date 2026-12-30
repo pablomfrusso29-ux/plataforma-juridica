@@ -591,7 +591,7 @@ export type DatosTablero = {
   /** Textos y audios con respuestas que falta repartir o revisar. */
   cargas: CargaRespuestas[];
   /** Vencimientos ya agendados en los casos de estos problemas. */
-  agendados: { caso_id: string; titulo: string }[];
+  agendados: { caso_id: string; titulo: string; fecha: string; plazo_dias: number | null }[];
   /** Las pendientes de los casos ya abiertos: no se suman dos veces. */
   tareas: { caso_id: string; titulo: string }[];
 };
@@ -612,7 +612,7 @@ export async function obtenerTablero(consultaId: string): Promise<DatosTablero |
     listarArgumentos(ids),
     listarRespuestas(ids),
     listarCargas(ids),
-    casoIds.length ? supabase.from('vencimientos').select('caso_id, titulo').in('caso_id', casoIds) : null,
+    casoIds.length ? supabase.from('vencimientos').select('caso_id, titulo, fecha, plazo_dias').in('caso_id', casoIds) : null,
     casoIds.length ? supabase.from('tareas').select('caso_id, titulo').eq('hecha', false).in('caso_id', casoIds) : null,
   ]);
   return {
@@ -957,6 +957,16 @@ export async function crearConsultaParaAnalizar(datos: {
       .select()
       .single(),
   );
+}
+
+/** El análisis de un caso: el del último problema que se validó en él o, si no hay, el último que se empezó ahí. */
+export async function consultaDelCaso(casoId: string): Promise<{ id: string; relato: string | null } | null> {
+  const [problemas, propias] = await Promise.all([
+    supabase.from('problemas').select('consultas(id, relato)').eq('caso_id', casoId).eq('estado', 'aceptado').order('created_at', { ascending: false }).limit(1),
+    supabase.from('consultas').select('id, relato').eq('caso_id', casoId).order('created_at', { ascending: false }).limit(1),
+  ]);
+  type Una = { id: string; relato: string | null };
+  return (o(problemas) as unknown as { consultas: Una | null }[])[0]?.consultas ?? (o(propias) as Una[])[0] ?? null;
 }
 
 /** El caso recién abierto que todavía no tiene relato, audios, documentos ni análisis. */
@@ -1397,14 +1407,14 @@ export async function agregarVencimientoCalculado(v: VencimientoCalculado & { ca
 /** Todo lo cargado, para ubicar a qué expediente, caso y cliente corresponde una cédula. */
 export async function expedientesYCasos() {
   const [expedientes, casos, clientes] = await Promise.all([
-    supabase.from('expedientes').select('id, caso_id, caratula, numero, estado, tipo, tipo_proceso, fuero, organismo, jurisdiccion').order('updated_at', { ascending: false }),
+    supabase.from('expedientes').select('id, caso_id, caratula, numero, estado, tipo, tipo_proceso, fuero, organismo, jurisdiccion, rol_cliente').order('updated_at', { ascending: false }),
     supabase.from('casos').select('id, cliente_id, titulo, etapa').order('updated_at', { ascending: false }),
     supabase.from('clientes').select('id, nombre').order('nombre'),
   ]);
   return {
     expedientes: o(expedientes) as Pick<
       Expediente,
-      'id' | 'caso_id' | 'caratula' | 'numero' | 'estado' | 'tipo' | 'tipo_proceso' | 'fuero' | 'organismo' | 'jurisdiccion'
+      'id' | 'caso_id' | 'caratula' | 'numero' | 'estado' | 'tipo' | 'tipo_proceso' | 'fuero' | 'organismo' | 'jurisdiccion' | 'rol_cliente'
     >[],
     casos: o(casos) as Pick<Caso, 'id' | 'cliente_id' | 'titulo' | 'etapa'>[],
     clientes: o(clientes) as Pick<Cliente, 'id' | 'nombre'>[],

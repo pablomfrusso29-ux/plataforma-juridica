@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import { aceptarProblema, agendarPlazoDelProblema } from './datos';
 import { hoyISO } from './fechas';
-import { plazoParaAgendar } from './que-hacer';
+import { plazoParaAgendar, type Agendado } from './que-hacer';
 import type { Problema } from './tipos';
 
 /** Le falta agendar el plazo. Sin la migración la columna no viene, y no se agenda nada. */
@@ -24,8 +24,8 @@ export async function aceptarYAgendar(p: Problema): Promise<string> {
  */
 export function useAgendarPlazos(
   problemas: Problema[],
-  /** Títulos de los vencimientos que ya tiene el caso. */
-  agendados: (casoId: string) => string[],
+  /** Los vencimientos que ya tiene el caso. */
+  agendados: (casoId: string) => Agendado[],
   recargar: () => Promise<void>,
   onError: (e: string) => void,
 ) {
