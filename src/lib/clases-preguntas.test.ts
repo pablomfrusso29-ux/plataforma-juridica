@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { separarPreguntas } from './caso';
-import { gruposDePreguntas } from './clases-preguntas';
+import { marcarDecisivas } from '../../supabase/functions/_shared/preguntas';
+import { gruposDePreguntas, preguntasDecisivas } from './clases-preguntas';
+import type { RespuestaProblema } from './tipos';
 
 // Datos inventados.
 const preguntas = [
@@ -41,4 +43,40 @@ test('un caso anterior, sin clases, se ve como antes', () => {
     assert.deepEqual(g.cliente.map((x) => x.pregunta), separarPreguntas(preguntas));
     assert.equal(g.papel.length + g.abogado.length, 0);
   }
+});
+
+const estado = (pendientes: string[], respondidas: { pregunta: string; usada_el: string | null }[] = []) => ({
+  pendientes,
+  respondidas: respondidas.map((r) => ({ pregunta: r.pregunta, respuesta: { usada_el: r.usada_el } as RespuestaProblema })),
+});
+
+test('las decisivas son las que marcó el análisis, hasta que la conclusión las usa', () => {
+  const [a, , b] = preguntas.split('\n');
+  const marcadas = marcarDecisivas(clases_preguntas, separarPreguntas(preguntas), [
+    { pregunta: '¿Cuánto?', decide: ' Si es mucho, conviene acordar. ' },
+    { pregunta: b, decide: 'Cambia el convenio.' },
+    { pregunta: 'Una que no está', decide: 'Nada.' },
+  ]);
+  const p = { preguntas, clases_preguntas: marcadas };
+  const todas = separarPreguntas(preguntas);
+  assert.deepEqual(preguntasDecisivas(p, estado(todas)), [
+    { pregunta: '¿Cuánto?', quien: 'cliente', decide: 'Si es mucho, conviene acordar.' },
+    { pregunta: b, quien: 'papel', decide: 'Cambia el convenio.' },
+  ]);
+  // Contestada y sin usar, sigue a la vista; usada, sale y no entra otra en su lugar.
+  const resto = todas.filter((q) => q !== b);
+  assert.equal(preguntasDecisivas(p, estado(resto, [{ pregunta: b, usada_el: null }])).length, 2);
+  assert.deepEqual(preguntasDecisivas(p, estado(resto, [{ pregunta: b, usada_el: '2026-12-30' }])).map((x) => x.pregunta), ['¿Cuánto?']);
+  // El análisis siguiente puede no marcar ninguna.
+  assert.deepEqual(preguntasDecisivas({ preguntas, clases_preguntas: marcarDecisivas(marcadas, todas, []) }, estado(todas)), []);
+  assert.equal(gruposDePreguntas(p).cliente.find((x) => x.pregunta === a)?.clave, false);
+});
+
+test('en un análisis anterior se muestran las primeras claves, sin inventar qué cambia', () => {
+  const todas = separarPreguntas(preguntas);
+  assert.deepEqual(preguntasDecisivas({ preguntas, clases_preguntas }, estado(todas)).map((x) => [x.pregunta, x.decide]), [
+    ['¿Le pagaban algo en mano?', null],
+    ['¿Cuánto?', null],
+  ]);
+  assert.deepEqual(preguntasDecisivas({ preguntas, clases_preguntas: [] }, estado(todas)), []);
 });

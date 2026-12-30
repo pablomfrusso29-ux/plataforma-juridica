@@ -1,3 +1,4 @@
+import type { ClaseGuardada } from '../../supabase/functions/_shared/preguntas';
 import type { Jurisdiccion } from './portales/portales';
 import type { Instancia, MotivoPausa, Promotor, TipoProceso } from './plazos/caducidad';
 
@@ -460,7 +461,7 @@ export type Problema = {
   /** Cómo preguntarle al cliente cada cosa que falta saber; texto null si no le toca a él. Falta si la base no tiene la migración. */
   preguntas_cliente?: { pregunta: string; texto: string | null }[];
   /** Quién contesta cada pregunta y si es clave (ver gruposDePreguntas). Falta si la base no tiene la migración. */
-  clases_preguntas?: { pregunta: string; quien: 'cliente' | 'papel' | 'abogado'; clave: boolean }[];
+  clases_preguntas?: ClaseGuardada[];
   /** El último mensaje que se armó para el cliente. */
   mensaje_cliente?: string | null;
   /** Desde cuándo se espera su respuesta; null si ya se cargó. */

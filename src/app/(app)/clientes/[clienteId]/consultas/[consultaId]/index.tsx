@@ -10,8 +10,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { TarjetaConfirmar } from '@/components/consulta/PasoProblema';
 import { ProblemaSinIA } from '@/components/ProblemaSinIA';
 import { Escrito } from '@/components/recorrido/Actuar';
+import { Confirmar } from '@/components/recorrido/Confirmar';
 import { CasoAlCostado } from '@/components/recorrido/CasoAlCostado';
 import { CargarRelato } from '@/components/recorrido/Entrevista';
+import { Decisivas, QueCambio } from '@/components/recorrido/Decisivas';
 import { LoQueFaltaPreguntar } from '@/components/recorrido/Preguntas';
 import { ProvinciaDelCaso } from '@/components/recorrido/ProvinciaDelCaso';
 import { Evaluar, type Camino } from '@/components/recorrido/Evaluar';
@@ -24,6 +26,7 @@ import { EstadoDelArmado } from '@/components/Tablero';
 import { color, noche } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Cargando, Selector, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import {
+  actualizarConclusion,
   actualizarConsulta,
   jurisdiccionDelExpediente,
   analizarConsulta,
@@ -39,6 +42,8 @@ import {
   pedirTablero,
   vincularProblemaACaso,
 } from '@/lib/datos';
+import { preguntasDecisivas } from '@/lib/clases-preguntas';
+import { COMO_SIEMPRE, type Eleccion } from '@/lib/como-se-hace';
 import { TITULO_PROVISORIO } from '@/lib/empezar-caso';
 import { fechaDeInstante, formatoCorto, formatoLargo, hoyISO } from '@/lib/fechas';
 import { juntar, vanJuntos } from '@/lib/juntar-problemas';
@@ -104,6 +109,10 @@ export default function RecorridoDelCaso() {
     const r = buscarRedaccion(params.tipo);
     return r && params.problemaId ? { [params.problemaId]: { escrito: r.id, paso: r.titulo } } : {};
   });
+  /** Antes de redactar se muestra cómo se va a hacer. Guarda el camino con que se entró. */
+  const [porConfirmar, setPorConfirmar] = useState<{ problemaId: string; camino: Camino } | null>(null);
+  const [elecciones, setElecciones] = useState<Record<string, Eleccion>>({});
+  const [actualizando, setActualizando] = useState(false);
   const [verAnteriores, setVerAnteriores] = useState(false);
   const [escritoElegido, setEscritoElegido] = useState<string | null>(params.escritoId || null);
   /** Problemas con un pedido de análisis en camino. */
@@ -211,7 +220,13 @@ export default function RecorridoDelCaso() {
   const paso: PasoRecorrido = pasoElegido && sePuedeAbrir(pasoElegido, situacion) ? pasoElegido : pasoParaRetomar(situacion);
   const listo = p?.tablero_estado === 'listo' && !armando;
   const sigue = p && listo ? escritoQueSigue(p, hoy) : null;
-  const camino = p ? (caminos[p.id] ?? sigue) : null;
+  const confirmado = p && listo && paso === 4 && porConfirmar?.problemaId === p.id ? porConfirmar : null;
+  // Mientras se confirma siempre hay un camino, aunque falte elegir algo.
+  const camino = p ? (caminos[p.id] ?? sigue ?? confirmado?.camino ?? null) : null;
+  const eleccion = (p && elecciones[p.id]) || COMO_SIEMPRE;
+  const decisivas = p && listo && saber ? preguntasDecisivas(p, saber) : [];
+  // Las respuestas a las decisivas tienen su propio botón, al lado.
+  const sinUsar = (saber?.sinUsar ?? 0) - decisivas.filter((d) => !saber?.pendientes.includes(d.pregunta)).length;
   const redaccion = buscarRedaccion(camino?.escrito);
   const escritoId = escritos.find((e) => e.id === escritoElegido)?.id ?? escritos[0]?.id ?? null;
   // A la vista queda lo presentado y el último de cada tipo; los borradores anteriores se despliegan.
@@ -222,6 +237,7 @@ export default function RecorridoDelCaso() {
 
   function irAPaso(n: PasoRecorrido) {
     setPaso(n);
+    setPorConfirmar(null);
     setErrorAccion(null);
     setCasoAbierto(false);
   }
@@ -278,6 +294,14 @@ export default function RecorridoDelCaso() {
     setPidiendo((ya) => ya.filter((id) => !ids.includes(id)));
   }
 
+  /** Solo la conclusión, con lo que se respondió: no busca fuentes de nuevo. */
+  async function actualizar(x: Problema) {
+    setActualizando(true);
+    const bien = await intentar(() => actualizarConclusion(x.id));
+    setActualizando(false);
+    if (bien) subir();
+  }
+
   /** Los datos de la liquidación del problema y la cuenta, si alcanzan para hacerla. */
   function liquidacionDe(x: Problema) {
     const r = llevaLiquidacion(x) ? respuestaDeLiquidacion(x.id, datos?.respuestas) : null;
@@ -285,14 +309,14 @@ export default function RecorridoDelCaso() {
     return { guardada: r, datos: d, cuenta: d ? liquidar(d, hoyISO()) : null };
   }
 
-  async function redactar(x: Problema, pedido: { tipo: string; paso: string | null; indicaciones: string }) {
+  async function redactar(x: Problema, pedido: { tipo: string; paso: string | null; eleccion: Eleccion }) {
     const { cuenta } = liquidacionDe(x);
     const id = await pedirRedaccion({
       problemaId: x.id,
       tipo: pedido.tipo,
       lado: x.lado ?? 'particular',
       paso: pedido.paso,
-      indicaciones: indicacionesDelEscrito(x, pedido.tipo, pedido.indicaciones, datos?.escritos.filter((e) => e.problema_id === x.id)),
+      indicaciones: indicacionesDelEscrito(x, pedido.tipo, pedido.eleccion, datos?.escritos.filter((e) => e.problema_id === x.id)),
       liquidacion: pedido.tipo === 'demanda' && cuenta ? textoDeLiquidacion(cuenta) : null,
     });
     setEscritoElegido(id);
@@ -373,16 +397,20 @@ export default function RecorridoDelCaso() {
             ? 'Esto es lo que falta preguntar'
             : paso === 2 && activos.length === 1
               ? 'Este es el problema que surge'
-              : paso === 4 && listo && camino
-                ? camino.paso
-                : undefined
+              : confirmado
+                ? 'Lo voy a hacer así'
+                : paso === 4 && listo && camino
+                  ? camino.paso
+                  : undefined
         }
         ayuda={
           paso === 1 && activos.length > 0
             ? 'La IA ya leyó el relato. Respondé lo que puedas: lo que quede sin contestar se le pide al cliente en el paso 3.'
-            : paso === 4 && listo
-              ? 'Según la entrevista, los problemas que validaste y lo que ya reuniste.'
-              : undefined
+            : confirmado
+              ? 'Ya está completo con lo que tiene el caso. Cambiá lo que no vaya: después la IA redacta.'
+              : paso === 4 && listo
+                ? 'Según la entrevista, los problemas que validaste y lo que ya reuniste.'
+                : undefined
         }
       />
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
@@ -538,10 +566,15 @@ export default function RecorridoDelCaso() {
               {situacion.faltan > 0 ? <TextoSuave>Quedan {situacion.faltan === 1 ? '1 dato o documento' : `${situacion.faltan} datos o documentos`} sin reunir. Podés analizar igual y volver a hacerlo cuando lleguen.</TextoSuave> : null}
             </Caja>
           ) : null}
-          {listo && (saber?.sinUsar || relatoMasNuevo(consulta, p.tablero_at)) ? (
+          {listo && !confirmado ? <QueCambio cambios={p.cambios} /> : null}
+          {listo && !confirmado && decisivas.length > 0 ? (
+            <Decisivas key={`d${p.id}`} p={p} preguntas={decisivas} respuestas={(datos.respuestas ?? []).filter((r) => r.problema_id === p.id)} actualizando={actualizando} onActualizar={() => actualizar(p)} recargar={recargar} onError={setErrorAccion} />
+          ) : null}
+          {listo && (sinUsar > 0 || relatoMasNuevo(consulta, p.tablero_at)) ? (
             <Caja tono="amarillo">
               <Parrafo>Hay datos nuevos que este análisis no tuvo en cuenta.</Parrafo>
-              <View style={{ flexDirection: 'row' }}>
+              <View style={estilos.fila}>
+                {sinUsar > 0 && !relatoMasNuevo(consulta, p.tablero_at) ? <Boton titulo="Actualizar la conclusión" chico cargando={actualizando} onPress={() => actualizar(p)} /> : null}
                 <Boton titulo="Analizar de nuevo" variante="secundario" chico onPress={() => analizar([p])} />
               </View>
             </Caja>
@@ -553,8 +586,31 @@ export default function RecorridoDelCaso() {
               ))}
             </Caja>
           ) : null}
-          {listo && llevaLiquidacion(p) ? <LiquidacionLaboral key={`l${p.id}`} problemaId={p.id} guardada={liquidacionDe(p).guardada} recargar={recargar} /> : null}
-          {listo ? (
+          {listo && !confirmado && llevaLiquidacion(p) ? <LiquidacionLaboral key={`l${p.id}`} problemaId={p.id} guardada={liquidacionDe(p).guardada} recargar={recargar} /> : null}
+          {confirmado && camino ? (
+            <Confirmar
+              key={`c${p.id}`}
+              p={p}
+              cliente={datos.cliente?.nombre ?? null}
+              consulta={consulta}
+              delExpediente={datos.delExpediente}
+              camino={camino}
+              fuentes={datos.fuentes.filter((f) => f.problema_id === p.id)}
+              hoy={hoy}
+              liquidacion={llevaLiquidacion(p) && camino.escrito === 'demanda' ? (liquidacionDe(p).cuenta ? 'cargada' : 'falta') : null}
+              faltan={situacion.faltan}
+              eleccion={eleccion}
+              onEleccion={(e) => setElecciones({ ...elecciones, [p.id]: e })}
+              onCamino={(c) => setCaminos({ ...caminos, [p.id]: c })}
+              onElegirOpcion={(cual, opcion) => intentar(() => guardarDecisiones(p.id, { ...p.decisiones, [cual]: opcion }))}
+              onProvincia={(jurisdiccion) => intentar(() => actualizarConsulta(consultaId, { jurisdiccion }))}
+              onReanalizar={() => {
+                setPorConfirmar(null);
+                analizar([p]);
+              }}
+              onVerLoQueFalta={() => irAPaso(3)}
+            />
+          ) : listo ? (
             <Evaluar
               key={p.id}
               p={p}
@@ -664,13 +720,24 @@ export default function RecorridoDelCaso() {
             ? sinAnalizar.length > 0 && !armando && !p?.tablero_estado
               ? { titulo: 'Analizar el caso', onPress: () => analizar(sinAnalizar) }
               : listo && p
-                ? redaccion && camino
+                ? confirmado && camino
                   ? {
-                      titulo: `Preparar: ${redaccion.titulo.charAt(0).toLowerCase()}${redaccion.titulo.slice(1)}`,
-                      nota: escritos.length > 0 ? 'Los que ya hiciste quedan en «Actuar».' : undefined,
-                      onPress: () => avanzar(() => redactar(p, { tipo: camino.escrito, paso: camino.paso, indicaciones: '' }), () => irAPaso(5)),
+                      titulo: 'Redactar',
+                      nota: 'Tarda de uno a cuatro minutos.',
+                      deshabilitado: !redaccion || actualizando,
+                      onPress: () => avanzar(() => redactar(p, { tipo: camino.escrito, paso: camino.paso, eleccion }), () => irAPaso(5)),
                     }
-                  : { titulo: 'Preparar el escrito', deshabilitado: true, nota: 'Elegí primero cómo seguir.', onPress: () => {} }
+                  : redaccion && camino
+                    ? {
+                        titulo: `Preparar: ${redaccion.titulo.charAt(0).toLowerCase()}${redaccion.titulo.slice(1)}`,
+                        nota: escritos.length > 0 ? 'Los que ya hiciste quedan en «Actuar».' : undefined,
+                        deshabilitado: actualizando,
+                        onPress: () => {
+                          setPorConfirmar({ problemaId: p.id, camino });
+                          subir();
+                        },
+                      }
+                    : { titulo: 'Preparar el escrito', deshabilitado: true, nota: 'Elegí primero cómo seguir.', onPress: () => {} }
                 : null
             : null;
   const pie = siguiente ? (
@@ -690,6 +757,7 @@ export default function RecorridoDelCaso() {
       }}>
       {siguiente.nota ? <TextoSuave>{siguiente.nota}</TextoSuave> : null}
       {paso === 3 && pedible ? <Boton titulo="Seguir sin enviar" variante="texto" onPress={() => irAPaso(4)} /> : null}
+      {confirmado ? <Boton titulo="Volver a Evaluar" variante="texto" deshabilitado={avanzando} onPress={() => irAPaso(4)} /> : null}
       <View style={ancha ? undefined : { width: '100%' }}>
         <Boton titulo={siguiente.titulo} cargando={avanzando} deshabilitado={siguiente.deshabilitado} onPress={siguiente.onPress} />
       </View>
