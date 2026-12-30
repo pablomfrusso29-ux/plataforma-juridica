@@ -29,7 +29,7 @@ export function Numeros({
   const celular = width < 600;
   const base = width >= 1024 ? '23%' : celular ? '45%' : '48%';
   const deben = c.abonados - c.abonadosAlDia;
-  const otras = c.porVia.extrajudicial + c.porVia.administrativo;
+  const otras = c.porVia.extrajudicial + c.porVia.administrativo + c.porVia.contratos;
   const tarjetas: { id: Destino; icono: NombreIcono; fondo: string; tinta: string; rotulo: string; valor: string; detalle: string; tono?: string; tonoValor?: string }[] = [
     {
       id: 'abonados',
@@ -48,7 +48,7 @@ export function Numeros({
       tinta: color.primarioVivo,
       rotulo: 'Asuntos en curso',
       valor: n(c.abiertos),
-      detalle: [`${n(c.porVia.judicial)} ${c.porVia.judicial === 1 ? 'judicial' : 'judiciales'}`, `${n(otras)} ${celular ? 'más' : 'extrajud. o admin.'}`, c.porVia.sin_via > 0 && `${n(c.porVia.sin_via)} sin definir`].filter(Boolean).join(' · '),
+      detalle: [`${n(c.porVia.judicial)} ${c.porVia.judicial === 1 ? 'judicial' : 'judiciales'}`, `${n(otras)} ${celular ? 'más' : 'en otras vías'}`, c.porVia.sin_via > 0 && `${n(c.porVia.sin_via)} sin definir`].filter(Boolean).join(' · '),
     },
     {
       id: 'debe',
