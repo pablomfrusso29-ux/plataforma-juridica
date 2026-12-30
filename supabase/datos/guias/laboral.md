@@ -3,7 +3,7 @@ materia: laboral
 titulo: Despido y registración en el empleo privado en Tierra del Fuego
 estado: vigente
 alias: laboral, despido, contrato de trabajo, derecho del trabajo
-articulos: ley-nac-20744 9, 12, 15, 20, 23, 52, 55, 57, 58, 63, 66, 67, 68, 69, 70, 71, 74, 75, 80, 81, 84, 85, 86, 87, 88, 092-bis, 121, 123, 124, 125, 128, 131, 132-bis, 133, 135, 140, 145, 150, 154, 155, 156, 178, 182, 196, 201, 203, 208, 209, 210, 211, 212, 213, 218, 219, 220, 221, 222, 223, 223-bis, 224, 231, 232, 233, 234, 240, 241, 242, 243, 244, 245, 245-bis, 246, 247, 252, 255, 255-bis, 256, 257, 260, 276, 277; ley-nac-24013 007-ter, 007-quater, 98, 104, 113, 115; ley-nac-11544 1; ley-nac-27742 99, 100; ley-nac-27802 55, 58, 64, 68, 168, 171; ley-nac-23551 48, 50, 52; ley-tdf-147 80, 329, 360, 362, 365, 407, 431, 638, 639, 640, 641, 642, 643, 644, 645, 646, 647, 648; ley-tdf-110 53; ley-tdf-162 13; ley-tdf-804 7, 18, 21
+articulos: ley-nac-20744 9, 12, 15, 20, 23, 52, 55, 57, 58, 63, 66, 67, 68, 69, 70, 71, 74, 75, 80, 81, 84, 85, 86, 87, 88, 90, 92, 092-bis, 93, 94, 95, 121, 123, 124, 125, 128, 131, 132-bis, 133, 135, 140, 145, 150, 154, 155, 156, 178, 182, 196, 201, 203, 208, 209, 210, 211, 212, 213, 218, 219, 220, 221, 222, 223, 223-bis, 224, 231, 232, 233, 234, 240, 241, 242, 243, 244, 245, 245-bis, 246, 247, 250, 252, 255, 255-bis, 256, 257, 260, 276, 277; ley-nac-24013 007-ter, 007-quater, 98, 104, 113, 115; ley-nac-11544 1; ley-nac-27742 99, 100; ley-nac-27802 55, 58, 64, 68, 168, 171; ley-nac-23551 48, 50, 52; ley-tdf-147 80, 329, 360, 362, 365, 407, 431, 638, 639, 640, 641, 642, 643, 644, 645, 646, 647, 648; ley-tdf-110 53; ley-tdf-162 13; ley-tdf-804 7, 18, 21
 ---
 
 Esta guía cubre el despido, la registración irregular y, si el cliente es el empleador, los conflictos durante la relación, del trabajador privado regido por la Ley de Contrato de Trabajo (LCT). No sirve para empleo público, accidentes de trabajo, casas particulares, trabajo agrario ni construcción: tienen régimen propio.
@@ -51,7 +51,8 @@ La guía sirve para los dos lados. Primero se define a quién se representa. Si 
 | Entregar el certificado de trabajo | 45 días hábiles desde la extinción | LCT, art. 80 | sin regla: corre para el empleador |
 | Cuestionar una sanción disciplinaria | 30 días corridos desde que se notifica | LCT, art. 67 | sin regla |
 | Pedir la prestación por desempleo | 90 días desde el cese; si se pide después, se descuentan los días de más | Ley 24.013, art. 115 | sin regla |
-| Ofrecer la prueba en el juicio | En la audiencia o hasta 3 días después | Ley 147, art. 642.3 | `lab-ofrecer-prueba` |
+| Contestar la demanda, si el juzgado ordena hacerlo por escrito | 10 días | Ley 147, art. 431.1 | `civ-contestacion-sumario` |
+| Ofrecer la prueba, si se contesta en la audiencia | 3 días después de la audiencia, o en ella | Ley 147, art. 642.3 | `lab-ofrecer-prueba` |
 | Apelar la sentencia definitiva o lo resuelto sobre una cautelar | 6 días | Ley 147, art. 646 | `lab-apelacion-definitiva` |
 | Recurso de casación | 15 días | Ley 147, art. 288 | `civ-casacion` |
 
@@ -61,7 +62,7 @@ Los plazos del juicio son en días hábiles judiciales (Ley 147, art. 168.2).
 
 ### Del juicio en Tierra del Fuego
 
-- El demandado no contesta en 10 días, aunque el trámite sea el sumario: contesta en la audiencia de conciliación, si no hay acuerdo (Ley 147, art. 642.2).
+- Cómo se contesta la demanda: manda la providencia que corre el traslado. La Ley 147 prevé que sea en la audiencia de conciliación, si no hay acuerdo (art. 642.2). Pero hay juzgados que ordenan contestar antes por escrito, en los 10 días del sumario (arts. 431.1 y 638). Leer la cédula palabra por palabra: si da un plazo, corre desde la notificación y no se espera la audiencia.
 - La demanda tiene que nombrar todos los rubros. El juez puede dar más plata que la pedida, pero no un rubro que no se reclamó (Ley 147, art. 646).
 - Se apela en 6 días, no en 15 (Ley 147, art. 646).
 - El despedido que no cobró puede pedir una cautelar sin probar el peligro en la demora y sin dar caución. Si el reclamo aparece acreditado, el juez la tiene que dictar en 48 horas (Ley 147, arts. 643.1 y 643.3). Si el cliente es el trabajador, conviene ofrecerla siempre.
@@ -246,7 +247,8 @@ El despido es el último recurso. Si se llega acá, se decide con las preguntas 
 
 #### La defensa en el juicio
 
-- Se contesta en la audiencia de conciliación, si no hay acuerdo, y ahí mismo van las excepciones (Ley 147, art. 642.2). La prueba se ofrece en esa audiencia o hasta tres días después (art. 642.3), pero la documental de las excepciones acompaña al escrito (art. 362). Llegar con la contestación lista.
+- Primero, la fecha límite: la da la cédula. Si ordena contestar por escrito en un plazo, son 10 días hábiles judiciales desde la notificación (Ley 147, arts. 168 y 431.1), y con la contestación van las excepciones y toda la prueba. Si cita a audiencia, se contesta ahí y la prueba se ofrece en ese acto o hasta tres días después (arts. 642.2 y 642.3). En los dos casos la documental de las excepciones acompaña al escrito (art. 362).
+- Si la empresa invoca un contrato a plazo fijo, tiene que probarlo (LCT, art. 92). Hacen falta el contrato escrito con su plazo y una razón de la tarea que lo justifique (art. 90), y el preaviso de entre uno y dos meses antes del vencimiento, si duraba un mes o más (art. 94). Sin preaviso, o con contratos sucesivos sin esa razón, pasa a ser por tiempo indeterminado (arts. 90 y 94). Pedirle a la empresa todos los contratos y la constancia de cada preaviso antes de elegir la defensa. Aunque el plazo fijo sea válido, si el contrato duró un año o más y venció con preaviso se debe la indemnización del art. 250.
 - Negar uno por uno los hechos, los documentos y la recepción de los telegramas que correspondan. El silencio, la evasiva o la negativa general pueden tomarse como reconocimiento (Ley 147, arts. 365 y 407). No negar lo que consta en los registros propios.
 - Contar la versión de la empresa y la causa tal como está en la carta. Agregar otra no sirve (LCT, art. 243).
 - Prescripción: 2 años por cada crédito (LCT, art. 256). Hay que pedirla al contestar; después se pierde (Código Civil y Comercial, art. 2553). Antes de contar, descontar lo que la frena: una intimación fehaciente la suspende una sola vez, hasta seis meses (Código Civil y Comercial, art. 2541), y el reclamo ante la autoridad del trabajo la interrumpe por no más de seis (LCT, art. 257).

@@ -121,9 +121,18 @@ test('el borrador va 3 días hábiles antes, o 1 si el plazo es de menos de 10',
   assert.equal(habilesEntre(borrador(corto), corto.vencimientos[0].fecha), 1);
 });
 
-test('la demanda laboral se contesta en la audiencia y la prueba vence 3 días después', () => {
-  assert.deepEqual(pedir('laboral', 'demanda'), { falta: 'Escribí el día de la audiencia como dd/mm/aaaa.' });
-  const p = propuesta('laboral', 'demanda', { audiencia: '2027-05-20', hora: '10:00' });
+test('la demanda laboral con plazo en la cédula se contesta por escrito, sin esperar la audiencia', () => {
+  const p = propuesta('laboral', 'demanda', { notificacion: '2026-12-14', hoy: '2026-12-30' });
+  assert.deepEqual([p.vencimientos.length, p.vencimientos[0].plazo_dias, p.vencimientos[0].fecha], [1, 10, '2027-02-12']); // feria del 17/12 al 31/1
+  assert.match(p.vencimientos[0].norma!, /art\. 431\.1/);
+  assert.equal(p.reglaDelEscrito, 'civ-contestacion-sumario');
+  assert.ok(p.avisos.some((a) => a.includes('Vale lo que ordena la cédula')));
+  assert.match(p.despues!, /Marcar como presentado/);
+});
+
+test('la demanda laboral que cita a audiencia se contesta ahí y la prueba vence 3 días después', () => {
+  assert.deepEqual(pedir('laboral', 'demanda', { respuesta: 1 }), { falta: 'Escribí el día de la audiencia como dd/mm/aaaa.' });
+  const p = propuesta('laboral', 'demanda', { respuesta: 1, audiencia: '2027-05-20', hora: '10:00' });
   assert.equal(p.vencimientos[0].titulo, 'Contestar la demanda en la audiencia, 10:00');
   assert.deepEqual([p.vencimientos[0].fecha, p.vencimientos[0].plazo_dias], ['2027-05-20', null]);
   assert.deepEqual([p.vencimientos[1].fecha, p.vencimientos[1].plazo_dias], ['2027-05-26', 3]); // 25/5 feriado
@@ -153,7 +162,7 @@ test('rechaza fechas que no pueden ser, y si ya venció las tareas quedan para h
 });
 
 test('en feria judicial, avisarle al cliente no espera a febrero', () => {
-  const p = propuesta('laboral', 'demanda', { notificacion: '2026-12-25', hoy: '2026-12-25', audiencia: '2027-02-18' });
+  const p = propuesta('laboral', 'demanda', { respuesta: 1, notificacion: '2026-12-25', hoy: '2026-12-25', audiencia: '2027-02-18' });
   assert.equal(p.tareas[0].fecha, '2026-12-28');
 });
 
