@@ -8,7 +8,7 @@ import { supabase } from './supabase';
 
 const SERIES: Serie[] = ['cer', 'pasiva55', 'pasiva'];
 /** Lo ya leído, para toda la app. */
-const cargados = new Map<string, Valor | null>();
+let cargados: ReadonlyMap<string, Valor | null> = new Map();
 let puestaAlDia: Promise<void> | null = null;
 
 async function leer(fechas: string[]): Promise<{ serie: Serie; pedida: string; fecha: string; valor: number }[]> {
@@ -37,16 +37,19 @@ async function traer(faltan: string[]) {
   await ponerAlDia();
   const fechas = [...new Set(faltan.map((k) => k.split('|')[1]))].slice(0, 200);
   const filas = await leer(fechas);
-  for (const f of fechas) for (const s of SERIES) cargados.set(clave(s, f), null);
-  for (const x of filas) cargados.set(clave(x.serie, x.pedida), { fecha: x.fecha, valor: Number(x.valor) });
+  // Un mapa nuevo cada vez: React solo repite la cuenta si cambia lo que recibe.
+  const nuevos = new Map(cargados);
+  for (const f of fechas) for (const s of SERIES) nuevos.set(clave(s, f), null);
+  for (const x of filas) nuevos.set(clave(x.serie, x.pedida), { fecha: x.fecha, valor: Number(x.valor) });
+  cargados = nuevos;
 }
 
 /** Hace la cuenta y la repite cuando llegan los índices que le faltaban. */
 export function useIndices<T>(cuenta: (buscar: Buscar) => T): { r: T; cargando: boolean; error: string | null } {
-  const [, repetir] = useState(0);
+  const [valores, setValores] = useState(cargados);
   const [error, setError] = useState<string | null>(null);
   const faltan = new Set<string>();
-  const r = cuenta(buscarEn(cargados, faltan));
+  const r = cuenta(buscarEn(valores, faltan));
   const pedido = [...faltan].sort().join(',');
 
   useEffect(() => {
@@ -56,7 +59,7 @@ export function useIndices<T>(cuenta: (buscar: Buscar) => T): { r: T; cargando: 
       .then(() => {
         if (!vigente) return;
         setError(null);
-        repetir((n) => n + 1);
+        setValores(cargados);
       })
       .catch((e: Error) => vigente && setError(e.message));
     return () => {

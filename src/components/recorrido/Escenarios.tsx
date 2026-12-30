@@ -11,8 +11,9 @@ import { leerDatosLiquidacion } from '@/lib/datos';
 import {
   calcularEscenarios,
   conEscenarios,
-  desdeLaLiquidacion,
+  conLiquidacion,
   escenariosGuardados,
+  ESCENARIOS_VACIO,
   faltaParaEscenarios,
   limpiarEscenarios,
   type DatosEscenarios,
@@ -35,12 +36,14 @@ const TITULO = 'Cuánto se arriesga en este juicio';
 export function Escenarios({
   p,
   liquidacion,
+  liquidacionRevisada,
   jurisdiccion,
   inicioJuicio,
   onGuardar,
 }: {
   p: Problema;
   liquidacion: DatosLiquidacion | null;
+  liquidacionRevisada: boolean;
   jurisdiccion: string;
   /** Del expediente, si está cargado. */
   inicioJuicio: string;
@@ -55,7 +58,7 @@ export function Escenarios({
   const [error, setError] = useState<string | null>(null);
 
   const hoy = hoyISO();
-  const base = guardado ?? desdeLaLiquidacion(liquidacion);
+  const base = guardado ?? conLiquidacion(ESCENARIOS_VACIO, liquidacion, liquidacionRevisada);
   // Lo cargado a mano o leído de la demanda vale más que la fecha del expediente.
   const d = base.inicio_juicio || inicioJuicio < base.egreso ? base : { ...base, inicio_juicio: inicioJuicio };
   const regimen = d.egreso ? regimenDe(d.egreso, d.inicio_juicio) : null;
@@ -79,7 +82,8 @@ export function Escenarios({
     setLeyendo(true);
     setError(null);
     try {
-      await guardar(limpiarEscenarios({ ...(await leerDatosLiquidacion(p.id, 'datos_escenarios')), revisado: false }));
+      const leido = limpiarEscenarios({ ...(await leerDatosLiquidacion(p.id, 'datos_escenarios')), revisado: false });
+      await guardar(conLiquidacion(leido, liquidacion, liquidacionRevisada));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }

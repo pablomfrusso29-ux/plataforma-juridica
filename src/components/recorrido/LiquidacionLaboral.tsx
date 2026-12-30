@@ -7,7 +7,7 @@ import { Enlace, Item } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Boton, Campo, Selector, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { guardarRespuestas, leerDatosLiquidacion } from '@/lib/datos';
-import { actualizar, primerDiaDeMora } from '@/lib/creditos';
+import { actualizar, primerDiaDeMora, regimenDe } from '@/lib/creditos';
 import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import {
   desdeLaIA,
@@ -31,7 +31,20 @@ import { Caja, Negrita, Parrafo, semaforo } from './piezas';
 /** Problemas cuyos datos ya se le pidieron a la IA desde que se abrió la app: no se paga dos veces. */
 const pedidos = new Set<string>();
 
-export function LiquidacionLaboral({ problemaId, guardada, recargar }: { problemaId: string; guardada: RespuestaProblema | null; recargar: () => Promise<void> }) {
+export function LiquidacionLaboral({
+  problemaId,
+  guardada,
+  jurisdiccion,
+  inicioJuicio,
+  recargar,
+}: {
+  problemaId: string;
+  guardada: RespuestaProblema | null;
+  jurisdiccion: string;
+  /** Del expediente judicial, si está cargado. */
+  inicioJuicio: string;
+  recargar: () => Promise<void>;
+}) {
   const [abierta, setAbierta] = useState(false);
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [leyendo, setLeyendo] = useState(!guardada && !pedidos.has(problemaId));
@@ -40,9 +53,10 @@ export function LiquidacionLaboral({ problemaId, guardada, recargar }: { problem
   const hoy = hoyISO();
   const d = guardada ? leerDeTexto(guardada.respuesta) : LIQUIDACION_VACIA;
   const l = liquidar(d, hoy);
-  // Acá el despido es siempre posterior a la reforma: va el art. 276 en todas las provincias.
+  // Sin expediente todavía no hay juicio: si se inicia ahora, va el art. 276.
+  const regimen = regimenDe(d.egreso, inicioJuicio || hoy)!;
   const { r: actualizada, error: sinIndices } = useIndices((buscar) =>
-    l && l.total > 0 ? actualizar({ capital: l.total, inicio: primerDiaDeMora(d.egreso), hoy, regimen: 'art276', jurisdiccion: '' }, buscar) : null,
+    l && l.total > 0 ? actualizar({ capital: l.total, inicio: primerDiaDeMora(d.egreso), hoy, regimen, jurisdiccion }, buscar) : null,
   );
 
   async function guardar(d: DatosLiquidacion, duda: string | null) {
@@ -143,7 +157,7 @@ export function LiquidacionLaboral({ problemaId, guardada, recargar }: { problem
           <Monto nombre={`Actualizada al ${formatoCorto(actualizada.hasta)}`} monto={pesos(actualizada.total)} />
           <TextoSuave>Es para vos: a la demanda va el total sin actualizar. Se cuenta desde el despido, con los días para pagar.</TextoSuave>
           {ver ? <Detalle a={actualizada} hoy={hoy} /> : null}
-          {ver ? <Fundamento regimen="art276" jurisdiccion="" /> : null}
+          {ver ? <Fundamento regimen={regimen} jurisdiccion={jurisdiccion} /> : null}
         </Item>
       ) : sinIndices ? (
         <TextoSuave>{sinIndices}</TextoSuave>

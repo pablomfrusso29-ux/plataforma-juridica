@@ -312,6 +312,10 @@ export default function RecorridoDelCaso() {
     if (bien) subir();
   }
 
+  const expediente = datos.expediente;
+  const provincia = expediente?.jurisdiccion ?? consulta.jurisdiccion ?? 'otra';
+  const inicioJuicio = (expediente?.tipo === 'judicial' && expediente.fecha_inicio) || '';
+
   /** Los datos de la liquidación del problema y la cuenta, si alcanzan para hacerla. */
   function liquidacionDe(x: Problema) {
     const r = llevaLiquidacion(x) ? respuestaDeLiquidacion(x.id, datos?.respuestas) : null;
@@ -612,8 +616,8 @@ export default function RecorridoDelCaso() {
             </Caja>
           ) : null}
           {listo && !confirmado && llevaEscenarios(p, camino?.escrito) ? (
-            <Escenarios key={`e${p.id}`} p={p} liquidacion={liquidacionDe(p).datos} jurisdiccion={datos.delExpediente ?? consulta.jurisdiccion ?? 'otra'} inicioJuicio={(datos.expediente?.tipo === 'judicial' && datos.expediente.fecha_inicio) || ''} onGuardar={(decisiones) => guardarDecisiones(p.id, decisiones).then(recargar)} />
-          ) : listo && !confirmado && llevaLiquidacion(p) ? <LiquidacionLaboral key={`l${p.id}`} problemaId={p.id} guardada={liquidacionDe(p).guardada} recargar={recargar} /> : null}
+            <Escenarios key={`e${p.id}`} p={p} liquidacion={liquidacionDe(p).datos} liquidacionRevisada={!!liquidacionDe(p).guardada && !liquidacionDe(p).guardada?.duda} jurisdiccion={provincia} inicioJuicio={inicioJuicio} onGuardar={(decisiones) => guardarDecisiones(p.id, decisiones).then(recargar)} />
+          ) : listo && !confirmado && llevaLiquidacion(p) ? <LiquidacionLaboral key={`l${p.id}`} problemaId={p.id} guardada={liquidacionDe(p).guardada} jurisdiccion={provincia} inicioJuicio={inicioJuicio} recargar={recargar} /> : null}
           {confirmado && camino ? (
             <Confirmar
               key={`c${p.id}`}

@@ -76,6 +76,20 @@ test('período de prueba, renuncia y preaviso dado', () => {
   assert.equal(monto({ ...caso, preaviso: true }, 'Preaviso'), undefined);
 });
 
+test('un despido anterior al 6/3/2026 usa el texto que regía', () => {
+  const antes = liquidar({ ...caso, egreso: '2026-03-05', promedio_convenio: 100_000 }, HOY)!;
+  const despues = liquidar({ ...caso, egreso: '2026-03-06', promedio_convenio: 100_000 }, HOY)!;
+  assert.equal(antes.rubros[0].norma, 'LCT, art. 245, texto de la Ley 25.877');
+  assert.equal(despues.rubros[0].norma, 'LCT, art. 245');
+  // Del 4/3/2019 al 5/3/2026, siete años; el piso del 67% salía de «Vizzoti».
+  assert.equal(antes.rubros[0].monto, 824_100 * 7);
+  assert.ok(antes.avisos.some((x) => x.includes('Vizzoti')) && !despues.avisos.some((x) => x.includes('Vizzoti')));
+  // Quien ingresó antes del 9/7/2024 tenía tres meses de prueba.
+  const corto = (ingreso: string, egreso: string) => liquidar({ ...caso, ingreso, egreso }, HOY)!.rubros[0].nombre;
+  assert.equal(corto('2024-07-01', '2024-10-15'), 'Indemnización por antigüedad');
+  assert.match(corto('2024-07-10', '2024-10-15'), /^Días trabajados/);
+});
+
 test('horas extra: solo lo que pasa de 48 por semana', () => {
   const h = (a: number, b: number, c = 0, d = 0) => horasExtra({ horas_dia: a, horas_sabado: b, horas_sabado_tarde: c, horas_domingo: d });
   assert.deepEqual(h(8, 8), { al50: 0, al100: 0 });
@@ -90,7 +104,8 @@ test('vacaciones por antigüedad al 31 de diciembre', () => {
 
 test('no calcula sin los datos ni con una ley que no regía', () => {
   assert.deepEqual(faltaParaLiquidar(LIQUIDACION_VACIA, HOY).length, 3);
-  assert.equal(liquidar({ ...caso, egreso: '2025-05-05' }, HOY), null);
+  assert.equal(liquidar({ ...caso, egreso: '2024-07-08' }, HOY), null);
+  assert.match(faltaParaLiquidar({ ...caso, egreso: '2024-07-08' }, HOY)[0], /9\/7\/2024/);
   assert.equal(liquidar({ ...caso, egreso: '2018-05-05' }, HOY), null);
 });
 
