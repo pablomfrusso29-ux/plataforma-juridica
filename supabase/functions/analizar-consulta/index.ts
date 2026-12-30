@@ -89,7 +89,7 @@ import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, guiaPara } from '../_shared/jurisdiccion.ts';
 import { defensasDelCaso, ordenarDefensas } from '../_shared/defensas.ts';
-import { cuestionesValidas, extractoDe, LUGARES_PARA_REVISAR, repartirPorCuestion, repartirSeleccion, seleccionValida, type Cuestion } from '../_shared/fallos.ts';
+import { cuestionesValidas, extractoDe, LUGARES_PARA_REVISAR, partesDelPasaje, repartirPorCuestion, repartirSeleccion, seleccionValida, type Cuestion, type ParteDeFallo } from '../_shared/fallos.ts';
 import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
 import { leerPapeles, lugarDe, ordenarPapeles, QUIENES, type SalidaDePapeles } from '../_shared/papeles.ts';
 import { marcarDecisivas, opcionesDe, opcionesLimpias, separarPreguntas, type ClaseGuardada, type OpcionDeRespuesta } from '../_shared/preguntas.ts';
@@ -1840,6 +1840,8 @@ const LARGO_FALLO_ELEGIDO = 1800;
 const FALLOS_POR_GRUPO = 12;
 /** Tope de la revisión previa: si tarda más, se reparten por puntaje. */
 const MS_PARA_REVISAR = 40_000;
+/** Lo que se lee de cada parte de un fallo para buscarle el pasaje. */
+const LARGO_PARTE_PASAJE = 7000;
 /** Lo que se mira de cada fallo para decidir cuáles se leen: resumen, tramo que trata el tema y cómo terminó. */
 const LARGO_PARA_REVISAR = { resumen: 500, extracto: 500, desenlace: 350 };
 const LARGO_RESUMEN_FALLO = 900;
@@ -1975,7 +1977,7 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - ref: el número de la lista (por ejemplo "C2" o "W5"). Solo números de la lista.
    - clase: Normativa (constitución, tratados, leyes, decretos, resoluciones, artículos de códigos), Precedentes (resoluciones plenarias y dictámenes de la PTN, Fiscalía de Estado u ONC), Fallos (jurisprudencia) o Doctrina.
    - por_que: una sola oración que diga por qué aplica a ESTE problema, mencionando el hecho concreto (por ejemplo "La terraza es parte común: el consorcio responde por su mantenimiento").
-   - posicion: a_favor, en_contra o neutra, respecto de lo que pide el cliente.
+   - posicion: a_favor, en_contra o neutra, respecto de lo que pide el cliente. En un fallo sale del punto para el que lo elegís: si ahí respalda una defensa del cliente, aunque sea subsidiaria, o rechazó o redujo ese mismo rubro, es a_favor, y lo que juega en contra va en por_que.
    - fuerza: vinculante (norma aplicable o fallo obligatorio para el tribunal que resuelve), orientadora (fallos de otros tribunales, dictámenes) o doctrinaria.
    - cita: solo para fragmentos W, la cita tal como surge del fragmento (tribunal, carátula, fecha; o norma y artículo). Para las demás, cadena vacía.
    - pasaje: la frase o el párrafo corto (de 1 a 3 oraciones) que respalda el por_que, copiado letra por letra del contenido de esa candidata, sin cambiar ni agregar nada. El abogado lo ve marcado en el documento oficial. Si ningún pasaje del contenido lo respalda, cadena vacía.
@@ -2265,6 +2267,7 @@ function paginaDe(url: string | null | undefined): number | null {
 function plegar(s: string): string {
   let plano = '';
   for (const c of s.normalize('NFC')) {
+    if (c === '\u00AD') continue;
     if (/\s/.test(c)) {
       if (plano.length === 0 || plano.endsWith(' ')) continue;
       plano += ' ';
@@ -2290,11 +2293,11 @@ function pasajeEstaEn(pasaje: string | null | undefined, textos: (string | null 
  * coincide palabra por palabra en su mayor parte y se devuelve esa, entera.
  */
 function pasajeLiteral(pasaje: string | null | undefined, textos: (string | null | undefined)[]): string | null {
-  const limpio = (t: string) => t.replace(/\s+/g, ' ').trim();
+  const limpio = (t: string) => t.replace(/\u00AD/g, '').replace(/\s+/g, ' ').trim();
   if (pasajeEstaEn(pasaje, textos)) return limpio(pasaje!);
   const palabras = (t: string) =>
-    [...t.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => ({
-      p: m[0].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(),
+    [...t.matchAll(/[\p{L}\p{N}\u00AD]+/gu)].map((m) => ({
+      p: m[0].normalize('NFD').replace(/[\u0300-\u036f\u00AD]/g, '').toLowerCase(),
       desde: m.index,
       hasta: m.index + m[0].length,
     }));
@@ -3054,14 +3057,15 @@ async function candidatasDeFallos(
 
 const INSTRUCCIONES_REVISAR_FALLOS = `Sos asistente de un estudio jurídico argentino. Te paso el problema de un cliente, las cuestiones que se discuten y una lista numerada de fallos, cada uno con su resumen, un tramo de su texto y cómo terminó. Decidí cuáles vale la pena leer completos.
 
-Para cada cuestión devolvé su número y dos listas de números de fallos, del más útil al menos útil, hasta 4 en cada una:
+Para cada cuestión devolvé su número y dos listas de fallos, del más útil al menos útil, hasta 3 en cada una:
 - a_favor: los que respaldan lo que le conviene al cliente en esa cuestión, por lo que decidieron o por la regla que aplican.
 - en_contra: los que la otra parte puede usar contra el cliente.
+En cada fallo de las listas, fallo es su número y decide_el_punto es true solo si el tribunal resolvió ese mismo punto, en la misma materia. Si apenas lo nombra, si trata de otra clase de relación o de proceso, o si no se puede saber con lo que ves, es false.
 
 El cliente está de un solo lado: fijate cuál antes de empezar. Si el cliente es el empleador, le sirve el fallo donde ganó el empleador o que limita lo que puede reclamar el trabajador; si es el trabajador, al revés.
 Buscá a propósito los que están a favor, aunque sean menos: un fallo donde alguien en el lugar del cliente ganó, aunque sea en parte, o donde se rechazó o se redujo ese mismo rubro, es de los más valiosos.
 Preferí los que tratan esa misma cuestión con hechos parecidos. Dejá afuera los de otra materia y los que nombran el tema sin decidirlo. A igual utilidad, primero los de la jurisdicción del caso, después los de tribunales superiores y los más nuevos.
-Un fallo puede servir para más de una cuestión. Si para una no hay ninguno, dejá sus listas vacías.`;
+Un fallo puede servir para más de una cuestión. Las listas no se completan: con uno bueno alcanza, y si no hay ninguno van vacías. Cada fallo de más se lee entero y se paga.`;
 
 /**
  * De los fallos que encontró la búsqueda por palabras, cuáles vale la pena leer.
@@ -3083,7 +3087,10 @@ async function revisarFallos(ctx: Contexto, problema: string, cuestiones: Cuesti
         .filter(Boolean)
         .join('\n'),
     );
-    const numeros = { type: 'array', items: { type: 'integer' } };
+    const fallos = {
+      type: 'array',
+      items: { type: 'object', additionalProperties: false, required: ['fallo', 'decide_el_punto'], properties: { fallo: { type: 'integer' }, decide_el_punto: { type: 'boolean' } } },
+    };
     const r = await ctx.claude.beta.messages.create(
       {
         ...conModelo(MODELOS_TABLERO.haiku),
@@ -3103,7 +3110,7 @@ async function revisarFallos(ctx: Contexto, problema: string, cuestiones: Cuesti
                     type: 'object',
                     additionalProperties: false,
                     required: ['cuestion', 'a_favor', 'en_contra'],
-                    properties: { cuestion: { type: 'integer' }, a_favor: numeros, en_contra: numeros },
+                    properties: { cuestion: { type: 'integer' }, a_favor: fallos, en_contra: fallos },
                   },
                 },
               },
@@ -3433,6 +3440,8 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
     }
   }
 
+  await completarPasajes(ctx, filasFuentes, new Map(s2.fuentes.map((f) => [porRef.get(f.ref.trim())?.fuente_id ?? '', f.pasaje])));
+
   // Conservar lo que el abogado ya decidió, cotejó o usó en un argumento; reemplazar lo demás.
   if (reemplazar) await limpiarFuentes(admin, problemaId);
   if (filasFuentes.length > 0) {
@@ -3440,6 +3449,110 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
       .from('problema_fuentes')
       .upsert(filasFuentes, { onConflict: 'problema_id,clave', ignoreDuplicates: true });
     if (e) throw e;
+  }
+}
+
+const INSTRUCCIONES_PASAJE = `Te paso fallos numerados: de cada uno, para qué lo citó un abogado y algunas partes de su texto, también numeradas. De cada fallo devolvé su número, el número de la parte y el pasaje que mejor respalda para qué se cita.
+
+- pasaje: de 1 a 3 oraciones seguidas, copiadas letra por letra de una sola parte, sin corregir, cambiar ni agregar nada. El abogado lo lee marcado en la sentencia.
+- Tiene que ser lo que dice o resuelve el tribunal. No sirve lo que alegó una de las partes, lo que decía la sentencia apelada ni un voto en disidencia.
+- Preferí la regla que aplicó el tribunal o lo que resolvió sobre ese punto, no una frase general.
+- Si ninguna parte lo respalda, pasaje vacío. Es mejor dejarlo vacío que elegir uno que diga otra cosa.`;
+
+/**
+ * Los fallos elegidos que quedaron sin pasaje. Del fallo se guarda una sola
+ * parte, y lo que lo respalda puede estar en otra: se busca en el fallo entero
+ * y se guarda la parte donde está, así se lee marcado. Siempre es texto real.
+ * Si algo falla, el fallo queda como estaba.
+ */
+async function completarPasajes(ctx: Contexto, filas: Record<string, unknown>[], copiados: Map<string, string>) {
+  // Sin texto son los que tienen ficha: su pasaje ya está controlado.
+  const sinPasaje = filas.filter((f) => f.fuente_tipo === 'fallo' && f.fuente_id && f.texto && !f.pasaje);
+  if (sinPasaje.length === 0) return;
+  try {
+    const ids = sinPasaje.map((f) => f.fuente_id as string);
+    const { data: numeran, error } = await ctx.admin.from('fallos_todos').select('id, con_paginas').in('id', ids);
+    if (error) throw error;
+    const partesDe = new Map<string, ParteDeFallo[]>();
+    // De a uno: juntos pueden pasar las 1000 filas que devuelve la base por pedido.
+    for (const id of ids) {
+      const { data, error: e } = await ctx.admin.from('fallos_todos_paginas').select('pagina, texto').eq('fallo_id', id).order('pagina');
+      if (e) throw e;
+      partesDe.set(id, (data ?? []) as ParteDeFallo[]);
+    }
+    const guardar = (fila: Record<string, unknown>, parte: ParteDeFallo, pasaje: string) => {
+      fila.pasaje = pasaje;
+      fila.texto = parte.texto;
+      const conPagina = numeran?.find((x) => x.id === fila.fuente_id)?.con_paginas !== false;
+      if (conPagina && fila.url) fila.url = `${String(fila.url).replace(/#.*$/, '')}#page=${parte.pagina}`;
+      fila.pagina = conPagina ? parte.pagina : null;
+    };
+    const pendientes = sinPasaje.filter((fila) => {
+      const copiado = copiados.get(fila.fuente_id as string);
+      for (const parte of partesDe.get(fila.fuente_id as string) ?? []) {
+        if (!pasajeEstaEn(copiado, [parte.texto])) continue;
+        guardar(fila, parte, pasajeLiteral(copiado, [parte.texto])!);
+        return false;
+      }
+      return true;
+    });
+    if (pendientes.length > 0) {
+      const elegidas = pendientes.map((fila) => partesDelPasaje(partesDe.get(fila.fuente_id as string) ?? [], String(fila.por_que)));
+      const r = await ctx.claude.beta.messages.create(
+        {
+          ...conModelo(MODELOS_TABLERO.haiku),
+          max_tokens: 6000,
+          output_config: {
+            effort: 'low',
+            format: {
+              type: 'json_schema',
+              schema: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['pasajes'],
+                properties: {
+                  pasajes: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      additionalProperties: false,
+                      required: ['fallo', 'parte', 'pasaje'],
+                      properties: { fallo: { type: 'integer' }, parte: { type: 'integer' }, pasaje: { type: 'string' } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          system: INSTRUCCIONES_PASAJE,
+          messages: [
+            {
+              role: 'user',
+              content: pendientes
+                .map((fila, i) => `<fallo numero="${i + 1}">\n${fila.titulo}\nPara qué se cita: ${fila.por_que}\n${elegidas[i].map((x) => `<parte numero="${x.pagina}">\n${x.texto.replace(/\u00AD/g, '').slice(0, LARGO_PARTE_PASAJE)}\n</parte>`).join('\n')}\n</fallo>`)
+                .join('\n\n'),
+            },
+          ],
+        },
+        { signal: AbortSignal.timeout(MS_PARA_REVISAR), maxRetries: 0 },
+      );
+      await consumo(ctx, r);
+      for (const x of salidaCompleta<{ pasajes: { fallo: number; parte: number; pasaje: string }[] }>(r).pasajes) {
+        const fila = pendientes[x.fallo - 1];
+        if (!fila || fila.pasaje) continue;
+        // Primero la parte que dijo; si se equivocó de número, las otras que leyó.
+        const partes = [...elegidas[x.fallo - 1]].sort((a, b) => Number(b.pagina === x.parte) - Number(a.pagina === x.parte));
+        for (const parte of partes) {
+          const literal = pasajeLiteral(x.pasaje, [parte.texto]);
+          if (!literal) continue;
+          guardar(fila, parte, literal);
+          break;
+        }
+      }
+    }
+    console.log('pasajes de fallos', ctx.problemaId, `${sinPasaje.filter((f) => f.pasaje).length} de ${sinPasaje.length}`);
+  } catch (e) {
+    console.error('completar pasajes', e instanceof Error ? e.message : (e as { message?: string })?.message ?? e);
   }
 }
 
