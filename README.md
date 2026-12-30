@@ -363,7 +363,7 @@ La primera lectura, de 72 fallos, costó US$7,18 con las dos pasadas. El tope de
 
 ## Fallos con texto completo
 
-La pantalla «Fallos» (`src/app/(app)/biblioteca/fallos/`) reúne los de Tierra del Fuego, la Corte Suprema y la Cámara Contencioso Administrativo Federal, Buenos Aires, la Ciudad de Buenos Aires, Mendoza y Córdoba. Las tablas conservan el nombre con el que nacieron (`fallos_prueba`, `fallos_prueba_paginas`, `fallos_prueba_voces`). Los ven solo las cuentas anotadas en `fallos_prueba_lectores`; lo asegura la base. Mendoza, Buenos Aires y la Ciudad no numeran páginas: su texto va en partes (`con_paginas` en false).
+La pantalla «Fallos» (`src/app/(app)/biblioteca/fallos/`) reúne los de Tierra del Fuego, la Corte Suprema y la Cámara Contencioso Administrativo Federal, Buenos Aires, la Ciudad de Buenos Aires, Mendoza y Córdoba. Las tablas conservan el nombre con el que nacieron (`fallos_prueba`, `fallos_prueba_paginas`, `fallos_prueba_voces`). Los ven todas las cuentas: cada una queda anotada en `fallos_prueba_lectores` y `fallos_lectores` al crearse (migración `20270302000000_fallos_para_todas_las_cuentas.sql`, prueba `99zr-fallos-para-todas.sql`). La base sigue controlando esas tablas, por si hay que volver a restringir. Mendoza, Buenos Aires y la Ciudad no numeran páginas: su texto va en partes (`con_paginas` en false).
 
 El análisis también los consulta (migración `20270225000000_fallos_en_una_sola_biblioteca.sql`, prueba `supabase/tests/99zm-fallos-en-una-sola-biblioteca.sql`; va antes de publicar la web y la función `analizar-consulta`):
 
@@ -381,7 +381,7 @@ Cómo busca la pantalla:
 - **Sin resumen:** si la fuente solo dice cómo se resolvió, va en `resultado_oficial` y la pantalla lo avisa.
 - **Qué se carga:** solo lo que coincide en el control contra la fuente. Las voces son propuestas sin validar.
 
-Los textos y la lista de cuentas no van al repositorio. Para sumar una cuenta: `insert into fallos_prueba_lectores values ('<id del usuario>');`
+Los textos no van al repositorio.
 
 ## Índice de fallos de Tierra del Fuego
 
