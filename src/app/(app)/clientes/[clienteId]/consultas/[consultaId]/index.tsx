@@ -11,6 +11,7 @@ import { TarjetaConfirmar } from '@/components/consulta/PasoProblema';
 import { ProblemaSinIA } from '@/components/ProblemaSinIA';
 import { Escrito } from '@/components/recorrido/Actuar';
 import { Confirmar } from '@/components/recorrido/Confirmar';
+import { CuadroDemanda } from '@/components/recorrido/CuadroDemanda';
 import { CasoAlCostado } from '@/components/recorrido/CasoAlCostado';
 import { CargarRelato } from '@/components/recorrido/Entrevista';
 import { Decisivas, QueCambio } from '@/components/recorrido/Decisivas';
@@ -33,18 +34,21 @@ import {
   analizarConsulta,
   borrarConsulta,
   cambiarEstadoProblema,
+  guardarCambiosDelCuadro,
   guardarDecisiones,
   guardarRespuestas,
   juntarProblemas,
   listarDocumentos,
   listarEntrevistas,
   obtenerTablero,
+  pedirCuadro,
   pedirRedaccion,
   pedirTablero,
   vincularProblemaACaso,
 } from '@/lib/datos';
 import { preguntasDecisivas } from '@/lib/clases-preguntas';
 import { COMO_SIEMPRE, type Eleccion } from '@/lib/como-se-hace';
+import { cuadroEnCurso } from '@/lib/cuadro';
 import { TITULO_PROVISORIO } from '@/lib/empezar-caso';
 import { fechaDeInstante, formatoCorto, formatoLargo, hoyISO } from '@/lib/fechas';
 import { juntar, vanJuntos } from '@/lib/juntar-problemas';
@@ -139,6 +143,7 @@ export default function RecorridoDelCaso() {
     analizando ||
     (datos?.audios ?? []).some((a) => a.estado === 'transcribiendo') ||
     problemas.some((p) => tableroEnCurso(p, ahora)) ||
+    (datos?.cuadros ?? []).some((c) => cuadroEnCurso(c, ahora)) ||
     (datos?.escritos ?? []).some((e) => e.estado === 'generando');
 
   // Mientras el servidor trabaja, actualizar cada 5 segundos.
@@ -326,6 +331,21 @@ export default function RecorridoDelCaso() {
     setEscritoElegido(id);
     await recargar();
   }
+
+  // Sin la migración no hay cuadros y no se ofrece.
+  const cuadro =
+    p && listo && datos.cuadros && (camino?.escrito ?? 'contestacion-demanda') === 'contestacion-demanda' && (camino || p.camino === 'contestacion_demanda') ? (
+      <CuadroDemanda
+        key={`cuadro-${p.id}`}
+        p={p}
+        guardado={datos.cuadros.find((c) => c.problema_id === p.id) ?? null}
+        documentos={datos.documentos}
+        fuentes={datos.fuentes.filter((f) => f.problema_id === p.id)}
+        ahora={ahora}
+        onArmar={(documentos) => intentar(() => pedirCuadro(p.id, documentos))}
+        onCambios={(cambios) => intentar(() => guardarCambiosDelCuadro(p.id, cambios))}
+      />
+    ) : null;
 
   const margen = ancha ? 28 : 16;
   const limite = fechaDelEncabezado(problemas, hoy);
@@ -616,9 +636,11 @@ export default function RecorridoDelCaso() {
                 analizar([p]);
               }}
               onVerLoQueFalta={() => irAPaso(3)}
+              cuadro={cuadro}
             />
           ) : listo ? (
             <Evaluar
+              cuadro={cuadro}
               key={p.id}
               p={p}
               fuentes={datos.fuentes.filter((f) => f.problema_id === p.id)}

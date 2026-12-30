@@ -40,6 +40,7 @@ export function Confirmar({
   onProvincia,
   onReanalizar,
   onVerLoQueFalta,
+  cuadro,
 }: {
   p: Problema;
   cliente: string | null;
@@ -61,6 +62,8 @@ export function Confirmar({
   onProvincia: (j: Jurisdiccion) => Promise<unknown>;
   onReanalizar: () => void;
   onVerLoQueFalta: () => void;
+  /** El cuadro de la demanda, si se contesta una. */
+  cuadro?: ReactNode;
 }) {
   /** El renglón que se está cambiando: uno por vez. */
   const [abierto, setAbierto] = useState<string | null>(null);
@@ -192,6 +195,7 @@ export function Confirmar({
           />
         </Renglon>
       </Caja>
+      {cuadro}
       {faltan > 0 ? (
         <Caja tono="amarillo">
           <Parrafo tinta={semaforo.amarillo.texto}>
