@@ -41,3 +41,11 @@ test('lo que está en contra no se cita en el escrito del cliente y se avisa apa
   assert.deepEqual(enContraParaAvisar(fs, 'demanda').map((x) => x.id), ['a']);
   assert.deepEqual(enContraParaAvisar(fs, 'dictamen-juridico'), []);
 });
+
+test('al contestar una demanda no se piden rubros ni se nombra lo que la otra parte no invocó', () => {
+  const p = { titulo: 'Contestar una demanda', materia: 'Laboral', contraargumentos: [] };
+  const t = indicacionesDelEscrito(p, 'contestacion-demanda');
+  assert.ok(!t.includes('Reclamá todo'));
+  assert.ok(t.includes('rubro por rubro') && t.includes('solo si la otra parte la invoca'));
+  assert.ok(indicacionesDelEscrito(p, 'demanda').includes('Reclamá todo'));
+});
