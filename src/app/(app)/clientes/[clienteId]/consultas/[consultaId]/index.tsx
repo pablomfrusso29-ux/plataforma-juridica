@@ -18,6 +18,7 @@ import { LoQueFaltaPreguntar } from '@/components/recorrido/Preguntas';
 import { ProvinciaDelCaso } from '@/components/recorrido/ProvinciaDelCaso';
 import { Evaluar, type Camino } from '@/components/recorrido/Evaluar';
 import { Barra, Caja, Parrafo, TituloDelPaso } from '@/components/recorrido/piezas';
+import { Escenarios } from '@/components/recorrido/Escenarios';
 import { LiquidacionLaboral } from '@/components/recorrido/LiquidacionLaboral';
 import { Reunir } from '@/components/recorrido/Reunir';
 import { CargasPorRevisar, HojaDelCaso, useCargasDeRespuestas } from '@/components/Respuestas';
@@ -47,6 +48,7 @@ import { COMO_SIEMPRE, type Eleccion } from '@/lib/como-se-hace';
 import { TITULO_PROVISORIO } from '@/lib/empezar-caso';
 import { fechaDeInstante, formatoCorto, formatoLargo, hoyISO } from '@/lib/fechas';
 import { juntar, vanJuntos } from '@/lib/juntar-problemas';
+import { llevaEscenarios } from '@/lib/escenarios';
 import { leerDeTexto, liquidar, llevaLiquidacion, respuestaDeLiquidacion, textoDeLiquidacion } from '@/lib/liquidacion';
 import { indicacionesDelEscrito } from '@/lib/pedido-escrito';
 import { escritoQueSigue, fechaDelEncabezado } from '@/lib/que-hacer';
@@ -588,7 +590,9 @@ export default function RecorridoDelCaso() {
               ))}
             </Caja>
           ) : null}
-          {listo && !confirmado && llevaLiquidacion(p) ? <LiquidacionLaboral key={`l${p.id}`} problemaId={p.id} guardada={liquidacionDe(p).guardada} recargar={recargar} /> : null}
+          {listo && !confirmado && llevaEscenarios(p, camino?.escrito) ? (
+            <Escenarios key={`e${p.id}`} p={p} liquidacion={liquidacionDe(p).datos} onGuardar={(decisiones) => guardarDecisiones(p.id, decisiones).then(recargar)} />
+          ) : listo && !confirmado && llevaLiquidacion(p) ? <LiquidacionLaboral key={`l${p.id}`} problemaId={p.id} guardada={liquidacionDe(p).guardada} recargar={recargar} /> : null}
           {confirmado && camino ? (
             <Confirmar
               key={`c${p.id}`}
