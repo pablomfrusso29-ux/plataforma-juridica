@@ -353,7 +353,7 @@ function funcionDelServidor(nombre: string, con: string[] = []) {
 }
 
 test('los lugares que dejan libres los fallos locales los toman los de otras provincias', () => {
-  const repartir = funcionDelServidor('repartirFallos', ['juntarFallos']);
+  const repartir = funcionDelServidor('repartirFallos', ['juntarFallos', 'pesoDeOrientador']);
   const lugares = { total: 15, nacion: 4, otras: 3, otrasSiSobra: 8 };
   const serie = (letra: string, n: number) => Array.from({ length: n }, (_, i) => ({ fallo_id: `${letra}${i + 1}`, pagina: 1 }));
   const cuenta = (filas: { fallo_id: string }[], letra: string) => new Set(filas.filter((f) => f.fallo_id.startsWith(letra)).map((f) => f.fallo_id)).size;
@@ -369,6 +369,20 @@ test('los lugares que dejan libres los fallos locales los toman los de otras pro
   // Los tres primeros van con sus dos páginas; los que entran por lugar libre, con una.
   const dobles = serie('o', 5).flatMap((f) => [f, { ...f, pagina: 2 }]);
   assert.equal(repartir([], { local: [], nacion: [], otra: [dobles] }, lugares).length, 3 * 2 + 2);
+});
+
+test('entre los de otras provincias pesan el tribunal superior y la fecha, sin tapar al más parecido', () => {
+  const repartir = funcionDelServidor('repartirFallos', ['juntarFallos', 'pesoDeOrientador']);
+  const lugares = { total: 15, nacion: 4, otras: 3, otrasSiSobra: 8 };
+  const f = (fallo_id: string, tribunal: string, fecha: string) => ({ fallo_id, pagina: 1, tribunal, fecha });
+  const camara = f('camara', 'Primera Cámara del Trabajo de Mendoza', '2014-05-02');
+  const corte = f('corte', 'Suprema Corte de Justicia de Mendoza', `${new Date().getFullYear()}-01-02`);
+  const orden = (otra: object[][]) => repartir([], { local: [], nacion: [], otra }, lugares).map((x: { fallo_id: string }) => x.fallo_id);
+  // Uno detrás del otro, gana el de la Corte.
+  assert.deepEqual(orden([[camara, corte]]), ['corte', 'camara']);
+  // Si el de la cámara es mucho más parecido, sigue primero.
+  const relleno = [1, 2, 3].map((n) => f(`r${n}`, 'Cámara', '2010-01-01'));
+  assert.equal(orden([[camara, ...relleno, corte]])[0], 'camara');
 });
 
 test('los fallos de todas las cuestiones se juntan sin perder los que ya estaban', () => {
