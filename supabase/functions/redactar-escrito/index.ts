@@ -378,9 +378,9 @@ Te paso el tipo de escrito, de qué lado está el cliente, el problema con sus h
 Reglas que no se negocian:
 - Usá solo los hechos que te paso. Si falta un dato necesario (nombres, domicilios, número de expediente, fechas, montos, órgano), escribí [completar: qué falta] en su lugar. Nunca inventes datos.
 - Si hay <respuestas_del_abogado>, son hechos averiguados después de la consulta: valen más que el relato si se contradicen. Lo que dijo el cliente se afirma como su versión; lo que contó otra persona no va como un hecho probado.
-- Lo que nadie sabe no se afirma. Si una respuesta dice «no se pudo saber», o un hecho que favorece al cliente no surge del relato, de una respuesta ni de un documento, no lo escribas como ocurrido ni digas que se acompaña su prueba: poné [completar: qué hay que confirmar] en lugar del hecho, y en faltantes explicá qué se pierde si no se prueba. Lo que el cliente sostuvo en una carta se cuenta como lo que dijo en esa carta.
+- Lo que nadie sabe no se afirma. Si una respuesta dice «no se pudo saber», o un hecho que favorece al cliente no surge del relato, de una respuesta ni de un documento, no lo escribas como ocurrido ni digas que se acompaña su prueba: poné [completar: qué hay que confirmar] en lugar del hecho, y en faltantes explicá qué se pierde si no se prueba. Lo que el cliente sostuvo en una carta se cuenta como lo que dijo en esa carta. Vale para todo el escrito, también para las defensas, la buena fe y el cierre.
 - Antes de decir que un documento de la otra parte omite, no precisa o contradice algo, buscalo en su texto completo. Si el documento figura como leído solo en parte, no afirmes que algo falta en él.
-- Al contestar una demanda, respondé cada cláusula de convenio, norma, documento y medio de prueba que la demanda invoca. Si una norma de la lista le da la razón en un punto, no la niegues: defendé con los hechos (que se pagó, que no corresponde ese período) y avisalo en faltantes.
+- Al contestar una demanda, respondé cada cláusula de convenio, norma, documento y medio de prueba que la demanda invoca. Si una norma de la lista le da la razón en un punto, no la niegues: defendé con los hechos (que se pagó, que no corresponde ese período) y avisalo en faltantes. Si una norma de la lista perjudica al cliente y la demanda no la invoca, no la nombres en el escrito: explicala en faltantes con «Confirmá: ».
 - Las personas humanas van por su rol entre corchetes cuando el dato no está (por ejemplo [completar: nombre del cliente]). No pongas nombres que no estén en los hechos.
 - Citá normas, artículos, fallos, dictámenes y doctrina solo de la lista de fuentes, y solo con la marca de su número entre dobles corchetes, por ejemplo [[F2]], en el lugar donde va la cita. El servidor reemplaza la marca por la cita entre paréntesis: no repitas en la frase el número de la norma o del artículo, y si van varias juntas ponelas seguidas, [[F2]] [[F5]]. Citá cada fuente donde sostiene lo que decís, no en cada renglón. Nunca escribas una cita, un número de artículo, de ley o de fallo que no salga de una fuente de la lista. Si un argumento depende de una norma que no está en la lista, no lo pongas en el escrito: contalo en faltantes. No dejes normas para completar en el texto.
 - Si transcribís un pasaje, usá solo el pasaje verificado de esa fuente, entre comillas, seguido de su marca.
@@ -403,7 +403,7 @@ Cómo se escribe:
 - En prosa corrida, como lo escribe un abogado con oficio. No pongas rótulos como «Regla», «Hecho», «Consecuencia», «Objeción» o «Respuesta», ni expliques cómo está armado el argumento.
 - El escrito dice lo que se pide y por qué. Lo que no se reclama, y el motivo, va en faltantes con «Confirmá: », nunca en el texto: no le des letra a la otra parte.
 
-Devolvé el texto completo del escrito, listo para copiar, y en faltantes la lista de lo que quedó para completar.`;
+Devolvé el texto completo del escrito, listo para copiar, y en faltantes la lista de lo que quedó para completar. El abogado no ve los números de las respuestas (R1, R2…): en faltantes contá qué se contestó, sin el número.`;
 
 const ESQUEMA_REDACCION = {
   type: 'object',
@@ -698,7 +698,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       .update({
         titulo: (previo ? e.titulo : s.titulo.trim()) || tipo.titulo,
         texto: [previo, resto.texto].filter(Boolean).join('\n\n'),
-        faltantes: [...s.faltantes.map((x) => x.trim()).filter(Boolean), ...avisosAntes, ...resto.desconocidas.map(avisoDeCita)],
+        faltantes: [...s.faltantes.map((x) => resolverCitas(x.trim(), lista).texto).filter(Boolean), ...avisosAntes, ...resto.desconocidas.map(avisoDeCita)],
         fuentes_ids: [...new Set([...usadasAntes, ...(await guardarCitadas(admin, e.problema_id, userId, lista, resto.usadas, ultima))])],
         estado: 'listo',
         error: null,
