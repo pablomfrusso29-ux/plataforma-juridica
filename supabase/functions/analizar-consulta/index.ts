@@ -613,10 +613,7 @@ async function guiasVigentes(admin: SupabaseClient): Promise<Guia[]> {
 /** Las guías que corresponden a la materia de un problema. */
 function guiasDe(guias: Guia[], materia: string | null): Guia[] {
   const m = (materia ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const van = m ? guias.filter((g) => g.alias.some((a) => m.includes(a))) : [];
-  // El empleo público no se rige por la guía de despido privado: leerla solo encarece el análisis.
-  const soloPublico = /empleo publico/.test(m) && !/empleo privado/.test(m) && van.some((g) => g.materia === 'administrativo');
-  return soloPublico ? van.filter((g) => g.materia !== 'laboral') : van;
+  return m ? guias.filter((g) => g.alias.some((a) => m.includes(a))) : [];
 }
 
 /** Las guías que se leen en un caso de esa jurisdicción: fuera de Tierra del Fuego, solo su parte nacional. */
