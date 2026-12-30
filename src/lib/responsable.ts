@@ -1,13 +1,13 @@
 /**
  * Los datos de quien presta el servicio, para la política de privacidad y los
  * términos de uso. Los pasa Pablo. Se ven en páginas públicas, y este repositorio
- * también es público: se cargan cuando él confirma cuáles quiere mostrar.
+ * también es público: confirmó mostrarlos el 30/12/2026.
  */
 export const RESPONSABLE: Record<'nombre' | 'cuit' | 'domicilio' | 'correo', string | null> = {
-  nombre: null,
-  cuit: null,
-  domicilio: null,
-  correo: null,
+  nombre: 'Pablo Marcelo Federico Russo',
+  cuit: '20-24264697-6',
+  domicilio: 'Tierra de Vientos 2491, Depto. 2, Ushuaia, Tierra del Fuego',
+  correo: 'pablomfrusso29@gmail.com',
 };
 
 /** Cambia cuando cambia el texto: es lo que queda anotado al aceptarlos. */
