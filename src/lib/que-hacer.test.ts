@@ -134,7 +134,7 @@ test('el servidor pide y guarda los mismos datos de cada paso', () => {
     assert.match(servidor, new RegExp(`   - ${campo}: `), campo);
   }
   assert.match(servidor, /enum: \['ya', 'proximos', 'despues'\]/);
-  assert.match(servidor, /dias_informados: diasInformados/);
+  assert.match(servidor, /dias_informados: Number\.isInteger\(dias\)/);
 });
 
 test('sugiere el escrito que toca, según lo que se decidió', () => {

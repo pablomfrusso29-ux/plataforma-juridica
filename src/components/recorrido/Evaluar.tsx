@@ -182,7 +182,7 @@ export function Evaluar({
 }
 
 /** Cuando el paso es una decisión: cada opción con lo que pide y lo que juega a favor y en contra. */
-function Opciones({ paso, onElegir }: { paso: PasoAMostrar; onElegir: (titulo: string | null) => void }) {
+export function Opciones({ paso, onElegir }: { paso: PasoAMostrar; onElegir: (titulo: string | null) => void }) {
   if (paso.elegida) {
     return (
       <View style={[estilos.fila, { alignItems: 'center' }]}>
