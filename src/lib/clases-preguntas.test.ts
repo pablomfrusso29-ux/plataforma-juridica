@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { separarPreguntas } from './caso';
 import { marcarDecisivas } from '../../supabase/functions/_shared/preguntas';
-import { gruposDePreguntas, preguntasDecisivas } from './clases-preguntas';
+import { gruposDePreguntas, preguntasDecisivas, preguntasPorContestar } from './clases-preguntas';
 import type { RespuestaProblema } from './tipos';
 
 // Datos inventados.
@@ -79,4 +79,19 @@ test('en un análisis anterior se muestran las primeras claves, sin inventar qu�
     ['¿Cuánto?', null],
   ]);
   assert.deepEqual(preguntasDecisivas({ preguntas, clases_preguntas: [] }, estado(todas)), []);
+});
+
+test('en Evaluar se puede contestar todo junto, sin repetir ni perder ninguna', () => {
+  const todas = separarPreguntas(preguntas);
+  const p = { preguntas, clases_preguntas: marcarDecisivas(clases_preguntas, todas, [{ pregunta: '¿Cuánto?', decide: 'Cambia el paso.' }]) };
+  const { decisivas, otras } = preguntasPorContestar(p, estado(todas));
+  assert.deepEqual(decisivas.map((x) => x.pregunta), ['¿Cuánto?']);
+  assert.deepEqual(otras.map((x) => x.pregunta), todas.filter((q) => q !== '¿Cuánto?'));
+  // Actualizada la conclusión no aparecen decisivas nuevas: lo pendiente queda junto.
+  const despues = { preguntas, clases_preguntas: marcarDecisivas(p.clases_preguntas, todas, []) };
+  const resto = todas.filter((q) => q !== '¿Cuánto?');
+  assert.deepEqual(preguntasPorContestar(despues, estado(resto, [{ pregunta: '¿Cuánto?', usada_el: '2026-12-30' }])), {
+    decisivas: [],
+    otras: otras,
+  });
 });

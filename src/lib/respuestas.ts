@@ -13,9 +13,12 @@ export type EstadoFaltaSaber = {
   /** Datos que no responden a ninguna pregunta de la lista. */
   sueltas: RespuestaProblema[];
   total: number;
-  /** Respuestas que el último análisis no tuvo en cuenta. */
+  /** Respuestas que el último análisis no tuvo en cuenta. «No se sabe» no cuenta: no le agrega nada a la conclusión. */
   sinUsar: number;
 };
+
+/** Tiene un dato que la conclusión todavía no usó. */
+export const esperaALaConclusion = (r: Pick<RespuestaProblema, 'respuesta' | 'sin_dato' | 'usada_el'>) => !r.usada_el && !r.sin_dato && !!r.respuesta.trim();
 
 export function estadoDeFaltaSaber(
   p: Pick<Problema, 'id' | 'preguntas' | 'preguntas_averiguadas'>,
@@ -31,7 +34,7 @@ export function estadoDeFaltaSaber(
     respondidas: preguntas.filter((q) => de.has(q) || tildadas.has(q)).map((q) => ({ pregunta: q, respuesta: de.get(q) ?? null })),
     sueltas: mias.filter((r) => !r.pregunta || !lista.has(r.pregunta)),
     total: preguntas.length,
-    sinUsar: mias.filter((r) => !r.usada_el).length,
+    sinUsar: mias.filter(esperaALaConclusion).length,
   };
 }
 

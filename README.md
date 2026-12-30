@@ -675,7 +675,9 @@ Dos cosas de Evaluar (`src/components/recorrido/`):
   `clases_preguntas[].decide`, con qué cambia según la respuesta. Al contestarlas, la
   acción `actualizar` de `analizar-consulta` revisa solo la conclusión, sin buscar
   fuentes, y deja en `cambios` qué cambió. No descuenta del cupo de análisis. Si
-  falla, el análisis queda como estaba. Los análisis anteriores sin clases no las muestran.
+  falla, el análisis queda como estaba. En el mismo recuadro se contesta todo lo demás
+  que falta: cada respuesta se guarda sin IA y se paga una sola actualización por todas.
+  Al actualizar no se marcan decisivas nuevas, y «No se sabe» solo no llama a la IA.
 - **«Lo voy a hacer así»** (`Confirmar.tsx`, `src/lib/como-se-hace.ts`). Antes de
   redactar muestra cómo sale el escrito, completo desde el caso, y cada dato se cambia
   en su renglón. Lo elegido viaja en `indicaciones`.

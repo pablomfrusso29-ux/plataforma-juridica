@@ -30,6 +30,10 @@ export type PreguntaDecisiva = {
   decide: string | null;
 };
 
+/** Sin contestar, o contestada y todavía sin usar: se puede corregir antes de actualizar. */
+const sigueAbierta = (estado: Pick<EstadoFaltaSaber, 'pendientes' | 'respondidas'>) => (q: string) =>
+  estado.pendientes.includes(q) || estado.respondidas.some((r) => r.pregunta === q && r.respuesta && !r.respuesta.usada_el);
+
 /**
  * Las que pueden cambiar la decisión: las que marcó el análisis o, si es de
  * antes, las primeras claves. Una contestada sigue a la vista hasta que la
@@ -38,7 +42,7 @@ export type PreguntaDecisiva = {
 export function preguntasDecisivas(p: Pick<Problema, 'preguntas' | 'clases_preguntas'>, estado: Pick<EstadoFaltaSaber, 'pendientes' | 'respondidas'>): PreguntaDecisiva[] {
   const clases = p.clases_preguntas ?? [];
   const marcadas = clases.some((c) => c.decide !== undefined);
-  const abierta = (q: string) => estado.pendientes.includes(q) || estado.respondidas.some((r) => r.pregunta === q && r.respuesta && !r.respuesta.usada_el);
+  const abierta = sigueAbierta(estado);
   return separarPreguntas(p.preguntas)
     .flatMap((pregunta) => {
       const c = claseDe(clases, pregunta);
@@ -46,4 +50,14 @@ export function preguntasDecisivas(p: Pick<Problema, 'preguntas' | 'clases_pregu
       return [{ pregunta, quien: c.quien, decide: c.decide ?? null }];
     })
     .slice(0, MAXIMO_DECISIVAS);
+}
+
+/** Todo lo que se puede contestar en Evaluar de una sola vez: las decisivas y el resto, en el orden del análisis. */
+export function preguntasPorContestar(p: Pick<Problema, 'preguntas' | 'clases_preguntas'>, estado: Pick<EstadoFaltaSaber, 'pendientes' | 'respondidas'>): { decisivas: PreguntaDecisiva[]; otras: PreguntaDecisiva[] } {
+  const decisivas = preguntasDecisivas(p, estado);
+  const abierta = sigueAbierta(estado);
+  const otras = separarPreguntas(p.preguntas)
+    .filter((q) => abierta(q) && !decisivas.some((d) => d.pregunta === q))
+    .map((pregunta) => ({ pregunta, quien: claseDe(p.clases_preguntas ?? [], pregunta)?.quien ?? 'cliente', decide: null }));
+  return { decisivas, otras };
 }
