@@ -30,6 +30,7 @@ import { useCarga } from '@/lib/useCarga';
 import { Caja, Negrita, Parrafo } from './piezas';
 
 const DATOS_A_LA_VISTA = 6;
+const AVISOS_A_LA_VISTA = 5;
 
 /** Reemplaza un dato pendiente en todos los lugares donde está marcado. */
 function completar(texto: string, pendiente: string, valor: string): string {
@@ -69,6 +70,7 @@ export function Escrito({
   const [modo, setModo] = useState<'leer' | 'editar'>('leer');
   const [vista, setVista] = useState<FuenteProblema | null>(null);
   const [todosLosDatos, setTodosLosDatos] = useState(false);
+  const [todosLosAvisos, setTodosLosAvisos] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
 
@@ -137,7 +139,8 @@ export function Escrito({
   const sinVerificar = e.faltantes.filter((x) => x.startsWith('La IA marcó una cita') || x.startsWith('Revisá los argumentos'));
   const revisar = [
     ...controlarEscrito(actual, { problema: p, tipo: e.tipo, hoy: hoyISO(), egreso, liquidacion }),
-    ...e.faltantes.filter((x) => /^confirm[aá]:/i.test(x)),
+    // Vienen del más grave al menos grave.
+    ...e.faltantes.filter((x) => !sinVerificar.includes(x)),
   ];
   const deUnaVez = completado.sinCargar;
   const porRenglon = ancha ? 80 : 34;
@@ -231,10 +234,11 @@ export function Escrito({
         <View style={{ flex: ancha ? 1.9 : undefined, minWidth: 0 }}>{hoja}</View>
         <View style={{ flex: ancha ? 1 : undefined, minWidth: 0, gap: 16 }}>
           {!presentado && revisar.length > 0 ? (
-            <Caja titulo="Antes de firmar" detalle="Lo controla la app. Que no avise algo no quiere decir que esté bien." tono="amarillo">
-              {revisar.map((x) => (
+            <Caja titulo="Antes de firmar" detalle="Primero lo más grave. Lo controla la app. Que no avise algo no quiere decir que esté bien." tono="amarillo">
+              {(todosLosAvisos ? revisar : revisar.slice(0, AVISOS_A_LA_VISTA)).map((x) => (
                 <Parrafo key={x}>{x}</Parrafo>
               ))}
+              {revisar.length > AVISOS_A_LA_VISTA ? <Enlace texto={todosLosAvisos ? 'Ver menos' : `Ver los ${revisar.length}`} onPress={() => setTodosLosAvisos(!todosLosAvisos)} /> : null}
             </Caja>
           ) : null}
           {!presentado && sinVerificar.length > 0 ? (
