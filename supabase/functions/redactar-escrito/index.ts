@@ -19,6 +19,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
+import { avisosDelCuadro, bloqueDelCuadro, sacarMarcas, type CambiosDelCuadro, type Cuadro } from '../_shared/cuadro.ts';
 import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
 import { bloqueDeDefensas, llevaDefensas } from '../_shared/defensas.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
@@ -553,6 +554,14 @@ async function guardarCitadas(admin: SupabaseClient, problemaId: string, userId:
   return usadas.flatMap((id) => (id.startsWith('guia:') ? (definitivo.get(id) ?? []) : id));
 }
 
+/** El cuadro de la demanda, si es una contestación y el abogado lo armó. Sin la migración, sigue sin él. */
+async function cuadroDelProblema(admin: SupabaseClient, problemaId: string, tipo: string): Promise<{ cuadro: Cuadro; cambios: CambiosDelCuadro } | null> {
+  if (tipo !== 'contestacion-demanda') return null;
+  const { data, error } = await admin.from('problema_cuadros').select('cuadro, cambios').eq('problema_id', problemaId).eq('estado', 'listo').maybeSingle();
+  if (error) console.error('problema_cuadros', error.message);
+  return (data as { cuadro: Cuadro; cambios: CambiosDelCuadro } | null) ?? null;
+}
+
 async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: string, userId: string, token: string, sigue = false) {
   const fallar = (mensaje: string) =>
     admin.from('problema_escritos').update({ estado: 'error', error: mensaje, texto: null, faltantes: [], fuentes_ids: [] }).eq('id', escritoId);
@@ -570,7 +579,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       .single();
     if (errorP || !p) throw errorP ?? new Error('problema');
     const consulta = p.consultas as unknown as { relato: string | null; fecha: string; caso_id: string | null; clientes: { tipo: string } | null } | null;
-    const [{ data: todas, error: errorF }, { data: docs, error: errorD }, respuestas, vigentes, jurisdiccion, vencimientos] = await Promise.all([
+    const [{ data: todas, error: errorF }, { data: docs, error: errorD }, respuestas, vigentes, jurisdiccion, vencimientos, cuadro] = await Promise.all([
       admin
         .from('problema_fuentes')
         .select('id, clase, cita, titulo, pagina, pasaje, por_que, posicion, regla, texto, decision, fuente_id, orden')
@@ -581,6 +590,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       guiasVigentes(admin),
       jurisdiccionDelProblema(admin, e.problema_id),
       vencimientosDelCaso(admin, consulta?.caso_id),
+      cuadroDelProblema(admin, e.problema_id, e.tipo),
     ]);
     if (errorF ?? errorD) throw errorF ?? errorD;
     const documentos = documentosParaRedactar(docs ?? []);
@@ -615,6 +625,11 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       e.paso && `Paso de la estrategia: ${e.paso}`,
       bloqueDeDecisiones(p.estrategia, p.decisiones as Record<string, string> | null),
       llevaDefensas(p.estrategia, e.tipo) && bloqueDeDefensas(p.estrategia, p.decisiones as Record<string, string> | null),
+      cuadro &&
+        bloqueDelCuadro(cuadro.cuadro, cuadro.cambios, (id) => {
+          const i = lista.findIndex((f) => f.id === id);
+          return i < 0 ? null : `[[F${i + 1}]]`;
+        }),
       tipo.reglas && `<reglas_de_este_escrito>\n${tipo.reglas}\n</reglas_de_este_escrito>`,
       indicaciones && `<indicaciones_del_abogado>\n${indicaciones}\n</indicaciones_del_abogado>`,
       liquidacion && `<liquidacion>\n${liquidacion}\n</liquidacion>`,
@@ -691,13 +706,15 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
 
     const s = salidaJson<{ titulo: string; texto: string; faltantes: string[] }>(r);
     const resto = resolverCitas(s.texto.trim(), lista);
+    // Hasta acá las marcas de los puntos siguen en el texto, también las de las corridas anteriores.
+    const { texto: definitivo, contestados } = sacarMarcas([previo, resto.texto].filter(Boolean).join('\n\n'));
     const { error: errorGuardar } = await admin
       .from('problema_escritos')
       .update({
         titulo: (previo ? e.titulo : s.titulo.trim()) || tipo.titulo,
-        texto: [previo, resto.texto].filter(Boolean).join('\n\n'),
+        texto: definitivo,
         // Lo que no se leyó va primero: puede cambiar todo lo demás.
-        faltantes: [...documentos.avisos, ...s.faltantes.map((x) => resolverCitas(x.trim(), lista).texto).filter(Boolean), ...avisosAntes, ...resto.desconocidas.map(avisoDeCita)],
+        faltantes: [...documentos.avisos, ...(cuadro ? avisosDelCuadro(cuadro.cuadro, cuadro.cambios, contestados) : []), ...s.faltantes.map((x) => sacarMarcas(resolverCitas(x.trim(), lista).texto).texto).filter(Boolean), ...avisosAntes, ...resto.desconocidas.map(avisoDeCita)],
         fuentes_ids: [...new Set([...usadasAntes, ...(await guardarCitadas(admin, e.problema_id, userId, lista, resto.usadas, ultima))])],
         estado: 'listo',
         error: null,
