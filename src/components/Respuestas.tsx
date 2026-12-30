@@ -304,7 +304,7 @@ export function HojaDelCaso({
   onCerrar,
   ...resto
 }: {
-  inicial: { tipo: 'cliente' } | { tipo: 'contar'; deCliente?: boolean } | { tipo: 'carga'; id: string };
+  inicial: { tipo: 'cliente' } | { tipo: 'documento' } | { tipo: 'contar'; deCliente?: boolean } | { tipo: 'carga'; id: string };
   onCerrar: () => void;
   p: Problema;
   estado: EstadoFaltaSaber;

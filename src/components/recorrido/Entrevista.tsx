@@ -1,5 +1,5 @@
-// Paso 1: lo que contó el cliente (grabado, en un audio o escrito) y, cuando la
-// IA ya lo leyó, solo las preguntas que quedaron sin responder.
+// Paso 1: lo que contó el cliente (grabado, en un audio o escrito). Las preguntas
+// que quedaron sin responder están en Preguntas.tsx.
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -10,11 +10,9 @@ import { Item } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Casilla, Etiqueta, TextoSuave, estilos } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { separarPreguntas } from '@/lib/caso';
-import { guardarRespuestas, MAX_BYTES_AUDIO, MAX_BYTES_DOCUMENTO, mimeDeAudio, MIMES_DOCUMENTO, subirDocumento, subirEntrevista } from '@/lib/datos';
+import { MAX_BYTES_AUDIO, MAX_BYTES_DOCUMENTO, mimeDeAudio, MIMES_DOCUMENTO, subirDocumento, subirEntrevista } from '@/lib/datos';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
-import type { EstadoFaltaSaber } from '@/lib/respuestas';
-import { NOMBRE_ESTADO_ENTREVISTA, type Consulta, type DocumentoConsulta, type Entrevista, type Problema } from '@/lib/tipos';
+import { NOMBRE_ESTADO_ENTREVISTA, type Consulta, type DocumentoConsulta, type Entrevista } from '@/lib/tipos';
 
 import { Caja } from './piezas';
 
@@ -199,99 +197,5 @@ export function CargarRelato({
         <TextoSuave>PDF o fotos: una carta, un contrato, una resolución. También los lee.</TextoSuave>
       </View>
     </Caja>
-  );
-}
-
-/** Las preguntas que el relato no respondió. Se guardan al salir de cada campo. */
-export function LoQueFaltaPreguntar({
-  problemas,
-  estadoDe,
-  onContarTodo,
-  recargar,
-  onError,
-}: {
-  problemas: Problema[];
-  estadoDe: (p: Problema) => EstadoFaltaSaber | null;
-  onContarTodo: (p: Problema) => void;
-  recargar: () => Promise<void>;
-  onError: (e: string) => void;
-}) {
-  return problemas.map((p) => {
-    const estado = estadoDe(p);
-    if (!estado || estado.total + estado.sueltas.length === 0) return null;
-    const hechas = estado.respondidas.length;
-    return (
-      <Caja
-        key={p.id}
-        titulo={problemas.length > 1 ? `Para preguntar: ${p.titulo}` : 'Lo que falta preguntar'}
-        detalle={`${hechas} de ${estado.total} respondidas. Lo que ya estaba en el relato no se vuelve a preguntar.`}>
-        {/* Siempre en el mismo orden: al contestar una, las demás no se mueven. */}
-        {separarPreguntas(p.preguntas).map((q) => {
-          const r = estado.respondidas.find((x) => x.pregunta === q);
-          return <Pregunta key={q} p={p} pregunta={q} inicial={r?.respuesta?.respuesta ?? ''} sinDato={!!r && !r.respuesta?.respuesta} recargar={recargar} onError={onError} />;
-        })}
-        <View style={{ flexDirection: 'row' }}>
-          <Boton titulo="Contestar todas con un audio o un texto" variante="secundario" chico onPress={() => onContarTodo(p)} />
-        </View>
-      </Caja>
-    );
-  });
-}
-
-function Pregunta({
-  p,
-  pregunta,
-  inicial,
-  sinDato,
-  recargar,
-  onError,
-}: {
-  p: Problema;
-  pregunta: string;
-  inicial: string;
-  /** El cliente no lo sabe: queda dicho, y se puede contestar después. */
-  sinDato: boolean;
-  recargar: () => Promise<void>;
-  onError: (e: string) => void;
-}) {
-  const [texto, setTexto] = useState(inicial);
-  const [guardando, setGuardando] = useState(false);
-
-  async function guardar(respuesta: string, noSabe = false) {
-    setGuardando(true);
-    try {
-      await guardarRespuestas(p.id, [{ pregunta, respuesta, origen: noSabe ? null : 'cliente', ...(noSabe ? { sin_dato: true } : {}) }]);
-      await recargar();
-    } catch (e) {
-      onError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setGuardando(false);
-    }
-  }
-
-  return (
-    <View style={{ gap: 4 }}>
-      <Campo
-        etiqueta={pregunta}
-        value={texto}
-        onChangeText={setTexto}
-        onBlur={() => {
-          const t = texto.trim();
-          if (t && t !== inicial.trim()) guardar(t);
-        }}
-        multiline
-        maxLength={5000}
-        style={{ minHeight: 48 }}
-      />
-      {guardando ? (
-        <TextoSuave>Guardando…</TextoSuave>
-      ) : inicial || sinDato ? (
-        <TextoSuave>{sinDato ? 'No lo sabe' : 'Guardada'}</TextoSuave>
-      ) : !texto.trim() ? (
-        <View style={{ flexDirection: 'row' }}>
-          <Boton titulo="No lo sabe" accesible={`No lo sabe: ${pregunta}`} variante="texto" chico onPress={() => guardar('', true)} />
-        </View>
-      ) : null}
-    </View>
   );
 }

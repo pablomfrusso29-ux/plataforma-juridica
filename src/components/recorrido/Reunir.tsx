@@ -6,6 +6,7 @@ import { Text, View } from 'react-native';
 import { Item } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Boton, Etiqueta, TextoSuave } from '@/components/ui';
+import { gruposDePreguntas } from '@/lib/clases-preguntas';
 import { guardarDocumentosRecibidos } from '@/lib/datos';
 import { fechaDeInstante, formatoCorto } from '@/lib/fechas';
 import { documentosDelProblema, loConsigueElAbogado } from '@/lib/recorrido';
@@ -13,6 +14,7 @@ import type { EstadoFaltaSaber } from '@/lib/respuestas';
 import type { Problema } from '@/lib/tipos';
 
 import { Caja, Negrita, Parrafo } from './piezas';
+import { ControlDelAbogado, PreguntasDePapeles } from './Preguntas';
 
 export function Reunir({
   p,
@@ -21,6 +23,9 @@ export function Reunir({
   onPedir,
   onContesto,
   onVerPreguntas,
+  onSubirPapel,
+  recargar,
+  onError,
 }: {
   p: Problema;
   saber: EstadoFaltaSaber | null;
@@ -28,6 +33,9 @@ export function Reunir({
   onPedir: () => void;
   onContesto: () => void;
   onVerPreguntas: () => void;
+  onSubirPapel: () => void;
+  recargar: () => Promise<void>;
+  onError: (e: string) => void;
 }) {
   const [guardando, setGuardando] = useState<string | null>(null);
   const { tiene, aPedir, nota } = documentosDelProblema(p.documentos);
@@ -36,7 +44,8 @@ export function Reunir({
     { titulo: 'Lo trae el cliente', docs: aPedir.filter((d) => !loConsigueElAbogado(d)) },
     { titulo: 'Lo conseguís vos', docs: aPedir.filter(loConsigueElAbogado) },
   ].filter((l) => l.docs.length > 0);
-  const preguntas = saber?.pendientes.length ?? 0;
+  // En el mensaje van las que sabe el cliente.
+  const preguntas = saber ? gruposDePreguntas(p).cliente.filter((x) => saber.pendientes.includes(x.pregunta)).length : 0;
 
   async function alternar(d: string) {
     setGuardando(d);
@@ -84,6 +93,8 @@ export function Reunir({
           {nota && listas.length > 0 ? <TextoSuave>{nota}</TextoSuave> : null}
         </Caja>
       ) : null}
+      {saber ? <PreguntasDePapeles p={p} estado={saber} onSubir={onSubirPapel} recargar={recargar} onError={onError} /> : null}
+      {saber ? <ControlDelAbogado p={p} estado={saber} recargar={recargar} onError={onError} /> : null}
       <Caja
         titulo="Mensaje para el cliente"
         detalle={

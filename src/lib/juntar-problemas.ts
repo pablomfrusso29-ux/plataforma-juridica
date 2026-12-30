@@ -43,7 +43,7 @@ const minuscula = (t: string) => (/^\p{Lu}\p{Ll}/u.test(t) ? t.charAt(0).toLower
 
 export type ProblemaJunto = Pick<
   Problema,
-  'titulo' | 'hechos' | 'pretension' | 'plazos' | 'por_que_camino' | 'preguntas' | 'documentos' | 'preguntas_averiguadas' | 'documentos_recibidos' | 'urgencia'
+  'titulo' | 'hechos' | 'pretension' | 'plazos' | 'por_que_camino' | 'preguntas' | 'documentos' | 'preguntas_averiguadas' | 'documentos_recibidos' | 'urgencia' | 'clases_preguntas'
 >;
 
 /** El primero suma lo de los demás. Repetirlo no agrega nada dos veces. */
@@ -62,6 +62,8 @@ export function juntar(ps: Problema[]): ProblemaJunto {
     por_que_camino: sumar(ps.map((x) => x.por_que_camino)),
     preguntas: unicos(ps.flatMap((x) => separarPreguntas(x.preguntas))).join('\n') || null,
     documentos: [tiene && `Tiene: ${tiene}.`, aPedir && `A pedir: ${aPedir}.`, notas].filter(Boolean).join(' ') || null,
+    // Una base sin la migración no tiene la columna.
+    ...(ps.some((x) => x.clases_preguntas) ? { clases_preguntas: ps.flatMap((x) => x.clases_preguntas ?? []) } : {}),
     preguntas_averiguadas: unicos(ps.flatMap((x) => x.preguntas_averiguadas ?? [])),
     documentos_recibidos: unicos(ps.flatMap((x) => x.documentos_recibidos ?? [])),
     urgencia: (['alta', 'media', 'baja'] as const).find((u) => ps.some((x) => x.urgencia === u)) ?? uno.urgencia,

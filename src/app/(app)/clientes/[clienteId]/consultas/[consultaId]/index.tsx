@@ -11,7 +11,8 @@ import { TarjetaConfirmar } from '@/components/consulta/PasoProblema';
 import { ProblemaSinIA } from '@/components/ProblemaSinIA';
 import { Escrito } from '@/components/recorrido/Actuar';
 import { CasoAlCostado } from '@/components/recorrido/CasoAlCostado';
-import { CargarRelato, LoQueFaltaPreguntar } from '@/components/recorrido/Entrevista';
+import { CargarRelato } from '@/components/recorrido/Entrevista';
+import { LoQueFaltaPreguntar } from '@/components/recorrido/Preguntas';
 import { ProvinciaDelCaso } from '@/components/recorrido/ProvinciaDelCaso';
 import { Evaluar, type Camino } from '@/components/recorrido/Evaluar';
 import { Barra, Caja, Parrafo, TituloDelPaso } from '@/components/recorrido/piezas';
@@ -517,6 +518,9 @@ export default function RecorridoDelCaso() {
             onPedir={() => setHoja({ tipo: 'cliente', problemaId: p.id })}
             onContesto={() => setHoja({ tipo: 'contar', deCliente: true, problemaId: p.id })}
             onVerPreguntas={() => irAPaso(1)}
+            onSubirPapel={() => setHoja({ tipo: 'documento', problemaId: p.id })}
+            recargar={recargar}
+            onError={setErrorAccion}
           />
         </>
       ) : null}

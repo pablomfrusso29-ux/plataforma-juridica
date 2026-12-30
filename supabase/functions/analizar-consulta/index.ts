@@ -649,6 +649,9 @@ const CAMINOS = [
   'otro',
 ] as const;
 
+// Quién contesta cada pregunta de «Falta saber» (lo mismo que en src/lib/clases-preguntas.ts).
+const QUIEN_CONTESTA = ['cliente', 'papel', 'abogado'] as const;
+
 const ESQUEMA_ANALISIS = {
   type: 'object',
   additionalProperties: false,
@@ -682,7 +685,15 @@ const ESQUEMA_ANALISIS = {
           urgencia: { type: 'string', enum: ['alta', 'media', 'baja'] },
           plazos: { type: 'string' },
           documentos: { type: 'string' },
-          preguntas: { type: 'string' },
+          preguntas: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['texto', 'quien', 'clave'],
+              properties: { texto: { type: 'string' }, quien: { type: 'string', enum: [...QUIEN_CONTESTA] }, clave: { type: 'boolean' } },
+            },
+          },
           materia: { type: 'string' },
           contraparte: { type: 'string' },
         },
@@ -700,7 +711,7 @@ type ProblemaIA = {
   urgencia: 'alta' | 'media' | 'baja';
   plazos: string;
   documentos: string;
-  preguntas: string;
+  preguntas: { texto: string; quien: (typeof QUIEN_CONTESTA)[number]; clave: boolean }[];
   materia: string;
   contraparte: string;
 };
@@ -727,7 +738,10 @@ Para cada problema:
 - urgencia: alta si puede haber un plazo corriendo o vencido (un traslado, una intimación recibida, una prescripción cercana), media o baja en otro caso.
 - plazos: las fechas y plazos que surgen del relato tal como se dijeron, y los que podrían estar corriendo según el camino, aclarando que hay que verificarlos. No calcules fechas de vencimiento.
 - documentos: los que el cliente dice tener y los que hay que pedirle.
-- preguntas: lo que falta saber para avanzar, contradicciones y palabras que la transcripción pudo haber entendido mal.
+- preguntas: lo que falta saber para avanzar, contradicciones y palabras que la transcripción pudo haber entendido mal. Una entrada por cada dato, sin numerarlas y sin repetir en una lo que ya pregunta otra. No dejes afuera ninguna que haga falta. En cada una:
+  texto: una sola pregunta o un solo control, corto y entendible sin leer los demás.
+  quien: "cliente" si solo lo sabe quien lo vivió o lo decidió (qué pasó, quién estaba, qué se habló, qué quiere hacer); "papel" si la respuesta está escrita en un documento que se puede pedir (recibos, contratos, constancias, cartas), y en ese caso nombrá ese papel en documentos; "abogado" si es un control profesional o del expediente (prescripción, plazos, competencia, convenio aplicable, copias de traslado completas, fechas que no coinciden entre los escritos). Si dudás entre el cliente y un papel, poné "cliente".
+  clave: true solo si la respuesta puede cambiar la estrategia, el plazo o el resultado; false si suma detalle o prueba. Pocas: en general, no más de seis por problema.
 - materia: laboral, civil, comercial, familia, administrativo, etc.
 - contraparte: frente a quién, por su rol.
 
@@ -857,22 +871,27 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
     if (errorLimpiar) throw errorLimpiar;
     if (salida.problemas.length > 0) {
       const { error: errorInsert } = await admin.from('problemas').insert(
-        salida.problemas.map((p, i) => ({
-          user_id: userId,
-          consulta_id: consultaId,
-          orden: i + 1,
-          titulo: p.titulo.trim() || `Problema ${i + 1}`,
-          hechos: p.hechos || null,
-          pretension: p.pretension || null,
-          camino: CAMINOS.includes(p.camino) ? p.camino : 'otro',
-          por_que_camino: p.por_que_camino || null,
-          urgencia: p.urgencia,
-          plazos: p.plazos || null,
-          documentos: p.documentos || null,
-          preguntas: p.preguntas || null,
-          materia: p.materia || null,
-          contraparte: p.contraparte || null,
-        })),
+        salida.problemas.map((p, i) => {
+          const preguntas = p.preguntas.map((q) => ({ pregunta: q.texto.replace(/\s+/g, ' ').trim(), quien: q.quien, clave: q.clave })).filter((q) => q.pregunta);
+          return {
+            user_id: userId,
+            consulta_id: consultaId,
+            orden: i + 1,
+            titulo: p.titulo.trim() || `Problema ${i + 1}`,
+            hechos: p.hechos || null,
+            pretension: p.pretension || null,
+            camino: CAMINOS.includes(p.camino) ? p.camino : 'otro',
+            por_que_camino: p.por_que_camino || null,
+            urgencia: p.urgencia,
+            plazos: p.plazos || null,
+            documentos: p.documentos || null,
+            // Una por renglón, como las separa la app; la clase va aparte porque la respuesta se guarda con el texto de la pregunta.
+            preguntas: preguntas.map((q) => q.pregunta).join('\n') || null,
+            clases_preguntas: preguntas,
+            materia: p.materia || null,
+            contraparte: p.contraparte || null,
+          };
+        }),
       );
       if (errorInsert) throw errorInsert;
     }

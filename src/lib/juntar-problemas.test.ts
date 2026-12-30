@@ -54,3 +54,10 @@ test('al juntar no se pierde ni se repite nada', () => {
   // Si se cortó a mitad de camino y se repite, queda igual.
   assert.deepEqual(juntar([{ ...despido, ...j }, registro]), j);
 });
+
+test('al juntar no se pierde quién contesta cada pregunta', () => {
+  const a = { pregunta: 'Si firmó algo.', quien: 'cliente' as const, clave: true };
+  const b = { pregunta: 'Si había control horario.', quien: 'papel' as const, clave: false };
+  assert.deepEqual(juntar([{ ...despido, clases_preguntas: [a] }, { ...registro, clases_preguntas: [b] }]).clases_preguntas, [a, b]);
+  assert.equal('clases_preguntas' in juntar([despido, registro]), false);
+});
