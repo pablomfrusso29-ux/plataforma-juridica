@@ -1,6 +1,6 @@
 // Paso 4: qué conviene hacer. Lo que propone la IA va primero; en qué se basa
 // (voces, normas y fallos) queda a un toque, con el pasaje y el documento.
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -41,11 +41,14 @@ export function Evaluar({
   onReanalizar,
   accion,
   recargar,
+  cuadro,
 }: {
   p: Problema;
   fuentes: FuenteProblema[];
   voces: VozDeProblema[];
   hoy: string;
+  /** El cuadro de la demanda, si hay que contestar una: va después de las defensas. */
+  cuadro?: ReactNode;
   /** El elegido: el que propone el análisis, hasta que el abogado toma otro. */
   camino: Camino | null;
   onCamino: (c: Camino) => void;
@@ -102,6 +105,8 @@ export function Evaluar({
           <Defensas defensas={defensas} onSacar={onSacarDefensa} />
         </Caja>
       ) : null}
+
+      {cuadro}
 
       {porDecidir.map((x) => (
         <Caja key={x.paso} titulo={`Antes de redactar: ${x.paso}`} detalle="El escrito sigue lo que elijas. Si no elegís, la IA lo deja abierto y te lo avisa.">
