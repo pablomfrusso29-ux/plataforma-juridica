@@ -79,6 +79,8 @@ export type Respuesta = {
   extras?: { titulo: string; reglaId: string; desde?: 'audiencia' }[];
   avisos?: string[];
   tareas?: TareaTipo[];
+  /** Qué pasa después; reemplaza al del tipo. */
+  despues?: string;
   /** El acto cierra la vía administrativa. */
   agotaVia?: true;
 };
@@ -139,14 +141,26 @@ export const TIPOS: TipoNotificacion[] = [
     id: 'demanda',
     procesos: ['laboral'],
     titulo: 'Traslado de una demanda',
+    pregunta: '¿Cómo dice la cédula que se contesta?',
     respuestas: [
       {
-        texto: 'Demanda laboral',
+        // Va primero: si el juzgado dio un plazo y se espera la audiencia, se pierde la contestación.
+        texto: 'Por escrito, en un plazo',
+        opciones: [{ titulo: 'Contestar la demanda', reglaId: 'civ-contestacion-sumario', modelo: 'contesta-demanda' }],
+        avisos: [
+          'La Ley 147 prevé que en lo laboral se conteste en una audiencia (art. 642.2), pero hay juzgados que ordenan contestar antes por escrito, en los 10 días del sumario (arts. 431.1 y 638). Vale lo que ordena la cédula. Si da otros días, escribilos en «Otro plazo».',
+          'Presentá la prueba y las excepciones con la contestación. No cuentes con los 3 días posteriores a la audiencia (Ley 147, art. 642.3): están pensados para cuando se contesta en la audiencia.',
+        ],
+        tareas: [['Pedirle recibos, legajo, contratos y registros', 'ya'], PEDIR_VERSION, ['Revisar si hay excepciones previas', 'ya'], ['Tener lista la contestación y la prueba', 'borrador']],
+        despues: PRESENTAR,
+      },
+      {
+        texto: 'En la audiencia',
         opciones: [{ titulo: 'Contestar la demanda en la audiencia', audiencia: true, fuente: ley147('art. 642.2', 85), modelo: 'contesta-demanda' }],
         extras: [{ titulo: 'Último día para ofrecer toda la prueba', reglaId: 'lab-ofrecer-prueba', desde: 'audiencia' }],
+        avisos: ['Se contesta y se oponen excepciones en la audiencia, y las partes tienen que ir en persona (Ley 147, art. 642.2). Controlá que la cédula no dé además un plazo para contestar por escrito.'],
       },
     ],
-    avisos: ['En lo laboral no hay un plazo para contestar por escrito antes: se contesta y se oponen excepciones en la audiencia, y las partes tienen que ir en persona (Ley 147, art. 642.2).'],
     tareas: [VA_EN_PERSONA, ['Pedirle recibos, legajo y registros', 'ya'], ['Tener lista la contestación y la prueba', 'borrador']],
     despues: 'Si el juez deriva a mediación, el plazo para ofrecer prueba se suspende (Ley 147, art. 642.2).',
   },
@@ -575,7 +589,7 @@ export function proponer(e: Entrada): { falta: string } | Propuesta {
     calculo,
     avisos: [...new Set(avisos)],
     tareas: (respuesta.tareas ?? e.tipo.tareas).map(([titulo, cuando]) => ({ titulo, fecha: fechaDe[cuando] })),
-    despues: opcion.despues ?? e.tipo.despues ?? null,
+    despues: opcion.despues ?? respuesta.despues ?? e.tipo.despues ?? null,
     reglaDelEscrito: !calculo ? 'lab-audiencia' : !deLaCedula ? regla!.id : opcion.fuente ? 'a-mano' : 'cedula',
   };
 }
