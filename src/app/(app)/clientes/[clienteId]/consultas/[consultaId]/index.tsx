@@ -46,7 +46,7 @@ import {
   pedirTablero,
   vincularProblemaACaso,
 } from '@/lib/datos';
-import { preguntasDecisivas } from '@/lib/clases-preguntas';
+import { preguntasPorContestar } from '@/lib/clases-preguntas';
 import { COMO_SIEMPRE, type Eleccion } from '@/lib/como-se-hace';
 import { cuadroEnCurso } from '@/lib/cuadro';
 import { TITULO_PROVISORIO } from '@/lib/empezar-caso';
@@ -234,9 +234,10 @@ export default function RecorridoDelCaso() {
   // Mientras se confirma siempre hay un camino, aunque falte elegir algo.
   const camino = p ? (caminos[p.id] ?? sigue ?? confirmado?.camino ?? null) : null;
   const eleccion = (p && elecciones[p.id]) || COMO_SIEMPRE;
-  const decisivas = p && listo && saber ? preguntasDecisivas(p, saber) : [];
-  // Las respuestas a las decisivas tienen su propio botón, al lado.
-  const sinUsar = (saber?.sinUsar ?? 0) - decisivas.filter((d) => !saber?.pendientes.includes(d.pregunta)).length;
+  const porContestar = p && listo && saber ? preguntasPorContestar(p, saber) : { decisivas: [], otras: [] };
+  const sinUsar = saber?.sinUsar ?? 0;
+  // Con todo contestado, o dicho que no se sabe, no queda nada para mostrar.
+  const quedaContestar = sinUsar > 0 || [...porContestar.decisivas, ...porContestar.otras].some((d) => saber?.pendientes.includes(d.pregunta));
   const redaccion = buscarRedaccion(camino?.escrito);
   const escritoId = escritos.find((e) => e.id === escritoElegido)?.id ?? escritos[0]?.id ?? null;
   // A la vista queda lo presentado y el último de cada tipo; los borradores anteriores se despliegan.
@@ -596,14 +597,25 @@ export default function RecorridoDelCaso() {
             </Caja>
           ) : null}
           {listo && !confirmado ? <QueCambio cambios={p.cambios} /> : null}
-          {listo && !confirmado && decisivas.length > 0 ? (
-            <Decisivas key={`d${p.id}`} p={p} preguntas={decisivas} respuestas={(datos.respuestas ?? []).filter((r) => r.problema_id === p.id)} actualizando={actualizando} onActualizar={() => actualizar(p)} recargar={recargar} onError={setErrorAccion} />
+          {listo && !confirmado && quedaContestar ? (
+            <Decisivas
+              key={`d${p.id}`}
+              p={p}
+              {...porContestar}
+              respuestas={(datos.respuestas ?? []).filter((r) => r.problema_id === p.id)}
+              sinUsar={sinUsar}
+              actualizando={actualizando}
+              onActualizar={() => actualizar(p)}
+              onContarTodo={() => setHoja({ tipo: 'contar', problemaId: p.id })}
+              recargar={recargar}
+              onError={setErrorAccion}
+            />
           ) : null}
-          {listo && (sinUsar > 0 || relatoMasNuevo(consulta, p.tablero_at)) ? (
+          {listo && ((confirmado && sinUsar > 0) || relatoMasNuevo(consulta, p.tablero_at)) ? (
             <Caja tono="amarillo">
               <Parrafo>Hay datos nuevos que este análisis no tuvo en cuenta.</Parrafo>
               <View style={estilos.fila}>
-                {sinUsar > 0 && !relatoMasNuevo(consulta, p.tablero_at) ? <Boton titulo="Actualizar la conclusión" chico cargando={actualizando} onPress={() => actualizar(p)} /> : null}
+                {confirmado && sinUsar > 0 && !relatoMasNuevo(consulta, p.tablero_at) ? <Boton titulo="Actualizar la conclusión" chico cargando={actualizando} onPress={() => actualizar(p)} /> : null}
                 <Boton titulo="Analizar de nuevo" variante="secundario" chico onPress={() => analizar([p])} />
               </View>
             </Caja>
