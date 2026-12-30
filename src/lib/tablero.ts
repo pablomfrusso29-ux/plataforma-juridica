@@ -1,6 +1,7 @@
 // Lógica del Tablero de análisis: arma lo que muestra cada sección a partir
 // de lo que guardó el servidor. Sin React ni Supabase, para poder probarla.
 
+import { defensasDelCaso } from '../../supabase/functions/_shared/defensas';
 import { argumentosParaInforme, contraargumentosPorTraer } from './argumentos';
 import { buscarEscrito, escritoPorCamino, type Escrito } from './escritos/catalogo';
 import { plazoCortoPorConfirmar, plazoDelProblema } from './plazo-problema';
@@ -544,6 +545,11 @@ export function armarInforme(args: {
               .join(' ')}`,
           );
         });
+      }
+      const defensas = defensasDelCaso(p.estrategia, p.decisiones).filter((d) => !d.sacada);
+      if (defensas.length) {
+        l.push('### Defensas, en orden');
+        defensas.forEach((d, j) => l.push(`- ${j + 1}. ${d.rol === 'principal' ? 'Principal: ' : d.rol === 'subsidiaria' ? 'En subsidio: ' : ''}${d.titulo}. ${d.sostiene}`));
       }
       if (p.riesgos.length) {
         l.push('### Riesgos');

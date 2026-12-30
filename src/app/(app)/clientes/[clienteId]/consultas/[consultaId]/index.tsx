@@ -68,6 +68,8 @@ import type { ModeloAnalisis, Problema } from '@/lib/tipos';
 import { aceptarYAgendar, useAgendarPlazos } from '@/lib/useAgendarPlazos';
 import { useCarga } from '@/lib/useCarga';
 
+import { conDefensa } from '../../../../../../../supabase/functions/_shared/defensas';
+
 /** Hay un solo botón para analizar, así que usa siempre el análisis más completo. */
 const MODELO_DEL_ANALISIS: ModeloAnalisis = 'sonnet';
 
@@ -603,6 +605,7 @@ export default function RecorridoDelCaso() {
               onEleccion={(e) => setElecciones({ ...elecciones, [p.id]: e })}
               onCamino={(c) => setCaminos({ ...caminos, [p.id]: c })}
               onElegirOpcion={(cual, opcion) => intentar(() => guardarDecisiones(p.id, { ...p.decisiones, [cual]: opcion }))}
+              onSacarDefensa={(titulo, sacada) => intentar(() => guardarDecisiones(p.id, conDefensa(p.decisiones, titulo, sacada)))}
               onProvincia={(jurisdiccion) => intentar(() => actualizarConsulta(consultaId, { jurisdiccion }))}
               onReanalizar={() => {
                 setPorConfirmar(null);
@@ -628,6 +631,7 @@ export default function RecorridoDelCaso() {
                 const { [cual]: __, ...decisiones } = p.decisiones ?? {};
                 intentar(() => guardarDecisiones(p.id, opcion ? { ...decisiones, [cual]: opcion } : decisiones));
               }}
+              onSacarDefensa={(titulo, sacada) => intentar(() => guardarDecisiones(p.id, conDefensa(p.decisiones, titulo, sacada)))}
               onReanalizar={() => analizar([p])}
               accion={intentar}
               recargar={recargar}
