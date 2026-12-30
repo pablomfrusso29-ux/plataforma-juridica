@@ -2,8 +2,9 @@
 
 App para abogados, en celular y web: clientes y casos (con o sin expediente), cálculo de plazos,
 escritos precargados, buscador jurídico por voz, Resolver un caso y toma de
-apuntes de entrevistas. La desarrollan Pablo Russo y Claude. Primera
-jurisdicción: Tierra del Fuego.
+apuntes de entrevistas. La desarrollan Pablo Russo y Claude. Pensada para varias
+provincias, que se suman por tandas: Tierra del Fuego, Mendoza, Córdoba, Buenos
+Aires y la Ciudad de Buenos Aires.
 
 **Etapa actual (2 de 6): plazos.** Sobre la base (ingreso de usuarios,
 expedientes, partes, movimientos con adjuntos, notas y vencimientos), el motor
@@ -22,8 +23,9 @@ expediente.
 src/app/                 pantallas (cada archivo es una ruta)
   ingresar.tsx           ingreso y alta de cuenta
   (app)/index.tsx        Hoy: vencimientos atrasados, de hoy y de la semana
-  (app)/clientes/        lista por urgencia con la ficha del cliente al lado (en el
-                         celular, una pantalla para cada una) y alta
+  (app)/clientes/        «Para atender» (lo que vence en 7 días), «Casos» y «Clientes»
+                         con filtros, orden y páginas, y un solo buscador (reglas en
+                         src/lib/asuntos.ts); ficha y alta
     [clienteId]/casos/   alta y ficha del caso, con pestañas: Resumen, Análisis,
                          Actuaciones, Documentos, Tareas y plazos
       [casoId]/audio     subir audio del cliente (WhatsApp) o de una entrevista
@@ -120,7 +122,17 @@ Leyes nacionales: 103 leyes de uso frecuente (trabajo, sociedades, seguros, trib
 
 Reglamentación laboral: los decretos vigentes que reglamentan la Ley de Contrato de Trabajo, la 27.802 y las leyes que la complementan, y la resolución de ARCA sobre el certificado de trabajo, elegidos en `scripts/reglamentacion-laboral.py`. Se usa igual que los anteriores y también escribe las voces. No están los decretos derogados (por ejemplo, el 146/2001 y el 1694/2006).
 
-El texto no se mezcla entre jurisdicciones. `buscar_biblioteca` tiene el parámetro `jurisdiccion` (`tdf` si no se pasa, y entonces devuelve lo de siempre: Tierra del Fuego y lo nacional; `mendoza`, `cordoba`, `pba`, `caba`, `nacion` o `todas`), y `fuentes_por_voces` usa la de los expedientes del caso o, si no hay, la del perfil. Migraciones `20270210000000_leyes_de_otras_provincias.sql` y `20270210010000_voces_por_jurisdiccion.sql`, pruebas `supabase/tests/99ze-leyes-de-otras-provincias.sql` y `99zf-voces-por-jurisdiccion.sql`. El análisis de consultas todavía busca siempre en Tierra del Fuego.
+El texto no se mezcla entre jurisdicciones. `buscar_biblioteca` tiene el parámetro `jurisdiccion` (`tdf` si no se pasa, y entonces devuelve lo de siempre: Tierra del Fuego y lo nacional; `mendoza`, `cordoba`, `pba`, `caba`, `nacion` o `todas`), y `fuentes_por_voces` usa la de los expedientes del caso o, si no hay, la del perfil. Migraciones `20270210000000_leyes_de_otras_provincias.sql` y `20270210010000_voces_por_jurisdiccion.sql`, pruebas `supabase/tests/99ze-leyes-de-otras-provincias.sql` y `99zf-voces-por-jurisdiccion.sql`. El análisis con IA pasa la del caso.
+
+### La provincia de cada caso
+
+La app no supone una provincia. Cada consulta guarda la suya (`consultas.jurisdiccion`): nace con la del expediente del caso o, si no hay, con la del perfil (Cuenta → Dónde trabajás), y se cambia en el paso 1 del recorrido. Si el caso tiene expediente, manda la de ese expediente. Con ella la IA busca en la Biblioteca, elige plazos y redacta; las instrucciones fijas no nombran ninguna provincia.
+
+- `supabase/functions/_shared/jurisdiccion.ts`: qué se le dice a la IA en cada jurisdicción, qué parte de las guías se usa fuera de Tierra del Fuego (solo la nacional) y el artículo de costas de cada código.
+- `supabase/functions/_shared/plazos.ts`: los plazos de `src/lib/plazos/regimenes.ts` que puede elegir la IA. Un test controla que coincidan.
+- Migración `20270228000000_provincia_de_cada_caso.sql` (prueba `supabase/tests/99zn-provincia-de-cada-caso.sql`). **Orden: primero la migración, después `analizar-consulta`, `redactar-escrito`, `leer-cedula` y `transcribir-entrevista`, y al final la app.** Sin la migración, las funciones siguen con Tierra del Fuego y el selector del caso no aparece.
+
+Para sumar una provincia: el código en `src/lib/portales/portales.ts`, en `_shared/jurisdiccion.ts` y en los controles de la base (`perfiles`, `consultas`, `expedientes`, `ambitos_ajenos`, `buscar_biblioteca`); sus normas; y su régimen de plazos. Todavía son solo de Tierra del Fuego las guías por materia, los plazos administrativos, laborales y de familia, la caducidad y «Llegó una cédula».
 
 Velocidad de la búsqueda: `buscar_biblioteca` compara lo escrito con el título de cada artículo, y esos títulos están guardados con un índice en `biblioteca_titulos` (migración `20270223000000_titulos_de_la_biblioteca.sql`, prueba `supabase/tests/99zl-titulos-de-la-biblioteca.sql`). La llenan los disparadores al cargar o cambiar una norma o un artículo: no hay que escribirla a mano. Si cambia cómo arma el título la vista `biblioteca_fuentes`, hay que cambiar también `titulo_de_articulo`.
 

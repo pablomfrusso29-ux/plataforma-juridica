@@ -156,11 +156,12 @@ export function AccionesDeEtapa({ datos, guia, irA }: { datos: DatosFicha; guia:
       case 'redactar':
         if (!problema) return analizar();
         return router.push({
-          pathname: '/clientes/[clienteId]/consultas/[consultaId]/redactar',
+          pathname: '/clientes/[clienteId]/consultas/[consultaId]',
           params: {
             clienteId: caso.cliente_id,
             consultaId: problema.consulta_id,
             problemaId: problema.id,
+            paso: '4',
             ...(d.tipo ? { tipo: d.tipo } : {}),
           },
         });

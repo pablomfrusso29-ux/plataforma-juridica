@@ -33,33 +33,18 @@ export function Analisis({
       proporcion={1.4}
       izquierda={
         <>
-          {problema && consultaId ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              <Boton
-                titulo="Seguir donde quedé"
-                chico
-                onPress={() =>
-                  router.push({
-                    pathname: '/clientes/[clienteId]/consultas/[consultaId]',
-                    params: { clienteId, consultaId, problemaId: problema.id },
-                  })
-                }
-              />
-              <Boton titulo="Analizar de nuevo" variante="secundario" chico onPress={analizar} />
-            </View>
-          ) : (
+          {problema ? null : (
             <Seccion titulo="Sin análisis todavía">
               <TextoSuave>
                 Contá el caso por escrito, por voz o con una entrevista, y sumá documentos. El análisis propone el problema
                 jurídico, el camino y las fuentes para que los revises.
               </TextoSuave>
-              <Boton titulo="Analizar un caso" chico onPress={analizar} />
+              <Boton titulo="Empezar el análisis" chico onPress={analizar} />
             </Seccion>
           )}
           {problema && !problema.tablero_estado ? (
             <TextoSuave chico>
-              Todavía no se armó. Abrilo para buscar normas, dictámenes y fallos por voces, sin usar IA. Después la IA
-              analiza los que elijas.
+              Todavía no se analizó. Tocá «Seguir el caso» y la IA busca las normas y los fallos en la Biblioteca.
             </TextoSuave>
           ) : null}
           {problema ? (
@@ -108,7 +93,7 @@ export function Analisis({
                     );
                   })}
                   <Enlace
-                    texto="Abrir la matriz de argumentos"
+                    texto="Ver los argumentos"
                     onPress={() =>
                       router.push({
                         pathname: '/clientes/[clienteId]/consultas/[consultaId]',

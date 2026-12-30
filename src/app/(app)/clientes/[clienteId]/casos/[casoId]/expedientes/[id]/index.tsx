@@ -213,22 +213,6 @@ export default function DetalleExpediente() {
               ) : null}
             </Seccion>
 
-            {/* Historial */}
-            <Seccion titulo="Escritos">
-              <TextoSuave chico>Modelos completados con los datos del expediente, con descarga en Word y PDF.</TextoSuave>
-              <Boton
-                titulo="Ver y armar escritos"
-                variante="secundario"
-                chico
-                onPress={() =>
-                  router.push({
-                    pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]/escritos',
-                    params: { clienteId, casoId, id },
-                  })
-                }
-              />
-            </Seccion>
-
             <Seccion titulo="Historial">
               <SubirDocumento numero={exp.numero} judicial={exp.tipo === 'judicial'} onGuardar={guardarMovimiento} />
               <FormMovimiento judicial={exp.tipo === 'judicial'} onGuardar={guardarMovimiento} />

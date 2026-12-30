@@ -77,3 +77,12 @@ test('«Falta saber» se separa en renglones sin perder texto', () => {
   // Repetida, una sola vez: se tilda por su texto.
   assert.deepEqual(separarPreguntas('¿Uno? ¿Uno?'), ['¿Uno?']);
 });
+
+test('las preguntas numeradas en un solo renglón se separan', () => {
+  assert.deepEqual(separarPreguntas('1) Cuándo se notificó el rechazo. 2) Si decía que agotaba la vía (Ley 141, inc. 9) y el plazo. 3) Si cubría todos los días.'), [
+    'Cuándo se notificó el rechazo.',
+    'Si decía que agotaba la vía (Ley 141, inc. 9) y el plazo.',
+    'Si cubría todos los días.',
+  ]);
+  assert.deepEqual(separarPreguntas('Si cobró los 2) meses'), ['Si cobró los 2) meses']);
+});

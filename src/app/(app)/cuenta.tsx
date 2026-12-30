@@ -5,12 +5,15 @@ import { Link, router } from 'expo-router';
 import { SeccionCupo } from '@/components/Cupo';
 import { SeccionEstudio } from '@/components/Estudio';
 import { Seccion } from '@/components/secciones';
+import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Pantalla, Tarjeta, TextoSuave } from '@/components/ui';
 import { useVePanel } from '@/lib/administracion';
 import { useAuth } from '@/lib/auth';
-import { DOMINIO_AVISOS, guardarMinutosEstimados, guardarMisDatos, minutosEstimados, misDatos, type MisDatos } from '@/lib/datos';
+import { DOMINIO_AVISOS, guardarMiJurisdiccion, guardarMinutosEstimados, guardarMisDatos, minutosEstimados, misDatos, type MisDatos } from '@/lib/datos';
+import type { Jurisdiccion } from '@/lib/portales/portales';
 import { supabase } from '@/lib/supabase';
+import { anotarMiJurisdiccion, useMiJurisdiccion } from '@/lib/useMiJurisdiccion';
 
 export default function Cuenta() {
   const { sesion } = useAuth();
@@ -23,9 +26,9 @@ export default function Cuenta() {
       <Tarjeta>
         {nombre ? <TextoSuave>{nombre}</TextoSuave> : null}
         <TextoSuave>{sesion?.user.email}</TextoSuave>
-        <TextoSuave chico>Jurisdicción: Tierra del Fuego</TextoSuave>
       </Tarjeta>
       {vePanel ? <Boton titulo="Panel de administración" onPress={() => router.push('/administracion')} /> : null}
+      {sesion ? <MiProvincia userId={sesion.user.id} /> : null}
       {sesion ? <SeccionEstudio userId={sesion.user.id} /> : null}
       {sesion ? <DatosParaEscritos userId={sesion.user.id} /> : null}
       <SeccionCupo />
@@ -50,6 +53,33 @@ export default function Cuenta() {
         Política de privacidad
       </Link>
     </Pantalla>
+  );
+}
+
+/** Con ella arrancan los casos, los expedientes y los cálculos nuevos. Cada caso puede tener otra. */
+function MiProvincia({ userId }: { userId: string }) {
+  const leida = useMiJurisdiccion();
+  const [elegida, setElegida] = useState<Jurisdiccion | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function cambiar(j: Jurisdiccion) {
+    setElegida(j);
+    setError(null);
+    try {
+      await guardarMiJurisdiccion(userId, j);
+      anotarMiJurisdiccion(userId, j);
+    } catch (e) {
+      setElegida(null);
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  return (
+    <Seccion titulo="Dónde trabajás">
+      <TextoSuave chico>Con esta provincia arrancan tus casos, expedientes y cálculos de plazos nuevos. En cada caso podés elegir otra.</TextoSuave>
+      <SelectorJurisdiccion etiqueta="Provincia" valor={elegida ?? leida} onCambio={cambiar} />
+      {error ? <Aviso texto={error} /> : null}
+    </Seccion>
   );
 }
 

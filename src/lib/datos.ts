@@ -9,9 +9,11 @@ import type { MovimientoDeCaso } from './caso';
 import type { ClienteDeLista } from './clientes';
 import { etapaDelPaso, type Guia } from './etapas';
 import { hoyISO, sumarDias } from './fechas';
+import { juntar } from './juntar-problemas';
 import type { DatosDelEscrito } from './escritos/completar';
 import type { ParaAgendar } from './que-hacer';
 import type { AvisoPortal } from './portales/avisos';
+import type { Jurisdiccion } from './portales/portales';
 import { interpretarMovimiento, type MovimientoIA, type MovimientoPropuesto } from './kayen/movimiento';
 import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
 import { calcularCaducidad, valoresParaEscrito, type EstadoCaducidad, type TipoProceso } from './plazos/caducidad';
@@ -192,6 +194,35 @@ export async function paraContactar(clienteId: string) {
   return { casos: o(casos) as unknown as (Caso & { problemas: Datos[] })[], sinCaso: o(problemas) as unknown as Datos[] };
 }
 
+/**
+ * Lo mismo, de los clientes que están a la vista: hay que saberlo antes de que
+ * toquen «WhatsApp». De un cliente que no se pidió devuelve null, no «sin cuidados».
+ */
+export async function paraContactarA(ids: string[]) {
+  type Datos = Pick<Problema, 'titulo' | 'hechos' | 'pretension'>;
+  const [casos, problemas] = await Promise.all([
+    todas<Caso & { problemas: Datos[] }>((a, b) =>
+      supabase.from('casos').select('*, problemas(titulo, hechos, pretension)').in('cliente_id', ids).order('id').range(a, b),
+    ),
+    todas<Datos & { consultas: { cliente_id: string } }>((a, b) =>
+      supabase
+        .from('problemas')
+        .select('titulo, hechos, pretension, consultas!inner(cliente_id)')
+        .in('consultas.cliente_id', ids)
+        .is('caso_id', null)
+        .neq('estado', 'descartado')
+        .order('id')
+        .range(a, b),
+    ),
+  ]);
+  return {
+    de: (clienteId: string) =>
+      ids.includes(clienteId)
+        ? { casos: casos.filter((c) => c.cliente_id === clienteId), sinCaso: problemas.filter((p) => p.consultas.cliente_id === clienteId) }
+        : null,
+  };
+}
+
 /** Guarda en la audiencia qué pasó, solo si no decía nada. */
 export async function completarAudiencia(movimientoId: string, descripcion: string) {
   const r = await supabase.from('movimientos').update({ descripcion }).eq('id', movimientoId).is('descripcion', null).select('id');
@@ -215,9 +246,10 @@ function consultaClientesConPendientes() {
     .from('clientes')
     .select(
       '*, casos(id, titulo, etapa, tipo, paso, pasos_hechos, fecha_inicio, materia, contraparte, resultado, fecha_cierre, ' +
-        'expedientes(id, numero, caratula, movimientos(fecha, titulo)), vencimientos(titulo, fecha, norma), ' +
+        'expedientes(id, tipo, numero, caratula, movimientos(fecha, titulo)), vencimientos(titulo, fecha, norma), ' +
         'tareas(titulo, fecha, created_at), notas(created_at), entrevistas(titulo, fecha_entrevista)), ' +
-        'consultas(id, titulo, fecha, analisis_estado, problemas(id, estado))',
+        'consultas(id, titulo, fecha, analisis_estado, caso_id, ' +
+        'problemas(id, estado, caso_id, camino, tablero_estado, documentos, documentos_recibidos, problema_escritos(presentado_el)))',
     )
     .eq('casos.vencimientos.cumplido', false)
     .eq('casos.tareas.hecha', false)
@@ -225,7 +257,15 @@ function consultaClientesConPendientes() {
 }
 
 export async function clientesConPendientes(): Promise<ClienteDeLista[]> {
-  return o(await consultaClientesConPendientes().order('nombre')) as unknown as ClienteDeLista[];
+  // De cada expediente alcanza el último movimiento: con cientos de casos, traerlos todos hace lenta la lista.
+  return todas<ClienteDeLista>((a, b) =>
+    consultaClientesConPendientes()
+      .order('fecha', { referencedTable: 'casos.expedientes.movimientos', ascending: false })
+      .limit(1, { referencedTable: 'casos.expedientes.movimientos' })
+      .order('nombre')
+      .order('id')
+      .range(a, b),
+  );
 }
 
 export async function clienteConPendientes(id: string): Promise<ClienteDeLista | null> {
@@ -456,7 +496,7 @@ export async function crearConsulta(datos: { cliente_id: string; titulo: string;
   return o<Consulta>(await supabase.from('consultas').insert(datos).select().single());
 }
 
-export async function actualizarConsulta(id: string, datos: Partial<Pick<Consulta, 'titulo' | 'fecha' | 'relato'>>) {
+export async function actualizarConsulta(id: string, datos: Partial<Pick<Consulta, 'titulo' | 'fecha' | 'relato' | 'jurisdiccion'>>) {
   o(await supabase.from('consultas').update(datos).eq('id', id).select('id'));
 }
 
@@ -489,6 +529,18 @@ export async function guardarDocumentosRecibidos(problemaId: string, documentos:
 /** Corrige lo que la IA entendió del problema. */
 export async function corregirProblema(id: string, d: Pick<Problema, 'titulo' | 'hechos' | 'pretension' | 'contraparte'>) {
   o(await supabase.from('problemas').update(d).eq('id', id).select('id'));
+}
+
+/** Pasa al primero lo que tenían los demás, con sus respuestas, y saca a los demás. */
+export async function juntarProblemas(ps: Problema[], respuestas: RespuestaProblema[]): Promise<void> {
+  const [uno, ...otros] = ps;
+  const ids = otros.map((x) => x.id);
+  const suyas = respuestas.filter((r) => ids.includes(r.problema_id));
+  o(await supabase.from('problemas').update(juntar(ps)).eq('id', uno.id).select('id'));
+  if (suyas.length > 0) {
+    await guardarRespuestas(uno.id, suyas.map(({ pregunta, respuesta, origen, sin_dato, pasaje, ubicacion }) => ({ pregunta, respuesta, origen, sin_dato, pasaje, ubicacion })));
+  }
+  o(await supabase.from('problemas').update({ estado: 'descartado' }).in('id', ids).select('id'));
 }
 
 /** Guarda qué opción eligió el abogado en los pasos que eran una decisión. */
@@ -686,8 +738,11 @@ export async function pedirRedaccion(datos: {
   paso?: string | null;
   indicaciones?: string | null;
   argumentos?: PedidoArgumentos | null;
+  /** La cuenta que hizo la app, para que el escrito la copie. */
+  liquidacion?: string | null;
 }): Promise<string> {
-  const { data, error } = await supabase.functions.invoke('analizar-consulta', {
+  // Con argumentos elegidos a mano, el pedido va a la función anterior.
+  const { data, error } = await supabase.functions.invoke(datos.argumentos ? 'analizar-consulta' : 'redactar-escrito', {
     body: {
       accion: 'redactar',
       problema_id: datos.problemaId,
@@ -696,6 +751,7 @@ export async function pedirRedaccion(datos: {
       paso: datos.paso ?? null,
       indicaciones: datos.indicaciones ?? null,
       argumentos: datos.argumentos ?? null,
+      liquidacion: datos.liquidacion ?? null,
     },
   });
   if (error) {
@@ -712,6 +768,13 @@ export async function pedirRedaccion(datos: {
   const id = (data as { escrito_id?: string } | null)?.escrito_id;
   if (!id) throw new Error('El servidor no devolvió el escrito.');
   return id;
+}
+
+/** Las fechas, los montos y los horarios que la IA encuentra en el caso. La cuenta la hace la app. */
+export async function leerDatosLiquidacion(problemaId: string): Promise<Record<string, unknown>> {
+  const { data, error } = await supabase.functions.invoke('redactar-escrito', { body: { accion: 'datos_liquidacion', problema_id: problemaId } });
+  if (error || !data?.datos) throw new Error('La IA no pudo leer los datos del caso. Cargalos acá abajo.');
+  return data.datos as Record<string, unknown>;
 }
 
 export async function obtenerEscritoProblema(id: string): Promise<EscritoProblema | null> {
@@ -896,11 +959,18 @@ export async function crearConsultaParaAnalizar(datos: {
   );
 }
 
-/** Consultas del cliente (o del caso) que se pueden seguir analizando. */
-export async function consultasParaAnalizar(clienteId: string, casoId?: string | null): Promise<Consulta[]> {
-  let q = supabase.from('consultas').select('*').eq('cliente_id', clienteId);
-  if (casoId) q = q.eq('caso_id', casoId);
-  return o(await q.order('fecha', { ascending: false }).order('created_at', { ascending: false }).limit(10));
+/** El caso recién abierto que todavía no tiene relato, audios, documentos ni análisis. */
+export async function consultaSinEmpezar(clienteId: string, casoId: string | null, titulo: string): Promise<string | null> {
+  const q = supabase
+    .from('consultas')
+    .select('id, entrevistas(id), consulta_documentos(id)')
+    .eq('cliente_id', clienteId)
+    .eq('titulo', titulo)
+    .is('relato', null)
+    .is('analisis_estado', null);
+  const r = await (casoId ? q.eq('caso_id', casoId) : q.is('caso_id', null));
+  const lista = o(r) as unknown as { id: string; entrevistas: unknown[]; consulta_documentos: unknown[] }[];
+  return lista.find((c) => c.entrevistas.length === 0 && c.consulta_documentos.length === 0)?.id ?? null;
 }
 
 export type EntrevistaDeCliente = Pick<
@@ -1093,9 +1163,10 @@ export async function obtenerExpediente(id: string): Promise<Expediente | null> 
 export async function datosParaExpediente(casoId: string) {
   const [caso, problema] = await Promise.all([
     obtenerCaso(casoId),
-    supabase.from('problemas').select('camino').eq('caso_id', casoId).limit(1).maybeSingle(),
+    // Con «*», la consulta trae su jurisdicción si la base ya la tiene.
+    supabase.from('problemas').select('camino, consultas(*)').eq('caso_id', casoId).limit(1).maybeSingle(),
   ]);
-  return { caso, problema: o(problema) as Pick<Problema, 'camino'> | null };
+  return { caso, problema: o(problema) as (Pick<Problema, 'camino'> & { consultas: Pick<Consulta, 'jurisdiccion'> | null }) | null };
 }
 
 export async function crearExpediente(casoId: string, datos: DatosExpediente): Promise<Expediente> {
@@ -1340,7 +1411,7 @@ export async function expedientesYCasos() {
   };
 }
 
-type ExpedienteDeCedula = Pick<Expediente, 'caratula' | 'numero' | 'organismo' | 'tipo' | 'rol_cliente'>;
+type ExpedienteDeCedula = Pick<Expediente, 'caratula' | 'numero' | 'organismo' | 'tipo' | 'rol_cliente' | 'jurisdiccion'>;
 type CasoDeCedula = Pick<Caso, 'titulo' | 'contraparte'> & {
   /** Id del cliente, o los datos de uno nuevo. */
   cliente: string | Pick<Cliente, 'nombre' | 'tipo'>;
@@ -1654,6 +1725,28 @@ export async function honorariosDeCliente(clienteId: string): Promise<DatosHonor
   };
 }
 
+/** De a mil, que es lo máximo que devuelve la base por vez: un saldo con cobros de menos estaría mal. */
+async function todas<T>(pagina: (desde: number, hasta: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
+  const filas: T[] = [];
+  for (;;) {
+    const r = await pagina(filas.length, filas.length + 999);
+    if (r.error) throw new Error(r.error.message);
+    const nuevas = (r.data ?? []) as T[];
+    filas.push(...nuevas);
+    if (nuevas.length < 1000) return filas;
+  }
+}
+
+/** Lo que hace falta para decir cómo paga cada cliente. A la secretaría la base no le devuelve nada. */
+export async function honorariosDeTodos(mes: string): Promise<Pick<DatosHonorarios, 'acuerdos' | 'cobros' | 'registros'>> {
+  const [acuerdos, cobros, registros] = await Promise.all([
+    todas<AcuerdoHonorarios>((a, b) => supabase.from('acuerdos_honorarios').select('*').order('id').range(a, b)),
+    todas<Cobro>((a, b) => supabase.from('cobros').select('*').order('id').range(a, b)),
+    todas<RegistroTiempo>((a, b) => supabase.from('registros_tiempo').select('*').gte('fecha', `${mes}-01`).order('id').range(a, b)),
+  ]);
+  return { acuerdos, cobros, registros };
+}
+
 export type DatosAcuerdo = Pick<
   AcuerdoHonorarios,
   'cliente_id' | 'caso_id' | 'modalidad' | 'moneda' | 'monto' | 'cuotas' | 'horas_incluidas' | 'consultas_incluidas' | 'porcentaje' | 'desde' | 'hasta' | 'notas'
@@ -1794,6 +1887,25 @@ export async function misDatos(userId: string): Promise<MisDatos> {
 
 export async function guardarMisDatos(userId: string, datos: MisDatos) {
   o(await supabase.from('perfiles').update(datos).eq('id', userId).select('id'));
+}
+
+/** La provincia donde trabaja el abogado: con ella nacen sus casos nuevos. */
+export async function miJurisdiccion(userId: string): Promise<Jurisdiccion> {
+  const r = o(await supabase.from('perfiles').select('jurisdiccion').eq('id', userId).maybeSingle()) as { jurisdiccion: Jurisdiccion } | null;
+  return r?.jurisdiccion ?? 'tdf';
+}
+
+export async function guardarMiJurisdiccion(userId: string, jurisdiccion: Jurisdiccion) {
+  o(await supabase.from('perfiles').update({ jurisdiccion }).eq('id', userId).select('id'));
+}
+
+/** La del expediente del caso de la consulta, que manda sobre la elegida en la entrevista. Null si no hay expediente. */
+export async function jurisdiccionDelExpediente(casoIds: string[]): Promise<Jurisdiccion | null> {
+  if (casoIds.length === 0) return null;
+  const r = o(
+    await supabase.from('expedientes').select('jurisdiccion').in('caso_id', casoIds).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+  ) as { jurisdiccion: Jurisdiccion } | null;
+  return r?.jurisdiccion ?? null;
 }
 
 /** Lo que ya está cargado y puede ir en un escrito del caso. No sale del dispositivo hacia la IA. */
