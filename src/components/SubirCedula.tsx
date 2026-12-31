@@ -22,16 +22,10 @@ function nombreDelArchivo(archivos: LecturaCedula['archivos'], i: number): strin
   return iguales.length > 1 ? `${nombre} ${iguales.indexOf(archivos[i]) + 1}` : nombre;
 }
 
-/**
- * «Subí la cédula»: la IA del servidor lee la cédula (PDF o foto) y la
- * pantalla completa el expediente, qué se notifica y la fecha. El abogado revisa todo
- * antes de agendar; el vencimiento lo calcula siempre el motor de plazos.
- */
-export function SubirCedula({
+/** Elige y lee los archivos. Lo usan «Subí la cédula» y el aviso de que el plazo está en la resolución. */
+export function useLectorDeCedula({
   inicial,
   lectura,
-  leidos,
-  esDeTdf,
   provincias,
   alLeer,
 }: {
@@ -39,23 +33,19 @@ export function SubirCedula({
   inicial?: ArchivoCompartido | null;
   /** Lo último que se leyó. */
   lectura: LecturaCedula | null;
-  /** Los archivos de esa lectura, para sumarles otros. */
-  leidos: ArchivoCompartido[];
-  /** Las reglas y los avisos de la lectura son de Tierra del Fuego: en otra provincia no se muestran. */
-  esDeTdf: boolean;
   /** Donde trabaja el abogado. */
   provincias: string[];
-  alLeer: (l: LecturaCedula, archivos: ArchivoCompartido[]) => void;
+  /** `suma`: es la misma cédula, con otro archivo más. */
+  alLeer: (l: LecturaCedula, archivos: ArchivoCompartido[], suma: boolean) => void;
 }) {
   const [leyendo, setLeyendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nombre, setNombre] = useState<string | null>(null);
-  const [conDetalle, setConDetalle] = useState(false);
   const yaLeido = useRef(false);
   const enCurso = useRef<AbortController | null>(null);
 
   /** El primero es la cédula. */
-  async function leer(archivos: ArchivoCompartido[]) {
+  async function leer(archivos: ArchivoCompartido[], suma: boolean) {
     if (!(await confirmarGasto(GASTOS.cedula))) return;
     setError(null);
     setLeyendo(true);
@@ -64,7 +54,7 @@ export function SubirCedula({
     enCurso.current = pedido;
     try {
       const l = await leerCedula(archivos, provincias, pedido.signal);
-      if (!pedido.signal.aborted) alLeer(l, archivos);
+      if (!pedido.signal.aborted) alLeer(l, archivos, suma);
     } catch (e) {
       if (!pedido.signal.aborted) setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -75,7 +65,7 @@ export function SubirCedula({
   useEffect(() => {
     if (inicial && !lectura && !yaLeido.current) {
       yaLeido.current = true;
-      void leer([inicial]);
+      void leer([inicial], false);
     }
     // Solo al montar, con el archivo compartido.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -102,8 +92,82 @@ export function SubirCedula({
       setError(`Se pueden leer hasta ${MAX_ARCHIVOS} archivos juntos.`);
       return;
     }
-    await leer(todos);
+    await leer(todos, anteriores.length > 0);
   }
+
+  return { leyendo, nombre, error, cancelar, elegir };
+}
+export type LectorDeCedula = ReturnType<typeof useLectorDeCedula>;
+
+export const tituloSumar = (l: LecturaCedula) => (l.archivos.filter((a) => a.clase === 'resolucion').length > 1 ? 'Sumar las resoluciones' : 'Sumar la resolución');
+
+/** Abrir la resolución enlazada y sumarla a la lectura. */
+export function SumarResolucion({ lectura, leidos, lector }: { lectura: LecturaCedula; leidos: ArchivoCompartido[]; lector: LectorDeCedula }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {lectura.archivos.map((a, i) =>
+        a.clase === 'resolucion' ? <Boton key={a.url} titulo={nombreDelArchivo(lectura.archivos, i)} variante="secundario" chico onPress={() => Linking.openURL(a.url)} /> : null,
+      )}
+      <Boton titulo={tituloSumar(lectura)} chico cargando={lector.leyendo} onPress={() => lector.elegir(leidos)} />
+    </View>
+  );
+}
+
+/** Va arriba de todo cuando la cédula no dice ningún plazo. */
+export function PlazoEnLaResolucion({ falta, ...p }: { falta: 'aparte' | 'ninguno'; lectura: LecturaCedula; leidos: ArchivoCompartido[]; lector: LectorDeCedula }) {
+  const cuantas = p.lectura.archivos.filter((a) => a.clase === 'resolucion').length;
+  const enlazada = cuantas > 0;
+  const varias = cuantas > 1;
+  return (
+    <Tarjeta urgente style={{ gap: 10 }}>
+      <Text style={{ fontSize: 18, lineHeight: 24, fontWeight: '700', color: color.urgente }}>
+        {falta === 'ninguno' ? 'No encontramos el plazo en lo que subiste' : enlazada ? `La cédula no dice el plazo: falta leer ${varias ? `las ${cuantas} resoluciones` : 'la resolución'}` : 'La cédula no dice el plazo'}
+      </Text>
+      {falta === 'aparte' && enlazada ? (
+        <View style={{ gap: 2 }}>
+          <TextoSuave>La cédula trae solo {varias ? 'los enlaces y la app no puede abrirlos' : 'el enlace y la app no puede abrirlo'}, porque Kayen pide tu usuario. Faltan tres pasos:</TextoSuave>
+          <TextoSuave>1. Abrí {varias ? 'cada resolución' : 'la resolución'} con el botón de acá abajo y entrá con tu usuario.</TextoSuave>
+          <TextoSuave>2. Bajá {varias ? 'los PDF' : 'el PDF'}.</TextoSuave>
+          <TextoSuave>3. Volvé acá, tocá «{tituloSumar(p.lectura)}» y elegí {varias ? 'todos juntos' : 'ese PDF'}.</TextoSuave>
+          <TextoSuave>Ahí leemos los plazos. Lo que ya completaste queda como está.</TextoSuave>
+        </View>
+      ) : (
+        <TextoSuave>
+          {falta === 'ninguno'
+            ? 'Fijate si falta sumar la resolución que lo fija. Si no, escribí vos los días.'
+            : 'Suele estar en la resolución que la acompaña. Sumala acá y leemos los plazos: lo que ya completaste queda como está.'}
+        </TextoSuave>
+      )}
+      <SumarResolucion {...p} />
+    </Tarjeta>
+  );
+}
+
+/**
+ * «Subí la cédula»: la IA del servidor lee la cédula (PDF o foto) y la
+ * pantalla completa el expediente, qué se notifica y la fecha. El abogado revisa todo
+ * antes de agendar; el vencimiento lo calcula siempre el motor de plazos.
+ */
+export function SubirCedula({
+  lector,
+  lectura,
+  leidos,
+  esDeTdf,
+  avisaArriba,
+}: {
+  lector: LectorDeCedula;
+  /** Lo último que se leyó. */
+  lectura: LecturaCedula | null;
+  /** Los archivos de esa lectura, para sumarles otros. */
+  leidos: ArchivoCompartido[];
+  /** Las reglas y los avisos de la lectura son de Tierra del Fuego: en otra provincia no se muestran. */
+  esDeTdf: boolean;
+  /** La resolución ya se ofrece en el aviso de arriba. */
+  avisaArriba: boolean;
+}) {
+  const { leyendo, nombre, error, cancelar, elegir } = lector;
+  const [conDetalle, setConDetalle] = useState(false);
+  const enlazados = (lectura?.archivos ?? []).flatMap((a, i) => (avisaArriba && a.clase === 'resolucion' ? [] : [{ ...a, nombre: nombreDelArchivo(lectura!.archivos, i) }]));
 
   return (
     <Tarjeta style={{ gap: 10 }}>
@@ -159,18 +223,20 @@ export function SubirCedula({
           {avisosPara(lectura.avisos, esDeTdf).map((a) => (
             <Aviso key={a} texto={a} tono="primario" />
           ))}
-          {lectura.archivos.length > 0 ? (
+          {enlazados.length > 0 ? (
             <View style={{ gap: 6, alignItems: 'flex-start' }}>
               <Rotulo>Lo que acompaña la cédula</Rotulo>
-              <TextoSuave chico>Se abre en Kayen, con tu usuario. Si lo bajás, lo podés sumar a la lectura.</TextoSuave>
+              <TextoSuave chico>
+                {leidos.length > 1 ? `Leímos ${leidos.length} archivos. Los que no hayas sumado no se leyeron.` : 'Son enlaces: todavía no los leímos.'} Se abren en Kayen, con tu usuario. Bajalos y sumalos acá para que los leamos.
+              </TextoSuave>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {lectura.archivos.map((a, i) => (
-                  <Boton key={a.url} titulo={nombreDelArchivo(lectura.archivos, i)} variante="secundario" chico onPress={() => Linking.openURL(a.url)} />
+                {enlazados.map((a) => (
+                  <Boton key={a.url} titulo={a.nombre} variante="secundario" chico onPress={() => Linking.openURL(a.url)} />
                 ))}
               </View>
             </View>
           ) : null}
-          {leidos.length > 0 ? (
+          {leidos.length > 0 && !avisaArriba ? (
             <View style={{ flexDirection: 'row' }}>
               <Boton titulo="Sumar la resolución o la demanda" variante="secundario" chico onPress={() => elegir(leidos)} />
             </View>

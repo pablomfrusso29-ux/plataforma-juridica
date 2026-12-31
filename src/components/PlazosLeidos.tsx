@@ -56,6 +56,8 @@ export function usePlazosLeidos({
   const [escrito, setEscrito] = useState<Record<string, Partial<Escrito>>>({});
   const [sinTareas, setSinTareas] = useState<string[]>([]);
   const [agregados, setAgregados] = useState<PlazoLeido[]>([]);
+  /** Se leyó de nuevo con otro archivo: lo contestado era sobre los plazos de antes. */
+  const reiniciar = () => setEscrito((x) => Object.fromEntries(Object.entries(x).filter(([id]) => id.startsWith('mio-'))));
   const lista = [...paraConfirmar(leidos), ...agregados];
 
   const valores = (p: PlazoLeido): Omit<Escrito, 'parte'> & { parte: ParteDelPlazo | null } => ({
@@ -218,6 +220,7 @@ export function usePlazosLeidos({
     resumen,
     faltantes,
     tareas,
+    reiniciar,
     escrito: plan.escrito,
     vencimientos: plan.vencimientos.map(({ titulo, fecha, plazo_dias, tipo_dias, norma, desde }) => ({ titulo, fecha, plazo_dias, tipo_dias, norma, desde })),
   };

@@ -7,7 +7,7 @@ import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
 import { Renglon } from '@/components/Renglon';
 import { SelectorDePlazo, usePlazo } from '@/components/SelectorDePlazo';
 import { usePlazosLeidos } from '@/components/PlazosLeidos';
-import { SubirCedula } from '@/components/SubirCedula';
+import { PlazoEnLaResolucion, SubirCedula, SumarResolucion, tituloSumar, useLectorDeCedula } from '@/components/SubirCedula';
 import { useExpedienteNuevo, type CargadoEnLaApp } from '@/components/ExpedienteNuevo';
 import { Recorrido } from '@/components/Recorrido';
 import { color } from '@/components/tema';
@@ -47,7 +47,7 @@ import { agendarCedula, expedientesYCasos, vencimientosDelCaso, type CedulaCarga
 import { desdeCuandoCorre, diasEscritos, preguntaQueFecha, sinAvisoElectronico, type QueFecha } from '@/lib/cedula/electronica';
 import { respuestaSegura, tiposDelRegimen, ubicarEnRegimen } from '@/lib/cedula/provincias';
 import { acompanaDemanda, expedienteDeLectura, mismoExpediente, movimientoDeCedula, procesoDeLectura, yaAgendado } from '@/lib/cedula/expediente';
-import type { LecturaCedula } from '@/lib/cedula/lectura';
+import { plazoQueFalta, type LecturaCedula } from '@/lib/cedula/lectura';
 import { tomarCompartido, type ArchivoCompartido } from '@/lib/compartido';
 import { analizarElCaso } from '@/lib/empezar-caso';
 import { MODELOS } from '@/lib/escritos/modelos';
@@ -89,7 +89,7 @@ export function LlegoCedula({ expedienteInicial, compartida }: { expedienteInici
       <Pantalla titulo="Llegó una cédula">{error ? <Aviso texto={error} /> : <Cargando />}</Pantalla>
     );
   }
-  // Cada lectura arma la pantalla de nuevo, con lo que se leyó ya puesto.
+  // Cada cédula arma la pantalla de nuevo, con lo que se leyó ya puesto. Al sumarle la resolución queda lo ya completado.
   return (
     <Flujo
       key={leida?.n ?? 0}
@@ -98,7 +98,7 @@ export function LlegoCedula({ expedienteInicial, compartida }: { expedienteInici
       archivo={archivo}
       lectura={leida?.l ?? null}
       leidos={leida?.archivos ?? []}
-      alLeer={(l, archivos) => setLeida((x) => ({ l, archivos, n: (x?.n ?? 0) + 1 }))}
+      alLeer={(l, archivos, suma) => setLeida((x) => ({ l, archivos, n: (x?.n ?? 0) + (suma ? 0 : 1) }))}
     />
   );
 }
@@ -116,7 +116,7 @@ function Flujo({
   archivo: ArchivoCompartido | null;
   lectura: LecturaCedula | null;
   leidos: ArchivoCompartido[];
-  alLeer: (l: LecturaCedula, archivos: ArchivoCompartido[]) => void;
+  alLeer: (l: LecturaCedula, archivos: ArchivoCompartido[], suma: boolean) => void;
 }) {
   const escritorio = useEscritorio();
   const { height: alto } = useWindowDimensions();
@@ -179,6 +179,7 @@ function Flujo({
   const misProvincias = [...new Set([...(mia ? [mia] : []), ...datos.expedientes.map((e) => e.jurisdiccion)])];
   const [provinciaNueva, setProvinciaNueva] = useState<Jurisdiccion | null>(lectura?.jurisdiccion ?? null);
   const jurisdiccionNueva = provinciaNueva ?? mia ?? 'tdf';
+  const lector = useLectorDeCedula({ inicial: archivo, lectura, provincias: misProvincias, alLeer });
   const nuevo = useExpedienteNuevo(datos, {
     jurisdiccion: jurisdiccionNueva,
     inicial: { caratula: '', numero: '', organismo: '', ...leido, tipo: (proceso === 'administrativo' || regimenElegido?.endsWith('-administrativo')) ? 'administrativo' : 'judicial' },
@@ -224,6 +225,32 @@ function Flujo({
     notificacion: notificacion && (notificacion <= hoy || elegirQueFecha) ? notificacion : null,
     hoy,
   });
+  // Se sumó la resolución: entra lo nuevo y queda lo que ya se había completado.
+  const [aplicada, setAplicada] = useState(lectura);
+  if (lectura && lectura !== aplicada) {
+    setAplicada(lectura);
+    const id = elegido ?? alEmpezar;
+    if (!elegido) setElegido(alEmpezar);
+    if (id === NUEVO) {
+      if (!procesoElegido) setProceso(fueroLeido);
+      if (!regimenElegido) setRegimen(reglaDeOtra?.regimenId ?? null);
+    }
+    const u = ubicar(id);
+    if (u) {
+      cambiarTipo(u.tipoId);
+      setSugerida(u.sugerida ?? false);
+      setRespuesta(respuestaUbicada(u));
+      setOpcion(u.opcion);
+    }
+    if (lectura.plazos.length > 0) setDias('');
+    if (!fecha.trim() && (lectura.fechaDisponible || lectura.fechaNotificacion)) {
+      setFecha(formatoCorto(lectura.fechaDisponible ?? lectura.fechaNotificacion));
+      setQueFecha(lectura.fechaDisponible ? 'disponible' : 'notificada');
+    }
+    if (!queNotifican.trim() || (aplicada && queNotifican === movimientoDeCedula(aplicada).titulo)) setQueNotifican(movimientoDeCedula(lectura).titulo);
+    setAMano(false);
+    varios.reiniciar();
+  }
   const cruda = 'falta' in corre
     ? corre
     : porLista
@@ -271,6 +298,10 @@ function Flujo({
 
   const faltaFecha = !fecha.trim() && (enLista || !!tipo || porLista) ? 'Poné la fecha de notificación.' : null;
   const faltaPropuesta = 'falta' in propuesta ? (!elegido ? null : tipo || porLista || (jurisdiccion !== 'tdf' && !deOtra) ? propuesta.falta : 'Elegí qué te notifican.') : null;
+  /** La cédula no dice el plazo: primero se ofrece sumar la resolución; escribir los días queda como segunda opción. */
+  const falta = lectura ? plazoQueFalta(lectura, leidos.length) : null;
+  const opcionElegida = opcionesTipo[opcion];
+  const sinPlazo = falta === 'aparte' && !!elegido && !enLista && (porLista ? !plazo.reglaId : !tipo || (respuesta >= 0 && !opcionElegida?.reglaId && !opcionElegida?.audiencia && !dias.trim()));
   /** Todo lo que falta para agendar, junto, para no descubrirlo de a uno. */
   const faltantes = enLista ? [...new Set([
     faltaExpediente,
@@ -280,7 +311,9 @@ function Flujo({
   ])].filter((x) => x !== null) : [
     faltaExpediente,
     respuesta < 0 && tipo?.pregunta ? `Contestá: ${tipo.pregunta}` : null,
-    faltaFecha ?? (respuesta < 0 && tipo ? null : faltaPropuesta),
+    ...(sinPlazo
+      ? [`${tituloSumar(lectura!)}: la cédula no dice el plazo y tendría que estar ahí. Si no podés, ${porLista ? 'elegilo de la lista' : tipo ? 'escribí vos los días' : 'elegí qué te notifican'}.`, faltaFecha]
+      : [faltaFecha ?? (respuesta < 0 && tipo ? null : faltaPropuesta)]),
   ].filter((x) => x !== null);
 
   function cambiarTipo(id: string | null) {
@@ -436,7 +469,8 @@ function Flujo({
 
   const formulario = (
     <>
-      <SubirCedula inicial={archivo} lectura={lectura} leidos={leidos} esDeTdf={(elegido ? jurisdiccion : (mia ?? 'tdf')) === 'tdf'} provincias={misProvincias} alLeer={alLeer} />
+      {falta && lectura ? <PlazoEnLaResolucion falta={falta} lectura={lectura} leidos={leidos} lector={lector} /> : null}
+      <SubirCedula lector={lector} lectura={lectura} leidos={leidos} esDeTdf={(elegido ? jurisdiccion : (mia ?? 'tdf')) === 'tdf'} avisaArriba={!!falta} />
       <Tarjeta style={{ gap: 12 }}>
         <Subtitulo>¿En qué expediente?</Subtitulo>
         {expediente ? (
@@ -653,6 +687,7 @@ function Flujo({
           {faltantes.map((f) => (
             <TextoSuave key={f}>• {f}</TextoSuave>
           ))}
+          {sinPlazo && lectura ? <SumarResolucion lectura={lectura} leidos={leidos} lector={lector} /> : null}
         </Tarjeta>
       ) : null}
       {repetidos.map((repetido) => (
@@ -707,6 +742,7 @@ function Flujo({
           {faltantes.map((f) => (
             <TextoSuave key={f}>• {f}</TextoSuave>
           ))}
+          {sinPlazo && lectura ? <SumarResolucion lectura={lectura} leidos={leidos} lector={lector} /> : null}
         </View>
       ) : null}
       <Boton titulo="Ver qué hacer" deshabilitado={faltantes.length > 0} onPress={() => setPaso('propuesta')} />
