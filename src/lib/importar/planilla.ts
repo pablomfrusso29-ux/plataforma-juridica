@@ -4,7 +4,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
 /** `n` es el número de fila en la planilla, para que el abogado la encuentre. */
-export type Fila = { n: number; celdas: string[]; /** La planilla la trajo mal separada. */ aviso?: string; corrida?: boolean };
+export type Fila = { n: number; celdas: string[]; /** La planilla la trajo mal separada. */ aviso?: string; corrida?: boolean; /** Los hipervínculos, por columna: la celda puede decir «Abrir». */ enlaces?: Record<number, string>; /** Las celdas con renglones, sin juntarlos. */ saltos?: Record<number, string> };
 export type Hoja = { nombre: string; filas: Fila[] };
 
 export const MAX_BYTES_PLANILLA = 10 * 1024 * 1024;
@@ -13,7 +13,7 @@ const MAX_BYTES_ABIERTA = 80 * 1024 * 1024;
 export class PlanillaIlegible extends Error {}
 
 export function leerPlanilla(datos: Uint8Array, nombre: string): Hoja[] {
-  if (datos.length > MAX_BYTES_PLANILLA) throw new PlanillaIlegible('La planilla pesa más de 10 MB. Dejá solo la hoja con las causas.');
+  if (datos.length > MAX_BYTES_PLANILLA) throw new PlanillaIlegible('La planilla pesa más de 10 MB. Dejá solo las hojas que vas a importar.');
   if (datos.length === 0) throw new PlanillaIlegible('El archivo está vacío.');
   // Se mira el contenido: el nombre puede mentir.
   if (datos[0] === 0x50 && datos[1] === 0x4b) return conFilas(leerXlsx(datos));
@@ -36,6 +36,11 @@ function conFilas(hojas: Hoja[]): Hoja[] {
 
 /** Los saltos de línea dentro de una celda pasan a ser espacios. */
 const limpia = (t: string) => t.replace(/[\s\u00a0]+/g, ' ').trim();
+/** Un historial escrito en una sola celda se separa por renglones. */
+function conSaltos(crudas: string[]): Pick<Fila, 'saltos'> {
+  const s = crudas.flatMap((t, k) => (t && /\S\s*\n\s*\S/.test(t) ? [[k, t] as const] : []));
+  return s.length ? { saltos: Object.fromEntries(s) } : {};
+}
 
 // --- CSV ------------------------------------------------------------------------
 
@@ -112,7 +117,7 @@ export function leerCsv(texto: string): Fila[] {
   const cuantos = filas.slice(0, 15).map((f) => f.celdas.length);
   const ancho = cuantos.find((n, i) => n > 1 && cuantos.slice(i).filter((x) => x === n).length * 2 >= cuantos.length - i) ?? Math.max(...cuantos, 1);
   return filas.map((f) => {
-    if (f.celdas.length === ancho || f.celdas.length === 1) return { n: f.n, celdas: f.celdas.map(limpia) };
+    if (f.celdas.length === ancho || f.celdas.length === 1) return { n: f.n, celdas: f.celdas.map(limpia), ...conSaltos(f.celdas) };
     // Sin comillas, «GOMEZ, MARTIN c/ …» queda partida en dos y corre las columnas.
     const unidas: string[] = [];
     for (const c of f.celdas) {
@@ -123,7 +128,7 @@ export function leerCsv(texto: string): Fila[] {
       return { n: f.n, celdas: unidas.map(limpia), aviso: 'Tenía una coma sin comillas: la app volvió a unir el texto partido.' };
     }
     // Con menos columnas y «;», al final faltan celdas vacías; con «,» no se sabe.
-    if (f.celdas.length < ancho && sep !== ',') return { n: f.n, celdas: f.celdas.map(limpia) };
+    if (f.celdas.length < ancho && sep !== ',') return { n: f.n, celdas: f.celdas.map(limpia), ...conSaltos(f.celdas) };
     return { n: f.n, celdas: f.celdas.map(limpia), corrida: true };
   });
 }
@@ -175,15 +180,35 @@ function numero(v: string): string {
   return Number.isInteger(n) ? n.toLocaleString('en-US', { useGrouping: false }) : String(Number(n.toPrecision(15))).replace('.', ',');
 }
 
+/** «fila:columna» → a dónde lleva. Excel guarda el destino aparte de la celda. */
+function hipervinculos(xml: string, relaciones: string): Map<string, string> {
+  const destinos = new Map([...etiquetas(relaciones, 'Relationship')].map((r) => [atributo(r.attrs, 'Id'), atributo(r.attrs, 'Target') ?? '']));
+  const lista = new Map<string, string>();
+  for (const h of etiquetas(xml, 'hyperlink')) {
+    const id = atributo(h.attrs, '(?:\\w+:)?id');
+    const base = (id && destinos.get(id)) || '';
+    // Sin destino es un salto a otra celda del mismo libro.
+    if (!base) continue;
+    const ancla = atributo(h.attrs, 'location');
+    const url = ancla && !base.includes('#') ? `${base}#${ancla}` : base;
+    const [desde, hasta = desde] = (atributo(h.attrs, 'ref') ?? '').split(':');
+    const [f1, f2] = [desde, hasta].map((x) => Number(x.replace(/\D/g, '')));
+    const [c1, c2] = [desde, hasta].map(columna);
+    if ((f2 - f1 + 1) * (c2 - c1 + 1) > 20_000) continue;
+    for (let f = f1; f <= f2; f++) for (let c = c1; c <= c2; c++) lista.set(`${f}:${c}`, url);
+  }
+  return lista;
+}
+
 export function leerXlsx(datos: Uint8Array): Hoja[] {
   let total = 0;
   let zip: Record<string, Uint8Array>;
   try {
     zip = unzipSync(datos, {
       filter: (f) => {
-        if (!/^\/?xl\/(workbook|styles|sharedStrings|_rels\/|worksheets\/[^/]+$)/i.test(f.name)) return false;
+        if (!/^\/?xl\/(workbook|styles|sharedStrings|_rels\/|worksheets\/(_rels\/)?[^/]+$)/i.test(f.name)) return false;
         total += f.originalSize;
-        if (total > MAX_BYTES_ABIERTA) throw new PlanillaIlegible('La planilla es demasiado grande. Dejá solo la hoja con las causas.');
+        if (total > MAX_BYTES_ABIERTA) throw new PlanillaIlegible('La planilla es demasiado grande. Dejá solo las hojas que vas a importar.');
         return true;
       },
     });
@@ -224,20 +249,26 @@ export function leerXlsx(datos: Uint8Array): Hoja[] {
     const destino = rutas.get(atributo(attrs, '(?:\\w+:)?id')) ?? '';
     const xml = parte(destino.startsWith('/') ? destino.slice(1) : `xl/${destino}`);
     if (!xml) return [];
+    const enlaces = hipervinculos(xml, parte(`xl/${destino.replace(/^\/?xl\//, '')}`.replace(/([^/]+)$/, '_rels/$1.rels')));
     const filas: Fila[] = [];
     let n = 0;
     for (const f of etiquetas(xml, 'row')) {
       n = Number(atributo(f.attrs, 'r') ?? n + 1);
-      const celdas: string[] = [];
+      const crudas: string[] = [];
       let k = -1;
       for (const c of etiquetas(f.dentro, 'c')) {
         const ref = atributo(c.attrs, 'r');
         k = ref ? columna(ref) : k + 1;
         if (k > 200) break;
-        while (celdas.length < k) celdas.push('');
-        celdas[k] = limpia(valor(c.attrs, c.dentro));
+        while (crudas.length < k) crudas.push('');
+        crudas[k] = valor(c.attrs, c.dentro);
+        // =HYPERLINK("https://…","Abrir")
+        const formula = /^\s*HYPERLINK\(\s*"([^"]+)"/i.exec(texto([...etiquetas(c.dentro, 'f')][0]?.dentro ?? ''));
+        if (formula) enlaces.set(`${n}:${k}`, formula[1]);
       }
-      filas.push({ n, celdas });
+      const celdas = crudas.map(limpia);
+      const suyos = celdas.flatMap((_, i) => (enlaces.has(`${n}:${i}`) ? [[i, enlaces.get(`${n}:${i}`)!] as const] : []));
+      filas.push({ n, celdas, ...(suyos.length ? { enlaces: Object.fromEntries(suyos) } : {}), ...conSaltos(crudas) });
     }
     return [{ nombre: atributo(attrs, 'name') ?? 'Hoja', filas }];
   });
