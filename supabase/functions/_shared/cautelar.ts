@@ -277,7 +277,7 @@ export const INSTRUCCIONES_TRASLADO = `Sos abogado de un estudio argentino. A tu
 - no_se_contesta: lo que está en los papeles y alguien podría creer que también hay que contestar ahora. por_que: con lo que dice la providencia.
 - otros_plazos: los demás plazos que fija la providencia, para quién corre cada uno. No los mezcles con el del traslado.
 - notificacion: AAAA-MM-DD, el día en que se notificó a nuestra parte, solo si surge de una cédula o constancia. La fecha de la providencia no es la de la notificación. Si no surge, vacío.
-- avisos: hasta 5, cortos: papeles que se contradicen, una providencia que remite a otra que no está, dudas sobre qué se contesta. No calcules vencimientos.
+- avisos: hasta 5, cortos: papeles que se contradicen, una providencia que remite a otra que no está, dudas sobre qué se contesta. De los papeles marcados solo_el_comienzo no digas que falta lo que no ves: el resto está y se lee después. No calcules vencimientos.
 
 Usá solo lo que dicen los papeles y no cites normas que no estén en ellos. ${MATERIAL}`;
 
@@ -324,18 +324,19 @@ pedidos: cada medida que pide la actora, por separado, con su página y la respu
 puntos: uno por cada fundamento del pedido. No juntes en uno argumentos distintos.
 - requisito: ilegitimidad (que el acto es nulo o manifiestamente ilegítimo, verosimilitud del derecho), dano (grave, irreparable, peligro en la demora), interes_publico, recaudos (si pidió antes la suspensión en sede administrativa, si probó lo que afirma), contracautela, otro.
 - Si la ley admite la suspensión por vías distintas, analizá cada una: que falte una no contesta la otra.
-- dice: lo que sostiene la actora, fiel. Si el pedido lo dice en una línea y remite a otro capítulo, buscá ahí el desarrollo y contestá eso. cita: una frase textual corta de la demanda. pagina: de la demanda. tramos: los números T que cubre.
+- dice: lo que sostiene la actora, fiel. Si el pedido lo dice en una línea y remite a otro capítulo, buscá ahí el desarrollo y contestá eso. cita: una frase textual corta de la demanda, que se entienda sola. pagina: de la demanda. tramos: los números T que cubre.
 - respuesta: el argumento concreto, con hechos y páginas, para este estado del juicio. No entres al fondo más de lo necesario para mostrar que el vicio no es manifiesto, y no des por ciertos hechos ajenos.
-- apoyos: de dónde sale: papel (su número), pagina y cita textual copiada de esa página. Sin apoyo en los papeles, dejalo vacío.
+- apoyos: de dónde sale: papel (su número), pagina y cita textual copiada de esa página, con sentido completo: si la oración sigue en el renglón siguiente, seguila hasta donde termina la idea. Sin apoyo en los papeles, dejalo vacío.
 - fuentes: las normas de la lista que la fundan («F2»).
 - falta: si los papeles no alcanzan para contestarlo, qué documento o dato haría falta y dónde puede estar. Mirá también si está en otro de los papeles que te paso. Vacío si nada.
 - Sumá también lo que la actora no dijo y juega a favor: un requisito que no trata o no prueba, un pasaje de sus propios papeles que la contradice.
 
 formales: los números T que son títulos, fórmulas o transcripciones sin argumento.
 
-alertas: los riesgos, solo para el abogado; no van en el escrito. Leé los papeles con ojo crítico, como los va a leer la otra parte y como los va a leer el tribunal, y anotá todo lo que un abogado experimentado querría saber antes de firmar: lo que juega en contra, lo que no está probado o no está tratado en los papeles, lo que no coincide entre ellos, lo que hay que verificar o conseguir y lo que se está por desaprovechar. No te limites a los argumentos de la actora. Cada una con donde (papel y página) y grave si puede cambiar el resultado. Hasta 12, de la más grave a la menos grave.
+alertas: los riesgos, solo para el abogado; no van en el escrito. Leé los papeles con ojo crítico, como los va a leer la otra parte y como los va a leer el tribunal, y anotá todo lo que un abogado experimentado querría saber antes de firmar: lo que juega en contra, lo que no está probado o no está tratado en los papeles, lo que no coincide entre ellos, lo que hay que verificar o conseguir y lo que se está por desaprovechar. No te limites a los argumentos de la actora. Cada una con donde (papel y página) y grave si puede cambiar el resultado. Fijate si el acto y sus informes dicen algo sobre cada requisito de la cautelar: lo que no traten, avisalo, porque la respuesta va a tener que salir de otro lado. Hasta 12, de la más grave a la menos grave.
+- El vencimiento lo calcula la aplicación, con la feria y los días inhábiles: no digas que puede estar vencido ni cuentes días.
 
-decisiones: lo que tiene que resolver el abogado porque cambia el escrito, hasta 5. Cada una con por_que, dos o tres opciones con su efecto en el escrito, y recomendada (la posición, desde 1). No preguntes lo que ya surge de los papeles.
+decisiones: lo que tiene que resolver el abogado porque cambia el escrito, hasta 5. Cada una con por_que, dos o tres opciones con su efecto en el escrito, y recomendada (la posición, desde 1). No preguntes lo que ya surge de los papeles. Si contestar un punto obliga a admitir una omisión o un error de nuestra parte, o a ofrecer una medida menor en subsidio, tiene que ser una de ellas.
 
 Reglas:
 - Usá solo los papeles y las normas que te paso. Nunca inventes hechos, fallos ni artículos. Si un papel cita un fallo, no lo uses como propio: no está controlado.
@@ -379,7 +380,7 @@ Contenido:
 - Es la contestación de una cautelar: no contestes el fondo, no hagas negativas generales de los hechos de la demanda y no consientas la admisión de la demanda ni ningún hecho. Discutí el fondo solo en lo necesario para mostrar que el vicio no es manifiesto.
 - Cada vía legal para suspender se contesta por separado.
 - Usá solo los hechos de los papeles. Citá la página cuando ayude, con el nombre común del documento (por ejemplo «pág. 12 del informe»), no el nombre del archivo.
-- Entre comillas va solo lo copiado letra por letra de los pasajes que te paso. Si resumís, sin comillas.
+- Entre comillas va solo lo copiado letra por letra de los pasajes que te paso. Si resumís, sin comillas. Si un pasaje está cortado y no se entiende solo, contalo con tus palabras: nunca completes una cita ni expliques en el escrito que está cortada.
 - Si falta un dato necesario, poné [completar: qué falta] en su lugar. No afirmes un hecho y le pongas la marca al lado. Nunca inventes datos.
 - No afirmes que se presenta en término si no te paso la fecha de notificación: ahí va [completar: fecha de notificación]. No calcules el vencimiento.
 - A las personas nombralas por su rol. No atribuyas mala fe ni descalifiques.
@@ -554,6 +555,8 @@ export function controlarEscrito(s: EscritoDeCautelar, d: { mapa: MapaDeCautelar
   const junto: PapelLeido = { id: '', nombre: '', paginas: [...d.papeles.flatMap((p) => [...p.paginas, '']), ...d.fuentes.flatMap((f) => [f.texto, ''])] };
   const dudosas = [...new Set(entreComillas(r.cuerpo))].filter((c) => !ubicarCita(c, junto, null).controlada);
   if (dudosas.length) avisos.push(`Confirmá: ${dudosas.length === 1 ? 'esta frase va' : 'estas frases van'} entre comillas y no la encontré igual en los papeles: ${dudosas.map((c) => `«${c.length > 140 ? `${c.slice(0, 140)}…` : c}»`).join('; ')}. Copiala del original o sacale las comillas.`);
+  const cortadas = [...new Set(entreComillas(r.cuerpo))].filter((c) => /\s(el|la|los|las|un|una|su|sus|de|del|a|al|en|con|por|para|que|y|o|n[°º.]*)$/i.test(c.trim()));
+  if (cortadas.length) avisos.push(`Confirmá: ${cortadas.length === 1 ? 'esta cita quedó cortada' : 'estas citas quedaron cortadas'}: ${cortadas.map((c) => `«…${c.slice(-80)}»`).join('; ')}. Completala con el original.`);
   const pendientes = decisionesTomadas(d.mapa, d.cambios).filter((x) => !x.eligio);
   if (pendientes.length) avisos.push(`Confirmá: no elegiste en ${pendientes.map((x) => `«${x.pregunta}»`).join('; ')}. El escrito siguió lo recomendado.`);
   if (!d.notificado) avisos.push('Falta la fecha de notificación. Completala con la cédula y controlá el vencimiento.');

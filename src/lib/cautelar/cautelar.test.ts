@@ -27,6 +27,7 @@ import {
   type LecturaDeCautelar,
   type SalidaDelMapa,
 } from '../../../supabase/functions/_shared/cautelar';
+import { normasNombradas } from '../../../supabase/functions/_shared/normas-nombradas';
 import { modeloDelVencimiento } from '../ficha-expediente';
 import { MODELOS } from '../escritos/modelos';
 import { buscarPlazo } from '../plazos';
@@ -146,6 +147,14 @@ test('el control del escrito: marcas, comillas, normas y decisiones', () => {
   assert.doesNotMatch(avisos, /«no acompañó ninguna/);
   assert.match(avisos, /no elegiste/);
   assert.match(avisos, /fecha de notificación/);
+});
+
+test('una cita cortada se avisa, y un importe no pasa por artículo', () => {
+  const mapa = { pedidos: [], puntos: [], alertas: [], decisiones: [], sueltos: [], avisos: [] } as unknown as Parameters<typeof controlarEscrito>[1]['mapa'];
+  const control = (cuerpo: string) => controlarEscrito({ sumilla: '', cuerpo, avisos: [] }, { mapa, cambios: null, papeles: CASO, fuentes: [], notificado: '2026-11-09' }).avisos.join(' ');
+  assert.match(control('Dice que «La cédula administrativa se dejó en el».'), /quedó cortada/);
+  assert.doesNotMatch(control('Dice que «La cédula administrativa se dejó en el anterior».'), /cortada/);
+  assert.deepEqual(normasNombradas('los arts. 7 y 10 ($6.707.546,73) y la Ley provincial N.º 141'), ['art 7', 'art 10', 'ley 141']);
 });
 
 test('las leyes que nombran los papeles, con sus artículos', () => {
