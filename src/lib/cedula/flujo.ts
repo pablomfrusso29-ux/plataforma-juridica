@@ -454,6 +454,8 @@ export type Entrada = {
   /** Fechas ISO; null si lo escrito no es una fecha. */
   notificacion: string | null;
   audiencia: string | null;
+  /** Día en que se dictó la resolución: solo para los plazos que corren desde ahí (correDesdeElDictado). */
+  dictado?: string | null;
   hora: string;
   electronica: boolean;
   /** Días que fija la cédula o que escribe el abogado; null si no puso nada. */
@@ -515,6 +517,9 @@ function reglaDe(id: string, regimen?: Regimen) {
   };
 }
 
+/** En algunos plazos la ley cuenta desde que se dictó la resolución y no desde que se notificó. */
+export const correDesdeElDictado = (o: Opcion | undefined): boolean => !!o?.reglaId && !!buscarPlazo(o.reglaId)?.regla.desde.startsWith('que se dicta');
+
 /** Qué hay que hacer y hasta cuándo, o qué dato falta para saberlo. */
 export function proponer(e: Entrada): { falta: string } | Propuesta {
   const respuesta = respuestasDe(e.tipo, e.proceso)[e.respuesta];
@@ -525,6 +530,11 @@ export function proponer(e: Entrada): { falta: string } | Propuesta {
   if (e.notificacion > e.hoy && !e.regimen) return { falta: 'La fecha de notificación no puede ser posterior a hoy.' };
   if (opcion.audiencia && !e.audiencia) return { falta: 'Escribí el día de la audiencia como dd/mm/aaaa.' };
   if (opcion.audiencia && e.audiencia! < e.notificacion) return { falta: 'La audiencia no puede ser anterior a la notificación.' };
+
+  const dictado = e.regimen && correDesdeElDictado(opcion);
+  if (dictado && !e.dictado) return { falta: 'Este plazo corre desde que se dictó la resolución, no desde que te notificaron. Escribí esa fecha como dd/mm/aaaa.' };
+  if (dictado && e.dictado! > e.notificacion) return { falta: 'La resolución no puede ser posterior a la notificación.' };
+  const desde = dictado ? e.dictado! : e.notificacion;
 
   const cargada = opcion.reglaId ? reglaDe(opcion.reglaId, e.regimen) : null;
   const regla = cargada?.regla ?? null;
@@ -541,13 +551,14 @@ export function proponer(e: Entrada): { falta: string } | Propuesta {
   const calculo = opcion.audiencia
     ? null
     : e.regimen
-      ? calcularPlazo({ notificacion: e.notificacion, dias: dias!, regimen: e.regimen, tipoDias })
+      ? calcularPlazo({ notificacion: desde, dias: dias!, regimen: e.regimen, tipoDias })
       : calcularPlazo({ notificacion: e.notificacion, dias: dias!, fuero });
   const vence = calculo?.vencimiento ?? e.audiencia!;
   // Los días escritos a mano solo cuentan como «otro plazo» si son distintos de los de la norma.
   const deLaCedula = !!calculo && (!regla || dias !== regla.dias);
 
   const avisos = [...(e.tipo.avisos ?? []), ...(respuesta.avisos ?? [])];
+  if (dictado) avisos.push('Se contó desde el día en que se dictó la resolución, no desde la notificación.');
   if (opcion.aviso) avisos.push(opcion.aviso);
   avisos.push(...(e.tipo.avisosPorCaratula ?? []).filter((x) => x.caratula.test(e.caratula)).map((x) => x.aviso));
   if (e.regimen && regla?.nota) avisos.push(regla.nota);

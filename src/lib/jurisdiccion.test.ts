@@ -29,8 +29,9 @@ test('las instrucciones de la IA no dan por hecha una provincia', () => {
     const fn = leer(`supabase/functions/${f}/index.ts`);
     const textos = [...fn.matchAll(/const INSTRUCCIONES\w* = `([\s\S]*?)`;/g)].map((m) => m[1]);
     assert.ok(textos.length > 0, f);
-    // La de las cédulas solo aclara de dónde son los plazos que se le ofrecen.
-    for (const t of textos) assert.doesNotMatch(t.replace('Son plazos de Tierra del Fuego:', ''), /Tierra del Fuego|Superior Tribunal/, f);
+    // La de las cédulas nombra todas las justicias para reconocer cuál notifica, y aclara de dónde son los plazos que llegan sin nombrarla.
+    const permitido = ['tdf (Tierra del Fuego), nacion (', 'Los que no nombran ninguna son de Tierra del Fuego.'];
+    for (const t of textos) assert.doesNotMatch(permitido.reduce((x, y) => x.replace(y, ''), t), /Tierra del Fuego|Superior Tribunal/, f);
     assert.doesNotMatch(fn, /Jurisdicción: Tierra del Fuego/);
   }
 });

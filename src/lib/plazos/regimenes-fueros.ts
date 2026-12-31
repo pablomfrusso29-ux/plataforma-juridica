@@ -30,6 +30,8 @@ const ccaMza = saij('Código Procesal Administrativo Mendoza (Ley 3918)', '3918-
 const labMza = saij('Código Procesal Laboral Mendoza (Ley 2144)', '2144-123456789-0abc-defg-441-2000mvorpyel');
 const famMza = saij('Código Procesal de Familia Mendoza (Ley 9120)', '9120-123456789-0abc-defg-021-9000mvorpyel');
 
+const supletorio = (f: Fuente, ley: string): Fuente => ({ ...f, norma: `${f.norma}, aplicable por el ${ley}` });
+
 const A = 'la notificación del acto';
 const PRUEBA = 'la notificación de la vista de la prueba';
 const DENEGATORIA = 'la notificación de la denegatoria';
@@ -46,7 +48,8 @@ const NACION_LABORAL: Regimen = {
     'Si el demandado vive fuera de la Ciudad, el plazo para contestar se amplía un día cada 100 km (art. 68): no está sumado.',
     ASUETOS,
   ],
-  reglas: armar('nac-lab', lnt, [
+  reglas: [
+    ...armar('nac-lab', lnt, [
     ['contestacion', 'Contestar demanda laboral', 10, D, 'art. 68', 'En el mismo escrito van las excepciones y la prueba.'],
     ['subsanar', 'Subsanar los defectos de la demanda laboral', 3, 'la notificación de la intimación', 'art. 67', 'Si no se subsana, se tiene por no presentada.'],
     ['traslado-responde', 'Contestar el traslado del responde y sus documentos, laboral', 3, T, 'art. 71'],
@@ -64,8 +67,17 @@ const NACION_LABORAL: Regimen = {
     ['apelacion-interlocutoria', 'Apelar una interlocutoria o providencia simple, laboral', 3, R, 'art. 117', 'Se interpone sin fundar. Se funda al apelar la sentencia definitiva.'],
     ['contestar-agravios', 'Contestar agravios, laboral', 3, T, 'art. 119'],
     ['queja', 'Queja por apelación denegada, laboral', 3, DENEGATORIA, 'art. 129', 'Vale para la sentencia definitiva y las cautelares. Las apelaciones diferidas tienen su propia forma (art. 111).'],
+    ['queja-diferida', 'Recurrir la denegatoria de una apelación diferida, laboral', 3, DENEGATORIA, 'art. 111', 'Alcanza con manifestarlo en el expediente. Se funda junto con la apelación de la sentencia definitiva.'],
     ['ejecutivo-excepciones', 'Excepciones en el juicio ejecutivo laboral', 3, 'la notificación de la citación', 'art. 140'],
-  ]),
+    ]),
+    ...armar('nac-lab', (a) => supletorio(cpccn(a), 'art. 155 de la Ley 18.345'), [
+      ['reposicion', 'Recurso de reposición, laboral', 3, R, 'art. 239', 'Procede contra providencias simples (art. 238). Si se dictó en una audiencia, se plantea ahí mismo.'],
+      ['contestar-reposicion', 'Contestar el traslado de la reposición, laboral', 3, T, 'art. 240'],
+      ['extraordinario', 'Recurso extraordinario federal, laboral', 10, S, 'art. 257', 'Va fundado como pide el art. 15 de la Ley 48.'],
+      ['contestar-extraordinario', 'Contestar el recurso extraordinario federal, laboral', 10, T, 'art. 257'],
+    ]),
+    ...armar('nac-lab', cpccn, [['queja-csjn', 'Queja ante la Corte Suprema, laboral', 5, DENEGATORIA, 'arts. 285 y 282', 'Sumá la ampliación por distancia si corresponde.']]),
+  ],
 };
 
 const CABA_ADMINISTRATIVO: Regimen = {
@@ -173,6 +185,8 @@ const PBA_LABORAL: Regimen = {
       ['contestacion', 'Contestar demanda laboral', 10, D, 'art. 33', 'En el mismo escrito van las excepciones, la prescripción, la reconvención y toda la prueba (art. 34).'],
       ['subsanar', 'Subsanar los defectos de la demanda laboral', 5, 'la notificación de la intimación', 'art. 32', 'Si no se subsana, se tiene por no presentada.'],
       ['traslado-responde', 'Contestar el traslado de la contestación o de las excepciones, laboral', 5, T, 'art. 34'],
+      ['contestacion-reconvencion', 'Contestar la reconvención y ofrecer prueba, laboral', 10, T, 'art. 34'],
+      ['pericia', 'Pedir explicaciones o impugnar la pericia, laboral', 5, T, 'art. 44', 'El juez puede fijar un plazo mayor. Si no se contesta, se pierde el derecho a impugnarla.'],
       ['nulidad', 'Plantear la nulidad de un acto, laboral', 5, 'el conocimiento del acto', 'art. 14'],
       ['hechos-nuevos', 'Denunciar hechos nuevos, laboral', 5, 'la notificación de la audiencia de vista de causa', 'art. 52'],
       ['liquidacion', 'Observar la liquidación, laboral', 5, 'la notificación de la liquidación', 'art. 59', 'No interrumpe el plazo para recurrir la sentencia.'],
@@ -184,6 +198,7 @@ const PBA_LABORAL: Regimen = {
       ['inaplicabilidad', 'Recurso de inaplicabilidad de ley, laboral', 10, S, 'art. 279', 'Controlá el monto mínimo, de 500 jus por actor, y sus excepciones (Ley 15.057, art. 82).'],
       ['nulidad-extraordinaria', 'Recurso extraordinario de nulidad, laboral', 10, S, 'arts. 297 y 279'],
       ['inconstitucionalidad', 'Recurso extraordinario de inconstitucionalidad, laboral', 10, S, 'arts. 300 y 279'],
+      ['queja-scba', 'Queja ante la Suprema Corte, laboral', 5, DENEGATORIA, 'art. 292', 'Sumá la ampliación por distancia si corresponde.'],
     ]),
   ],
 };
@@ -240,8 +255,6 @@ const CORDOBA_ADMINISTRATIVO: Regimen = {
   ], 'habiles_administrativos'),
 };
 
-const supletorio = (f: Fuente, ley: string): Fuente => ({ ...f, norma: `${f.norma}, aplicable por el ${ley}` });
-
 const CORDOBA_CONTENCIOSO: Regimen = {
   id: 'cba-contencioso',
   jurisdiccion: 'cordoba',
@@ -282,6 +295,8 @@ const CORDOBA_LABORAL: Regimen = {
   reglas: armar('cba-lab', labCba, [
     ['contestacion-abreviado', 'Contestar demanda, procedimiento laboral abreviado', 6, D, 'art. 83 quater', 'En el mismo escrito van las excepciones y la prueba. No admite reconvención.'],
     ['traslado-abreviado', 'Contestar excepciones y ampliar la prueba, laboral abreviado', 3, T, 'art. 83 quater'],
+    ['apelacion-abreviado', 'Apelar la sentencia del procedimiento laboral abreviado', 5, S, 'art. 83 septies', 'Se presenta fundado. En el abreviado solo se apela la sentencia.'],
+    ['contestar-agravios-abreviado', 'Contestar agravios o adherir, laboral abreviado', 5, T, 'art. 83 septies'],
     ['contestacion-reconvencion', 'Contestar la reconvención, laboral', 3, T, 'art. 51'],
     ['ofrecer-prueba', 'Ofrecer la prueba, juicio laboral común', 6, 'la notificación del emplazamiento', 'art. 52'],
     ['incidente', 'Contestar un incidente, laboral', 3, T, 'art. 31'],
@@ -390,11 +405,12 @@ const MENDOZA_LABORAL: Regimen = {
   gracia: GRACIA_MZA('art. 108 de la Ley 2144'),
   avisos: [
     'La ampliación por distancia para contestar la demanda (art. 45) no está sumada: es de un día cada 100 km.',
-    'La aclaratoria (art. 78) y la reposición (art. 83) corren desde que se dictó la resolución, no desde que te notificaron: poné esa fecha.',
+    'La aclaratoria (art. 78) y la reposición (art. 83) corren desde que se dictó la resolución, no desde que te notificaron: contalas desde esa fecha.',
     ELECTRONICOS_MZA,
     ASUETOS,
   ],
-  reglas: armar('mza-lab', labMza, [
+  reglas: [
+    ...armar('mza-lab', labMza, [
     ['contestacion', 'Contestar demanda laboral', 8, D, 'art. 45', 'En el mismo escrito van las defensas, las excepciones y la reconvención (art. 46).'],
     ['traslado-responde', 'Ampliar la prueba por hechos nuevos de la contestación, laboral', 3, T, 'art. 47'],
     ['traslado-reconvencion', 'Contestar la reconvención o las excepciones, laboral', 6, T, 'art. 47'],
@@ -407,7 +423,16 @@ const MENDOZA_LABORAL: Regimen = {
     ['apelacion-administrativa', 'Apelar una resolución de la autoridad laboral administrativa', 10, R, 'art. 84'],
     ['apelacion-multa', 'Apelar una multa de la autoridad laboral administrativa', 3, R, 'art. 104'],
     ['queja-multa', 'Ir directo a la cámara si no conceden la apelación de la multa laboral', 2, DENEGATORIA, 'art. 105'],
-  ]),
+    ]),
+    ...armar('mza-lab', (a) => supletorio(mza(a), 'art. 88 de la Ley 2144'), [
+      ['monitorio-oposicion', 'Oponerse a la sentencia monitoria laboral', 5, 'la notificación de la sentencia monitoria', 'art. 235.I', 'No se puede fundar solo en las cuentas: eso se discute en la liquidación (Ley 2144, art. 88.III).'],
+      ['monitorio-traslado', 'Contestar la oposición en el monitorio laboral', 5, T, 'art. 236.I'],
+    ]),
+    ...armar('mza-lab', (a) => supletorio(mza(a), 'art. 85 de la Ley 2144'), [
+      ['extraordinario', 'Recurso extraordinario provincial, laboral', 15, S, 'art. 146.III', 'La sentencia laboral no se apela (Ley 2144, art. 85). No confíes en que la aclaratoria interrumpe el plazo: no lo hace en los casos del mismo artículo.'],
+      ['contestar-extraordinario', 'Contestar el recurso extraordinario provincial, laboral', 15, T, 'art. 149.I'],
+    ]),
+  ],
 };
 
 const MENDOZA_FAMILIA: Regimen = {

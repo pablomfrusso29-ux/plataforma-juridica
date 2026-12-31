@@ -26,6 +26,7 @@ import {
   useEscritorio,
 } from '@/components/ui';
 import {
+  correDesdeElDictado,
   datosDeProceso,
   movimientoDe,
   NOMBRE_PROCESO,
@@ -152,6 +153,7 @@ function Flujo({
   const [regimenElegido, setRegimen] = useState<string | null>(alEmpezar === NUEVO ? (reglaDeOtra?.regimenId ?? null) : null);
   const [audiencia, setAudiencia] = useState('');
   const [hora, setHora] = useState('');
+  const [dictado, setDictado] = useState('');
   const [dias, setDias] = useState('');
   const [sinTareas, setSinTareas] = useState<string[]>([]);
   const [guardando, setGuardando] = useState(false);
@@ -219,6 +221,7 @@ function Flujo({
         indicaRecursos,
         notificacion,
         audiencia: leerFecha(audiencia),
+        dictado: leerFecha(dictado),
         hora,
         electronica,
         dias: dias.trim() ? Number(dias) : null,
@@ -463,6 +466,15 @@ function Flujo({
               ]}
               valor={queFecha}
               onCambio={setQueFecha}
+            />
+          ) : null}
+          {deOtra && correDesdeElDictado(opcionesTipo[opcion]) ? (
+            <Campo
+              etiqueta="Día en que se dictó la resolución"
+              value={dictado}
+              onChangeText={setDictado}
+              placeholder="dd/mm/aaaa"
+              keyboardType="numbers-and-punctuation"
             />
           ) : null}
           {porLista || !opcionesTipo.length ? null : opcionesTipo[opcion]?.audiencia ? (

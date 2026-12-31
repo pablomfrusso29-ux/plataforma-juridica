@@ -4,60 +4,17 @@
 // en cada código (los artículos están en la Biblioteca).
 //
 // Si el plazo depende del trámite y el expediente no lo dice, se pregunta:
-// ninguna respuesta queda elegida por defecto.
+// ninguna respuesta queda elegida por defecto. Lo laboral está en
+// provincias-laboral.ts.
 import { REGIMENES, REGLAS, type Regimen } from '../plazos';
 import type { TipoProceso } from '../plazos/caducidad';
-import {
-  AVISAR_RECURSO,
-  BORRADOR,
-  DEMANDA,
-  ES_DE_ALIMENTOS,
-  PEDIR_RESPUESTA,
-  PEDIR_VERSION,
-  PRESENTAR,
-  type Opcion,
-  type Respuesta,
-  type TipoNotificacion,
-} from './flujo';
-
-const op = (titulo: string, reglaId: string, modelo?: string, aviso?: string): Opcion => ({ titulo, reglaId, modelo, aviso });
-/** Una respuesta con una sola cosa para hacer. */
-const r = (texto: string, opcion: Opcion, mas: Partial<Respuesta> = {}): Respuesta => ({ texto, opciones: [opcion], ...mas });
-const tipo = (id: string, titulo: string, respuestas: Respuesta[], mas: Partial<TipoNotificacion> = {}): TipoNotificacion => ({
-  id,
-  procesos: ['civil'],
-  titulo,
-  respuestas,
-  tareas: PEDIR_RESPUESTA,
-  despues: PRESENTAR,
-  ...mas,
-});
+import { AVISAR_RECURSO, BORRADOR, DEMANDA, ES_DE_ALIMENTOS, type TipoNotificacion } from './flujo';
+import { ALEGAR, APELABLE, AUDIENCIA, contestar, contestarDemanda, CORTAS, op, PAGO, PERICIA, r, REHACER, SIN_FUNDAR, tipo } from './piezas';
+import { LABORAL } from './provincias-laboral';
 
 const DESALOJO = /\bdesalojo\b/i;
 const NO_SUMARISIMO: TipoProceso[] = ['ordinario', 'sumario', 'ejecutivo', 'ejecucion_especial', 'ejecucion_sentencia'];
 const EJECUTIVOS: TipoProceso[] = ['ejecutivo', 'ejecucion_especial'];
-const APELABLE = 'Antes de apelar, controlá que la resolución sea apelable.';
-const SIN_FUNDAR = 'apelacion-sin-fundar';
-const contestar = (reglaId: string) => op('Contestar el traslado', reglaId, 'contesta-traslado');
-const contestarDemanda = (reglaId: string) => op('Contestar la demanda', reglaId, 'contesta-demanda');
-const REHACER: TipoNotificacion['tareas'] = [['Rehacer la cuenta de la liquidación', 'ya'], BORRADOR];
-const CORTAS: TipoNotificacion['tareas'] = [PEDIR_VERSION, BORRADOR];
-const PAGO: TipoNotificacion['tareas'] = [['Preguntarle al cliente si pagó y pedirle los comprobantes', 'ya'], BORRADOR];
-const ALEGAR: TipoNotificacion['tareas'] = [['Repasar la prueba producida', 'ya'], BORRADOR];
-
-const AUDIENCIA = (avisos: string[] = []): TipoNotificacion =>
-  tipo('audiencia', 'Una audiencia', [{ texto: 'Audiencia', opciones: [{ titulo: 'Ir a la audiencia', audiencia: true }] }], {
-    avisos,
-    tareas: [['Avisarle al cliente y ver si tiene que ir en persona', 'ya'], ['Preparar la audiencia con el cliente', 'borrador']],
-    despues: undefined,
-  });
-
-const PERICIA = (respuestas: Respuesta[], avisos: string[] = []) =>
-  tipo('pericia', 'Un dictamen pericial', respuestas, {
-    pregunta: '¿En qué trámite?',
-    avisos,
-    tareas: [['Mandarle el dictamen al cliente o a su consultor técnico', 'ya'], BORRADOR],
-  });
 
 const NACION: TipoNotificacion[] = [
   tipo(
@@ -447,6 +404,7 @@ const MENDOZA: TipoNotificacion[] = [
 ];
 
 const POR_REGIMEN: Record<string, TipoNotificacion[]> = {
+  ...LABORAL,
   'nac-civil': NACION,
   'pba-civil': PBA,
   'cba-civil': CORDOBA,
@@ -477,12 +435,12 @@ export function ubicarEnRegimen(regimenId: string, reglaId: string): { tipoId: s
 
 const NOMBRE_JUSTICIA: Record<string, string> = { nacion: 'justicia nacional o federal', pba: 'Buenos Aires', cordoba: 'Córdoba', mendoza: 'Mendoza' };
 
-/** Las reglas que se mandan a leer: las de Tierra del Fuego primero y las civiles de las otras. */
+/** Las reglas que se mandan a leer: las de Tierra del Fuego primero y las civiles y laborales de las otras. */
 export function reglasParaLeer(): { id: string; fuero: string; titulo: string; desde: string }[] {
   const otras = Object.entries(POR_REGIMEN).flatMap(([id, tipos]) => {
     const regimen = REGIMENES.find((x) => x.id === id) as Regimen;
     const usadas = new Set(tipos.flatMap((t) => t.respuestas.flatMap((x) => x.opciones.map((o) => o.reglaId))));
-    return regimen.reglas.filter((x) => usadas.has(x.id)).map((x) => ({ id: x.id, fuero: `civil, ${NOMBRE_JUSTICIA[regimen.jurisdiccion]}`, titulo: x.titulo, desde: x.desde }));
+    return regimen.reglas.filter((x) => usadas.has(x.id)).map((x) => ({ id: x.id, fuero: `${id.endsWith('-laboral') ? 'laboral' : 'civil'}, ${NOMBRE_JUSTICIA[regimen.jurisdiccion]}`, titulo: x.titulo, desde: x.desde }));
   });
   return [
     // Los plazos de la Administración para resolver no nacen de una cédula.

@@ -398,7 +398,7 @@ ${PETITORIO}`,
     titulo: 'Interpone apelación (se funda después)',
     fuero: 'civil',
     soloExpediente: true,
-    avisos: ['Es para lo civil y comercial de Nación, Buenos Aires, Córdoba y Mendoza, donde los agravios se presentan más adelante. En Tierra del Fuego usá «Apela sentencia definitiva» o «Apela interlocutoria».'],
+    avisos: ['Es para lo civil y comercial de Nación, Buenos Aires, Córdoba y Mendoza, y para las interlocutorias de la justicia nacional del trabajo, donde los agravios se presentan más adelante. En Tierra del Fuego usá «Apela sentencia definitiva» o «Apela interlocutoria».'],
     campos: [{ clave: 'resolucion', etiqueta: 'Resolución o sentencia', ayuda: 'Fecha y contenido' }],
     sumilla: 'INTERPONE RECURSO DE APELACIÓN.',
     cuerpo: `${ENCABEZADO}
