@@ -40,6 +40,7 @@ const IONICONS = {
   novedades: 'newspaper-outline',
   respaldo: 'save-outline',
   creditos: 'flash-outline',
+  reiterar: 'refresh-outline',
 } satisfies Record<string, ComponentProps<typeof Ionicons>['name']>;
 
 const MATERIAL = {

@@ -57,7 +57,7 @@
     "lint": "expo lint",
     "test:plazos": "node --import tsx --test src/lib/plazos/*.test.ts src/lib/vencimientos.test.ts",
     "test:caso": "node --import tsx --test src/lib/caso.test.ts src/lib/argumentos.test.ts src/lib/filtroFuentes.test.ts",
-    "test:clientes": "node --import tsx --test src/lib/clientes.test.ts src/lib/asuntos.test.ts src/lib/contrato.test.ts src/lib/etapas.test.ts src/lib/enlace-clave.test.ts src/lib/dosPasos.test.ts src/lib/saldoIA.test.ts",
+    "test:clientes": "node --import tsx --test src/lib/seguimiento.test.ts src/lib/clientes.test.ts src/lib/asuntos.test.ts src/lib/contrato.test.ts src/lib/etapas.test.ts src/lib/enlace-clave.test.ts src/lib/dosPasos.test.ts src/lib/saldoIA.test.ts",
     "test:honorarios": "node --import tsx --test src/lib/honorarios.test.ts src/lib/recibos.test.ts",
     "test:catalogo": "node --import tsx --test src/lib/catalogo.test.ts src/lib/ubicarArticulos.test.ts src/lib/gruposNormas.test.ts src/lib/ordenBiblioteca.test.ts src/lib/busquedaBiblioteca.test.ts",
     "test:voces": "node --import tsx --test src/lib/voces.test.ts src/lib/porVoces.test.ts src/lib/marcas.test.ts src/lib/temasDoctrina.test.ts",

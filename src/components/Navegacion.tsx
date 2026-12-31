@@ -13,7 +13,8 @@ import { useEscritorio } from './ui';
 
 type PropsBarra = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
-const ANCHO_BARRA = 92;
+/** «Expedientes» es la etiqueta más larga. */
+const ANCHO_BARRA = 100;
 
 export function BarraPrincipal(props: PropsBarra) {
   const escritorio = useEscritorio();

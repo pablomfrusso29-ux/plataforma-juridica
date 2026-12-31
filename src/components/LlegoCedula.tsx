@@ -41,7 +41,7 @@ import {
   type Proceso,
   type Propuesta,
 } from '@/lib/cedula/flujo';
-import { avisoFueraDeTdf, type Jurisdiccion } from '@/lib/portales/portales';
+import { AVISO_OTRA_JURISDICCION, type Jurisdiccion } from '@/lib/portales/portales';
 import { agendarCedula, expedientesYCasos, type CedulaCargada } from '@/lib/datos';
 import { expedienteDeLectura, mismoNumero, movimientoDeCedula } from '@/lib/cedula/expediente';
 import type { LecturaCedula } from '@/lib/cedula/lectura';
@@ -182,7 +182,7 @@ function Flujo({
           ? proponerPlazo({ regimen: plazo.regimen, regla: plazo.regla, titulo: plazo.titulo, calculado: plazo.calculado, resultado: plazo.resultado, electronica, hoy })
           : { falta: plazo.esOtro && plazo.resultado ? 'Falta la norma del plazo para poder agendarlo.' : 'Elegí el plazo y acá aparece qué hacer.' }
     : jurisdiccion !== 'tdf'
-    ? { falta: avisoFueraDeTdf(jurisdiccion) }
+    ? { falta: AVISO_OTRA_JURISDICCION }
     : tipo
     ? proponer({
         proceso,
