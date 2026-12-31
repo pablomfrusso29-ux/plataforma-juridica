@@ -52,6 +52,7 @@
   "scripts": {
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
+    "test:ingreso": "node --import tsx --test src/lib/dosPasos.test.ts src/lib/enlace-clave.test.ts",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
