@@ -157,6 +157,8 @@ export type DatosCaducidad = {
   promovio: Promotor | null;
   rol_cliente: string | null;
   fecha_inicio: string | null;
+  /** Si vino de una planilla. */
+  importacion_id?: string | null;
   movimientos: MovimientoCaducidad[];
   pausas: Pausa[];
 };
@@ -257,7 +259,8 @@ export function calcularCaducidad(d: DatosCaducidad, hoy: string): EstadoCaducid
   const pasados = d.movimientos.filter((m) => m.fecha <= hoy).sort((a, b) => a.fecha.localeCompare(b.fecha));
   const impulsos: Impulso[] = pasados.filter((m) => m.impulsa === true);
   // La instancia se abre con la demanda (art. 326.5); la fecha de inicio no sirve para un recurso o un incidente.
-  const inicio = d.fecha_inicio;
+  // De un juicio importado no se sabe qué pasó desde la demanda: sin un impulso confirmado falta el dato.
+  const inicio = d.importacion_id && !impulsos.length ? null : d.fecha_inicio;
   if (d.instancia === 'primera' && inicio && inicio <= hoy && !impulsos.some((m) => m.fecha <= inicio)) {
     impulsos.unshift({ fecha: inicio, titulo: null });
   }

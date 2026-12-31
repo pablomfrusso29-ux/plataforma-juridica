@@ -162,6 +162,8 @@ export type Expediente = {
   paso_reiterado_el?: string | null;
   /** Mendoza: cuándo se admitió la prueba o se declaró de puro derecho. */
   prueba_admitida_el?: string | null;
+  /** Si vino de una planilla. No viene si la base todavía no tiene la migración. */
+  importacion_id?: string | null;
   created_at: string;
   updated_at: string;
 };

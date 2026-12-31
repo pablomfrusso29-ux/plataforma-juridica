@@ -30,6 +30,8 @@ const NUMEROS: { id: Numero; rotulo: string; detalle: string; icono: NombreIcono
 type Filtros = { numero: Numero | null; luz: Luz | null; paso: EstadoPaso | null };
 const SIN_FILTRO: Filtros = { numero: null, luz: null, paso: null };
 
+const importar = () => router.push({ pathname: '/importar-causas', params: { nueva: marcaDeEntrada() } });
+
 export default function Expedientes() {
   const { width } = useWindowDimensions();
   const { datos, error, cargando, recargar } = useCarga(juiciosEnSeguimiento);
@@ -71,7 +73,10 @@ export default function Expedientes() {
       barra={<BarraSuperior titulo="Expedientes" bajada="Tus juicios en trámite" />}
       acciones={
         todas.length > 0 ? (
-          <Boton titulo="Pegar proveído" icono="pegar" chico onPress={() => router.push({ pathname: '/proveido', params: { nueva: marcaDeEntrada() } })} />
+          <>
+            <Boton titulo="Pegar proveído" icono="pegar" chico onPress={() => router.push({ pathname: '/proveido', params: { nueva: marcaDeEntrada() } })} />
+            <Boton titulo="Importar planilla" icono="adjunto" variante="secundario" chico onPress={importar} />
+          </>
         ) : null
       }>
       {error ? <Aviso texto={error} /> : null}
@@ -80,9 +85,10 @@ export default function Expedientes() {
       {datos && todas.length === 0 ? (
         <Tarjeta style={{ gap: 8 }}>
           <Subtitulo>Todavía no tenés juicios en trámite</Subtitulo>
-          <TextoSuave>Cuando cargues un expediente judicial en un caso, aparece acá con su semáforo de caducidad y su próximo paso.</TextoSuave>
-          <View style={{ flexDirection: 'row' }}>
+          <TextoSuave>Cuando cargues un expediente judicial en un caso, aparece acá con su semáforo de caducidad y su próximo paso. Si ya los tenés en una planilla, podés traerlos todos juntos.</TextoSuave>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Boton titulo="Ir a Clientes" chico onPress={() => router.navigate('/clientes')} />
+            <Boton titulo="Importar planilla" icono="adjunto" variante="secundario" chico onPress={importar} />
           </View>
         </Tarjeta>
       ) : null}

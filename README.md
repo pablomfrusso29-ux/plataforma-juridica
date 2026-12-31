@@ -216,6 +216,23 @@ Las reglas de Nación, Buenos Aires, CABA, Córdoba y Mendoza están en `src/lib
 
 El paso se guarda en `expedientes.paso*` (migración `20270316000000_proximo_paso_del_expediente.sql`, prueba `supabase/tests/99zzb-proximo-paso.sql`) y también se ve en la ficha del expediente. Pruebas: `npm run test:clientes` y `npm run test:plazos`.
 
+## Importar causas
+
+Expedientes → «Importar planilla» (o Clientes → «Traer mis causas desde una planilla»). Lee Excel (.xlsx) y CSV en el dispositivo, sin IA y sin guardar el archivo; el .xls viejo se rechaza con la indicación de guardarlo como .xlsx. Hasta 10 MB y 1000 causas por vez.
+
+1. **Columnas.** Reconoce cada una por su título y se puede corregir. Solo son obligatorios el cliente y la carátula. Hay una planilla modelo para bajar.
+2. **Revisión.** Separa las listas, las dudosas (una fecha que no existe, un número que Excel convirtió en fecha, una fila sin cliente) y las que ya estaban. Una dudosa no se carga hasta que se resuelve.
+3. **Carga.** Todo o nada, con la función `importar_causas`. «Deshacer» borra lo que entró, salvo los casos en los que ya se trabajó.
+
+Reglas:
+
+- Lo que la planilla no trae queda como «falta». El rol del cliente se toma de la carátula solo cuando el cliente figura de un lado, y la pantalla lo avisa.
+- En un juicio importado, la fecha de inicio no cuenta como impulso: sin «Último impulso», queda sin semáforo. La columna «Último movimiento» tampoco cuenta hasta que se confirme.
+- Un cliente que ya existe se reutiliza y sus datos no se tocan. Un expediente repetido no se carga de nuevo.
+- Los vencimientos futuros entran con «(importado, sin controlar)». Los pasados, el monto, la etapa y las columnas no reconocidas van a una nota del caso.
+
+Código en `src/lib/importar/` y `src/components/importar/`. **Orden para publicar: la migración `20270317000000_importar_causas.sql` y después la app**; sin la migración, la pantalla avisa y no deja importar. Pruebas: `npm run test:importar` y `supabase/tests/99zzc-importar-causas.sql`. Capturas en `docs/capturas/importar-causas/`.
+
 ## Pegar proveído
 
 Desde «Expedientes» o desde el historial de un expediente (`src/components/PegarProveido.tsx`, ruta `/proveido`), el abogado pega el texto que copió del portal o de un correo.
