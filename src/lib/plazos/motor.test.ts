@@ -139,7 +139,7 @@ describe('reglas', () => {
 
   it('cada regla de las Leyes 141 y 133 abre la página de su artículo, y el artículo dice esos días', () => {
     const enLetras: Record<number, string> = {
-      5: 'cinco (5)', 10: 'diez (10)', 15: 'quince (15)', 30: 'treinta (30)', 45: 'cuarenta y cinco (45)', 90: 'noventa (90)',
+      3: 'tres (3)', 5: 'cinco (5)', 10: 'diez (10)', 15: 'quince (15)', 30: 'treinta (30)', 45: 'cuarenta y cinco (45)', 90: 'noventa (90)',
     };
     let controladas = 0;
     for (const r of REGLAS) {

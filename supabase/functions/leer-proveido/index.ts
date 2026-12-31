@@ -1,6 +1,6 @@
 // Función del servidor: lee un proveído que el abogado pegó del portal o de un correo.
 //
-//   { expediente_id, texto }
+//   { expediente_id, texto, reglas?: [{ id, fuero, titulo, desde, norma? }] }
 //     Devuelve { lectura } con el movimiento y el próximo paso propuestos. No
 //     escribe nada en el expediente: lo guarda la app cuando el abogado confirma.
 //
@@ -12,6 +12,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
+import { leerReglas, listaDeReglas } from '../_shared/plazos-leidos.ts';
 import {
   ESQUEMA_PROVEIDO,
   INSTRUCCIONES_PROVEIDO,
@@ -99,7 +100,7 @@ Deno.serve(async (req) => {
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       system: INSTRUCCIONES_PROVEIDO,
-      messages: [{ role: 'user', content: pedidoDelProveido(exp as ExpedienteDelProveido, texto) }],
+      messages: [{ role: 'user', content: pedidoDelProveido(exp as ExpedienteDelProveido, texto, listaDeReglas(leerReglas(cuerpo.reglas))) }],
     });
     const sirve = r.stop_reason === 'end_turn';
     // Un pedido que no sirvió no descuenta del cupo, pero queda anotado lo que costó.

@@ -152,5 +152,5 @@ export function useExpedienteNuevo(
     </>
   );
 
-  return { campos, falta, destino, caratula };
+  return { campos, falta, destino, caratula, rol: rolDelCliente() };
 }

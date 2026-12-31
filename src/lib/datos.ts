@@ -1583,25 +1583,56 @@ export async function agendarCedula(c: {
   fecha: string;
   titulo: string;
   descripcion: string | null;
-  vencimientos: VencimientoPropuesto[];
+  /** `desde`: desde qué día corre, si no es el de esta notificación. */
+  vencimientos: (VencimientoPropuesto & { desde?: string | null })[];
   tareas: { titulo: string; fecha: string }[];
   /** Completan el expediente si no los tenía. */
   fuero: string | null;
   tipo_proceso: TipoProceso | null;
   destino: DestinoDeCedula;
 }): Promise<CedulaCargada> {
-  return o(
+  const guardada = o(
     await supabase.rpc('agendar_cedula', {
       p_fecha: c.fecha,
       p_titulo: c.titulo,
       p_descripcion: c.descripcion,
-      p_vencimientos: c.vencimientos,
+      p_vencimientos: c.vencimientos.map(({ desde: _aparte, ...v }) => v),
       p_tareas: c.tareas,
       p_fuero: c.fuero,
       p_tipo_proceso: c.tipo_proceso,
       ...parametrosDeDestino(c.destino),
     }),
   ) as CedulaCargada;
+  // Los que corren desde otro día, para mostrar bien la cuenta al abrirlos. Si no se puede guardar, la fecha queda igual.
+  for (const v of c.vencimientos.filter((x) => x.desde && x.desde !== c.fecha)) {
+    await supabase
+      .from('vencimientos')
+      .update({ cuenta_desde: v.desde })
+      .eq('expediente_id', guardada.expediente_id)
+      .eq('titulo', v.titulo)
+      .eq('fecha', v.fecha)
+      .is('cuenta_desde', null);
+  }
+  return guardada;
+}
+
+/** Los plazos confirmados de un proveído: entran todos o ninguno. */
+export async function agregarVencimientos(
+  donde: { caso_id: string; expediente_id: string; movimiento_id: string },
+  vencimientos: (VencimientoPropuesto & { desde: string | null })[],
+) {
+  if (!vencimientos.length) return;
+  const filas = vencimientos.map(({ desde, ...v }) => ({ ...v, ...donde, origen: v.plazo_dias ? 'calculado' : 'manual', cuenta_desde: desde }));
+  let r = await supabase.from('vencimientos').insert(filas).select('id');
+  // La base puede no tener todavía esa columna.
+  if (r.error?.code === 'PGRST204' && r.error.message.includes('cuenta_desde')) {
+    r = await supabase.from('vencimientos').insert(filas.map(({ cuenta_desde: _sinColumna, ...v }) => v)).select('id');
+  }
+  o(r);
+}
+
+export async function agregarTareas(caso_id: string, tareas: { titulo: string; fecha: string }[]) {
+  if (tareas.length) o(await supabase.from('tareas').insert(tareas.map((t) => ({ ...t, caso_id }))).select('id'));
 }
 
 /** Agenda el plazo del problema en su caso, una sola vez; con null deja anotado que ya estaba. */
@@ -1993,8 +2024,8 @@ export async function leerMovimiento(archivo: ArchivoAdjunto, numero: string | n
 }
 
 /** Manda el texto de un proveído para que la IA proponga el movimiento y el próximo paso. No guarda nada. */
-export async function leerProveido(expedienteId: string, texto: string): Promise<ProveidoPropuesto> {
-  const { data, error } = await supabase.functions.invoke('leer-proveido', { body: { expediente_id: expedienteId, texto } });
+export async function leerProveido(expedienteId: string, texto: string, reglas: ReturnType<typeof reglasParaLeer>): Promise<ProveidoPropuesto> {
+  const { data, error } = await supabase.functions.invoke('leer-proveido', { body: { expediente_id: expedienteId, texto, reglas } });
   if (error instanceof FunctionsHttpError) {
     const cuerpo = await error.context.json().catch(() => null);
     throw new Error(cuerpo?.error ?? 'No se pudo leer el texto. Probá de nuevo o completá los datos a mano.');

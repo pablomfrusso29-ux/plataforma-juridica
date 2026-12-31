@@ -4,6 +4,7 @@
 import type { ProveidoIA } from '../../../supabase/functions/_shared/proveido';
 
 import { leerCaratula } from '../cedula/expediente';
+import { conLosQueFaltan, leerPlazos, type PlazoLeido } from '../cedula/plazos-leidos';
 import { interpretarMovimiento, type MovimientoPropuesto } from '../kayen/movimiento';
 import { nombradosEn } from '../portales/avisos';
 import { normalizar } from '../tesauro';
@@ -69,7 +70,9 @@ const ESTADOS: EstadoPaso[] = ['analisis', 'hacer', 'cliente', 'tercero', 'juzga
 const txt = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
 export type ProveidoPropuesto = MovimientoPropuesto & {
-  /** El plazo o la audiencia, con las palabras del texto. */
+  /** Todos los plazos que fija, también los que cumple otro y los que no se entendieron. */
+  plazos: PlazoLeido[];
+  /** El plazo o la audiencia, con las palabras del texto, si no hay lista. */
   paraAgendar: string | null;
   sigue: { paso: string; estado: EstadoPaso; de: string } | null;
 };
@@ -88,6 +91,8 @@ export function interpretarProveido(ia: ProveidoIA, texto: string, hoy: string):
     fecha = null;
   }
   const paso = txt(ia.paso).slice(0, 300);
+  // Una frase que no está en el texto no se muestra como cita, pero el plazo queda para revisar.
+  const plazos = conLosQueFaltan(leerPlazos(ia.plazos), [texto], true).map((p) => (p.id.startsWith('falta-') || estaEn(p.texto, texto) ? p : { ...p, texto: '' }));
   const estado = ESTADOS.find((x) => x === ia.paso_estado);
   return {
     ...base,
@@ -95,7 +100,8 @@ export function interpretarProveido(ia: ProveidoIA, texto: string, hoy: string):
     fecha,
     avisos,
     fragmentos: base.fragmentos.filter((f) => estaEn(f, texto)),
-    paraAgendar: estaEn(txt(ia.para_agendar), texto) ? txt(ia.para_agendar) : null,
+    plazos,
+    paraAgendar: !plazos.length && estaEn(txt(ia.para_agendar), texto) ? txt(ia.para_agendar) : null,
     sigue: paso ? { paso, estado: estado ?? 'analisis', de: estado === 'tercero' ? txt(ia.paso_de).slice(0, 120) : '' } : null,
   };
 }

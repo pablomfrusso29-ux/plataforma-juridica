@@ -8,16 +8,20 @@ import { Platform, Text, View } from 'react-native';
 
 import { CamposSigue, IMPULSO, Previa, type Impulso, type Sigue } from '@/components/expedientes/Dialogos';
 import { Icono } from '@/components/Icono';
+import { usePlazosLeidos } from '@/components/PlazosLeidos';
 import { Renglon } from '@/components/Renglon';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Cargando, Columnas, Pantalla, Rotulo, Selector, Subtitulo, Tarjeta, TextoSuave, useEscritorio } from '@/components/ui';
-import { actualizarExpediente, agregarMovimiento, expedientesYCasos, juiciosEnSeguimiento, leerProveido } from '@/lib/datos';
+import { procesoDe } from '@/lib/cedula/flujo';
+import { reglasDelRegimen } from '@/lib/cedula/provincias';
+import { actualizarExpediente, agregarMovimiento, agregarTareas, agregarVencimientos, expedientesYCasos, juiciosEnSeguimiento, leerProveido } from '@/lib/datos';
 import { formatoCorto, hoyISO, leerFecha, marcaDeEntrada } from '@/lib/fechas';
 import { buscarExpediente, type ProveidoPropuesto } from '@/lib/proveido/proveido';
 import { GASTOS } from '@/lib/saldoIA';
 import { filaDe, NOMBRE_PASO, pasoNuevo, type FilaDeSeguimiento } from '@/lib/seguimiento';
 import { normalizar } from '@/lib/tesauro';
 import { NOMBRE_TIPO_MOVIMIENTO, opciones, type TipoMovimiento } from '@/lib/tipos';
+import { regimenDelExpediente } from '@/lib/vencimientos';
 import { useCarga } from '@/lib/useCarga';
 import { confirmarGasto } from '@/lib/useSaldoIA';
 
@@ -78,7 +82,7 @@ function Flujo({ datos, expedienteInicial }: { datos: Cargado; expedienteInicial
     setError(null);
     setLeyendo(true);
     try {
-      setRevision({ propuesta: await leerProveido(expediente.id, limpio) });
+      setRevision({ propuesta: await leerProveido(expediente.id, limpio, reglasDelRegimen(regimenDelExpediente(expediente))) });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -205,7 +209,7 @@ export function PegarEnLaFicha({ expediente, onGuardado, onCerrar }: { expedient
     setError(null);
     setLeyendo(true);
     try {
-      setRevision({ propuesta: await leerProveido(expediente.id, limpio) });
+      setRevision({ propuesta: await leerProveido(expediente.id, limpio, reglasDelRegimen(regimenDelExpediente(expediente))) });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -303,7 +307,20 @@ function Formulario({ expediente, propuesta: p, fila, onGuardado }: PropsRevisar
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   // Si el próximo paso falla, al reintentar no se carga dos veces el movimiento.
-  const [cargado, setCargado] = useState(false);
+  const [cargado, setCargado] = useState<string | null>(null);
+  const [agendado, setAgendado] = useState<{ plazos: boolean; tareas: boolean }>({ plazos: false, tareas: false });
+  const [notificado, setNotificado] = useState('');
+  const hayPlazos = !!p?.plazos.length;
+  const desdeCuando = leerFecha(notificado);
+  const plazos = usePlazosLeidos({
+    plazos: p?.plazos ?? [],
+    rol: expediente.rol_cliente,
+    proceso: procesoDe(expediente),
+    regimen: regimenDelExpediente(expediente),
+    notificacion: desdeCuando && desdeCuando <= hoyISO() ? desdeCuando : null,
+    hoy: hoyISO(),
+    puedeFaltar: true,
+  });
 
   const j = fila?.juicio ?? null;
   const enCurso = j?.paso && j.paso_estado && j.paso_estado !== 'hecho' ? { paso: j.paso, estado: j.paso_estado } : null;
@@ -318,11 +335,13 @@ function Formulario({ expediente, propuesta: p, fila, onGuardado }: PropsRevisar
     if (judicial && !impulsa) return setError('Decí si hace avanzar el juicio.');
     if (enCurso && !cambia) return setError('Decí qué hacemos con el próximo paso que ya tenías.');
     if (enCurso && cambia === 'cambiar' && !sigue.paso.trim()) return setError('Escribí qué sigue, o dejá el paso que ya tenías.');
+    if (hayPlazos && plazos.faltantes.length) return setError(`Faltan los plazos: ${plazos.faltantes.join(' ')}`);
     setError(null);
     setGuardando(true);
     try {
-      if (!cargado) {
-        await agregarMovimiento({
+      let movimiento = cargado;
+      if (!movimiento) {
+        const m = await agregarMovimiento({
           expediente_id: expediente.id,
           fecha: iso,
           tipo,
@@ -330,7 +349,16 @@ function Formulario({ expediente, propuesta: p, fila, onGuardado }: PropsRevisar
           descripcion: detalle.trim() || null,
           impulsa: impulsa === 'si' ? true : impulsa === 'no' ? false : null,
         });
-        setCargado(true);
+        movimiento = m.id;
+        setCargado(m.id);
+      }
+      if (hayPlazos && !agendado.plazos) {
+        await agregarVencimientos({ caso_id: expediente.caso_id, expediente_id: expediente.id, movimiento_id: movimiento }, plazos.vencimientos);
+        setAgendado((x) => ({ ...x, plazos: true }));
+      }
+      if (hayPlazos && !agendado.tareas) {
+        await agregarTareas(expediente.caso_id, plazos.tareas);
+        setAgendado((x) => ({ ...x, tareas: true }));
       }
       const conPaso = definePaso && !!sigue.paso.trim();
       if (conPaso) await actualizarExpediente(expediente.id, pasoNuevo(sigue.paso, sigue.estado, sigue.de, j ?? undefined));
@@ -340,6 +368,8 @@ function Formulario({ expediente, propuesta: p, fila, onGuardado }: PropsRevisar
         renglones: [
           `${NOMBRE_TIPO_MOVIMIENTO[tipo]} del ${formatoCorto(iso)}: ${titulo.trim()}`,
           ...(judicial ? [impulsa === 'si' ? 'Hace avanzar el juicio' : impulsa === 'no' ? 'No hace avanzar el juicio' : 'Falta confirmar si hace avanzar el juicio'] : []),
+          ...(hayPlazos ? plazos.vencimientos.map((v) => `Agendado para el ${formatoCorto(v.fecha)}: ${v.titulo}`) : []),
+          ...(hayPlazos ? plazos.tareas.map((t) => `Tarea para el ${formatoCorto(t.fecha)}: ${t.titulo}`) : []),
           ...(conPaso ? [`Próximo paso: ${sigue.paso.trim()}`] : []),
         ],
       });
@@ -358,7 +388,7 @@ function Formulario({ expediente, propuesta: p, fila, onGuardado }: PropsRevisar
           {p ? <TextoSuave chico>Lo propuso la IA. Revisalo contra el texto.</TextoSuave> : null}
         </View>
         {cargado ? (
-          <Aviso tono="primario" texto="El movimiento ya quedó en el historial. Falta guardar el próximo paso." />
+          <Aviso tono="primario" texto="El movimiento ya quedó en el historial. Falta guardar el resto." />
         ) : (
           <>
             <Selector etiqueta="Tipo" opciones={opciones(NOMBRE_TIPO_MOVIMIENTO)} valor={tipo} onCambio={(v) => v && setTipo(v)} />
@@ -386,6 +416,17 @@ function Formulario({ expediente, propuesta: p, fila, onGuardado }: PropsRevisar
         )}
       </Tarjeta>
 
+      {hayPlazos && !agendado.plazos ? (
+        <>
+          <Tarjeta style={{ gap: 10 }}>
+            <Subtitulo>¿Cuándo te notificaron este proveído?</Subtitulo>
+            <Campo etiqueta="Día en que quedaste notificado" value={notificado} onChangeText={setNotificado} placeholder="dd/mm/aaaa" keyboardType="numbers-and-punctuation" />
+            <TextoSuave chico>De ahí se cuentan los plazos. Si todavía no te notificaron, dejalo vacío y elegí «Todavía no sé la fecha».</TextoSuave>
+          </Tarjeta>
+          {plazos.formulario}
+          {plazos.resumen}
+        </>
+      ) : null}
       {p?.paraAgendar ? <Aviso texto={`Hay algo para agendar: «${p.paraAgendar}». La app no lo agenda sola: al guardar vas a tener el botón para cargarlo.`} /> : null}
 
       {j ? (
