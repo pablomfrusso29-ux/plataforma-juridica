@@ -7,6 +7,7 @@ import { Pressable, Switch, Text, View } from 'react-native';
 import { FilaVencimiento, Seccion } from '@/components/secciones';
 import { color, sombra } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, TextoSuave } from '@/components/ui';
+import { textoDelSeguimiento } from '@/lib/seguimiento-plazos';
 import type { EscritosDeLaFicha } from '@/lib/datos';
 import { CON_IA } from '@/lib/escritos/modelos';
 import { diasEntre, formatoCorto, hoyISO, marcaDeEntrada } from '@/lib/fechas';
@@ -112,6 +113,7 @@ function Destacado({ v, expediente: exp, movimientos, clienteId, hechos, onMarca
             {cuando(v.fecha)}
             {conFeria ? ' (sin contar la feria)' : ''}
           </Text>
+          {textoDelSeguimiento(v) ? <TextoSuave chico>{textoDelSeguimiento(v)}</TextoSuave> : null}
           {v.norma ? <TextoSuave chico>Fundamento: {v.norma}</TextoSuave> : null}
           {v.copias.map((c) => (
             <TextoSuave key={c.id} chico>

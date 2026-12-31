@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 
+import { textoDelSeguimiento } from '@/lib/seguimiento-plazos';
 import { diasEntre, formatoCorto, hoyISO } from '@/lib/fechas';
 import type { Nota, Vencimiento } from '@/lib/tipos';
 
@@ -99,6 +100,7 @@ export function FilaVencimiento({
             {v.norma ? ` · ${v.norma}` : ''}
             {detalle ? ` · ${detalle}` : ''}
           </TextoSuave>
+          {textoDelSeguimiento(v) ? <TextoSuave chico>{textoDelSeguimiento(v)}</TextoSuave> : null}
         </Pressable>
         <BotonBorrar onConfirmar={onBorrar} />
       </View>

@@ -233,6 +233,10 @@ Reglas:
 
 Código en `src/lib/importar/` y `src/components/importar/`. **Orden para publicar: la migración `20270317000000_importar_causas.sql` y después la app**; sin la migración, la pantalla avisa y no deja importar. Pruebas: `npm run test:importar` y `supabase/tests/99zzc-importar-causas.sql`. Capturas en `docs/capturas/importar-causas/`.
 
+## Seguimiento de cada vencimiento
+
+Al abrir un vencimiento se anota cuándo se pidió, cada vez que se reiteró y si cumplieron en parte (`src/components/SeguimientoDelPlazo.tsx`, `src/lib/seguimiento-plazos.ts`). «Cumplido» se marca con los botones de siempre y la fecha la anota un disparador. Si venció sin cumplirse, sugiere reiterar. En qué quedó se ve también en Hoy y en el expediente. Es distinto del «próximo paso», que es uno solo por juicio. Migración `20270318000000_seguimiento_de_vencimientos.sql` (prueba `supabase/tests/99zzd-seguimiento-de-vencimientos.sql`); sin ella la app anda igual, sin esa parte.
+
 ## Pegar proveído
 
 Los plazos que fija el proveído se confirman y agendan con la misma lista que las cédulas (`PlazosLeidos.tsx`); la app compara contra el texto pegado y avisa si nombra un plazo que la IA no explicó.

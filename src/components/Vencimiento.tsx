@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { OrigenDelPlazo } from '@/components/OrigenDelPlazo';
+import { SeguimientoDelPlazo } from '@/components/SeguimientoDelPlazo';
 import { SelectorDePlazo, usePlazo } from '@/components/SelectorDePlazo';
 import { color } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Campo, Cargando, Columnas, Etiqueta, Pantalla, Rotulo, Selector, Subtitulo, Tarjeta, TextoSuave } from '@/components/ui';
@@ -60,6 +61,7 @@ export function DetalleVencimiento({ id }: { id: string }) {
     <Pantalla doble titulo="Vencimiento">
       <Columnas
         izquierda={
+          <>
           <Tarjeta style={{ gap: 10 }}>
             <Subtitulo>{v.titulo}</Subtitulo>
             {exp ? <TextoSuave>{exp.caratula}</TextoSuave> : null}
@@ -108,6 +110,8 @@ export function DetalleVencimiento({ id }: { id: string }) {
               }}
             />
           </Tarjeta>
+          {v.seguimiento ? <SeguimientoDelPlazo v={{ ...v, seguimiento: v.seguimiento }} onCambio={recargar} /> : null}
+          </>
         }
         derecha={
           corrigiendo ? (

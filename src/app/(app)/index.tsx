@@ -11,6 +11,7 @@ import { Pestanas } from '@/components/Pestanas';
 import { TarjetaNumero } from '@/components/TarjetaNumero';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, Cargando, Columnas, Etiqueta, Fila, Lista, Pantalla, Subtitulo, Tarjeta, TextoSuave, useEscritorio } from '@/components/ui';
+import { textoDelSeguimiento } from '@/lib/seguimiento-plazos';
 import {
   activarAvisos,
   avisosDisponibles,
@@ -367,6 +368,7 @@ function FilaVencimiento({ v, hoy, onCambio }: { v: EnAgenda; hoy: string; onCam
               {[exp.organismo, exp.numero && `Exp. ${exp.numero}`].filter(Boolean).join(' · ') || exp.caratula}
             </TextoSuave>
           ) : null}
+          {textoDelSeguimiento(v) ? <TextoSuave chico>{textoDelSeguimiento(v)}</TextoSuave> : null}
           {v.copias.length > 0 ? <TextoSuave chico>{AVISO_COPIA}.</TextoSuave> : null}
           {!escritorio ? (
             <>
