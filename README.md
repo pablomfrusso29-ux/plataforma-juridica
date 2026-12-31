@@ -135,7 +135,7 @@ La app no supone una provincia. Cada consulta guarda la suya (`consultas.jurisdi
 
 Aclaratoria y reposición con IA: desde el expediente («Aclaratoria y reposición») o desde «Llegó una cédula», el editor suma «Redactar con IA» a la plantilla. La función `redactar-recurso` lee el expediente (la resolución elegida, el historial, los vencimientos y, si hay consulta, sus hechos y papeles), redacta con Sonnet y devuelve el texto sin guardarlo; la carátula y los datos del cliente y del letrado los pone la app. `supabase/functions/_shared/recursos.ts` dice qué artículos rigen en cada fuero, por plazo del motor, y suma hasta cinco del mismo código por lo que se plantea. Sin normas cargadas para esa provincia o ese fuero, el escrito sale con la marca para completarlas. La apelación en subsidio va solo si el abogado la tilda. Pruebas: `npm run test:escritos`. No lleva migración: primero la función, después la app.
 
-Para sumar una provincia: el código en `src/lib/portales/portales.ts`, en `_shared/jurisdiccion.ts` y en los controles de la base (`perfiles`, `consultas`, `expedientes`, `ambitos_ajenos`, `buscar_biblioteca`); sus normas; y su régimen de plazos. Todavía son solo de Tierra del Fuego las guías por materia, los plazos administrativos, laborales y de familia, la caducidad y «Llegó una cédula».
+Para sumar una provincia: el código en `src/lib/portales/portales.ts`, en `_shared/jurisdiccion.ts` y en los controles de la base (`perfiles`, `consultas`, `expedientes`, `ambitos_ajenos`, `buscar_biblioteca`); sus normas; y su régimen de plazos. Todavía son solo de Tierra del Fuego las guías por materia, los plazos administrativos, laborales y de familia, y «Llegó una cédula». La caducidad, en `src/lib/plazos/caducidad-provincias.ts`.
 
 Velocidad de la búsqueda: `buscar_biblioteca` compara lo escrito con el título de cada artículo, y esos títulos están guardados con un índice en `biblioteca_titulos` (migración `20270223000000_titulos_de_la_biblioteca.sql`, prueba `supabase/tests/99zl-titulos-de-la-biblioteca.sql`). La llenan los disparadores al cargar o cambiar una norma o un artículo: no hay que escribirla a mano. Si cambia cómo arma el título la vista `biblioteca_fuentes`, hay que cambiar también `titulo_de_articulo`.
 
@@ -238,7 +238,7 @@ Para publicarlo: primero la migración, después `leer-cedula` y recién entonce
 
 ## Portales de otras jurisdicciones
 
-Cada expediente tiene su jurisdicción (`expedientes.jurisdiccion`: `tdf`, `nacion`, `caba`, `pba`, `cordoba`, `mendoza` u `otra`). El botón del expediente abre el portal oficial que le corresponde (`src/lib/portales/portales.ts`), con el número copiado o en el enlace guardado (`enlace_portal`; en Tierra del Fuego, `enlace_kayen`). La app no ingresa a ningún portal ni guarda claves. Fuera de Tierra del Fuego calcula plazos con el código de esa jurisdicción (salvo en `otra`), pero no ofrece «Llegó una cédula», no controla la caducidad y muestra solo los modelos de escritos generales.
+Cada expediente tiene su jurisdicción (`expedientes.jurisdiccion`: `tdf`, `nacion`, `caba`, `pba`, `cordoba`, `mendoza` u `otra`). El botón del expediente abre el portal oficial que le corresponde (`src/lib/portales/portales.ts`), con el número copiado o en el enlace guardado (`enlace_portal`; en Tierra del Fuego, `enlace_kayen`). La app no ingresa a ningún portal ni guarda claves. Fuera de Tierra del Fuego calcula plazos con el código de esa jurisdicción (salvo en `otra`), pero no ofrece «Llegó una cédula» y muestra solo los modelos de escritos generales.
 
 ### Avisos por correo (PJN y MEV)
 
@@ -623,7 +623,7 @@ Todo el cálculo vive en `src/lib/plazos/` y no depende de la base ni de la red.
 - `calendarios-otras.ts`: feriados locales y ferias. Lo que solo se encontró en una
   fuente secundaria queda `no_laborable`: se cuenta como hábil y se avisa.
 - `calcularPlazo` recibe `fuero` (Tierra del Fuego) o `regimen`. La lectura de
-  cédulas, «Llegó una cédula» y la caducidad siguen siendo solo de Tierra del Fuego.
+  cédulas y «Llegó una cédula» siguen siendo solo de Tierra del Fuego.
 - Cada año: feria de invierno (`INVIERNO`) y asuetos de fin de año.
 
 **Mantenimiento anual de Tierra del Fuego y feriados nacionales** (en `calendario.ts`): días turísticos del año
