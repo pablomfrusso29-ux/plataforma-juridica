@@ -392,6 +392,25 @@ Solicito se conceda el recurso y, en su oportunidad, se revoque la sentencia ape
 
 ${PETITORIO}`,
   },
+  // En Nación, Buenos Aires, Córdoba y Mendoza se interpone sin fundar: los agravios van después.
+  {
+    id: 'apelacion-sin-fundar',
+    titulo: 'Interpone apelación (se funda después)',
+    fuero: 'civil',
+    soloExpediente: true,
+    avisos: ['Es para lo civil y comercial de Nación, Buenos Aires, Córdoba y Mendoza, donde los agravios se presentan más adelante. En Tierra del Fuego usá «Apela sentencia definitiva» o «Apela interlocutoria».'],
+    campos: [{ clave: 'resolucion', etiqueta: 'Resolución o sentencia', ayuda: 'Fecha y contenido' }],
+    sumilla: 'INTERPONE RECURSO DE APELACIÓN.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Que en tiempo y forma ({{norma}}) vengo a interponer recurso de apelación contra la resolución {{resolucion}}, porque causa gravamen a mi parte.
+
+II. PETITORIO
+Solicito se conceda el recurso y, en su oportunidad, se eleven las actuaciones.
+
+${PETITORIO}`,
+  },
   {
     id: 'casacion',
     titulo: 'Recurso de casación',

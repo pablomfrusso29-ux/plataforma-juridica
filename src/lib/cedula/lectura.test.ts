@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { aBase64, AVISO_COMUN, AVISO_ELECTRONICA, AVISO_FECHA, avisosPara, interpretarLectura, mimeDeCedula, reglasParaLeer, type LecturaIA } from './lectura';
+import { aBase64, AVISO_COMUN, AVISO_ELECTRONICA, AVISO_FECHA, avisosPara, interpretarLectura, mimeDeCedula, type LecturaIA } from './lectura';
+import { reglasParaLeer } from './provincias';
 
 // Datos inventados para la prueba.
 const base: LecturaIA = {

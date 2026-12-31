@@ -110,7 +110,7 @@ test('avisa lo que no corresponde', () => {
   assert.match(textos({ ...CASO, recorrido: 'No sale del país' }), /no exige este consentimiento/);
   assert.match(textos({ ...CASO, regreso: en(5) }), /anterior a la salida/);
   assert.match(textos({ ...CASO, nacimiento: haceAnios(19) }), /Ya cumplió 18/);
-  assert.match(textos({ ...CASO, nacimiento: formatoCorto(`${Number(HOY.slice(0, 4)) - 13}${sumarDias(HOY, 3).slice(4)}`), salida: en(400), regreso: en(401) }), /Cumple 13 años antes/);
+  assert.match(textos({ ...CASO, nacimiento: formatoCorto(`${Number(sumarDias(HOY, 3).slice(0, 4)) - 13}${sumarDias(HOY, 3).slice(4)}`), salida: en(400), regreso: en(401) }), /Cumple 13 años antes/);
   assert.match(textos({ ...CASO, consentimiento: 'No se sabe dónde está' }), /multa/);
   assert.match(avisosDeLaNota({ ...NOTA, limite: en(25) }, HOY)[0].texto, /anterior a la salida/);
 });

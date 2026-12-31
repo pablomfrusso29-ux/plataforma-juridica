@@ -93,10 +93,10 @@ const corto = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, m
 function leerReglas(v: unknown): ReglaResumida[] {
   if (!Array.isArray(v)) return [];
   return v
-    .slice(0, 80)
+    .slice(0, 250)
     .map((r) => ({
       id: corto(r?.id, 60),
-      fuero: corto(r?.fuero, 30),
+      fuero: corto(r?.fuero, 60),
       titulo: corto(r?.titulo, 160),
       desde: corto(r?.desde, 160),
     }))
@@ -110,9 +110,11 @@ Tu tarea es leerla y transcribir los datos que figuran en ella. Reglas:
 - Fechas en formato AAAA-MM-DD.
 - "fecha_notificacion" es la fecha en que el diligenciamiento indica que se practicó la notificación (constancia del oficial notificador, fecha de recepción o de diligenciamiento). No uses la fecha de emisión o firma de la cédula para ese campo: esa va en "fecha_emision".
 - Si la notificación es electrónica, indicalo en "medio" y copiá la fecha que muestre el sistema en "fecha_notificacion" solo si el documento dice expresamente que es la fecha de notificación; si no, dejalo vacío.
+- "fecha_disponible": solo en las electrónicas, el día en que el sistema dice que la cédula quedó disponible, se envió o se depositó. Si no figura, vacío.
+- "jurisdiccion": de qué justicia es el tribunal que notifica, por lo que dice el documento. tdf (Tierra del Fuego), nacion (justicia nacional o federal; también los juzgados nacionales en lo civil, comercial o del trabajo con sede en la Ciudad de Buenos Aires), caba (justicia local de la Ciudad: contencioso administrativo, tributario y de relaciones de consumo), pba (Provincia de Buenos Aires), cordoba, mendoza, otra. Si el documento no permite saberlo, no_se_sabe.
 - "que_se_notifica" resume en una o dos oraciones la resolución o el acto notificado (por ejemplo: traslado de la demanda, sentencia definitiva, providencia que ordena algo), y si el documento fija un plazo, copiá cuál.
 - "plazo_en_documento" copia el plazo tal como lo dice el documento (por ejemplo "cinco días"), o vacío si no fija ninguno.
-- "regla_id": elegí, de la lista <plazos_cargados>, el plazo que corresponde a lo que se notifica, solo si encaja claramente. Son plazos de Tierra del Fuego: si notifica un tribunal u organismo de otra provincia, de la Ciudad de Buenos Aires o de la Nación, usá "ninguna" y decilo en "por_que_regla". Si ninguno encaja o hay dudas, también "ninguna". Nunca inventes un id.
+- "regla_id": elegí, de la lista <plazos_cargados>, el plazo que corresponde a lo que se notifica, solo si encaja claramente. Entre paréntesis dice el fuero y la justicia de cada uno: elegí solo entre los de la justicia que notifica. Los que no nombran ninguna son de Tierra del Fuego. Si no hay ninguno de esa justicia o de ese fuero, usá "ninguna" y decilo en "por_que_regla". Si el trámite (ordinario, sumario, sumarísimo, abreviado, ejecutivo) cambia el plazo y el documento no lo dice, también "ninguna". Si ninguno encaja o hay dudas, también "ninguna". Nunca inventes un id.
 - "fragmentos": citas textuales y breves del documento que respaldan la fecha y el plazo elegido.
 - No calcules el vencimiento ni cites normas que no estén en el documento.`;
 
@@ -124,6 +126,8 @@ const ESQUEMA = {
     'medio',
     'fecha_notificacion',
     'fecha_emision',
+    'fecha_disponible',
+    'jurisdiccion',
     'tribunal',
     'caratula',
     'numero_expediente',
@@ -140,6 +144,8 @@ const ESQUEMA = {
     medio: { type: 'string', enum: ['cedula_papel', 'electronica', 'otro', 'no_se_sabe'] },
     fecha_notificacion: { type: 'string' },
     fecha_emision: { type: 'string' },
+    fecha_disponible: { type: 'string' },
+    jurisdiccion: { type: 'string', enum: ['tdf', 'nacion', 'caba', 'pba', 'cordoba', 'mendoza', 'otra', 'no_se_sabe'] },
     tribunal: { type: 'string' },
     caratula: { type: 'string' },
     numero_expediente: { type: 'string' },
@@ -224,10 +230,8 @@ Deno.serve(async (req) => {
 
   const esMovimiento = cuerpo.modo === 'movimiento';
   const reglas = leerReglas(cuerpo.reglas);
-  const ids = ['ninguna', ...reglas.map((r) => r.id)];
-  const esquema = esMovimiento
-    ? ESQUEMA_MOVIMIENTO
-    : { ...ESQUEMA, properties: { ...ESQUEMA.properties, regla_id: { type: 'string', enum: ids } } };
+  const ids = new Set(reglas.map((r) => r.id));
+  const esquema = esMovimiento ? ESQUEMA_MOVIMIENTO : ESQUEMA;
   const lista = reglas.map((r) => `- ${r.id} (${r.fuero}): ${r.titulo}; corre desde ${r.desde}`).join('\n');
 
   const clave = Deno.env.get('ANTHROPIC_API_KEY');
@@ -269,6 +273,8 @@ Deno.serve(async (req) => {
     await registrarUso(admin, userId, 'cedula', { modelo: respuesta.model, usos: [respuesta.usage] });
     const texto = respuesta.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
     const lectura = JSON.parse(texto);
+    // Son demasiados para enumerarlos en el esquema: lo que no está en la lista se descarta acá.
+    if (!esMovimiento && !ids.has(lectura.regla_id)) lectura.regla_id = 'ninguna';
     return responder(200, esMovimiento ? { movimiento: lectura } : { lectura });
   } catch (e) {
     console.error('leer-cedula', e);
