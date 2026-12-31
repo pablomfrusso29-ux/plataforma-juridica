@@ -2,12 +2,14 @@
 // IA: el plazo sale del motor (src/lib/plazos/reglas.ts), con su norma. El
 // abogado confirma todo antes de agendar.
 import {
+  buscarPlazo,
   buscarRegla,
   calcularPlazo,
   COMPUTO,
   esDiaHabil,
   fechaCorta,
   NOMBRE_TIPO_DIAS,
+  normaDelRegimen,
   normaParaGuardar,
   proximoDiaHabil,
   sumar,
@@ -22,6 +24,7 @@ import {
 import { formatoCorto } from '../fechas';
 import type { RolParte, TipoExpediente } from '../tipos';
 import type { Regimen, ReglaRegimen } from '../plazos/armar';
+import { sinAvisoElectronico } from './electronica';
 import { AVISO_ELECTRONICA, AVISO_ELECTRONICA_DE_OTRA } from './lectura';
 
 export type Proceso = 'civil' | 'ejecutivo' | 'laboral' | 'contencioso' | 'administrativo';
@@ -74,7 +77,7 @@ export type Respuesta = {
   /** Si falta, vale para todos los del tipo. */
   procesos?: Proceso[];
   /** Tipo de proceso cargado en el expediente que la deja elegida. */
-  tipoProceso?: TipoProceso;
+  tipoProceso?: TipoProceso | TipoProceso[];
   /** Si la carátula lo dice, queda elegida. */
   caratula?: RegExp;
   opciones: Opcion[];
@@ -95,18 +98,20 @@ export type TipoNotificacion = {
   pregunta?: string;
   respuestas: Respuesta[];
   avisos?: string[];
+  /** Solo si la carátula lo dice. */
+  avisosPorCaratula?: { caratula: RegExp; aviso: string }[];
   tareas: TareaTipo[];
   despues?: string;
 };
 
-const BORRADOR: TareaTipo = ['Tener listo el borrador', 'borrador'];
-const AVISAR_RECURSO: TareaTipo[] = [['Avisarle al cliente y decidir si se recurre', 'ya'], BORRADOR];
-const PEDIR_RESPUESTA: TareaTipo[] = [['Mandarle al cliente lo que llegó y pedirle respuesta', 'ya'], BORRADOR];
-const PEDIR_VERSION: TareaTipo = ['Pedirle al cliente su versión y los documentos', 'ya'];
-const DEMANDA: TareaTipo[] = [PEDIR_VERSION, ['Revisar si hay excepciones previas', 'ya'], BORRADOR];
+export const BORRADOR: TareaTipo = ['Tener listo el borrador', 'borrador'];
+export const AVISAR_RECURSO: TareaTipo[] = [['Avisarle al cliente y decidir si se recurre', 'ya'], BORRADOR];
+export const PEDIR_RESPUESTA: TareaTipo[] = [['Mandarle al cliente lo que llegó y pedirle respuesta', 'ya'], BORRADOR];
+export const PEDIR_VERSION: TareaTipo = ['Pedirle al cliente su versión y los documentos', 'ya'];
+export const DEMANDA: TareaTipo[] = [PEDIR_VERSION, ['Revisar si hay excepciones previas', 'ya'], BORRADOR];
 const VA_EN_PERSONA: TareaTipo = ['Avisarle al cliente que tiene que ir en persona', 'ya'];
 
-const PRESENTAR = 'Cuando lo presentes, tocá «Marcar como presentado» en el escrito: queda anotado en el expediente y ahí tildás lo que quedó cumplido.';
+export const PRESENTAR = 'Cuando lo presentes, tocá «Marcar como presentado» en el escrito: queda anotado en el expediente y ahí tildás lo que quedó cumplido.';
 
 const ACLARACION: Opcion = {
   titulo: 'Pedir aclaración',
@@ -115,7 +120,7 @@ const ACLARACION: Opcion = {
   aviso: 'Si pedís aclaración, los plazos de los otros recursos corren desde que te notifican lo que se resuelva (Ley 147, art. 267.2).',
 };
 
-const ES_DE_ALIMENTOS = /\balimentos?\b|\balimentari[ao]s?\b/i;
+export const ES_DE_ALIMENTOS = /\balimentos?\b|\balimentari[ao]s?\b/i;
 const ALIMENTOS_INCIDENTE =
   'Si resuelve un aumento, una disminución o el cese de la cuota, va por incidente (Ley 147, art. 598.1) y se apelaría en 6 días (art. 276.1). No tenemos un fallo que lo confirme: por prudencia, contá 5.';
 
@@ -431,7 +436,7 @@ export function respuestaInicial(tipo: TipoNotificacion, proceso: Proceso, tipoP
   const respuestas = respuestasDe(tipo, proceso);
   const porCaratula = respuestas.findIndex((r) => r.caratula?.test(caratula));
   if (porCaratula >= 0) return porCaratula;
-  return Math.max(0, respuestas.findIndex((r) => tipoProceso && r.tipoProceso === tipoProceso));
+  return Math.max(0, respuestas.findIndex((r) => tipoProceso && [r.tipoProceso].flat().includes(tipoProceso)));
 }
 
 export type Entrada = {
@@ -440,6 +445,8 @@ export type Entrada = {
   tipoProceso: TipoProceso | null;
   caratula: string;
   tipo: TipoNotificacion;
+  /** Fuera de Tierra del Fuego: con qué código se cuenta (los tipos son los de provincias.ts). */
+  regimen?: Regimen;
   respuesta: number;
   opcion: number;
   /** La notificación dice qué recursos hay (o que cierra la vía). Solo para actos administrativos. */
@@ -494,19 +501,35 @@ function anterior(fecha: string, dias: number, tipoDias: TipoDias, jurisdiccion?
   return d;
 }
 
+/** Una regla de Tierra del Fuego o del régimen, con su norma y la forma de contar. */
+function reglaDe(id: string, regimen?: Regimen) {
+  if (!regimen) {
+    const regla = buscarRegla(id)!;
+    return { regla, norma: normaParaGuardar(regla), contar: (desde: string) => calcularPlazo({ notificacion: desde, dias: regla.dias, fuero: regla.fuero }) };
+  }
+  const { regla } = buscarPlazo(id)!;
+  return {
+    regla,
+    norma: normaDelRegimen(regimen, regla),
+    contar: (desde: string) => calcularPlazo({ notificacion: desde, dias: regla.dias, regimen, tipoDias: regla.tipoDias }),
+  };
+}
+
 /** Qué hay que hacer y hasta cuándo, o qué dato falta para saberlo. */
 export function proponer(e: Entrada): { falta: string } | Propuesta {
   const respuesta = respuestasDe(e.tipo, e.proceso)[e.respuesta];
   const opcion = respuesta?.opciones[e.opcion];
-  if (!opcion) return { falta: 'Elegí qué te notifican.' };
+  if (!opcion) return { falta: e.tipo.pregunta && e.respuesta < 0 ? `Falta un dato para saber el plazo: ${e.tipo.pregunta}` : 'Elegí qué te notifican.' };
   if (!e.notificacion) return { falta: 'Escribí la fecha de notificación como dd/mm/aaaa.' };
-  if (e.notificacion > e.hoy) return { falta: 'La fecha de notificación no puede ser posterior a hoy.' };
+  // Fuera de Tierra del Fuego la electrónica se puede tener por notificada unos días después (electronica.ts).
+  if (e.notificacion > e.hoy && !e.regimen) return { falta: 'La fecha de notificación no puede ser posterior a hoy.' };
   if (opcion.audiencia && !e.audiencia) return { falta: 'Escribí el día de la audiencia como dd/mm/aaaa.' };
   if (opcion.audiencia && e.audiencia! < e.notificacion) return { falta: 'La audiencia no puede ser anterior a la notificación.' };
 
-  const regla = opcion.reglaId ? buscarRegla(opcion.reglaId)! : null;
-  const fuero = regla?.fuero ?? FUERO[e.proceso];
-  const tipoDias = TIPO_DIAS_FUERO[fuero];
+  const cargada = opcion.reglaId ? reglaDe(opcion.reglaId, e.regimen) : null;
+  const regla = cargada?.regla ?? null;
+  const fuero = regla && 'fuero' in regla ? (regla.fuero as Fuero) : FUERO[e.proceso];
+  const tipoDias = regla?.tipoDias ?? e.regimen?.tipoDias ?? TIPO_DIAS_FUERO[fuero];
   const dias = e.dias ?? regla?.dias ?? null;
   if (!opcion.audiencia && !dias) {
     return { falta: 'La app no tiene un plazo cargado para esto. Escribí los días que da la cédula o la norma.' };
@@ -515,30 +538,41 @@ export function proponer(e: Entrada): { falta: string } | Propuesta {
     return { falta: 'Los días del plazo tienen que ser un número entre 1 y 365.' };
   }
 
-  const calculo = opcion.audiencia ? null : calcularPlazo({ notificacion: e.notificacion, dias: dias!, fuero });
+  const calculo = opcion.audiencia
+    ? null
+    : e.regimen
+      ? calcularPlazo({ notificacion: e.notificacion, dias: dias!, regimen: e.regimen, tipoDias })
+      : calcularPlazo({ notificacion: e.notificacion, dias: dias!, fuero });
   const vence = calculo?.vencimiento ?? e.audiencia!;
   // Los días escritos a mano solo cuentan como «otro plazo» si son distintos de los de la norma.
   const deLaCedula = !!calculo && (!regla || dias !== regla.dias);
 
   const avisos = [...(e.tipo.avisos ?? []), ...(respuesta.avisos ?? [])];
   if (opcion.aviso) avisos.push(opcion.aviso);
-  const agregarSumarisimo = e.proceso === 'civil' && (!e.tipoProceso || e.tipoProceso === 'sumarisimo');
+  avisos.push(...(e.tipo.avisosPorCaratula ?? []).filter((x) => x.caratula.test(e.caratula)).map((x) => x.aviso));
+  if (e.regimen && regla?.nota) avisos.push(regla.nota);
+  // El expediente dice sumarísimo y se eligió otra cosa: ahí casi todos los plazos son más cortos.
+  const corto = e.regimen && e.tipoProceso === 'sumarisimo' ? e.regimen.reglas.find((r) => r.id.endsWith('-plazo-sumarisimo')) : undefined;
+  if (corto && regla && !regla.id.includes('sumarisimo') && regla.dias > corto.dias) {
+    avisos.push(`El expediente está cargado como sumarísimo: ahí los plazos son de ${corto.dias} días, salvo excepciones (${corto.fuente.norma}). Si corresponde, escribilo en «Otro plazo».`);
+  }
+  const agregarSumarisimo = !e.regimen && e.proceso === 'civil' && (!e.tipoProceso || e.tipoProceso === 'sumarisimo');
   if (agregarSumarisimo && e.tipo.id === 'pericia') {
     avisos.push('Si es un sumarísimo son 3 días (Ley 147, art. 433.2): escribilo en «Otro plazo».');
   }
   if (agregarSumarisimo && e.tipo.id === 'resolucion' && opcion.reglaId === 'civ-apelacion-interlocutoria') {
     avisos.push('En el sumarísimo solo se apelan la sentencia y las medidas precautorias, en 5 días (Ley 147, arts. 433.2 y 433.5).');
   }
-  if (e.proceso === 'civil' && opcion.reglaId === 'civ-apelacion-interlocutoria' && ES_DE_ALIMENTOS.test(e.caratula)) {
+  if (!e.regimen && e.proceso === 'civil' && opcion.reglaId === 'civ-apelacion-interlocutoria' && ES_DE_ALIMENTOS.test(e.caratula)) {
     avisos.push(ALIMENTOS_INCIDENTE);
   }
   if (deLaCedula && regla) avisos.push(`Usé los ${dias} días que escribiste. La norma da ${regla.dias} (${regla.fuente.norma}).`);
 
-  const computo = COMPUTO[fuero].computo.norma;
+  const computo = (e.regimen ?? COMPUTO[fuero]).computo.norma;
   const norma = !calculo
     ? (opcion.fuente?.norma ?? null)
     : !deLaCedula
-      ? normaParaGuardar(regla!)
+      ? cargada!.norma
       : opcion.fuente
         ? `Plazo cargado a mano: la norma de la vía (${opcion.fuente.norma}) no lo fija. Cómputo: ${computo}`
         : `Plazo que fija la cédula. Cómputo: ${computo}`;
@@ -552,9 +586,9 @@ export function proponer(e: Entrada): { falta: string } | Propuesta {
     },
   ];
   const sumarExtra = (titulo: string, reglaId: string, desde: string) => {
-    const r = buscarRegla(reglaId)!;
-    const c = calcularPlazo({ notificacion: desde, dias: r.dias, fuero: r.fuero });
-    vencimientos.push({ titulo, fecha: c.vencimiento, plazo_dias: r.dias, tipo_dias: r.tipoDias, norma: normaParaGuardar(r) });
+    const { regla: r, norma: suya, contar } = reglaDe(reglaId, e.regimen);
+    const c = contar(desde);
+    vencimientos.push({ titulo, fecha: c.vencimiento, plazo_dias: r.dias, tipo_dias: r.tipoDias, norma: suya });
     return c.vencimiento;
   };
   for (const x of respuesta.extras ?? []) sumarExtra(x.titulo, x.reglaId, x.desde === 'audiencia' ? e.audiencia! : e.notificacion);
@@ -570,16 +604,16 @@ export function proponer(e: Entrada): { falta: string } | Propuesta {
       avisos.push('Como la notificación no indicó los recursos, el tope es de 90 días (Ley 141, art. 54). Conviene presentarlo igual en el plazo común.');
     }
   }
-  if (e.electronica) avisos.push(AVISO_ELECTRONICA);
-  avisos.push(...(calculo?.avisos ?? []));
+  if (e.electronica && !e.regimen) avisos.push(AVISO_ELECTRONICA);
+  avisos.push(...(e.regimen ? sinAvisoElectronico(calculo?.avisos ?? []) : (calculo?.avisos ?? [])));
 
   // La feria frena los plazos, no el trabajo del estudio: «ya» es el próximo día de semana que no sea feriado.
-  const manana = proximoDiaHabil(e.hoy, 'habiles_administrativos');
+  const manana = proximoDiaHabil(e.hoy, 'habiles_administrativos', e.regimen?.jurisdiccion);
   // Nada se agenda para atrás: si el vencimiento ya pasó, las tareas son para hoy.
   const noAntesDeHoy = (f: string) => (f < e.hoy ? e.hoy : f);
   const fechaDe: Record<Cuando, string> = {
     ya: noAntesDeHoy(manana < vence ? manana : vence),
-    borrador: noAntesDeHoy(anterior(vence, calculo ? diasDeBorrador(dias!) : 3, tipoDias)),
+    borrador: noAntesDeHoy(anterior(vence, calculo ? diasDeBorrador(dias!) : 3, tipoDias, e.regimen?.jurisdiccion)),
     vencimiento: noAntesDeHoy(vence),
   };
 

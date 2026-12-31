@@ -11,7 +11,8 @@ import { camposUsados, escritoHtml, rellenar } from './rellenar';
 test('cada modelo con regla apunta a una regla cargada con fuente oficial', () => {
   for (const m of MODELOS) {
     if (!m.reglaId) {
-      assert.ok(!m.cuerpo.includes('{{norma}}'), `${m.id} cita norma sin regla`);
+      // Esa apelación no es de Tierra del Fuego: la norma la pone siempre el plazo elegido en la cédula.
+      assert.ok(!m.cuerpo.includes('{{norma}}') || m.id === 'apelacion-sin-fundar', `${m.id} cita norma sin regla`);
       continue;
     }
     const r = reglaDelModelo(m);

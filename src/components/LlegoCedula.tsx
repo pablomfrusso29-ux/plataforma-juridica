@@ -43,6 +43,8 @@ import {
 } from '@/lib/cedula/flujo';
 import { AVISO_OTRA_JURISDICCION, type Jurisdiccion } from '@/lib/portales/portales';
 import { agendarCedula, expedientesYCasos, type CedulaCargada } from '@/lib/datos';
+import { desdeCuandoCorre, diasEscritos, preguntaQueFecha, sinAvisoElectronico, type QueFecha } from '@/lib/cedula/electronica';
+import { respuestaSegura, tiposDelRegimen, ubicarEnRegimen } from '@/lib/cedula/provincias';
 import { expedienteDeLectura, mismoNumero, movimientoDeCedula } from '@/lib/cedula/expediente';
 import type { LecturaCedula } from '@/lib/cedula/lectura';
 import { tomarCompartido, type ArchivoCompartido } from '@/lib/compartido';
@@ -57,6 +59,8 @@ import { useCarga } from '@/lib/useCarga';
 import { useMiJurisdiccion } from '@/lib/useMiJurisdiccion';
 
 const NUEVO = 'nuevo';
+/** En las provincias: lo que no está entre las notificaciones previstas se busca en la lista de plazos. */
+const DE_LA_LISTA = 'lista';
 /** Cuántos expedientes se ven antes de buscar. */
 const A_LA_VISTA = 5;
 
@@ -118,11 +122,17 @@ function Flujo({
   const hallados = activos.filter(delNumero);
   // Con más de uno del mismo número (juzgados distintos), elige el abogado.
   const alEmpezar = expedienteInicial ?? (hallados.length === 1 ? hallados[0].id : activos.length === 0 || (leido && hallados.length === 0) ? NUEVO : null);
-  const reglaLeida = lectura?.regla ?? null;
+  // Si la cédula es de una justicia y el plazo leído de otra, el plazo no se usa.
+  const justicia = lectura?.jurisdiccion ?? null;
+  const reglaLeida = justicia === 'tdf' ? (lectura?.regla ?? null) : null;
+  const otra = lectura?.reglaDeOtra ?? null;
+  const reglaDeOtra = otra && justicia && regimenesDe(justicia).some((r) => r.id === otra.regimenId) ? otra : null;
   /** La notificación que se leyó, si está entre las del fuero de ese expediente. */
   const ubicar = (id: string | null) => {
-    if (!reglaLeida || !id) return null;
+    if (!id) return null;
     const e = datos.expedientes.find((x) => x.id === id);
+    if (reglaDeOtra && (!e || regimenDelExpediente(e)?.id === reglaDeOtra.regimenId)) return ubicarEnRegimen(reglaDeOtra.regimenId, reglaDeOtra.id);
+    if (!reglaLeida || (e && e.jurisdiccion !== 'tdf')) return null;
     return ubicarRegla(e ? procesoDe(e) : procesoDeLaRegla(reglaLeida), reglaLeida.id);
   };
   const [ubicada] = useState(() => ubicar(alEmpezar));
@@ -132,13 +142,14 @@ function Flujo({
   const [busqueda, setBusqueda] = useState(hallados.length > 1 ? (leido?.numero ?? '') : '');
   const [procesoElegido, setProceso] = useState<Proceso | null>(alEmpezar === NUEVO && reglaLeida ? procesoDeLaRegla(reglaLeida) : null);
   const [tipoId, setTipoId] = useState<string | null>(ubicada?.tipoId ?? null);
-  const [respuestaElegida, setRespuesta] = useState<number | null>(ubicada?.respuesta ?? null);
+  const [respuestaElegida, setRespuesta] = useState<number | null>(respuestaUbicada(ubicada));
   const [opcion, setOpcion] = useState(ubicada?.opcion ?? 0);
   const [indicaRecursos, setIndica] = useState(true);
-  const [fecha, setFecha] = useState(lectura ? formatoCorto(lectura.fechaNotificacion) : formatoCorto(hoy));
+  const [fecha, setFecha] = useState(lectura ? formatoCorto(lectura.fechaDisponible ?? lectura.fechaNotificacion) : formatoCorto(hoy));
+  const [queFecha, setQueFecha] = useState<QueFecha | null>(lectura?.fechaDisponible ? 'disponible' : lectura?.fechaNotificacion ? 'notificada' : null);
   const [electronica, setElectronica] = useState(lectura?.electronica ?? false);
   const [queNotifican, setQueNotifican] = useState(lectura ? movimientoDeCedula(lectura).titulo : '');
-  const [regimenElegido, setRegimen] = useState<string | null>(null);
+  const [regimenElegido, setRegimen] = useState<string | null>(alEmpezar === NUEVO ? (reglaDeOtra?.regimenId ?? null) : null);
   const [audiencia, setAudiencia] = useState('');
   const [hora, setHora] = useState('');
   const [dias, setDias] = useState('');
@@ -151,7 +162,7 @@ function Flujo({
   const esNuevo = elegido === NUEVO;
   const proceso: Proceso = procesoElegido ?? (expediente ? procesoDe(expediente) : 'civil');
   const mia = useMiJurisdiccion();
-  const [provinciaNueva, setProvinciaNueva] = useState<Jurisdiccion | null>(null);
+  const [provinciaNueva, setProvinciaNueva] = useState<Jurisdiccion | null>(lectura?.jurisdiccion ?? null);
   const jurisdiccionNueva = provinciaNueva ?? mia ?? 'tdf';
   const nuevo = useExpedienteNuevo(datos, {
     jurisdiccion: jurisdiccionNueva,
@@ -159,36 +170,50 @@ function Flujo({
     sinTipo: true,
   });
 
-  const tipo = tiposDe(proceso).find((t) => t.id === tipoId) ?? null;
-  const respuestas = tipo ? respuestasDe(tipo, proceso) : [];
   const tipoProceso = expediente?.tipo_proceso ?? null;
   const caratula = expediente?.caratula ?? (esNuevo ? nuevo.caratula : '');
-  const respuesta = respuestaElegida ?? (tipo ? respuestaInicial(tipo, proceso, tipoProceso, caratula) : 0);
-  const opcionesTipo = respuestas[respuesta]?.opciones ?? [];
-  const notificacion = leerFecha(fecha);
   const jurisdiccion = expediente?.jurisdiccion ?? (esNuevo ? jurisdiccionNueva : 'tdf');
-  // Fuera de Tierra del Fuego el abogado elige el plazo entre los de su provincia.
   const deOtra = jurisdiccion !== 'tdf' && tienePlazos(jurisdiccion);
   const regimenPropio = expediente ? regimenDelExpediente(expediente) : null;
   const regimenId = regimenElegido ?? (deOtra ? (regimenPropio ?? regimenesDe(jurisdiccion)[0]).id : 'civil');
   const plazo = usePlazo(regimenId, { desde: null });
-  if (deOtra && plazo.desde !== fecha) plazo.setDesde(fecha);
-  const propuesta = deOtra
+  // Fuera de Tierra del Fuego, los fueros que todavía no tienen sus notificaciones van con la lista de plazos.
+  const deLaProvincia = deOtra ? tiposDelRegimen(regimenId) : null;
+  const porLista = deOtra && (!deLaProvincia || tipoId === DE_LA_LISTA);
+  const tipos = deOtra ? (deLaProvincia ?? []) : tiposDe(proceso);
+  const tipo = tipos.find((t) => t.id === tipoId) ?? null;
+  const respuestas = tipo ? (deOtra ? tipo.respuestas : respuestasDe(tipo, proceso)) : [];
+  // -1: falta un dato y se pregunta.
+  const respuesta = respuestaElegida ?? (!tipo ? 0 : deOtra ? respuestaSegura(tipo, tipoProceso, caratula) : respuestaInicial(tipo, proceso, tipoProceso, caratula));
+  const opcionesTipo = respuestas[respuesta]?.opciones ?? [];
+  const judicial = deOtra && plazo.regimen.tipoDias === 'habiles_judiciales';
+  const elegirQueFecha = judicial && electronica && preguntaQueFecha(plazo.regimen.jurisdiccion);
+  const corre = judicial
+    ? desdeCuandoCorre({ jurisdiccion: plazo.regimen.jurisdiccion, fecha: leerFecha(fecha), electronica, queFecha, hoy })
+    : { fecha: leerFecha(fecha) ?? '', avisos: [] as string[] };
+  /** Desde cuándo corre el plazo: en las electrónicas no siempre es el día que se cargó. */
+  const notificacion = 'falta' in corre ? null : corre.fecha || null;
+  const desdeDelPlazo = notificacion ? formatoCorto(notificacion) : '';
+  if (deOtra && plazo.desde !== desdeDelPlazo) plazo.setDesde(desdeDelPlazo);
+  const cruda = 'falta' in corre
+    ? corre
+    : porLista
     ? !notificacion
       ? { falta: 'Escribí la fecha de notificación como dd/mm/aaaa.' }
-      : notificacion > hoy
+      : notificacion > hoy && !elegirQueFecha
         ? { falta: 'La fecha de notificación no puede ser posterior a hoy.' }
         : plazo.calculado && plazo.resultado
           ? proponerPlazo({ regimen: plazo.regimen, regla: plazo.regla, titulo: plazo.titulo, calculado: plazo.calculado, resultado: plazo.resultado, electronica, hoy })
           : { falta: plazo.esOtro && plazo.resultado ? 'Falta la norma del plazo para poder agendarlo.' : 'Elegí el plazo y acá aparece qué hacer.' }
-    : jurisdiccion !== 'tdf'
+    : jurisdiccion !== 'tdf' && !deOtra
     ? { falta: AVISO_OTRA_JURISDICCION }
     : tipo
     ? proponer({
-        proceso,
+        proceso: deOtra ? 'civil' : proceso,
         tipoProceso,
         caratula,
         tipo,
+        regimen: deOtra ? plazo.regimen : undefined,
         respuesta,
         opcion,
         indicaRecursos,
@@ -200,7 +225,15 @@ function Flujo({
         hoy,
       })
     : { falta: 'Elegí qué te notifican y acá aparece qué hacer.' };
+  // Cómo se contó la electrónica va primero, en lugar de lo que el régimen pide calcular a mano.
+  const propuesta: { falta: string } | Propuesta =
+    'falta' in cruda || 'falta' in corre || !judicial
+      ? cruda
+      : { ...cruda, avisos: [...corre.avisos, ...(corre.avisos.length || !electronica ? sinAvisoElectronico(cruda.avisos) : cruda.avisos)] };
   const lista = 'falta' in propuesta ? null : propuesta;
+  const diasLeidos = lectura?.plazoEnDocumento ? diasEscritos(lectura.plazoEnDocumento) : null;
+  const diasDeLaNorma = lista?.vencimientos[0].plazo_dias ?? null;
+  const otroPlazoLeido = tipo && !dias.trim() && diasLeidos && diasDeLaNorma && diasLeidos !== diasDeLaNorma ? diasLeidos : null;
   const faltaExpediente = !elegido ? 'Elegí en qué expediente va.' : esNuevo ? nuevo.falta : null;
 
   function cambiarTipo(id: string | null) {
@@ -215,22 +248,22 @@ function Flujo({
   function elegirExpediente(id: string) {
     setElegido(id);
     setProceso(id === NUEVO && reglaLeida ? procesoDeLaRegla(reglaLeida) : null);
-    setRegimen(null);
+    setRegimen(id === NUEVO ? (reglaDeOtra?.regimenId ?? null) : null);
     cambiarTipo(null);
     const u = ubicar(id);
     if (!u) return;
     setTipoId(u.tipoId);
-    setRespuesta(u.respuesta);
+    setRespuesta(respuestaUbicada(u));
     setOpcion(u.opcion);
   }
 
   async function agendar(p: Propuesta) {
-    if ((!tipo && !deOtra) || !notificacion || faltaExpediente || !elegido) return;
+    if ((!tipo && !porLista) || !notificacion || faltaExpediente || !elegido) return;
     setGuardando(true);
     setError(null);
     const tareas = p.tareas.filter((t) => !sinTareas.includes(t.titulo));
-    const movimiento = tipo && !deOtra
-      ? movimientoDe(tipo, p.respuesta, electronica, proceso)
+    const movimiento = tipo && !porLista
+      ? movimientoDe(tipo, p.respuesta, electronica, deOtra ? 'civil' : proceso)
       : { titulo: queNotifican.trim() || 'Notificación', descripcion: electronica ? 'Notificación electrónica.' : 'Notificación en papel.' };
     const modelo = MODELOS.find((m) => m.id === p.opcion.modelo);
     const aDonde = esNuevo ? nuevo.destino() : elegido;
@@ -241,7 +274,7 @@ function Flujo({
         ...movimiento,
         vencimientos: p.vencimientos,
         tareas,
-        ...(deOtra ? { fuero: esNuevo ? fueroDelRegimen(regimenId) : null, tipo_proceso: null } : esNuevo || procesoElegido ? datosDeProceso(proceso) : { fuero: null, tipo_proceso: null }),
+        ...(deOtra ? { fuero: esNuevo ? fueroDelRegimen(regimenId) : null, tipo_proceso: tramiteDe(p) } : esNuevo || procesoElegido ? datosDeProceso(proceso) : { fuero: null, tipo_proceso: null }),
         destino: aDonde,
       });
       setGuardado({
@@ -290,6 +323,19 @@ function Flujo({
       ? `La cédula dice «${leido.numero}» y este expediente tiene cargado «${expediente.numero}». Fijate que sea el mismo.`
       : null;
 
+  const preguntaDelTipo = (
+    <Selector
+      etiqueta={tipo?.pregunta}
+      opciones={respuestas.map((r, i) => ({ valor: String(i), etiqueta: r.texto }))}
+      valor={respuesta < 0 ? null : String(respuesta)}
+      onCambio={(v) => {
+        setRespuesta(Number(v));
+        setOpcion(0);
+        setSinTareas([]);
+      }}
+    />
+  );
+
   const formulario = (
     <>
       <SubirCedula inicial={archivo} lectura={lectura} esDeTdf={(elegido ? jurisdiccion : (mia ?? 'tdf')) === 'tdf'} alLeer={alLeer} />
@@ -323,7 +369,7 @@ function Flujo({
             }}
           />
         ) : null}
-        {esNuevo ? <SelectorJurisdiccion etiqueta="Provincia" valor={jurisdiccionNueva} onCambio={(j) => { setProvinciaNueva(j); setRegimen(null); }} /> : null}
+        {esNuevo ? <SelectorJurisdiccion etiqueta="Provincia" valor={jurisdiccionNueva} onCambio={(j) => { setProvinciaNueva(j); setRegimen(null); cambiarTipo(null); }} /> : null}
         {!deOtra && (esNuevo || expediente?.tipo === 'judicial') ? (
           <Selector
             etiqueta="Fuero"
@@ -340,17 +386,33 @@ function Flujo({
 
       {elegido && deOtra ? (
         <Tarjeta style={{ gap: 16 }}>
-          <Subtitulo>¿Qué te notifican?</Subtitulo>
-          <Campo etiqueta="Qué dice la cédula" value={queNotifican} onChangeText={setQueNotifican} placeholder="Ej.: Traslado de la demanda" />
           {esNuevo ? (
             <Selector
               etiqueta="Tipo de proceso"
               opciones={regimenesDe(jurisdiccion).map((r) => ({ valor: r.id, etiqueta: r.nombre }))}
               valor={regimenId}
-              onCambio={(v) => v && setRegimen(v)}
+              onCambio={(v) => {
+                if (!v) return;
+                setRegimen(v);
+                cambiarTipo(null);
+              }}
             />
           ) : null}
-          <SelectorDePlazo key={regimenId} plazo={plazo} comunes={plazosComunes(expediente, plazo.regimen)} sinFecha />
+          <Subtitulo>¿Qué te notifican?</Subtitulo>
+          {deLaProvincia ? (
+            <Selector
+              opciones={[...deLaProvincia.map((t) => ({ valor: t.id, etiqueta: t.titulo })), { valor: DE_LA_LISTA, etiqueta: 'Otra cosa' }]}
+              valor={tipoId}
+              onCambio={cambiarTipo}
+            />
+          ) : null}
+          {porLista ? (
+            <>
+              <Campo etiqueta="Qué dice la cédula" value={queNotifican} onChangeText={setQueNotifican} placeholder="Ej.: Traslado de la demanda" />
+              <SelectorDePlazo key={regimenId} plazo={plazo} comunes={plazosComunes(expediente, plazo.regimen)} sinFecha />
+            </>
+          ) : null}
+          {tipo && respuestas.length > 1 ? preguntaDelTipo : null}
         </Tarjeta>
       ) : null}
 
@@ -358,18 +420,7 @@ function Flujo({
         <Tarjeta style={{ gap: 16 }}>
           <Subtitulo>¿Qué te notifican?</Subtitulo>
           <Selector opciones={tiposDe(proceso).map((t) => ({ valor: t.id, etiqueta: t.titulo }))} valor={tipoId} onCambio={cambiarTipo} />
-          {tipo && respuestas.length > 1 ? (
-            <Selector
-              etiqueta={tipo.pregunta}
-              opciones={respuestas.map((r, i) => ({ valor: String(i), etiqueta: r.texto }))}
-              valor={String(respuesta)}
-              onCambio={(v) => {
-                setRespuesta(Number(v));
-                setOpcion(0);
-                setSinTareas([]);
-              }}
-            />
-          ) : null}
+          {tipo && respuestas.length > 1 ? preguntaDelTipo : null}
           {tipo?.id === 'acto' ? (
             <Selector
               etiqueta={respuestas[respuesta].agotaVia ? '¿Avisa que se cerró la vía administrativa?' : '¿Dice qué recursos podés presentar?'}
@@ -384,11 +435,11 @@ function Flujo({
         </Tarjeta>
       ) : null}
 
-      {tipo || (elegido && deOtra) ? (
+      {tipo || (elegido && porLista) ? (
         <Tarjeta style={{ gap: 16 }}>
           <Subtitulo>¿Cuándo te notificaron?</Subtitulo>
           <Campo
-            etiqueta="Fecha de notificación"
+            etiqueta={elegirQueFecha ? 'Fecha' : judicial && electronica && 'avisos' in corre && corre.avisos.length ? 'Día en que quedó disponible' : 'Fecha de notificación'}
             value={fecha}
             onChangeText={setFecha}
             placeholder="dd/mm/aaaa"
@@ -403,7 +454,18 @@ function Flujo({
             valor={electronica ? 'electronica' : 'papel'}
             onCambio={(v) => setElectronica(v === 'electronica')}
           />
-          {deOtra ? null : opcionesTipo[opcion]?.audiencia ? (
+          {elegirQueFecha ? (
+            <Selector
+              etiqueta="Esa fecha, ¿qué es?"
+              opciones={[
+                { valor: 'disponible', etiqueta: 'El día en que quedó disponible' },
+                { valor: 'notificada', etiqueta: 'Ya es la de notificación' },
+              ]}
+              valor={queFecha}
+              onCambio={setQueFecha}
+            />
+          ) : null}
+          {porLista || !opcionesTipo.length ? null : opcionesTipo[opcion]?.audiencia ? (
             <>
               <Campo
                 etiqueta="Día de la audiencia"
@@ -429,6 +491,9 @@ function Flujo({
 
   const plan = (
     <>
+      {otroPlazoLeido ? (
+        <Aviso texto={`La cédula dice «${lectura?.plazoEnDocumento}» y la norma da ${diasDeLaNorma} días. Si el juez fijó ese plazo, escribí ${otroPlazoLeido} en «Otro plazo».`} />
+      ) : null}
       {opcionesTipo.length > 1 ? (
         <Selector
           etiqueta="Qué presentar"
@@ -477,7 +542,7 @@ function Flujo({
     );
   }
   // Lo que falta del formulario se dice acá, para no pasar a una pantalla vacía.
-  const falta = faltaExpediente ?? ('falta' in propuesta ? (tipo || jurisdiccion !== 'tdf' ? propuesta.falta : 'Elegí qué te notifican.') : null);
+  const falta = faltaExpediente ?? ('falta' in propuesta ? (tipo || porLista || (jurisdiccion !== 'tdf' && !deOtra) ? propuesta.falta : 'Elegí qué te notifican.') : null);
   return (
     <Pantalla titulo="Llegó una cédula" vista="completar">
       {formulario}
@@ -486,6 +551,12 @@ function Flujo({
     </Pantalla>
   );
 }
+
+/** Si se sabe la notificación pero no el trámite, queda para preguntar. */
+const respuestaUbicada = (u: { respuesta: number } | null) => (u && u.respuesta >= 0 ? u.respuesta : null);
+
+/** El trámite que eligió el abogado, para no volver a preguntarlo. Null si la respuesta sirve para varios. */
+const tramiteDe = (p: Propuesta) => (typeof p.respuesta.tipoProceso === 'string' ? p.respuesta.tipoProceso : null);
 
 /** Cómo se guarda el fuero de un expediente nuevo de otra provincia, para no volver a preguntarlo. */
 function fueroDelRegimen(id: string): string | null {
