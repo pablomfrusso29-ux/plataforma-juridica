@@ -78,6 +78,8 @@ export default function AppLayout() {
         <Tabs.Screen name="compartido" options={{ href: null }} />
         {/* «Llegó una cédula»: se abre desde Hoy o desde el expediente. */}
         <Tabs.Screen name="cedula" options={{ href: null }} />
+        {/* «Pegar proveído»: se abre desde Expedientes o desde el expediente. */}
+        <Tabs.Screen name="proveido" options={{ href: null }} />
         {/* Un vencimiento y «Agregar vencimiento»: se abren desde Hoy, el caso o el expediente. */}
         <Tabs.Screen name="vencimiento" options={{ href: null }} />
         <Tabs.Screen name="agregar-vencimiento" options={{ href: null }} />

@@ -15,7 +15,7 @@ import { TarjetaNumero } from '@/components/TarjetaNumero';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Cargando, Pantalla, Subtitulo, Tarjeta, TextoSuave } from '@/components/ui';
 import { juiciosEnSeguimiento, marcarImpulso } from '@/lib/datos';
-import { hoyISO } from '@/lib/fechas';
+import { hoyISO, marcaDeEntrada } from '@/lib/fechas';
 import { coincide, cumpleNumero, filaDe, NOMBRE_LUZ, NOMBRE_PASO, ordenar, type FilaDeSeguimiento, type Luz, type Numero } from '@/lib/seguimiento';
 import type { EstadoPaso } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
@@ -66,7 +66,14 @@ export default function Expedientes() {
   }
 
   return (
-    <Pantalla doble barra={<BarraSuperior titulo="Expedientes" bajada="Tus juicios en trámite" />}>
+    <Pantalla
+      doble
+      barra={<BarraSuperior titulo="Expedientes" bajada="Tus juicios en trámite" />}
+      acciones={
+        todas.length > 0 ? (
+          <Boton titulo="Pegar proveído" icono="pegar" chico onPress={() => router.push({ pathname: '/proveido', params: { nueva: marcaDeEntrada() } })} />
+        ) : null
+      }>
       {error ? <Aviso texto={error} /> : null}
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
       {cargando && !datos ? <Cargando /> : null}

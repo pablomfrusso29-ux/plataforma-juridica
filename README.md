@@ -216,6 +216,17 @@ Las reglas de Nación, Buenos Aires, CABA, Córdoba y Mendoza están en `src/lib
 
 El paso se guarda en `expedientes.paso*` (migración `20270316000000_proximo_paso_del_expediente.sql`, prueba `supabase/tests/99zzb-proximo-paso.sql`) y también se ve en la ficha del expediente. Pruebas: `npm run test:clientes` y `npm run test:plazos`.
 
+## Pegar proveído
+
+Desde «Expedientes» o desde el historial de un expediente (`src/components/PegarProveido.tsx`, ruta `/proveido`), el abogado pega el texto que copió del portal o de un correo.
+
+- **El expediente** lo encuentra la app, sin IA, por el número (`src/lib/proveido/proveido.ts`). Si solo coinciden los nombres de las dos partes, lo sugiere y lo confirma el abogado.
+- **La lectura** la hace la función `leer-proveido` (reglas en `_shared/proveido.ts`): propone tipo, fecha, resumen y próximo paso. Comprueba que el expediente sea de quien llama o de su estudio, no escribe en el expediente y no guarda el texto. Usa el cupo de cédulas y Claude Opus 5.5, como `leer-cedula`.
+- **Lo que no está en el texto falta**: una fecha, un plazo o una cita que no aparecen en lo pegado no se cargan, y la app lo dice. No se supone la fecha de hoy.
+- **Lo que decide el abogado**: si el acto hace avanzar el juicio (la IA no opina; «No estoy seguro» deja `impulsa` en nulo) y si cambia el próximo paso que ya tenía. Un plazo o una audiencia no se agendan solos: queda el botón para cargarlos.
+
+También se puede completar a mano, sin IA. No lleva migración. Para publicarlo: primero `npx supabase functions deploy leer-proveido --no-verify-jwt` (controla la sesión adentro) y después la app. Pruebas: `npm run test:cedula`. Capturas en `docs/capturas/pegar-proveido/`.
+
 ## Compartir desde WhatsApp
 
 En Android, un audio compartido desde WhatsApp (o cualquier app) abre la pantalla `compartido`, que pide elegir el caso y lleva al formulario de audio con el archivo ya cargado. Usa la función experimental de recibir archivos de `expo-sharing` y necesita una compilación propia de la app (no funciona en Expo Go ni en la web). En iPhone requiere una extensión de compartir, que queda para cuando se publique en la App Store.

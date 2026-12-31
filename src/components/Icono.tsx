@@ -19,6 +19,7 @@ const IONICONS = {
   cobro: 'cash-outline',
   documento: 'document-text-outline',
   adjunto: 'attach-outline',
+  pegar: 'clipboard-outline',
   mensaje: 'chatbubble-ellipses-outline',
   microfono: 'mic-outline',
   abono: 'star',
