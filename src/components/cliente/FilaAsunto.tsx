@@ -21,7 +21,9 @@ export function EtiquetaVia({ via }: { via: Via }) {
 }
 
 export function abrirAsunto(a: Asunto, clienteId: string) {
-  if (a.recorrido) {
+  if (a.contrato) {
+    router.push({ pathname: '/clientes/[clienteId]/contratos/[consultaId]', params: { clienteId, consultaId: a.contrato.consultaId } });
+  } else if (a.recorrido) {
     const { consultaId, problemaId } = a.recorrido;
     router.push({ pathname: '/clientes/[clienteId]/consultas/[consultaId]', params: { clienteId, consultaId, ...(problemaId && { problemaId }) } });
   } else {

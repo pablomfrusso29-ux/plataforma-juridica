@@ -49,7 +49,7 @@ export default function Hoy() {
             chico
             onPress={() => router.push({ pathname: '/cedula', params: { nueva: String(Date.now()) } })}
           />
-          <Boton titulo="Empezar un caso" icono="sumar" chico onPress={() => router.push('/clientes/analizar')} />
+          <Boton titulo="Empezar caso o contrato" icono="sumar" chico onPress={() => router.push('/clientes/analizar')} />
         </>
       }>
       <QuedanPocos />

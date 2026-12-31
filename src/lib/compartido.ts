@@ -4,15 +4,18 @@
 
 export type ArchivoCompartido = { uri: string; name: string; mimeType: string | null; size: number | null };
 
-let pendiente: ArchivoCompartido | null = null;
+let pendientes: ArchivoCompartido[] = [];
 
-export function guardarCompartido(a: ArchivoCompartido) {
-  pendiente = a;
+export function guardarCompartido(...archivos: ArchivoCompartido[]) {
+  pendientes = archivos;
 }
 
-/** Devuelve el archivo pendiente y lo saca de la espera. */
-export function tomarCompartido(): ArchivoCompartido | null {
-  const a = pendiente;
-  pendiente = null;
-  return a;
+/** Devuelve lo pendiente y lo saca de la espera. */
+export function tomarCompartidos(): ArchivoCompartido[] {
+  const lista = pendientes;
+  pendientes = [];
+  return lista;
 }
+
+/** Para las pantallas que reciben un solo archivo. */
+export const tomarCompartido = (): ArchivoCompartido | null => tomarCompartidos()[0] ?? null;

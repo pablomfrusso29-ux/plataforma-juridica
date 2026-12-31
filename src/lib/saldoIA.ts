@@ -165,6 +165,9 @@ export function gastoDeEscrito(tipo: string, titulo: string, materia: string | n
 }
 
 export const GASTOS = {
+  // Sin el contrato escaneado ni un audio largo.
+  loQueMando: { nombre: 'Leer lo que te mandó', creditos: 1, sinMedir: true },
+  contrato: { nombre: 'Revisar el contrato', creditos: 2, sinMedir: true },
   cuadro: { nombre: 'Armar el cuadro de la demanda', creditos: 2 },
   recursoSimple: { nombre: 'Redactar el escrito', creditos: 1 },
   conclusion: { nombre: 'Actualizar la conclusión', creditos: 1, sinMedir: true },
