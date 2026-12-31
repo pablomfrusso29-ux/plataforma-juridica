@@ -14,7 +14,7 @@ import { hoyISO, sumarDias } from './fechas';
 import { juntar } from './juntar-problemas';
 import { PREGUNTA_LIQUIDACION } from './liquidacion';
 import type { DatosDelEscrito } from './escritos/completar';
-import { copiasDe } from './ficha-expediente';
+import { copiasDe, juntarRepetidos, type VencimientoUnido } from './ficha-expediente';
 import type { ParaAgendar } from './que-hacer';
 import type { AvisoPortal } from './portales/avisos';
 import type { Jurisdiccion } from './portales/portales';
@@ -84,14 +84,15 @@ function o<T>(r: { data: T | null; error: { message: string } | null }): T {
 // --- Agenda (Hoy) -----------------------------------------------------------
 
 /** Todos los vencimientos pendientes, incluidos los atrasados: para Hoy y el calendario. */
-export async function agendaPendiente(): Promise<VencimientoConCaso[]> {
-  return o(
+export async function agendaPendiente(): Promise<(VencimientoConCaso & Pick<VencimientoUnido, 'copias'>)[]> {
+  const filas = o<VencimientoConCaso[]>(
     await supabase
       .from('vencimientos')
       .select('*, casos(id, titulo, cliente_id, clientes(nombre)), expedientes(id, caratula, numero, organismo, tipo)')
       .eq('cumplido', false)
       .order('fecha', { ascending: true }),
   );
+  return juntarRepetidos(filas);
 }
 
 /** Vencimientos pendientes de hoy a 90 días, para los avisos y el calendario. */
@@ -105,7 +106,7 @@ export async function vencimientosParaAvisos(): Promise<VencimientoParaAviso[]> 
       .lte('fecha', sumarDias(hoyISO(), 90))
       .order('fecha', { ascending: true }),
   );
-  return filas.map((v) => ({
+  return juntarRepetidos(filas).map((v) => ({
     id: v.id,
     titulo: v.titulo,
     fecha: v.fecha,
@@ -1622,15 +1623,11 @@ export async function agendarPlazoDelProblema(problemaId: string, v: ParaAgendar
   }
 }
 
-export async function marcarVencimiento(id: string, cumplido: boolean) {
-  o(await supabase.from('vencimientos').update({ cumplido }).eq('id', id).select('id'));
-}
-
 /**
- * En el expediente, un plazo que también anotó el análisis es una sola tarea:
- * se marcan los dos, para que no quede uno pendiente en Hoy.
+ * Un plazo del expediente que también anotó el análisis es una sola tarea: se
+ * marcan los dos, para que no quede uno pendiente.
  */
-export async function marcarVencimientoYCopias(id: string, cumplido: boolean) {
+export async function marcarVencimiento(id: string, cumplido: boolean) {
   const v = await obtenerVencimiento(id);
   const copias = v ? copiasDe(v, await vencimientosDelCaso(v.caso_id)) : [];
   o(await supabase.from('vencimientos').update({ cumplido }).in('id', [id, ...copias.map((c) => c.id)]).select('id'));

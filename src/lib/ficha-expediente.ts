@@ -24,6 +24,18 @@ export function copiasDe<T extends Comparable>(v: Comparable, delCaso: T[]): T[]
 }
 
 export type VencimientoUnido = Vencimiento & { copias: Vencimiento[] };
+const pendientesPrimero = (a: Vencimiento, b: Vencimiento) => Number(a.cumplido) - Number(b.cumplido) || a.fecha.localeCompare(b.fecha);
+export const AVISO_COPIA = 'También está en el análisis del caso';
+
+/**
+ * Para las listas con vencimientos de uno o más casos (Hoy, el calendario, la
+ * ficha del caso): saca las copias y las deja dentro del que repiten.
+ */
+export function juntarRepetidos<T extends Vencimiento>(lista: T[]): (T & { copias: T[] })[] {
+  const unidos = lista.map((v) => ({ v, copias: copiasDe(v, lista.filter((x) => x.caso_id === v.caso_id)) }));
+  const repetidos = new Set(unidos.flatMap((u) => u.copias.map((c) => c.id)));
+  return unidos.filter((u) => !repetidos.has(u.v.id)).map(({ v, copias }) => ({ ...v, copias, cumplido: v.cumplido && copias.every((c) => c.cumplido) })).sort(pendientesPrimero);
+}
 
 /** Los del expediente, cada uno con sus copias. Está cumplido solo si lo están todas. */
 export function unirVencimientos(delExpediente: Vencimiento[], delCaso: Vencimiento[]): VencimientoUnido[] {
@@ -32,7 +44,7 @@ export function unirVencimientos(delExpediente: Vencimiento[], delCaso: Vencimie
       const copias = copiasDe(v, delCaso);
       return { ...v, copias, cumplido: v.cumplido && copias.every((c) => c.cumplido) };
     })
-    .sort((a, b) => Number(a.cumplido) - Number(b.cumplido) || a.fecha.localeCompare(b.fecha));
+    .sort(pendientesPrimero);
 }
 
 // --- El escrito que cumple el vencimiento --------------------------------------------

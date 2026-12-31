@@ -10,7 +10,7 @@ import { Aviso, Boton, BotonBorrar, TextoSuave } from '@/components/ui';
 import type { EscritosDeLaFicha } from '@/lib/datos';
 import { CON_IA } from '@/lib/escritos/modelos';
 import { diasEntre, formatoCorto, hoyISO, marcaDeEntrada } from '@/lib/fechas';
-import { controlDeContestacion, modeloDelVencimiento, type VencimientoUnido } from '@/lib/ficha-expediente';
+import { AVISO_COPIA, controlDeContestacion, modeloDelVencimiento, type VencimientoUnido } from '@/lib/ficha-expediente';
 import { tienePlazos } from '@/lib/plazos';
 import { DIAS_CERCA } from '@/lib/seguimiento';
 import type { Expediente, Movimiento } from '@/lib/tipos';
@@ -71,7 +71,7 @@ export function AccionPrioritaria(props: Props) {
   );
 }
 
-const enAnalisis = (v: VencimientoUnido) => (v.copias.length ? 'También está en el análisis del caso' : null);
+const enAnalisis = (v: VencimientoUnido) => (v.copias.length ? AVISO_COPIA : null);
 
 function cuando(fecha: string): string {
   const dif = diasEntre(hoyISO(), fecha);
