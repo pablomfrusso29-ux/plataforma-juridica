@@ -26,6 +26,7 @@ import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-
 import { avisosDelCuadro, bloqueDelCuadro, fuenteDelCuadro, sacarMarcas, type CambiosDelCuadro, type Cuadro } from '../_shared/cuadro.ts';
 import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
 import { bloqueDeDefensas, llevaDefensas } from '../_shared/defensas.ts';
+import { modeloDelEscrito } from '../_shared/modelo-de-escritos.ts';
 import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
 import { ESQUEMA_ESCENARIOS, INSTRUCCIONES_ESCENARIOS } from '../_shared/escenarios.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
@@ -33,7 +34,6 @@ import { avisoDeIncompleto, hastaDondeSirve, llegoAlFinal, partesQueFaltan } fro
 import { documentosParaRedactar } from '../_shared/lectura.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
 
-const MODELO = 'claude-opus-5-5';
 const MODELO_DATOS = 'claude-haiku-5-5';
 const FIN_DE_LA_CORRIDA = Date.now() + 385_000;
 const tiempoRestante = () => FIN_DE_LA_CORRIDA - Date.now();
@@ -605,11 +605,12 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     admin.from('problema_escritos').update({ estado: 'error', error: mensaje, texto: null, faltantes: [], fuentes_ids: [] }).eq('id', escritoId);
   let uso: Uso | null = null;
   let cortada = false;
-  let modelo = MODELO;
+  let modelo = '';
   try {
     const { data: e, error } = await admin.from('problema_escritos').select('*').eq('id', escritoId).single();
     if (error || !e) throw error ?? new Error('escrito');
     const tipo = REDACCIONES[e.tipo];
+    modelo = modeloDelEscrito(e.tipo);
     const { data: p, error: errorP } = await admin
       .from('problemas')
       .select('titulo, hechos, pretension, por_que_camino, materia, contraparte, plazos, plazo_sugerido, estrategia, decisiones, consulta_id, consultas(relato, fecha, caso_id, clientes(tipo))')
@@ -697,7 +698,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const avisosAntes = previo ? (e.faltantes as string[]) : [];
     const pendientes = previo ? partesQueFaltan(previo, e.tipo) : [];
     const { mensaje, entera: r } = await pedirHastaElTope(claude, {
-      model: MODELO,
+      model: modelo,
       max_tokens: TOPE_DE_SALIDA,
       output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA_REDACCION } },
       betas: ['server-side-fallback-2026-07-01'],
