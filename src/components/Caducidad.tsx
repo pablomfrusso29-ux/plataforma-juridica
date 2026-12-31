@@ -7,6 +7,7 @@ import {
   actualizarExpediente,
   agregarPausa,
   borrarPausa,
+  estadoDeCaducidad,
   marcarImpulso,
   terminarPausa,
   type JuicioConCaducidad,
@@ -15,18 +16,20 @@ import {
 import { diasEntre, formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import {
   alertaDeCaducidad,
-  calcularCaducidad,
-  FUENTE_PAUSA,
-  FUENTES_CADUCIDAD,
+  AVISO_SUSPENSION,
+  fuenteDePausa,
   NOMBRE_INSTANCIA,
   NOMBRE_PAUSA,
   NOMBRE_TIPO_PROCESO,
   promotor,
+  textosDeCaducidad,
+  topeDePrueba,
   type Alerta,
   type Corre,
   type EstadoCaducidad,
   type Fuente,
   type Instancia,
+  type JurisdiccionConPlazos,
   type MotivoPausa,
   type Promotor,
   type TipoProceso,
@@ -45,12 +48,14 @@ type ModeloCaducidad = 'impulsa-proceso' | 'pide-caducidad';
 
 export function SeccionCaducidad({
   expediente: exp,
+  jurisdiccion,
   movimientos,
   pausas,
   accion,
   irAlEscrito,
 }: {
   expediente: Expediente;
+  jurisdiccion: JurisdiccionConPlazos;
   movimientos: Movimiento[];
   pausas: PausaExpediente[];
   accion: Accion;
@@ -58,7 +63,8 @@ export function SeccionCaducidad({
 }) {
   const [editando, setEditando] = useState(false);
   const hoy = hoyISO();
-  const estado = calcularCaducidad({ ...exp, movimientos, pausas }, hoy);
+  const estado = estadoDeCaducidad({ ...exp, movimientos }, pausas, hoy);
+  if (!estado) return null;
   const alerta = alertaDeCaducidad(estado, hoy);
   const faltaElegir = estado.clase === 'falta' && estado.que !== 'inicio';
   const sinConfirmar = estado.clase === 'corre' || estado.clase === 'falta' ? estado.sinConfirmar : [];
@@ -76,7 +82,7 @@ export function SeccionCaducidad({
         />
       ) : (
         <>
-          <Estado estado={estado} alerta={alerta} hoy={hoy} />
+          <Estado estado={estado} alerta={alerta} hoy={hoy} jurisdiccion={jurisdiccion} />
           {sinConfirmar.map((m) => (
             <Item key={m.id}>
               <Text style={{ fontSize: 14, fontWeight: '500', color: color.texto }}>{m.titulo}</Text>
@@ -86,11 +92,12 @@ export function SeccionCaducidad({
           ))}
           {sinConfirmar.length > 0 ? (
             <TextoSuave chico>
-              Cuentan las peticiones de las partes y las actuaciones del juez o del secretario que hacen avanzar el proceso (art. 327.1).
+              Cuentan las peticiones de las partes y las actuaciones del juez o del secretario que hacen avanzar el proceso.
             </TextoSuave>
           ) : null}
           {estado.clase === 'corre' ? <Escritos estado={estado} hoy={hoy} irAlEscrito={irAlEscrito} /> : null}
-          {estado.clase !== 'no_corre' ? <Pausas exp={exp} pausas={pausas} accion={accion} /> : null}
+          {estado.clase !== 'confirmar' ? <PruebaAdmitida exp={exp} jurisdiccion={jurisdiccion} accion={accion} /> : null}
+          {estado.clase !== 'no_corre' && estado.clase !== 'confirmar' ? <Pausas exp={exp} jurisdiccion={jurisdiccion} pausas={pausas} accion={accion} /> : null}
           <View style={{ borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 6 }}>
             <TextoSuave chico>
               {[
@@ -109,7 +116,17 @@ export function SeccionCaducidad({
   );
 }
 
-function Estado({ estado, alerta, hoy }: { estado: EstadoCaducidad; alerta: Alerta | null; hoy: string }) {
+function Estado({ estado, alerta, hoy, jurisdiccion }: { estado: EstadoCaducidad; alerta: Alerta | null; hoy: string; jurisdiccion: JurisdiccionConPlazos }) {
+  if (estado.clase === 'confirmar') {
+    return (
+      <>
+        <Etiqueta texto="A confirmar" />
+        <TextoSuave>{estado.motivo}</TextoSuave>
+        <TextoSuave chico>Hasta entonces la app no controla la caducidad de este juicio: llevala vos.</TextoSuave>
+        {estado.fuente ? <Norma fuente={estado.fuente} /> : null}
+      </>
+    );
+  }
   if (estado.clase === 'no_corre') {
     return (
       <>
@@ -119,13 +136,14 @@ function Estado({ estado, alerta, hoy }: { estado: EstadoCaducidad; alerta: Aler
     );
   }
   if (estado.clase === 'en_pausa') {
+    const fuente = fuenteDePausa(estado.pausa.motivo, jurisdiccion);
     return (
       <>
         <Etiqueta texto="En pausa" />
         <TextoSuave>
           {NOMBRE_PAUSA[estado.pausa.motivo]} desde el {formatoCorto(estado.pausa.desde)}. Mientras tanto no corre el plazo.
         </TextoSuave>
-        <Norma fuente={FUENTE_PAUSA[estado.pausa.motivo]} />
+        {fuente ? <Norma fuente={fuente} /> : null}
       </>
     );
   }
@@ -139,6 +157,7 @@ function Estado({ estado, alerta, hoy }: { estado: EstadoCaducidad; alerta: Aler
     );
   }
 
+  const textos = textosDeCaducidad(estado);
   const { ferias, pausas } = estado.descontados;
   const descuento = [
     ferias > 0 && `${ferias} ${ferias === 1 ? 'día' : 'días'} de feria`,
@@ -165,12 +184,16 @@ function Estado({ estado, alerta, hoy }: { estado: EstadoCaducidad; alerta: Aler
         {formatoCorto(estado.desde.fecha)}){descuento.length ? `, sin contar ${descuento.join(' ni ')}` : ''}.
       </TextoSuave>
       <Norma fuente={estado.fuente} />
-      {estado.fuente === FUENTES_CADUCIDAD.amparo ? null : (
-        <TextoSuave chico>Si la acción prescribe antes, vale ese plazo más corto (art. 326.3).</TextoSuave>
-      )}
-      {estado.lado === 'impulsar' && estado.vencida ? (
-        <TextoSuave chico>Antes de declararla de oficio, el juez intima a las partes a instar el trámite en cinco días (art. 332).</TextoSuave>
+      {jurisdiccion === 'tdf' ? null : <TextoSuave chico>{textos.feria}</TextoSuave>}
+      {textos.prescripcion ? (
+        <TextoSuave chico>Si la acción prescribe antes, vale ese plazo más corto ({textos.prescripcion}).</TextoSuave>
       ) : null}
+      {estado.lado === 'impulsar' && estado.vencida ? <TextoSuave chico>{textos.declaracion}</TextoSuave> : null}
+      {estado.notas.map((n) => (
+        <TextoSuave key={n} chico>
+          {n}
+        </TextoSuave>
+      ))}
       {estado.avisos.map((a) => (
         <Aviso key={a} texto={a} tono="primario" />
       ))}
@@ -201,7 +224,7 @@ function Escritos({ estado, hoy, irAlEscrito }: { estado: Corre; hoy: string; ir
       {hoy < estado.pedirDesde && estado.anterior ? (
         <TextoSuave chico>
           El plazo anterior se había cumplido el {formatoCorto(estado.anterior.vencimiento)} y la actuación siguiente es del{' '}
-          {formatoCorto(estado.anterior.actuacion)}. Solo podés pedirla si no la consentiste ({FUENTES_CADUCIDAD.oportunidad.norma}).
+          {formatoCorto(estado.anterior.actuacion)}. {textosDeCaducidad(estado).tardia}
         </TextoSuave>
       ) : null}
       <View style={{ flexDirection: 'row' }}>
@@ -213,12 +236,12 @@ function Escritos({ estado, hoy, irAlEscrito }: { estado: Corre; hoy: string; ir
 
 const PROMOTORES: Record<Promotor, string> = { cliente: 'Mi cliente', contraria: 'La otra parte' };
 
-function FormProceso({
+export function FormProceso({
   exp,
   onGuardar,
   onCancelar,
 }: {
-  exp: Expediente;
+  exp: Pick<Expediente, 'tipo_proceso' | 'instancia' | 'promovio' | 'rol_cliente'>;
   onGuardar: (d: { tipo_proceso: TipoProceso; instancia: Instancia; promovio: Promotor }) => Promise<void>;
   onCancelar?: () => void;
 }) {
@@ -271,7 +294,45 @@ function FormProceso({
   );
 }
 
-function Pausas({ exp, pausas, accion }: { exp: Expediente; pausas: PausaExpediente[]; accion: Accion }) {
+/** En Mendoza la primera instancia deja de caducar cuando se admite la prueba. */
+function PruebaAdmitida({ exp, jurisdiccion, accion }: { exp: Expediente; jurisdiccion: JurisdiccionConPlazos; accion: Accion }) {
+  const [fecha, setFecha] = useState(formatoCorto(hoyISO()));
+  const [error, setError] = useState<string | null>(null);
+  if (!exp.tipo_proceso || !topeDePrueba(jurisdiccion, exp.tipo_proceso, exp.instancia)) return null;
+  if (exp.prueba_admitida_el) {
+    return (
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+        <TextoSuave chico>Prueba admitida o puro derecho: {formatoCorto(exp.prueba_admitida_el)}.</TextoSuave>
+        <Boton titulo="Quitar la fecha" variante="texto" chico onPress={() => accion(() => actualizarExpediente(exp.id, { prueba_admitida_el: null }))} />
+      </View>
+    );
+  }
+  return (
+    <Desplegable titulo="Ya se admitió la prueba o se declaró de puro derecho">
+      {(cerrar) => (
+        <>
+          <CampoFecha etiqueta="¿Qué día?" valor={fecha} onCambio={setFecha} />
+          {error ? <Aviso texto={error} /> : null}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Boton
+              titulo="Guardar"
+              chico
+              onPress={() => {
+                const iso = leerFecha(fecha);
+                if (!iso) return setError('La fecha no es válida. Usá dd/mm/aaaa.');
+                if (iso > hoyISO()) return setError('La fecha no puede ser posterior a hoy.');
+                accion(() => actualizarExpediente(exp.id, { prueba_admitida_el: iso }));
+              }}
+            />
+            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
+          </View>
+        </>
+      )}
+    </Desplegable>
+  );
+}
+
+function Pausas({ exp, jurisdiccion, pausas, accion }: { exp: Expediente; jurisdiccion: JurisdiccionConPlazos; pausas: PausaExpediente[]; accion: Accion }) {
   return (
     <>
       {pausas.map((p) => (
@@ -289,7 +350,7 @@ function Pausas({ exp, pausas, accion }: { exp: Expediente; pausas: PausaExpedie
           {p.hasta ? null : <Reanudar pausa={p} accion={accion} />}
         </Item>
       ))}
-      <FormPausa onAgregar={(p) => accion(() => agregarPausa({ expediente_id: exp.id, ...p }))} />
+      <FormPausa jurisdiccion={jurisdiccion} onAgregar={(p) => accion(() => agregarPausa({ expediente_id: exp.id, ...p }))} />
     </>
   );
 }
@@ -322,7 +383,7 @@ function Reanudar({ pausa, accion }: { pausa: PausaExpediente; accion: Accion })
   );
 }
 
-function FormPausa({ onAgregar }: { onAgregar: (p: { motivo: MotivoPausa; desde: string; hasta: string | null }) => Promise<void> }) {
+function FormPausa({ jurisdiccion, onAgregar }: { jurisdiccion: JurisdiccionConPlazos; onAgregar: (p: { motivo: MotivoPausa; desde: string; hasta: string | null }) => Promise<void> }) {
   const [motivo, setMotivo] = useState<MotivoPausa | null>(null);
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
@@ -332,11 +393,9 @@ function FormPausa({ onAgregar }: { onAgregar: (p: { motivo: MotivoPausa; desde:
     <Desplegable titulo="Agregar un tiempo que no se cuenta">
       {(cerrar) => (
         <>
-          <Selector etiqueta="¿Por qué?" opciones={opciones(NOMBRE_PAUSA)} valor={motivo} onCambio={(v) => v && setMotivo(v)} />
+          <Selector etiqueta="¿Por qué?" opciones={opciones(NOMBRE_PAUSA).filter((o) => fuenteDePausa(o.valor, jurisdiccion))} valor={motivo} onCambio={(v) => v && setMotivo(v)} />
           {motivo === 'suspension' ? (
-            <TextoSuave chico>
-              No se descuenta si para reanudarlo hacía falta un acto de quien tiene que impulsar el proceso (art. 327.2).
-            </TextoSuave>
+            <TextoSuave chico>{AVISO_SUSPENSION[jurisdiccion]}</TextoSuave>
           ) : null}
           <CampoFecha etiqueta="Desde" valor={desde} onCambio={setDesde} />
           <CampoFecha etiqueta="Día en que se reanudó (vacío si sigue en pausa)" valor={hasta} onCambio={setHasta} />

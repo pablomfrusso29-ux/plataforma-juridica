@@ -129,6 +129,8 @@ export const NOMBRE_RESULTADO: Record<ResultadoCaso, string> = {
 
 // --- Expedientes ------------------------------------------------------------
 
+export type EstadoPaso = 'analisis' | 'hacer' | 'cliente' | 'tercero' | 'juzgado' | 'hecho';
+
 export type Expediente = {
   id: string;
   user_id: string;
@@ -151,6 +153,15 @@ export type Expediente = {
   instancia: Instancia;
   /** Quién inició lo que se tramita; nulo si surge del rol del cliente. */
   promovio: Promotor | null;
+  /** Próximo paso (src/lib/seguimiento.ts). No vienen si la base todavía no tiene la migración. */
+  paso?: string | null;
+  paso_estado?: EstadoPaso | null;
+  /** Quién tiene que responder, si es un tercero. */
+  paso_de?: string | null;
+  paso_reiteraciones?: number;
+  paso_reiterado_el?: string | null;
+  /** Mendoza: cuándo se admitió la prueba o se declaró de puro derecho. */
+  prueba_admitida_el?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -196,7 +207,7 @@ export type Movimiento = {
   tipo: TipoMovimiento;
   titulo: string;
   descripcion: string | null;
-  /** Si impulsa el proceso (Ley 147, art. 327.1); nulo si el abogado no lo confirmó. */
+  /** Si impulsa el proceso, para la caducidad; nulo si el abogado no lo confirmó. */
   impulsa: boolean | null;
   adjuntos?: Adjunto[];
 };

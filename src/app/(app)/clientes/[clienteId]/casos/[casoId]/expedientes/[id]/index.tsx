@@ -4,6 +4,7 @@ import { Switch, Text, View } from 'react-native';
 
 import { AbrirPortal } from '@/components/AbrirPortal';
 import { SeccionCaducidad } from '@/components/Caducidad';
+import { SeccionProximoPaso } from '@/components/expedientes/ProximoPaso';
 import { FilaMovimiento, FormMovimiento, SubirDocumento, type NuevoMovimiento } from '@/components/Movimientos';
 import { Desplegable, FilaVencimiento, Item, Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
@@ -37,7 +38,8 @@ import {
 } from '@/lib/datos';
 import { analizarElCaso } from '@/lib/empezar-caso';
 import { formatoCorto, hoyISO, marcaDeEntrada } from '@/lib/fechas';
-import { avisoFueraDeTdf, NOMBRE_JURISDICCION } from '@/lib/portales/portales';
+import { tienePlazos } from '@/lib/plazos';
+import { AVISO_OTRA_JURISDICCION, NOMBRE_JURISDICCION } from '@/lib/portales/portales';
 import {
   NOMBRE_ROL,
   NOMBRE_TIPO_EXPEDIENTE,
@@ -152,7 +154,7 @@ export default function DetalleExpediente() {
       {exp.tipo === 'judicial' ? (
         <AbrirPortal jurisdiccion={exp.jurisdiccion} enlace={exp.enlace_kayen ?? exp.enlace_portal ?? null} numero={exp.numero} />
       ) : null}
-      {deTdf ? null : <Aviso texto={avisoFueraDeTdf(exp.jurisdiccion)} />}
+      {exp.jurisdiccion === 'otra' ? <Aviso texto={AVISO_OTRA_JURISDICCION} /> : null}
 
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
 
@@ -160,9 +162,10 @@ export default function DetalleExpediente() {
         proporcion={1.6}
         izquierda={
           <>
-            {exp.tipo === 'judicial' && exp.jurisdiccion === 'tdf' && exp.estado === 'activo' ? (
+            {exp.tipo === 'judicial' && tienePlazos(exp.jurisdiccion) && exp.estado === 'activo' ? (
               <SeccionCaducidad
                 expediente={exp}
+                jurisdiccion={exp.jurisdiccion}
                 movimientos={datos.movimientos}
                 pausas={datos.pausas}
                 accion={accion}
@@ -172,6 +175,14 @@ export default function DetalleExpediente() {
                     params: { clienteId, casoId, id, escritoId: 'nuevo', modelo },
                   })
                 }
+              />
+            ) : null}
+
+            {exp.tipo === 'judicial' && exp.estado === 'activo' ? (
+              <SeccionProximoPaso
+                expedienteId={id}
+                clave={JSON.stringify([datos.movimientos.map((m) => [m.id, m.impulsa]), datos.vencimientos.map((v) => [v.id, v.cumplido, v.fecha])])}
+                onCambio={recargar}
               />
             ) : null}
 

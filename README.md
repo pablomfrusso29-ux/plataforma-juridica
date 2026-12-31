@@ -135,7 +135,7 @@ La app no supone una provincia. Cada consulta guarda la suya (`consultas.jurisdi
 
 Aclaratoria y reposición con IA: desde el expediente («Aclaratoria y reposición») o desde «Llegó una cédula», el editor suma «Redactar con IA» a la plantilla. La función `redactar-recurso` lee el expediente (la resolución elegida, el historial, los vencimientos y, si hay consulta, sus hechos y papeles), redacta con Sonnet y devuelve el texto sin guardarlo; la carátula y los datos del cliente y del letrado los pone la app. `supabase/functions/_shared/recursos.ts` dice qué artículos rigen en cada fuero, por plazo del motor, y suma hasta cinco del mismo código por lo que se plantea. Sin normas cargadas para esa provincia o ese fuero, el escrito sale con la marca para completarlas. La apelación en subsidio va solo si el abogado la tilda. Pruebas: `npm run test:escritos`. No lleva migración: primero la función, después la app.
 
-Para sumar una provincia: el código en `src/lib/portales/portales.ts`, en `_shared/jurisdiccion.ts` y en los controles de la base (`perfiles`, `consultas`, `expedientes`, `ambitos_ajenos`, `buscar_biblioteca`); sus normas; y su régimen de plazos. Todavía son solo de Tierra del Fuego las guías por materia, los plazos administrativos, laborales y de familia, la caducidad y «Llegó una cédula».
+Para sumar una provincia: el código en `src/lib/portales/portales.ts`, en `_shared/jurisdiccion.ts` y en los controles de la base (`perfiles`, `consultas`, `expedientes`, `ambitos_ajenos`, `buscar_biblioteca`); sus normas; y su régimen de plazos. Todavía son solo de Tierra del Fuego las guías por materia, los plazos administrativos, laborales y de familia, y «Llegó una cédula». La caducidad, en `src/lib/plazos/caducidad-provincias.ts`.
 
 Velocidad de la búsqueda: `buscar_biblioteca` compara lo escrito con el título de cada artículo, y esos títulos están guardados con un índice en `biblioteca_titulos` (migración `20270223000000_titulos_de_la_biblioteca.sql`, prueba `supabase/tests/99zl-titulos-de-la-biblioteca.sql`). La llenan los disparadores al cargar o cambiar una norma o un artículo: no hay que escribirla a mano. Si cambia cómo arma el título la vista `biblioteca_fuentes`, hay que cambiar también `titulo_de_articulo`.
 
@@ -194,16 +194,27 @@ Puesta en marcha: la migración `20270205000000_novedades.sql` (prueba `supabase
 
 ## Caducidad de instancia por inactividad
 
-Cada juicio activo de Tierra del Fuego tiene en su ficha «Caducidad por inactividad» (`src/components/Caducidad.tsx`; cálculo en `src/lib/plazos/caducidad.ts`, pruebas con `npm run test:plazos`). Avisa en el expediente, en el resumen del caso y en Hoy:
+Cada juicio activo de las seis jurisdicciones con plazos tiene en su ficha «Caducidad por inactividad» (`src/components/Caducidad.tsx`; cálculo en `src/lib/plazos/caducidad.ts`, pruebas con `npm run test:plazos`). Avisa en el expediente, en el resumen del caso y en Hoy:
 
 - **«Mové el expediente»**, si lo tiene que impulsar el cliente: desde 60 días antes y urgente desde 10. En el teléfono avisa 60, 30 y 10 días antes, la víspera y el último día hábil. Las anticipaciones son un criterio de la app, no salen de la norma.
 - **«Ya podés pedir la caducidad»**, si la tiene que impulsar la otra parte: desde el primer día hábil después del vencimiento.
 
-El plazo sale del tipo de proceso y de lo que se tramita (Ley 147, art. 326; amparo, Ley 1496, art. 19; contencioso, por remisión del art. 66 de la Ley 133). Corre en días inhábiles, sin contar ferias ni tiempo en pausa (art. 327). No corre en el juicio laboral, la ejecución de sentencia, los sucesorios y voluntarios (art. 329) ni la ejecución fiscal provincial (Ley 1075, art. 134).
+En Tierra del Fuego, el plazo sale del tipo de proceso y de lo que se tramita (Ley 147, art. 326; amparo, Ley 1496, art. 19; contencioso, por remisión del art. 66 de la Ley 133). Corre en días inhábiles, sin contar ferias ni tiempo en pausa (art. 327). No corre en el juicio laboral, la ejecución de sentencia, los sucesorios y voluntarios (art. 329) ni la ejecución fiscal provincial (Ley 1075, art. 134).
 
 La app no decide qué movimiento impulsa el proceso: lo confirma el abogado (`movimientos.impulsa`), y mientras falte confirmar alguno cuenta desde el último confirmado y lo pregunta. No calcula el plazo de prescripción menor del art. 326.3: lo recuerda en la ficha. El tipo de proceso se guarda en `expedientes.tipo_proceso` y las suspensiones en `expediente_pausas` (migración `20270118000000_caducidad_de_instancia.sql`, prueba `supabase/tests/99m-caducidad.sql`). **La migración va antes que la app:** las pantallas ya leen las columnas nuevas.
 
 Cada feria judicial se carga a mano en `src/lib/plazos/calendario.ts`; si falta una, la ficha lo avisa.
+
+Las reglas de Nación, Buenos Aires, CABA, Córdoba y Mendoza están en `src/lib/plazos/caducidad-provincias.ts`, cada una con su artículo. Nación, Buenos Aires y CABA no cuentan las ferias; Córdoba descuenta solo enero y solo en los plazos de hasta seis meses (Ley 8465, art. 340); Mendoza cuenta días corridos, también los de feria (Ley 9001, art. 79.III), y la primera instancia deja de caducar cuando se admite la prueba (art. 78.II), que se anota en la ficha (`expedientes.prueba_admitida_el`). Lo que no surge de la norma leída devuelve «confirmar» y no se calcula: el laboral de Nación, Buenos Aires, CABA y Córdoba, varios amparos y ejecuciones fiscales, y los incidentes de Buenos Aires.
+
+## Expedientes
+
+«Expedientes» (`src/app/(app)/expedientes.tsx`, piezas en `src/components/expedientes/`, cálculo en `src/lib/seguimiento.ts`) reúne los juicios en trámite, primero lo que no puede esperar. Cada uno muestra:
+
+- **El semáforo de caducidad.** Rojo con 30 días o menos para impulsar o con el plazo cumplido, amarillo hasta 60 y verde con más; azul si lo tiene que impulsar la otra parte; gris si no corre, está en pausa, falta un dato o la regla está a confirmar. Los umbrales son un criterio de la app. Un vencimiento sube el juicio en la lista, pero no pinta el semáforo.
+- **El próximo paso**, que escribe el abogado: en análisis, para hacer, o a quién se espera. «Reiterar» abre el mensaje en WhatsApp o en el correo, respeta el medio acordado con el cliente (`envioPara`) y se anota solo cuando el abogado confirma que lo mandó. «Marcar hecho» pregunta si fue una gestión o algo que quedó en el expediente; solo lo segundo, y confirmado como impulso, mueve el plazo.
+
+El paso se guarda en `expedientes.paso*` (migración `20270316000000_proximo_paso_del_expediente.sql`, prueba `supabase/tests/99zzb-proximo-paso.sql`) y también se ve en la ficha del expediente. Pruebas: `npm run test:clientes` y `npm run test:plazos`.
 
 ## Compartir desde WhatsApp
 
@@ -227,7 +238,7 @@ Para publicarlo: primero la migración, después `leer-cedula` y recién entonce
 
 ## Portales de otras jurisdicciones
 
-Cada expediente tiene su jurisdicción (`expedientes.jurisdiccion`: `tdf`, `nacion`, `caba`, `pba`, `cordoba`, `mendoza` u `otra`). El botón del expediente abre el portal oficial que le corresponde (`src/lib/portales/portales.ts`), con el número copiado o en el enlace guardado (`enlace_portal`; en Tierra del Fuego, `enlace_kayen`). La app no ingresa a ningún portal ni guarda claves. Fuera de Tierra del Fuego calcula plazos con el código de esa jurisdicción (salvo en `otra`), pero no ofrece «Llegó una cédula», no controla la caducidad y muestra solo los modelos de escritos generales.
+Cada expediente tiene su jurisdicción (`expedientes.jurisdiccion`: `tdf`, `nacion`, `caba`, `pba`, `cordoba`, `mendoza` u `otra`). El botón del expediente abre el portal oficial que le corresponde (`src/lib/portales/portales.ts`), con el número copiado o en el enlace guardado (`enlace_portal`; en Tierra del Fuego, `enlace_kayen`). La app no ingresa a ningún portal ni guarda claves. Fuera de Tierra del Fuego calcula plazos con el código de esa jurisdicción (salvo en `otra`), pero no ofrece «Llegó una cédula» y muestra solo los modelos de escritos generales.
 
 ### Avisos por correo (PJN y MEV)
 
@@ -612,7 +623,7 @@ Todo el cálculo vive en `src/lib/plazos/` y no depende de la base ni de la red.
 - `calendarios-otras.ts`: feriados locales y ferias. Lo que solo se encontró en una
   fuente secundaria queda `no_laborable`: se cuenta como hábil y se avisa.
 - `calcularPlazo` recibe `fuero` (Tierra del Fuego) o `regimen`. La lectura de
-  cédulas, «Llegó una cédula» y la caducidad siguen siendo solo de Tierra del Fuego.
+  cédulas y «Llegó una cédula» siguen siendo solo de Tierra del Fuego.
 - Cada año: feria de invierno (`INVIERNO`) y asuetos de fin de año.
 
 **Mantenimiento anual de Tierra del Fuego y feriados nacionales** (en `calendario.ts`): días turísticos del año
