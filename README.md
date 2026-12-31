@@ -573,6 +573,15 @@ La versión web se publica sola en Expo (EAS Hosting) cada vez que se suma un ca
 
 Intereses y actualización de créditos laborales (`src/lib/creditos.ts`, en «Actualizar un monto a hoy» del caso, en la liquidación y en «Cuánto se arriesga»): LCT, art. 276, o Ley 27.802, art. 55, según cuándo empezó el juicio, con el criterio de los tribunales de cada provincia (`criterio`, controlado en la fecha `CRITERIOS_AL`: hay que revisarlo cuando salga un fallo nuevo). Los índices salen de `tas5_ser.txt`, del Banco Central: los trae la función `indices-bcra` cuando faltan días y quedan en `indices_diarios`. Migración `20270310000000_indices_bcra.sql`, prueba `supabase/tests/99zx-indices-bcra.sql`, y `npm run test:tablero`. **Orden: la migración, después `indices-bcra` y `redactar-escrito`, y al final la app.** Capturas en `docs/capturas/actualizar-credito/`.
 
+## Hablar con la IA
+
+En «Evaluar» y en «Actuar» el abogado pregunta, corrige o cuenta un dato, y la IA propone cambios de a uno (`src/components/recorrido/Dialogo.tsx`, función `dialogar`). Nada cambia hasta que los acepta; aceptar, descartar y deshacer no usa IA. En el escrito también puede hablar de un solo punto. Los datos que cuenta quedan en `problema_respuestas`, salvo que toque «No guardarlo».
+
+- Lo que no gasta IA está en `supabase/functions/_shared/dialogo.ts`: numerar, aplicar, deshacer y buscar los párrafos que quedaron con el dato anterior. Lo que se le manda a la IA, en `dialogo-pedido.ts`; el análisis como renglones, en `analisis-en-renglones.ts`. Los títulos de pasos, defensas y opciones no se cambian, porque las decisiones se guardan con ese título.
+- El primer mensaje lee el caso; los que siguen dentro de los cinco minutos aprovechan esa lectura (caché de Anthropic). Para eso `problema_dialogo` guarda, palabra por palabra, lo que se mandó y lo que contestó, en columnas que la app no puede leer. Si se cambia el formato de esos mensajes, se pierde el ahorro.
+- Costo medido el 31/12/2026 con un caso inventado, en créditos: 1,1 el primer mensaje de un escrito, 0,6 sobre un punto, 0,7 en el análisis y 0,2 los que siguen. Escribir de nuevo la contestación gastó 3,8. «Actualizar la conclusión» gasta entre 0,5 y 0,9.
+- **Orden para publicar: la migración `20270321000000_dialogo_con_la_ia.sql`, después `npx supabase functions deploy dialogar --no-verify-jwt` (controla la sesión adentro) y al final la app.** Sin la migración, la charla no aparece y todo sigue como antes. Pruebas: `npm run test:tablero` y `supabase/tests/99zzg-dialogo-con-la-ia.sql`.
+
 ## Probar la seguridad de la base
 
 Con un Postgres 15 o superior local:

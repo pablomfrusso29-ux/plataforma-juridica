@@ -42,6 +42,7 @@ export function Evaluar({
   accion,
   recargar,
   cuadro,
+  charla,
 }: {
   p: Problema;
   fuentes: FuenteProblema[];
@@ -49,6 +50,8 @@ export function Evaluar({
   hoy: string;
   /** El cuadro de la demanda, si hay que contestar una: va después de las defensas. */
   cuadro?: ReactNode;
+  /** La charla con la IA sobre este análisis. */
+  charla?: ReactNode;
   /** El elegido: el que propone el análisis, hasta que el abogado toma otro. */
   camino: Camino | null;
   onCamino: (c: Camino) => void;
@@ -186,8 +189,12 @@ export function Evaluar({
   return (
     <>
       <View style={{ flexDirection: ancha ? 'row' : 'column', gap: 18, alignItems: ancha ? 'flex-start' : 'stretch' }}>
-        <View style={{ flex: ancha ? 1.7 : undefined, minWidth: 0, gap: 16 }}>{izquierda}</View>
+        <View style={{ flex: ancha ? 1.7 : undefined, minWidth: 0, gap: 16 }}>
+          {ancha ? null : charla}
+          {izquierda}
+        </View>
         <View style={{ flex: ancha ? 1 : undefined, minWidth: 0, gap: 16 }}>
+          {ancha ? charla : null}
           <OtrosCaminos p={p} pasos={pasos.filter((x) => x !== principal && !porDecidir.includes(x))} camino={camino} onCamino={onCamino} onElegirOpcion={onElegirOpcion} />
         </View>
       </View>

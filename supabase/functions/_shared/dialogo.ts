@@ -10,6 +10,8 @@ export type CambioCrudo = { parrafo: string; accion: Accion; texto: string; moti
 
 /** Listo para mostrar: lleva el texto original, para no pisar lo que el abogado cambió después. */
 export type Cambio = {
+  /** El número con que lo vio la IA. */
+  numero?: string;
   linea: number;
   /** Cuántos párrafos iguales tiene antes. */
   vez: number;
@@ -35,23 +37,119 @@ export const numerar = (texto: string) =>
     .map((p) => `[P${p.numero}] ${p.texto.trim()}`)
     .join('\n\n');
 
+/** Un párrafo con el número que conoce la IA: «46», o «46.1» si se agregó después de empezar la charla. */
+export type Numerado = { numero: string; linea: number; texto: string };
+
+const numerados = (texto: string): Numerado[] => parrafosDe(texto).map((p) => ({ ...p, numero: String(p.numero) }));
+
+/**
+ * El texto de ahora con los números del que la IA leyó al empezar la charla, para
+ * seguirla sin mandarlo de nuevo. Devuelve también qué cambió y qué se sacó.
+ */
+export function numerarSegun(inicial: string, ahora: string): { parrafos: Numerado[]; cambiados: Numerado[]; sacados: string[] } {
+  const a = numerados(inicial);
+  const b = numerados(ahora);
+  const igual = (i: number, j: number) => a[i].texto.trim() === b[j].texto.trim();
+  const largo = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--) largo[i][j] = igual(i, j) ? largo[i + 1][j + 1] + 1 : Math.max(largo[i + 1][j], largo[i][j + 1]);
+  const parrafos: Numerado[] = [];
+  const cambiados: Numerado[] = [];
+  const sacados: string[] = [];
+  let ultimo = '0';
+  let viejos: string[] = [];
+  let nuevos: Numerado[] = [];
+  // Entre dos párrafos iguales, los que cambiaron se emparejan en orden.
+  const cerrar = () => {
+    let sumados = 0;
+    nuevos.forEach((p, k) => {
+      if (k < viejos.length) ultimo = viejos[k];
+      const con = { ...p, numero: k < viejos.length ? ultimo : `${ultimo}.${++sumados}` };
+      parrafos.push(con);
+      cambiados.push(con);
+    });
+    sacados.push(...viejos.slice(nuevos.length));
+    viejos = [];
+    nuevos = [];
+  };
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && igual(i, j)) {
+      cerrar();
+      ultimo = a[i].numero;
+      parrafos.push({ ...b[j], numero: ultimo });
+      i++;
+      j++;
+    } else if (i < a.length && (j >= b.length || largo[i + 1][j] >= largo[i][j + 1])) viejos.push(a[i++].numero);
+    else nuevos.push(b[j++]);
+  }
+  cerrar();
+  return { parrafos, cambiados, sacados };
+}
+
+const MARCA_SOLA = /^\[completar:[^\]]*\]$/i;
+
+/** «III. FUNDAMENTOS», «1. La multa no explica el monto»: corto, numerado o en mayúsculas, y sin punto final. */
+export function esTitulo(linea: string): boolean {
+  if (linea.length > 160 || /[,;:]$/.test(linea) || MARCA_SOLA.test(linea)) return false;
+  const enMayusculas = linea === linea.toUpperCase() && /[A-ZÁÉÍÓÚÑ]{4}/.test(linea);
+  return enMayusculas || (/^([IVXLC]+|[A-Z]|\d+(\.\d+)*)[.)°-]+\s/.test(linea) && !/\.$/.test(linea.replace(/^\S+\s/, '')));
+}
+
+/**
+ * Dónde empieza cada punto: los títulos y también «15. Pluspetición.», si debajo viene
+ * su texto. Los renglones de una lista numerada, como los del petitorio, no.
+ */
+export function comienzos(parrafos: string[]): boolean[] {
+  const numerado = (t: string | undefined) => !!t && /^\d+[.)°-]+\s/.test(t.trim());
+  return parrafos.map((p, i) => {
+    const t = p.trim();
+    if (esTitulo(t)) return true;
+    return numerado(t) && t.length <= 90 && !/[.;:]\s/.test(t.replace(/^\S+\s/, '')) && !/[,;:]$/.test(t) && !!parrafos[i + 1] && !numerado(parrafos[i + 1]) && !esTitulo(parrafos[i + 1].trim());
+  });
+}
+
+const MAXIMO_DEL_PUNTO = 24;
+
+/** El punto donde está un renglón: del título anterior al siguiente. Si es muy largo, lo que lo rodea. */
+export function puntoDe(texto: string, linea: number): { titulo: string; parrafos: Numerado[] } | null {
+  const todos = numerados(texto);
+  const i = todos.findIndex((p) => p.linea === linea);
+  if (i < 0) return null;
+  const empieza = comienzos(todos.map((p) => p.texto));
+  const titulado = (k: number) => empieza[k];
+  let desde = i;
+  while (desde > 0 && !titulado(desde)) desde--;
+  const conTitulo = titulado(desde);
+  // Un capítulo que empieza con el título de su primer punto va con los dos.
+  let hasta = i;
+  while (hasta + 1 < todos.length && (!titulado(hasta + 1) || empieza.slice(desde, hasta + 1).every(Boolean))) hasta++;
+  const titulo = conTitulo ? todos[desde].texto.trim() : `${todos[i].texto.trim().slice(0, 80)}…`;
+  if (hasta - desde + 1 > MAXIMO_DEL_PUNTO) {
+    desde = Math.max(desde, i - MAXIMO_DEL_PUNTO / 2);
+    hasta = Math.min(hasta, desde + MAXIMO_DEL_PUNTO - 1);
+  }
+  return { titulo: titulo.slice(0, 200), parrafos: todos.slice(desde, hasta + 1) };
+}
+
 /** Descarta lo que no se puede aplicar: un párrafo que no existe, repetido o un cambio vacío. */
-export function prepararCambios(texto: string, crudos: CambioCrudo[]): Cambio[] {
-  const porNumero = new Map(parrafosDe(texto).map((p) => [p.numero, p]));
+export function prepararCambios(texto: string, crudos: CambioCrudo[], parrafos: Numerado[] = numerados(texto)): Cambio[] {
+  const porNumero = new Map(parrafos.map((p) => [p.numero, p]));
   const vistos = new Set<string>();
   const cambios: Cambio[] = [];
   for (const c of crudos) {
     // A veces devuelve «46» o «[P46]» en lugar de «P46».
-    const numero = /^\s*\[?P?(\d+)\]?\s*$/i.exec(c.parrafo)?.[1];
-    const p = numero ? porNumero.get(Number(numero)) : undefined;
+    const numero = /^\s*\[?P?(\d+(?:\.\d+)?)\]?\s*$/i.exec(c.parrafo)?.[1];
+    const p = numero ? porNumero.get(numero.replace(/^0+(?=\d)/, '')) : undefined;
     if (!p) continue;
-    const nuevo = c.accion === 'borrar' ? '' : c.texto.replace(/^\s*\[?P\d+\]\s*/i, '').trim();
+    const nuevo = c.accion === 'borrar' ? '' : c.texto.replace(/^\s*\[?P\d+(?:\.\d+)?\]\s*/i, '').trim();
     if (c.accion !== 'borrar' && (!nuevo || (c.accion === 'reemplazar' && nuevo === p.texto.trim()))) continue;
     const clave = `${p.linea}-${c.accion === 'insertar_despues' ? 'mas' : 'uno'}`;
     if (vistos.has(clave)) continue;
     vistos.add(clave);
     const vez = lineasDe(texto).slice(0, p.linea).filter((l) => l === p.texto).length;
-    cambios.push({ linea: p.linea, vez, accion: c.accion, antes: p.texto, texto: nuevo, motivo: c.motivo.trim() });
+    cambios.push({ numero: p.numero, linea: p.linea, vez, accion: c.accion, antes: p.texto, texto: nuevo, motivo: c.motivo.trim() });
   }
   return cambios;
 }
@@ -86,6 +184,26 @@ export function aplicarCambios(texto: string, cambios: Cambio[]): { texto: strin
     else texto = nuevo;
   }
   return { texto, sinLugar };
+}
+
+/** Vuelve atrás un cambio aceptado, o null si ese lugar ya cambió otra vez. */
+export function deshacerCambio(texto: string, c: Cambio): string | null {
+  const lineas = lineasDe(texto);
+  if (c.accion === 'borrar') {
+    lineas.splice(Math.min(c.linea, lineas.length), 0, c.antes, '');
+    return lineas.join('\n');
+  }
+  const nuevas = lineasDe(c.texto);
+  const lugares = lineas.flatMap((_, i) => (nuevas.every((l, k) => lineas[i + k] === l) ? [i] : []));
+  if (!lugares.length) return null;
+  // Si el mismo texto está dos veces, el más cercano a donde se puso.
+  const i = lugares.reduce((a, b) => (Math.abs(b - c.linea) < Math.abs(a - c.linea) ? b : a));
+  if (c.accion === 'reemplazar') lineas.splice(i, nuevas.length, c.antes);
+  else {
+    const conBlanco = lineas[i - 1]?.trim() === '';
+    lineas.splice(conBlanco ? i - 1 : i, nuevas.length + (conBlanco ? 1 : 0));
+  }
+  return lineas.join('\n');
 }
 
 // --- La diferencia, palabra por palabra ---------------------------------------------

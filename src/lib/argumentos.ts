@@ -14,6 +14,8 @@ import {
   type Problema,
 } from './tipos';
 
+import { esTitulo } from '../../supabase/functions/_shared/dialogo';
+
 export type EstadoArgumento = { texto: string; listo: boolean };
 
 /** De qué lado entra una fuente en un argumento, según su posición. El abogado lo puede cambiar. */
@@ -213,14 +215,6 @@ export function leerEscrito(texto: string, citadas: FuenteProblema[], argumentos
       return { trozos: partirEn(linea, citadas), titulo: esTitulo(linea), origen, empieza };
     });
 }
-
-/** «III. FUNDAMENTOS», «1. La multa no explica el monto»: corto, numerado o en mayúsculas, y sin punto final. */
-function esTitulo(linea: string): boolean {
-  if (linea.length > 160 || /[,;:]$/.test(linea) || MARCA_SOLA.test(linea)) return false;
-  const enMayusculas = linea === linea.toUpperCase() && /[A-ZÁÉÍÓÚÑ]{4}/.test(linea);
-  return enMayusculas || (/^([IVXLC]+|[A-Z]|\d+(\.\d+)*)[.)°-]+\s/.test(linea) && !/\.$/.test(linea.replace(/^\S+\s/, '')));
-}
-const MARCA_SOLA = /^\[completar:[^\]]*\]$/i;
 
 // --- Informe --------------------------------------------------------------------------
 
