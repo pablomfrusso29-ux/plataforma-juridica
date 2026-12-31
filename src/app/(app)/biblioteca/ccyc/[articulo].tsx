@@ -3,11 +3,13 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
+import { CopiarCita } from '@/components/biblioteca/CopiarCita';
 import { InsigniaTipo } from '@/components/InsigniaTipo';
 import { VocesDeFuente } from '@/components/SelectorVoces';
 import { color, noche, radio, toque } from '@/components/tema';
 import { Aviso, Boton, Cargando, Etiqueta, Pantalla, TextoSuave, estilos } from '@/components/ui';
 import { VisorDocumento } from '@/components/VisorDocumento';
+import { TITULO_CCYC } from '@/lib/busquedaBiblioteca';
 import {
   enlaceComentario,
   esNumeroValido,
@@ -194,8 +196,9 @@ function ColumnaArticulo({ v, conBotonComentario }: { v: VistaArticulo; conBoton
           overflow: 'hidden',
           backgroundColor: color.superficie,
         }}>
-        <View style={{ backgroundColor: noche.fondo, paddingHorizontal: 16, paddingVertical: 12 }}>
-          <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '700' }}>Texto vigente</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: noche.fondo, paddingHorizontal: 16, paddingVertical: 8, minHeight: 48 }}>
+          <Text style={{ flex: 1, color: '#FFFFFF', fontSize: 16, fontWeight: '700' }}>Texto vigente</Text>
+          <CopiarCita key={v.numero} cita={`Art. ${v.numero}, ${TITULO_CCYC}`} de={`Art. ${v.numero}`} />
         </View>
         <View style={{ padding: 16, gap: 10 }}>
           {a ? (
