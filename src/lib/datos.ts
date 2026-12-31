@@ -26,7 +26,7 @@ import type { CambioDePaso, EnSeguimiento, JuicioSeguido } from './seguimiento';
 import { tienePlazos } from './plazos/jurisdicciones';
 import { calcularCaducidad, valoresParaEscrito, type EstadoCaducidad, type TipoProceso } from './plazos/caducidad';
 import { conPedidoSinIA } from './pedidoSinIA';
-import { supabase } from './supabase';
+import { sesionCerrada, supabase } from './supabase';
 import { NOMBRE_ROL } from './tipos';
 import type {
   AvisoCliente,
@@ -1975,8 +1975,8 @@ export async function guardarMinutosEstimados(userId: string, datos: { minutos_p
  * archivo no se guarda. Devuelve la lectura ya validada contra las reglas.
  * `provincias`: donde trabaja el abogado, para que sus plazos vayan primero.
  */
-export async function leerCedula(archivo: ArchivoAdjunto, provincias: string[]) {
-  const { lectura } = await pedirLectura<{ lectura: LecturaIA }>(archivo, { reglas: reglasParaLeer(provincias) });
+export async function leerCedula(archivo: ArchivoAdjunto, provincias: string[], senal?: AbortSignal) {
+  const { lectura } = await pedirLectura<{ lectura: LecturaIA }>(archivo, { reglas: reglasParaLeer(provincias) }, senal);
   return interpretarLectura(lectura, hoyISO());
 }
 
@@ -1998,19 +1998,29 @@ export async function leerProveido(expedienteId: string, texto: string): Promise
   return interpretarProveido(data.lectura as ProveidoIA, texto, hoyISO());
 }
 
-async function pedirLectura<T>(archivo: ArchivoAdjunto, extra: Record<string, unknown>): Promise<T> {
+/** Un poco más que lo que espera el servidor (150 segundos). */
+const ESPERA_LECTURA = 155_000;
+
+async function pedirLectura<T>(archivo: ArchivoAdjunto, extra: Record<string, unknown>, senal?: AbortSignal): Promise<T> {
   const mime = mimeDeCedula(archivo.name, archivo.mimeType);
   if (!mime) throw new Error('Subí un PDF o una foto JPG, PNG o WEBP.');
   if (archivo.size && archivo.size > MAX_BYTES_CEDULA) throw new Error('El archivo supera los 10 MB.');
   const buffer = await (await fetch(archivo.uri)).arrayBuffer();
   if (buffer.byteLength > MAX_BYTES_CEDULA) throw new Error('El archivo supera los 10 MB.');
+  // Antes de subir el archivo: si la sesión se cerró en otro lado, la app vuelve al ingreso.
+  if (await sesionCerrada()) throw new Error('Tu sesión se cerró. Volvé a ingresar.');
   const { data, error } = await supabase.functions.invoke('leer-cedula', {
     body: { archivo_base64: aBase64(buffer), mime, ...extra },
+    timeout: ESPERA_LECTURA,
+    signal: senal,
   });
   if (error) {
     if (error instanceof FunctionsHttpError) {
       const cuerpo = await error.context.json().catch(() => null);
       if (cuerpo?.error) throw new Error(cuerpo.error);
+    }
+    if (error.context?.name === 'AbortError' || error.context?.status === 504) {
+      throw new Error('La lectura tardó demasiado. Probá de nuevo o completá los datos a mano.');
     }
     throw new Error('No se pudo comunicar con el servidor. Revisá la conexión y probá de nuevo.');
   }

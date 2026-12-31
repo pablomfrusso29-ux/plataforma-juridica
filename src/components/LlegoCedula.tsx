@@ -43,10 +43,10 @@ import {
   type Propuesta,
 } from '@/lib/cedula/flujo';
 import { AVISO_OTRA_JURISDICCION, type Jurisdiccion } from '@/lib/portales/portales';
-import { agendarCedula, expedientesYCasos, type CedulaCargada } from '@/lib/datos';
+import { agendarCedula, expedientesYCasos, vencimientosDelCaso, type CedulaCargada } from '@/lib/datos';
 import { desdeCuandoCorre, diasEscritos, preguntaQueFecha, sinAvisoElectronico, type QueFecha } from '@/lib/cedula/electronica';
 import { respuestaSegura, tiposDelRegimen, ubicarEnRegimen } from '@/lib/cedula/provincias';
-import { expedienteDeLectura, mismoNumero, movimientoDeCedula } from '@/lib/cedula/expediente';
+import { expedienteDeLectura, mismoNumero, movimientoDeCedula, yaAgendado } from '@/lib/cedula/expediente';
 import type { LecturaCedula } from '@/lib/cedula/lectura';
 import { tomarCompartido, type ArchivoCompartido } from '@/lib/compartido';
 import { analizarElCaso } from '@/lib/empezar-caso';
@@ -146,7 +146,7 @@ function Flujo({
   const [respuestaElegida, setRespuesta] = useState<number | null>(respuestaUbicada(ubicada));
   const [opcion, setOpcion] = useState(ubicada?.opcion ?? 0);
   const [indicaRecursos, setIndica] = useState(true);
-  const [fecha, setFecha] = useState(lectura ? formatoCorto(lectura.fechaDisponible ?? lectura.fechaNotificacion) : formatoCorto(hoy));
+  const [fecha, setFecha] = useState(lectura ? formatoCorto(lectura.fechaDisponible ?? lectura.fechaNotificacion) : '');
   const [queFecha, setQueFecha] = useState<QueFecha | null>(lectura?.fechaDisponible ? 'disponible' : lectura?.fechaNotificacion ? 'notificada' : null);
   const [electronica, setElectronica] = useState(lectura?.electronica ?? false);
   const [queNotifican, setQueNotifican] = useState(lectura ? movimientoDeCedula(lectura).titulo : '');
@@ -162,6 +162,7 @@ function Flujo({
 
   const expediente = activos.find((e) => e.id === elegido) ?? null;
   const esNuevo = elegido === NUEVO;
+  const { datos: delCaso } = useCarga(async () => (expediente ? vencimientosDelCaso(expediente.caso_id) : []), expediente?.id ?? '');
   const proceso: Proceso = procesoElegido ?? (expediente ? procesoDe(expediente) : 'civil');
   const mia = useMiJurisdiccion();
   const misProvincias = [...new Set([...(mia ? [mia] : []), ...datos.expedientes.map((e) => e.jurisdiccion)])];
@@ -235,6 +236,7 @@ function Flujo({
       ? cruda
       : { ...cruda, avisos: [...corre.avisos, ...(corre.avisos.length || !electronica ? sinAvisoElectronico(cruda.avisos) : cruda.avisos)] };
   const lista = 'falta' in propuesta ? null : propuesta;
+  const repetido = lista && expediente ? yaAgendado(lista.vencimientos[0], delCaso ?? [], expediente.id) : null;
   const diasLeidos = lectura?.plazoEnDocumento ? diasEscritos(lectura.plazoEnDocumento) : null;
   const diasDeLaNorma = lista?.vencimientos[0].plazo_dias ?? null;
   const otroPlazoLeido = tipo && !dias.trim() && diasLeidos && diasDeLaNorma && diasLeidos !== diasDeLaNorma ? diasLeidos : null;
@@ -449,6 +451,11 @@ function Flujo({
             placeholder="dd/mm/aaaa"
             keyboardType="numbers-and-punctuation"
           />
+          {fecha ? null : (
+            <View style={{ flexDirection: 'row' }}>
+              <Boton titulo="Fue hoy" variante="secundario" chico onPress={() => setFecha(formatoCorto(hoy))} />
+            </View>
+          )}
           <Selector
             etiqueta="¿Cómo llegó?"
             opciones={[
@@ -530,6 +537,11 @@ function Flujo({
           <TextoSuave>{'falta' in propuesta ? propuesta.falta : ''}</TextoSuave>
         </Tarjeta>
       )}
+      {repetido ? (
+        <Aviso
+          texto={`Este expediente ya tiene agendado «${repetido.titulo}» para el ${formatoCorto(repetido.fecha)}. Si es la misma notificación, no la agendes de nuevo.`}
+        />
+      ) : null}
       {lista && faltaExpediente ? <TextoSuave>{faltaExpediente}</TextoSuave> : null}
       {error ? <Aviso texto={error} /> : null}
       {lista ? (

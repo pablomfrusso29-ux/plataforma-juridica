@@ -8,7 +8,7 @@ import type { Expediente, Parte, TipoMovimiento, Vencimiento } from './tipos';
 type Comparable = Pick<Vencimiento, 'id' | 'expediente_id' | 'fecha' | 'plazo_dias' | 'norma'>;
 
 /** La norma del plazo, sin la del cómputo: «Ley 147 (TDF), art. 431.1». */
-const normaDelPlazo = (norma: string | null) => (norma ?? '').split('. Cómputo:')[0].trim();
+export const normaDelPlazo = (norma: string | null) => (norma ?? '').split('. Cómputo:')[0].trim();
 
 const esElMismo = (a: Comparable, b: Comparable) =>
   a.fecha === b.fecha && !!a.plazo_dias && a.plazo_dias === b.plazo_dias && !!normaDelPlazo(a.norma) && normaDelPlazo(a.norma) === normaDelPlazo(b.norma);
