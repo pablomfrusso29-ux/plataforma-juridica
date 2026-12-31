@@ -1,6 +1,8 @@
 // Respuestas a «Falta saber»: qué queda pendiente, qué no usó todavía el
 // análisis y en qué anda cada texto o audio que se está repartiendo.
 import { separarPreguntas } from './caso';
+import { PREGUNTA_LIQUIDACION } from './liquidacion';
+import { avisoDeLectura, avisoDePaginas } from '../../supabase/functions/_shared/lectura';
 import type { CargaRespuestas, DocumentoConsulta, ItemDeCarga, Problema, RespuestaProblema } from './tipos';
 
 export type EstadoFaltaSaber = {
@@ -11,16 +13,19 @@ export type EstadoFaltaSaber = {
   /** Datos que no responden a ninguna pregunta de la lista. */
   sueltas: RespuestaProblema[];
   total: number;
-  /** Respuestas que el último análisis no tuvo en cuenta. */
+  /** Respuestas que el último análisis no tuvo en cuenta. «No se sabe» no cuenta: no le agrega nada a la conclusión. */
   sinUsar: number;
 };
+
+/** Tiene un dato que la conclusión todavía no usó. */
+export const esperaALaConclusion = (r: Pick<RespuestaProblema, 'respuesta' | 'sin_dato' | 'usada_el'>) => !r.usada_el && !r.sin_dato && !!r.respuesta.trim();
 
 export function estadoDeFaltaSaber(
   p: Pick<Problema, 'id' | 'preguntas' | 'preguntas_averiguadas'>,
   respuestas: RespuestaProblema[],
 ): EstadoFaltaSaber {
   const preguntas = separarPreguntas(p.preguntas);
-  const mias = respuestas.filter((r) => r.problema_id === p.id);
+  const mias = respuestas.filter((r) => r.problema_id === p.id && r.pregunta !== PREGUNTA_LIQUIDACION);
   const de = new Map(mias.map((r) => [r.pregunta, r]));
   const tildadas = new Set(p.preguntas_averiguadas ?? []);
   const lista = new Set(preguntas);
@@ -29,7 +34,7 @@ export function estadoDeFaltaSaber(
     respondidas: preguntas.filter((q) => de.has(q) || tildadas.has(q)).map((q) => ({ pregunta: q, respuesta: de.get(q) ?? null })),
     sueltas: mias.filter((r) => !r.pregunta || !lista.has(r.pregunta)),
     total: preguntas.length,
-    sinUsar: mias.filter((r) => !r.usada_el).length,
+    sinUsar: mias.filter(esperaALaConclusion).length,
   };
 }
 
@@ -67,12 +72,12 @@ export function pasoDeCarga(c: CargaRespuestas, ahora: number): PasoDeCarga {
   return { tipo: 'trabajando', mensaje: leyendo ?? 'Ubicando cada dato en su pregunta…' };
 }
 
+/** Lo que no se leyó de un documento; la misma frase que usa el servidor en los escritos. */
+export { avisoDeLectura };
+
 /** «No se pudo leer la página 7 de Pliego.pdf.»; null si se leyó entero. */
 export function avisoSinLeer(d: Pick<DocumentoConsulta, 'nombre' | 'sin_leer'> | null): string | null {
-  const n = d?.sin_leer?.length ?? 0;
-  if (!d || !n) return null;
-  if (n === 1) return `No se pudo leer la página ${d.sin_leer[0]} de ${d.nombre}.`;
-  return `No se pudieron leer las páginas ${d.sin_leer.slice(0, -1).join(', ')} y ${d.sin_leer[n - 1]} de ${d.nombre}.`;
+  return d ? avisoDePaginas(d) : null;
 }
 
 /** Las preguntas que el documento no respondió y siguen pendientes. */

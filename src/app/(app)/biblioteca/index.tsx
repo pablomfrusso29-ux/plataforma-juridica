@@ -1,17 +1,20 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BarraSuperior } from '@/components/BarraSuperior';
+import { Buscador } from '@/components/Buscador';
+import { Icono } from '@/components/Icono';
 import { Directos } from '@/components/biblioteca/Directos';
 import { FichaLateral } from '@/components/biblioteca/FichaLateral';
-import { Enlace, miles, PanelFiltros } from '@/components/biblioteca/Filtros';
+import { Enlace, FiltrosDeslizables, miles, PanelFiltros, Pildora } from '@/components/biblioteca/Filtros';
 import { Resultados, type AccesoConDestino } from '@/components/biblioteca/Resultados';
 import { MisFuentes } from '@/components/MisFuentes';
 import { Pestanas } from '@/components/Pestanas';
-import { color, radio } from '@/components/tema';
+import { color, radio, toque } from '@/components/tema';
 import { Aviso, Boton, Cargando, Pantalla, TextoSuave, estilos, useEscritorio } from '@/components/ui';
-import { enlacePublico, listarBiblioteca, type ItemBiblioteca } from '@/lib/biblioteca';
+import { enlacePublico, listarBiblioteca, usosEnProblemas, type ItemBiblioteca } from '@/lib/biblioteca';
 import { coincideCon, entender, TITULO_CCYC } from '@/lib/busquedaBiblioteca';
 import { listarFuentes } from '@/lib/datos';
 import { useEsEditor } from '@/lib/editor';
@@ -21,9 +24,21 @@ import { filtrar, ID_CCYC, ordenar, SECCIONES, type Filtros, type Fuente } from 
 import { normalizar } from '@/lib/tesauro';
 import { useCarga } from '@/lib/useCarga';
 import { useJurisdiccion } from '@/lib/useJurisdiccion';
+import { casosPorFuente, cuantosCasos } from '@/lib/usosBiblioteca';
 import { buscarVoces, useVoces, vozPorNombre } from '@/lib/voces';
 
+const TITULO = 'Biblioteca Jurídica';
+const BAJADA = 'Normas, fallos y doctrina, vinculados a tus casos';
+
 type Vista = 'general' | 'mias';
+
+type Frecuente = { nombre: string; texto?: string; voz?: string; seccion?: Filtros['seccion'] };
+const FRECUENTES: Frecuente[] = [
+  { nombre: 'Constituciones', seccion: 'constituciones' },
+  { nombre: 'Art. 245 LCT', texto: 'art. 245 contrato de trabajo' },
+  { nombre: 'Caducidad de instancia', voz: 'Caducidad de instancia' },
+  { nombre: 'Resoluciones plenarias', seccion: 'plenarias' },
+];
 
 /** Desde este ancho los filtros quedan siempre a la vista. */
 const ANCHO_TRES_COLUMNAS = 1280;
@@ -54,6 +69,7 @@ export default function Biblioteca() {
   const { datos, error, cargando } = useCarga(listarBiblioteca);
   const { datos: veoFallos } = useCarga(veoLosFallos);
   const { datos: mias, recargar: recargarMias } = useCarga(listarFuentes);
+  const { datos: usos, recargar: recargarUsos } = useCarga(usosEnProblemas);
   const { voces: tesauro } = useVoces();
 
   const [vista, setVista] = useState<Vista>('general');
@@ -69,7 +85,12 @@ export default function Biblioteca() {
     setOtros((o) => ({ ...o, ...resto }));
   };
 
-  const guardadas = useMemo(() => new Set((mias ?? []).map((f) => enlacePublico(f.url) ?? f.url)), [mias]);
+  const guardadas = useMemo(() => new Map((mias ?? []).map((f) => [enlacePublico(f.url) ?? f.url, f.verificada])), [mias]);
+  const casosDe = useMemo(() => {
+    const delAnalisis = casosPorFuente(usos ?? []);
+    const vinculados = new Map((mias ?? []).map((f) => [enlacePublico(f.url) ?? f.url, f.caso_fuentes.flatMap((c) => c.casos?.id ?? [])]));
+    return (f: Fuente) => cuantosCasos(delAnalisis.get(f.id) ?? [], (f.url && vinculados.get(f.url)) || []);
+  }, [usos, mias]);
   const materiaDeVoz = useMemo(() => new Map(tesauro.flatMap((v) => (v.materia ? [[v.id, v.materia] as const] : []))), [tesauro]);
   const todas = useMemo(() => (datos ? ordenar([CCYC, ...datos], materiaDeVoz) : []), [datos, materiaDeVoz]);
   const buscado = useMemo(() => entender(busqueda), [busqueda]);
@@ -113,6 +134,13 @@ export default function Biblioteca() {
     setBusqueda('');
     if (voz) setVoz(null);
     cambiar({ lugar: null, seccion: null, materia: null });
+  };
+
+  /** Un toque reemplaza lo que se estaba buscando; la jurisdicción elegida se respeta. */
+  const buscarFrecuente = ({ texto = '', voz: v, seccion }: Frecuente) => {
+    setBusqueda(texto);
+    if ((v ?? null) !== voz) setVoz(v ?? null);
+    cambiar({ seccion: seccion ?? null, materia: null });
   };
 
   const abrir = (id: string) => {
@@ -168,21 +196,53 @@ export default function Biblioteca() {
   const sinMateriaTdf = sinMateria.filter((f: Fuente) => f.lugar === 'tdf').length;
 
   const buscador = (
-    <TextInput
-      accessibilityLabel="Buscar en la Biblioteca"
-      value={busqueda}
-      onChangeText={setBusqueda}
-      placeholder={escritorio ? 'Ley, tema o artículo: art. 245 contrato de trabajo' : 'Ley, tema o artículo'}
-      placeholderTextColor={color.textoAyuda}
-      autoCorrect={false}
-      style={estilos.campo}
-    />
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      <Buscador
+        etiqueta="Buscar en la Biblioteca"
+        valor={busqueda}
+        onCambio={setBusqueda}
+        ejemplo={escritorio ? 'Ley, tema o artículo: art. 245 contrato de trabajo' : 'Ley, tema o artículo'}
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Agregar una norma o un fallo a Mis fuentes"
+        onPress={() => router.push('/biblioteca/mias/nueva')}
+        style={({ pressed }) => ({
+          minHeight: toque,
+          minWidth: toque,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 6,
+          paddingHorizontal: escritorio ? 16 : 0,
+          borderRadius: 10,
+          borderWidth: 1,
+          borderColor: color.bordeFuerte,
+          backgroundColor: pressed ? color.borde : color.neutroSuave,
+        })}>
+        <Icono nombre="sumar" tam={20} tinta={color.neutroTexto} />
+        {escritorio ? <Text style={{ fontSize: 14, fontWeight: '700', color: color.neutroTexto }}>Agregar norma o fallo</Text> : null}
+      </Pressable>
+    </View>
+  );
+  const frecuentes = (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={{ flexGrow: 0, flexShrink: 1 }}
+      contentContainerStyle={{ alignItems: 'center', gap: 6 }}>
+      <Text style={{ fontSize: 12, fontWeight: '600', color: color.textoAyuda }}>Búsquedas frecuentes:</Text>
+      {FRECUENTES.map((f) => (
+        <Pildora key={f.nombre} texto={f.nombre} accesible={`Buscar ${f.nombre}`} onPress={() => buscarFrecuente(f)} />
+      ))}
+    </ScrollView>
   );
   const pestanas = (
     <Pestanas<Vista>
       items={[
-        { id: 'general', titulo: 'Todas las fuentes' },
-        { id: 'mias', titulo: 'Mis fuentes' },
+        { id: 'general', titulo: datos ? `Todas las fuentes (${miles(todas.length)})` : 'Todas las fuentes' },
+        { id: 'mias', titulo: mias?.length ? `Mis fuentes (${miles(mias.length)})` : 'Mis fuentes' },
       ]}
       valor={vista}
       onCambio={setVista}
@@ -190,10 +250,12 @@ export default function Biblioteca() {
   );
   const panelFiltros = <PanelFiltros filtros={filtros} cambiar={cambiar} porLugar={porLugar} porSeccion={porSeccion} porMateria={porMateria} />;
 
+  const deslizables = <FiltrosDeslizables filtros={filtros} cambiar={cambiar} porLugar={porLugar} porSeccion={porSeccion} />;
+
   const tope = (
-    <View style={[estilos.fila, { paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.linea }]}>
-      {tresColumnas ? null : <Boton titulo="Filtros" variante="secundario" chico onPress={() => setFiltrando(true)} />}
-      <Text accessibilityLiveRegion="polite" style={{ fontSize: 15, fontWeight: '700', color: color.texto }}>
+    <View style={[estilos.fila, { minHeight: 36, paddingBottom: 10 }]}>
+      {tresColumnas ? null : <Boton titulo="Más filtros" icono="filtros" variante="secundario" chico onPress={() => setFiltrando(true)} />}
+      <Text accessibilityLiveRegion="polite" style={{ fontSize: 14, fontWeight: '600', color: color.textoSuave }}>
         {datos ? cuantas : 'Cargando…'}
       </Text>
       {activos.map((a) => (
@@ -202,36 +264,33 @@ export default function Biblioteca() {
           accessibilityRole="button"
           accessibilityLabel={`Quitar ${a.texto}`}
           onPress={a.quitar}
-          style={({ pressed }) => [estilos.opcion, estilos.opcionActiva, { minHeight: escritorio ? 36 : 44, paddingVertical: 4, paddingHorizontal: 10 }, pressed && { opacity: 0.6 }]}>
-          <Text style={{ fontSize: 14, fontWeight: '600', color: color.primario }}>{a.texto}  ✕</Text>
+          style={({ pressed }) => [
+            estilos.opcion,
+            estilos.opcionActiva,
+            { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: escritorio ? 32 : 44, paddingVertical: 4, paddingHorizontal: 12, borderRadius: radio.pildora },
+            pressed && { opacity: 0.6 },
+          ]}>
+          <Text style={{ flexShrink: 1, fontSize: 13, fontWeight: '600', color: color.primario }}>{a.texto}</Text>
+          <Icono nombre="cerrar" tam={14} tinta={color.primario} />
         </Pressable>
       ))}
     </View>
   );
 
   const resultados = (
-    <View style={{ paddingBottom: 20 }}>
+    <View style={{ gap: 12, paddingBottom: 20 }}>
       {vocesParaBuscar.length > 0 ? (
-        <View style={{ gap: 6, padding: 16, paddingBottom: 4 }}>
+        <View style={{ gap: 6 }}>
           <TextoSuave chico>Buscar por voz</TextoSuave>
           <View style={estilos.fila}>
             {vocesParaBuscar.map((v) => (
-              <Pressable
-                key={v.nombre}
-                accessibilityRole="button"
-                accessibilityLabel={`Buscar por la voz ${v.nombre}`}
-                onPress={() => elegirVoz(v.nombre)}
-                style={({ pressed }) => [estilos.opcion, { paddingVertical: 6, paddingHorizontal: 10 }, pressed && estilos.opcionActiva]}>
-                <Text style={{ fontSize: 14, color: color.texto }}>
-                  {v.nombre} <Text style={{ color: color.textoSuave }}>{v.cantidad}</Text>
-                </Text>
-              </Pressable>
+              <Pildora key={v.nombre} texto={v.nombre} cantidad={v.cantidad} accesible={`Buscar por la voz ${v.nombre}`} onPress={() => elegirVoz(v.nombre)} />
             ))}
           </View>
         </View>
       ) : null}
       {vozActual ? (
-        <View style={{ paddingHorizontal: 8, paddingTop: 6 }}>
+        <View style={{ marginHorizontal: -8 }}>
           <Enlace
             titulo="Ver la voz por clase ›"
             onPress={() => router.push({ pathname: '/biblioteca/voz/[id]', params: { id: String(vozActual.id) } })}
@@ -239,13 +298,11 @@ export default function Biblioteca() {
         </View>
       ) : null}
       {error ? (
-        <View style={{ padding: 16 }}>
-          <Aviso texto={`No se pudo cargar la Biblioteca: ${error}`} />
-        </View>
+        <Aviso texto={`No se pudo cargar la Biblioteca: ${error}`} />
       ) : null}
       {cargando && !datos ? <Cargando /> : null}
       {sinMateriaTdf > 0 ? (
-        <View style={{ margin: 16, marginBottom: 0, paddingHorizontal: 6, paddingTop: 10, borderRadius: radio.medio, backgroundColor: color.urgenteSuave }}>
+        <View style={{ paddingHorizontal: 6, paddingTop: 10, borderRadius: radio.medio, backgroundColor: color.urgenteSuave }}>
           <Text style={{ fontSize: 14, lineHeight: 20, color: color.urgente, paddingHorizontal: 8 }}>
             {sinMateriaTdf === 1
               ? '1 norma de Tierra del Fuego todavía no tiene materia y acá no aparece.'
@@ -264,11 +321,12 @@ export default function Biblioteca() {
         unTipo={!!filtros.seccion}
         elegida={escritorio ? elegida : null}
         guardadas={guardadas}
+        casosDe={casosDe}
         accesos={accesos}
         onElegir={(f) => abrir(f.id)}
       />
       {datos && lista.length === 0 ? (
-        <View style={{ paddingHorizontal: 16, paddingTop: 20, gap: 4 }}>
+        <View style={{ paddingTop: 12, gap: 4 }}>
           <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>No hay fuentes que coincidan</Text>
           <View style={{ marginHorizontal: -8 }}>
             <Enlace titulo="Quitar la búsqueda y los filtros" onPress={quitarTodo} />
@@ -276,7 +334,7 @@ export default function Biblioteca() {
         </View>
       ) : null}
       {datos && lista.length > 0 ? (
-        <View style={{ paddingHorizontal: 16, paddingTop: 20, gap: 10 }}>
+        <View style={{ gap: 10 }}>
           <TextoSuave chico>Son las normas principales, no todas. Cotejá el texto con el Boletín Oficial antes de citar.</TextoSuave>
           {editor ? <Boton titulo="Revisar voces sugeridas" variante="secundario" chico onPress={() => router.push('/biblioteca/revisar')} /> : null}
         </View>
@@ -291,30 +349,32 @@ export default function Biblioteca() {
           role="dialog"
           aria-label="Filtros"
           style={[
-            { backgroundColor: color.superficie },
+            { backgroundColor: color.fondo },
             escritorio ? { width: 330 } : { maxHeight: '86%', borderTopLeftRadius: 14, borderTopRightRadius: 14 },
           ]}>
           <ScrollView style={{ flexShrink: 1, flexGrow: escritorio ? 1 : 0 }} contentContainerStyle={{ padding: 14, paddingTop: 18 }}>
             {panelFiltros}
           </ScrollView>
-          <View style={{ padding: 14, paddingBottom: 14 + insets.bottom, borderTopWidth: 1, borderTopColor: color.linea }}>
+          <View style={{ padding: 14, paddingBottom: 14 + insets.bottom, borderTopWidth: 1, borderTopColor: color.linea, backgroundColor: color.superficie }}>
             <Boton titulo={`Ver ${cuantas}`} onPress={() => setFiltrando(false)} />
           </View>
         </View>
-        <Pressable accessibilityLabel="Cerrar los filtros" onPress={() => setFiltrando(false)} style={{ flex: 1, backgroundColor: 'rgba(13, 26, 44, 0.5)' }} />
+        <Pressable accessibilityLabel="Cerrar los filtros" onPress={() => setFiltrando(false)} style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)' }} />
       </View>
     </Modal>
   );
 
   if (!escritorio) {
     return (
-      <Pantalla titulo="Biblioteca" pestanas={pestanas} vista={vista}>
+      <Pantalla titulo={TITULO} sobre={BAJADA} pestanas={pestanas} vista={vista}>
         {vista === 'mias' ? (
           <MisFuentes />
         ) : (
           <>
             {buscador}
-            <View style={estilos.lista}>
+            {frecuentes}
+            {deslizables}
+            <View>
               {tope}
               {resultados}
             </View>
@@ -327,14 +387,16 @@ export default function Biblioteca() {
 
   return (
     <View style={estilos.pantalla}>
-      <View
-        style={[estilos.franja, { flexWrap: 'nowrap', paddingHorizontal: 24, paddingTop: 14 + insets.top }, { borderBottomWidth: 0, paddingBottom: 8 }]}>
-        <Text accessibilityRole="header" style={estilos.titulo}>
-          Biblioteca
-        </Text>
-        <View style={{ flex: 1, maxWidth: 760 }}>{vista === 'general' ? buscador : null}</View>
+      <BarraSuperior titulo={TITULO} bajada={BAJADA} />
+      {vista === 'general' ? (
+        <View style={{ paddingHorizontal: 24, paddingTop: 14, paddingBottom: 6, backgroundColor: color.superficie }}>{buscador}</View>
+      ) : null}
+      <View style={{ flexDirection: 'row', backgroundColor: color.superficie }}>
+        <View style={{ flexGrow: 1, flexShrink: 0 }}>{pestanas}</View>
+        <View style={{ flexShrink: 1, minWidth: 0, justifyContent: 'center', paddingRight: 24, borderBottomWidth: 1, borderBottomColor: color.borde }}>
+          {vista === 'general' ? frecuentes : null}
+        </View>
       </View>
-      {pestanas}
       {vista === 'mias' ? (
         <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 16, maxWidth: 1100 }}>
           <MisFuentes />
@@ -342,11 +404,12 @@ export default function Biblioteca() {
       ) : (
         <View style={{ flex: 1, minHeight: 0, flexDirection: 'row', gap: 16, paddingHorizontal: 24, paddingTop: 16 }}>
           {tresColumnas ? (
-            <ScrollView role="region" aria-label="Filtros" style={[panel, { flexGrow: 0, flexShrink: 0, width: 252 }]} contentContainerStyle={{ padding: 10, paddingTop: 16, paddingBottom: 24 }}>
+            <ScrollView role="region" aria-label="Filtros" style={{ flexGrow: 0, flexShrink: 0, width: 248 }} contentContainerStyle={{ paddingBottom: 24 }}>
               {panelFiltros}
             </ScrollView>
           ) : null}
-          <View role="region" aria-label="Resultados" style={[panel, { flex: 1, minWidth: 0 }]}>
+          <View role="region" aria-label="Resultados" style={{ flex: 1, minWidth: 0 }}>
+            {tresColumnas ? null : <View style={{ paddingBottom: 10 }}>{deslizables}</View>}
             {tope}
             <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
               {resultados}
@@ -358,12 +421,14 @@ export default function Biblioteca() {
             role="region"
             aria-label="Ficha de la fuente"
             style={[panel, { flexGrow: 0, flexShrink: 0, width: tresColumnas ? 404 : 372 }]}
-            contentContainerStyle={{ padding: 18, paddingBottom: 28 }}
             keyboardShouldPersistTaps="handled">
             {elegida ? (
-              <FichaLateral id={elegida} todas={todas} onElegir={abrir} onVoz={elegirVoz} onGuardada={recargarMias} />
+              <FichaLateral id={elegida} todas={todas} onElegir={abrir} onVoz={elegirVoz} onGuardada={() => { recargarMias(); recargarUsos(); }} />
             ) : (
-              <TextoSuave>Elegí una fuente para ver su ficha.</TextoSuave>
+              <View style={{ alignItems: 'center', gap: 10, paddingHorizontal: 24, paddingVertical: 56 }}>
+                <Icono nombre="biblioteca" tam={32} tinta={color.bordeFuerte} />
+                <TextoSuave>Elegí una fuente para ver su ficha.</TextoSuave>
+              </View>
             )}
           </ScrollView>
           {ventanaDeFiltros}

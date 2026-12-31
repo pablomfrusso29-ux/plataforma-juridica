@@ -2,8 +2,9 @@
 
 App para abogados, en celular y web: clientes y casos (con o sin expediente), cálculo de plazos,
 escritos precargados, buscador jurídico por voz, Resolver un caso y toma de
-apuntes de entrevistas. La desarrollan Pablo Russo y Claude. Primera
-jurisdicción: Tierra del Fuego.
+apuntes de entrevistas. La desarrollan Pablo Russo y Claude. Pensada para varias
+provincias, que se suman por tandas: Tierra del Fuego, Mendoza, Córdoba, Buenos
+Aires y la Ciudad de Buenos Aires.
 
 **Etapa actual (2 de 6): plazos.** Sobre la base (ingreso de usuarios,
 expedientes, partes, movimientos con adjuntos, notas y vencimientos), el motor
@@ -22,8 +23,9 @@ expediente.
 src/app/                 pantallas (cada archivo es una ruta)
   ingresar.tsx           ingreso y alta de cuenta
   (app)/index.tsx        Hoy: vencimientos atrasados, de hoy y de la semana
-  (app)/clientes/        lista por urgencia con la ficha del cliente al lado (en el
-                         celular, una pantalla para cada una) y alta
+  (app)/clientes/        «Para atender» (lo que vence en 7 días), «Casos» y «Clientes»
+                         con filtros, orden y páginas, y un solo buscador (reglas en
+                         src/lib/asuntos.ts); ficha y alta
     [clienteId]/casos/   alta y ficha del caso, con pestañas: Resumen, Análisis,
                          Actuaciones, Documentos, Tareas y plazos
       [casoId]/audio     subir audio del cliente (WhatsApp) o de una entrevista
@@ -69,6 +71,7 @@ Al cargarle un expediente, pasa solo a «Juicio o trámite».
 | `consultas` | Cada consulta del cliente: título, fecha, relato escrito y el estado y resumen del análisis |
 | `problemas` | Problemas jurídicos propuestos por el análisis: hechos, pretensión, camino, urgencia, plazos, documentos, preguntas, estado (propuesto, aceptado, descartado), caso que abrió y normas y fallos encontrados con su enlace |
 | `problema_argumentos` y `argumento_fuentes` | Matriz de argumentos del tablero: argumento, fundamento, objeción y respuesta, con las fuentes que lo sostienen o juegan en contra. La IA puede proponer el título y el fundamento vacíos (`proponer_argumentos`, Haiku, sin usar el cupo); `sugeridos` dice cuáles faltan revisar. El cotejo de cada cita está en `problema_fuentes.cotejada_el`. «Reanalizar» conserva las citas decididas, cotejadas o usadas en un argumento |
+| `problema_cuadros` | Cuadro «Qué dice la demanda / Qué le contestamos» de un caso del demandado: cada punto con su postura (se niega, se reconoce o se discute), prueba y norma. Lo arma `cuadro-demanda` solo cuando el abogado lo pide; el cuadro lo escribe solo el servidor y el abogado guarda sus cambios en `cambios`. El servidor parte la demanda en tramos y avisa los que no quedaron en ningún punto; `redactar-escrito` avisa los puntos que la contestación no respondió |
 | `tareas` | Próximos pasos de cada caso |
 | `casos` | Cada asunto del cliente: título, materia, contraparte, etapa, resultado y fechas |
 | `expedientes` | Del caso. Carátula, número, tipo (judicial o administrativo), organismo, jurisdicción, fuero, rol del cliente, estado, enlace al portal judicial |
@@ -120,7 +123,19 @@ Leyes nacionales: 103 leyes de uso frecuente (trabajo, sociedades, seguros, trib
 
 Reglamentación laboral: los decretos vigentes que reglamentan la Ley de Contrato de Trabajo, la 27.802 y las leyes que la complementan, y la resolución de ARCA sobre el certificado de trabajo, elegidos en `scripts/reglamentacion-laboral.py`. Se usa igual que los anteriores y también escribe las voces. No están los decretos derogados (por ejemplo, el 146/2001 y el 1694/2006).
 
-El texto no se mezcla entre jurisdicciones. `buscar_biblioteca` tiene el parámetro `jurisdiccion` (`tdf` si no se pasa, y entonces devuelve lo de siempre: Tierra del Fuego y lo nacional; `mendoza`, `cordoba`, `pba`, `caba`, `nacion` o `todas`), y `fuentes_por_voces` usa la de los expedientes del caso o, si no hay, la del perfil. Migraciones `20270210000000_leyes_de_otras_provincias.sql` y `20270210010000_voces_por_jurisdiccion.sql`, pruebas `supabase/tests/99ze-leyes-de-otras-provincias.sql` y `99zf-voces-por-jurisdiccion.sql`. El análisis de consultas todavía busca siempre en Tierra del Fuego.
+El texto no se mezcla entre jurisdicciones. `buscar_biblioteca` tiene el parámetro `jurisdiccion` (`tdf` si no se pasa, y entonces devuelve lo de siempre: Tierra del Fuego y lo nacional; `mendoza`, `cordoba`, `pba`, `caba`, `nacion` o `todas`), y `fuentes_por_voces` usa la de los expedientes del caso o, si no hay, la del perfil. Migraciones `20270210000000_leyes_de_otras_provincias.sql` y `20270210010000_voces_por_jurisdiccion.sql`, pruebas `supabase/tests/99ze-leyes-de-otras-provincias.sql` y `99zf-voces-por-jurisdiccion.sql`. El análisis con IA pasa la del caso.
+
+### La provincia de cada caso
+
+La app no supone una provincia. Cada consulta guarda la suya (`consultas.jurisdiccion`): nace con la del expediente del caso o, si no hay, con la del perfil (Cuenta → Dónde trabajás), y se cambia en el paso 1 del recorrido. Si el caso tiene expediente, manda la de ese expediente. Con ella la IA busca en la Biblioteca, elige plazos y redacta; las instrucciones fijas no nombran ninguna provincia.
+
+- `supabase/functions/_shared/jurisdiccion.ts`: qué se le dice a la IA en cada jurisdicción, qué parte de las guías se usa fuera de Tierra del Fuego (solo la nacional) y el artículo de costas de cada código.
+- `supabase/functions/_shared/plazos.ts`: los plazos de `src/lib/plazos/regimenes.ts` que puede elegir la IA. Un test controla que coincidan.
+- Migración `20270228000000_provincia_de_cada_caso.sql` (prueba `supabase/tests/99zn-provincia-de-cada-caso.sql`). **Orden: primero la migración, después `analizar-consulta`, `redactar-escrito`, `leer-cedula` y `transcribir-entrevista`, y al final la app.** Sin la migración, las funciones siguen con Tierra del Fuego y el selector del caso no aparece.
+
+Aclaratoria y reposición con IA: desde el expediente («Aclaratoria y reposición») o desde «Llegó una cédula», el editor suma «Redactar con IA» a la plantilla. La función `redactar-recurso` lee el expediente (la resolución elegida, el historial, los vencimientos y, si hay consulta, sus hechos y papeles), redacta con Sonnet y devuelve el texto sin guardarlo; la carátula y los datos del cliente y del letrado los pone la app. `supabase/functions/_shared/recursos.ts` dice qué artículos rigen en cada fuero, por plazo del motor, y suma hasta cinco del mismo código por lo que se plantea. Sin normas cargadas para esa provincia o ese fuero, el escrito sale con la marca para completarlas. La apelación en subsidio va solo si el abogado la tilda. Pruebas: `npm run test:escritos`. No lleva migración: primero la función, después la app.
+
+Para sumar una provincia: el código en `src/lib/portales/portales.ts`, en `_shared/jurisdiccion.ts` y en los controles de la base (`perfiles`, `consultas`, `expedientes`, `ambitos_ajenos`, `buscar_biblioteca`); sus normas; y su régimen de plazos. Todavía son solo de Tierra del Fuego las guías por materia. En «Llegó una cédula», la vía administrativa de las otras provincias va con el plazo elegido de la lista. La caducidad, en `src/lib/plazos/caducidad-provincias.ts`.
 
 Velocidad de la búsqueda: `buscar_biblioteca` compara lo escrito con el título de cada artículo, y esos títulos están guardados con un índice en `biblioteca_titulos` (migración `20270223000000_titulos_de_la_biblioteca.sql`, prueba `supabase/tests/99zl-titulos-de-la-biblioteca.sql`). La llenan los disparadores al cargar o cambiar una norma o un artículo: no hay que escribirla a mano. Si cambia cómo arma el título la vista `biblioteca_fuentes`, hay que cambiar también `titulo_de_articulo`.
 
@@ -179,16 +194,65 @@ Puesta en marcha: la migración `20270205000000_novedades.sql` (prueba `supabase
 
 ## Caducidad de instancia por inactividad
 
-Cada juicio activo de Tierra del Fuego tiene en su ficha «Caducidad por inactividad» (`src/components/Caducidad.tsx`; cálculo en `src/lib/plazos/caducidad.ts`, pruebas con `npm run test:plazos`). Avisa en el expediente, en el resumen del caso y en Hoy:
+Cada juicio activo de las seis jurisdicciones con plazos tiene en su ficha «Caducidad por inactividad» (`src/components/Caducidad.tsx`; cálculo en `src/lib/plazos/caducidad.ts`, pruebas con `npm run test:plazos`). Avisa en el expediente, en el resumen del caso y en Hoy:
 
 - **«Mové el expediente»**, si lo tiene que impulsar el cliente: desde 60 días antes y urgente desde 10. En el teléfono avisa 60, 30 y 10 días antes, la víspera y el último día hábil. Las anticipaciones son un criterio de la app, no salen de la norma.
 - **«Ya podés pedir la caducidad»**, si la tiene que impulsar la otra parte: desde el primer día hábil después del vencimiento.
 
-El plazo sale del tipo de proceso y de lo que se tramita (Ley 147, art. 326; amparo, Ley 1496, art. 19; contencioso, por remisión del art. 66 de la Ley 133). Corre en días inhábiles, sin contar ferias ni tiempo en pausa (art. 327). No corre en el juicio laboral, la ejecución de sentencia, los sucesorios y voluntarios (art. 329) ni la ejecución fiscal provincial (Ley 1075, art. 134).
+En Tierra del Fuego, el plazo sale del tipo de proceso y de lo que se tramita (Ley 147, art. 326; amparo, Ley 1496, art. 19; contencioso, por remisión del art. 66 de la Ley 133). Corre en días inhábiles, sin contar ferias ni tiempo en pausa (art. 327). No corre en el juicio laboral, la ejecución de sentencia, los sucesorios y voluntarios (art. 329) ni la ejecución fiscal provincial (Ley 1075, art. 134).
 
 La app no decide qué movimiento impulsa el proceso: lo confirma el abogado (`movimientos.impulsa`), y mientras falte confirmar alguno cuenta desde el último confirmado y lo pregunta. No calcula el plazo de prescripción menor del art. 326.3: lo recuerda en la ficha. El tipo de proceso se guarda en `expedientes.tipo_proceso` y las suspensiones en `expediente_pausas` (migración `20270118000000_caducidad_de_instancia.sql`, prueba `supabase/tests/99m-caducidad.sql`). **La migración va antes que la app:** las pantallas ya leen las columnas nuevas.
 
 Cada feria judicial se carga a mano en `src/lib/plazos/calendario.ts`; si falta una, la ficha lo avisa.
+
+Las reglas de Nación, Buenos Aires, CABA, Córdoba y Mendoza están en `src/lib/plazos/caducidad-provincias.ts`, cada una con su artículo. Nación, Buenos Aires y CABA no cuentan las ferias; Córdoba descuenta solo enero y solo en los plazos de hasta seis meses (Ley 8465, art. 340); Mendoza cuenta días corridos, también los de feria (Ley 9001, art. 79.III), y la primera instancia deja de caducar cuando se admite la prueba (art. 78.II), que se anota en la ficha (`expedientes.prueba_admitida_el`). Lo que no surge de la norma leída devuelve «confirmar» y no se calcula: el laboral de Nación, Buenos Aires, CABA y Córdoba, varios amparos y ejecuciones fiscales, y los incidentes de Buenos Aires.
+
+## Expedientes
+
+«Expedientes» (`src/app/(app)/expedientes.tsx`, piezas en `src/components/expedientes/`, cálculo en `src/lib/seguimiento.ts`) reúne los juicios en trámite, primero lo que no puede esperar. Cada uno muestra:
+
+- **El semáforo de caducidad.** Rojo con 30 días o menos para impulsar o con el plazo cumplido, amarillo hasta 60 y verde con más; azul si lo tiene que impulsar la otra parte; gris si no corre, está en pausa, falta un dato o la regla está a confirmar. Los umbrales son un criterio de la app. Un vencimiento sube el juicio en la lista, pero no pinta el semáforo.
+- **El próximo paso**, que escribe el abogado: en análisis, para hacer, o a quién se espera. «Reiterar» abre el mensaje en WhatsApp o en el correo, respeta el medio acordado con el cliente (`envioPara`) y se anota solo cuando el abogado confirma que lo mandó. «Marcar hecho» pregunta si fue una gestión o algo que quedó en el expediente; solo lo segundo, y confirmado como impulso, mueve el plazo.
+
+El paso se guarda en `expedientes.paso*` (migración `20270316000000_proximo_paso_del_expediente.sql`, prueba `supabase/tests/99zzb-proximo-paso.sql`) y también se ve en la ficha del expediente. Pruebas: `npm run test:clientes` y `npm run test:plazos`.
+
+## Importar causas
+
+Expedientes → «Importar planilla» (o Clientes → «Traer mis causas desde una planilla»). Trae en una sola carga las causas de un estudio, su historial y los enlaces al portal, desde Excel (.xlsx) o CSV: el que ya usa el abogado o el que exporta otro sistema. Se lee en el dispositivo, sin IA y sin guardar el archivo. Hasta 10 MB, 1000 causas y 5000 movimientos por vez; el .xls viejo se rechaza con la indicación de guardarlo como .xlsx.
+
+1. **Hojas.** Propone qué trae cada una: causas, historial, las dos cosas o nada.
+2. **Columnas.** Las reconoce por el título y, si no alcanza, por el contenido (números, carátulas, fechas, juzgados, enlaces). Todo se corrige.
+3. **Revisión.** Separa lo listo, lo dudoso y lo que ya estaba. Lo dudoso no se carga hasta que se resuelve.
+4. **Carga.** Todo o nada, con `importar_planilla`. «Deshacer» borra lo que entró, salvo lo que ya se trabajó.
+
+El historial puede venir en una hoja aparte, en una hoja por causa (se reconoce por el nombre de la hoja o por lo que tiene arriba), en una fila por movimiento con los datos de la causa repetidos, o escrito en una celda o en varias columnas de la fila de la causa: en ese caso se separa por las fechas (`partirHistorial`).
+
+Reglas:
+
+- Lo que la planilla no trae queda como «falta». El rol del cliente se toma de la carátula solo cuando el cliente figura de un lado, y la pantalla lo avisa.
+- En un juicio importado, la fecha de inicio no cuenta como impulso: sin «Último impulso», queda sin semáforo. Tampoco cuentan el «Último movimiento» ni los del historial, hasta que se confirmen.
+- Un cliente que ya existe se reutiliza y sus datos no se tocan. Un expediente o un movimiento repetido no se carga de nuevo; si solo se parece a otro del mismo día, se pregunta.
+- En una hoja de historial, el detalle, los montos y las columnas no reconocidas empiezan sin marcar. Los dictámenes y las notas internas, también. Las columnas con enlaces a sitios que no son un portal judicial quedan afuera.
+- El enlace se guarda en «Enlace en el portal» solo si es del portal de esa justicia y la causa no tenía uno. Se lee el destino del hipervínculo, no el texto de la celda.
+- Las fechas programadas y los vencimientos futuros entran con «(importado, sin controlar)».
+- En la hoja de causas, los vencimientos pasados, el monto, la etapa y las columnas no reconocidas van a una nota del caso.
+
+Límites: una sola hoja de causas por carga (las demás se suben después, sin repetir), y los archivos adjuntos no se traen.
+
+Código en `src/lib/importar/` y `src/components/importar/`. **Orden para publicar: las migraciones `20270317000000_importar_causas.sql` y `20270319000000_importar_historial.sql`, y después la app**; sin ellas, la pantalla avisa y no deja importar. Pruebas: `npm run test:importar`, `supabase/tests/99zzc-importar-causas.sql` y `99zze-importar-historial.sql`. Capturas en `docs/capturas/importar-causas/`.
+
+## Pegar proveído
+
+Los plazos que fija el proveído se confirman y agendan con la misma lista que las cédulas (`PlazosLeidos.tsx`); la app compara contra el texto pegado y avisa si nombra un plazo que la IA no explicó.
+
+Desde «Expedientes» o desde el historial de un expediente (`src/components/PegarProveido.tsx`, ruta `/proveido`), el abogado pega el texto que copió del portal o de un correo.
+
+- **El expediente** lo encuentra la app, sin IA, por el número (`src/lib/proveido/proveido.ts`). Si solo coinciden los nombres de las dos partes, lo sugiere y lo confirma el abogado.
+- **La lectura** la hace la función `leer-proveido` (reglas en `_shared/proveido.ts`): propone tipo, fecha, resumen y próximo paso. Comprueba que el expediente sea de quien llama o de su estudio, no escribe en el expediente y no guarda el texto. Usa el cupo de cédulas y Claude Opus 5.5, como `leer-cedula`.
+- **Lo que no está en el texto falta**: una fecha, un plazo o una cita que no aparecen en lo pegado no se cargan, y la app lo dice. No se supone la fecha de hoy.
+- **Lo que decide el abogado**: si el acto hace avanzar el juicio (la IA no opina; «No estoy seguro» deja `impulsa` en nulo) y si cambia el próximo paso que ya tenía. Un plazo o una audiencia no se agendan solos: queda el botón para cargarlos.
+
+También se puede completar a mano, sin IA. No lleva migración. Para publicarlo: primero `npx supabase functions deploy leer-proveido --no-verify-jwt` (controla la sesión adentro) y después la app. Pruebas: `npm run test:cedula`. Capturas en `docs/capturas/pegar-proveido/`.
 
 ## Compartir desde WhatsApp
 
@@ -212,7 +276,7 @@ Para publicarlo: primero la migración, después `leer-cedula` y recién entonce
 
 ## Portales de otras jurisdicciones
 
-Cada expediente tiene su jurisdicción (`expedientes.jurisdiccion`: `tdf`, `nacion`, `caba`, `pba`, `cordoba`, `mendoza` u `otra`). El botón del expediente abre el portal oficial que le corresponde (`src/lib/portales/portales.ts`), con el número copiado o en el enlace guardado (`enlace_portal`; en Tierra del Fuego, `enlace_kayen`). La app no ingresa a ningún portal ni guarda claves. Fuera de Tierra del Fuego calcula plazos con el código de esa jurisdicción (salvo en `otra`), pero no ofrece «Llegó una cédula», no controla la caducidad y muestra solo los modelos de escritos generales.
+Cada expediente tiene su jurisdicción (`expedientes.jurisdiccion`: `tdf`, `nacion`, `caba`, `pba`, `cordoba`, `mendoza` u `otra`). El botón del expediente abre el portal oficial que le corresponde (`src/lib/portales/portales.ts`), con el número copiado o en el enlace guardado (`enlace_portal`; en Tierra del Fuego, `enlace_kayen`). La app no ingresa a ningún portal ni guarda claves. Fuera de Tierra del Fuego calcula plazos con el código de esa jurisdicción (salvo en `otra`), y muestra solo los modelos de escritos generales.
 
 ### Avisos por correo (PJN y MEV)
 
@@ -245,13 +309,44 @@ Descarga: Word con la librería `docx` y PDF con `expo-print` en el teléfono (s
 
 **«Llegó una cédula»** (`src/components/LlegoCedula.tsx`, ruta `/cedula`, desde Hoy o desde el expediente): el abogado dice en qué expediente, qué le notificaron y cuándo, y la app propone qué presentar, hasta cuándo, las tareas y el modelo de escrito. Son reglas fijas, sin IA (`src/lib/cedula/flujo.ts`); los días salen del motor de plazos, con su norma, y donde la ley no fija el plazo no se supone: lo escribe el abogado. «Agendar todo» guarda la notificación, los vencimientos y las tareas de una vez con `agendar_cedula` (migración `20270123000000_llego_una_cedula.sql`, que **va antes que la app** y después de la de `cargar_cedula`; prueba en `supabase/tests/99q-llego-una-cedula.sql`). El fuero elegido queda en el expediente si no lo tenía. El escrito cita la norma del plazo elegido (`valores.regla_id`), no la del modelo. Pruebas: `npm run test:cedula`.
 
+Lo primero que pregunta es si llegó electrónica o en papel, y si el archivo no coincide lo avisa. **Papel:** un PDF con todo o una foto por hoja. **Electrónica:** se sube el PDF y la app lista lo que trae como enlace (resoluciones y copias), con «Abrir en Kayen» y si falta subir o ya se leyó (`src/lib/cedula/archivos-sumados.ts`); Kayen pide el usuario del abogado, así que la app no los abre sola. Se suben de a uno o todos juntos, también arrastrándolos en la computadora; si no se sabe cuál es cuál, se pregunta. Se leen al tener todas las resoluciones, o antes si el abogado lo pide, y queda lo que ya había completado. Se puede agendar sin ellas, con el aviso de que puede faltar algún plazo.
+
+**«Llegó una cédula» en Nación, CABA, Buenos Aires, Córdoba y Mendoza** (civil y comercial, laboral, familia, contencioso administrativo y, en CABA, consumo; la justicia ordinaria de CABA usa las normas nacionales): `src/lib/cedula/provincias.ts`, `provincias-laboral.ts`, `provincias-familia.ts` y `provincias-contencioso.ts` unen cada notificación con su plazo de `src/lib/plazos`. Si la ley cuenta desde que se dictó la resolución (laboral de Mendoza), se pide esa fecha. Si el plazo depende del trámite y el expediente no lo dice, se pregunta. Si la ley deja el plazo al juez, se piden los días. `src/lib/cedula/electronica.ts` calcula desde cuándo corre la notificación electrónica en cada justicia. La vía administrativa, y «Otra cosa», van con la lista de plazos. Las cédulas de Tierra del Fuego vienen en papel (transcriben la resolución y el día de entrega suele estar en blanco) o de Kayen (solo listan la resolución y las copias, que son enlaces: la app los muestra y los abre el abogado, `archivosDeLaCedula`). Se pueden leer hasta seis archivos juntos (otras hojas, la resolución o la demanda), con `adjuntos` en `leer-cedula`, que **va antes que la app**. Si la cédula no trae el plazo pero acompaña una demanda, se sugiere «Traslado de una demanda» y se pregunta el trámite. La electrónica de Kayén corre desde que queda disponible (Acordada STJ 27/2020, Anexo I, art. 21), salvo en los casos que exceptúa su punto 1.º: en concursos y quiebras no se afirma nada y los recursos exceptuados van en un aviso. Si la cédula fija más de un plazo (o uno que no es una de las notificaciones previstas), se confirman uno por uno en `PlazosLeidos.tsx` y se agendan juntos: `_shared/plazos-leidos.ts` los pide, `src/lib/cedula/plazos-leidos.ts` los controla y suma los que el texto nombra y la IA no explicó, y `plan-de-plazos.ts` arma vencimientos y tareas. Los que cumple otro también van a la agenda, con quién los cumple. La fecha de notificación arranca vacía; si el expediente ya tiene ese vencimiento, avisa. Antes de subir el archivo la app controla que la sesión siga abierta en el servidor. Si una pantalla falla, `src/components/PantallaDeError.tsx` avisa; si es porque se publicó otra versión con la pestaña abierta, recarga sola una vez. A `leer-cedula` se le mandan primero los plazos de las provincias del abogado: la función lee hasta 500. `leer-cedula` devuelve además de qué justicia es la cédula y el día en que quedó disponible; la app anda igual con la versión anterior de la función, pero sin reconocer la provincia.
+
 **El vencimiento se agenda solo** al aceptar un problema, o cuando termina el análisis si se aceptó antes (`src/lib/useAgendarPlazos.ts`, regla en `plazoParaAgendar`). Toma la próxima fecha límite con su norma; si depende de confirmar la cédula, lo dice en el título. Se agenda una sola vez (`problemas.plazo_agendado_at`): si el abogado lo borra, no vuelve a aparecer. No se corrige solo si después cambia el análisis.
 
 Las dos usan la migración `20270119000000_presentar_escritos.sql` (prueba `supabase/tests/99n-presentar.sql`). **La migración va antes que la app:** las listas de escritos ya leen las columnas nuevas.
 
+## Seguridad de la cuenta
+
+**Verificación en dos pasos** (`src/app/dos-pasos.tsx`, se activa en Cuenta). Quien vincula una app autenticadora no ve ni cambia nada hasta poner el código. Lo controlan tres lugares, y la app es solo la cara visible:
+
+- La base: política restrictiva «dos pasos» en todas las tablas y en los archivos, y `antes_de_cada_pedido()`, que corre antes de cada pedido a la API y cubre las funciones `security definer` (migración `20270301020000_dos_pasos.sql`, prueba `99zq-dos-pasos.sql`). Toda tabla nueva lleva su política «dos pasos»: la prueba falla si falta.
+- Las funciones del servidor: `faltaDosPasos` en `supabase/functions/_shared/acceso.ts`.
+
+Es optativa hasta que se la haga obligatoria. **Orden:** activar TOTP en el panel (Authentication → Multi-Factor), aplicar la migración, publicar las funciones y la app, y recién después:
+
+```sql
+update public.ajustes_app set dos_pasos_obligatorio = true;  -- false para volver atrás
+```
+
+Si alguien pierde el teléfono: panel de Supabase → Authentication → Users → la cuenta → borrar su factor. En el celular, la sesión va cifrada en el Llavero o el Keystore (`src/lib/almacenSeguro.ts`).
+
+**Baja de cuenta** (Cuenta → Borrar la cuenta; función `borrar-cuenta`, migración `20270301010000_baja_de_cuenta.sql`, prueba `99zp-baja-de-cuenta.sql`). Pide la contraseña, deja el estudio a otro titular, borra los archivos y al final la cuenta, que arrastra sus tablas. Toda tabla nueva que apunte a `auth.users` tiene que decir qué pasa al borrar (`on delete cascade` o `set null`): la prueba falla si no. El administrador no puede borrarse desde la app.
+
+**Textos legales** (`/privacidad` y `/terminos`): son borradores hasta que se completen los datos de `src/lib/responsable.ts`. Con los datos cargados, desaparece el aviso y al crear la cuenta se pide aceptarlos; la versión aceptada queda en los datos de la cuenta.
+
 ## Cupos y costo de IA
 
-Cada llamada a la IA o a la transcripción deja una fila en `uso_ia` (tipo, tokens de entrada y salida, búsquedas web, minutos de audio y modelo), y el plan de cada abogado está en `planes_usuario` (migración `20261230000000_cupos_ia.sql`, prueba en `supabase/tests/95-cupos.sql`). Plan gratuito por mes calendario: 5 análisis o búsquedas de fuentes, 10 cédulas y 60 minutos de audio. El plan pago no tiene cupo. Las funciones del servidor controlan el cupo antes de llamar a la IA (`cupo_de`, solo rol de servicio) y responden 429 con un mensaje si se agotó; en Cuenta se ve el uso del mes (`mi_cupo`). Los resúmenes de entrevistas se registran pero no tienen cupo propio.
+Cada llamada a la IA o a la transcripción deja una fila en `uso_ia` (tipo, tokens de entrada y salida, búsquedas web, minutos de audio y modelo), y el plan de cada abogado está en `planes_usuario`. Todos los planes tienen tope por mes calendario y por caso, en la tabla `limites_ia` (migración `20270301000000_topes_ia.sql`, pruebas `95-cupos.sql` y `99zo-topes-ia.sql`):
+
+| Plan | Análisis y búsquedas | Cédulas | Minutos de audio | Pedidos por caso |
+|---|---|---|---|---|
+| `gratuito` | 5 | 10 | 60 | 30 |
+| `pago` (propuesta, sin decidir) | 60 | 100 | 600 | 60 |
+| `pruebas` | 500 | 500 | 3000 | 300 |
+
+Antes de llamar a la IA, las funciones preguntan con `pedir_ia` (solo rol de servicio), que anota el pedido en `pedidos_ia` o devuelve el mensaje para el abogado (429). El tope por caso cuenta también los pasos que no descuentan del cupo, como los resúmenes. Los pedidos que fallan no descuentan, pero a las cinco veces el tope del mes se frenan. Para cambiar un número: `update limites_ia set limite = 80 where plan = 'pago' and grupo = 'analisis';`. En Cuenta se ve el uso del mes (`mi_cupo`, `mi_plan`).
 
 Para pasar a alguien al plan pago (desde el editor SQL de Supabase):
 
@@ -272,6 +367,12 @@ from uso_ia cross join lateral (
 ) p
 where created_at >= date_trunc('month', now()) group by tipo, modelo order by tipo, modelo;
 ```
+
+### Contador de créditos (solo en la copia de prueba)
+
+Se ve si está `EXPO_PUBLIC_COPIA`. Son una propuesta: no hay precios decididos ni cobro. Las reglas están en `src/lib/saldoIA.ts` (prueba en `npm run test:clientes`): 1 crédito son US$0,14 de IA, y lo gastado sale de los tokens de `uso_ia` desde `INICIO_CONTADOR`. El plan elegido y las compras de prueba quedan en el dispositivo (`src/lib/useSaldoIA.ts`), sin tocar la base.
+
+Un botón nuevo que llame a la IA pregunta antes con `confirmarGasto(...)`, que muestra el aviso si hace falta y devuelve si se puede empezar. Los pasos chicos que la app hace sola (repartir respuestas, leer los datos de la liquidación, preparar preguntas) no avisan, pero descuentan. Antes de cobrar de verdad, el saldo y el freno tienen que pasar al servidor.
 
 ## Panel de administración y respaldo físico
 
@@ -324,15 +425,20 @@ La primera lectura, de 72 fallos, costó US$7,18 con las dos pasadas. El tope de
 
 ## Fallos con texto completo
 
-La pantalla «Fallos» (`src/app/(app)/biblioteca/fallos/`) reúne los de Tierra del Fuego, la Corte Suprema y la Cámara Contencioso Administrativo Federal, Buenos Aires, la Ciudad de Buenos Aires, Mendoza y Córdoba. Las tablas conservan el nombre con el que nacieron (`fallos_prueba`, `fallos_prueba_paginas`, `fallos_prueba_voces`). Los ven solo las cuentas anotadas en `fallos_prueba_lectores`; lo asegura la base. Mendoza, Buenos Aires y la Ciudad no numeran páginas: su texto va en partes (`con_paginas` en false).
+La pantalla «Fallos» (`src/app/(app)/biblioteca/fallos/`) reúne los de Tierra del Fuego, la Corte Suprema y la Cámara Contencioso Administrativo Federal, Buenos Aires, la Ciudad de Buenos Aires, Mendoza y Córdoba. Las tablas conservan el nombre con el que nacieron (`fallos_prueba`, `fallos_prueba_paginas`, `fallos_prueba_voces`). Los ven todas las cuentas: cada una queda anotada en `fallos_prueba_lectores` y `fallos_lectores` al crearse (migración `20270302000000_fallos_para_todas_las_cuentas.sql`, prueba `99zr-fallos-para-todas.sql`). La base sigue controlando esas tablas, por si hay que volver a restringir. Mendoza, Buenos Aires y la Ciudad no numeran páginas: su texto va en partes (`con_paginas` en false).
 
-El análisis también los consulta (migración `20270225000000_fallos_en_una_sola_biblioteca.sql`, prueba `supabase/tests/99zm-fallos-en-una-sola-biblioteca.sql`; va antes de publicar la web y la función `analizar-consulta`):
+El análisis también los consulta (`buscar_fallos_por_cuestion`, migraciones `20270311000000_fallos_por_cuestion.sql` y `20270312000000_fallos_sin_voces.sql`, prueba `supabase/tests/99zy-fallos-por-cuestion.sql`; **la migración va antes de publicar la función `analizar-consulta`, y la app al final**):
 
-- **`buscar_fallos_de_la_base`:** solo para el servidor. Busca con la cuenta de quien pide el análisis: si no puede leerlos, no trae nada. Separa los de la jurisdicción del caso, los de la Nación y los de otras provincias.
-- **Lugares:** de los 15 fallos candidatos, hasta 4 son de la Nación y hasta 3 de otras provincias. El resto es para los de la jurisdicción del caso.
+- **Por cada cuestión:** la IA arma de 4 a 8 cuestiones (cada defensa, cada rubro, lo que opondría la otra parte) y se busca por separado para cada una. Al analizar de nuevo parte de las defensas que ya tiene el caso.
+- **Expresiones, no palabras sueltas:** «contrato a plazo fijo» tiene que estar escrita así. Además el fallo tiene que tener alguna expresión de la materia (`rama`), para que «plazo fijo» no traiga depósitos bancarios. Si hay menos de cinco, valen los que tienen todas las palabras en una misma página.
+- **Revisión previa** (`revisarFallos`): de hasta 64 fallos hallados, Haiku mira el resumen, un tramo y cómo terminó, y separa para cada cuestión los que están a favor y en contra del cliente. Quedan solo los que resolvieron ese punto: no se completan los lugares. Si falla, se reparten por puntaje.
+- **Lugares** (`supabase/functions/_shared/fallos.ts`, `npm run test:tablero`): hasta 20 fallos: uno a favor por cuestión, después uno en contra, y así. Si no hubo revisión, de a uno por cuestión: van primero los de la jurisdicción del caso (hasta 3), después uno de la Nación y después los de otras provincias, si tratan el tema casi tanto como el mejor. De ahí la IA elige hasta 10, a favor y en contra.
+- **Cuánto se lee:** el tramo de la página que trata el tema (`extractoDe`), el resumen del tribunal y cómo terminó.
+- **Permiso:** busca con la cuenta de quien pide el análisis: si no puede leerlos, no trae nada. La usa solo el servidor. `buscar_fallos_de_la_base` y `buscar_fallos` ya no se usan en el análisis; quedan por si hay que volver a la versión anterior.
 - **Peso:** un fallo de otra provincia o de una cámara nacional queda siempre como «orientadora», y la cita dice de dónde es. No lo decide la IA.
+- **Pasaje** (`completarPasajes`): si un fallo elegido queda sin pasaje, se busca en el fallo entero (Haiku lee las tres partes más probables) y se guarda la parte donde está. Siempre se controla que esté copiado del texto real; si no aparece, queda sin pasaje.
 - **Cita:** se guarda la página, así se lee con el pasaje marcado sin salir de la app.
-- **`fallos`:** sus fallos están copiados acá para leerlos y buscarlos. El análisis los sigue tomando de `fallos`, donde tienen la ficha.
+- **`fallos`:** sus fallos están copiados acá para leerlos y buscarlos. La ficha sigue en `fallo_fichas`, con el mismo id, y el análisis la usa.
 
 Cómo busca la pantalla:
 
@@ -342,7 +448,7 @@ Cómo busca la pantalla:
 - **Sin resumen:** si la fuente solo dice cómo se resolvió, va en `resultado_oficial` y la pantalla lo avisa.
 - **Qué se carga:** solo lo que coincide en el control contra la fuente. Las voces son propuestas sin validar.
 
-Los textos y la lista de cuentas no van al repositorio. Para sumar una cuenta: `insert into fallos_prueba_lectores values ('<id del usuario>');`
+Los textos no van al repositorio.
 
 ## Índice de fallos de Tierra del Fuego
 
@@ -420,7 +526,8 @@ La función `analizar-consulta` (`supabase/functions/analizar-consulta/index.ts`
 trabaja siempre desde el servidor. Los problemas de la consulta se separan con
 Claude Haiku 5.5 (`MODELO_PROBLEMAS`). El tablero se arma también con Haiku, o
 con Sonnet 5.6 si el abogado toca «Análisis profundo» (`modelo: 'sonnet'` en
-la acción `tablero`); lo demás usa Claude Opus 5.5. Para que los pedidos queden
+la acción `tablero`). Los escritos se redactan con Sonnet 5.6
+(`_shared/modelo-de-escritos.ts`); lo demás usa Claude Opus 5.5. Para que los pedidos queden
 por debajo de los 100.000 tokens, donde Haiku cuesta la quinta parte, el primer
 paso dice qué regímenes especiales toca el problema (`REGIMENES`) y se leen
 solo sus normas y, si hace falta,
@@ -463,6 +570,17 @@ Migración `20270121000000_buscar_por_voces.sql` y prueba `supabase/tests/99o-bu
 ## Publicación web
 
 La versión web se publica sola en Expo (EAS Hosting) cada vez que se suma un cambio a `main`. Lo hace GitHub Actions con `.github/workflows/publicar-web.yml`, que usa las variables públicas de `.env.production` y el secreto `EXPO_TOKEN` del repositorio (una clave de acceso de Expo; si vence o se borra, hay que cargar otra). El proyecto de Expo es `plataforma-juridica`, de la organización `plataforma-juridica`. El historial se ve en la pestaña Actions del repositorio, y desde ahí también se puede publicar a mano. Los flujos de Expo no se usan porque su plan gratuito tiene 60 minutos por mes.
+
+Intereses y actualización de créditos laborales (`src/lib/creditos.ts`, en «Actualizar un monto a hoy» del caso, en la liquidación y en «Cuánto se arriesga»): LCT, art. 276, o Ley 27.802, art. 55, según cuándo empezó el juicio, con el criterio de los tribunales de cada provincia (`criterio`, controlado en la fecha `CRITERIOS_AL`: hay que revisarlo cuando salga un fallo nuevo). Los índices salen de `tas5_ser.txt`, del Banco Central: los trae la función `indices-bcra` cuando faltan días y quedan en `indices_diarios`. Migración `20270310000000_indices_bcra.sql`, prueba `supabase/tests/99zx-indices-bcra.sql`, y `npm run test:tablero`. **Orden: la migración, después `indices-bcra` y `redactar-escrito`, y al final la app.** Capturas en `docs/capturas/actualizar-credito/`.
+
+## Hablar con la IA
+
+En «Evaluar» y en «Actuar» el abogado pregunta, corrige o cuenta un dato, y la IA propone cambios de a uno (`src/components/recorrido/Dialogo.tsx`, función `dialogar`). Nada cambia hasta que los acepta; aceptar, descartar y deshacer no usa IA. En el escrito también puede hablar de un solo punto. Los datos que cuenta quedan en `problema_respuestas`, salvo que toque «No guardarlo».
+
+- Lo que no gasta IA está en `supabase/functions/_shared/dialogo.ts`: numerar, aplicar, deshacer y buscar los párrafos que quedaron con el dato anterior. Lo que se le manda a la IA, en `dialogo-pedido.ts`; el análisis como renglones, en `analisis-en-renglones.ts`. Los títulos de pasos, defensas y opciones no se cambian, porque las decisiones se guardan con ese título.
+- El primer mensaje lee el caso; los que siguen dentro de los cinco minutos aprovechan esa lectura (caché de Anthropic). Para eso `problema_dialogo` guarda, palabra por palabra, lo que se mandó y lo que contestó, en columnas que la app no puede leer. Si se cambia el formato de esos mensajes, se pierde el ahorro.
+- Costo medido el 31/12/2026 con un caso inventado, en créditos: 1,1 el primer mensaje de un escrito, 0,6 sobre un punto, 0,7 en el análisis y 0,2 los que siguen. Escribir de nuevo la contestación gastó 3,8. «Actualizar la conclusión» gasta entre 0,5 y 0,9.
+- **Orden para publicar: la migración `20270321000000_dialogo_con_la_ia.sql`, después `npx supabase functions deploy dialogar --no-verify-jwt` (controla la sesión adentro) y al final la app.** Sin la migración, la charla no aparece y todo sigue como antes. Pruebas: `npm run test:tablero` y `supabase/tests/99zzg-dialogo-con-la-ia.sql`.
 
 ## Probar la seguridad de la base
 
@@ -543,13 +661,20 @@ Todo el cálculo vive en `src/lib/plazos/` y no depende de la base ni de la red.
   gracia, sus plazos y los avisos que siempre hay que controlar (notificación
   electrónica, distancia, asuetos). Cargados: CPCCN (Ley 17.454), CPCC de Buenos
   Aires (Decreto-Ley 7425/68), de Córdoba (Ley 8465) y de Mendoza (Ley 9001), y en
-  la Ciudad el contencioso (Ley 189) y el de consumo (Ley 6407). Lo civil de la
-  Ciudad usa el código y el calendario nacionales. `FALTA_CARGAR` dice en pantalla
-  qué fueros no están.
+  la Ciudad el contencioso (Ley 189) y el de consumo (Ley 6407). Lo civil y lo
+  laboral de la Ciudad usan las normas y el calendario nacionales.
+- `regimenes-fueros.ts`: laboral, familia, contencioso y vía administrativa. Nación:
+  Ley 18.345. Ciudad: DNU 1510/97. Buenos Aires: Ley 15.057 (sin la apelación, que
+  no rige hasta que haya cámaras del trabajo: Resolución SCBA 1840/24), CPCC libro
+  VIII, Ley 12.008 y Decreto-Ley 7647/70. Córdoba: Leyes 7987, 10.305, 7182 y 5350.
+  Mendoza: Leyes 2144, 9120, 3918 y 9003. El tipo `corridos` existe solo para la
+  demanda de la Ley 3918 de Mendoza. **A vigilar:** la apertura del fuero laboral de
+  la Ciudad (Ley 6790) y de las cámaras del trabajo bonaerenses.
+- `FALTA_CARGAR` dice en pantalla qué no está.
 - `calendarios-otras.ts`: feriados locales y ferias. Lo que solo se encontró en una
   fuente secundaria queda `no_laborable`: se cuenta como hábil y se avisa.
-- `calcularPlazo` recibe `fuero` (Tierra del Fuego) o `regimen`. La lectura de
-  cédulas, «Llegó una cédula» y la caducidad siguen siendo solo de Tierra del Fuego.
+- `calcularPlazo` recibe `fuero` (Tierra del Fuego) o `regimen`. «Llegó una
+  cédula» propone el plazo en Tierra del Fuego y en lo civil y comercial y lo laboral de las otras.
 - Cada año: feria de invierno (`INVIERNO`) y asuetos de fin de año.
 
 **Mantenimiento anual de Tierra del Fuego y feriados nacionales** (en `calendario.ts`): días turísticos del año
@@ -620,6 +745,21 @@ lado desde 1000 px; en celular se abre encima.
 Puesta en marcha: migración `20270214000000_recorrido_de_la_consulta.sql`, antes de
 publicar la app. Prueba en `supabase/tests/99zg-recorrido-de-la-consulta.sql`.
 
+Dos cosas de Evaluar (`src/components/recorrido/`):
+
+- **Las dos preguntas decisivas** (`Decisivas.tsx`). El análisis marca hasta dos en
+  `clases_preguntas[].decide`, con qué cambia según la respuesta. Al contestarlas, la
+  acción `actualizar` de `analizar-consulta` revisa solo la conclusión, sin buscar
+  fuentes, y deja en `cambios` qué cambió. No descuenta del cupo de análisis. Si
+  falla, el análisis queda como estaba. En el mismo recuadro se contesta todo lo demás
+  que falta: cada respuesta se guarda sin IA y se paga una sola actualización por todas.
+  Al actualizar no se marcan decisivas nuevas, y «No se sabe» solo no llama a la IA.
+- **«Lo voy a hacer así»** (`Confirmar.tsx`, `src/lib/como-se-hace.ts`). Antes de
+  redactar muestra cómo sale el escrito, completo desde el caso, y cada dato se cambia
+  en su renglón. Lo elegido viaja en `indicaciones`.
+
+No llevan migración. `analizar-consulta` se publica antes que la app.
+
 «Qué hacer» pone arriba lo urgente (`src/lib/que-hacer.ts`, pruebas en
 `npm run test:tablero`). El análisis indica en cada paso para cuándo es (`ya`,
 `proximos`, `despues`), cuál cumple el plazo y si es una decisión con sus opciones.
@@ -639,6 +779,27 @@ un paso se corta, se repite solo una vez y, si vuelve a fallar, la app muestra e
 error con «Reintentar», que sigue desde ese paso. El cupo se descuenta recién
 cuando el tablero queda listo. Puesta en marcha: migración
 `20270105000000_tablero_por_pasos.sql` y volver a publicar `analizar-consulta`.
+
+## Papeles, preguntas y revisión
+
+Los datos del caso salen de tres lugares, en este orden: los papeles, la entrevista y lo que decide el abogado. Un papel prueba que alguien dijo algo, no que sea cierto.
+
+- **Los papeles** (paso 1): `analizar` saca los datos de cada documento con quién lo dice, la hoja y la frase copiada, y marca los que se contradicen. El servidor busca la frase en el texto: si no está, la app avisa que hay que controlarla en el original. Se guarda en `consultas.datos_papeles` (`_shared/papeles.ts`).
+- **Las preguntas** (paso 1): cada una dice por qué se hace y trae opciones, en `problemas.clases_preguntas`. Si se elige una que no coincide con un papel, se avisa en el momento y sin IA. Lo que se escribe pasa por la acción `controlar_respuesta` (Haiku, esfuerzo medio), que mira si contesta esa pregunta y si choca con un papel. No gasta el cupo del caso; tiene un tope propio de 600 por cuenta cada 30 días, y si falla la respuesta queda guardada igual.
+- **La revisión** (paso 4): lo que se contradice, lo que no coincide, lo que nadie sabe si es clave o si alguna respuesta perjudica, y lo que puede perjudicar (`_shared/revision.ts`). La decisión va en `problemas.decisiones` y vale mientras no cambien las versiones. El análisis, el cuadro de la demanda y el escrito siguen lo decidido; lo que quedó sin decidir no se afirma ni se niega y va como `[completar: …]`.
+
+Los casos anteriores se ven como antes hasta que se vuelven a leer. Para publicarlo: migración `20270313000000_datos_de_los_papeles.sql`, después `analizar-consulta`, `cuadro-demanda` y `redactar-escrito`, y al final la app. Pruebas: `npm run test:tablero` y `supabase/tests/99zz-datos-de-los-papeles.sql`. Capturas en `docs/capturas/papeles-y-revision/`.
+
+## Lo que mandó el cliente y revisar un contrato
+
+Desde la ficha del cliente, desde Hoy o compartiendo desde WhatsApp se cargan audios, fotos, PDF y un mensaje. La función `revisar-contrato` los lee y propone qué pide el cliente; el abogado lo confirma y, si es un contrato, a quién representa. Recién ahí se revisa.
+
+- **La revisión** pone un color a cada cláusula, desde la parte que se representa: riesgosa, a negociar, falta o correcta. Una primera llamada (Haiku) elige los artículos del índice y la segunda (Sonnet) revisa con su texto vigente. Solo puede citar esos: si nombra otra norma, la app avisa que hay que controlarla. Si una parte del contrato no quedó en ninguna cláusula, también se avisa.
+- **La salida**: el abogado corrige, acepta o deja cada cambio. Baja un Word con control de cambios, que lleva el texto pero no el formato del original, y un mensaje para el cliente. Nada se manda solo.
+- **Límites**: 60 páginas, 30 de ellas escaneadas. Los Word todavía no se leen: hay que guardarlos como PDF.
+- **Costo medido el 31/12/2026**: un contrato de dos o tres hojas, US$ 0,13; uno de treinta cláusulas, US$ 0,28; cada hoja en foto, US$ 0,01.
+
+Reglas en `_shared/contrato.ts`, pedidos a la IA en `revisar-contrato/ia.ts`, estado en la tabla `contratos`. Para publicarlo: migración `20270315000000_revisar_contratos.sql`, después `npx supabase functions deploy revisar-contrato --no-verify-jwt` (controla la sesión adentro) y al final la app, que ya consulta la tabla. Pruebas: `npm run test:clientes` y `supabase/tests/99zza-revisar-contratos.sql`. Capturas en `docs/capturas/contratos/`.
 
 ## Controles antes de subir cambios
 

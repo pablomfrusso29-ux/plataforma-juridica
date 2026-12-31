@@ -4,20 +4,37 @@ import { View } from 'react-native';
 
 import { Presentar } from '@/components/Presentar';
 import { Seccion } from '@/components/secciones';
-import { Aviso, Boton, BotonBorrar, Campo, Cargando, Pantalla, TextoSuave } from '@/components/ui';
+import { Aviso, Boton, BotonBorrar, Campo, Cargando, Casilla, Pantalla, Rotulo, Selector, TextoSuave } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { borrarEscrito, datosDeCaducidad, datosParaEscrito, guardarEscrito, obtenerEscrito, obtenerExpediente, type Escrito } from '@/lib/datos';
-import type { Expediente, Presentacion } from '@/lib/tipos';
+import { borrarEscrito, datosDeCaducidad, datosParaEscrito, detalleExpediente, guardarEscrito, obtenerEscrito, obtenerExpediente, redactarRecurso, type Escrito } from '@/lib/datos';
+import type { Expediente, Movimiento, Presentacion } from '@/lib/tipos';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
-import { CAMPOS_COMUNES, MODELOS, NORMA_SIN_REGLA, reglaDelModelo, valoresDesdeCedula, type Modelo } from '@/lib/escritos/modelos';
+import {
+  CAMPOS_COMUNES,
+  comoResolucion,
+  CON_IA,
+  conEncabezado,
+  MODELOS,
+  NORMA_SIN_REGLA,
+  OTRO_FUERO,
+  plazoPorFuero,
+  plazosDelRecurso,
+  reglaDelModelo,
+  valoresDesdeCedula,
+  type Modelo,
+} from '@/lib/escritos/modelos';
 import { formatoCorto } from '@/lib/fechas';
 import { camposUsados, rellenar } from '@/lib/escritos/rellenar';
 import { rutaPorBloques } from '@/lib/escritos/por-bloques';
 import { useCarga } from '@/lib/useCarga';
+import { GASTOS } from '@/lib/saldoIA';
+import { confirmarGasto } from '@/lib/useSaldoIA';
+
+const modeloId = (guardado: string | undefined, pedido: string | undefined) => guardado ?? pedido ?? '';
 
 /** Armar, corregir y descargar un escrito. */
 export default function EditorEscrito() {
-  const { clienteId, id, escritoId, modelo: modeloParam, regla: reglaParam, notificado } = useLocalSearchParams<{
+  const { clienteId, id, escritoId, modelo: modeloParam, regla: reglaParam, notificado, movimiento } = useLocalSearchParams<{
     clienteId: string;
     id: string;
     escritoId: string;
@@ -25,6 +42,8 @@ export default function EditorEscrito() {
     /** Desde «Llegó una cédula»: el plazo elegido y la fecha de notificación. */
     regla?: string;
     notificado?: string;
+    /** Desde el historial: el movimiento que se recurre. */
+    movimiento?: string;
   }>();
   const { sesion } = useAuth();
   const esNuevo = escritoId === 'nuevo';
@@ -38,16 +57,30 @@ export default function EditorEscrito() {
     const modeloNuevo = esNuevo ? MODELOS.find((m) => m.id === modeloParam) : undefined;
     const deCedula = modeloNuevo && reglaParam ? valoresDesdeCedula(modeloNuevo, formatoCorto(notificado), reglaParam) : {};
     const comunes: Record<string, string> = { ...delExpediente, ...deCaducidad, ...deCedula };
-    return { expediente, escrito, comunes };
-  }, `${id}-${escritoId}-${modeloParam ?? ''}-${reglaParam ?? ''}`);
+    // La aclaratoria y la reposición arrancan con la última resolución del expediente y el plazo de su fuero.
+    let resoluciones: Movimiento[] = [];
+    if (expediente && CON_IA.includes(modeloId(escrito?.modelo, modeloParam))) {
+      const { movimientos } = await detalleExpediente(id);
+      resoluciones = movimientos.filter((m) => ['resolucion', 'providencia', 'cedula'].includes(m.tipo)).slice(0, 4);
+      if (modeloNuevo) {
+        const campo = modeloNuevo.campos[0].clave;
+        const pedido = movimientos.find((m) => m.id === movimiento);
+        if (pedido && !resoluciones.includes(pedido)) resoluciones = [pedido, ...resoluciones];
+        const cual = pedido ?? resoluciones[0];
+        if (!comunes[campo] && cual) comunes[campo] = comoResolucion(cual);
+        comunes.regla_id ||= plazoPorFuero(plazosDelRecurso(modeloNuevo.id, expediente.jurisdiccion), expediente.jurisdiccion, expediente.fuero);
+      }
+    }
+    return { expediente, escrito, comunes, resoluciones };
+  }, `${id}-${escritoId}-${modeloParam ?? ''}-${reglaParam ?? ''}-${movimiento ?? ''}`);
 
-  const modeloId = datos?.escrito?.modelo ?? modeloParam;
-  const modelo = MODELOS.find((m) => m.id === modeloId);
+  const elegido = modeloId(datos?.escrito?.modelo, modeloParam);
+  const modelo = MODELOS.find((m) => m.id === elegido);
 
   if (cargando && !datos) return <Pantalla><Cargando /></Pantalla>;
   if (error) return <Pantalla><Aviso texto={error} /></Pantalla>;
   // Los escritos por bloques tienen su propia pantalla.
-  const porBloques = rutaPorBloques(modeloId);
+  const porBloques = rutaPorBloques(elegido);
   if (porBloques && datos?.escrito) {
     return (
       <Redirect
@@ -69,6 +102,7 @@ export default function EditorEscrito() {
       expedienteId={id}
       escrito={datos.escrito}
       comunes={datos.comunes}
+      resoluciones={datos.resoluciones}
     />
   );
 }
@@ -80,6 +114,7 @@ function Editor({
   expedienteId: id,
   escrito,
   comunes,
+  resoluciones,
 }: {
   clienteId: string;
   modelo: Modelo;
@@ -87,6 +122,8 @@ function Editor({
   expedienteId: string;
   escrito: Escrito | null;
   comunes: Record<string, string>;
+  /** Las últimas del expediente, para elegir cuál se recurre. */
+  resoluciones: Movimiento[];
 }) {
   const [valores, setValores] = useState<Record<string, string>>(escrito?.valores ?? comunes);
   const [titulo, setTitulo] = useState(escrito?.titulo ?? modelo.titulo);
@@ -108,8 +145,31 @@ function Editor({
   const etiquetas = Object.fromEntries(campos.map((c) => [c.clave, c.etiqueta]));
   const faltan = cuerpo.match(/\[completar: [^\]]+\]/g) ?? [];
 
+  const conIA = CON_IA.includes(modelo.id);
+  const [campoResolucion, campoPedido] = modelo.campos;
+  const plazos = conIA ? plazosDelRecurso(modelo.id, expediente.jurisdiccion) : [];
+  const avisos = (valores.avisos_ia ?? '').split('\n').filter(Boolean);
+  const poner = (clave: string, t: string) => setValores((v) => ({ ...v, [clave]: t }));
+
+  async function redactar() {
+    const r = await redactarRecurso({
+      expediente_id: id,
+      tipo: modelo.id,
+      regla: valores.regla_id ?? '',
+      resolucion: valores[campoResolucion.clave] ?? '',
+      pedido: valores[campoPedido.clave] ?? '',
+      apelacion: valores.apelacion === 'si',
+    });
+    const armado = rellenar(conEncabezado(modelo, r), valores, etiquetas);
+    setSumilla(armado.sumilla);
+    setCuerpo(armado.cuerpo);
+    poner('avisos_ia', r.avisos.map((a) => a.replace(/\s+/g, ' ')).join('\n'));
+  }
+
   function armar() {
     const r = rellenar(modelo, valores, etiquetas);
+    // Los avisos eran del texto de la IA, que se reemplaza.
+    if (valores.avisos_ia) poner('avisos_ia', '');
     setSumilla(r.sumilla);
     setCuerpo(r.cuerpo);
     setMensaje(null);
@@ -158,25 +218,88 @@ function Editor({
 
       {presentado ? null : (
         <Seccion titulo="1. Datos">
+          {plazos.length > 1 || (conIA && !valores.regla_id) ? (
+            <Selector
+              etiqueta="Tribunal o fuero, por la norma que se cita"
+              opciones={[...plazos, { valor: OTRO_FUERO, etiqueta: 'Otro' }]}
+              valor={valores.regla_id || null}
+              onCambio={(v) => v && poner('regla_id', v)}
+            />
+          ) : null}
+          {conIA && valores.regla_id === OTRO_FUERO ? (
+            <Aviso texto="No hay una norma cargada para este recurso en esta provincia o fuero. El escrito sale con la marca para que la completes." />
+          ) : null}
+          {conIA && resoluciones.length > 0 ? (
+            <Selector
+              etiqueta={`${campoResolucion.etiqueta}: elegila del expediente`}
+              opciones={resoluciones.map((m) => ({ valor: m.id, etiqueta: `${formatoCorto(m.fecha)} · ${m.titulo.length > 50 ? `${m.titulo.slice(0, 50)}…` : m.titulo}` }))}
+              valor={resoluciones.find((m) => valores[campoResolucion.clave]?.startsWith(comoResolucion(m)))?.id ?? null}
+              onCambio={(v) => {
+                const m = resoluciones.find((x) => x.id === v);
+                if (!m) return;
+                // La fecha de notificación que vino de la cédula se conserva.
+                const notificada = /, notificada el [\d/]+$/.exec(valores[campoResolucion.clave] ?? '')?.[0] ?? '';
+                poner(campoResolucion.clave, comoResolucion(m) + notificada);
+              }}
+            />
+          ) : null}
           {campos.map((c) => (
             <Campo
               key={c.clave}
               etiqueta={c.etiqueta}
-              ayuda={c.ayuda}
-              multiline={c.largo}
+              ayuda={conIA && c === campoResolucion ? 'Fecha y contenido. Si pegás la parte que importa, la IA la puede citar textual.' : c.ayuda}
+              multiline={c.largo || (conIA && c === campoResolucion)}
               value={valores[c.clave] ?? ''}
-              onChangeText={(t) => setValores((v) => ({ ...v, [c.clave]: t }))}
+              onChangeText={(t) => poner(c.clave, t)}
             />
           ))}
-          <View style={{ flexDirection: 'row' }}>
-            <Boton titulo={cuerpo ? 'Volver a armar el texto' : 'Armar el texto'} chico onPress={armar} />
+          {modelo.id === 'reposicion' ? (
+            <Casilla marcada={valores.apelacion === 'si'} onCambio={(v) => poner('apelacion', v ? 'si' : '')} texto="Con IA: sumar la apelación en subsidio" />
+          ) : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {conIA ? (
+              <Boton
+                titulo={cuerpo ? 'Volver a redactar con IA' : 'Redactar con IA'}
+                chico
+                cargando={ocupado === 'ia'}
+                deshabilitado={!valores.regla_id || !valores[campoPedido.clave]?.trim() || !!ocupado}
+                onPress={async () => {
+                  if (await confirmarGasto(GASTOS.recursoSimple)) await hacer('ia', redactar);
+                }}
+              />
+            ) : null}
+            <Boton
+              titulo={conIA ? 'Armar con la plantilla, sin IA' : cuerpo ? 'Volver a armar el texto' : 'Armar el texto'}
+              variante={conIA ? 'secundario' : undefined}
+              deshabilitado={ocupado === 'ia'}
+              chico
+              onPress={armar}
+            />
           </View>
-          {cuerpo ? <TextoSuave chico>Volver a armar reemplaza los cambios que hiciste en el texto.</TextoSuave> : null}
+          {conIA ? (
+            <TextoSuave chico>
+              {ocupado === 'ia'
+                ? 'Redactando. Tarda alrededor de medio minuto: no cierres esta pantalla.'
+                : !valores.regla_id
+                  ? 'Elegí el tribunal o fuero para redactar con IA.'
+                  : !valores[campoPedido.clave]?.trim()
+                    ? `Para redactar con IA, completá «${campoPedido.etiqueta}» en dos o tres líneas: la IA lo desarrolla con los datos del expediente.`
+                    : 'Usa los datos del expediente y las normas cargadas. No cita fallos. Revisalo antes de presentarlo.'}
+            </TextoSuave>
+          ) : null}
+          {errorAccion && !cuerpo ? <Aviso texto={errorAccion} /> : null}
+          {cuerpo ? <TextoSuave chico>Volver a armar o a redactar reemplaza los cambios que hiciste en el texto.</TextoSuave> : null}
         </Seccion>
       )}
 
       {cuerpo ? (
         <Seccion titulo={presentado ? 'Texto presentado' : '2. Texto'}>
+          {avisos.length > 0 && !presentado ? (
+            <View style={{ gap: 6 }}>
+              <Rotulo>Para controlar antes de presentar (no va en el escrito)</Rotulo>
+              {avisos.map((a) => <Aviso key={a} texto={a} />)}
+            </View>
+          ) : null}
           <Campo etiqueta="Título (para encontrarlo en el expediente)" value={titulo} onChangeText={setTitulo} editable={!presentado} />
           <Campo etiqueta="Sumilla" value={sumilla} onChangeText={setSumilla} editable={!presentado} />
           <Campo etiqueta="Cuerpo" multiline value={cuerpo} onChangeText={setCuerpo} editable={!presentado} style={{ minHeight: 320 }} />

@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { Icono } from '@/components/Icono';
 import { Enlace, Item, Seccion } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Boton, Selector, TextoSuave } from '@/components/ui';
@@ -18,7 +19,7 @@ import {
   type EstadoPaso,
   type Guia,
 } from '@/lib/etapas';
-import { formatoCorto } from '@/lib/fechas';
+import { formatoCorto , marcaDeEntrada } from '@/lib/fechas';
 import { NOMBRE_ETAPA, NOMBRE_TIPO_EXPEDIENTE, opciones, type EtapaCaso, type TipoExpediente } from '@/lib/tipos';
 
 import type { DatosFicha } from './tipos';
@@ -124,7 +125,8 @@ function Ficha({ nombre, estado, onPress }: { nombre: string; estado: EstadoPaso
         backgroundColor: e.fondo,
       }}>
       <Text style={{ fontSize: 13, fontWeight: estado === 'actual' ? '700' : '500', color: e.texto }}>
-        {estado === 'hecho' ? '✓ ' : ''}
+        {estado === 'hecho' ? <Icono nombre="hecho" tam={13} tinta={e.texto} /> : null}
+        {estado === 'hecho' ? ' ' : ''}
         {nombre}
         {estado === 'salteado' ? ' (salteada)' : ''}
       </Text>
@@ -150,17 +152,18 @@ export function AccionesDeEtapa({ datos, guia, irA }: { datos: DatosFicha; guia:
       case 'analisis':
         return problema ? irA('analisis') : analizar();
       case 'calcular':
-        return router.push({ pathname: '/plazos', params: { caso: caso.id } });
+        return router.push({ pathname: '/agregar-vencimiento', params: { caso: caso.id, nueva: marcaDeEntrada() } });
       case 'biblioteca':
         return router.navigate('/biblioteca');
       case 'redactar':
         if (!problema) return analizar();
         return router.push({
-          pathname: '/clientes/[clienteId]/consultas/[consultaId]/redactar',
+          pathname: '/clientes/[clienteId]/consultas/[consultaId]',
           params: {
             clienteId: caso.cliente_id,
             consultaId: problema.consulta_id,
             problemaId: problema.id,
+            paso: '4',
             ...(d.tipo ? { tipo: d.tipo } : {}),
           },
         });

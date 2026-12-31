@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import { color, radio } from '@/components/tema';
+import { color, colorVia, radio, rotuloChico } from '@/components/tema';
 import { Casilla, useEscritorio } from '@/components/ui';
 import { NOMBRE_CORTO, PROVINCIAS, type Lugar } from '@/lib/gruposNormas';
 import { SECCIONES, type Conteo, type Filtros, type Seccion } from '@/lib/ordenBiblioteca';
@@ -34,7 +34,7 @@ export function PanelFiltros({
   if (materia && !porMateria.de.has(materia)) visibles.push([materia, 0]);
 
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 16 }}>
       <Grupo titulo="Jurisdicción">
         <Opcion nombre="Todas" cantidad={porLugar.total} activa={!lugar} onPress={() => cambiar({ lugar: null })} />
         {LUGARES.map((l) => (
@@ -79,8 +79,11 @@ export function PanelFiltros({
 
 function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
-    <View role="radiogroup" aria-label={titulo}>
-      <Text accessibilityRole="header" style={{ fontSize: 14, fontWeight: '700', color: color.texto, paddingHorizontal: 8, paddingBottom: 4 }}>
+    <View
+      role="radiogroup"
+      aria-label={titulo}
+      style={{ padding: 10, paddingTop: 14, gap: 2, borderWidth: 1, borderColor: color.borde, borderRadius: radio.medio, backgroundColor: color.superficie }}>
+      <Text accessibilityRole="header" style={[rotuloChico, { paddingHorizontal: 8, paddingBottom: 6 }]}>
         {titulo}
       </Text>
       {children}
@@ -106,10 +109,119 @@ function Opcion({ nombre, cantidad, activa, onPress }: { nombre: string; cantida
         borderRadius: radio.chico,
         backgroundColor: activa || pressed ? color.primarioSuave : 'transparent',
       })}>
-      <Text style={{ flex: 1, fontSize: escritorio ? 14 : 15, color: activa ? color.primario : color.texto, fontWeight: activa ? '600' : '400' }}>
+      <Text style={{ flex: 1, fontSize: escritorio ? 14 : 15, color: activa ? color.primario : color.textoSuave, fontWeight: activa ? '700' : '600' }}>
         {nombre}
       </Text>
-      <Text style={{ fontSize: 13, color: activa ? color.primario : color.textoSuave, fontVariant: ['tabular-nums'] }}>{miles(cantidad)}</Text>
+      <View style={{ borderRadius: radio.pildora, paddingHorizontal: 8, paddingVertical: 1, backgroundColor: activa ? colorVia.judicial.fondo : color.neutroSuave }}>
+        <Text style={{ fontSize: 12, lineHeight: 17, color: activa ? color.primario : color.textoSuave, fontVariant: ['tabular-nums'] }}>{miles(cantidad)}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/** Los dos filtros principales, para deslizar con el dedo cuando no entra la columna. */
+export function FiltrosDeslizables({
+  filtros,
+  cambiar,
+  porLugar,
+  porSeccion,
+}: {
+  filtros: Filtros;
+  cambiar: (cambio: Partial<Filtros>) => void;
+  porLugar: Conteo<Lugar>;
+  porSeccion: Conteo<Seccion>;
+}) {
+  const { lugar, seccion } = filtros;
+  return (
+    <View style={{ gap: 8 }}>
+      <Tira etiqueta="Jurisdicción">
+        <Pildora opcion texto="Todas" activa={!lugar} onPress={() => cambiar({ lugar: null })} />
+        {LUGARES.map((l) => (
+          <Pildora
+            key={l}
+            opcion
+            texto={l === 'nacion' ? 'Nación' : NOMBRE_CORTO[l]}
+            cantidad={porLugar.de.get(l) ?? 0}
+            activa={l === lugar}
+            onPress={() => cambiar({ lugar: l })}
+          />
+        ))}
+      </Tira>
+      <Tira etiqueta="Tipo de fuente">
+        <Pildora opcion texto="Todos los tipos" activa={!seccion} onPress={() => cambiar({ seccion: null })} />
+        {SECCIONES.filter((s) => s.id === seccion || porSeccion.de.has(s.id)).map((s) => (
+          <Pildora
+            key={s.id}
+            opcion
+            texto={s.nombre}
+            cantidad={porSeccion.de.get(s.id) ?? 0}
+            activa={s.id === seccion}
+            onPress={() => cambiar({ seccion: s.id })}
+          />
+        ))}
+      </Tira>
+    </View>
+  );
+}
+
+function Tira({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
+  return (
+    <ScrollView
+      horizontal
+      role="radiogroup"
+      aria-label={etiqueta}
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={{ flexGrow: 0 }}
+      contentContainerStyle={{ gap: 6 }}>
+      {children}
+    </ScrollView>
+  );
+}
+
+/** Botón redondeado: un filtro (`opcion`), una voz o una búsqueda frecuente. */
+export function Pildora({
+  texto,
+  cantidad,
+  activa,
+  opcion,
+  accesible,
+  onPress,
+}: {
+  texto: string;
+  cantidad?: number;
+  activa?: boolean;
+  opcion?: boolean;
+  accesible?: string;
+  onPress: () => void;
+}) {
+  const escritorio = useEscritorio();
+  // Los filtros sin elegir van en blanco; lo demás, en celeste.
+  const blanca = opcion && !activa;
+  return (
+    <Pressable
+      accessibilityRole={opcion ? 'radio' : 'button'}
+      aria-checked={opcion ? !!activa : undefined}
+      accessibilityLabel={accesible}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        minHeight: escritorio ? 32 : 44,
+        maxWidth: '100%',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 12,
+        paddingVertical: 4,
+        borderRadius: radio.pildora,
+        borderWidth: 1,
+        borderColor: activa ? color.primario : blanca ? color.borde : color.primarioBorde,
+        backgroundColor: activa ? color.primario : blanca ? color.superficie : color.primarioSuave,
+        opacity: pressed ? 0.6 : 1,
+      })}>
+      <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 18, fontWeight: '600', color: activa ? '#FFFFFF' : blanca ? color.textoSuave : color.primario }}>{texto}</Text>
+      {cantidad === undefined ? null : (
+        <Text style={{ fontSize: 12, color: activa ? '#FFFFFF' : color.textoAyuda, fontVariant: ['tabular-nums'] }}>{miles(cantidad)}</Text>
+      )}
     </Pressable>
   );
 }

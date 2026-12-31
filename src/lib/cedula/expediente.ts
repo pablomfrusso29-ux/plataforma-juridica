@@ -1,7 +1,9 @@
 // Qué expediente corresponde a una cédula leída y qué se propone si no está
 // cargado. No usa la IA: ordena lo que ya se leyó. El abogado confirma todo.
 import { normalizar } from '../tesauro';
-import type { RolParte, TipoCliente, TipoExpediente } from '../tipos';
+import { normaDelPlazo } from '../ficha-expediente';
+import type { RolParte, TipoCliente, TipoExpediente, Vencimiento } from '../tipos';
+import { procesoDeLaRegla, ubicarRegla, type Proceso } from './flujo';
 import type { LecturaCedula } from './lectura';
 
 /** Los grupos de cifras de un número: «Nº 00123/26» → «123», «2026». */
@@ -16,6 +18,21 @@ export function mismoNumero(a: string, b: string | null): boolean {
   const [n1, a1] = cifras(a);
   const [n2, a2] = cifras(b ?? '');
   return !!n1 && !!a1 && n1 === n2 && a1 === a2;
+}
+
+/**
+ * El expediente de la cédula: el mismo número y año. Si a alguno le falta el año
+ * (los juzgados del trabajo de Tierra del Fuego no lo ponen), el mismo número y
+ * las mismas partes.
+ */
+export function mismoExpediente(leido: { numero: string; caratula: string }, e: { numero: string | null; caratula: string }): boolean {
+  if (mismoNumero(leido.numero, e.numero)) return true;
+  const [n1, a1] = cifras(leido.numero);
+  const [n2, a2] = cifras(e.numero ?? '');
+  if (!n1 || n1 !== n2 || (a1 && a2)) return false;
+  const x = leerCaratula(leido.caratula).partes;
+  const y = leerCaratula(e.caratula).partes;
+  return x.length === 2 && y.length === 2 && x.every((p, i) => mismoNombre(p.nombre, y[i].nombre));
 }
 
 export type PartesDeCaratula = { partes: { nombre: string; rol: RolParte | null }[]; objeto: string | null };
@@ -52,12 +69,32 @@ export function tipoDeCliente(nombre: string): TipoCliente {
     : 'persona';
 }
 
-export type ExpedienteLeido = { caratula: string; numero: string; organismo: string; tipo: TipoExpediente };
+export type ExpedienteLeido = { caratula: string; numero: string; organismo: string; tipo: TipoExpediente; destinatario: string };
 
 export function expedienteDeLectura(l: LecturaCedula): ExpedienteLeido {
   const judicial = l.fuero ? l.fuero !== 'administrativo' : /\sc\/|\scontra\s/i.test(l.expediente.caratula);
-  return { ...l.expediente, tipo: judicial ? 'judicial' : 'administrativo' };
+  return { ...l.expediente, tipo: judicial ? 'judicial' : 'administrativo', destinatario: l.destinatario };
 }
+
+/** El fuero que dicen la carátula, el juzgado o el plazo leído. Null si nada lo dice: no se supone. */
+export function procesoDeLectura(l: Pick<LecturaCedula, 'expediente' | 'regla'>): Proceso | null {
+  const objeto = leerCaratula(l.expediente.caratula).objeto ?? '';
+  const donde = l.expediente.organismo;
+  const dichos: Proceso[] = [
+    ...(/contencios/i.test(`${objeto} ${donde}`) ? ['contencioso' as const] : []),
+    ...((/trabajo|laboral/i.test(donde) && !/civil/i.test(donde)) || /despido|laboral|accidente de trabajo|diferencias salariales/i.test(objeto) ? ['laboral' as const] : []),
+    ...(/\bejecutiv[oa]\b|\bapremio\b/i.test(objeto) ? ['ejecutivo' as const] : []),
+  ];
+  const { regla } = l;
+  if (!regla) return dichos[0] ?? null;
+  return dichos.find((p) => ubicarRegla(p, regla.id)) ?? procesoDeLaRegla(regla);
+}
+
+/** La cédula acompaña una demanda: se sugiere «Traslado de una demanda» y el abogado lo confirma. */
+export const acompanaDemanda = (l: Pick<LecturaCedula, 'queSeNotifica' | 'fragmentos'>): boolean =>
+  /(promueve|interpone|inicia|entabla)n? (una )?demanda|(traslado|copias?) (de |del escrito de )?(la )?demanda|contest(ar|aci[oó]n)( de)?( la)? demanda|demanda y documental/i.test(
+    [l.queSeNotifica, ...l.fragmentos].join('\n'),
+  );
 
 export function tituloDeCaso(caratula: string): string {
   const t = leerCaratula(caratula).objeto ?? caratula.trim();
@@ -72,4 +109,26 @@ export function movimientoDeCedula(l: LecturaCedula): { titulo: string; descripc
   return titulo.length <= 90
     ? { titulo, descripcion: null }
     : { titulo: `${titulo.slice(0, 89).replace(/\s+\S*$/, '')}…`, descripcion: l.queSeNotifica };
+}
+
+type Anotado = Pick<Vencimiento, 'titulo' | 'fecha' | 'plazo_dias' | 'norma'>;
+
+/**
+ * El vencimiento pendiente de ese expediente que ya cubre lo que se va a agendar:
+ * el mismo título, o los mismos días con la misma norma. Puede tener otra fecha,
+ * si se cargó con otra notificación.
+ */
+export function yaAgendado<T extends Anotado & Pick<Vencimiento, 'expediente_id' | 'cumplido'>>(
+  nuevo: Anotado,
+  delCaso: T[],
+  expedienteId: string,
+): T | null {
+  const norma = normaDelPlazo(nuevo.norma);
+  const iguales = delCaso.filter(
+    (v) =>
+      !v.cumplido &&
+      (!v.expediente_id || v.expediente_id === expedienteId) &&
+      (normalizar(v.titulo) === normalizar(nuevo.titulo) || (!!norma && v.plazo_dias === nuevo.plazo_dias && normaDelPlazo(v.norma) === norma)),
+  );
+  return iguales.find((v) => v.expediente_id) ?? iguales[0] ?? null;
 }

@@ -10,7 +10,7 @@ import type { PasoGuardado, PlazoSugerido, Problema } from './tipos';
 const HOY = '2026-12-24';
 const plazo: PlazoSugerido = { regla_id: 'adm-apelacion-consumo', notificacion: '2026-12-10', motivo: null, dias_informados: 10 };
 const opcion = (titulo: string, escrito: string | null) => ({
-  titulo, requiere: 'Depósito', a_favor: 'x', en_contra: 'y', paso: `Paso de ${titulo}`, detalle: `Detalle de ${titulo}`, escrito,
+  titulo, requiere: 'Depósito', a_favor: 'x', en_contra: 'y', paso: `Paso de ${titulo}`, detalle: `Detalle de ${titulo}`, pasos: [`Primero de ${titulo}`, `Segundo de ${titulo}`], escrito,
 });
 const paso = (p: string, extra: Partial<PasoGuardado> = {}): PasoGuardado => ({
   paso: p, escrito: null, detalle: null, cuando: 'proximos', vence: false, decision: false, opciones: [], solo_con: null, ...extra,
@@ -60,7 +60,7 @@ test('va primero el paso que vence, aunque el análisis no lo haya marcado urgen
 
 test('al elegir una opción, el paso pasa a ser el concreto y se van los de la otra', () => {
   const q = ordenarQueHacer(p({ decisiones: { 'Elegir con la clienta': 'Pagar la mitad' } }), HOY);
-  assert.deepEqual(loQueSigue(q.primero!), { paso: 'Paso de Pagar la mitad', detalle: 'Detalle de Pagar la mitad', escrito: 'nota' });
+  assert.deepEqual(loQueSigue(q.primero!), { paso: 'Paso de Pagar la mitad', detalle: 'Detalle de Pagar la mitad', pasos: ['Primero de Pagar la mitad', 'Segundo de Pagar la mitad'], escrito: 'nota' });
   assert.deepEqual(q.grupos.flatMap((g) => g.pasos.map((x) => x.paso)), ['Reunir la documentación', 'Controlar el archivo']);
   assert.equal(pasosEnOrden(q).length, 3);
   // Una decisión de un análisis anterior no se aplica.
@@ -115,7 +115,11 @@ test('al aceptar el problema se agenda el paso que vence, con su norma', () => {
 });
 
 test('no agenda dos veces ni inventa una fecha', () => {
-  assert.equal(plazoParaAgendar(p(), ['Elegir con la clienta'], HOY), 'ya-esta');
+  assert.equal(plazoParaAgendar(p(), [{ titulo: 'Elegir con la clienta', fecha: '2026-12-24', plazo_dias: null }], HOY), 'ya-esta');
+  const deLaCedula = { titulo: 'Contestar', fecha: '2026-12-17', plazo_dias: 5 };
+  const pide = p({ plazo_sugerido: { ...plazo, dias_informados: 5 } });
+  assert.equal(plazoParaAgendar(pide, [deLaCedula], '2026-12-15'), 'ya-esta', 'lo agendó la cédula con otro título');
+  assert.notEqual(plazoParaAgendar(pide, [{ ...deLaCedula, fecha: '2027-03-01' }], '2026-12-15'), 'ya-esta');
   assert.equal(plazoParaAgendar(p(), [], '2026-12-28'), null, 'ya vencieron todas');
   assert.equal(plazoParaAgendar(p({ plazo_sugerido: null }), [], HOY), null);
   // El tablero lo muestra como agendado aunque después se elija una opción.
@@ -130,7 +134,7 @@ test('el servidor pide y guarda los mismos datos de cada paso', () => {
     assert.match(servidor, new RegExp(`   - ${campo}: `), campo);
   }
   assert.match(servidor, /enum: \['ya', 'proximos', 'despues'\]/);
-  assert.match(servidor, /dias_informados: diasInformados/);
+  assert.match(servidor, /dias_informados: Number\.isInteger\(dias\)/);
 });
 
 test('sugiere el escrito que toca, según lo que se decidió', () => {
@@ -143,4 +147,12 @@ test('sugiere el escrito que toca, según lo que se decidió', () => {
   assert.equal(escritoQueSigue(p({ estrategia: simple }), HOY)?.escrito, 'carta-documento');
   assert.equal(escritoQueSigue(p({ estrategia: [simple[0]] }), HOY), null);
   assert.equal(escritoQueSigue(p({ estrategia: [] }), HOY), null);
+});
+
+test('cada salida trae sus pasos en orden, y los análisis viejos siguen andando', () => {
+  const { primero } = ordenarQueHacer(p({ decisiones: { 'Elegir con la clienta': 'Apelar' } }), HOY);
+  assert.deepEqual(loQueSigue(primero!).pasos, ['Primero de Apelar', 'Segundo de Apelar']);
+  const viejas = estrategia.map((x) => ({ ...x, opciones: (x.opciones ?? []).map(({ pasos: _, ...o }) => o) })) as unknown as typeof estrategia;
+  const viejo = ordenarQueHacer(p({ estrategia: viejas, decisiones: { 'Elegir con la clienta': 'Apelar' } }), HOY);
+  assert.deepEqual(loQueSigue(viejo.primero!).pasos, []);
 });

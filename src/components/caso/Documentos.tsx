@@ -6,14 +6,15 @@ import { Linking, Pressable, Text, View } from 'react-native';
 
 import { FilaAdjunto } from '@/components/Movimientos';
 import { Item, Seccion } from '@/components/secciones';
+import { Icono } from '@/components/Icono';
 import { color } from '@/components/tema';
 import { Boton, Columnas, Etiqueta, TextoSuave } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import type { VistaCaso } from '@/lib/caso';
 import { enlaceDocumento, MAX_BYTES_DOCUMENTO, MIMES_DOCUMENTO, subirDocumento } from '@/lib/datos';
-import { porBloquesDe, rutaPorBloques } from '@/lib/escritos/por-bloques';
+import { rutaPorBloques } from '@/lib/escritos/por-bloques';
 import { fechaDeInstante, formatoCorto } from '@/lib/fechas';
-import { avisoSinLeer } from '@/lib/respuestas';
+import { avisoDeLectura } from '@/lib/respuestas';
 import { NOMBRE_TIPO_MOVIMIENTO } from '@/lib/tipos';
 
 import type { Accion, DatosFicha } from './tipos';
@@ -53,7 +54,7 @@ export function Documentos({
             )}
             {!consultaId ? (
               <Boton
-                titulo={datos.expedientes.length > 0 ? 'Ir a Actuaciones' : 'Analizar un caso'}
+                titulo={datos.expedientes.length > 0 ? 'Ir a Actuaciones' : 'Empezar el análisis'}
                 variante="secundario"
                 chico
                 onPress={() =>
@@ -75,12 +76,12 @@ export function Documentos({
                       onError(e instanceof Error ? e.message : String(e));
                     }
                   }}>
-                  <Text style={{ fontSize: 14, color: color.primario, textDecorationLine: 'underline' }}>📎 {d.nombre}</Text>
+                  <Text style={{ fontSize: 14, color: color.primario, textDecorationLine: 'underline' }}><Icono nombre="adjunto" tinta={color.primario} /> {d.nombre}</Text>
                 </Pressable>
                 <TextoSuave chico>Cargado el {formatoCorto(fechaDeInstante(d.created_at))}</TextoSuave>
                 {d.estado === 'pendiente' ? <Etiqueta texto="Sin leer por el análisis" /> : null}
                 {d.estado === 'error' ? <Etiqueta texto={d.error ?? 'No se pudo leer'} tono="urgente" /> : null}
-                {avisoSinLeer(d) ? <TextoSuave chico>{avisoSinLeer(d)}</TextoSuave> : null}
+                {d.estado === 'listo' && avisoDeLectura(d) ? <TextoSuave chico>{avisoDeLectura(d)}</TextoSuave> : null}
               </Item>
             ))}
             {conAdjuntos.map((m) => (
@@ -152,18 +153,15 @@ function SubirAlCaso({
 }
 
 function Escritos({ datos }: { datos: DatosFicha }) {
-  const { caso, problema, proyectos, escritos, expedientes } = datos;
+  const { caso, problema, proyectos, escritos } = datos;
   const casoId = caso.id;
   const clienteId = caso.cliente_id;
-  const redactar = (escritoId?: string) =>
+  const abrirProyecto = (escritoId: string) =>
     problema &&
     router.push({
-      pathname: '/clientes/[clienteId]/consultas/[consultaId]/redactar',
-      params: { clienteId, consultaId: problema.consulta_id, problemaId: problema.id, ...(escritoId ? { escritoId } : {}) },
+      pathname: '/clientes/[clienteId]/consultas/[consultaId]',
+      params: { clienteId, consultaId: problema.consulta_id, problemaId: problema.id, escritoId },
     });
-
-  // Citan normas de Tierra del Fuego: no se ofrecen si el juicio es de otro lado.
-  const porBloques = expedientes.every((e) => e.jurisdiccion === 'tdf') ? porBloquesDe(caso) : [];
 
   /** Los escritos por bloques tienen su pantalla y pueden no tener expediente. */
   function abrirEscrito(e: DatosFicha['escritos'][number]) {
@@ -187,7 +185,7 @@ function Escritos({ datos }: { datos: DatosFicha }) {
           detalle={`${p.modelo || p.estado !== 'listo' ? 'Redactado con IA' : 'Desde una plantilla'} · ${formatoCorto(fechaDeInstante(p.editado_at ?? p.redactado_at ?? p.created_at))}`}
           presentado={p.presentado_el}
           estado={p.estado === 'generando' ? 'Redactando…' : p.estado === 'error' ? 'No se completó' : null}
-          onPress={() => redactar(p.id)}
+          onPress={() => abrirProyecto(p.id)}
         />
       ))}
       {escritos.map((e) => (
@@ -199,34 +197,9 @@ function Escritos({ datos }: { datos: DatosFicha }) {
           onPress={() => abrirEscrito(e)}
         />
       ))}
-      {porBloques.map((e) => (
-        <Boton
-          key={e.modelo}
-          titulo={e.boton}
-          variante="secundario"
-          chico
-          onPress={() => router.push({ pathname: e.ruta, params: { clienteId, casoId, ...(e.enExpediente && expedientes.length === 1 ? { expedienteId: expedientes[0].id } : {}) } })}
-        />
-      ))}
-      {problema ? <Boton titulo={porBloques.length > 0 ? 'Redactar otro escrito' : 'Redactar escrito'} variante="secundario" chico onPress={() => redactar()} /> : null}
-      {/* Sin análisis se redacta desde los modelos del expediente. */}
-      {(problema ? [] : expedientes).map((e) => (
-        <Boton
-          key={e.id}
-          titulo={expedientes.length > 1 ? `Redactar escrito (${e.numero ?? e.caratula})` : 'Redactar escrito'}
-          variante="secundario"
-          chico
-          onPress={() =>
-            router.push({
-              pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]/escritos',
-              params: { clienteId, casoId, id: e.id },
-            })
-          }
-        />
-      ))}
-      {!problema && expedientes.length === 0 && porBloques.length === 0 ? (
-        <TextoSuave chico>Para redactar uno hace falta el análisis del caso o un expediente.</TextoSuave>
-      ) : null}
+      <TextoSuave chico>
+        {problema ? 'Los prepara la IA en el último paso de «Seguir el caso».' : 'Para que la IA prepare uno, primero hay que analizar el caso.'}
+      </TextoSuave>
     </Seccion>
   );
 }

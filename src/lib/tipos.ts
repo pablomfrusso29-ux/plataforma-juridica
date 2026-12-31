@@ -1,3 +1,7 @@
+import type { CambiosDelCuadro, Cuadro } from '../../supabase/functions/_shared/cuadro';
+import type { Alcance, Cambio } from '../../supabase/functions/_shared/dialogo';
+import type { Defensa } from '../../supabase/functions/_shared/defensas';
+import type { ClaseGuardada } from '../../supabase/functions/_shared/preguntas';
 import type { Jurisdiccion } from './portales/portales';
 import type { Instancia, MotivoPausa, Promotor, TipoProceso } from './plazos/caducidad';
 
@@ -126,6 +130,8 @@ export const NOMBRE_RESULTADO: Record<ResultadoCaso, string> = {
 
 // --- Expedientes ------------------------------------------------------------
 
+export type EstadoPaso = 'analisis' | 'hacer' | 'cliente' | 'tercero' | 'juzgado' | 'hecho';
+
 export type Expediente = {
   id: string;
   user_id: string;
@@ -148,6 +154,17 @@ export type Expediente = {
   instancia: Instancia;
   /** Quién inició lo que se tramita; nulo si surge del rol del cliente. */
   promovio: Promotor | null;
+  /** Próximo paso (src/lib/seguimiento.ts). No vienen si la base todavía no tiene la migración. */
+  paso?: string | null;
+  paso_estado?: EstadoPaso | null;
+  /** Quién tiene que responder, si es un tercero. */
+  paso_de?: string | null;
+  paso_reiteraciones?: number;
+  paso_reiterado_el?: string | null;
+  /** Mendoza: cuándo se admitió la prueba o se declaró de puro derecho. */
+  prueba_admitida_el?: string | null;
+  /** Si vino de una planilla. No viene si la base todavía no tiene la migración. */
+  importacion_id?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -193,7 +210,7 @@ export type Movimiento = {
   tipo: TipoMovimiento;
   titulo: string;
   descripcion: string | null;
-  /** Si impulsa el proceso (Ley 147, art. 327.1); nulo si el abogado no lo confirmó. */
+  /** Si impulsa el proceso, para la caducidad; nulo si el abogado no lo confirmó. */
   impulsa: boolean | null;
   adjuntos?: Adjunto[];
 };
@@ -218,6 +235,20 @@ export type Vencimiento = {
   tipo_dias: 'habiles_judiciales' | 'habiles_administrativos' | 'corridos' | null;
   norma: string | null;
   cumplido: boolean;
+  /** Desde qué día corre. No viene si la base todavía no tiene la migración. */
+  cuenta_desde?: string | null;
+  /** Pedido, reiterado, cumplido. No viene si no se pidió o si la base todavía no tiene la migración. */
+  seguimiento?: SeguimientoVencimiento[];
+};
+
+export type SeguimientoVencimiento = {
+  id: string;
+  vencimiento_id: string;
+  /** 'pendiente': se había marcado cumplido y se volvió atrás. */
+  estado: 'pedido' | 'reiterado' | 'parcial' | 'cumplido' | 'pendiente';
+  fecha: string;
+  detalle: string | null;
+  created_at: string;
 };
 
 export type VencimientoConCaso = Vencimiento & {
@@ -330,8 +361,12 @@ export type Consulta = {
   informe_at: string | null;
   created_at: string;
   updated_at: string;
+  /** Provincia del caso: con ella busca y razona la IA. Falta si la base no tiene la migración. */
+  jurisdiccion?: Jurisdiccion;
   /** Cuándo cambió el relato por última vez. Falta si la base no tiene la migración. */
   relato_at?: string | null;
+  /** Lo que dicen los papeles (ver _shared/papeles.ts). Falta si la base no tiene la migración. */
+  datos_papeles?: unknown;
 };
 
 export type CaminoJuridico =
@@ -457,6 +492,8 @@ export type Problema = {
   cambios?: CambioPorRespuesta[];
   /** Cómo preguntarle al cliente cada cosa que falta saber; texto null si no le toca a él. Falta si la base no tiene la migración. */
   preguntas_cliente?: { pregunta: string; texto: string | null }[];
+  /** Quién contesta cada pregunta y si es clave (ver gruposDePreguntas). Falta si la base no tiene la migración. */
+  clases_preguntas?: ClaseGuardada[];
   /** El último mensaje que se armó para el cliente. */
   mensaje_cliente?: string | null;
   /** Desde cuándo se espera su respuesta; null si ya se cargó. */
@@ -530,7 +567,30 @@ export type OpcionDePaso = {
   /** El paso concreto si se elige este camino. */
   paso: string;
   detalle: string;
+  /** Lo que hay que hacer, en orden. Los análisis viejos no lo traen. */
+  pasos: string[];
   escrito: string | null;
+};
+
+/** Un mensaje del abogado a la IA sobre el análisis o sobre un escrito, con lo que contestó. */
+export type MensajeDialogo = {
+  id: string;
+  pedido: string;
+  /** El título del punto marcado, si habló de uno solo. */
+  punto: string | null;
+  estado: 'pensando' | 'listo' | 'error';
+  error: string | null;
+  respuesta: string | null;
+  contradicciones: string[];
+  alcance: Alcance | null;
+  cambios: Cambio[];
+  /** Por el lugar de cada cambio en la lista. Falta: todavía no decidió. */
+  decisiones: Record<string, 'aceptado' | 'descartado'>;
+  respuestas_ids: string[];
+  modelo: string | null;
+  tokens_entrada: number | null;
+  tokens_salida: number | null;
+  created_at: string;
 };
 
 /** Un paso de la estrategia como lo guarda el servidor; los viejos solo traen paso y escrito. */
@@ -544,6 +604,8 @@ export type PasoGuardado = {
   /** Depende de que elijan el abogado o el cliente. */
   decision?: boolean;
   opciones?: OpcionDePaso[];
+  /** En una contestación, las defensas en capas. Los análisis viejos no las traen. */
+  defensas?: Defensa[];
   /** Título de la opción de otro paso de la que depende este. */
   solo_con?: string | null;
 };
@@ -683,6 +745,8 @@ export type DocumentoConsulta = {
   por_leer: number[];
   /** Páginas que no se pudieron leer. */
   sin_leer: number[];
+  /** Páginas leídas con partes ilegibles. */
+  ilegibles: number[];
   created_at: string;
 };
 
@@ -693,6 +757,18 @@ export type Tarea = {
   fecha: string | null;
   hecha: boolean;
   created_at: string;
+};
+
+/** El cuadro de la demanda de un problema (ver supabase/functions/_shared/cuadro.ts). */
+export type CuadroProblema = {
+  problema_id: string;
+  documentos: string[];
+  estado: 'generando' | 'listo' | 'error';
+  error: string | null;
+  iniciado_at: string;
+  hecho_at: string | null;
+  cuadro: Cuadro | null;
+  cambios: CambiosDelCuadro;
 };
 
 /** Proyecto de escrito redactado desde el tablero (tabla problema_escritos). */

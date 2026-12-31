@@ -352,23 +352,11 @@ function funcionDelServidor(nombre: string, con: string[] = []) {
   return new Function(`${js}; return ${nombre};`)();
 }
 
-test('los fallos de todas las cuestiones se juntan sin perder los que ya estaban', () => {
-  const juntar = funcionDelServidor('juntarFallos');
-  const f = (fallo_id: string, pagina = 1) => ({ fallo_id, pagina });
-  const ids = (filas: { fallo_id: string }[]) => filas.map((x) => x.fallo_id);
-  // «c» está segundo en dos búsquedas: pasa a los que aparecen primeros en una sola.
-  assert.deepEqual(ids(juntar([], [[f('a'), f('c')], [f('b'), f('c')]], 3)), ['c', 'a', 'b']);
-  // El fallo previo entra una sola vez, primero y aunque la búsqueda no lo traiga.
-  assert.deepEqual(ids(juntar([f('x')], [[f('a'), f('b')]], 2)), ['x', 'a']);
-  assert.deepEqual(ids(juntar([f('a')], [[f('a'), f('b')]], 5)), ['a', 'b']);
-  // Se conservan las dos páginas de un mismo fallo.
-  assert.deepEqual(juntar([], [[f('a', 3), f('a', 7)]], 5), [f('a', 3), f('a', 7)]);
-  assert.deepEqual(juntar([], [[]], 5), []);
-});
-
 test('la IA busca fallos por cuestión y no escribe fechas relativas', () => {
   const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
-  assert.match(fn, /required: \['voces', 'ccyc', 'busqueda', 'cuestiones', 'regimenes'\]/);
+  assert.match(fn, /required: \['voces', 'ccyc', 'busqueda', 'cuestiones', 'rama', 'regimenes'\]/);
+  // La app muestra todos los que elige el servidor.
+  assert.match(fn, new RegExp(`Fallos: ${MAXIMO_POR_CLASE.Fallos}, `));
   assert.match(fn, /En ningún campo escribas «hoy»/);
   assert.match(fn, /un paso para pedirla, con el escrito "pedido-suspension"/);
 });
@@ -440,7 +428,7 @@ test('el informe separa lo averiguado de lo que sigue pendiente', () => {
 });
 
 test('cada cambio queda atado a una respuesta nueva', () => {
-  const cambios = funcionDelServidor('cambiosPorRespuestas');
+  const cambios = funcionDelServidor('cambiosPorRespuestas', ['sinReferencias']);
   const respuestas = [
     { id: 'a', pregunta: '¿Qué día fue?', respuesta: 'El lunes.', origen: 'cliente', sin_dato: false },
     { id: 'b', pregunta: '¿Hay garantía?', respuesta: 'Sí.', origen: 'documento', sin_dato: false },
@@ -507,12 +495,12 @@ test('los problemas de la consulta se separan con Haiku, y con el otro modelo so
   assert.equal(analizar.match(/pedir\(MODELO\)/g)?.length, 1);
 });
 
-test('el botón del modelo más caro dice para qué sirve y no nombra el modelo', () => {
-  const boton = leer('src/components/AnalizarConIA.tsx');
+test('hay un solo camino: un botón para analizar, uno para preparar y ninguna entrada aparte', () => {
   const pantalla = leer('src/app/(app)/clientes/[clienteId]/consultas/[consultaId]/index.tsx');
-  for (const texto of [boton, pantalla]) {
-    assert.match(texto, /titulo="Análisis profundo"/);
-    assert.match(texto, /\{QUE_ES_PROFUNDO\}/);
-    assert.doesNotMatch(texto, /con Sonnet/);
+  assert.equal(pantalla.match(/titulo: 'Analizar el caso'/g)?.length, 1);
+  assert.equal(pantalla.match(/titulo: `Preparar: /g)?.length, 1);
+  assert.doesNotMatch(pantalla, /[Pp]rofundo|Sonnet'|con Haiku/);
+  for (const vieja of ['redactar', 'tablero']) {
+    assert.match(leer(`src/app/(app)/clientes/[clienteId]/consultas/[consultaId]/${vieja}.tsx`), /<Redirect /);
   }
 });

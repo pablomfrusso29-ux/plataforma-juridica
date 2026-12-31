@@ -1,11 +1,14 @@
 // El proyecto de escrito para leer: las citas se tocan para ver el pasaje y,
 // si se redactó con argumentos, se ve de cuál sale cada parte.
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { leerEscrito } from '@/lib/argumentos';
 import type { ArgumentosDelEscrito, FuenteProblema } from '@/lib/tipos';
 
+import { comienzos } from '../../supabase/functions/_shared/dialogo';
+
+import { Icono } from './Icono';
 import { color, radio } from './tema';
 import { Boton, Casilla, Etiqueta, TextoSuave } from './ui';
 
@@ -14,16 +17,23 @@ export function LeerEscrito({
   citadas,
   argumentos,
   onVer,
+  onHablar,
+  marcados,
 }: {
   texto: string;
   citadas: FuenteProblema[];
   argumentos?: ArgumentosDelEscrito | null;
   /** Abre el documento de la fuente. */
   onVer: (f: FuenteProblema) => void;
+  /** Para hablar con la IA de un punto: recibe el lugar de su título entre los párrafos con texto. */
+  onHablar?: (parrafo: number) => void;
+  /** Los párrafos del punto del que se está hablando. */
+  marcados?: Set<number>;
 }) {
   const [conOrigen, setConOrigen] = useState(true);
   const [abierta, setAbierta] = useState<{ parrafo: number; fuente: FuenteProblema } | null>(null);
   const parrafos = leerEscrito(texto, citadas, argumentos);
+  const empieza = comienzos(parrafos.map((p) => p.trozos.map((t) => t.texto).join('')));
   const hayOrigen = parrafos.some((p) => p.origen);
   return (
     <View style={{ gap: 12 }}>
@@ -32,7 +42,7 @@ export function LeerEscrito({
       ) : null}
       <View style={{ borderWidth: 1, borderColor: color.borde, borderRadius: radio.chico, padding: 16, gap: 12 }}>
         {parrafos.map((p, i) => (
-          <View key={i} style={{ gap: 6 }}>
+          <View key={i} style={[{ gap: 6 }, marcados?.has(i) && { backgroundColor: color.primarioSuave, borderRadius: radio.chico, marginHorizontal: -8, paddingHorizontal: 8 }]}>
             {conOrigen && p.empieza && p.origen ? (
               <Etiqueta
                 tono={p.origen.papel === 'objecion' ? 'urgente' : 'primario'}
@@ -70,6 +80,13 @@ export function LeerEscrito({
                 );
               })}
             </Text>
+            {/* La carátula no es un punto. */}
+            {empieza[i] && i > 0 && onHablar ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Hablar con la IA de este punto: ${p.trozos.map((t) => t.texto).join('')}`} onPress={() => onHablar(i)} hitSlop={8} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start' }, pressed && { opacity: 0.6 }]}>
+                <Icono nombre="mensaje" tam={14} tinta={color.primario} />
+                <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '600', color: color.primario }}>{marcados?.has(i) ? 'Hablando de este punto' : 'Hablar de este punto'}</Text>
+              </Pressable>
+            ) : null}
             {abierta?.parrafo === i ? <Pasaje f={abierta.fuente} onVer={onVer} onCerrar={() => setAbierta(null)} /> : null}
           </View>
         ))}

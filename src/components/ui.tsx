@@ -14,7 +14,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { anchoEscritorio, anchoMaximo, anchoMaximoDoble, color, noche, radio, toque } from './tema';
+import { BarraSuperior } from './BarraSuperior';
+import { Icono, type NombreIcono } from './Icono';
+import { anchoCentrado, anchoEscritorio, anchoMaximo, anchoMaximoDoble, color, radio, sombra, toque } from './tema';
 
 /** Si la ventana da para la navegación al costado y dos columnas. */
 export function useEscritorio() {
@@ -22,13 +24,14 @@ export function useEscritorio() {
 }
 
 /**
- * Base de cada pantalla. Con `titulo` arma la franja de arriba, igual en toda
- * la app: blanca, con las acciones a la derecha; en el celular, las pantallas
- * de la barra de navegación llevan el título sobre azul noche.
+ * Base de cada pantalla. Con `titulo`, las principales llevan la barra oscura
+ * fija arriba; las internas (`arriba={false}`), el título en una franja blanca.
+ * El detalle y las acciones van siempre en la franja.
  */
 export function Pantalla({
   children,
   arriba = true,
+  barra,
   titulo,
   sobre,
   detalle,
@@ -36,10 +39,13 @@ export function Pantalla({
   pestanas,
   vista,
   doble,
+  centrada,
 }: {
   children: ReactNode;
   /** Deja lugar para la barra de estado (cuando la pantalla no tiene encabezado). */
   arriba?: boolean;
+  /** `BarraSuperior`: queda fija arriba y reemplaza a la franja del título. */
+  barra?: ReactNode;
   titulo?: string;
   /** Línea chica encima del título. */
   sobre?: ReactNode;
@@ -53,56 +59,56 @@ export function Pantalla({
   vista?: string;
   /** El contenido va en dos columnas (`Columnas`) y usa más ancho. */
   doble?: boolean;
+  /** Las dos columnas van centradas y no tan anchas, para leer de corrido. */
+  centrada?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const escritorio = useEscritorio();
-  const enAzul = arriba && !escritorio;
+  // Las pantallas principales llevan la barra oscura; las internas ya tienen el encabezado para volver.
+  const deArriba = barra ?? (titulo && arriba ? <BarraSuperior titulo={titulo} bajada={typeof sobre === 'string' ? sobre : undefined} /> : null);
   const rollo = useRef<ScrollViewInstance>(null);
   useEffect(() => {
     rollo.current?.scrollTo({ y: 0, animated: false });
   }, [vista]);
   const margen = { paddingHorizontal: escritorio ? 24 : 16 };
-  const cabeza = titulo ? (
-    <View style={{ gap: 2 }}>
-      {typeof sobre === 'string' ? (
-        <Text style={{ fontSize: 14, color: enAzul ? noche.texto : color.textoSuave }}>{sobre}</Text>
-      ) : (
-        sobre
-      )}
-      <Text selectable accessibilityRole="header" style={[estilos.titulo, !escritorio && estilos.tituloChico, enAzul && { color: '#FFFFFF' }]}>
-        {titulo}
-      </Text>
-    </View>
-  ) : null;
+  const medida = { width: '100%', maxWidth: doble ? (deArriba || centrada ? anchoCentrado : anchoMaximoDoble) : anchoMaximo, alignSelf: deArriba || centrada || (!titulo && arriba) ? 'center' : 'flex-start' } as const;
+  const cabeza =
+    titulo && !deArriba ? (
+      <View style={{ gap: 2 }}>
+        {typeof sobre === 'string' ? <Text style={{ fontSize: 14, color: color.textoSuave }}>{sobre}</Text> : sobre}
+        <Text selectable accessibilityRole="header" style={[estilos.titulo, !escritorio && estilos.tituloChico]}>
+          {titulo}
+        </Text>
+      </View>
+    ) : null;
 
-  return (
+  const contenido = (
     <ScrollView ref={rollo} style={estilos.pantalla} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-      {enAzul && cabeza ? (
-        <View style={[margen, { backgroundColor: noche.fondo, paddingTop: insets.top + 14, paddingBottom: 14 }]}>{cabeza}</View>
-      ) : null}
-      {cabeza && (!enAzul || detalle || acciones) ? (
-        <View style={[estilos.franja, margen, { paddingTop: 14 + (arriba && !enAzul ? insets.top : 0) }, !!pestanas && { borderBottomWidth: 0, paddingBottom: 6 }]}>
-          {enAzul && !detalle ? null : (
-            <View style={{ flexShrink: 1, flexGrow: 1, flexBasis: escritorio ? 320 : '100%', gap: 8 }}>
-              {enAzul ? null : cabeza}
-              {detalle}
-            </View>
-          )}
-          {acciones ? <View style={estilos.acciones}>{acciones}</View> : null}
+      {cabeza || detalle || acciones ? (
+        <View style={[estilos.franja, margen, { paddingTop: 14 }, !!pestanas && { borderBottomWidth: 0, paddingBottom: 6 }]}>
+          <View style={[estilos.dentroDeLaFranja, medida]}>
+            {cabeza || detalle ? (
+              <View style={{ flexShrink: 1, flexGrow: 1, flexBasis: escritorio ? 320 : '100%', gap: 8 }}>
+                {cabeza}
+                {detalle}
+              </View>
+            ) : null}
+            {acciones ? <View style={estilos.acciones}>{acciones}</View> : null}
+          </View>
         </View>
       ) : null}
       {pestanas}
-      <View
-        style={[
-          estilos.contenido,
-          margen,
-          { maxWidth: doble ? anchoMaximoDoble : anchoMaximo, paddingTop: titulo || !arriba ? 16 : insets.top + 20 },
-          // Sin franja (el ingreso) el contenido va centrado; con franja, alineado con el título.
-          !titulo && arriba && { alignSelf: 'center' },
-        ]}>
-        {children}
+      <View style={margen}>
+        <View style={[estilos.contenido, medida, { paddingTop: deArriba || titulo || !arriba ? 16 : insets.top + 20 }]}>{children}</View>
       </View>
     </ScrollView>
+  );
+  if (!deArriba) return contenido;
+  return (
+    <View style={estilos.pantalla}>
+      {deArriba}
+      {contenido}
+    </View>
   );
 }
 
@@ -112,12 +118,15 @@ export function Columnas({
   derecha,
   proporcion = 1,
   derechaPrimero,
+  estiloDerecha,
 }: {
   izquierda: ReactNode;
   derecha: ReactNode;
   proporcion?: number;
   /** En el celular, lo de la derecha va arriba (p. ej. el próximo vencimiento). */
   derechaPrimero?: boolean;
+  /** En la computadora, por ejemplo para dejar fija esa columna. */
+  estiloDerecha?: ViewStyle;
 }) {
   const escritorio = useEscritorio();
   if (!escritorio) {
@@ -131,7 +140,7 @@ export function Columnas({
   return (
     <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-start' }}>
       <View style={{ flex: proporcion, minWidth: 0, gap: 12 }}>{izquierda}</View>
-      <View style={{ flex: 1, minWidth: 0, gap: 12 }}>{derecha}</View>
+      <View style={[{ flex: 1, minWidth: 0, gap: 12 }, estiloDerecha]}>{derecha}</View>
     </View>
   );
 }
@@ -201,7 +210,7 @@ export function Tarjeta({
   );
 }
 
-type Variante = 'primario' | 'secundario' | 'peligro' | 'texto';
+type Variante = 'primario' | 'secundario' | 'exito' | 'peligro' | 'texto';
 
 export function Boton({
   titulo,
@@ -210,6 +219,7 @@ export function Boton({
   cargando,
   deshabilitado,
   chico,
+  icono,
   accesible,
 }: {
   titulo: string;
@@ -218,6 +228,7 @@ export function Boton({
   cargando?: boolean;
   deshabilitado?: boolean;
   chico?: boolean;
+  icono?: NombreIcono;
   /** Para el lector de pantalla, cuando el título solo no alcanza. */
   accesible?: string;
 }) {
@@ -225,13 +236,15 @@ export function Boton({
   const fondo: Record<Variante, ViewStyle> = {
     primario: { backgroundColor: color.primario, borderColor: color.primario },
     secundario: { backgroundColor: color.superficie, borderColor: color.bordeFuerte },
-    peligro: { backgroundColor: color.superficie, borderColor: color.urgenteFuerte },
+    exito: { backgroundColor: color.okFondo, borderColor: color.okBorde },
+    peligro: { backgroundColor: color.superficie, borderColor: color.peligro },
     texto: { backgroundColor: 'transparent', borderColor: 'transparent' },
   };
   const colorTexto: Record<Variante, string> = {
     primario: '#FFFFFF',
     secundario: color.texto,
-    peligro: color.urgente,
+    exito: color.ok,
+    peligro: color.peligro,
     texto: color.primario,
   };
   return (
@@ -251,9 +264,10 @@ export function Boton({
       {cargando ? (
         <ActivityIndicator color={colorTexto[variante]} />
       ) : (
-        <Text style={[estilos.botonTexto, chico && { fontSize: 15 }, { color: colorTexto[variante] }]}>
-          {titulo}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {icono ? <Icono nombre={icono} tam={chico ? 16 : 18} tinta={variante === 'exito' ? color.okFuerte : colorTexto[variante]} /> : null}
+          <Text style={[estilos.botonTexto, chico && { fontSize: 14 }, { color: colorTexto[variante] }]}>{titulo}</Text>
+        </View>
       )}
     </Pressable>
   );
@@ -268,6 +282,7 @@ export function Campo({
     <View style={{ gap: 6 }}>
       <Text style={estilos.etiqueta}>{etiqueta}</Text>
       <TextInput
+        accessibilityLabel={etiqueta}
         placeholderTextColor={color.textoAyuda}
         {...props}
         style={[estilos.campo, props.multiline && { minHeight: 80, textAlignVertical: 'top' }, props.style]}
@@ -283,33 +298,40 @@ export function Selector<T extends string>({
   valor,
   onCambio,
   permitirVacio,
+  enTira,
 }: {
   etiqueta?: string;
   opciones: { valor: T; etiqueta: string }[];
   valor: T | null;
   onCambio: (v: T | null) => void;
   permitirVacio?: boolean;
+  /** En el celular, en un solo renglón que se desliza. */
+  enTira?: boolean;
 }) {
+  const escritorio = useEscritorio();
+  const botones = opciones.map((o) => {
+    const activo = o.valor === valor;
+    return (
+      <Pressable
+        key={o.valor}
+        accessibilityRole="radio"
+        aria-checked={activo}
+        onPress={() => onCambio(activo && permitirVacio ? null : o.valor)}
+        style={[estilos.opcion, activo && estilos.opcionActiva]}>
+        <Text style={[estilos.opcionTexto, activo && { color: color.primario, fontWeight: '600' }]}>{o.etiqueta}</Text>
+      </Pressable>
+    );
+  });
   return (
     <View role="radiogroup" aria-label={etiqueta} style={{ gap: 6 }}>
       {etiqueta ? <Text style={estilos.etiqueta}>{etiqueta}</Text> : null}
-      <View style={estilos.fila}>
-        {opciones.map((o) => {
-          const activo = o.valor === valor;
-          return (
-            <Pressable
-              key={o.valor}
-              accessibilityRole="radio"
-              aria-checked={activo}
-              onPress={() => onCambio(activo && permitirVacio ? null : o.valor)}
-              style={[estilos.opcion, activo && estilos.opcionActiva]}>
-              <Text style={[estilos.opcionTexto, activo && { color: color.primario, fontWeight: '600' }]}>
-                {o.etiqueta}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      {enTira && !escritorio ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
+          {botones}
+        </ScrollView>
+      ) : (
+        <View style={estilos.fila}>{botones}</View>
+      )}
     </View>
   );
 }
@@ -317,18 +339,25 @@ export function Selector<T extends string>({
 export function Etiqueta({
   texto,
   tono = 'neutro',
+  icono,
+  redonda,
 }: {
   texto: string;
-  tono?: 'neutro' | 'primario' | 'urgente' | 'ok';
+  tono?: 'neutro' | 'primario' | 'fuerte' | 'urgente' | 'peligro' | 'ok';
+  icono?: NombreIcono;
+  redonda?: boolean;
 }) {
   const t = {
     neutro: { bg: color.neutroSuave, fg: color.neutroTexto },
     primario: { bg: color.primarioSuave, fg: color.primario },
+    fuerte: { bg: color.primario, fg: '#FFFFFF' },
     urgente: { bg: color.urgenteSuave, fg: color.urgente },
+    peligro: { bg: color.peligroSuave, fg: color.peligro },
     ok: { bg: color.okSuave, fg: color.ok },
   }[tono];
   return (
-    <View style={[estilos.chip, { backgroundColor: t.bg }]}>
+    <View style={[estilos.chip, redonda && { borderRadius: radio.pildora, paddingHorizontal: 10 }, { backgroundColor: t.bg }]}>
+      {icono ? <Icono nombre={icono} tam={12} tinta={t.fg} /> : null}
       <Text style={[estilos.chipTexto, { color: t.fg }]}>{texto}</Text>
     </View>
   );
@@ -353,7 +382,7 @@ export function Casilla({ marcada, onCambio, texto }: { marcada: boolean; onCamb
           alignItems: 'center',
           justifyContent: 'center',
         }}>
-        {marcada ? <Text style={{ color: '#FFFFFF', fontSize: 14, lineHeight: 17, fontWeight: '700' }}>✓</Text> : null}
+        {marcada ? <Icono nombre="hecho" tam={15} tinta="#FFFFFF" /> : null}
       </View>
       <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, color: color.texto }}>{texto}</Text>
     </Pressable>
@@ -419,16 +448,12 @@ export const estilos = StyleSheet.create({
     gap: 12,
   },
   franja: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 12,
-    columnGap: 24,
     paddingBottom: 14,
     backgroundColor: color.superficie,
     borderBottomWidth: 1,
     borderBottomColor: color.borde,
   },
+  dentroDeLaFranja: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, columnGap: 24 },
   acciones: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, flexShrink: 1 },
   titulo: { fontSize: 24, lineHeight: 30, fontWeight: '700', color: color.texto },
   tituloChico: { fontSize: 21, lineHeight: 27 },
@@ -442,6 +467,7 @@ export const estilos = StyleSheet.create({
     borderRadius: radio.medio,
     padding: 16,
     gap: 4,
+    ...sombra,
   },
   // Lo urgente se nota por el borde y la etiqueta; el panel sigue blanco para que se lea bien.
   tarjetaUrgente: { borderColor: color.urgenteBorde },
@@ -495,7 +521,7 @@ export const estilos = StyleSheet.create({
   },
   opcionActiva: { borderColor: color.primario, backgroundColor: color.primarioSuave },
   opcionTexto: { fontSize: 15, color: color.texto, flexShrink: 1 },
-  chip: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start', maxWidth: '100%' },
-  chipTexto: { fontSize: 13, fontWeight: '700' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radio.chico, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start', maxWidth: '100%' },
+  chipTexto: { flexShrink: 1, fontSize: 12, lineHeight: 17, fontWeight: '700' },
   aviso: { borderWidth: 1, borderRadius: radio.chico, padding: 12 },
 });

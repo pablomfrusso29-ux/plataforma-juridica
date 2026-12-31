@@ -139,7 +139,7 @@ describe('reglas', () => {
 
   it('cada regla de las Leyes 141 y 133 abre la página de su artículo, y el artículo dice esos días', () => {
     const enLetras: Record<number, string> = {
-      5: 'cinco (5)', 10: 'diez (10)', 15: 'quince (15)', 30: 'treinta (30)', 45: 'cuarenta y cinco (45)', 90: 'noventa (90)',
+      3: 'tres (3)', 5: 'cinco (5)', 10: 'diez (10)', 15: 'quince (15)', 30: 'treinta (30)', 45: 'cuarenta y cinco (45)', 90: 'noventa (90)',
     };
     let controladas = 0;
     for (const r of REGLAS) {
@@ -212,7 +212,7 @@ describe('otras jurisdicciones', () => {
   const regimen = (id: string) => REGIMENES.find((r) => r.id === id)!;
   const vence = (reglaId: string, notificacion: string) => {
     const r = REGIMENES.find((x) => x.reglas.some((y) => y.id === reglaId))!;
-    return calcularPlazo({ notificacion, dias: r.reglas.find((y) => y.id === reglaId)!.dias, regimen: r });
+    return calcularPlazo({ notificacion, dias: r.reglas.find((y) => y.id === reglaId)!.dias, tipoDias: r.reglas.find((y) => y.id === reglaId)!.tipoDias, regimen: r });
   };
 
   it('cada jurisdicción tiene régimen, y ningún plazo repite su id', () => {
@@ -294,12 +294,45 @@ describe('otras jurisdicciones', () => {
   });
 
   it('en la Ciudad, lo civil usa el código y el calendario nacionales', () => {
-    assert.deepEqual(regimenesDe('caba').map((r) => r.id), ['nac-civil', 'caba-contencioso', 'caba-consumo']);
+    assert.deepEqual(regimenesDe('caba').map((r) => r.id), ['nac-civil', 'nac-laboral', 'caba-contencioso', 'caba-consumo', 'caba-administrativo']);
     // El 24/12/2026 es feriado para la justicia nacional; en la local no está confirmado.
     assert.equal(vence('nac-reposicion', '2026-12-22').vencimiento, '2026-12-29');
     const local = vence('ccayt-reposicion', '2026-12-22');
     assert.equal(local.vencimiento, '2026-12-28');
     assert.ok(local.avisos.some((a) => a.includes('24 de diciembre')));
+  });
+
+  it('cada provincia tiene lo laboral, familia, lo contencioso y la vía administrativa', () => {
+    for (const j of ['pba', 'cordoba', 'mendoza'] as const) {
+      const ids = regimenesDe(j).map((r) => r.id.split('-')[1]);
+      assert.deepEqual([...ids].sort(), ['administrativo', 'civil', 'contencioso', 'familia', 'laboral'], j);
+    }
+  });
+
+  it('la vía administrativa no para en la feria judicial y tiene su gracia', () => {
+    // Notificado el lunes 4/1/2027: diez días hábiles, sin feriados.
+    for (const id of ['caba-adm-reconsideracion', 'pba-adm-revocatoria', 'cba-adm-reconsideracion']) {
+      assert.equal(vence(id, '2027-01-04').vencimiento, '2027-01-18', id);
+    }
+    const r = vence('mza-adm-revocatoria', '2027-01-04');
+    assert.equal(r.vencimiento, '2027-01-25');
+    assert.match(r.gracia!.detalle, /diez de la mañana/);
+  });
+
+  it('lo laboral y familia paran en enero', () => {
+    // Notificado el lunes 4/1/2027: el primer día es el 1/2; el 8 y el 9/2 son feriado de Carnaval.
+    assert.equal(vence('nac-lab-apelacion-sentencia', '2027-01-04').vencimiento, '2027-02-10');
+    assert.equal(vence('mza-lab-contestacion', '2027-01-04').vencimiento, '2027-02-12');
+    assert.equal(vence('cba-fam-contestacion', '2027-01-04').vencimiento, '2027-02-10');
+  });
+
+  it('la demanda contra la Administración de Mendoza se cuenta en días corridos', () => {
+    const r = vence('mza-ca-demanda', '2026-12-28');
+    assert.equal(r.vencimiento, '2027-01-27');
+    assert.ok(r.avisos.some((a) => a.includes('días corridos')));
+    // El 27/1 es feria: avisa que hay que presentar antes.
+    assert.ok(r.avisos.some((a) => a.includes('día inhábil')));
+    assert.equal(r.gracia!.fecha, '2027-02-01');
   });
 
   it('el contador de días hábiles usa la feria de la jurisdicción', () => {

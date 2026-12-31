@@ -1,10 +1,11 @@
 // Lógica del Tablero de análisis: arma lo que muestra cada sección a partir
 // de lo que guardó el servidor. Sin React ni Supabase, para poder probarla.
 
+import { defensasDelCaso } from '../../supabase/functions/_shared/defensas';
 import { argumentosParaInforme, contraargumentosPorTraer } from './argumentos';
 import { buscarEscrito, escritoPorCamino, type Escrito } from './escritos/catalogo';
 import { plazoCortoPorConfirmar, plazoDelProblema } from './plazo-problema';
-import { NOMBRE_TIPO_DIAS, verboPlazo, type Regla } from './plazos';
+import { NOMBRE_TIPO_DIAS, verboPlazo, type ReglaRegimen } from './plazos';
 import { estadoDeFaltaSaber } from './respuestas';
 import { fechaDelEncabezado, fechasLimite, loQueSigue, NOMBRE_CUANDO, ordenarQueHacer, pasosEnOrden } from './que-hacer';
 import {
@@ -105,8 +106,8 @@ export function errorDelTablero(
   p: Pick<Problema, 'tablero_estado' | 'tablero_error' | 'tablero_iniciado_at'>,
   ahora: number,
 ): string | null {
-  if (p.tablero_estado === 'error') return p.tablero_error ?? 'No se pudo armar el tablero.';
-  if (tableroTrabado(p, ahora)) return 'El armado del tablero se cortó antes de terminar.';
+  if (p.tablero_estado === 'error') return p.tablero_error ?? 'No se pudo completar el análisis.';
+  if (tableroTrabado(p, ahora)) return 'El análisis se cortó antes de terminar.';
   return null;
 }
 
@@ -261,7 +262,7 @@ function trabajada(f: FuenteProblema): boolean {
 export type GrupoFuentes = { visibles: FuenteProblema[]; descartadas: FuenteProblema[] };
 
 /** Cuántas se muestran por clase: las que elige el servidor (12 normas) más las 8 que puede sumar la estrategia. */
-export const MAXIMO_POR_CLASE: Record<ClaseFuente, number> = { Normativa: 20, Precedentes: 5, Fallos: 5, Doctrina: 5 };
+export const MAXIMO_POR_CLASE: Record<ClaseFuente, number> = { Normativa: 20, Precedentes: 5, Fallos: 10, Doctrina: 5 };
 
 /** Agrupa las fuentes de un problema por clase, sin las que no tienen respaldo. */
 export function agruparPorClase(fuentes: FuenteProblema[], maximos = MAXIMO_POR_CLASE): Record<ClaseFuente, GrupoFuentes> {
@@ -335,17 +336,17 @@ export function rutaVoz(vozId: number): string {
 // --- Plazos y semáforo ------------------------------------------------------------
 
 /** La advertencia para mostrar al lado del vencimiento largo. */
-export function avisoPlazoCorto(c: { regla: Regla; vencimiento: string }, hoy: string): string {
+export function avisoPlazoCorto(c: { regla: ReglaRegimen; vencimiento: string }, hoy: string): string {
   const cuando = `${c.vencimiento < hoy ? 'venció' : 'vence'} el ${fechaDDMMAAAA(c.vencimiento)}`;
   return `Por confirmar con la cédula: si indicó los recursos, el plazo es de ${c.regla.dias} días y ${cuando} (${c.regla.fuente.norma}).`;
 }
 
-export function descripcionRegla(r: Regla): string {
+export function descripcionRegla(r: ReglaRegimen): string {
   const base = `${r.titulo}: ${r.dias} ${NOMBRE_TIPO_DIAS[r.tipoDias]} desde ${r.desde} (${r.fuente.norma}).`;
   return r.alCumplirse ? `${base} Al cumplirse: ${r.alCumplirse}` : base;
 }
 
-export type Vencimiento = { problemaId: string; titulo: string; fecha: string; regla: Regla };
+export type Vencimiento = { problemaId: string; titulo: string; fecha: string; regla: ReglaRegimen };
 
 /** El vencimiento calculado más próximo de los problemas que siguen en juego. */
 export function proximoVencimiento(problemas: Problema[], hoy: string): Vencimiento | null {
@@ -544,6 +545,11 @@ export function armarInforme(args: {
               .join(' ')}`,
           );
         });
+      }
+      const defensas = defensasDelCaso(p.estrategia, p.decisiones).filter((d) => !d.sacada);
+      if (defensas.length) {
+        l.push('### Defensas, en orden');
+        defensas.forEach((d, j) => l.push(`- ${j + 1}. ${d.rol === 'principal' ? 'Principal: ' : d.rol === 'subsidiaria' ? 'En subsidio: ' : ''}${d.titulo}. ${d.sostiene}${d.por_decidir ? ` Admite deber algo: falta decidir si se plantea.` : ''}`));
       }
       if (p.riesgos.length) {
         l.push('### Riesgos');

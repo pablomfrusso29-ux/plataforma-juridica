@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { calcularCaducidad, valoresParaEscrito, type Corre } from '../plazos/caducidad';
-import { REGLAS } from '../plazos/reglas';
+import { buscarRegla, REGLAS } from '../plazos/reglas';
 import { MODELOS_ALIMENTOS, NORMAS_COTEJADAS } from './alimentos';
 import { ESCRITOS } from './catalogo';
 import { MODELOS, reglaDelModelo } from './modelos';
@@ -11,12 +11,13 @@ import { camposUsados, escritoHtml, rellenar } from './rellenar';
 test('cada modelo con regla apunta a una regla cargada con fuente oficial', () => {
   for (const m of MODELOS) {
     if (!m.reglaId) {
-      assert.ok(!m.cuerpo.includes('{{norma}}'), `${m.id} cita norma sin regla`);
+      // Esa apelación no es de Tierra del Fuego: la norma la pone siempre el plazo elegido en la cédula.
+      assert.ok(!m.cuerpo.includes('{{norma}}') || m.id === 'apelacion-sin-fundar', `${m.id} cita norma sin regla`);
       continue;
     }
     const r = reglaDelModelo(m);
     assert.ok(r, `${m.id}: regla ${m.reglaId} no existe`);
-    assert.equal(r!.fuero, m.fuero);
+    assert.equal(buscarRegla(m.reglaId)?.fuero, m.fuero);
     assert.ok(r!.fuente.oficial);
   }
   assert.equal(new Set(MODELOS.map((m) => m.id)).size, MODELOS.length);

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Campo, Selector } from '@/components/ui';
 import { leerCaratula, mismoNombre, tipoDeCliente, tituloDeCaso } from '@/lib/cedula/expediente';
 import type { DestinoDeCedula, expedientesYCasos } from '@/lib/datos';
+import type { Jurisdiccion } from '@/lib/portales/portales';
 import type { TipoExpediente } from '@/lib/tipos';
 
 const NUEVO = 'nuevo';
@@ -21,11 +22,13 @@ export function useExpedienteNuevo(
     inicial,
     casoFijo,
     sinTipo,
+    jurisdiccion,
   }: {
-    inicial: { caratula: string; numero: string; organismo: string; tipo: TipoExpediente };
+    inicial: { caratula: string; numero: string; organismo: string; tipo: TipoExpediente; /** A quién va dirigida la cédula. */ destinatario?: string };
     casoFijo?: string;
     /** El tipo ya lo eligió la pantalla que lo usa. */
     sinTipo?: boolean;
+    jurisdiccion: Jurisdiccion;
   },
 ) {
   const [caratula, setCaratula] = useState(inicial.caratula);
@@ -42,9 +45,10 @@ export function useExpedienteNuevo(
   const tipo = tipoElegido ?? inicial.tipo;
   const { partes } = leerCaratula(caratula);
   const clienteDe = (nombre: string) => clientes.find((c) => mismoNombre(c.nombre, nombre)) ?? null;
-  // Si una sola de las partes ya es cliente, es a quien representa.
+  // Si una sola de las partes ya es cliente, es a quien representa. Si no, a quien le llegó la cédula.
   const conocidas = partes.filter((p) => clienteDe(p.nombre));
-  const quien = quienElegido ?? (conocidas.length === 1 ? conocidas[0].nombre : null);
+  const notificadas = partes.filter((p) => inicial.destinatario && mismoNombre(p.nombre, inicial.destinatario));
+  const quien = quienElegido ?? (conocidas.length === 1 ? conocidas[0].nombre : notificadas.length === 1 && !conocidas.length ? notificadas[0].nombre : null);
   const parte = partes.find((p) => p.nombre === quien) ?? null;
   const nombreCliente = quien === OTRO ? nombreOtro.trim() : (parte?.nombre ?? '');
   const cliente = nombreCliente ? clienteDe(nombreCliente) : null;
@@ -77,6 +81,7 @@ export function useExpedienteNuevo(
       organismo: organismo.trim() || null,
       tipo,
       rol_cliente: rolDelCliente(),
+      jurisdiccion,
     },
     caso: casoNuevo
       ? {
@@ -147,5 +152,5 @@ export function useExpedienteNuevo(
     </>
   );
 
-  return { campos, falta, destino, caratula };
+  return { campos, falta, destino, caratula, rol: rolDelCliente() };
 }

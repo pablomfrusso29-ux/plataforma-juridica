@@ -3,8 +3,12 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 
+import { PantallaDeError } from '@/components/PantallaDeError';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { puedeEntrar } from '@/lib/dosPasos';
+
+/** Si una pantalla falla, se avisa en lugar de quedar en blanco. */
+export { PantallaDeError as ErrorBoundary };
 
 SplashScreen.preventAutoHideAsync();
 
@@ -36,6 +40,7 @@ function Navegacion() {
       {/* Pública, con o sin sesión. */}
       <Stack.Screen name="nueva-clave" />
       <Stack.Screen name="privacidad" />
+      <Stack.Screen name="terminos" />
       <Stack.Screen name="herramientas" />
     </Stack>
   );

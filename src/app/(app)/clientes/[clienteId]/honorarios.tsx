@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { CifrasDelMes, Cronometro, FormAcuerdo, FormCobro, FormTiempo } from '@/components/Honorarios';
+import { MensajeDePago } from '@/components/cliente/MensajeDePago';
+import { ReciboDeCobro } from '@/components/cliente/ReciboDeCobro';
 import { Item, Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Cargando, Campo, Etiqueta, Pantalla, TextoSuave } from '@/components/ui';
@@ -30,6 +32,7 @@ import {
   sumarMeses,
   vigenteEnMes,
 } from '@/lib/honorarios';
+import { mensajeDeSaldo } from '@/lib/recibos';
 import { useCarga } from '@/lib/useCarga';
 
 export default function HonorariosCliente() {
@@ -43,6 +46,7 @@ export default function HonorariosCliente() {
     return { cliente, casos, ...h };
   }, clienteId);
   const [mes, setMes] = useState(() => mesDe(hoyISO()));
+  const [recordando, setRecordando] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
 
   if (cargando && !datos) {
@@ -65,6 +69,9 @@ export default function HonorariosCliente() {
   const tituloCaso = (id: string | null) => datos.casos.find((k) => k.id === id)?.titulo;
   const delMes = datos.registros.filter((x) => mesDe(x.fecha) === mes && x.minutos != null);
   const cobrosDelMes = datos.cobros.filter((c) => mesDe(c.fecha) === mes);
+  // Siempre el saldo de hoy, aunque se esté mirando otro mes.
+  const recordatorio = mensajeDeSaldo(resumenDelMes({ ...datos, mes: mesDe(hoyISO()) }).saldo);
+  const { cliente } = datos;
   const esEsteMes = mes === mesDe(hoyISO());
   const accion = async (f: () => Promise<void>) => {
     try {
@@ -159,9 +166,16 @@ export default function HonorariosCliente() {
               <TextoSuave chico>{formatoCorto(c.fecha)}</TextoSuave>
             </View>
             {c.concepto || c.medio ? <TextoSuave chico>{[c.concepto, c.medio].filter(Boolean).join(' · ')}</TextoSuave> : null}
+            <ReciboDeCobro cobro={c} cliente={cliente} caso={tituloCaso(c.caso_id)} />
             <BotonBorrar onConfirmar={() => accion(() => borrarCobro(c.id))} />
           </Item>
         ))}
+        {recordatorio && recordando ? <MensajeDePago cliente={cliente} inicial={recordatorio} onCerrar={() => setRecordando(false)} /> : null}
+        {recordatorio && !recordando ? (
+          <View style={{ flexDirection: 'row' }}>
+            <Boton titulo="Recordarle el saldo" icono="whatsapp" variante="exito" chico onPress={() => setRecordando(true)} />
+          </View>
+        ) : null}
         <FormCobro clienteId={clienteId} acuerdos={datos.acuerdos} onGuardado={recargar} />
       </Seccion>
     </Pantalla>

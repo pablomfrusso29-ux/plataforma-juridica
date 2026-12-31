@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { alertaDeCaducidad, calcularCaducidad, reglaDeCaducidad, sumarMeses, type Corre, type DatosCaducidad } from './caducidad';
+import {
+  alertaDeCaducidad,
+  calcularCaducidad,
+  NOMBRE_INSTANCIA,
+  NOMBRE_TIPO_PROCESO,
+  reglaDeCaducidad,
+  sumarMeses,
+  valoresParaEscrito,
+  type Corre,
+  type DatosCaducidad,
+  type Instancia,
+  type TipoProceso,
+} from './caducidad';
 
 const base: DatosCaducidad = {
   tipo_proceso: 'ordinario',
@@ -24,7 +36,7 @@ describe('plazo según el proceso', () => {
   it('sigue los arts. 326 y 329 de la Ley 147', () => {
     const plazo = (...a: Parameters<typeof reglaDeCaducidad>) => {
       const r = reglaDeCaducidad(...a);
-      return [r.corre ? r.plazo : 'no corre', r.fuente.norma];
+      return [r.corre === true ? r.plazo : 'no corre', r.fuente!.norma];
     };
     assert.deepEqual(plazo('ordinario', 'primera'), ['seis meses', 'Ley 147 (TDF), art. 326.1']);
     assert.deepEqual(plazo('ejecutivo', 'primera'), ['tres meses', 'Ley 147 (TDF), art. 326.2']);
@@ -144,5 +156,58 @@ describe('alertas', () => {
     const d = { ...ejecutivo, rol_cliente: 'demandada', movimientos: [mov('2027-05-20', true)] };
     assert.equal(alerta(d, '2027-05-24')?.titulo, 'Se movió con el plazo ya cumplido');
     assert.equal(alerta(d, '2027-06-24'), null);
+  });
+});
+
+describe('caducidad en las demás jurisdicciones', () => {
+  const en = (jurisdiccion: DatosCaducidad['jurisdiccion'], mas: Partial<DatosCaducidad> = {}) =>
+    calcularCaducidad({ ...base, jurisdiccion, fecha_inicio: '2026-08-03', ...mas }, '2026-10-01');
+  const fecha = (e: ReturnType<typeof en>) => (e.clase === 'corre' ? [e.plazo, e.vencimiento, e.descontados.ferias, e.fuente.norma] : e.clase);
+
+  it('cada código da su plazo, su feria y su artículo', () => {
+    // 3/8/2026 + 6 meses = 3/2/2027, más los 31 días de la feria de enero.
+    assert.deepEqual(fecha(en('nacion')), ['seis meses', '2027-03-06', 31, 'CPCCN, art. 310, inc. 1']);
+    assert.deepEqual(fecha(en('pba')), ['seis meses', '2027-03-06', 31, 'CPCC (PBA), Decreto-Ley 7425/68, art. 310, inc. 1']);
+    assert.deepEqual(fecha(en('caba')), ['seis meses', '2027-03-06', 31, 'Ley 189 (CABA), art. 262, inc. 1']);
+    // El año de Córdoba no descuenta la feria; los seis meses del recurso, sí.
+    assert.deepEqual(fecha(en('cordoba')), ['un año', '2027-08-03', 0, 'Ley 8465 (Córdoba), art. 339, inc. 1']);
+    const recurso = { instancia: 'recurso' as const, promovio: 'cliente' as const, movimientos: [mov('2026-08-03', true)] };
+    assert.deepEqual(fecha(en('cordoba', recurso)), ['seis meses', '2027-03-06', 31, 'Ley 8465 (Córdoba), art. 339, inc. 2']);
+    // Mendoza cuenta días corridos, también los de feria.
+    assert.deepEqual(fecha(en('mendoza')), ['seis meses', '2027-02-03', 0, 'Ley 9001 (Mendoza), art. 78.I']);
+    assert.equal(fecha(en('mendoza', recurso)), 'no_corre');
+  });
+
+  it('en Mendoza la primera instancia deja de caducar al admitirse la prueba', () => {
+    assert.equal(fecha(en('mendoza', { prueba_admitida_el: '2026-09-20' })), 'no_corre');
+    assert.equal(en('mendoza', { prueba_admitida_el: '2026-10-20' }).clase, 'corre');
+    assert.equal(en('nacion', { prueba_admitida_el: '2026-09-20' }).clase, 'corre');
+    assert.equal(en('mendoza', { tipo_proceso: 'contencioso', prueba_admitida_el: '2026-09-20' }).clase, 'corre');
+  });
+
+  it('lo que no surge de la norma leída no se calcula', () => {
+    for (const j of ['nacion', 'pba', 'caba', 'cordoba'] as const) assert.equal(fecha(en(j, { tipo_proceso: 'laboral' })), 'confirmar', j);
+    assert.equal(fecha(en('pba', { instancia: 'incidente', promovio: 'cliente' })), 'confirmar');
+    assert.equal(alertaDeCaducidad(en('nacion', { tipo_proceso: 'laboral' }), '2030-01-01'), null);
+  });
+
+  it('todas las combinaciones devuelven una regla con norma o un motivo', () => {
+    for (const j of ['tdf', 'nacion', 'pba', 'caba', 'cordoba', 'mendoza'] as const)
+      for (const t of Object.keys(NOMBRE_TIPO_PROCESO) as TipoProceso[])
+        for (const i of Object.keys(NOMBRE_INSTANCIA) as Instancia[]) {
+          const r = reglaDeCaducidad(t, i, j);
+          assert.ok(r.corre === true ? r.cantidad > 0 && /art\. \d/.test(r.fuente.norma) : r.motivo, `${j} ${t} ${i}`);
+        }
+  });
+
+  it('los avisos y el escrito siguen a cada código', () => {
+    const cumplido = (j: DatosCaducidad['jurisdiccion'], rol_cliente: string) =>
+      calcularCaducidad({ ...base, jurisdiccion: j, rol_cliente, fecha_inicio: '2026-01-05' }, '2027-06-01');
+    assert.match(alertaDeCaducidad(cumplido('nacion', 'actora'), '2027-06-01')!.detalle, /de oficio/);
+    assert.doesNotMatch(alertaDeCaducidad(cumplido('mendoza', 'actora'), '2027-06-01')!.detalle, /de oficio/);
+    assert.match(alertaDeCaducidad(cumplido('mendoza', 'demandada'), '2027-06-01')!.detalle, /cinco días.*79\.V/);
+    const e = cumplido('nacion', 'demandada');
+    assert.ok(e.clase === 'corre');
+    assert.equal(valoresParaEscrito(e).norma_caducidad, 'CPCCN, art. 310, inc. 1, y arts. 311 y 315');
   });
 });

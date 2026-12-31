@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { leerEnlaceKayen } from './enlace';
+import { archivosDeLaCedula, leerEnlaceKayen } from './enlace';
 import { interpretarMovimiento, otroExpediente, type MovimientoIA } from './movimiento';
 
 const K = 'https://kayen.justierradelfuego.gov.ar';
@@ -58,4 +58,14 @@ test('avisa si el PDF es de otro expediente, y ante la duda no', () => {
   assert.ok(!otroExpediente('12.345/26', '12345/2026'));
   assert.ok(!otroExpediente('', '123/2026'));
   assert.ok(!otroExpediente('123/2026', null));
+});
+
+test('encuentra los archivos que acompaña la cédula y descarta otros enlaces', () => {
+  const uri = (u: string) => `<</Type /Action /S /URI /URI (${u})>>`;
+  const pdf = ['%PDF-1.4', uri(`${K}/get_pdf/aaa`), uri(`${K}/escrito-archivo/bbb`), uri(`${K}/get_pdf/aaa`), uri(`${K}/login`), uri('https://ejemplo.com/get_pdf/ccc')].join('\n');
+  assert.deepEqual(archivosDeLaCedula(new TextEncoder().encode(pdf).buffer as ArrayBuffer), [
+    { url: `${K}/get_pdf/aaa`, clase: 'resolucion' },
+    { url: `${K}/escrito-archivo/bbb`, clase: 'copia' },
+  ]);
+  assert.deepEqual(archivosDeLaCedula(new TextEncoder().encode(uri(`${K}/get_pdf/aaa`)).buffer as ArrayBuffer), []);
 });

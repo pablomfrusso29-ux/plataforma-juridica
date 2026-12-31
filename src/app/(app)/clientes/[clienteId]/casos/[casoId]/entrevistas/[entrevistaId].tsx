@@ -27,6 +27,8 @@ import {
 import { formatoCorto } from '@/lib/fechas';
 import { NOMBRE_ESTADO_ENTREVISTA, NOMBRE_TIPO_AUDIO, type Entrevista } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
+import { GASTOS } from '@/lib/saldoIA';
+import { confirmarGasto } from '@/lib/useSaldoIA';
 
 /** Si sigue "transcribiendo" pasado este tiempo, se ofrece reintentar (igual que en el servidor). */
 const MINUTOS_REINTENTO = 10;
@@ -89,6 +91,7 @@ export default function FichaEntrevista() {
   const puedeTranscribir = e.estado === 'pendiente' || e.estado === 'error' || trabada;
 
   async function reintentar() {
+    if (!(await confirmarGasto(GASTOS.audioConResumen))) return;
     setErrorAccion(null);
     setReintentando(true);
     try {
@@ -251,6 +254,7 @@ function Resumen({ entrevista: e, ahora, onError, onGuardado }: PropsSeccion & {
   const generando = e.resumen_estado === 'generando' && !trabado;
 
   async function pedir() {
+    if (!(await confirmarGasto(GASTOS.resumen))) return;
     setPidiendo(true);
     try {
       await resumirEntrevista(e.id);

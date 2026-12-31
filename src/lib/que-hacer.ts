@@ -1,7 +1,7 @@
 // «Qué hacer» del tablero: qué paso va destacado arriba y en qué grupo queda
 // cada uno. El análisis dice para cuándo es cada paso; las fechas las calcula
 // el motor de plazos con su norma y, si están encima, mandan sobre el análisis.
-import { calcularPlazo, NOMBRE_TIPO_DIAS } from './plazos';
+import { calcularPlazo, NOMBRE_TIPO_DIAS, type TipoDias } from './plazos';
 import { pasosDeEstrategia, type PasoEstrategia } from './redaccion';
 import { plazoCortoPorConfirmar, plazoDelProblema } from './plazo-problema';
 import type { Cuando, OpcionDePaso, Problema } from './tipos';
@@ -14,7 +14,7 @@ export type FechaLimite = {
   /** Falta controlarla con la notificación o con la oficina. */
   porConfirmar: boolean;
   /** Para agendarla como vencimiento calculado; null si no la fija una norma. */
-  regla: { dias: number; tipoDias: 'habiles_judiciales' | 'habiles_administrativos'; norma: string } | null;
+  regla: { dias: number; tipoDias: TipoDias; norma: string } | null;
 };
 
 type ConPlazo = Pick<Problema, 'plazo_sugerido'>;
@@ -27,7 +27,7 @@ export function fechasLimite(p: ConPlazo, hoy: string): FechaLimite[] {
   const pl = plazoDelProblema(p);
   // Lo que tiene que resolver la Administración no es un vencimiento del abogado.
   if (!pl?.resultado || pl.regla.obligado) return [];
-  const { regla, resultado } = pl;
+  const { regla, regimen, resultado } = pl;
   const corto = plazoCortoPorConfirmar(p);
   const fechas: FechaLimite[] = [
     {
@@ -49,7 +49,7 @@ export function fechasLimite(p: ConPlazo, hoy: string): FechaLimite[] {
   }
   const dias = p.plazo_sugerido?.dias_informados;
   if (dias && Number.isInteger(dias) && dias > 0 && dias <= 365 && dias !== regla.dias && dias !== corto?.regla.dias) {
-    const { vencimiento } = calcularPlazo({ notificacion: resultado.notificacion, dias, fuero: regla.fuero, tipoDias: regla.tipoDias });
+    const { vencimiento } = calcularPlazo({ notificacion: resultado.notificacion, dias, regimen, tipoDias: regla.tipoDias });
     fechas.push({
       fecha: vencimiento,
       vencida: vencimiento < hoy,
@@ -134,8 +134,8 @@ export const NOMBRE_CUANDO: Record<Cuando, string> = {
 };
 
 /** Lo que hay que hacer en el paso: si era una decisión ya tomada, lo de la opción elegida. */
-export function loQueSigue(x: PasoAMostrar): { paso: string; detalle: string | null; escrito: string | null } {
-  return x.elegida ? { paso: x.elegida.paso, detalle: x.elegida.detalle || null, escrito: x.elegida.escrito } : x;
+export function loQueSigue(x: PasoAMostrar): { paso: string; detalle: string | null; pasos: string[]; escrito: string | null } {
+  return x.elegida ? { paso: x.elegida.paso, detalle: x.elegida.detalle || null, pasos: x.elegida.pasos, escrito: x.elegida.escrito } : { ...x, pasos: [] };
 }
 
 /**
@@ -157,7 +157,7 @@ export function escritoQueSigue(
 export type ParaAgendar = {
   titulo: string;
   fecha: string;
-  calculado: { plazo_dias: number; tipo_dias: 'habiles_judiciales' | 'habiles_administrativos'; norma: string } | null;
+  calculado: { plazo_dias: number; tipo_dias: TipoDias; norma: string } | null;
 };
 
 /** Va al final del título de lo que se agendó solo, si falta controlar la fecha. */
@@ -173,21 +173,26 @@ export function yaAgendado(titulos: string[], x: PasoAMostrar): boolean {
   return titulos.some((t) => [x.paso, loQueSigue(x).paso].includes(tituloSinAclaracion(t)));
 }
 
+/** Un vencimiento que el caso ya tiene. */
+export type Agendado = { titulo: string; fecha: string; plazo_dias: number | null };
+
 /**
  * El vencimiento que se agenda solo al aceptar el problema: la próxima fecha
  * límite, con el paso que la cumple. Null si no hay ninguna por venir;
- * «ya-esta» si el abogado ya lo había agendado.
+ * «ya-esta» si ya lo agendó el abogado o la cédula: el mismo paso, o los
+ * mismos días que vencen en la misma fecha aunque el título sea otro.
  */
 export function plazoParaAgendar(
   p: Pick<Problema, 'titulo' | 'estrategia' | 'decisiones' | 'plazo_sugerido'>,
-  agendados: string[],
+  agendados: Agendado[],
   hoy: string,
 ): ParaAgendar | 'ya-esta' | null {
   const limite = fechasLimite(p, hoy).find((f) => !f.vencida);
   if (!limite) return null;
   const x = pasosVisibles(p).find((y) => y.vence);
-  if (x && yaAgendado(agendados, x)) return 'ya-esta';
+  if (x && yaAgendado(agendados.map((v) => v.titulo), x)) return 'ya-esta';
   const { regla } = limite;
+  if (regla && agendados.some((v) => v.fecha === limite.fecha && v.plazo_dias === regla.dias)) return 'ya-esta';
   return {
     titulo: `${x ? loQueSigue(x).paso : `Vence el plazo: ${p.titulo}`}${limite.porConfirmar ? POR_CONFIRMAR : ''}`,
     fecha: limite.fecha,

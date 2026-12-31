@@ -100,7 +100,7 @@ export function Cronometro({
   );
 }
 
-function montos(m: Record<string, number>): string {
+export function montos(m: Record<string, number>): string {
   const partes = Object.entries(m).map(([moneda, n]) => formatoMonto(n, moneda));
   return partes.length ? partes.join(' + ') : formatoMonto(0);
 }
@@ -411,10 +411,12 @@ export function FormTiempo({
 export function FormCobro({
   clienteId,
   acuerdos,
+  boton,
   onGuardado,
 }: {
   clienteId: string;
   acuerdos: AcuerdoHonorarios[];
+  boton?: boolean;
   onGuardado: () => void;
 }) {
   const [monto, setMonto] = useState('');
@@ -426,7 +428,7 @@ export function FormCobro({
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   return (
-    <Desplegable titulo="Registrar un cobro">
+    <Desplegable titulo="Registrar un cobro" boton={boton}>
       {(cerrar) => (
         <>
           <Selector

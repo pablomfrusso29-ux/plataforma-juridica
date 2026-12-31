@@ -1,0 +1,90 @@
+/**
+ * La provincia de cada caso, para las funciones que usan IA. Los códigos son los
+ * de `expedientes.jurisdiccion` (src/lib/portales/portales.ts). Para sumar una
+ * provincia: su código acá, en la app y en los controles de la base.
+ */
+
+export const LUGARES: Record<string, string> = {
+  tdf: 'Tierra del Fuego',
+  nacion: 'Justicia nacional o federal',
+  caba: 'Ciudad Autónoma de Buenos Aires',
+  pba: 'Provincia de Buenos Aires',
+  cordoba: 'Córdoba',
+  mendoza: 'Mendoza',
+};
+
+/** Un código conocido, «otra», o «tdf» si no vino nada (la base sin la migración de la provincia del caso). */
+export function codigoDeJurisdiccion(valor: unknown): string {
+  if (valor === null || valor === undefined || valor === '') return 'tdf';
+  return typeof valor === 'string' && Object.hasOwn(LUGARES, valor) ? valor : 'otra';
+}
+
+/** Lo que se le dice a la IA sobre la jurisdicción. Va en el mensaje, no en las instrucciones fijas. */
+export function bloqueDeJurisdiccion(j: string): string {
+  if (!Object.hasOwn(LUGARES, j)) {
+    return 'Jurisdicción: una provincia argentina cuyas normas todavía no están cargadas en la Biblioteca. Rige el derecho nacional. No apliques ni des por buenas las normas, los plazos ni los trámites de otra provincia: decí qué hay que verificar en la norma local.';
+  }
+  if (j === 'nacion') {
+    return 'Jurisdicción: Justicia nacional o federal, Argentina. Rigen el derecho nacional y los códigos procesales de la Nación. No apliques normas, plazos ni trámites de una provincia.';
+  }
+  const propio =
+    j === 'caba'
+      ? ' Lo civil, lo comercial y lo de familia tramitan ante la justicia nacional, con el Código Procesal Civil y Comercial de la Nación; lo laboral, ante la justicia nacional del trabajo, con la Ley 18.345; lo contencioso administrativo y lo de consumo, ante la justicia de la Ciudad.'
+      : '';
+  return `Jurisdicción: ${LUGARES[j]}, Argentina. Rigen el derecho nacional y el de esta jurisdicción: no apliques normas, plazos, tribunales ni trámites de otra provincia.${propio}`;
+}
+
+/** En qué ámbitos de la Biblioteca se busca. En la Ciudad, también el código procesal nacional. */
+export function busquedasDe(j: string): string[] {
+  return j === 'caba' ? ['caba', 'nacion'] : [j];
+}
+
+// --- Guías por materia ---------------------------------------------------------
+
+type GuiaLocal = { materia: string; titulo: string; articulos: string[]; contenido: string };
+
+/** Lo que en las guías es de Tierra del Fuego: sus leyes por número, sus tribunales y las reglas de su motor de plazos. */
+const DE_TIERRA_DEL_FUEGO =
+  /Tierra del Fuego|fuegu?in|TDF|\bla Provincia\b|\bprovincial(?:es)?\b|Superior Tribunal|Cámara (?:Norte|Sur)|\bJuris\b|\bLey (?:N\.º )?(?:110|133|141|147|162|521|531|804|962|1015|1022|1384)\b|`(?:adm|ca|civ|eje|lab)-/i;
+
+/** De aplicación supletoria solo en el empleo público fueguino: en otra provincia no rigen. */
+const SOLO_AHI = /^(?:ley-nac-22140|dto-nac-1797-80)-/;
+
+/**
+ * Las guías cargadas se escribieron para Tierra del Fuego. En otra jurisdicción
+ * queda solo lo nacional: de la laboral, lo que no es del juicio local; de las
+ * demás, que son casi todas provinciales, las preguntas del comienzo.
+ */
+export function guiaPara<G extends GuiaLocal>(guia: G, j: string): G {
+  if (j === 'tdf') return guia;
+  const base =
+    guia.materia === 'laboral'
+      ? guia.contenido
+      : (/^## Qué preguntar primero\n[\s\S]*?(?=\n## |$(?![\s\S]))/m.exec(guia.contenido)?.[0] ?? '');
+  return {
+    ...guia,
+    titulo: guia.titulo.replace(/ en (?:la provincia de )?Tierra del Fuego/i, ''),
+    articulos: guia.articulos.filter((id) => !/-tdf-/.test(id) && !SOLO_AHI.test(id)),
+    contenido: base
+      .split('\n')
+      .filter((l) => !DE_TIERRA_DEL_FUEGO.test(l))
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim(),
+  };
+}
+
+export const AVISO_GUIA_NACIONAL =
+  'La guía trae solo la parte nacional: lo que cambia en cada provincia (plazos del juicio, tribunales, mediación previa, tasas) no está y hay que buscarlo entre las fuentes o avisarlo en los huecos.';
+
+// --- Costas ----------------------------------------------------------------------
+
+/** El principio general de costas de cada código procesal civil: va en toda demanda y en toda contestación. */
+export const COSTAS: Record<string, string> = {
+  tdf: 'ley-tdf-147-078',
+  nacion: 'ley-nac-17454-068',
+  caba: 'ley-nac-17454-068',
+  pba: 'ley-pba-7425-068',
+  cordoba: 'ley-cba-8465-130',
+  mendoza: 'ley-mza-9001-036',
+};

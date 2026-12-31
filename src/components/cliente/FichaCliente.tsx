@@ -1,5 +1,5 @@
-// Ficha del cliente: sus casos por lo próximo que hay que hacer, lo último que
-// pasó, cómo contactarlo, sus consultas y los honorarios.
+// Ficha del cliente: sus asuntos por lo próximo que hay que hacer, lo último que
+// pasó, cómo contactarlo y los honorarios.
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
@@ -9,17 +9,18 @@ import { Enlace, Item, Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Cargando, Etiqueta, Fila, Lista, Pantalla, TextoSuave } from '@/components/ui';
 import { cuidadosDelCliente } from '@/lib/avisosCliente';
-import { casosPorUrgencia, sucesosDelCaso, type CasoConProximo, type CasoDeLista, type ConsultaDeLista } from '@/lib/clientes';
+import { asuntosDelCliente, otrasConsultas } from '@/lib/asuntos';
+import { sucesosDelCaso, type CasoDeLista, type ConsultaDeLista } from '@/lib/clientes';
 import { borrarCliente, clienteConPendientes, honorariosDeCliente, paraContactar } from '@/lib/datos';
-import { nombreDeEtapa } from '@/lib/etapas';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
 import { numeroDeWhatsApp } from '@/lib/mensajeCliente';
 import { mesDe, nombreMes, resumenDelMes } from '@/lib/honorarios';
 import { NOMBRE_RESULTADO, NOMBRE_TIPO_CLIENTE, type Cliente } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
-import { CajaFecha } from './CajaFecha';
 import { CuidadoAlContactar } from './CuidadoAlContactar';
+import { FilaAsunto } from './FilaAsunto';
+import { QueEmpezar } from './QueEmpezar';
 
 export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBorrar: () => void }) {
   const { datos, error, cargando, recargar } = useCarga(async () => {
@@ -30,6 +31,7 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
   /** El enlace que tocó y no se abrió, y de qué cliente era. */
   const [frenado, setFrenado] = useState<{ clienteId: string; url: string } | null>(null);
   const [verCerrados, setVerCerrados] = useState(false);
+  const [empezando, setEmpezando] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
 
   if (cargando && !datos) {
@@ -49,7 +51,8 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
 
   const c = datos.cliente;
   const params = { clienteId };
-  const abiertos = casosPorUrgencia(c.casos, hoyISO());
+  const abiertos = asuntosDelCliente(c, hoyISO());
+  const otras = otrasConsultas(c, abiertos);
   const cerrados = c.casos.filter((k) => k.etapa === 'cerrado');
   const sucesos = c.casos
     .flatMap(sucesosDelCaso)
@@ -79,23 +82,24 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
           {telefono ? (
             <Boton
               titulo="WhatsApp"
-              variante="secundario"
+              icono="whatsapp"
+              variante="exito"
               chico
               onPress={() => contactar(`https://wa.me/${numeroDeWhatsApp(c.telefono) ?? telefono.replace('+', '')}`)}
             />
           ) : null}
           {telefono ? (
-            <Boton titulo="Llamar" variante="secundario" chico onPress={() => contactar(`tel:${telefono}`)} />
+            <Boton titulo="Llamar" icono="llamar" variante="secundario" chico onPress={() => contactar(`tel:${telefono}`)} />
           ) : null}
           <Boton
-            titulo="Nuevo caso"
-            variante="secundario"
+            titulo="Empezar caso o contrato"
+            icono="sumar"
             chico
-            onPress={() => router.push({ pathname: '/clientes/[clienteId]/casos/nuevo', params })}
+            onPress={() => setEmpezando(true)}
           />
-          <Boton titulo="Analizar un caso" chico onPress={() => router.push({ pathname: '/clientes/analizar', params })} />
         </>
       }>
+      {empezando ? <QueEmpezar clienteId={clienteId} onCerrar={() => setEmpezando(false)} /> : null}
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
       {frenado?.clienteId === clienteId ? (
         <CuidadoAlContactar
@@ -108,14 +112,14 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
         />
       ) : null}
 
-      <Lista titulo="Sus casos, por lo próximo que hay que hacer">
+      <Lista titulo="Sus casos y contratos">
         {abiertos.length === 0 ? (
           <Fila>
-            <TextoSuave>No hay casos abiertos. Se abren desde una consulta, o a mano con «Nuevo caso».</TextoSuave>
+            <TextoSuave>No hay casos abiertos. Tocá «Empezar caso o contrato».</TextoSuave>
           </Fila>
         ) : null}
-        {abiertos.map((x) => (
-          <FilaCaso key={x.caso.id} x={x} clienteId={clienteId} />
+        {abiertos.map((a) => (
+          <FilaAsunto key={a.clave} a={a} clienteId={clienteId} />
         ))}
         {verCerrados ? cerrados.map((k) => <FilaCerrado key={k.id} k={k} clienteId={clienteId} />) : null}
         {cerrados.length > 0 ? (
@@ -127,28 +131,6 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
           </Fila>
         ) : null}
       </Lista>
-
-      <Par>
-        <Seccion titulo="Consultas">
-          {c.consultas.length === 0 ? (
-            <TextoSuave>
-              Subí el audio de WhatsApp o la entrevista: la consulta te propone los problemas jurídicos y el camino para cada uno.
-            </TextoSuave>
-          ) : null}
-          {c.consultas.map((q) => (
-            <FilaConsulta key={q.id} q={q} clienteId={clienteId} />
-          ))}
-          <View style={{ flexDirection: 'row' }}>
-            <Boton
-              titulo="Nueva consulta"
-              variante="secundario"
-              chico
-              onPress={() => router.push({ pathname: '/clientes/[clienteId]/consultas/nueva', params })}
-            />
-          </View>
-        </Seccion>
-        <Contacto c={c} />
-      </Par>
 
       <Par>
         <Seccion titulo="Últimos movimientos">
@@ -165,6 +147,17 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
             </View>
           ))}
         </Seccion>
+        <Contacto c={c} />
+      </Par>
+
+      <Par>
+        {otras.length > 0 ? (
+          <Seccion titulo="Otras entrevistas">
+            {otras.map((q) => (
+              <FilaConsulta key={q.id} q={q} clienteId={clienteId} />
+            ))}
+          </Seccion>
+        ) : null}
         <Seccion titulo={`Honorarios y tiempo · ${nombreMes(mes)}`}>
           <CifrasDelMes r={resumen} />
           {datos.honorarios.acuerdos.length === 0 ? (
@@ -197,43 +190,12 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
 
 /** Dos paneles a la par si entran; si no, uno debajo del otro. */
 function Par({ children }: { children: [ReactNode, ReactNode] }) {
+  if (!children[0]) return children[1];
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
       <View style={{ flexGrow: 3, flexShrink: 1, flexBasis: 320, minWidth: 0 }}>{children[0]}</View>
       <View style={{ flexGrow: 2, flexShrink: 1, flexBasis: 280, minWidth: 0 }}>{children[1]}</View>
     </View>
-  );
-}
-
-function FilaCaso({ x, clienteId }: { x: CasoConProximo; clienteId: string }) {
-  const { caso, proximo, ultimo } = x;
-  const abrir = (vista?: 'analisis') =>
-    router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]', params: { clienteId, casoId: caso.id, ...(vista && { vista }) } });
-  return (
-    <Fila>
-      <View style={{ flexDirection: 'row', gap: 14 }}>
-        <CajaFecha p={proximo} />
-        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 230, minWidth: 0, gap: 1 }}>
-            <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '600', color: proximo.urgente ? color.urgente : color.neutroTexto }}>
-              {proximo.cuando}
-            </Text>
-            <Text style={{ fontSize: 17, lineHeight: 23, fontWeight: '700', color: color.texto }}>{proximo.titulo}</Text>
-            <Text style={{ fontSize: 15, lineHeight: 21, color: color.texto }}>
-              {caso.titulo} <Text style={{ color: color.textoSuave }}>({nombreDeEtapa(caso)})</Text>
-            </Text>
-            <TextoSuave>
-              Último movimiento: {ultimo.titulo}, {formatoCorto(ultimo.fecha)}
-            </TextoSuave>
-            {proximo.norma ? <TextoSuave>{proximo.norma}</TextoSuave> : null}
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Boton titulo="Ver análisis" variante="texto" chico onPress={() => abrir('analisis')} />
-            <Boton titulo="Abrir caso" variante="secundario" chico onPress={() => abrir()} />
-          </View>
-        </View>
-      </View>
-    </Fila>
   );
 }
 
@@ -267,9 +229,9 @@ function FilaConsulta({ q, clienteId }: { q: ConsultaDeLista; clienteId: string 
           {q.analisis_estado === 'generando' ? <Etiqueta texto="Analizando…" tono="primario" /> : null}
           {!q.analisis_estado ? <Etiqueta texto="Sin analizar" /> : null}
           {propuestos > 0 ? (
-            <Etiqueta texto={`${propuestos} ${propuestos === 1 ? 'problema por decidir' : 'problemas por decidir'}`} tono="urgente" />
+            <Etiqueta texto={`${propuestos} ${propuestos === 1 ? 'problema por validar' : 'problemas por validar'}`} tono="urgente" />
           ) : null}
-          {aceptados > 0 ? <Etiqueta texto={`${aceptados} ${aceptados === 1 ? 'caso abierto' : 'casos abiertos'}`} tono="ok" /> : null}
+          {aceptados > 0 ? <Etiqueta texto={`${aceptados} ${aceptados === 1 ? 'problema validado' : 'problemas validados'}`} tono="ok" /> : null}
         </View>
       </Pressable>
     </Item>

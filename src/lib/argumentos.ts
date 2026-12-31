@@ -2,6 +2,7 @@
 // argumento, cuántas citas se cotejaron y qué trae el análisis para empezar.
 import { agruparPorClase } from './tablero';
 import { nombreConFecha } from './citas';
+import { buscadorDeCitas } from './citas-cortas';
 import { MARCA_FALTA } from './redaccion';
 import {
   CLASES_FUENTE,
@@ -12,6 +13,8 @@ import {
   type PedidoArgumentos,
   type Problema,
 } from './tipos';
+
+import { esTitulo } from '../../supabase/functions/_shared/dialogo';
 
 export type EstadoArgumento = { texto: string; listo: boolean };
 
@@ -177,14 +180,13 @@ export function citaEnEscrito(f: Pick<FuenteProblema, 'cita' | 'titulo' | 'pagin
 }
 
 function partirEn(texto: string, citadas: FuenteProblema[]): TrozoDeEscrito[] {
-  // Primero la cita más larga: una puede ser el comienzo de otra.
-  const citas = citadas.map((f) => ({ f, texto: `(${citaEnEscrito(f)})` })).sort((a, b) => b.texto.length - a.texto.length);
-  const corte = new RegExp(`(${[MARCA_FALTA.source, ...citas.map((c) => literal(c.texto))].join('|')})`, 'gi');
+  const { patron, fuenteDe } = buscadorDeCitas(citadas);
+  const corte = new RegExp(`(${MARCA_FALTA.source}|${patron.source})`, 'gi');
   return texto
     .split(corte)
     .filter(Boolean)
     .map((t) => {
-      const fuente = citas.find((c) => c.texto === t)?.f;
+      const fuente = fuenteDe(t);
       if (fuente) return { texto: t, fuente };
       return new RegExp(`^${MARCA_FALTA.source}$`, 'i').test(t) ? { texto: t, falta: true } : { texto: t };
     });
@@ -213,14 +215,6 @@ export function leerEscrito(texto: string, citadas: FuenteProblema[], argumentos
       return { trozos: partirEn(linea, citadas), titulo: esTitulo(linea), origen, empieza };
     });
 }
-
-/** «III. FUNDAMENTOS», «1. La multa no explica el monto»: corto, numerado o en mayúsculas, y sin punto final. */
-function esTitulo(linea: string): boolean {
-  if (linea.length > 160 || /[,;:]$/.test(linea) || MARCA_SOLA.test(linea)) return false;
-  const enMayusculas = linea === linea.toUpperCase() && /[A-ZÁÉÍÓÚÑ]{4}/.test(linea);
-  return enMayusculas || (/^([IVXLC]+|[A-Z]|\d+(\.\d+)*)[.)°-]+\s/.test(linea) && !/\.$/.test(linea.replace(/^\S+\s/, '')));
-}
-const MARCA_SOLA = /^\[completar:[^\]]*\]$/i;
 
 // --- Informe --------------------------------------------------------------------------
 

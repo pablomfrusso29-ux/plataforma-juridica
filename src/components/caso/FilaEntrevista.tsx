@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { Item } from '@/components/secciones';
+import { Icono } from '@/components/Icono';
 import { color } from '@/components/tema';
 import { Etiqueta, TextoSuave } from '@/components/ui';
 import { formatoCorto } from '@/lib/fechas';
@@ -22,7 +23,7 @@ export function FilaEntrevista({ en, clienteId, casoId }: { en: Entrevista; clie
         style={({ pressed }) => [{ gap: 4 }, pressed && { opacity: 0.6 }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text style={{ flex: 1, fontSize: 14, fontWeight: '500', color: color.texto }}>
-            {en.tipo_audio === 'audio_cliente' ? '💬' : '🎙'} {en.titulo}
+            <Icono nombre={en.tipo_audio === 'audio_cliente' ? 'mensaje' : 'microfono'} /> {en.titulo}
           </Text>
           <Etiqueta
             texto={NOMBRE_ESTADO_ENTREVISTA[en.estado]}

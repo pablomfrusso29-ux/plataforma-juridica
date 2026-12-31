@@ -7,12 +7,14 @@ import type { ComponentProps } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Contador, ContadorDelEncabezado } from './Creditos';
 import { color, noche, radio } from './tema';
 import { useEscritorio } from './ui';
 
 type PropsBarra = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
-const ANCHO_BARRA = 92;
+/** «Expedientes» es la etiqueta más larga. */
+const ANCHO_BARRA = 100;
 
 export function BarraPrincipal(props: PropsBarra) {
   const escritorio = useEscritorio();
@@ -54,6 +56,7 @@ export function BarraPrincipal(props: PropsBarra) {
           </Pressable>
         );
       })}
+      <Contador alCostado />
     </ScrollView>
   );
 }
@@ -63,15 +66,15 @@ export function EstadoClaro() {
   return <StatusBar style="light" />;
 }
 
-/** Encabezado de las pantallas internas: azul noche en el celular, blanco en escritorio. */
+/** Encabezado de las pantallas internas, con el botón para volver. */
 export function useOpcionesEncabezado() {
-  const escritorio = useEscritorio();
   return {
-    headerStyle: { backgroundColor: escritorio ? color.superficie : noche.fondo },
-    headerTintColor: escritorio ? color.primario : '#FFFFFF',
-    headerTitleStyle: { color: escritorio ? color.textoSuave : '#FFFFFF', fontSize: 16 },
+    headerStyle: { backgroundColor: noche.fondo },
+    headerTintColor: '#FFFFFF',
+    headerTitleStyle: { color: '#FFFFFF', fontSize: 16 },
     headerShadowVisible: false,
     headerBackTitle: 'Volver',
+    headerRight: () => <ContadorDelEncabezado />,
     contentStyle: { backgroundColor: color.fondo },
   } as const;
 }

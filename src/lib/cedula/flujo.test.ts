@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { AVISO_ELECTRONICA_DE_OTRA } from './lectura';
 import { test } from 'node:test';
 
 import { MODELOS, NORMA_SIN_REGLA, valoresDesdeCedula } from '../escritos/modelos';
 import { rellenar } from '../escritos/rellenar';
-import { buscarRegla, esDiaHabil } from '../plazos';
-import { datosDeProceso, movimientoDe, NOMBRE_PROCESO, procesoDe, proponer, respuestaInicial, respuestasDe, TIPOS, tiposDe, type Entrada, type Proceso, type Propuesta } from './flujo';
+import { buscarPlazo, buscarRegla, calcularPlazo, esDiaHabil } from '../plazos';
+import { datosDeProceso, movimientoDe, NOMBRE_PROCESO, procesoDe, procesoDeLaRegla, proponer, proponerPlazo, relatoDeCedula, respuestaInicial, respuestasDe, TIPOS, tiposDe, ubicarRegla, type Entrada, type Proceso, type Propuesta } from './flujo';
 
 const HOY = '2027-04-12';
 function pedir(proceso: Proceso, id: string, mas: Partial<Entrada> = {}) {
@@ -121,9 +122,18 @@ test('el borrador va 3 días hábiles antes, o 1 si el plazo es de menos de 10',
   assert.equal(habilesEntre(borrador(corto), corto.vencimientos[0].fecha), 1);
 });
 
-test('la demanda laboral se contesta en la audiencia y la prueba vence 3 días después', () => {
-  assert.deepEqual(pedir('laboral', 'demanda'), { falta: 'Escribí el día de la audiencia como dd/mm/aaaa.' });
-  const p = propuesta('laboral', 'demanda', { audiencia: '2027-05-20', hora: '10:00' });
+test('la demanda laboral con plazo en la cédula se contesta por escrito, sin esperar la audiencia', () => {
+  const p = propuesta('laboral', 'demanda', { notificacion: '2026-12-14', hoy: '2026-12-30' });
+  assert.deepEqual([p.vencimientos.length, p.vencimientos[0].plazo_dias, p.vencimientos[0].fecha], [1, 10, '2027-02-12']); // feria del 17/12 al 31/1
+  assert.match(p.vencimientos[0].norma!, /art\. 431\.1/);
+  assert.equal(p.reglaDelEscrito, 'civ-contestacion-sumario');
+  assert.ok(p.avisos.some((a) => a.includes('Vale lo que ordena la cédula')));
+  assert.match(p.despues!, /Marcar como presentado/);
+});
+
+test('la demanda laboral que cita a audiencia se contesta ahí y la prueba vence 3 días después', () => {
+  assert.deepEqual(pedir('laboral', 'demanda', { respuesta: 1 }), { falta: 'Escribí el día de la audiencia como dd/mm/aaaa.' });
+  const p = propuesta('laboral', 'demanda', { respuesta: 1, audiencia: '2027-05-20', hora: '10:00' });
   assert.equal(p.vencimientos[0].titulo, 'Contestar la demanda en la audiencia, 10:00');
   assert.deepEqual([p.vencimientos[0].fecha, p.vencimientos[0].plazo_dias], ['2027-05-20', null]);
   assert.deepEqual([p.vencimientos[1].fecha, p.vencimientos[1].plazo_dias], ['2027-05-26', 3]); // 25/5 feriado
@@ -153,7 +163,7 @@ test('rechaza fechas que no pueden ser, y si ya venció las tareas quedan para h
 });
 
 test('en feria judicial, avisarle al cliente no espera a febrero', () => {
-  const p = propuesta('laboral', 'demanda', { notificacion: '2026-12-25', hoy: '2026-12-25', audiencia: '2027-02-18' });
+  const p = propuesta('laboral', 'demanda', { respuesta: 1, notificacion: '2026-12-25', hoy: '2026-12-25', audiencia: '2027-02-18' });
   assert.equal(p.tareas[0].fecha, '2026-12-28');
 });
 
@@ -208,4 +218,59 @@ test('la notificación queda en el historial con lo que se eligió', () => {
   assert.deepEqual(movimientoDe(t, respuestasDe(t, 'civil')[2], true, 'civil'), {
     titulo: 'Traslado de un escrito o de documentos: excepciones previas', descripcion: 'Notificación electrónica.',
   });
+});
+
+test('el análisis empieza con lo que ya dice la cédula', () => {
+  const p = propuesta('laboral', 'demanda', { notificacion: '2026-12-14', hoy: '2026-12-30' });
+  const datos = { titulo: 'Traslado de una demanda: por escrito, en un plazo', notificacion: '2026-12-14', electronica: false, caratula: 'Actora c/ Empresa s/ despido', numero: '100', organismo: 'Juzgado del Trabajo', vencimientos: p.vencimientos };
+  assert.equal(
+    relatoDeCedula({ ...datos, rol: 'demandada' }),
+    [
+      'Llegó una cédula. Traslado de una demanda: por escrito, en un plazo.',
+      'Se notificó el 14/12/2026, en papel.',
+      'Es en «Actora c/ Empresa s/ despido», expediente 100, Juzgado del Trabajo.',
+      'El cliente es la parte demandada.',
+      'Ya está agendado: Contestar la demanda, el 12/02/2027 (Ley 147 (TDF), art. 431.1).',
+    ].join('\n'),
+  );
+  assert.doesNotMatch(relatoDeCedula({ ...datos, rol: null, numero: null, organismo: null }), /null|El cliente/);
+});
+
+test('la regla que se leyó en la cédula queda elegida en la pantalla', () => {
+  const u = ubicarRegla('laboral', 'lab-apelacion-definitiva')!;
+  const tipo = tiposDe('laboral').find((t) => t.id === u.tipoId)!;
+  assert.equal(respuestasDe(tipo, 'laboral')[u.respuesta].opciones[u.opcion].reglaId, 'lab-apelacion-definitiva');
+  assert.equal(ubicarRegla('administrativo', 'civ-traslado'), null);
+  assert.equal(procesoDeLaRegla(buscarRegla('eje-excepciones')!), 'ejecutivo');
+});
+
+test('en otra provincia el plazo elegido va con sus tareas y su calendario', () => {
+  const { regla, regimen } = buscarPlazo('cba-contestacion-ordinario')!;
+  const resultado = calcularPlazo({ notificacion: '2027-02-02', dias: regla.dias, regimen });
+  const p = proponerPlazo({
+    regimen,
+    regla,
+    titulo: regla.titulo,
+    calculado: { fecha: resultado.vencimiento, plazo_dias: regla.dias, tipo_dias: regla.tipoDias, norma: regla.fuente.norma },
+    resultado,
+    hoy: '2027-02-03',
+  });
+  assert.equal(p.vencimientos[0].fecha, resultado.vencimiento);
+  assert.equal(p.tareas[1].fecha, resultado.recorrido.find((d) => d.numero === regla.dias - 3)!.fecha);
+});
+
+test('electrónica en otra provincia: la regla de la provincia o, si no está cargada, que falta', () => {
+  const { regla, regimen } = buscarPlazo('cba-contestacion-ordinario')!;
+  const resultado = calcularPlazo({ notificacion: '2027-02-02', dias: regla.dias, regimen });
+  const calculado = { fecha: resultado.vencimiento, plazo_dias: regla.dias, tipo_dias: regla.tipoDias, norma: regla.fuente.norma };
+  const con = (avisos: string[]) => proponerPlazo({ regimen, regla, titulo: regla.titulo, calculado, resultado: { ...resultado, avisos }, electronica: true, hoy: '2027-02-03' }).avisos;
+  assert.ok(con(resultado.avisos).some((a) => a.includes('1103')));
+  assert.ok(!con(resultado.avisos).includes(AVISO_ELECTRONICA_DE_OTRA));
+  assert.ok(con([]).includes(AVISO_ELECTRONICA_DE_OTRA));
+});
+
+test('Tierra del Fuego: el aviso de la electrónica sin regla queda solo para la vía administrativa', () => {
+  const avisos = (proceso: Proceso, tipo: string) => propuesta(proceso, tipo, { electronica: true, dias: 5 }).avisos;
+  assert.ok(!avisos('civil', 'resolucion').includes(AVISO_ELECTRONICA_DE_OTRA));
+  assert.ok(avisos('administrativo', 'acto').includes(AVISO_ELECTRONICA_DE_OTRA));
 });

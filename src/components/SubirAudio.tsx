@@ -2,6 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { Icono } from '@/components/Icono';
 import { color } from './tema';
 import { Aviso, Boton, Campo, Pantalla, Selector, Tarjeta, TextoSuave } from './ui';
 import { useAuth } from '@/lib/auth';
@@ -9,6 +10,8 @@ import { tomarCompartido } from '@/lib/compartido';
 import { MAX_BYTES_AUDIO, mimeDeAudio, subirEntrevista } from '@/lib/datos';
 import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import { NOMBRE_TIPO_AUDIO, opciones, type TipoAudioEntrevista } from '@/lib/tipos';
+import { GASTOS } from '@/lib/saldoIA';
+import { confirmarGasto } from '@/lib/useSaldoIA';
 
 function tamano(bytes: number | undefined) {
   if (!bytes) return '';
@@ -82,6 +85,7 @@ export function SubirAudio({
     if (isoConsentimiento > hoyISO()) return setError('La fecha del consentimiento no puede ser futura.');
     const mime = mimeDeAudio(archivo.name, archivo.mimeType ?? null);
     if (!mime || !sesion) return;
+    if (!(await confirmarGasto(GASTOS.audioConResumen))) return;
 
     setError(null);
     setSubiendo(true);
@@ -163,7 +167,7 @@ export function SubirAudio({
               justifyContent: 'center',
               marginTop: 1,
             }}>
-            {consiente ? <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>✓</Text> : null}
+            {consiente ? <Icono nombre="hecho" tam={15} tinta="#FFFFFF" /> : null}
           </View>
           <Text style={{ flex: 1, fontSize: 14, color: color.texto }}>
             {esDelCliente

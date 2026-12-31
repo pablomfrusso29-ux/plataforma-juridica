@@ -11,7 +11,7 @@ import { Aviso, Boton, TextoSuave } from './ui';
  * del abogado y con su usuario. Sin enlace guardado, abre el buscador y deja el
  * número copiado.
  */
-export function AbrirPortal({ jurisdiccion, enlace, numero }: { jurisdiccion: Jurisdiccion; enlace: string | null; numero: string | null }) {
+export function AbrirPortal({ jurisdiccion, enlace, numero, compacto }: { jurisdiccion: Jurisdiccion; enlace: string | null; numero: string | null; /** En el encabezado: explica recién después de tocarlo. */ compacto?: boolean }) {
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const portal = portalDe(jurisdiccion);
@@ -32,13 +32,13 @@ export function AbrirPortal({ jurisdiccion, enlace, numero }: { jurisdiccion: Ju
 
   return (
     <View style={{ gap: 6, alignItems: 'flex-start' }}>
-      <Boton titulo={`${enlace ? 'Abrir' : 'Buscar'} en ${nombre}`} variante="secundario" chico onPress={abrir} />
-      <TextoSuave chico>
+      <Boton titulo={`${enlace ? 'Abrir' : 'Buscar'} en ${nombre}`} icono="afuera" variante="secundario" chico onPress={abrir} />
+      {compacto && !mensaje ? null : <TextoSuave chico>
         {mensaje ??
           (enlace
             ? 'Se abre en otra pestaña el enlace que guardaste.'
             : `${acceso}${numero ? ' El número queda copiado.' : ''}`)}
-      </TextoSuave>
+      </TextoSuave>}
       {error ? <Aviso texto={error} /> : null}
     </View>
   );

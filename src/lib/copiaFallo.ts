@@ -1,6 +1,6 @@
 // La copia propia del PDF de una sentencia, guardada en el depósito privado
-// «fallos». La ve solo quien tiene permiso (tabla fallos_lectores); para los
-// demás no hay copia y queda el enlace oficial.
+// «fallos». La ven las cuentas de la tabla fallos_lectores, que hoy son todas; sin
+// permiso no hay copia y queda el enlace oficial.
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 

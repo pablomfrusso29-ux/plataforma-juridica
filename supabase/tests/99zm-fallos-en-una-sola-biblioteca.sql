@@ -3,7 +3,9 @@
 begin;
 
 insert into auth.users (id) values ('0d000000-0000-0000-0000-00000000000d'), ('0e000000-0000-0000-0000-00000000000e') on conflict do nothing;
-insert into public.fallos_prueba_lectores values ('0d000000-0000-0000-0000-00000000000d');
+insert into public.fallos_prueba_lectores values ('0d000000-0000-0000-0000-00000000000d') on conflict do nothing;
+-- Hoy los ven todas las cuentas (20270302000000): acá se le saca el permiso a una para probar que el control sigue.
+delete from public.fallos_prueba_lectores where user_id = '0e000000-0000-0000-0000-00000000000e';
 insert into public.voces (id, codigo, nombre, materia, activa) values (9401, 'PXL-001', 'Voz de lectores', 'Administrativo', true);
 insert into public.clientes (id, user_id, nombre) values
   ('0d000000-0000-0000-0000-0000000000c1', '0d000000-0000-0000-0000-00000000000d', 'Cliente inventado'),

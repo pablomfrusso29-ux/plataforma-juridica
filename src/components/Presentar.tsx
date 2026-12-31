@@ -11,6 +11,7 @@ import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import { propuestosParaCerrar } from '@/lib/presentar';
 import type { Presentacion } from '@/lib/tipos';
 
+import { Icono } from '@/components/Icono';
 import { comoAdjunto, SelectorImpulso } from './Movimientos';
 import { Enlace } from './secciones';
 import { color, radio } from './tema';
@@ -27,6 +28,7 @@ export function Presentar({
   expedienteId = null,
   paso = null,
   faltan,
+  boton = 'Marcar como presentado',
   antes,
   onCambio,
 }: {
@@ -42,6 +44,7 @@ export function Presentar({
   paso?: string | null;
   /** Cuántas marcas «[completar: …]» quedan en el texto. */
   faltan: number;
+  boton?: string;
   /** Guarda lo que falte del texto antes de marcarlo. */
   antes: () => Promise<void>;
   onCambio: () => Promise<void>;
@@ -67,7 +70,7 @@ export function Presentar({
   if (escrito.presentado_el) {
     return (
       <View style={{ gap: 6, backgroundColor: color.neutroSuave, borderRadius: radio.chico, padding: 12 }}>
-        <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '700', color: color.ok }}>✓ Presentado el {formatoCorto(escrito.presentado_el)}</Text>
+        <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '700', color: color.ok }}><Icono nombre="bien" tam={18} tinta={color.okFuerte} /> Presentado el {formatoCorto(escrito.presentado_el)}</Text>
         <TextoSuave chico>
           {escrito.presentado_en ? 'Está en Actuaciones como «Escrito propio». ' : ''}
           El texto queda como lo presentaste. Si quitás la marca, {escrito.presentado_en ? 'se borra ese movimiento con su constancia y ' : ''}
@@ -94,7 +97,7 @@ export function Presentar({
   if (!datos) {
     return (
       <View style={{ gap: 6, alignItems: 'flex-start' }}>
-        <Boton titulo="Marcar como presentado" chico cargando={abriendo} onPress={abrir} />
+        <Boton titulo={boton} variante="secundario" chico cargando={abriendo} onPress={abrir} />
         {error ? <Aviso texto={error} /> : null}
       </View>
     );

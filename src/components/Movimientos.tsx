@@ -1,15 +1,19 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { createElement, useState } from 'react';
-import { Linking, Platform, Pressable, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
 
 import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import { enlaceAdjunto, leerMovimiento, type ArchivoAdjunto } from '@/lib/datos';
+import { TITULOS_FRECUENTES } from '@/lib/ficha-expediente';
 import type { MovimientoPropuesto } from '@/lib/kayen/movimiento';
 import { NOMBRE_TIPO_MOVIMIENTO, opciones, type Adjunto, type Movimiento, type TipoMovimiento } from '@/lib/tipos';
+import { GASTOS } from '@/lib/saldoIA';
+import { confirmarGasto } from '@/lib/useSaldoIA';
 
 import { Desplegable, Item } from './secciones';
+import { Icono } from '@/components/Icono';
 import { color, radio } from './tema';
-import { Aviso, Boton, BotonBorrar, Campo, Rotulo, Selector, TextoSuave } from './ui';
+import { Aviso, Boton, BotonBorrar, Campo, estilos, Rotulo, Selector, TextoSuave } from './ui';
 import { VisorDocumento } from './VisorDocumento';
 
 export type NuevoMovimiento = { fecha: string; tipo: TipoMovimiento; titulo: string; descripcion: string | null; impulsa: boolean | null };
@@ -17,38 +21,41 @@ export type NuevoMovimiento = { fecha: string; tipo: TipoMovimiento; titulo: str
 type Guardar = (m: NuevoMovimiento, archivo: ArchivoAdjunto | null) => Promise<void>;
 
 export function FormMovimiento({ judicial, onGuardar }: { judicial: boolean; onGuardar: Guardar }) {
+  return <Desplegable titulo="Nuevo movimiento">{(cerrar) => <CargaManual judicial={judicial} onGuardar={onGuardar} onCerrar={cerrar} />}</Desplegable>;
+}
+
+/** El movimiento a mano, con su archivo. Se cierra al guardar o al cancelar. */
+export function CargaManual({ judicial, onGuardar, onCerrar }: { judicial: boolean; onGuardar: Guardar; onCerrar: () => void }) {
   const [archivo, setArchivo] = useState<ArchivoAdjunto | null>(null);
   return (
-    <Desplegable titulo="Nuevo movimiento">
-      {(cerrar) => {
-        const terminar = () => {
-          setArchivo(null);
-          cerrar();
-        };
-        return (
-          <CamposMovimiento
-            judicial={judicial}
-            onCancelar={terminar}
-            onGuardar={async (m) => {
-              await onGuardar(m, archivo);
-              terminar();
-            }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <Boton
-                titulo={archivo ? 'Cambiar adjunto' : 'Adjuntar archivo'}
-                variante="secundario"
-                chico
-                onPress={async () => {
-                  const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
-                  if (!r.canceled && r.assets[0]) setArchivo(comoAdjunto(r.assets[0]));
-                }}
-              />
-              {archivo ? <TextoSuave chico>{archivo.name}</TextoSuave> : null}
-            </View>
-          </CamposMovimiento>
-        );
+    <CamposMovimiento
+      judicial={judicial}
+      textoGuardar="Guardar actuación"
+      onCancelar={onCerrar}
+      onGuardar={async (m) => {
+        await onGuardar(m, archivo);
+        onCerrar();
       }}
-    </Desplegable>
+      pieDelDetalle={
+        <>
+          <Boton
+            titulo={archivo ? 'Cambiar adjunto' : 'Adjuntar PDF u otro archivo'}
+            icono="adjunto"
+            variante="texto"
+            chico
+            onPress={async () => {
+              const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
+              if (!r.canceled && r.assets[0]) setArchivo(comoAdjunto(r.assets[0]));
+            }}
+          />
+          {archivo ? (
+            <View style={{ flexShrink: 1 }}>
+              <TextoSuave chico>{archivo.name}</TextoSuave>
+            </View>
+          ) : null}
+        </>
+      }
+    />
   );
 }
 
@@ -73,6 +80,7 @@ export function SubirDocumento({ numero, judicial, onGuardar }: { numero: string
     const r = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true, multiple: false });
     if (r.canceled || !r.assets[0]) return;
     const a = comoAdjunto(r.assets[0]);
+    if (!(await confirmarGasto(GASTOS.movimiento))) return;
     limpiar();
     setArchivo(a);
     setLeyendo(true);
@@ -167,6 +175,7 @@ export function SelectorImpulso({ valor, onCambio }: { valor: boolean | null; on
 
 export function CamposMovimiento({
   judicial,
+  pieDelDetalle,
   inicial,
   textoGuardar = 'Guardar',
   onGuardar,
@@ -175,6 +184,8 @@ export function CamposMovimiento({
 }: {
   /** En un juicio se pregunta si el movimiento impulsa el proceso. */
   judicial: boolean;
+  /** Dentro del recuadro del detalle: el botón para adjuntar. */
+  pieDelDetalle?: React.ReactNode;
   inicial?: { fecha: string | null; tipo: TipoMovimiento; titulo: string; descripcion: string };
   textoGuardar?: string;
   onGuardar: (m: NuevoMovimiento) => Promise<void>;
@@ -207,16 +218,47 @@ export function CamposMovimiento({
 
   return (
     <>
-      <Selector etiqueta="Tipo" opciones={opciones(NOMBRE_TIPO_MOVIMIENTO)} valor={tipo} onCambio={(v) => v && setTipo(v)} />
-      <Campo etiqueta="Título" value={titulo} onChangeText={setTitulo} placeholder="Ej.: Traslado de la demanda" />
-      <Campo
-        etiqueta="Fecha"
-        value={fecha}
-        onChangeText={setFecha}
-        placeholder="dd/mm/aaaa"
-        keyboardType="numbers-and-punctuation"
-      />
-      <Campo etiqueta="Detalle (opcional)" value={descripcion} onChangeText={setDescripcion} multiline />
+      <Selector etiqueta="Tipo" opciones={opciones(NOMBRE_TIPO_MOVIMIENTO)} valor={tipo} onCambio={(v) => v && setTipo(v)} enTira />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Campo etiqueta="Título" value={titulo} onChangeText={setTitulo} placeholder={TITULOS_FRECUENTES[tipo][0]} />
+        </View>
+        <View style={{ width: 126 }}>
+          <Campo etiqueta="Fecha" value={fecha} onChangeText={setFecha} placeholder="dd/mm/aaaa" keyboardType="numbers-and-punctuation" />
+        </View>
+      </View>
+      {titulo.trim() ? null : (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {TITULOS_FRECUENTES[tipo].map((t) => (
+            <Pressable
+              key={t}
+              accessibilityRole="button"
+              accessibilityLabel={`Usar el título: ${t}`}
+              onPress={() => setTitulo(t)}
+              hitSlop={4}
+              style={({ pressed }) => ({ minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: radio.pildora, backgroundColor: color.primarioSuave, opacity: pressed ? 0.6 : 1 })}>
+              <Text style={{ fontSize: 13, fontWeight: '600', color: color.primario }}>{t}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {pieDelDetalle ? (
+        <View style={{ gap: 6 }}>
+          <Text style={estilos.etiqueta}>Detalle (opcional)</Text>
+          <View style={{ borderWidth: 1, borderColor: color.bordeFuerte, borderRadius: radio.chico, backgroundColor: color.superficie }}>
+            <TextInput
+              accessibilityLabel="Detalle (opcional)"
+              value={descripcion}
+              onChangeText={setDescripcion}
+              multiline
+              style={{ minHeight: 64, padding: 12, fontSize: 16, color: color.texto, textAlignVertical: 'top' }}
+            />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingHorizontal: 10, borderTopWidth: 1, borderTopColor: color.linea }}>{pieDelDetalle}</View>
+          </View>
+        </View>
+      ) : (
+        <Campo etiqueta="Detalle (opcional)" value={descripcion} onChangeText={setDescripcion} multiline />
+      )}
       {judicial ? (
         <SelectorImpulso valor={impulsa} onCambio={setImpulsa} />
       ) : null}
@@ -330,7 +372,7 @@ export function FilaAdjunto({ a, onError }: { a: Adjunto; onError: (e: string) =
   return (
     <View style={{ gap: 6 }}>
       <Pressable accessibilityRole="link" onPress={() => conEnlace((u) => Linking.openURL(u))}>
-        <Text style={{ color: color.primario, fontSize: 13, textDecorationLine: 'underline' }}>📎 {a.nombre}</Text>
+        <Text style={{ color: color.primario, fontSize: 13, textDecorationLine: 'underline' }}><Icono nombre="adjunto" tinta={color.primario} /> {a.nombre}</Text>
       </Pressable>
       {seVeAca ? (
         <View style={{ flexDirection: 'row' }}>

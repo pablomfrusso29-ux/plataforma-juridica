@@ -6,13 +6,16 @@ import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from
 import { AcordeonSumario } from '@/components/AcordeonSumario';
 import { abrirAparte } from '@/components/CitaVerificable';
 import { ElegirCaso } from '@/components/ElegirCaso';
-import { InsigniaTipo } from '@/components/InsigniaTipo';
+import { CopiarCita } from '@/components/biblioteca/CopiarCita';
+import { InsigniasDeFuente } from '@/components/biblioteca/Insignias';
+import { Buscador } from '@/components/Buscador';
 import { OriginalNorma } from '@/components/OriginalNorma';
 import { Pestanas } from '@/components/Pestanas';
 import { VocesDeFuente } from '@/components/SelectorVoces';
 import { color, noche, radio, toque } from '@/components/tema';
 import { Aviso, Boton, Cargando, Etiqueta, Pantalla, TextoSuave } from '@/components/ui';
 import { VisorDocumento } from '@/components/VisorDocumento';
+import { buscarEnNorma, citaDeArticulo, nombreDeArticulo } from '@/lib/articulosDeNorma';
 import { agregarAlCaso, citaFormal, obtenerFicha, sitioDe, type Articulo, type Ficha } from '@/lib/biblioteca';
 import { seVeAdentro } from '@/lib/citas';
 import { descargarCopia, useCopiaDelFallo, type CopiaDelFallo } from '@/lib/copiaFallo';
@@ -25,6 +28,9 @@ const ANCHO_DOS_COLUMNAS = 900;
 
 /** Ancho máximo del texto cuando no hay visor al lado, para que se lea bien. */
 const ANCHO_LECTURA = 1100;
+
+/** Con pocos artículos se ven todos de un vistazo. */
+const ARTICULOS_SIN_BUSCADOR = 8;
 
 export default function FichaDeFuente() {
   const { id, articulo } = useLocalSearchParams<{ id: string; articulo?: string }>();
@@ -105,7 +111,7 @@ export default function FichaDeFuente() {
       <View
         style={{
           paddingHorizontal: 24,
-          paddingBottom: 14,
+          paddingVertical: 14,
           backgroundColor: color.superficie,
           borderBottomWidth: 1,
           borderBottomColor: color.borde,
@@ -151,14 +157,10 @@ function Encabezado({ f, copia }: { f: Ficha; copia: CopiaDelFallo }) {
 
   return (
     <View style={{ gap: 10 }}>
-      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-        <View style={{ paddingTop: 6 }}>
-          <InsigniaTipo tipo={f.tipo} />
-        </View>
-        <Text selectable style={{ flex: 1, fontSize: 24, lineHeight: 30, fontWeight: '700', color: color.texto }}>
-          {f.titulo}
-        </Text>
-      </View>
+      <InsigniasDeFuente f={f} />
+      <Text selectable style={{ fontSize: 22, lineHeight: 28, fontWeight: '700', color: color.texto }}>
+        {f.titulo}
+      </Text>
       {f.organo ? <TextoSuave>{f.organo}</TextoSuave> : null}
       {identificacion ? <TextoSuave>{identificacion}</TextoSuave> : null}
       {f.norma ? (
@@ -250,6 +252,11 @@ function PanelAnalisis({
   const irAVoz = (voz: string) => router.navigate({ pathname: '/biblioteca', params: { voz } });
   const sitio = sitioDe(f.url);
   const esNorma = f.tipo === 'norma' && f.id.startsWith('n-');
+  const [busqueda, setBusqueda] = useState('');
+  // El que se vino a ver va primero, salvo que se busque otro.
+  const articulos = busqueda.trim()
+    ? buscarEnNorma(f.articulos, busqueda)
+    : [...f.articulos.filter((a) => a.id === buscado), ...f.articulos.filter((a) => a.id !== buscado)];
 
   return (
     <View style={{ borderWidth: 1, borderColor: color.borde, borderRadius: radio.medio, overflow: 'hidden' }}>
@@ -259,9 +266,21 @@ function PanelAnalisis({
       <View style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 14, gap: 10, backgroundColor: color.superficie }}>
         {esNorma ? (
           f.articulos.length > 0 ? (
-            [...f.articulos.filter((a) => a.id === buscado), ...f.articulos.filter((a) => a.id !== buscado)].map((a) => (
-              <ArticuloPlegable key={a.id} a={a} abiertoAlInicio={a.id === abierto} onAbrir={onAbrir} onVerOriginal={onVerOriginal} />
-            ))
+            <>
+              {f.articulos.length > ARTICULOS_SIN_BUSCADOR ? (
+                <View style={{ flexDirection: 'row', paddingTop: 10 }}>
+                  <Buscador etiqueta="Buscar un artículo en esta norma" valor={busqueda} onCambio={setBusqueda} ejemplo="Buscar en esta norma: número o palabra" />
+                </View>
+              ) : null}
+              {busqueda.trim() ? (
+                <Text accessibilityLiveRegion="polite" style={{ fontSize: 13, color: color.textoSuave }}>
+                  {articulos.length === 0 ? 'Ningún artículo coincide.' : `${articulos.length} de ${f.articulos.length} artículos`}
+                </Text>
+              ) : null}
+              {articulos.map((a) => (
+                <ArticuloPlegable key={a.id} a={a} norma={f.titulo} abiertoAlInicio={a.id === abierto} onAbrir={onAbrir} onVerOriginal={onVerOriginal} />
+              ))}
+            </>
           ) : (
             <TextoSuave>Todavía no está cargado el texto de los artículos.</TextoSuave>
           )
@@ -308,17 +327,20 @@ function PanelAnalisis({
 
 function ArticuloPlegable({
   a,
+  norma,
   abiertoAlInicio,
   onAbrir,
   onVerOriginal,
 }: {
   a: Articulo;
+  /** Título de la norma, para la cita. */
+  norma: string;
   abiertoAlInicio: boolean;
   onAbrir: (articuloId: string) => void;
   onVerOriginal?: (articuloId: string) => void;
 }) {
   const [abierto, setAbierto] = useState(abiertoAlInicio);
-  const nombre = a.orden === 0 ? 'Preámbulo' : `Art. ${a.numero}`;
+  const nombre = nombreDeArticulo(a);
   return (
     <View style={{ borderBottomWidth: 1, borderBottomColor: color.borde }}>
       <Pressable
@@ -342,11 +364,10 @@ function ArticuloPlegable({
           <Text selectable style={{ fontSize: 15, lineHeight: 22, color: color.texto }}>
             {a.texto_vigente ?? 'Sin texto cargado.'}
           </Text>
-          {onVerOriginal ? (
-            <View style={{ flexDirection: 'row' }}>
-              <Boton titulo="Ver en el original" variante="texto" chico onPress={() => onVerOriginal(a.id)} />
-            </View>
-          ) : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <CopiarCita cita={citaDeArticulo(a, norma)} de={nombre} />
+            {onVerOriginal ? <Boton titulo="Ver en el original" variante="texto" chico onPress={() => onVerOriginal(a.id)} /> : null}
+          </View>
         </View>
       ) : null}
     </View>

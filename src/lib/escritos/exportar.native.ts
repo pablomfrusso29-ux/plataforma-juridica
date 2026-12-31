@@ -1,7 +1,7 @@
 // Descarga del escrito en el teléfono: se genera el archivo y se abre el menú
 // de compartir (guardar en Archivos, mandar por WhatsApp o por mail).
 
-import { Packer } from 'docx';
+import { Packer, type Document } from 'docx';
 import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -14,8 +14,10 @@ async function compartir(uri: string, mimeType: string, uti: string) {
   await Sharing.shareAsync(uri, { mimeType, UTI: uti, dialogTitle: 'Guardar o enviar el escrito' });
 }
 
-export async function descargarWord(titulo: string, sumilla: string, cuerpo: string): Promise<void> {
-  const base64 = await Packer.toBase64String(documentoWord(sumilla, cuerpo));
+export const descargarWord = (titulo: string, sumilla: string, cuerpo: string) => descargarDocumento(titulo, documentoWord(sumilla, cuerpo));
+
+export async function descargarDocumento(titulo: string, documento: Document): Promise<void> {
+  const base64 = await Packer.toBase64String(documento);
   const archivo = new File(Paths.cache, nombreArchivo(titulo, 'docx'));
   if (archivo.exists) archivo.delete();
   archivo.create();

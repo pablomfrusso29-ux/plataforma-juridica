@@ -15,7 +15,7 @@
 
 import type { Fuente } from './calendario';
 
-export type TipoDias = 'habiles_judiciales' | 'habiles_administrativos';
+export type TipoDias = 'habiles_judiciales' | 'habiles_administrativos' | 'corridos';
 
 export type Fuero = 'administrativo' | 'contencioso' | 'civil';
 
@@ -69,6 +69,7 @@ export const NOMBRE_FUERO: Record<Fuero, string> = {
 export const NOMBRE_TIPO_DIAS: Record<TipoDias, string> = {
   habiles_judiciales: 'días hábiles judiciales',
   habiles_administrativos: 'días hábiles administrativos',
+  corridos: 'días corridos',
 };
 
 export const COMPUTO: Record<Fuero, ReglaComputo> = {
@@ -332,6 +333,26 @@ export const REGLAS: Regla[] = [
     tipoDias: 'habiles_judiciales',
     desde: 'la notificación',
     fuente: ley(133, 'art. 15', 28),
+  },
+  {
+    id: 'ca-vista-cautelar',
+    fuero: 'contencioso',
+    titulo: 'Contestar la vista o el traslado de una medida cautelar',
+    dias: 3,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación de la vista',
+    fuente: ley(133, 'art. 18', 29),
+    nota: 'Vencido el plazo, el tribunal resuelve la cautelar. Tramita por separado y no interrumpe el juicio principal (art. 18). Fijate si el despacho habilitó días, horas o la feria: en ese caso vence antes.',
+  },
+  {
+    id: 'ca-expedientes-administrativos',
+    fuero: 'contencioso',
+    titulo: 'Remitir los expedientes administrativos al tribunal (organismo demandado)',
+    dias: 10,
+    tipoDias: 'habiles_judiciales',
+    desde: 'que el organismo recibe el requerimiento',
+    fuente: ley(133, 'art. 29', 30),
+    nota: 'Si no se remiten, el tribunal puede estar a los hechos que expuso la parte actora para decidir si admite el proceso (art. 29).',
   },
 
   // Código Procesal Civil, Comercial, Laboral, Rural y Minero: Ley 147.

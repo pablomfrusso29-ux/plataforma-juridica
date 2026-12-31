@@ -13,6 +13,7 @@ import { color } from '@/components/tema';
 import { Aviso, Boton, Cargando, Etiqueta, Pantalla, TextoSuave, useEscritorio } from '@/components/ui';
 import { leerVista, VISTAS_CASO, type VistaCaso } from '@/lib/caso';
 import { caducidades, cronometroEnMarcha, detalleCaso, fuentesDeCaso, obtenerCaso } from '@/lib/datos';
+import { juntarRepetidos } from '@/lib/ficha-expediente';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
 import { NOMBRE_RESULTADO } from '@/lib/tipos';
 import { useAgendarPlazos } from '@/lib/useAgendarPlazos';
@@ -34,7 +35,7 @@ export default function FichaCaso() {
   }, casoId);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
 
-  useAgendarPlazos(datos?.problema ? [datos.problema] : [], () => (datos?.vencimientos ?? []).map((v) => v.titulo), recargar, setErrorAccion);
+  useAgendarPlazos(datos?.problema ? [datos.problema] : [], () => datos?.vencimientos ?? [], recargar, setErrorAccion);
 
   async function accion(f: () => Promise<unknown>) {
     setErrorAccion(null);
@@ -68,11 +69,13 @@ export default function FichaCaso() {
   }
 
   const caso = datos.caso;
-  const ficha: DatosFicha = { ...datos, caso };
+  // Un plazo que anotaron la cédula y el análisis se ve una sola vez.
+  const vencimientos = juntarRepetidos(datos.vencimientos);
+  const ficha: DatosFicha = { ...datos, caso, vencimientos };
   const problema = datos.problema;
   const hoy = hoyISO();
-  const proximo = datos.vencimientos.find((v) => !v.cumplido);
-  const pendientes = datos.vencimientos.filter((v) => !v.cumplido).length + datos.tareas.filter((t) => !t.hecha).length;
+  const proximo = vencimientos.find((v) => !v.cumplido);
+  const pendientes = vencimientos.filter((v) => !v.cumplido).length + datos.tareas.filter((t) => !t.hecha).length;
 
   const contenido: Record<VistaCaso, React.ReactNode> = {
     resumen: <Resumen datos={ficha} accion={accion} recargar={recargar} irA={irA} onError={setErrorAccion} />,
@@ -137,24 +140,18 @@ export default function FichaCaso() {
               <Boton titulo="Agregar documento" variante="secundario" chico onPress={() => irA('documentos')} />
             </>
           ) : null}
-          {problema ? (
-            <Boton
-              titulo="Redactar escrito"
-              chico
-              onPress={() =>
-                router.push({
-                  pathname: '/clientes/[clienteId]/consultas/[consultaId]/redactar',
-                  params: { clienteId, consultaId: problema.consulta_id, problemaId: problema.id },
-                })
-              }
-            />
-          ) : (
-            <Boton
-              titulo="Analizar un caso"
-              chico
-              onPress={() => router.push({ pathname: '/clientes/analizar', params: { clienteId, casoId } })}
-            />
-          )}
+          <Boton
+            titulo={problema ? 'Seguir el caso' : 'Empezar el análisis'}
+            chico
+            onPress={() =>
+              problema
+                ? router.push({
+                    pathname: '/clientes/[clienteId]/consultas/[consultaId]',
+                    params: { clienteId, consultaId: problema.consulta_id, problemaId: problema.id },
+                  })
+                : router.push({ pathname: '/clientes/analizar', params: { clienteId, casoId } })
+            }
+          />
         </>
       }>
       <Stack.Screen options={{ title: 'Caso' }} />

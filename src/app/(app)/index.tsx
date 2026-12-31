@@ -1,12 +1,17 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 
+import { QuedanPocos } from '@/components/Creditos';
 import { AvisosDeHoy } from '@/components/AvisarCliente';
 import { AvisosPortalesDeHoy } from '@/components/AvisosPortales';
+import { Calendario } from '@/components/Calendario';
 import { AlertasDeHoy, JuiciosSinControl } from '@/components/Caducidad';
+import { Pestanas } from '@/components/Pestanas';
+import { TarjetaNumero } from '@/components/TarjetaNumero';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, Cargando, Columnas, Etiqueta, Fila, Lista, Pantalla, Subtitulo, Tarjeta, TextoSuave, useEscritorio } from '@/components/ui';
+import { textoDelSeguimiento } from '@/lib/seguimiento-plazos';
 import {
   activarAvisos,
   avisosDisponibles,
@@ -17,21 +22,32 @@ import {
   sincronizarAvisos,
   type EstadoAvisos,
 } from '@/lib/avisos';
-import { agendaPendiente, caducidades, caducidadesParaAvisos, marcarTarea, marcarVencimiento, tareasPendientes, vencimientosParaAvisos, type JuicioConCaducidad } from '@/lib/datos';
-import { diasEntre, formatoCorto, formatoDiaSemana, formatoLargo, hoyISO } from '@/lib/fechas';
+import { agendaPendiente, caducidades, caducidadesParaAvisos, marcarTarea, marcarVencimiento, tareasPendientes, vencimientosParaAvisos, type JuicioConCaducidad, type TareaConCaso } from '@/lib/datos';
+import { diasEntre, formatoCorto, formatoDiaSemana, formatoLargo, hoyISO, marcaDeEntrada, sumarDias } from '@/lib/fechas';
+import { AVISO_COPIA } from '@/lib/ficha-expediente';
 import type { VencimientoConCaso } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
+type Vista = 'hoy' | 'calendario';
+/** Cuántos de los que vencen más adelante se ven en Hoy; el resto, en el calendario. */
+const MAS_ADELANTE = 4;
+
 export default function Hoy() {
+  const { vista: pedida, dia, agendado } = useLocalSearchParams<{ vista?: string; dia?: string; agendado?: string }>();
+  const vista: Vista = pedida === 'calendario' ? 'calendario' : 'hoy';
+  const verVista = (v: Vista) => router.setParams({ vista: v, dia: undefined, agendado: undefined });
   const hoy = hoyISO();
   const { datos, error, cargando, recargar } = useCarga(agendaPendiente);
 
   const juicios = useCarga(() => caducidades());
+  const tareas = useCarga(tareasPendientes);
 
   const lista = datos ?? [];
   const atrasados = lista.filter((v) => v.fecha < hoy);
   const deHoy = lista.filter((v) => v.fecha === hoy);
-  const semana = lista.filter((v) => v.fecha > hoy);
+  const finDeSemana = sumarDias(hoy, 7);
+  const semana = lista.filter((v) => v.fecha > hoy && v.fecha <= finDeSemana);
+  const despues = lista.filter((v) => v.fecha > finDeSemana);
 
   return (
     <Pantalla
@@ -40,41 +56,81 @@ export default function Hoy() {
       titulo="Hoy"
       acciones={
         <>
-          <Contador
-            numero={deHoy.length + atrasados.length}
-            texto={atrasados.length ? 'Vencen hoy o atrasados' : 'Vencen hoy'}
-            urgente
-          />
-          <Contador numero={semana.length} texto="Próximos 7 días" />
           <Boton
             titulo="Llegó una cédula"
+            icono="documento"
+            variante="secundario"
             chico
-            onPress={() => router.push({ pathname: '/cedula', params: { nueva: String(Date.now()) } })}
+            onPress={() => router.push({ pathname: '/cedula', params: { nueva: marcaDeEntrada() } })}
           />
-          <Boton titulo="Analizar un caso" variante="secundario" chico onPress={() => router.push('/clientes/analizar')} />
+          <Boton
+            titulo="Vencimiento"
+            accesible="Agregar vencimiento"
+            icono="sumar"
+            variante="secundario"
+            chico
+            onPress={() => router.push({ pathname: '/agregar-vencimiento', params: { nueva: marcaDeEntrada() } })}
+          />
+          <Boton titulo="Empezar caso o contrato" icono="sumar" chico onPress={() => router.push('/clientes/analizar')} />
         </>
-      }>
+      }
+      pestanas={
+        <Pestanas<Vista>
+          items={[
+            { id: 'hoy', titulo: 'Hoy' },
+            { id: 'calendario', titulo: 'Calendario' },
+          ]}
+          valor={vista}
+          onCambio={verVista}
+        />
+      }
+      vista={vista}>
+      <QuedanPocos />
       {error ? <Aviso texto={`No se pudo cargar la agenda: ${error}`} /> : null}
       {juicios.error ? <Aviso texto={`No se pudo revisar la caducidad de los juicios: ${juicios.error}`} /> : null}
       {cargando && !datos ? <Cargando /> : null}
+      {vista === 'calendario' ? (
+        <>
+          {agendado && dia ? <Aviso tono="primario" texto={`Quedó agendado para el ${formatoCorto(dia)}.`} /> : null}
+          {tareas.error ? <Aviso texto={`No se pudieron cargar las tareas: ${tareas.error}`} /> : null}
+          {datos ? <Calendario key={`${dia}-${agendado}`} vencimientos={datos} tareas={tareas.datos ?? []} juicios={juicios.datos ?? []} diaInicial={dia} /> : null}
+        </>
+      ) : null}
+      {vista === 'hoy' && datos ? (
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <TarjetaNumero
+            base={0}
+            rotulo="Atrasados"
+            valor={String(atrasados.length)}
+            icono="alerta"
+            fondo={atrasados.length ? color.peligroSuave : color.okFondo}
+            tinta={atrasados.length ? color.peligro : color.okFuerte}
+            tonoValor={atrasados.length ? color.peligro : undefined}
+          />
+          <TarjetaNumero base={0} rotulo="Vencen hoy" valor={String(deHoy.length)} icono="plazos" fondo={color.urgenteSuave} tinta={color.urgenteFuerte} tonoValor={deHoy.length ? color.urgente : undefined} />
+          <TarjetaNumero base={0} rotulo="Esta semana" valor={String(semana.length)} icono="hoy" />
+        </View>
+      ) : null}
 
-      <Columnas
+      {vista === 'hoy' ? <Columnas
         proporcion={2.4}
         izquierda={
           <>
-            {datos && lista.length === 0 ? (
+            {datos && lista.length === despues.length ? (
               <Tarjeta>
                 <Text style={{ fontSize: 16, fontWeight: '700', color: color.texto }}>Sin vencimientos esta semana</Text>
-                <TextoSuave>Al abrir un caso desde el análisis, su plazo se agenda solo. Los demás se cargan desde cada caso.</TextoSuave>
+                <TextoSuave>Al validar los problemas de un caso, su plazo se agenda solo. Los demás se cargan con «Vencimiento» o desde cada caso.</TextoSuave>
               </Tarjeta>
             ) : null}
             <Grupo titulo="Atrasados" lista={atrasados} hoy={hoy} onCambio={recargar} />
             <Grupo titulo="Vencen hoy" lista={deHoy} hoy={hoy} onCambio={recargar} />
             <AlertasDeHoy lista={juicios.datos ?? []} />
             <Grupo titulo="Esta semana" lista={semana} hoy={hoy} onCambio={recargar} />
+            <Grupo titulo="Más adelante" lista={despues.slice(0, MAS_ADELANTE)} hoy={hoy} onCambio={recargar} />
+            {despues.length > MAS_ADELANTE ? <Boton titulo={`Ver los ${despues.length} en el calendario`} variante="texto" chico onPress={() => verVista('calendario')} /> : null}
             <AvisosPortalesDeHoy />
             <AvisosDeHoy />
-            <TareasDeHoy />
+            <TareasDeHoy tareas={tareas} />
           </>
         }
         derecha={
@@ -86,7 +142,7 @@ export default function Hoy() {
             </TextoSuave>
           </>
         }
-      />
+      /> : null}
     </Pantalla>
   );
 }
@@ -189,8 +245,7 @@ function AvisosYCalendario({ agenda, juicios }: { agenda: VencimientoConCaso[] |
 const TAREAS_A_LA_VISTA = 5;
 
 /** «Para hacer»: las tareas pendientes de todos los casos abiertos. */
-function TareasDeHoy() {
-  const { datos, error, recargar } = useCarga(tareasPendientes);
+function TareasDeHoy({ tareas: { datos, error, recargar } }: { tareas: ReturnType<typeof useCarga<TareaConCaso[]>> }) {
   const [todas, setTodas] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   if (error) return <Aviso texto={`No se pudieron cargar las tareas: ${error}`} />;
@@ -246,27 +301,9 @@ function TareasDeHoy() {
   );
 }
 
-/** Dato destacado del encabezado; si hay algo que vence va en durazno, como el vencimiento del tablero. */
-function Contador({ numero, texto, urgente }: { numero: number; texto: string; urgente?: boolean }) {
-  const alerta = urgente && numero > 0;
-  const tinta = alerta ? color.urgente : color.texto;
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${texto}: ${numero}`}
-      style={{
-        borderRadius: radio.chico,
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        backgroundColor: alerta ? color.urgenteSuave : color.fondo,
-      }}>
-      <Text style={{ fontSize: 14, lineHeight: 19, color: tinta }}>{texto}</Text>
-      <Text style={{ fontSize: 20, lineHeight: 25, fontWeight: '700', color: tinta }}>{numero}</Text>
-    </View>
-  );
-}
+type EnAgenda = Awaited<ReturnType<typeof agendaPendiente>>[number];
 
-function Grupo({ titulo, lista, hoy, onCambio }: { titulo: string; lista: VencimientoConCaso[]; hoy: string; onCambio: () => void }) {
+function Grupo({ titulo, lista, hoy, onCambio }: { titulo: string; lista: EnAgenda[]; hoy: string; onCambio: () => void }) {
   if (lista.length === 0) return null;
   return (
     <Lista titulo={titulo}>
@@ -277,18 +314,21 @@ function Grupo({ titulo, lista, hoy, onCambio }: { titulo: string; lista: Vencim
   );
 }
 
-function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConCaso; hoy: string; onCambio: () => void }) {
+function FilaVencimiento({ v, hoy, onCambio }: { v: EnAgenda; hoy: string; onCambio: () => void }) {
   const escritorio = useEscritorio();
   const caso = v.casos;
   const exp = v.expedientes;
   const dif = diasEntre(hoy, v.fecha);
   const urgente = dif <= 0;
+  const vencido = dif < 0;
+  const alerta = vencido ? { fondo: color.peligroSuave, tinta: color.peligro } : { fondo: color.urgenteSuave, tinta: color.urgente };
   const etiqueta = dif < 0 ? `Venció hace ${-dif} ${-dif === 1 ? 'día' : 'días'}` : dif === 0 ? 'Vence hoy' : null;
   const [diaSemana] = formatoDiaSemana(v.fecha).split(' ');
 
   const cumplir = (
     <Boton
       titulo="Marcar como cumplido"
+      icono="hecho"
       variante={escritorio ? 'secundario' : 'texto'}
       chico
       onPress={async () => {
@@ -299,24 +339,7 @@ function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConCaso; hoy: str
   );
 
   return (
-    <Fila
-      onPress={
-        caso
-          ? () =>
-              router.push(
-                exp
-                  ? {
-                      pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]',
-                      params: { clienteId: caso.cliente_id, casoId: caso.id, id: exp.id },
-                    }
-                  : {
-                      pathname: '/clientes/[clienteId]/casos/[casoId]',
-                      params: { clienteId: caso.cliente_id, casoId: caso.id, vista: 'plazos' },
-                    },
-                { withAnchor: true },
-              )
-          : undefined
-      }>
+    <Fila onPress={() => router.push({ pathname: '/vencimiento', params: { id: v.id } })}>
       <View style={{ flexDirection: 'row', alignItems: escritorio ? 'center' : 'flex-start', gap: 14 }}>
         {/* La fecha, siempre en el mismo lugar para recorrer la lista de un vistazo. */}
         <View
@@ -325,12 +348,12 @@ function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConCaso; hoy: str
             alignItems: 'center',
             paddingVertical: 6,
             borderRadius: radio.chico,
-            backgroundColor: urgente ? color.urgenteSuave : color.fondo,
+            backgroundColor: urgente ? alerta.fondo : color.fondo,
           }}>
-          <Text style={{ fontSize: 20, lineHeight: 24, fontWeight: '700', color: urgente ? color.urgente : color.texto }}>
+          <Text style={{ fontSize: 20, lineHeight: 24, fontWeight: '700', color: urgente ? alerta.tinta : color.texto }}>
             {Number(v.fecha.slice(8))}
           </Text>
-          <Text style={{ fontSize: 13, lineHeight: 17, color: urgente ? color.urgente : color.textoSuave }}>{diaSemana}</Text>
+          <Text style={{ fontSize: 13, lineHeight: 17, color: urgente ? alerta.tinta : color.textoSuave }}>{diaSemana}</Text>
         </View>
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '700', color: color.texto }}>{v.titulo}</Text>
@@ -345,9 +368,11 @@ function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConCaso; hoy: str
               {[exp.organismo, exp.numero && `Exp. ${exp.numero}`].filter(Boolean).join(' · ') || exp.caratula}
             </TextoSuave>
           ) : null}
+          {textoDelSeguimiento(v) ? <TextoSuave chico>{textoDelSeguimiento(v)}</TextoSuave> : null}
+          {v.copias.length > 0 ? <TextoSuave chico>{AVISO_COPIA}.</TextoSuave> : null}
           {!escritorio ? (
             <>
-              {etiqueta ? <Etiqueta texto={etiqueta} tono="urgente" /> : null}
+              {etiqueta ? <Etiqueta texto={etiqueta} tono={vencido ? 'peligro' : 'urgente'} /> : null}
               {cumplir}
             </>
           ) : null}
@@ -356,7 +381,7 @@ function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConCaso; hoy: str
           <>
             {etiqueta ? (
               <View>
-                <Etiqueta texto={etiqueta} tono="urgente" />
+                <Etiqueta texto={etiqueta} tono={vencido ? 'peligro' : 'urgente'} />
               </View>
             ) : null}
             {cumplir}

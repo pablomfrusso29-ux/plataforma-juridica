@@ -2,8 +2,14 @@
 // cómo se pasa al calculador de plazos. Sin dependencias de Supabase para
 // poder probarlo con node.
 
+import type { PlazoIA } from '../../../supabase/functions/_shared/plazos-leidos';
+
+import type { ArchivoDeKayen } from '../kayen/enlace';
 import { aISO, desdeISO } from '../plazos/fechas';
+import { tienePlazos, type JurisdiccionConPlazos } from '../plazos/jurisdicciones';
+import { buscarPlazo } from '../plazos/regimenes';
 import { REGLAS, type Fuero, type Regla } from '../plazos/reglas';
+import { conLosQueFaltan, leerPlazos, type PlazoLeido } from './plazos-leidos';
 
 export type MedioNotificacion = 'cedula_papel' | 'electronica' | 'otro' | 'no_se_sabe';
 
@@ -12,6 +18,9 @@ export type LecturaIA = {
   es_notificacion: boolean;
   medio: MedioNotificacion;
   fecha_notificacion: string;
+  /** Solo en las electrónicas. Falta en la versión anterior de la función. */
+  fecha_disponible?: string;
+  jurisdiccion?: string;
   fecha_emision: string;
   tribunal: string;
   caratula: string;
@@ -23,14 +32,25 @@ export type LecturaIA = {
   por_que_regla: string;
   fragmentos: string[];
   observaciones: string;
+  /** Todos los que fija. Falta en la versión anterior de la función. */
+  plazos?: PlazoIA[];
 };
 
-/** Lo que la pantalla de plazos usa: validado contra las reglas y el calendario. */
+/** Lo que usa «Llegó una cédula»: validado contra las reglas y el calendario. */
 export type LecturaCedula = {
   fechaNotificacion: string | null;
+  /** Día en que la electrónica quedó disponible, si el documento lo dice. */
+  fechaDisponible: string | null;
   fechaEmision: string | null;
+  /** De qué justicia es. Null si no se sabe. */
+  jurisdiccion: JurisdiccionConPlazos | null;
+  /** Plazo de Tierra del Fuego que encaja. */
   regla: Regla | null;
+  /** Plazo de otra jurisdicción que encaja, con el régimen al que pertenece. */
+  reglaDeOtra: { id: string; titulo: string; regimenId: string } | null;
   fuero: Fuero | null;
+  electronica: boolean;
+  medio: MedioNotificacion;
   datos: { etiqueta: string; valor: string }[];
   /** Lo mismo que `datos`, para crear o encontrar el expediente. */
   expediente: { caratula: string; numero: string; organismo: string };
@@ -38,16 +58,16 @@ export type LecturaCedula = {
   plazoEnDocumento: string;
   porQueRegla: string;
   fragmentos: string[];
+  /** A quién va dirigida, sin lo que va entre paréntesis. */
+  destinatario: string;
+  /** Lo que la cédula de Kayen acompaña como enlace. */
+  archivos: ArchivoDeKayen[];
   avisos: string[];
+  /** Todos los plazos que fija, también los que cumple otro y los que no se entendieron. */
+  plazos: PlazoLeido[];
+  /** Lo que comentó la IA, para mirar si hace falta. */
+  observaciones: string;
 };
-
-/**
- * Reglas que se mandan al servidor para que la IA elija una (no calcula nada).
- * Los plazos de la Administración para resolver no nacen de una cédula.
- */
-export function reglasParaLeer(): { id: string; fuero: Fuero; titulo: string; desde: string }[] {
-  return REGLAS.filter((r) => !r.obligado).map((r) => ({ id: r.id, fuero: r.fuero, titulo: r.titulo, desde: r.desde }));
-}
 
 function fechaValida(v: string | undefined | null): string | null {
   const t = (v ?? '').trim();
@@ -55,13 +75,15 @@ function fechaValida(v: string | undefined | null): string | null {
   return aISO(desdeISO(t)) === t ? t : null;
 }
 
-const txt = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+// La IA a veces copia un signo que no se puede mostrar.
+const txt = (v: unknown) => (typeof v === 'string' ? v.replace(/[\p{Cc}\p{Co}\p{Cn}\uFFFD]+/gu, ' ').replace(/ {2,}/g, ' ').trim() : '');
 
 export const AVISO_FECHA =
   'Confirmá la fecha de notificación con la constancia del diligenciamiento antes de agendar: la IA puede leer mal una fecha.';
 
-export const AVISO_ELECTRONICA =
-  'Notificación electrónica: el momento en que se tiene por notificada lo fija la reglamentación del Superior Tribunal de Justicia de Tierra del Fuego, que la app todavía no tiene cargada. Verificalo antes de tomar esta fecha.';
+/** Donde la app no tiene cargada la reglamentación (la Ciudad y la vía administrativa), no cita ninguna. */
+export const AVISO_ELECTRONICA_DE_OTRA =
+  'Notificación electrónica: la app no tiene cargada la regla que fija cuándo se tiene por notificada. Verificala antes de tomar esta fecha.';
 
 export const AVISO_COMUN =
   'Si el plazo es común a varias partes, corre desde la última notificación (Ley 147, art. 168).';
@@ -85,14 +107,26 @@ export function interpretarLectura(ia: LecturaIA, hoy: string): LecturaCedula {
     avisos.push('La fecha de notificación leída es posterior a hoy. Cargala a mano.');
     fechaNotificacion = null;
   }
-  if (!fechaNotificacion) avisos.push('No se pudo leer la fecha de notificación.');
+  let fechaDisponible = ia.medio === 'electronica' ? fechaValida(ia.fecha_disponible) : null;
+  if (fechaDisponible && fechaDisponible > hoy) fechaDisponible = null;
   const fechaEmision = fechaValida(ia.fecha_emision);
+  if (!fechaNotificacion && !fechaDisponible) {
+    avisos.push(
+      ia.medio === 'electronica'
+        ? 'La cédula no dice qué día quedó disponible. Fijate en el sistema y poné la fecha abajo.'
+        : 'La cédula no tiene escrito el día de entrega. Poné abajo el día en que la recibiste.',
+    );
+  }
+  if (/sin efecto\b.{0,40}\bnotificaci[oó]n/i.test(txt(ia.que_se_notifica))) {
+    avisos.push('Deja sin efecto una notificación anterior. Si ya la agendaste, revisá ese vencimiento.');
+  }
 
   const regla = REGLAS.find((r) => r.id === ia.regla_id) ?? null;
-  if (!regla) avisos.push('Ningún plazo cargado encaja con seguridad. Elegilo vos o usá «Otro plazo».');
-
-  if (ia.medio === 'electronica') avisos.push(AVISO_ELECTRONICA);
-  if (txt(ia.observaciones)) avisos.push(`Observaciones de la lectura: ${txt(ia.observaciones)}`);
+  const otra = regla ? null : buscarPlazo(ia.regla_id);
+  const reglaDeOtra = otra ? { id: otra.regla.id, titulo: otra.regla.titulo, regimenId: otra.regimen.id } : null;
+  // Si el plazo es de una justicia y la cédula de otra, algo se leyó mal: manda la cédula.
+  const leida = ia.jurisdiccion && tienePlazos(ia.jurisdiccion) ? ia.jurisdiccion : null;
+  const jurisdiccion = leida ?? otra?.regimen.jurisdiccion ?? (regla ? 'tdf' : null);
 
   const datos = [
     { etiqueta: 'Tribunal u organismo', valor: txt(ia.tribunal) },
@@ -103,17 +137,39 @@ export function interpretarLectura(ia: LecturaIA, hoy: string): LecturaCedula {
 
   return {
     fechaNotificacion,
+    fechaDisponible,
     fechaEmision,
+    jurisdiccion,
     regla,
-    fuero: regla?.fuero ?? null,
+    reglaDeOtra,
+    fuero: regla?.fuero ?? (reglaDeOtra ? 'civil' : null),
+    electronica: ia.medio === 'electronica',
+    medio: ia.medio,
     datos,
     expediente: { caratula: txt(ia.caratula), numero: txt(ia.numero_expediente), organismo: txt(ia.tribunal) },
     queSeNotifica: txt(ia.que_se_notifica),
     plazoEnDocumento: txt(ia.plazo_en_documento),
-    porQueRegla: regla ? txt(ia.por_que_regla) : '',
+    porQueRegla: regla || reglaDeOtra ? txt(ia.por_que_regla) : '',
     fragmentos: Array.isArray(ia.fragmentos) ? ia.fragmentos.map(txt).filter(Boolean).slice(0, 6) : [],
-    avisos: [...avisos, AVISO_FECHA, AVISO_COMUN],
+    destinatario: txt(ia.destinatario).replace(/\s*\([^)]*\)/g, '').trim(),
+    archivos: [],
+    avisos: [...avisos, ...(fechaNotificacion || fechaDisponible ? [AVISO_FECHA] : []), AVISO_COMUN],
+    plazos: conLosQueFaltan(leerPlazos(ia.plazos), [ia.que_se_notifica, ia.plazo_en_documento, ...(Array.isArray(ia.fragmentos) ? ia.fragmentos : [])].map(txt)),
+    observaciones: txt(ia.observaciones),
   };
+}
+
+/**
+ * No se leyó ningún plazo. `aparte`: falta leer la resolución que acompaña a la
+ * cédula. `ninguno`: se leyó con otros archivos y tampoco está. Si se propuso
+ * uno por el tipo de notificación, alcanza salvo que haya resoluciones
+ * enlazadas sin leer (`sinLeer`): pueden fijar otros.
+ */
+export function plazoQueFalta(l: LecturaCedula, leidos: number, sinLeer: number): 'aparte' | 'ninguno' | null {
+  if (l.plazos.length > 0 || l.plazoEnDocumento) return null;
+  if (sinLeer > 0) return 'aparte';
+  if (l.regla || l.reglaDeOtra) return null;
+  return leidos > 1 ? 'ninguno' : 'aparte';
 }
 
 const TABLA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -156,3 +212,8 @@ export function mimeDeCedula(nombre: string, mime: string | null): string | null
 }
 
 export const MAX_BYTES_CEDULA = 10 * 1024 * 1024;
+
+/** Los avisos que valen para el expediente: los que citan normas de Tierra del Fuego no van en otra provincia. */
+export function avisosPara(avisos: string[], esDeTdf: boolean): string[] {
+  return esDeTdf ? avisos : avisos.filter((a) => a !== AVISO_COMUN);
+}

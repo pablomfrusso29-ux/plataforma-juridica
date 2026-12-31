@@ -27,6 +27,7 @@
 
 import Anthropic from 'npm:@anthropic-ai/sdk@1';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 
 // --- Pedido a Deepgram y lectura de su respuesta ----------------------------
 
@@ -201,21 +202,6 @@ async function colegasDe(admin: SupabaseClient, userId: string): Promise<string[
 
 // --- Cupos y registro de uso (ver 20261230000000_cupos_ia.sql) ---------------
 
-const NOMBRE_GRUPO: Record<string, string> = {
-  analisis: 'análisis y búsquedas de fuentes',
-  cedula: 'lecturas de cédulas',
-  audio: 'minutos de audio',
-};
-
-/** Mensaje de error si el usuario agotó el cupo del mes, o null si puede seguir. */
-async function cupoAgotado(admin: SupabaseClient, userId: string, grupo: 'analisis' | 'cedula' | 'audio'): Promise<string | null> {
-  const { data, error } = await admin.rpc('cupo_de', { p_user_id: userId });
-  if (error || !Array.isArray(data)) return null; // sin la migración, no se limita
-  const fila = (data as { grupo: string; limite: number | null; queda: number | null }[]).find((f) => f.grupo === grupo);
-  if (!fila || fila.limite === null || fila.queda === null || Number(fila.queda) > 0) return null;
-  return `Llegaste al cupo mensual del plan gratuito (${fila.limite} ${NOMBRE_GRUPO[grupo]}). Se renueva el primer día del mes.`;
-}
-
 type Uso = { input_tokens?: number | null; output_tokens?: number | null; server_tool_use?: { web_search_requests?: number | null } | null };
 
 async function registrarUso(
@@ -252,6 +238,8 @@ Deno.serve(async (req) => {
   const { data: usuario, error: errorUsuario } = await admin.auth.getUser(token);
   if (errorUsuario || !usuario.user) return responder(401, { error: 'La sesión no es válida. Volvé a ingresar.' });
   const userId = usuario.user.id;
+  const falta = await faltaDosPasos(admin, token, usuario.user);
+  if (falta) return responder(403, { error: falta });
   const colegas = await colegasDe(admin, userId);
 
   let entrevistaId: string | undefined;
@@ -275,7 +263,7 @@ Deno.serve(async (req) => {
 
   const { data: entrevista, error: errorLectura } = await admin
     .from('entrevistas')
-    .select('id, storage_path, consentimiento_cliente, consentimiento_fecha, estado, transcripcion')
+    .select('id, consulta_id, storage_path, consentimiento_cliente, consentimiento_fecha, estado, transcripcion')
     .eq('id', entrevistaId)
     .in('user_id', colegas)
     .maybeSingle();
@@ -296,6 +284,10 @@ Deno.serve(async (req) => {
       // A esta corrida no le alcanza el tiempo: que lo tome otra.
       if (tiempoRestante() < 180_000) return responder(503, { error: 'Sin tiempo para el resumen.' });
     }
+    if (accion === 'resumir') {
+      const tope = await pedirIA(admin, userId, { accion: 'resumir', grupo: null, consultaId: entrevista.consulta_id });
+      if (tope) return responder(429, { error: tope });
+    }
     if (!(await tomarResumen(admin, entrevistaId, accion === 'resumir_seguir' ? desde : undefined))) {
       return responder(409, { error: 'El resumen ya se está generando.' });
     }
@@ -303,8 +295,8 @@ Deno.serve(async (req) => {
   }
 
   if (entrevista.estado === 'lista') return responder(409, { error: 'La entrevista ya está transcripta.' });
-  const agotado = await cupoAgotado(admin, userId, 'audio');
-  if (agotado) return responder(429, { error: agotado });
+  const tope = await pedirIA(admin, userId, { accion: 'transcribir', grupo: 'audio', consultaId: entrevista.consulta_id });
+  if (tope) return responder(429, { error: tope });
 
   const claveDeepgram = Deno.env.get('DEEPGRAM_API_KEY');
   if (!claveDeepgram) {
@@ -418,7 +410,7 @@ async function transcribir(
 
 const MODELO_RESUMEN = 'claude-opus-5-5';
 
-const INSTRUCCIONES_RESUMEN = `Sos asistente de un estudio jurídico de Tierra del Fuego, Argentina.
+const INSTRUCCIONES_RESUMEN = `Sos asistente de un estudio jurídico argentino.
 Te paso la transcripción automática de una entrevista entre un abogado y su cliente, de un audio que el cliente le mandó al abogado (por ejemplo, por WhatsApp) contando su problema, o de un resumen que el abogado dictó después de la entrevista. La transcripción separa a las personas como "Hablante 1", "Hablante 2", etc., puede tener errores de reconocimiento y a veces corta mal los turnos.
 
 Escribí un resumen para la carpeta del caso, en español rioplatense, claro y sin adornos, con estas secciones en este orden. Cada título va solo en su línea, terminado en dos puntos:

@@ -12,6 +12,7 @@ import {
   descripcionRegla,
   enItems,
   plazoCortoPorConfirmar,
+  plazoDelProblema,
   errorDelTablero,
   huecosDelTablero,
   estadoSeccion,
@@ -21,7 +22,8 @@ import {
     type Apartado,
   type Seccion as IdSeccion,
 } from '@/lib/tablero';
-import { buscarRegla, calcularPlazo, verboPlazo } from '@/lib/plazos';
+import { verboPlazo } from '@/lib/plazos';
+import { NOMBRE_JURISDICCION } from '@/lib/portales/portales';
 import {
   CLASES_FUENTE,
   NOMBRE_CAMINO,
@@ -270,7 +272,7 @@ function FilaFuente({ f, acciones }: { f: FuenteProblema; acciones: AccionesFuen
       <Text style={{ fontSize: 15, lineHeight: 21, color: color.texto }}>{f.por_que}</Text>
       <Text style={{ fontSize: 13, lineHeight: 18, color: color.textoSuave }}>
         {f.cotejada_el !== undefined && f.decision !== 'descartada' ? (
-          <Text style={{ fontWeight: '700', color: f.cotejada_el ? color.ok : color.urgente }}>{f.cotejada_el ? '✓ Cotejada' : 'Sin cotejar'} · </Text>
+          <Text style={{ fontWeight: '700', color: f.cotejada_el ? color.ok : color.urgente }}>{f.cotejada_el ? 'Cotejada' : 'Sin cotejar'} · </Text>
         ) : null}
         {f.decision === 'aceptada' ? <Text style={{ fontWeight: '700', color: color.ok }}>Aceptada · </Text> : null}
         {sub.join(' · ')}
@@ -302,7 +304,8 @@ export function AccionesDeFuente({ f, acciones }: { f: FuenteProblema; acciones:
       <View style={[estilos.fila, { gap: 6 }]}>
         {!descartada && f.cotejada_el !== undefined ? (
           <Boton
-            titulo={f.cotejada_el ? '✓ Cita cotejada. Desmarcar' : 'Marcar cita cotejada'}
+            titulo={f.cotejada_el ? 'Cita cotejada. Desmarcar' : 'Marcar cita cotejada'}
+            icono={f.cotejada_el ? 'bien' : undefined}
             variante={f.cotejada_el ? 'secundario' : 'primario'}
             chico
             cargando={cotejando}
@@ -406,20 +409,15 @@ function SeccionFuentes({
 function SeccionPlazos({ p }: { p: Problema }) {
   const s = p.plazo_sugerido;
   const [fechaTexto, setFechaTexto] = useState('');
-  const regla = s?.regla_id ? (buscarRegla(s.regla_id) ?? null) : null;
   const notificacion = s?.notificacion ?? leerFecha(fechaTexto);
-  let vencimiento: string | null = null;
-  let avisos: string[] = [];
-  const corto = plazoCortoPorConfirmar({ plazo_sugerido: s ? { ...s, notificacion } : null });
-  if (regla && notificacion) {
-    try {
-      const r = calcularPlazo({ notificacion, dias: regla.dias, fuero: regla.fuero, tipoDias: regla.tipoDias });
-      vencimiento = r.vencimiento;
-      avisos = r.avisos;
-    } catch {
-      vencimiento = null;
-    }
-  }
+  const conFecha = { plazo_sugerido: s ? { ...s, notificacion } : null };
+  const plazo = plazoDelProblema(conFecha);
+  const corto = plazoCortoPorConfirmar(conFecha);
+  const regla = plazo?.regla ?? null;
+  const vencimiento = plazo?.resultado?.vencimiento ?? null;
+  const avisos = plazo?.resultado?.avisos ?? [];
+  // Fuera de Tierra del Fuego hay cosas que el cálculo no resuelve solo: van siempre.
+  const controles = plazo && plazo.regimen.jurisdiccion !== 'tdf' ? [`${NOMBRE_JURISDICCION[plazo.regimen.jurisdiccion]}: ${plazo.regimen.nombre}.`, ...(plazo.regla.nota ? [plazo.regla.nota] : []), ...plazo.regimen.avisos] : [];
   return (
     <View style={{ gap: 8 }}>
       {regla ? (
@@ -456,7 +454,7 @@ function SeccionPlazos({ p }: { p: Problema }) {
               inputMode="numeric"
             />
           )}
-          {avisos.slice(0, 2).map((a, i) => (
+          {[...avisos.slice(0, 2), ...controles.filter((c) => !avisos.slice(0, 2).includes(c))].map((a, i) => (
             <TextoSuave key={i} chico>
               {a}
             </TextoSuave>
