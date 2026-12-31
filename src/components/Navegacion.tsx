@@ -7,6 +7,7 @@ import type { ComponentProps } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Contador, ContadorDelEncabezado } from './Creditos';
 import { color, noche, radio } from './tema';
 import { useEscritorio } from './ui';
 
@@ -54,6 +55,7 @@ export function BarraPrincipal(props: PropsBarra) {
           </Pressable>
         );
       })}
+      <Contador alCostado />
     </ScrollView>
   );
 }
@@ -71,6 +73,7 @@ export function useOpcionesEncabezado() {
     headerTitleStyle: { color: '#FFFFFF', fontSize: 16 },
     headerShadowVisible: false,
     headerBackTitle: 'Volver',
+    headerRight: () => <ContadorDelEncabezado />,
     contentStyle: { backgroundColor: color.fondo },
   } as const;
 }

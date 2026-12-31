@@ -27,6 +27,8 @@ import { formatoCorto } from '@/lib/fechas';
 import { camposUsados, rellenar } from '@/lib/escritos/rellenar';
 import { rutaPorBloques } from '@/lib/escritos/por-bloques';
 import { useCarga } from '@/lib/useCarga';
+import { GASTOS } from '@/lib/saldoIA';
+import { confirmarGasto } from '@/lib/useSaldoIA';
 
 const modeloId = (guardado: string | undefined, pedido: string | undefined) => guardado ?? pedido ?? '';
 
@@ -256,7 +258,9 @@ function Editor({
                 chico
                 cargando={ocupado === 'ia'}
                 deshabilitado={!valores.regla_id || !valores[campoPedido.clave]?.trim() || !!ocupado}
-                onPress={() => hacer('ia', redactar)}
+                onPress={async () => {
+                  if (await confirmarGasto(GASTOS.recursoSimple)) await hacer('ia', redactar);
+                }}
               />
             ) : null}
             <Boton

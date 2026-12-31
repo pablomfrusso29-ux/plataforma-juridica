@@ -13,6 +13,8 @@ import { useAuth } from '@/lib/auth';
 import { MAX_BYTES_AUDIO, mimeDeAudio, subirEntrevista } from '@/lib/datos';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
 import { NOMBRE_ESTADO_ENTREVISTA, type Consulta, type Entrevista } from '@/lib/tipos';
+import { GASTOS } from '@/lib/saldoIA';
+import { confirmarGasto } from '@/lib/useSaldoIA';
 
 import { Caja } from './piezas';
 
@@ -69,8 +71,9 @@ export function CargarRelato({
     setArchivo({ uri: a.uri, nombre: a.name, mime });
   }
 
-  const guardarAudio = (x: Audio) =>
-    subir(async () => {
+  const guardarAudio = async (x: Audio) => {
+    if (!(await confirmarGasto(GASTOS.audio))) return;
+    await subir(async () => {
       if (!sesion) throw new Error('La sesión venció. Volvé a ingresar.');
       const hoy = hoyISO();
       const r = await subirEntrevista({
@@ -90,6 +93,7 @@ export function CargarRelato({
       setForma('escribir');
       if (r.errorTranscripcion) throw new Error(r.errorTranscripcion);
     });
+  };
 
   const formas: { id: Forma; titulo: string; detalle: string }[] = [
     ...(sePuedeGrabar() ? [{ id: 'grabar' as const, titulo: 'Grabar la entrevista', detalle: 'Con el micrófono de la computadora.' }] : []),

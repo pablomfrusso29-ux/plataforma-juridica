@@ -8,6 +8,8 @@ import type { LecturaCedula } from '@/lib/cedula/lectura';
 import type { ArchivoCompartido } from '@/lib/compartido';
 import { leerCedula } from '@/lib/datos';
 import { formatoCorto } from '@/lib/fechas';
+import { GASTOS } from '@/lib/saldoIA';
+import { confirmarGasto } from '@/lib/useSaldoIA';
 
 /**
  * «Subí la cédula»: la IA del servidor lee la cédula (PDF o foto) y la
@@ -29,6 +31,7 @@ export function SubirCedula({
   const yaLeido = useRef(false);
 
   async function leer(a: ArchivoCompartido) {
+    if (!(await confirmarGasto(GASTOS.cedula))) return;
     setError(null);
     setLeyendo(true);
     setNombre(a.name);

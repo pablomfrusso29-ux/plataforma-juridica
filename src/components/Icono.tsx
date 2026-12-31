@@ -39,6 +39,7 @@ const IONICONS = {
   guardado: 'bookmark',
   novedades: 'newspaper-outline',
   respaldo: 'save-outline',
+  creditos: 'flash-outline',
 } satisfies Record<string, ComponentProps<typeof Ionicons>['name']>;
 
 const MATERIAL = {

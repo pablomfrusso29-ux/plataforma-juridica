@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 import { Text, View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CuidarSaldo } from '@/components/Creditos';
 import { Icono, type NombreIcono } from '@/components/Icono';
 import { BarraPrincipal, EstadoClaro } from '@/components/Navegacion';
 import { color, noche } from '@/components/tema';
@@ -19,6 +20,7 @@ export default function AppLayout() {
   return (
     <>
       <EstadoClaro />
+      <CuidarSaldo />
       {process.env.EXPO_PUBLIC_COPIA ? (
         <View style={{ backgroundColor: '#FFE9B8', paddingHorizontal: 14, paddingVertical: 5, paddingTop: insets.top + 5 }}>
           <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '600', color: '#5C3D00' }}>
@@ -81,6 +83,8 @@ export default function AppLayout() {
         <Tabs.Screen name="avisar" options={{ href: null }} />
         {/* Avisos por correo de los portales: se abre desde Hoy o desde Cuenta. */}
         <Tabs.Screen name="avisos-portales" options={{ href: null }} />
+        {/* Créditos de IA: se abre desde el contador. */}
+        <Tabs.Screen name="creditos" options={{ href: null }} />
         {/* Panel de administración: se abre desde Cuenta, si la persona administra. */}
         <Tabs.Screen name="administracion" options={{ href: null }} />
       </Tabs>

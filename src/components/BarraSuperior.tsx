@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Contador } from './Creditos';
 import { Icono } from './Icono';
 import { color, noche, radio } from './tema';
 import { useEscritorio } from './ui';
@@ -36,6 +37,7 @@ export function BarraSuperior({ titulo, bajada, children }: { titulo: string; ba
         ) : null}
       </View>
       {children}
+      {ancha ? null : <Contador />}
     </View>
   );
 }
