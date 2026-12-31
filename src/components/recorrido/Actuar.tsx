@@ -4,7 +4,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PanelDocumento } from '@/components/CitaVerificable';
@@ -14,22 +14,26 @@ import { Enlace, Item } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Campo, Cargando, Selector, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { leerEscrito } from '@/lib/argumentos';
 import { nombreConFecha } from '@/lib/citas';
 import { acortarCitas } from '@/lib/citas-cortas';
 import { conPedidoNuevo, eleccionGuardada, LARGO_PEDIDO, type Eleccion } from '@/lib/como-se-hace';
 import { controlarEscrito } from '@/lib/control-escrito';
-import { borrarEscritoProblema, datosParaCompletar, guardarEscritoProblema, obtenerEscritoProblema } from '@/lib/datos';
+import { borrarEscritoProblema, datosParaCompletar, guardarDecisionesDelDialogo, guardarEscritoProblema, obtenerEscritoProblema } from '@/lib/datos';
 import { comoLlamaAlCliente, completarDatos, DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto } from '@/lib/escritos/completar';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { hoyISO } from '@/lib/fechas';
 import type { Liquidacion } from '@/lib/liquidacion';
 import { enContraParaAvisar } from '@/lib/pedido-escrito';
 import { AVISO_PROYECTO, MARCA_FALTA } from '@/lib/redaccion';
-import type { FuenteProblema, Problema } from '@/lib/tipos';
+import { gastoDeEscrito } from '@/lib/saldoIA';
+import type { FuenteProblema, MensajeDialogo, Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
 import { avisoDeIncompleto, esAvisoDeIncompleto, partesQueFaltan } from '../../../supabase/functions/_shared/completo';
+import { aplicarCambio, deshacerCambio, loQueQuedoViejo, parrafosDe, puntoDe, type Cambio } from '../../../supabase/functions/_shared/dialogo';
 
+import { AbrirCharla, Charla, Desplazable, HojaDeCharla, useDialogo } from './Dialogo';
 import { Caja, Negrita, Parrafo } from './piezas';
 
 const DATOS_A_LA_VISTA = 6;
@@ -76,6 +80,11 @@ export function Escrito({
   const [todosLosAvisos, setTodosLosAvisos] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
+  const dialogo = useDialogo(p.id, escritoId);
+  const [costado, setCostado] = useState<'revisar' | 'hablar'>('revisar');
+  /** El renglón del punto del que se habla; null: todo el escrito. */
+  const [marcado, setMarcado] = useState<number | null>(null);
+  const { height } = useWindowDimensions();
 
   // Mientras el servidor redacta, consultar cada 4 segundos.
   useEffect(() => {
@@ -148,6 +157,8 @@ export function Escrito({
     // El de incompleto se rehace arriba, sobre el texto de ahora.
     ...e.faltantes.filter((x) => !sinVerificar.includes(x) && !esAvisoDeIncompleto(x)),
   ];
+  // Lo corregido a mano y sin guardar, contra lo que estaba: avisa dónde quedó el dato viejo.
+  const viejos = texto === null || presentado ? [] : loQueQuedoViejo(completarDatos(redactado, cargados || {}, comoLlamaAlCliente(e)).texto, texto);
   const deUnaVez = completado.sinCargar;
   const porRenglon = ancha ? 80 : 34;
   const renglones = actual.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / porRenglon)), 0);
@@ -157,6 +168,72 @@ export function Escrito({
     await recargar();
     setTexto(null);
   }
+
+  // --- La charla ---
+  const conCharla = !presentado && !!dialogo.turnos && !!actual.trim();
+  const parrafos = parrafosDe(actual);
+  const punto = marcado === null ? null : puntoDe(actual, marcado);
+  const marcados = new Set(punto?.parrafos.map((x) => Number(x.numero) - 1));
+  const ultimoMensaje = dialogo.turnos?.[dialogo.turnos.length - 1];
+  // La app acorta citas y completa datos en todo el escrito: el cambio se busca y se guarda igual a como se va a ver.
+  const comoQueda = (c: Cambio): Cambio => ({ ...c, texto: completarDatos(acortarCitas(c.texto, citadas), cargados || {}, comoLlamaAlCliente(e)).texto });
+  // Contra el texto de antes de aceptar lo último que propuso, y recién cuando se decidió todo.
+  const quedaronViejos = (() => {
+    if (texto !== null || !ultimoMensaje?.cambios.length || ultimoMensaje.cambios.some((_, i) => !ultimoMensaje.decisiones[String(i)])) return [];
+    const aceptados = ultimoMensaje.cambios.filter((_, i) => ultimoMensaje.decisiones[String(i)] === 'aceptado');
+    const antes = [...aceptados].reverse().reduce<string | null>((t, c) => (t === null ? null : deshacerCambio(t, comoQueda(c))), actual);
+    const descartados = new Set(ultimoMensaje.cambios.filter((c) => !aceptados.includes(c)).map((c) => c.antes));
+    return antes === null || !aceptados.length ? [] : loQueQuedoViejo(antes, actual, { sumado: true }).filter((v) => !descartados.has(v.parrafo));
+  })();
+
+  /** Los cambios aceptados se hacen acá y se guardan juntos, con la decisión de cada uno. */
+  async function aplicar(m: MensajeDialogo, indices: number[], deshacer: boolean): Promise<number[]> {
+    let nuevo = actual;
+    const sinLugar: number[] = [];
+    const decisiones = { ...m.decisiones };
+    // De abajo para arriba: insertar o borrar no corre a los que faltan.
+    for (const i of [...indices].sort((a, b) => m.cambios[b].linea - m.cambios[a].linea || Number(m.cambios[b].accion === 'insertar_despues') - Number(m.cambios[a].accion === 'insertar_despues'))) {
+      const con = (deshacer ? deshacerCambio : aplicarCambio)(nuevo, comoQueda(m.cambios[i]));
+      if (con === null) {
+        sinLugar.push(i);
+        continue;
+      }
+      nuevo = con;
+      if (deshacer) delete decisiones[String(i)];
+      else decisiones[String(i)] = 'aceptado';
+    }
+    if (sinLugar.length < indices.length) {
+      await guardar(nuevo);
+      await guardarDecisionesDelDialogo(m.id, decisiones);
+    }
+    return sinLugar;
+  }
+
+  const charla = conCharla ? (
+    <Charla
+      problemaId={p.id}
+      escritoId={escritoId}
+      dialogo={dialogo}
+      texto={actual}
+      punto={punto && { titulo: punto.titulo, linea: marcado!, citadas: [...new Set(leerEscrito(punto.parrafos.map((x) => x.texto).join('\n'), citadas).flatMap((x) => x.trozos.flatMap((t) => (t.fuente ? [t.fuente.id] : []))))] }}
+      onQuitarPunto={() => setMarcado(null)}
+      lugar={(c) => {
+        const renglon = actual.split('\n').indexOf(c.antes);
+        return renglon < 0 ? null : (puntoDe(actual, renglon)?.titulo ?? null);
+      }}
+      antesDeHablar={async () => {
+        if (conCambios) await guardar();
+      }}
+      onAplicar={aplicar}
+      onDatos={recargarCaso}
+      rehacer={{
+        boton: 'Escribirlo de nuevo',
+        gasto: gastoDeEscrito(e.tipo, e.titulo, p.materia),
+        onPress: (pedido) => onVolverARedactar({ tipo: e.tipo, paso: e.paso, eleccion: conPedidoNuevo(eleccionGuardada(e.indicaciones), pedido) }),
+      }}
+      viejos={quedaronViejos}
+    />
+  ) : null;
 
   const bajar = (formato: 'word' | 'pdf') =>
     hacer(async () => {
@@ -183,7 +260,17 @@ export function Escrito({
         </TextoSuave>
       ) : null}
       {presentado || modo === 'leer' ? (
-        <LeerEscrito texto={actual} citadas={citadas} argumentos={e.argumentos} onVer={setVista} />
+        <LeerEscrito texto={actual} citadas={citadas} argumentos={e.argumentos} onVer={setVista}
+          marcados={marcados}
+          onHablar={
+            conCharla
+              ? (i) => {
+                  setMarcado(parrafos[i]?.linea ?? null);
+                  setCostado('hablar');
+                }
+              : undefined
+          }
+        />
       ) : (
         <TextInput
           value={actual}
@@ -236,9 +323,43 @@ export function Escrito({
           }}
         />
       </Caja>
-      <View style={{ flexDirection: ancha ? 'row' : 'column', gap: 18, alignItems: ancha ? 'flex-start' : 'stretch' }}>
+      {charla && !ancha ? <AbrirCharla dialogo={dialogo} onPress={() => setCostado('hablar')} /> : null}
+      <View style={{ flexDirection: ancha ? 'row' : 'column', gap: 18, alignItems: 'stretch' }}>
         <View style={{ flex: ancha ? 1.9 : undefined, minWidth: 0 }}>{hoja}</View>
-        <View style={{ flex: ancha ? 1 : undefined, minWidth: 0, gap: 16 }}>
+        <View style={{ flex: ancha ? (costado === 'hablar' ? 1.25 : 1) : undefined, minWidth: 0, gap: 16 }}>
+          {charla && ancha ? (
+            <Selector
+              opciones={[
+                { valor: 'revisar', etiqueta: revisar.length + faltan.length ? `Para revisar (${revisar.length + faltan.length})` : 'Para revisar' },
+                { valor: 'hablar', etiqueta: 'Hablar con la IA' },
+              ]}
+              valor={costado}
+              onCambio={(v) => v && setCostado(v)}
+            />
+          ) : null}
+          {charla && ancha && costado === 'hablar' ? (
+            // En la web acompaña al escrito mientras se lo recorre.
+            <View style={Platform.OS === 'web' ? ({ position: 'sticky', top: 0 } as object) : undefined}>
+              <Desplazable estilo={{ maxHeight: Math.max(420, height - 190), backgroundColor: color.superficie, borderRadius: radio.medio, borderWidth: 1, borderColor: color.borde }}>
+                {charla}
+              </Desplazable>
+            </View>
+          ) : (
+            <>
+          {viejos.length > 0 ? (
+            <Caja
+              titulo={viejos.length === 1 ? 'Queda 1 párrafo con el dato anterior' : `Quedan ${viejos.length} párrafos con el dato anterior`}
+              detalle="Cambiaste un monto o una fecha que también está en otra parte. Fijate si va igual. Lo busca la app y no gasta créditos."
+              tono="amarillo"
+            >
+              {viejos.slice(0, AVISOS_A_LA_VISTA).map((v) => (
+                <Parrafo key={v.parrafo}>
+                  <Negrita>{v.dato}</Negrita> en «{v.parrafo.length > 140 ? `${v.parrafo.slice(0, 140)}…` : v.parrafo}»
+                </Parrafo>
+              ))}
+              {viejos.length > AVISOS_A_LA_VISTA ? <TextoSuave>Y {viejos.length - AVISOS_A_LA_VISTA} más.</TextoSuave> : null}
+            </Caja>
+          ) : null}
           {!presentado && revisar.length > 0 ? (
             <Caja titulo="Antes de firmar" detalle="Primero lo más grave. Lo controla la app. Que no avise algo no quiere decir que esté bien." tono="amarillo">
               {(todosLosAvisos ? revisar : revisar.slice(0, AVISOS_A_LA_VISTA)).map((x) => (
@@ -291,10 +412,17 @@ export function Escrito({
               </Item>
             ))}
           </Caja>
-          {!presentado ? <PedirCambios onPedir={(nuevo) => hacer(() => onVolverARedactar({ tipo: e.tipo, paso: e.paso, eleccion: conPedidoNuevo(eleccionGuardada(e.indicaciones), nuevo) }))} /> : null}
+          {!presentado ? <PedirCambios conCharla={conCharla} onPedir={(nuevo) => hacer(() => onVolverARedactar({ tipo: e.tipo, paso: e.paso, eleccion: conPedidoNuevo(eleccionGuardada(e.indicaciones), nuevo) }))} /> : null}
           {!presentado ? <BotonBorrar titulo="Borrar este escrito" onConfirmar={borrar} /> : null}
+            </>
+          )}
         </View>
       </View>
+      {charla && !ancha ? (
+        <HojaDeCharla titulo="Volver al escrito" abierta={costado === 'hablar'} onCerrar={() => setCostado('revisar')}>
+          {charla}
+        </HojaDeCharla>
+      ) : null}
       <Modal visible={!!vista} animationType="slide" onRequestClose={() => setVista(null)}>
         <SafeAreaView style={{ flex: 1, backgroundColor: color.superficie }}>
           {vista ? <PanelDocumento key={vista.id} f={vista} onCerrar={() => setVista(null)} textoCerrar="Volver al escrito" /> : null}
@@ -331,11 +459,13 @@ function DatoQueFalta({ pendiente, onCompletar }: { pendiente: string; onComplet
 }
 
 /** Lo que no conforma se le pide a la IA, que lo vuelve a escribir entero. */
-function PedirCambios({ onPedir }: { onPedir: (indicaciones: string) => Promise<void> }) {
+function PedirCambios({ conCharla, onPedir }: { conCharla: boolean; onPedir: (indicaciones: string) => Promise<void> }) {
   const [texto, setTexto] = useState('');
   const [pidiendo, setPidiendo] = useState(false);
   return (
-    <Caja titulo="¿Le cambiarías algo?" detalle="Decile a la IA qué y lo escribe de nuevo. Este queda guardado.">
+    <Caja
+      titulo={conCharla ? 'Escribirlo todo de nuevo' : '¿Le cambiarías algo?'}
+      detalle={conCharla ? 'Para otro enfoque u otro tono. Este queda guardado. Si es una parte o un dato, hablá con la IA: cambia solo eso y gasta menos.' : 'Decile a la IA qué y lo escribe de nuevo. Este queda guardado.'}>
       <Campo etiqueta="Qué cambiar" value={texto} onChangeText={setTexto} multiline maxLength={LARGO_PEDIDO} placeholder="Por ejemplo: pedir también los salarios caídos y un tono más firme." />
       <View style={{ flexDirection: 'row' }}>
         <Boton

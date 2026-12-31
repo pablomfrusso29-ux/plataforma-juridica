@@ -24,6 +24,7 @@ import { Barra, Caja, Parrafo, TituloDelPaso } from '@/components/recorrido/piez
 import { Escenarios } from '@/components/recorrido/Escenarios';
 import { LiquidacionLaboral } from '@/components/recorrido/LiquidacionLaboral';
 import { Revision } from '@/components/recorrido/Revision';
+import { HablarDelAnalisis } from '@/components/recorrido/HablarDelAnalisis';
 import { Reunir } from '@/components/recorrido/Reunir';
 import { CargasPorRevisar, HojaDelCaso, useCargasDeRespuestas } from '@/components/Respuestas';
 import { Enlace } from '@/components/secciones';
@@ -719,6 +720,7 @@ export default function RecorridoDelCaso() {
           ) : listo ? (
             <Evaluar
               cuadro={cuadro}
+              charla={<HablarDelAnalisis key={`h${p.id}`} p={p} recargar={recargar} onReanalizar={() => analizar([p])} />}
               key={p.id}
               p={p}
               fuentes={datos.fuentes.filter((f) => f.problema_id === p.id)}
