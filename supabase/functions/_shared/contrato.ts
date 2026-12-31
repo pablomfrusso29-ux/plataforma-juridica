@@ -146,6 +146,9 @@ export function armarRevision(s: SalidaDeRevision, tramos: TramoDeContrato[], fu
   const ids = new Set(fuentes.map((f) => f.id));
   const normas = (xs: string[]) => [...new Set(xs.map((x) => /N\d+/.exec(x)?.[0] ?? '').filter((x) => ids.has(x)))];
   const ajenas = (...t: string[]) => normasNombradas(t.join(' . ')).some((n) => !conocidas.has(n));
+  // En los textos va el artículo por su nombre: la marca «N3» no le dice nada al abogado.
+  const nombradas = new Map(fuentes.map((f) => [f.id, f.cita.replace(/ \([^)]*\)$/, '').replace(/^(.*), (art\. .*)$/, '$2 ($1)')]));
+  const sinMarcas = (t: string) => t.replace(/\bN\d+\b/g, (m) => nombradas.get(m) ?? m);
   const usados = new Set<number>();
   const deTexto = s.clausulas.flatMap((c): Omit<Clausula, 'id'>[] => {
     const suyos = [...new Set(c.tramos.map((n) => n - 1))].filter((n) => Number.isInteger(n) && n >= 0 && n < tramos.length && !usados.has(n)).sort((a, b) => a - b);
@@ -158,9 +161,9 @@ export function armarRevision(s: SalidaDeRevision, tramos: TramoDeContrato[], fu
         titulo: una(c.titulo),
         tramos: suyos,
         dice: una(c.dice),
-        por_que: una(c.por_que),
+        por_que: sinMarcas(una(c.por_que)),
         normas: normas(c.normas),
-        revisar: una(c.revisar),
+        revisar: sinMarcas(una(c.revisar)),
         propuesta: color === 'correcta' ? '' : limpio(c.propuesta),
         para_cliente: color === 'correcta' ? '' : una(c.para_cliente),
         despues_de: null,
@@ -176,9 +179,9 @@ export function armarRevision(s: SalidaDeRevision, tramos: TramoDeContrato[], fu
         titulo: una(f.titulo),
         tramos: [],
         dice: '',
-        por_que: una(f.por_que),
+        por_que: sinMarcas(una(f.por_que)),
         normas: normas(f.normas),
-        revisar: una(f.revisar),
+        revisar: sinMarcas(una(f.revisar)),
         propuesta: limpio(f.propuesta),
         para_cliente: una(f.para_cliente),
         despues_de: Number.isInteger(f.despues_de) && f.despues_de >= 1 && f.despues_de <= tramos.length ? f.despues_de - 1 : null,
@@ -187,7 +190,7 @@ export function armarRevision(s: SalidaDeRevision, tramos: TramoDeContrato[], fu
     );
   const clausulas = [...deTexto, ...faltan].sort((a, b) => COLORES.indexOf(a.color) - COLORES.indexOf(b.color)).map((c, i) => ({ id: `C${i + 1}`, ...c }));
   return {
-    conclusion: una(s.conclusion),
+    conclusion: sinMarcas(una(s.conclusion)),
     clausulas,
     tramos,
     sueltos: tramos.flatMap((t, i) => (usados.has(i) || !/\p{L}{3}/u.test(t.texto) ? [] : [i])),

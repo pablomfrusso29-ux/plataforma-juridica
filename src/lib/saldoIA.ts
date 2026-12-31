@@ -165,9 +165,10 @@ export function gastoDeEscrito(tipo: string, titulo: string, materia: string | n
 }
 
 export const GASTOS = {
-  // Sin el contrato escaneado ni un audio largo.
-  loQueMando: { nombre: 'Leer lo que te mandó', creditos: 1, sinMedir: true },
-  contrato: { nombre: 'Revisar el contrato', creditos: 2, sinMedir: true },
+  // Cada foto gastó 0,08; un PDF con texto, casi nada. Alcanza para unas diez hojas.
+  loQueMando: { nombre: 'Leer lo que te mandó', creditos: 1 },
+  // Uno de dos o tres hojas gastó 0,9; uno de treinta cláusulas, 2.
+  contrato: { nombre: 'Revisar el contrato', creditos: 2 },
   cuadro: { nombre: 'Armar el cuadro de la demanda', creditos: 2 },
   recursoSimple: { nombre: 'Redactar el escrito', creditos: 1 },
   conclusion: { nombre: 'Actualizar la conclusión', creditos: 1, sinMedir: true },

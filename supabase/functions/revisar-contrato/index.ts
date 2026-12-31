@@ -13,7 +13,7 @@
 //     llamada los elige del índice y la segunda recibe su texto vigente.
 //
 // Las dos responden enseguida y siguen en segundo plano; la app mira el estado en
-// la tabla contratos (20270314000000_revisar_contratos.sql).
+// la tabla contratos (20270315000000_revisar_contratos.sql).
 //
 // Secretos: ANTHROPIC_API_KEY.
 

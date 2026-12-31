@@ -51,6 +51,17 @@ test('un caso y su consulta son un solo asunto, que abre el recorrido donde qued
   assert.deepEqual(otrasConsultas(c, [a]), []);
 });
 
+test('lo que mandó el cliente se abre en su pantalla y dice qué falta', () => {
+  const con = (estado: NonNullable<ConsultaDeLista['contratos']>['estado'], representa: string | null) =>
+    asuntosDelCliente(cliente('A', [], [consulta([], { contratos: { estado, representa } })]), HOY)[0];
+  const listo = con('listo', 'Locadora');
+  assert.deepEqual([listo.contrato, listo.recorrido, listo.via], [{ consultaId: 'q' }, null, 'contratos']);
+  assert.equal(listo.proximo.titulo, 'Decidir los cambios y mandárselos');
+  assert.equal(con('leyendo', null).proximo.grupo, 'espera');
+  assert.equal(con('leido', null).proximo.titulo, 'Confirmar qué pide');
+  assert.notEqual(con('leido', null).via, 'contratos');
+});
+
 test('el paso acompaña al análisis y a los escritos', () => {
   const paso = (p: Partial<P>) => asuntosDelCliente(cliente('A', [caso()], [consulta([problema(p)])]), HOY)[0].paso;
   assert.equal(paso({ tablero_estado: 'listo' }), 'Paso 4 de 5 · Evaluar');

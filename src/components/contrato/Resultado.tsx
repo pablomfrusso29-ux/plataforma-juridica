@@ -41,6 +41,8 @@ export function ResultadoDeLaRevision({
   datos,
   revision,
   cambios: guardados,
+  elegida,
+  onElegir,
   onCambiar,
 }: {
   consultaId: string;
@@ -48,12 +50,14 @@ export function ResultadoDeLaRevision({
   datos: DatosDelContrato;
   revision: Revision;
   cambios: CambiosDelContrato;
+  /** La cláusula abierta. En la computadora, sin elegir, es la primera. */
+  elegida: string | null;
+  onElegir: (id: string | null) => void;
   onCambiar: () => void;
 }) {
   const ancha = useEscritorio();
   const { sesion } = useAuth();
   const [cambios, setCambios] = useState(guardados);
-  const [elegida, setElegida] = useState<string | null>(ancha ? (revision.clausulas[0]?.id ?? null) : null);
   const [filtro, setFiltro] = useState<Color | null>(null);
   const [mensaje, setMensaje] = useState(false);
   const [bajando, setBajando] = useState(false);
@@ -64,7 +68,7 @@ export function ResultadoDeLaRevision({
   const faltan = pendientes(todas);
   const aceptadas = todas.filter((c) => c.decision === 'acepta');
   const visibles = todas.filter((c) => !filtro || c.color === filtro);
-  const actual = todas.find((c) => c.id === elegida) ?? null;
+  const actual = todas.find((c) => c.id === elegida) ?? (ancha ? (todas[0] ?? null) : null);
 
   function guardar(id: string, cambio: CambiosDelContrato[string]) {
     const nuevos = { ...cambios, [id]: { ...cambios[id], ...cambio } };
@@ -97,8 +101,8 @@ export function ResultadoDeLaRevision({
       c={actual}
       revision={revision}
       onGuardar={(x) => guardar(actual.id, x)}
-      onVolver={ancha ? undefined : () => setElegida(null)}
-      onSiguiente={siguiente ? () => setElegida(siguiente.id) : undefined}
+      onVolver={ancha ? undefined : () => onElegir(null)}
+      onSiguiente={siguiente ? () => onElegir(siguiente.id) : undefined}
     />
   ) : null;
   if (!ancha && detalle) {
@@ -113,7 +117,7 @@ export function ResultadoDeLaRevision({
   const lista = (
     <View style={estilos.lista}>
       {visibles.map((c) => (
-        <Renglon key={c.id} c={c} elegida={ancha && c.id === elegida} onPress={() => setElegida(c.id)} />
+        <Renglon key={c.id} c={c} elegida={ancha && c.id === actual?.id} onPress={() => onElegir(c.id)} />
       ))}
     </View>
   );

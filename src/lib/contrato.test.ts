@@ -51,6 +51,14 @@ test('ordena por riesgo, saca lo que no existe y avisa lo que nadie revisó', ()
   assert.deepEqual(r.sueltos, [1, 3, 5]);
 });
 
+test('en los textos va el artículo, no la marca que usa la IA', () => {
+  const mora = { ...salida.clausulas[1], por_que: 'N1 permite bajarlo.', revisar: 'Ver N1 y N8.' };
+  const c = armarRevision({ ...salida, clausulas: [mora] }, partirContrato(CONTRATO), [{ ...fuentes[0], cita: 'Código Civil y Comercial, art. 794 (Ejecución)' }]).clausulas[0];
+  assert.equal(c.por_que, 'art. 794 (Código Civil y Comercial) permite bajarlo.');
+  assert.equal(c.revisar, 'Ver art. 794 (Código Civil y Comercial) y N8.');
+  assert.equal(c.norma_sin_fuente, false);
+});
+
 test('el contrato con cambios se puede leer como estaba y como queda', () => {
   const tramos = partirContrato(CONTRATO);
   const r = armarRevision(salida, tramos, fuentes);

@@ -19,6 +19,7 @@ export default function ContratoDelCliente() {
   const { clienteId, consultaId } = useLocalSearchParams<{ clienteId: string; consultaId: string }>();
   const { datos, error, cargando, recargar } = useCarga(() => obtenerContrato(consultaId), consultaId);
   const [cambiando, setCambiando] = useState(false);
+  const [clausula, setClausula] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [falla, setFalla] = useState<string | null>(null);
 
@@ -71,7 +72,7 @@ export default function ContratoDelCliente() {
   const titulo = listo || c?.estado === 'revisando' ? datos.consulta.titulo : c?.lectura ? 'Esto te mandó' : 'Lo que te mandó';
   const problema = falla ?? (c?.estado === 'error' ? c.error : cortado ? 'Se cortó antes de terminar. Probá de nuevo.' : null);
   return (
-    <Pantalla arriba={false} doble={listo} sobre={datos.cliente.nombre} titulo={titulo}>
+    <Pantalla arriba={false} vista={`${listo}${clausula}`} doble={listo} sobre={datos.cliente.nombre} titulo={titulo}>
       <Stack.Screen options={{ title: listo ? 'Contrato' : 'Lo que te mandó' }} />
       {error ? <Aviso texto={`No se pudo actualizar: ${error}`} /> : null}
       {problema ? <Aviso texto={problema} /> : null}
@@ -84,7 +85,7 @@ export default function ContratoDelCliente() {
           <TextoSuave>Tarda unos minutos. Podés salir: queda en «Sus casos y contratos».</TextoSuave>
         </Tarjeta>
       ) : listo ? (
-        <ResultadoDeLaRevision consultaId={consultaId} cliente={datos.cliente} datos={c.datos!} revision={c.revision!} cambios={c.cambios} onCambiar={() => setCambiando(true)} />
+        <ResultadoDeLaRevision consultaId={consultaId} cliente={datos.cliente} datos={c.datos!} revision={c.revision!} cambios={c.cambios} elegida={clausula} onElegir={setClausula} onCambiar={() => setCambiando(true)} />
       ) : c?.lectura ? (
         <ConfirmarLoQuePide
           key={c.iniciado_at}

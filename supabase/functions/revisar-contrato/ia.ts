@@ -117,7 +117,7 @@ export type Material = { cliente: string; mensaje: string; audios: string[]; doc
 export async function clasificar(ctx: CtxIA, m: Material): Promise<Lectura> {
   const s = await pedir<Omit<Lectura, 'documentos' | 'representa' | 'avisos'> & { documentos: { n: number; que_es: string; es_contrato: boolean }[]; representa: number }>(ctx, 0, {
     model: MODELO_CHICO,
-    max_tokens: 8_000,
+    max_tokens: 16_000,
     output_config: salida(ESQUEMA_LEER, 'medium'),
     system: INSTRUCCIONES_LEER,
     messages: [
@@ -159,7 +159,9 @@ export async function clasificar(ctx: CtxIA, m: Material): Promise<Lectura> {
 
 const INSTRUCCIONES_ARTICULOS = `Sos abogado argentino y vas a revisar un contrato en defensa de una de las partes. Elegí de los índices los artículos que hacen falta para saber qué cláusulas son riesgosas, abusivas, nulas o conviene negociar, y qué le falta al contrato.
 
-- Van los del tipo de contrato (obligaciones de cada parte, plazo, extinción, garantías), los de las cláusulas que efectivamente tiene (cláusula penal, intereses, fianza, seña, mora, pacto comisorio, prórroga de jurisdicción, moneda) y, si una parte impuso las condiciones, los de adhesión.
+- Van los del tipo de contrato: obligaciones de cada parte, plazo, extinción, garantías.
+- Después recorré el contrato cláusula por cláusula y sumá los de la parte general que la rigen o la limitan, aunque no sean del tipo de contrato: intereses y su reducción, cláusula penal, fianza, seña, mora, resolución por incumplimiento, renuncias, moneda. Si una cláusula es exagerada, va el artículo que permite reducirla o anularla.
+- Si una parte impuso las condiciones, los de adhesión.
 - Los de defensa del consumidor, solo si una de las partes es un proveedor profesional y la otra, un destinatario final. Un alquiler entre particulares no lo es.
 - Entre 15 y ${MAX_ARTICULOS}, primero los más importantes. Mirá los títulos: no elijas de memoria.
 - ccyc: números de artículo. otras: los códigos del segundo índice, tal como figuran.
@@ -195,7 +197,7 @@ async function buscarArticulos(ctx: CtxIA, contexto: string, tipo: string): Prom
   ]);
   const elegidos = await pedir<{ ccyc: number[]; otras: string[] }>(ctx, 0, {
     model: MODELO_CHICO,
-    max_tokens: 6_000,
+    max_tokens: 20_000,
     output_config: salida(objeto({ ccyc: lista(entero), otras: lista(texto) }), 'medium'),
     system: INSTRUCCIONES_ARTICULOS,
     messages: [
@@ -249,7 +251,7 @@ conclusion: para el abogado, en dos oraciones: si se puede firmar así y qué es
 
 Reglas que no se negocian:
 - Citá solo los artículos que te paso. No nombres ninguna otra ley, artículo, decreto ni fallo, tampoco de memoria. Podés nombrar los que nombra el contrato. Si algo depende de una norma que no tenés, decí en revisar qué hay que buscar, sin dar números.
-- Leé el texto del artículo antes de citarlo: si no dice lo que afirmás, no lo cites. Distinguí lo que la ley prohíbe de lo que solo rige si las partes no dijeron nada.
+- En normas van las marcas; en los demás textos nombrá el artículo por su número y su ley, nunca por la marca. Leé el texto del artículo antes de citarlo: si no dice lo que afirmás, no lo cites. Distinguí lo que la ley prohíbe de lo que solo rige si las partes no dijeron nada.
 - Si una norma trae «Vigencia», tenela en cuenta; si dice que está en discusión qué texto rige, no la des por segura y avisalo en revisar.
 - No des por ciertos hechos que no están en el contrato ni en lo que dijo el cliente.
 - Si lo que le preocupa al cliente no está en el contrato o ya está bien resuelto, decilo en esa cláusula o en la conclusión.

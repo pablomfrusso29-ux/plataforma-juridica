@@ -1,4 +1,4 @@
--- La revisión de contratos (20270314000000_revisar_contratos.sql). Datos inventados.
+-- La revisión de contratos (20270315000000_revisar_contratos.sql). Datos inventados.
 \set ON_ERROR_STOP 0
 \set A '''c1000000-0000-4000-8000-0000000000a1'''
 \set B '''c1000000-0000-4000-8000-0000000000b2'''
