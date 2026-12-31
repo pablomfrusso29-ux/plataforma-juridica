@@ -13,8 +13,10 @@ import {
   pedidoDelRecurso,
   RECURSOS,
   textoDelArticulo,
+  tituloDelArticulo,
   type DatosDelRecurso,
 } from '../../../supabase/functions/_shared/recursos';
+import { elegirArticulos } from '../../../supabase/functions/_shared/convenios';
 import { buscarPlazo } from '../plazos/regimenes';
 import { comoResolucion, CON_IA, conEncabezado, MODELOS, OTRO_FUERO, plazoPorFuero, plazosDelRecurso } from './modelos';
 import { rellenar } from './rellenar';
@@ -101,7 +103,7 @@ test('la apelación en subsidio va solo si el abogado la elige', () => {
 
 test('las citas salen de la lista y lo que la IA nombra por su cuenta se avisa', () => {
   const bien = controlarRecurso({ sumilla: 'X', cuerpo: 'I. OBJETO\nProcede [[F1]] [[F2]].\n\nII. PETITORIO\nPido.', avisos: ['Confirmá: el monto.'] }, [...DATOS.fuentes, { cita: 'Ley 147, art. 269', texto: '' }], '');
-  assert.match(bien.cuerpo, /Procede \(Ley 147, art\. 268; Ley 147, art\. 269\)\./);
+  assert.match(bien.cuerpo, /Procede \(Ley 147, arts\. 268 y 269\)\./);
   assert.deepEqual(bien.avisos, ['Confirmá: el monto.']);
   const mal = controlarRecurso({ sumilla: 'X', cuerpo: 'I. OBJETO\nSegún el art. 999 y Fallos: 300:100 [[F7]].\n\nII. PETITORIO\nPido.', avisos: [] }, DATOS.fuentes, '');
   assert.match(mal.cuerpo, /\[completar: cita\]/);
@@ -118,4 +120,24 @@ test('se redacta con Sonnet, sin nombrar una provincia en las instrucciones', ()
   assert.deepEqual(CON_IA.map((id) => MODELOS.find((m) => m.id === id)?.campos.length), [2, 2]);
   assert.match(readFileSync('supabase/functions/redactar-recurso/index.ts', 'utf8'), /\.in\('user_id', await colegasDe\(admin, userId\)\)/);
   assert.equal(textoDelArticulo('(ex artículo 53 renumerado por Ley 13.101).\n1. Procede.'), '1. Procede.');
+});
+
+test('el nombre completo del código va una sola vez', () => {
+  const fuentes = [268, 269].map((n) => ({ cita: `Ley provincial N.º 147 — Código Procesal Civil, Comercial, art. ${n}`, texto: '' }));
+  const r = controlarRecurso({ sumilla: 'X', cuerpo: 'I. OBJETO\nProcede [[F1]]. En plazo [[F2]]. Las dos [[F1]][[F2]].\n\nII. PETITORIO\nPido.', avisos: ['Confirmá: el plazo [[F2]].'] }, fuentes, '');
+  assert.match(r.cuerpo, /Procede \(Ley provincial N\.º 147 — Código Procesal Civil, Comercial, art\. 268\)\. En plazo \(Ley provincial N\.º 147, art\. 269\)\. Las dos \(Ley provincial N\.º 147, arts\. 268 y 269\)\./);
+  assert.deepEqual(r.avisos, ['Confirmá: el plazo (Ley provincial N.º 147, art. 269).']);
+});
+
+test('un artículo cuyo título trata del caso gana, aunque el código no tenga epígrafes', () => {
+  const art = (id: string, texto_vigente: string) => ({ id, epigrafe: null, texto_vigente });
+  const largo = art('largo', 'Recepción de la prueba. En la audiencia el Tribunal oirá a la testigo y a la parte, y si la testigo no concurre, la parte lo hará saber en la audiencia.');
+  const titulado = art('titulado', 'Citación del testigo. Serán citados con tres días de anticipación, por cédula, con el deber de comparecer y la sanción para el caso de desobediencia, sin descuento de salario por el tiempo que estuvo a disposición.');
+  const otros = ['Prueba pericial', 'Alegatos', 'Careo', 'Absolución de posiciones', 'Conciliación', 'Vista de causa'].map((t, i) => art(`otro-${i}`, `${t}. Se hará en la audiencia.`));
+  const elegir = (...titulo: [] | [{ de: typeof tituloDelArticulo; peso: number }]) => elegirArticulos([largo, titulado, ...otros], 'la testigo no fue a la audiencia', 1, ...titulo)[0].id;
+  assert.equal(elegir({ de: tituloDelArticulo, peso: 2.5 }), 'titulado');
+  // Sin mirar el título gana el largo: es lo que hacen los demás escritos, que no cambian.
+  assert.equal(elegir(), 'largo');
+  assert.equal(tituloDelArticulo(titulado), 'Citación del testigo');
+  assert.equal(tituloDelArticulo(art('x', `${'palabra '.repeat(30)}.`)), '');
 });

@@ -22,13 +22,19 @@ const contar = (xs: string[]) => {
 /**
  * Los artículos que más tienen que ver con el caso, en ese orden. Pesan más las
  * palabras que el caso repite y las del epígrafe, y menos las que están en casi
- * todos los artículos («trabajador»).
+ * todos los artículos («trabajador»). `titulo` dice de dónde sale el título y
+ * cuánto pesa, para los códigos que no lo traen en el epígrafe.
  */
-export function elegirArticulos<A extends ArticuloParaElegir>(articulos: A[], caso: string, maximo: number): A[] {
+export function elegirArticulos<A extends ArticuloParaElegir>(
+  articulos: A[],
+  caso: string,
+  maximo: number,
+  titulo: { de: (a: A) => string; peso: number } = { de: (a) => a.epigrafe ?? '', peso: 1 },
+): A[] {
   const buscadas = contar(palabras(caso));
   const fichas = articulos.map((a) => {
     const todas = palabras(`${a.epigrafe ?? ''} ${a.texto_vigente ?? ''}`);
-    return { a, titulo: new Set(palabras(a.epigrafe ?? '')), texto: contar(todas), largo: todas.length };
+    return { a, titulo: new Set(palabras(titulo.de(a))), texto: contar(todas), largo: todas.length };
   });
   const medio = fichas.reduce((n, f) => n + f.largo, 0) / Math.max(1, fichas.length);
   const peso = new Map([...buscadas].map(([r, veces]) => {
@@ -41,7 +47,7 @@ export function elegirArticulos<A extends ArticuloParaElegir>(articulos: A[], ca
       for (const [r, p] of peso) {
         const veces = f.texto.get(r) ?? 0;
         // Uno largo junta palabras sueltas sin tratar el tema.
-        if (veces) puntos += p * ((2.2 * veces) / (veces + 1.2 * (0.25 + (0.75 * f.largo) / medio)) + (f.titulo.has(r) ? 1 : 0));
+        if (veces) puntos += p * ((2.2 * veces) / (veces + 1.2 * (0.25 + (0.75 * f.largo) / medio)) + (f.titulo.has(r) ? titulo.peso : 0));
       }
       return { a: f.a, puntos };
     })
