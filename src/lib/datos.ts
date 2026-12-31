@@ -6,6 +6,7 @@ import { leerCaratula } from './cedula/expediente';
 import type { VencimientoPropuesto } from './cedula/flujo';
 import { aBase64, interpretarLectura, MAX_BYTES_CEDULA, mimeDeCedula, type LecturaIA } from './cedula/lectura';
 import { reglasParaLeer } from './cedula/provincias';
+import { archivosDeLaCedula } from './kayen/enlace';
 import type { MovimientoDeCaso } from './caso';
 import type { ClienteDeLista } from './clientes';
 import type { CambiosDelCuadro } from '../../supabase/functions/_shared/cuadro';
@@ -1971,18 +1972,19 @@ export async function guardarMinutosEstimados(userId: string, datos: { minutos_p
 // --- Cédulas ----------------------------------------------------------------
 
 /**
- * Manda una cédula (PDF o foto) al servidor para que la IA lea los datos. El
- * archivo no se guarda. Devuelve la lectura ya validada contra las reglas.
+ * Manda una cédula (PDF o fotos) al servidor para que la IA lea los datos. El
+ * primer archivo es la cédula; los demás, sus otras hojas o lo que acompaña. No se guardan. Devuelve la lectura ya validada contra las reglas.
  * `provincias`: donde trabaja el abogado, para que sus plazos vayan primero.
  */
-export async function leerCedula(archivo: ArchivoAdjunto, provincias: string[], senal?: AbortSignal) {
-  const { lectura } = await pedirLectura<{ lectura: LecturaIA }>(archivo, { reglas: reglasParaLeer(provincias) }, senal);
-  return interpretarLectura(lectura, hoyISO());
+export async function leerCedula(archivos: ArchivoAdjunto[], provincias: string[], senal?: AbortSignal) {
+  const abiertos = await abrirParaLeer(archivos);
+  const { lectura } = await pedirLectura<{ lectura: LecturaIA }>(abiertos, { reglas: reglasParaLeer(provincias) }, senal);
+  return { ...interpretarLectura(lectura, hoyISO()), archivos: archivosDeLaCedula(abiertos[0].buffer) };
 }
 
 /** Manda un PDF del expediente para que la IA proponga el movimiento. No guarda nada. */
 export async function leerMovimiento(archivo: ArchivoAdjunto, numero: string | null): Promise<MovimientoPropuesto> {
-  const { movimiento } = await pedirLectura<{ movimiento?: MovimientoIA }>(archivo, { modo: 'movimiento' });
+  const { movimiento } = await pedirLectura<{ movimiento?: MovimientoIA }>(await abrirParaLeer([archivo]), { modo: 'movimiento' });
   if (!movimiento) throw new Error('El servidor todavía no sabe leer estos documentos.');
   return interpretarMovimiento(movimiento, hoyISO(), numero);
 }
@@ -2001,16 +2003,28 @@ export async function leerProveido(expedienteId: string, texto: string): Promise
 /** Un poco más que lo que espera el servidor (150 segundos). */
 const ESPERA_LECTURA = 155_000;
 
-async function pedirLectura<T>(archivo: ArchivoAdjunto, extra: Record<string, unknown>, senal?: AbortSignal): Promise<T> {
-  const mime = mimeDeCedula(archivo.name, archivo.mimeType);
-  if (!mime) throw new Error('Subí un PDF o una foto JPG, PNG o WEBP.');
-  if (archivo.size && archivo.size > MAX_BYTES_CEDULA) throw new Error('El archivo supera los 10 MB.');
-  const buffer = await (await fetch(archivo.uri)).arrayBuffer();
-  if (buffer.byteLength > MAX_BYTES_CEDULA) throw new Error('El archivo supera los 10 MB.');
+type Abierto = { buffer: ArrayBuffer; mime: string };
+
+/** Abre los archivos y controla el tipo y el tamaño, que se cuenta sobre todos juntos. */
+async function abrirParaLeer(archivos: ArchivoAdjunto[]): Promise<Abierto[]> {
+  const muyGrande = archivos.length > 1 ? 'Los archivos juntos superan los 10 MB.' : 'El archivo supera los 10 MB.';
+  if (archivos.reduce((n, a) => n + (a.size ?? 0), 0) > MAX_BYTES_CEDULA) throw new Error(muyGrande);
+  const abiertos: Abierto[] = [];
+  for (const a of archivos) {
+    const mime = mimeDeCedula(a.name, a.mimeType);
+    if (!mime) throw new Error('Subí un PDF o una foto JPG, PNG o WEBP.');
+    abiertos.push({ buffer: await (await fetch(a.uri)).arrayBuffer(), mime });
+  }
+  if (abiertos.reduce((n, a) => n + a.buffer.byteLength, 0) > MAX_BYTES_CEDULA) throw new Error(muyGrande);
+  return abiertos;
+}
+
+async function pedirLectura<T>(abiertos: Abierto[], extra: Record<string, unknown>, senal?: AbortSignal): Promise<T> {
+  const [primero, ...adjuntos] = abiertos.map((a) => ({ archivo_base64: aBase64(a.buffer), mime: a.mime }));
   // Antes de subir el archivo: si la sesión se cerró en otro lado, la app vuelve al ingreso.
   if (await sesionCerrada()) throw new Error('Tu sesión se cerró. Volvé a ingresar.');
   const { data, error } = await supabase.functions.invoke('leer-cedula', {
-    body: { archivo_base64: aBase64(buffer), mime, ...extra },
+    body: { ...primero, ...(adjuntos.length ? { adjuntos } : {}), ...extra },
     timeout: ESPERA_LECTURA,
     signal: senal,
   });

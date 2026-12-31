@@ -24,3 +24,21 @@ export function leerEnlaceKayen(texto: string): { enlace: string | null; error: 
   }
   return { enlace, error: null };
 }
+
+export type ArchivoDeKayen = { url: string; clase: 'resolucion' | 'copia' };
+
+/**
+ * Los archivos que trae la cédula electrónica: no vienen adentro del PDF, son
+ * enlaces a Kayen. Se leen del archivo, sin abrirlos: los abre el abogado.
+ */
+export function archivosDeLaCedula(pdf: ArrayBuffer): ArchivoDeKayen[] {
+  const b = new Uint8Array(pdf);
+  let texto = '';
+  for (let i = 0; i < b.length; i += 8192) texto += String.fromCharCode(...b.subarray(i, i + 8192));
+  if (!texto.startsWith('%PDF')) return [];
+  const vistos = new Map<string, ArchivoDeKayen>();
+  for (const [, url, carpeta] of texto.matchAll(/\/URI\s*\((https:\/\/kayen\.justierradelfuego\.gov\.ar\/(get_pdf|escrito-archivo)\/[^\s()<>\\]+)\)/g)) {
+    vistos.set(url, { url, clase: carpeta === 'get_pdf' ? 'resolucion' : 'copia' });
+  }
+  return [...vistos.values()].slice(0, 20);
+}

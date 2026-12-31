@@ -63,3 +63,18 @@ test('base64 coincide con Buffer y los tipos aceptados', () => {
   assert.equal(mimeDeCedula('foto.heic', 'image/heic'), null);
   assert.ok(reglasParaLeer().every((r) => /^[a-z0-9-]+$/.test(r.id)));
 });
+
+test('sin fecha de entrega se pide, sin usar la de la cédula ni la de la resolución', () => {
+  const papel = interpretarLectura({ ...base, fecha_notificacion: '', observaciones: 'Falta el día.\u0007\uFFFD' }, '2026-12-21');
+  assert.equal(papel.fechaNotificacion, null);
+  assert.ok(papel.avisos.some((a) => a.includes('el día en que la recibiste')));
+  assert.equal(papel.observaciones, 'Falta el día.');
+  const kayen = interpretarLectura(
+    { ...base, medio: 'electronica', fecha_notificacion: '', regla_id: 'ninguna', destinatario: 'ORGANISMO DE PRUEBA (domicilio electrónico 000)', que_se_notifica: 'Primer despacho. Deja sin efecto la notificación ID N-000.' },
+    '2026-12-21',
+  );
+  assert.equal(kayen.destinatario, 'ORGANISMO DE PRUEBA');
+  assert.ok(kayen.avisos.some((a) => a.includes('qué día quedó disponible')));
+  assert.ok(kayen.avisos.some((a) => a.includes('sin efecto una notificación anterior')));
+  assert.ok(kayen.avisos.some((a) => a.includes('no dice el plazo')));
+});

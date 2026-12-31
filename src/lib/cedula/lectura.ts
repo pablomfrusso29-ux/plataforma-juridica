@@ -2,6 +2,7 @@
 // cómo se pasa al calculador de plazos. Sin dependencias de Supabase para
 // poder probarlo con node.
 
+import type { ArchivoDeKayen } from '../kayen/enlace';
 import { aISO, desdeISO } from '../plazos/fechas';
 import { tienePlazos, type JurisdiccionConPlazos } from '../plazos/jurisdicciones';
 import { buscarPlazo } from '../plazos/regimenes';
@@ -51,7 +52,13 @@ export type LecturaCedula = {
   plazoEnDocumento: string;
   porQueRegla: string;
   fragmentos: string[];
+  /** A quién va dirigida, sin lo que va entre paréntesis. */
+  destinatario: string;
+  /** Lo que la cédula de Kayen acompaña como enlace. */
+  archivos: ArchivoDeKayen[];
   avisos: string[];
+  /** Lo que comentó la IA, para mirar si hace falta. */
+  observaciones: string;
 };
 
 function fechaValida(v: string | undefined | null): string | null {
@@ -60,7 +67,8 @@ function fechaValida(v: string | undefined | null): string | null {
   return aISO(desdeISO(t)) === t ? t : null;
 }
 
-const txt = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+// La IA a veces copia un signo que no se puede mostrar.
+const txt = (v: unknown) => (typeof v === 'string' ? v.replace(/[\p{Cc}\p{Co}\p{Cn}\uFFFD]+/gu, ' ').replace(/ {2,}/g, ' ').trim() : '');
 
 export const AVISO_FECHA =
   'Confirmá la fecha de notificación con la constancia del diligenciamiento antes de agendar: la IA puede leer mal una fecha.';
@@ -96,8 +104,17 @@ export function interpretarLectura(ia: LecturaIA, hoy: string): LecturaCedula {
   }
   let fechaDisponible = ia.medio === 'electronica' ? fechaValida(ia.fecha_disponible) : null;
   if (fechaDisponible && fechaDisponible > hoy) fechaDisponible = null;
-  if (!fechaNotificacion && !fechaDisponible) avisos.push('No se pudo leer la fecha de notificación.');
   const fechaEmision = fechaValida(ia.fecha_emision);
+  if (!fechaNotificacion && !fechaDisponible) {
+    avisos.push(
+      ia.medio === 'electronica'
+        ? 'La cédula no dice qué día quedó disponible. Fijate en el sistema y poné la fecha abajo.'
+        : 'La cédula no tiene escrito el día de entrega. Poné abajo el día en que la recibiste.',
+    );
+  }
+  if (/sin efecto\b.{0,40}\bnotificaci[oó]n/i.test(txt(ia.que_se_notifica))) {
+    avisos.push('Deja sin efecto una notificación anterior. Si ya la agendaste, revisá ese vencimiento.');
+  }
 
   const regla = REGLAS.find((r) => r.id === ia.regla_id) ?? null;
   const otra = regla ? null : buscarPlazo(ia.regla_id);
@@ -105,10 +122,9 @@ export function interpretarLectura(ia: LecturaIA, hoy: string): LecturaCedula {
   // Si el plazo es de una justicia y la cédula de otra, algo se leyó mal: manda la cédula.
   const leida = ia.jurisdiccion && tienePlazos(ia.jurisdiccion) ? ia.jurisdiccion : null;
   const jurisdiccion = leida ?? otra?.regimen.jurisdiccion ?? (regla ? 'tdf' : null);
-  if (!regla && !otra) avisos.push('Ningún plazo cargado encaja con seguridad. Elegilo vos o usá «Otro plazo».');
+  if (!regla && !otra && !txt(ia.plazo_en_documento)) avisos.push('La cédula no dice el plazo. Controlalo en la resolución antes de agendar.');
 
   if (ia.medio === 'electronica') avisos.push(AVISO_ELECTRONICA);
-  if (txt(ia.observaciones)) avisos.push(`Observaciones de la lectura: ${txt(ia.observaciones)}`);
 
   const datos = [
     { etiqueta: 'Tribunal u organismo', valor: txt(ia.tribunal) },
@@ -132,7 +148,10 @@ export function interpretarLectura(ia: LecturaIA, hoy: string): LecturaCedula {
     plazoEnDocumento: txt(ia.plazo_en_documento),
     porQueRegla: regla || reglaDeOtra ? txt(ia.por_que_regla) : '',
     fragmentos: Array.isArray(ia.fragmentos) ? ia.fragmentos.map(txt).filter(Boolean).slice(0, 6) : [],
-    avisos: [...avisos, AVISO_FECHA, AVISO_COMUN],
+    destinatario: txt(ia.destinatario).replace(/\s*\([^)]*\)/g, '').trim(),
+    archivos: [],
+    avisos: [...avisos, ...(fechaNotificacion || fechaDisponible ? [AVISO_FECHA] : []), AVISO_COMUN],
+    observaciones: txt(ia.observaciones),
   };
 }
 

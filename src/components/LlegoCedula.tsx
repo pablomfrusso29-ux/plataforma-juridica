@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { Icono } from '@/components/Icono';
 import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
@@ -31,7 +31,6 @@ import {
   movimientoDe,
   NOMBRE_PROCESO,
   procesoDe,
-  procesoDeLaRegla,
   proponer,
   proponerPlazo,
   respuestaInicial,
@@ -46,7 +45,7 @@ import { AVISO_OTRA_JURISDICCION, type Jurisdiccion } from '@/lib/portales/porta
 import { agendarCedula, expedientesYCasos, vencimientosDelCaso, type CedulaCargada } from '@/lib/datos';
 import { desdeCuandoCorre, diasEscritos, preguntaQueFecha, sinAvisoElectronico, type QueFecha } from '@/lib/cedula/electronica';
 import { respuestaSegura, tiposDelRegimen, ubicarEnRegimen } from '@/lib/cedula/provincias';
-import { expedienteDeLectura, mismoNumero, movimientoDeCedula, yaAgendado } from '@/lib/cedula/expediente';
+import { acompanaDemanda, expedienteDeLectura, mismoExpediente, movimientoDeCedula, procesoDeLectura, yaAgendado } from '@/lib/cedula/expediente';
 import type { LecturaCedula } from '@/lib/cedula/lectura';
 import { tomarCompartido, type ArchivoCompartido } from '@/lib/compartido';
 import { analizarElCaso } from '@/lib/empezar-caso';
@@ -83,7 +82,7 @@ type Guardado = CedulaCargada & {
 export function LlegoCedula({ expedienteInicial, compartida }: { expedienteInicial?: string; /** Llegó con «Compartir» desde otra app. */ compartida?: boolean }) {
   const { datos, error } = useCarga(expedientesYCasos);
   const [archivo] = useState(() => (compartida ? tomarCompartido() : null));
-  const [leida, setLeida] = useState<{ l: LecturaCedula; n: number } | null>(null);
+  const [leida, setLeida] = useState<{ l: LecturaCedula; archivos: ArchivoCompartido[]; n: number } | null>(null);
   if (!datos) {
     return (
       <Pantalla titulo="Llegó una cédula">{error ? <Aviso texto={error} /> : <Cargando />}</Pantalla>
@@ -97,7 +96,8 @@ export function LlegoCedula({ expedienteInicial, compartida }: { expedienteInici
       expedienteInicial={expedienteInicial}
       archivo={archivo}
       lectura={leida?.l ?? null}
-      alLeer={(l) => setLeida((x) => ({ l, n: (x?.n ?? 0) + 1 }))}
+      leidos={leida?.archivos ?? []}
+      alLeer={(l, archivos) => setLeida((x) => ({ l, archivos, n: (x?.n ?? 0) + 1 }))}
     />
   );
 }
@@ -107,18 +107,21 @@ function Flujo({
   expedienteInicial,
   archivo,
   lectura,
+  leidos,
   alLeer,
 }: {
   datos: CargadoEnLaApp;
   expedienteInicial?: string;
   archivo: ArchivoCompartido | null;
   lectura: LecturaCedula | null;
-  alLeer: (l: LecturaCedula) => void;
+  leidos: ArchivoCompartido[];
+  alLeer: (l: LecturaCedula, archivos: ArchivoCompartido[]) => void;
 }) {
   const escritorio = useEscritorio();
+  const { height: alto } = useWindowDimensions();
   const hoy = hoyISO();
   const leido = lectura ? expedienteDeLectura(lectura) : null;
-  const delNumero = (e: { numero: string | null }) => !!leido && mismoNumero(leido.numero, e.numero);
+  const delNumero = (e: { numero: string | null; caratula: string }) => !!leido && mismoExpediente(leido, e);
   const activos = datos.expedientes.filter((e) => e.estado === 'activo' || e.id === expedienteInicial || delNumero(e));
   const hallados = activos.filter(delNumero);
   // Con más de uno del mismo número (juzgados distintos), elige el abogado.
@@ -126,24 +129,29 @@ function Flujo({
   // Si la cédula es de una justicia y el plazo leído de otra, el plazo no se usa.
   const justicia = lectura?.jurisdiccion ?? null;
   const reglaLeida = justicia === 'tdf' ? (lectura?.regla ?? null) : null;
+  const fueroLeido = lectura && (justicia ?? 'tdf') === 'tdf' ? procesoDeLectura(lectura) : null;
   const otra = lectura?.reglaDeOtra ?? null;
   const reglaDeOtra = otra && justicia && regimenesDe(justicia).some((r) => r.id === otra.regimenId) ? otra : null;
   /** La notificación que se leyó, si está entre las del fuero de ese expediente. */
-  const ubicar = (id: string | null) => {
+  const ubicar = (id: string | null): Ubicada | null => {
     if (!id) return null;
+    return ubicarLeida(id) ?? (lectura && !lectura.regla && !lectura.reglaDeOtra && acompanaDemanda(lectura) ? { tipoId: 'demanda', respuesta: null, opcion: 0, sugerida: true } : null);
+  };
+  const ubicarLeida = (id: string): Ubicada | null => {
     const e = datos.expedientes.find((x) => x.id === id);
     if (reglaDeOtra && (!e || regimenDelExpediente(e)?.id === reglaDeOtra.regimenId)) return ubicarEnRegimen(reglaDeOtra.regimenId, reglaDeOtra.id);
     if (!reglaLeida || (e && e.jurisdiccion !== 'tdf')) return null;
-    return ubicarRegla(e ? procesoDe(e) : procesoDeLaRegla(reglaLeida), reglaLeida.id);
+    return ubicarRegla(e ? procesoDe(e) : (fueroLeido ?? 'civil'), reglaLeida.id);
   };
   const [ubicada] = useState(() => ubicar(alEmpezar));
 
   const [paso, setPaso] = useState<'completar' | 'propuesta'>('completar');
   const [elegido, setElegido] = useState<string | null>(alEmpezar);
   const [busqueda, setBusqueda] = useState(hallados.length > 1 ? (leido?.numero ?? '') : '');
-  const [procesoElegido, setProceso] = useState<Proceso | null>(alEmpezar === NUEVO && reglaLeida ? procesoDeLaRegla(reglaLeida) : null);
+  const [procesoElegido, setProceso] = useState<Proceso | null>(alEmpezar === NUEVO ? fueroLeido : null);
   const [tipoId, setTipoId] = useState<string | null>(ubicada?.tipoId ?? null);
   const [respuestaElegida, setRespuesta] = useState<number | null>(respuestaUbicada(ubicada));
+  const [sugerida, setSugerida] = useState(ubicada?.sugerida ?? false);
   const [opcion, setOpcion] = useState(ubicada?.opcion ?? 0);
   const [indicaRecursos, setIndica] = useState(true);
   const [fecha, setFecha] = useState(lectura ? formatoCorto(lectura.fechaDisponible ?? lectura.fechaNotificacion) : '');
@@ -188,7 +196,8 @@ function Flujo({
   const tipo = tipos.find((t) => t.id === tipoId) ?? null;
   const respuestas = tipo ? (deOtra ? tipo.respuestas : respuestasDe(tipo, proceso)) : [];
   // -1: falta un dato y se pregunta.
-  const respuesta = respuestaElegida ?? (!tipo ? 0 : deOtra ? respuestaSegura(tipo, tipoProceso, caratula) : respuestaInicial(tipo, proceso, tipoProceso, caratula));
+  const sinSaber = sugerida && !deOtra && !tipoProceso && respuestas.length > 1 && !respuestas.some((r) => r.caratula?.test(caratula));
+  const respuesta = respuestaElegida ?? (!tipo ? 0 : sinSaber ? -1 : deOtra ? respuestaSegura(tipo, tipoProceso, caratula) : respuestaInicial(tipo, proceso, tipoProceso, caratula));
   const opcionesTipo = respuestas[respuesta]?.opciones ?? [];
   const judicial = deOtra && plazo.regimen.tipoDias === 'habiles_judiciales' && !tipo?.administrativa;
   const elegirQueFecha = judicial && electronica && preguntaQueFecha(plazo.regimen.jurisdiccion);
@@ -242,8 +251,18 @@ function Flujo({
   const otroPlazoLeido = tipo && !dias.trim() && diasLeidos && diasDeLaNorma && diasLeidos !== diasDeLaNorma ? diasLeidos : null;
   const faltaExpediente = !elegido ? 'Elegí en qué expediente va.' : esNuevo ? nuevo.falta : null;
 
+  const faltaFecha = !fecha.trim() && (!!tipo || porLista) ? 'Poné la fecha de notificación.' : null;
+  const faltaPropuesta = 'falta' in propuesta ? (!elegido ? null : tipo || porLista || (jurisdiccion !== 'tdf' && !deOtra) ? propuesta.falta : 'Elegí qué te notifican.') : null;
+  /** Todo lo que falta para agendar, junto, para no descubrirlo de a uno. */
+  const faltantes = [
+    faltaExpediente,
+    respuesta < 0 && tipo?.pregunta ? `Contestá: ${tipo.pregunta}` : null,
+    faltaFecha ?? (respuesta < 0 && tipo ? null : faltaPropuesta),
+  ].filter((x) => x !== null);
+
   function cambiarTipo(id: string | null) {
     setTipoId(id);
+    setSugerida(false);
     setRespuesta(null);
     setOpcion(0);
     setIndica(true);
@@ -253,12 +272,13 @@ function Flujo({
 
   function elegirExpediente(id: string) {
     setElegido(id);
-    setProceso(id === NUEVO && reglaLeida ? procesoDeLaRegla(reglaLeida) : null);
+    setProceso(id === NUEVO ? fueroLeido : null);
     setRegimen(id === NUEVO ? (reglaDeOtra?.regimenId ?? null) : null);
     cambiarTipo(null);
     const u = ubicar(id);
     if (!u) return;
     setTipoId(u.tipoId);
+    setSugerida(u.sugerida ?? false);
     setRespuesta(respuestaUbicada(u));
     setOpcion(u.opcion);
   }
@@ -342,9 +362,11 @@ function Flujo({
     />
   );
 
+  const avisoSugerida = sugerida && tipo ? <TextoSuave chico>Lo sugerimos porque la cédula acompaña una demanda. Si no es eso, elegí otra.</TextoSuave> : null;
+
   const formulario = (
     <>
-      <SubirCedula inicial={archivo} lectura={lectura} esDeTdf={(elegido ? jurisdiccion : (mia ?? 'tdf')) === 'tdf'} provincias={misProvincias} alLeer={alLeer} />
+      <SubirCedula inicial={archivo} lectura={lectura} leidos={leidos} esDeTdf={(elegido ? jurisdiccion : (mia ?? 'tdf')) === 'tdf'} provincias={misProvincias} alLeer={alLeer} />
       <Tarjeta style={{ gap: 12 }}>
         <Subtitulo>¿En qué expediente?</Subtitulo>
         {expediente ? (
@@ -363,7 +385,7 @@ function Flujo({
           </>
         )}
         {distinto ? <Aviso texto={distinto} /> : null}
-        {expediente && delNumero(expediente) && !expedienteInicial ? <TextoSuave chico>Lo encontramos por el número que dice la cédula.</TextoSuave> : null}
+        {expediente && delNumero(expediente) && !expedienteInicial ? <TextoSuave chico>Lo encontramos por lo que dice la cédula.</TextoSuave> : null}
         {(expediente || esNuevo) && activos.length > 0 ? (
           <Boton
             titulo="Elegir otro"
@@ -418,6 +440,7 @@ function Flujo({
               <SelectorDePlazo key={regimenId} plazo={plazo} comunes={plazosComunes(expediente, plazo.regimen)} sinFecha />
             </>
           ) : null}
+          {avisoSugerida}
           {tipo && respuestas.length > 1 ? preguntaDelTipo : null}
         </Tarjeta>
       ) : null}
@@ -426,6 +449,7 @@ function Flujo({
         <Tarjeta style={{ gap: 16 }}>
           <Subtitulo>¿Qué te notifican?</Subtitulo>
           <Selector opciones={tiposDe(proceso).map((t) => ({ valor: t.id, etiqueta: t.titulo }))} valor={tipoId} onCambio={cambiarTipo} />
+          {avisoSugerida}
           {tipo && respuestas.length > 1 ? preguntaDelTipo : null}
           {tipo?.id === 'acto' ? (
             <Selector
@@ -532,21 +556,28 @@ function Flujo({
           sinTareas={sinTareas}
           onTarea={(t) => setSinTareas(sinTareas.includes(t) ? sinTareas.filter((x) => x !== t) : [...sinTareas, t])}
         />
-      ) : (
-        <Tarjeta>
-          <TextoSuave>{'falta' in propuesta ? propuesta.falta : ''}</TextoSuave>
+      ) : null}
+    </>
+  );
+
+  /** Va siempre a la vista: agenda, o dice qué falta para poder hacerlo. */
+  const cierre = (
+    <>
+      {faltantes.length > 0 ? (
+        <Tarjeta style={{ gap: 6 }}>
+          <Subtitulo>Para agendar falta</Subtitulo>
+          {faltantes.map((f) => (
+            <TextoSuave key={f}>• {f}</TextoSuave>
+          ))}
         </Tarjeta>
-      )}
+      ) : null}
       {repetido ? (
         <Aviso
           texto={`Este expediente ya tiene agendado «${repetido.titulo}» para el ${formatoCorto(repetido.fecha)}. Si es la misma notificación, no la agendes de nuevo.`}
         />
       ) : null}
-      {lista && faltaExpediente ? <TextoSuave>{faltaExpediente}</TextoSuave> : null}
       {error ? <Aviso texto={error} /> : null}
-      {lista ? (
-        <Boton titulo="Agendar todo" cargando={guardando} deshabilitado={!!faltaExpediente} onPress={() => agendar(lista)} />
-      ) : null}
+      <Boton titulo="Agendar todo" cargando={guardando} deshabilitado={!lista || faltantes.length > 0} onPress={() => lista && agendar(lista)} />
       {lista ? <TextoSuave chico>La app propone fechas con su norma. El control del plazo es siempre del profesional.</TextoSuave> : null}
     </>
   );
@@ -554,7 +585,20 @@ function Flujo({
   if (escritorio) {
     return (
       <Pantalla doble titulo="Llegó una cédula" detalle={<TextoSuave>Subí la cédula o decí qué te notifican, y agendá todo de una vez.</TextoSuave>}>
-        <Columnas izquierda={formulario} derecha={plan} />
+        <Columnas
+          izquierda={formulario}
+          derecha={
+            <>
+              {lista || opcionesTipo.length > 1 ? (
+                <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 12 }}>
+                  {plan}
+                </ScrollView>
+              ) : null}
+              <View style={{ gap: 12 }}>{cierre}</View>
+            </>
+          }
+          estiloDerecha={{ ...PEGADO, maxHeight: alto - ALTO_DE_LA_BARRA }}
+        />
       </Pantalla>
     );
   }
@@ -562,23 +606,38 @@ function Flujo({
     return (
       <Pantalla titulo="Qué hacer" sobre={expediente?.caratula ?? 'Expediente nuevo'} vista="propuesta">
         {plan}
+        {cierre}
         <Boton titulo="Volver a los datos" variante="secundario" onPress={() => setPaso('completar')} />
       </Pantalla>
     );
   }
   // Lo que falta del formulario se dice acá, para no pasar a una pantalla vacía.
-  const falta = faltaExpediente ?? ('falta' in propuesta ? (tipo || porLista || (jurisdiccion !== 'tdf' && !deOtra) ? propuesta.falta : 'Elegí qué te notifican.') : null);
   return (
     <Pantalla titulo="Llegó una cédula" vista="completar">
       {formulario}
-      {falta ? <TextoSuave>{falta}</TextoSuave> : null}
-      <Boton titulo="Ver qué hacer" deshabilitado={!!falta} onPress={() => setPaso('propuesta')} />
+      {faltantes.length > 0 ? (
+        <View style={{ gap: 4 }}>
+          <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>Para seguir falta</Text>
+          {faltantes.map((f) => (
+            <TextoSuave key={f}>• {f}</TextoSuave>
+          ))}
+        </View>
+      ) : null}
+      <Boton titulo="Ver qué hacer" deshabilitado={faltantes.length > 0} onPress={() => setPaso('propuesta')} />
     </Pantalla>
   );
 }
 
+/** En la computadora, qué hacer y el botón quedan fijos mientras se completa lo de al lado. */
+const PEGADO = { position: 'sticky', top: 16 } as unknown as ViewStyle;
+/** La barra de arriba, el cartel de la copia de prueba y los márgenes. */
+const ALTO_DE_LA_BARRA = 130;
+
+/** Qué se notifica, según la lectura. `sugerida`: la cédula no trae el plazo y se deduce de lo que acompaña. */
+type Ubicada = { tipoId: string; respuesta: number | null; opcion: number; sugerida?: boolean };
+
 /** Si se sabe la notificación pero no el trámite, queda para preguntar. */
-const respuestaUbicada = (u: { respuesta: number } | null) => (u && u.respuesta >= 0 ? u.respuesta : null);
+const respuestaUbicada = (u: Ubicada | null) => (u && u.respuesta !== null && u.respuesta >= 0 ? u.respuesta : null);
 
 /** El trámite que eligió el abogado, para no volver a preguntarlo. Null si la respuesta sirve para varios. */
 const tramiteDe = (p: Propuesta) => (typeof p.respuesta.tipoProceso === 'string' ? p.respuesta.tipoProceso : null);
