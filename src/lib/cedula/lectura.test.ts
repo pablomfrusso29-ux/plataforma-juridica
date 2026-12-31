@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { aBase64, AVISO_COMUN, AVISO_FECHA, avisosPara, interpretarLectura, mimeDeCedula, type LecturaIA } from './lectura';
+import { aBase64, AVISO_COMUN, AVISO_FECHA, avisosPara, interpretarLectura, mimeDeCedula, plazoQueFalta, type LecturaIA } from './lectura';
+import { REGLAS } from '../plazos/reglas';
 import { reglasParaLeer } from './provincias';
 
 // Datos inventados para la prueba.
@@ -71,5 +72,18 @@ test('sin fecha de entrega se pide, sin usar la de la cédula ni la de la resolu
   assert.equal(kayen.destinatario, 'ORGANISMO DE PRUEBA');
   assert.ok(kayen.avisos.some((a) => a.includes('qué día quedó disponible')));
   assert.ok(kayen.avisos.some((a) => a.includes('sin efecto una notificación anterior')));
-  assert.ok(kayen.avisos.some((a) => a.includes('no dice el plazo')));
+});
+
+test('si la cédula no dice el plazo se pide la resolución', () => {
+  const sin = interpretarLectura({ ...base, regla_id: 'ninguna', plazo_en_documento: '', que_se_notifica: 'Primer despacho.', fragmentos: [], plazos: [] }, '2026-12-21');
+  const resolucion = { url: 'https://kayen.justierradelfuego.gov.ar/get_pdf/0', clase: 'resolucion' as const };
+  assert.equal(plazoQueFalta(sin, 1), 'aparte');
+  assert.equal(plazoQueFalta({ ...sin, archivos: [resolucion] }, 1), 'aparte');
+  assert.equal(plazoQueFalta(sin, 2), 'ninguno');
+  assert.equal(plazoQueFalta({ ...sin, plazoEnDocumento: 'cinco días' }, 1), null);
+  // Propuesto por el tipo de notificación: la resolución enlazada puede fijar otros.
+  const propuesto = { ...sin, regla: REGLAS[0] };
+  assert.equal(plazoQueFalta(propuesto, 1), null);
+  assert.equal(plazoQueFalta({ ...propuesto, archivos: [resolucion] }, 1), 'aparte');
+  assert.equal(plazoQueFalta({ ...propuesto, archivos: [resolucion] }, 2), null);
 });

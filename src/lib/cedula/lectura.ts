@@ -126,7 +126,6 @@ export function interpretarLectura(ia: LecturaIA, hoy: string): LecturaCedula {
   // Si el plazo es de una justicia y la cédula de otra, algo se leyó mal: manda la cédula.
   const leida = ia.jurisdiccion && tienePlazos(ia.jurisdiccion) ? ia.jurisdiccion : null;
   const jurisdiccion = leida ?? otra?.regimen.jurisdiccion ?? (regla ? 'tdf' : null);
-  if (!regla && !otra && !txt(ia.plazo_en_documento)) avisos.push('La cédula no dice el plazo. Controlalo en la resolución antes de agendar.');
 
   const datos = [
     { etiqueta: 'Tribunal u organismo', valor: txt(ia.tribunal) },
@@ -156,6 +155,19 @@ export function interpretarLectura(ia: LecturaIA, hoy: string): LecturaCedula {
     plazos: conLosQueFaltan(leerPlazos(ia.plazos), [ia.que_se_notifica, ia.plazo_en_documento, ...(Array.isArray(ia.fragmentos) ? ia.fragmentos : [])].map(txt)),
     observaciones: txt(ia.observaciones),
   };
+}
+
+/**
+ * La cédula que no dice ningún plazo: está en la resolución que la acompaña.
+ * `aparte`: falta leerla. `ninguno`: se leyó con otros archivos y tampoco está.
+ * Si se propuso uno por el tipo de notificación, igual se avisa cuando la
+ * resolución viene enlazada: puede fijar otros.
+ */
+export function plazoQueFalta(l: LecturaCedula, leidos: number): 'aparte' | 'ninguno' | null {
+  if (l.plazos.length > 0 || l.plazoEnDocumento) return null;
+  const propuesto = !!(l.regla || l.reglaDeOtra);
+  if (leidos > 1) return propuesto ? null : 'ninguno';
+  return propuesto && !l.archivos.some((a) => a.clase === 'resolucion') ? null : 'aparte';
 }
 
 const TABLA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
