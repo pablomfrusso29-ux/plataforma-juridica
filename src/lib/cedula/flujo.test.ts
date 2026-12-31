@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { AVISO_ELECTRONICA_DE_OTRA } from './lectura';
 import { test } from 'node:test';
 
 import { MODELOS, NORMA_SIN_REGLA, valoresDesdeCedula } from '../escritos/modelos';
 import { rellenar } from '../escritos/rellenar';
-import { buscarRegla, esDiaHabil } from '../plazos';
-import { datosDeProceso, movimientoDe, NOMBRE_PROCESO, procesoDe, proponer, relatoDeCedula, respuestaInicial, respuestasDe, TIPOS, tiposDe, type Entrada, type Proceso, type Propuesta } from './flujo';
+import { buscarPlazo, buscarRegla, calcularPlazo, esDiaHabil } from '../plazos';
+import { datosDeProceso, movimientoDe, NOMBRE_PROCESO, procesoDe, procesoDeLaRegla, proponer, proponerPlazo, relatoDeCedula, respuestaInicial, respuestasDe, TIPOS, tiposDe, ubicarRegla, type Entrada, type Proceso, type Propuesta } from './flujo';
 
 const HOY = '2027-04-12';
 function pedir(proceso: Proceso, id: string, mas: Partial<Entrada> = {}) {
@@ -233,4 +234,37 @@ test('el análisis empieza con lo que ya dice la cédula', () => {
     ].join('\n'),
   );
   assert.doesNotMatch(relatoDeCedula({ ...datos, rol: null, numero: null, organismo: null }), /null|El cliente/);
+});
+
+test('la regla que se leyó en la cédula queda elegida en la pantalla', () => {
+  const u = ubicarRegla('laboral', 'lab-apelacion-definitiva')!;
+  const tipo = tiposDe('laboral').find((t) => t.id === u.tipoId)!;
+  assert.equal(respuestasDe(tipo, 'laboral')[u.respuesta].opciones[u.opcion].reglaId, 'lab-apelacion-definitiva');
+  assert.equal(ubicarRegla('administrativo', 'civ-traslado'), null);
+  assert.equal(procesoDeLaRegla(buscarRegla('eje-excepciones')!), 'ejecutivo');
+});
+
+test('en otra provincia el plazo elegido va con sus tareas y su calendario', () => {
+  const { regla, regimen } = buscarPlazo('cba-contestacion-ordinario')!;
+  const resultado = calcularPlazo({ notificacion: '2027-02-02', dias: regla.dias, regimen });
+  const p = proponerPlazo({
+    regimen,
+    regla,
+    titulo: regla.titulo,
+    calculado: { fecha: resultado.vencimiento, plazo_dias: regla.dias, tipo_dias: regla.tipoDias, norma: regla.fuente.norma },
+    resultado,
+    hoy: '2027-02-03',
+  });
+  assert.equal(p.vencimientos[0].fecha, resultado.vencimiento);
+  assert.equal(p.tareas[1].fecha, resultado.recorrido.find((d) => d.numero === regla.dias - 3)!.fecha);
+});
+
+test('electrónica en otra provincia: la regla de la provincia o, si no está cargada, que falta', () => {
+  const { regla, regimen } = buscarPlazo('cba-contestacion-ordinario')!;
+  const resultado = calcularPlazo({ notificacion: '2027-02-02', dias: regla.dias, regimen });
+  const calculado = { fecha: resultado.vencimiento, plazo_dias: regla.dias, tipo_dias: regla.tipoDias, norma: regla.fuente.norma };
+  const con = (avisos: string[]) => proponerPlazo({ regimen, regla, titulo: regla.titulo, calculado, resultado: { ...resultado, avisos }, electronica: true, hoy: '2027-02-03' }).avisos;
+  assert.ok(con(resultado.avisos).some((a) => a.includes('1103')));
+  assert.ok(!con(resultado.avisos).includes(AVISO_ELECTRONICA_DE_OTRA));
+  assert.ok(con([]).includes(AVISO_ELECTRONICA_DE_OTRA));
 });

@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 
 import { color } from '@/components/tema';
 import { Aviso, Boton, Rotulo, Tarjeta, TextoSuave } from '@/components/ui';
-import type { LecturaCedula } from '@/lib/cedula/lectura';
+import { avisosPara, type LecturaCedula } from '@/lib/cedula/lectura';
 import type { ArchivoCompartido } from '@/lib/compartido';
 import { leerCedula } from '@/lib/datos';
 import { formatoCorto } from '@/lib/fechas';
@@ -13,20 +13,25 @@ import { confirmarGasto } from '@/lib/useSaldoIA';
 
 /**
  * «Subí la cédula»: la IA del servidor lee la cédula (PDF o foto) y la
- * pantalla de plazos completa régimen, plazo y fecha. El abogado revisa todo
+ * pantalla completa el expediente, qué se notifica y la fecha. El abogado revisa todo
  * antes de agendar; el vencimiento lo calcula siempre el motor de plazos.
  */
 export function SubirCedula({
   inicial,
+  lectura,
+  esDeTdf,
   alLeer,
 }: {
   /** Archivo que llegó con «Compartir» desde otra app. */
   inicial?: ArchivoCompartido | null;
+  /** Lo último que se leyó. */
+  lectura: LecturaCedula | null;
+  /** Las reglas y los avisos de la lectura son de Tierra del Fuego: en otra provincia no se muestran. */
+  esDeTdf: boolean;
   alLeer: (l: LecturaCedula) => void;
 }) {
   const [leyendo, setLeyendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [lectura, setLectura] = useState<LecturaCedula | null>(null);
   const [nombre, setNombre] = useState<string | null>(null);
   const yaLeido = useRef(false);
 
@@ -37,7 +42,6 @@ export function SubirCedula({
     setNombre(a.name);
     try {
       const l = await leerCedula(a);
-      setLectura(l);
       alLeer(l);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -47,7 +51,7 @@ export function SubirCedula({
   }
 
   useEffect(() => {
-    if (inicial && !yaLeido.current) {
+    if (inicial && !lectura && !yaLeido.current) {
       yaLeido.current = true;
       void leer(inicial);
     }
@@ -68,9 +72,9 @@ export function SubirCedula({
 
   return (
     <Tarjeta style={{ gap: 10 }}>
-      <Text style={{ fontSize: 18, lineHeight: 24, fontWeight: '700', color: color.texto }}>Subí la cédula</Text>
+      <Text style={{ fontSize: 18, lineHeight: 24, fontWeight: '700', color: color.texto }}>Subí la cédula o completala abajo</Text>
       <TextoSuave chico>
-        PDF o foto. La IA lee la fecha, el expediente y qué se notifica, y propone el plazo. El archivo no se guarda.
+        PDF o foto. La IA lee la fecha, el expediente y qué se notifica, y completa lo de abajo. El archivo no se guarda.
       </TextoSuave>
       <View style={{ flexDirection: 'row' }}>
         <Boton
@@ -108,7 +112,7 @@ export function SubirCedula({
               ) : null}
             </View>
           ) : null}
-          {lectura.regla ? (
+          {lectura.regla && esDeTdf ? (
             <TextoSuave chico>
               Plazo propuesto: {lectura.regla.titulo}. {lectura.porQueRegla}
             </TextoSuave>
@@ -123,7 +127,7 @@ export function SubirCedula({
               ))}
             </View>
           ) : null}
-          {lectura.avisos.map((a) => (
+          {avisosPara(lectura.avisos, esDeTdf).map((a) => (
             <Aviso key={a} texto={a} tono="primario" />
           ))}
         </View>

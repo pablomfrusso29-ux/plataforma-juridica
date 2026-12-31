@@ -8,12 +8,15 @@ import type { Problema } from './tipos';
 /** Le falta agendar el plazo. Sin la migración la columna no viene, y no se agenda nada. */
 const faltaAgendar = (p: Problema) => p.tablero_estado === 'listo' && p.plazo_agendado_at === null;
 
+/** Desde cuándo corre el plazo que le puso el análisis. */
+const corre = (p: Problema, casoId: string) => (p.plazo_sugerido?.notificacion ? { caso_id: casoId, cuenta_desde: p.plazo_sugerido.notificacion } : null);
+
 /** Acepta el problema y agenda su plazo, para que el caso ya se abra con el vencimiento. Devuelve el caso. */
 export async function aceptarYAgendar(p: Problema): Promise<string> {
   const casoId = await aceptarProblema(p.id);
   const v = faltaAgendar(p) ? plazoParaAgendar(p, [], hoyISO()) : null;
   // Si esto falla el caso ya está abierto: lo reintenta su pantalla, que avisa si no puede.
-  if (v && v !== 'ya-esta') await agendarPlazoDelProblema(p.id, v).catch(() => undefined);
+  if (v && v !== 'ya-esta') await agendarPlazoDelProblema(p.id, v, corre(p, casoId)).catch(() => undefined);
   return casoId;
 }
 
@@ -37,7 +40,7 @@ export function useAgendarPlazos(
       const v = plazoParaAgendar(p, agendados(p.caso_id), hoyISO());
       if (!v) continue;
       pedidos.current.add(p.id);
-      agendarPlazoDelProblema(p.id, v === 'ya-esta' ? null : v)
+      agendarPlazoDelProblema(p.id, v === 'ya-esta' ? null : v, corre(p, p.caso_id))
         .then(recargar)
         .catch((e) => onError(`No se pudo agendar el vencimiento. Agendalo a mano en «Tareas y plazos». ${e instanceof Error ? e.message : e}`));
     }

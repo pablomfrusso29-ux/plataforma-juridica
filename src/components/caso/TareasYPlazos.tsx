@@ -3,11 +3,11 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 
-import { Desplegable, FilaVencimiento, FormVencimiento, Item, Seccion } from '@/components/secciones';
+import { Desplegable, FilaVencimiento, Item, Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Boton, BotonBorrar, Campo, Columnas, TextoSuave } from '@/components/ui';
-import { agregarTarea, agregarVencimiento, borrarTarea, borrarVencimiento, marcarTarea, marcarVencimiento } from '@/lib/datos';
-import { hoyISO } from '@/lib/fechas';
+import { agregarTarea, borrarTarea, borrarVencimiento, marcarTarea, marcarVencimiento } from '@/lib/datos';
+import { hoyISO, marcaDeEntrada } from '@/lib/fechas';
 
 import type { Accion, DatosFicha } from './tipos';
 
@@ -33,12 +33,12 @@ export function TareasYPlazos({ datos, accion }: { datos: DatosFicha; accion: Ac
               onBorrar={() => accion(() => borrarVencimiento(v.id))}
             />
           ))}
-          <FormVencimiento onAgregar={(titulo, fecha) => accion(() => agregarVencimiento({ caso_id: casoId, titulo, fecha }))} />
           <Boton
-            titulo="Calcular un plazo"
+            titulo="Agregar vencimiento"
+            icono="sumar"
             variante="secundario"
             chico
-            onPress={() => router.push({ pathname: '/plazos', params: { caso: casoId } })}
+            onPress={() => router.push({ pathname: '/agregar-vencimiento', params: { caso: casoId, nueva: marcaDeEntrada() } })}
           />
         </Seccion>
       }

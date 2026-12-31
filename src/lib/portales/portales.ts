@@ -20,7 +20,7 @@ export const NOMBRE_JURISDICCION: Record<Jurisdiccion, string> = {
 export function avisoFueraDeTdf(jurisdiccion: Jurisdiccion): string {
   return jurisdiccion === 'otra'
     ? 'La app no tiene los plazos de esta jurisdicción ni controla la caducidad. Calculá los vencimientos vos y cargalos a mano.'
-    : 'En esta jurisdicción la app calcula plazos con «Calcular un plazo», pero no controla la caducidad ni arma sola la respuesta a una cédula.';
+    : 'En esta jurisdicción la app calcula los plazos, pero no controla la caducidad.';
 }
 
 export type Portal = {
