@@ -8,6 +8,7 @@ import { color } from '@/components/tema';
 import { Boton, BotonBorrar, Campo, Columnas, TextoSuave } from '@/components/ui';
 import { agregarTarea, borrarTarea, borrarVencimiento, marcarTarea, marcarVencimiento } from '@/lib/datos';
 import { hoyISO, marcaDeEntrada } from '@/lib/fechas';
+import { AVISO_COPIA } from '@/lib/ficha-expediente';
 
 import type { Accion, DatosFicha } from './tipos';
 
@@ -28,7 +29,7 @@ export function TareasYPlazos({ datos, accion }: { datos: DatosFicha; accion: Ac
             <FilaVencimiento
               key={v.id}
               v={v}
-              detalle={v.expediente_id ? numeroExp.get(v.expediente_id) : null}
+              detalle={[v.expediente_id && numeroExp.get(v.expediente_id), v.copias.length > 0 && AVISO_COPIA].filter(Boolean).join(' · ') || null}
               onMarcar={(c) => accion(() => marcarVencimiento(v.id, c))}
               onBorrar={() => accion(() => borrarVencimiento(v.id))}
             />

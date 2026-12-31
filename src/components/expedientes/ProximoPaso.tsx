@@ -3,8 +3,7 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { Seccion } from '@/components/secciones';
-import { color } from '@/components/tema';
+import { color, rotuloChico } from '@/components/tema';
 import { Aviso, Boton, Etiqueta, TextoSuave } from '@/components/ui';
 import { juiciosEnSeguimiento } from '@/lib/datos';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
@@ -16,7 +15,16 @@ import { irAlEscrito } from './ir';
 
 const TONO = { analisis: 'neutro', hacer: 'primario', cliente: 'urgente', tercero: 'urgente', juzgado: 'neutro', hecho: 'ok' } as const;
 
-export function ProximoPaso({ fila, onDialogo }: { fila: FilaDeSeguimiento; onDialogo: (d: Dialogo) => void }) {
+export function ProximoPaso({
+  fila,
+  onDialogo,
+  enFicha,
+}: {
+  fila: FilaDeSeguimiento;
+  onDialogo: (d: Dialogo) => void;
+  /** Va debajo del vencimiento, que ya está a la vista: lo anotado es la tarea previa. */
+  enFicha?: boolean;
+}) {
   const { juicio: j, proximo, venceCerca } = fila;
   const estado = j.paso_estado ?? null;
   const enCurso = !!j.paso && !!estado && estado !== 'hecho';
@@ -28,12 +36,12 @@ export function ProximoPaso({ fila, onDialogo }: { fila: FilaDeSeguimiento; onDi
       {j.paso ? (
         <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: enCurso ? color.texto : color.textoSuave }}>{j.paso}</Text>
       ) : (
-        <TextoSuave>Todavía no definiste qué sigue.</TextoSuave>
+        <TextoSuave>{enFicha ? 'Podés anotar qué falta antes: pedir un legajo, hablar con el cliente.' : 'Todavía no definiste qué sigue.'}</TextoSuave>
       )}
       {estado === 'hecho' ? <TextoSuave chico>Falta definir qué sigue.</TextoSuave> : null}
       {de ? <TextoSuave chico>Se espera a: {de}</TextoSuave> : null}
       {enCurso && seReitera(estado) ? <TextoSuave chico>{textoReiteraciones(j)}</TextoSuave> : null}
-      {proximo ? (
+      {proximo && !enFicha ? (
         <Etiqueta
           icono="hoy"
           tono={venceCerca ? 'peligro' : 'neutro'}
@@ -44,14 +52,14 @@ export function ProximoPaso({ fila, onDialogo }: { fila: FilaDeSeguimiento; onDi
         {enCurso && seReitera(estado) ? <Boton titulo="Reiterar" icono="reiterar" chico onPress={() => onDialogo('reiterar')} /> : null}
         {enCurso && estado === 'juzgado' ? <Boton titulo="Pronto despacho" icono="documento" chico variante="secundario" onPress={() => irAlEscrito(j, 'pronto-despacho')} /> : null}
         {enCurso ? <Boton titulo="Marcar hecho" icono="hecho" variante="secundario" chico onPress={() => onDialogo('hecho')} /> : null}
-        <Boton titulo={enCurso ? 'Cambiar' : 'Definir qué sigue'} variante={enCurso ? 'texto' : 'secundario'} chico onPress={() => onDialogo('sigue')} />
+        <Boton titulo={enCurso ? 'Cambiar' : enFicha ? 'Definir tarea previa' : 'Definir qué sigue'} variante={enCurso ? 'texto' : 'secundario'} chico onPress={() => onDialogo('sigue')} />
       </View>
     </View>
   );
 }
 
-/** En la ficha del expediente. `clave` cambia cuando la ficha guarda algo. */
-export function SeccionProximoPaso({ expedienteId, clave, onCambio }: { expedienteId: string; clave: string; onCambio: () => Promise<unknown> }) {
+/** Al pie de la tarjeta de vencimientos de la ficha. `clave` cambia cuando la ficha guarda algo. */
+export function TareaPrevia({ expedienteId, clave, onCambio }: { expedienteId: string; clave: string; onCambio: () => Promise<unknown> }) {
   const { datos, error, recargar } = useCarga(() => juiciosEnSeguimiento(expedienteId), `${expedienteId} ${clave}`);
   const [dialogo, setDialogo] = useState<Dialogo | null>(null);
   if (error) return <Aviso texto={error} />;
@@ -59,9 +67,10 @@ export function SeccionProximoPaso({ expedienteId, clave, onCambio }: { expedien
   if (!uno) return null;
   const fila = filaDe(uno, hoyISO());
   return (
-    <Seccion titulo="Próximo paso">
-      <ProximoPaso fila={fila} onDialogo={setDialogo} />
+    <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 12 }}>
+      <Text style={rotuloChico}>Tarea previa</Text>
+      <ProximoPaso fila={fila} onDialogo={setDialogo} enFicha />
       {dialogo ? <DialogoDeJuicio cual={dialogo} fila={fila} onCerrar={() => setDialogo(null)} onListo={() => Promise.all([recargar(), onCambio()])} /> : null}
-    </Seccion>
+    </View>
   );
 }

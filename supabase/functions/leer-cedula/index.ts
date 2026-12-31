@@ -93,7 +93,7 @@ const corto = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, m
 function leerReglas(v: unknown): ReglaResumida[] {
   if (!Array.isArray(v)) return [];
   return v
-    .slice(0, 250)
+    .slice(0, 500)
     .map((r) => ({
       id: corto(r?.id, 60),
       fuero: corto(r?.fuero, 60),
@@ -196,6 +196,10 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return responder(405, { error: 'Método no permitido.' });
 
+  // Se lee entero antes de contestar: si se contesta un error con el archivo a
+  // medio subir, el navegador no lo recibe y queda esperando.
+  const cuerpo = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, claveServicio(), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -207,12 +211,7 @@ Deno.serve(async (req) => {
   const falta = await faltaDosPasos(admin, token, usuario.user);
   if (falta) return responder(403, { error: falta });
 
-  let cuerpo: Record<string, unknown> = {};
-  try {
-    cuerpo = await req.json();
-  } catch {
-    return responder(400, { error: 'El pedido llegó vacío.' });
-  }
+  if (!cuerpo) return responder(400, { error: 'El pedido llegó vacío.' });
 
   const base64 = typeof cuerpo.archivo_base64 === 'string' ? cuerpo.archivo_base64.replace(/\s+/g, '') : '';
   const mime = typeof cuerpo.mime === 'string' ? cuerpo.mime.toLowerCase() : '';
@@ -238,7 +237,7 @@ Deno.serve(async (req) => {
   if (!clave) return responder(503, { error: 'Falta cargar la clave ANTHROPIC_API_KEY en Supabase.' });
   const tope = await pedirIA(admin, userId, { accion: esMovimiento ? 'leer_movimiento' : 'leer_cedula', grupo: 'cedula' });
   if (tope) return responder(429, { error: tope });
-  const claude = new Anthropic({ apiKey: clave, maxRetries: 2, timeout: 120_000 });
+  const claude = new Anthropic({ apiKey: clave, maxRetries: 1 });
 
   try {
     const respuesta = await claude.beta.messages.create({
@@ -263,7 +262,8 @@ Deno.serve(async (req) => {
           ],
         },
       ],
-    });
+      // El servidor corta a los 150 segundos: se avisa antes.
+    }, { signal: AbortSignal.timeout(130_000) });
     if (respuesta.stop_reason === 'refusal') {
       return responder(422, { error: 'La IA no pudo leer este documento. Cargá los datos a mano.' });
     }

@@ -13,6 +13,7 @@ import { color } from '@/components/tema';
 import { Aviso, Boton, Cargando, Etiqueta, Pantalla, TextoSuave, useEscritorio } from '@/components/ui';
 import { leerVista, VISTAS_CASO, type VistaCaso } from '@/lib/caso';
 import { caducidades, cronometroEnMarcha, detalleCaso, fuentesDeCaso, obtenerCaso } from '@/lib/datos';
+import { juntarRepetidos } from '@/lib/ficha-expediente';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
 import { NOMBRE_RESULTADO } from '@/lib/tipos';
 import { useAgendarPlazos } from '@/lib/useAgendarPlazos';
@@ -68,11 +69,13 @@ export default function FichaCaso() {
   }
 
   const caso = datos.caso;
-  const ficha: DatosFicha = { ...datos, caso };
+  // Un plazo que anotaron la cédula y el análisis se ve una sola vez.
+  const vencimientos = juntarRepetidos(datos.vencimientos);
+  const ficha: DatosFicha = { ...datos, caso, vencimientos };
   const problema = datos.problema;
   const hoy = hoyISO();
-  const proximo = datos.vencimientos.find((v) => !v.cumplido);
-  const pendientes = datos.vencimientos.filter((v) => !v.cumplido).length + datos.tareas.filter((t) => !t.hecha).length;
+  const proximo = vencimientos.find((v) => !v.cumplido);
+  const pendientes = vencimientos.filter((v) => !v.cumplido).length + datos.tareas.filter((t) => !t.hecha).length;
 
   const contenido: Record<VistaCaso, React.ReactNode> = {
     resumen: <Resumen datos={ficha} accion={accion} recargar={recargar} irA={irA} onError={setErrorAccion} />,

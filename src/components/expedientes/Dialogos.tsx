@@ -1,8 +1,8 @@
 // Las ventanas de la vista «Expedientes»: reiterar, marcar hecho, definir qué
 // sigue y completar el dato que falta para el semáforo.
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { Linking, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { BackHandler, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FormProceso } from '@/components/Caducidad';
 import { Icono } from '@/components/Icono';
@@ -20,11 +20,36 @@ import { LUZ } from './luces';
 export type Dialogo = 'reiterar' | 'hecho' | 'sigue' | 'completar';
 type Props = { fila: FilaDeSeguimiento; onCerrar: () => void; /** Después de guardar. */ onListo: () => Promise<unknown> | void };
 
-function Hoja({ titulo, onCerrar, children }: { titulo: string; onCerrar: () => void; children: ReactNode }) {
-  return (
-    <Modal transparent animationType="fade" visible onRequestClose={onCerrar}>
+export function Hoja({
+  titulo,
+  onCerrar,
+  children,
+  ancho = 560,
+  encima,
+}: {
+  titulo: string;
+  onCerrar: () => void;
+  children: ReactNode;
+  ancho?: number;
+  /**
+   * Para las que piden trabajos con IA: en el teléfono va como una capa de la
+   * pantalla, porque el iPhone no abre el aviso de créditos sobre otro `Modal`.
+   * Quien la usa la pone al lado de `Pantalla`, no adentro.
+   */
+  encima?: boolean;
+}) {
+  const capa = !!encima && Platform.OS !== 'web';
+  useEffect(() => {
+    if (!capa) return;
+    const s = BackHandler.addEventListener('hardwareBackPress', () => {
+      onCerrar();
+      return true;
+    });
+    return () => s.remove();
+  }, [capa, onCerrar]);
+  const contenido = (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16, backgroundColor: 'rgba(15, 23, 42, 0.65)' }}>
-        <View role="dialog" aria-modal aria-label={titulo} style={{ width: '100%', maxWidth: 560, maxHeight: '100%', borderRadius: 16, overflow: 'hidden', backgroundColor: color.superficie }}>
+        <View role="dialog" aria-modal aria-label={titulo} style={{ width: '100%', maxWidth: ancho, maxHeight: '100%', borderRadius: 16, overflow: 'hidden', backgroundColor: color.superficie }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 20, paddingRight: 8, paddingTop: 8 }}>
             <Text accessibilityRole="header" style={{ flex: 1, fontSize: 18, lineHeight: 24, fontWeight: '700', color: color.texto }}>
               {titulo}
@@ -33,11 +58,16 @@ function Hoja({ titulo, onCerrar, children }: { titulo: string; onCerrar: () => 
               <Icono nombre="cerrar" tam={20} />
             </Pressable>
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 20, paddingTop: 8, gap: 14 }}>
+          <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 20, paddingTop: 8, gap: 14 }}>
             {children}
           </ScrollView>
         </View>
       </View>
+  );
+  if (capa) return <View style={[StyleSheet.absoluteFill, { zIndex: 10 }]}>{contenido}</View>;
+  return (
+    <Modal transparent animationType="fade" visible onRequestClose={onCerrar}>
+      {contenido}
     </Modal>
   );
 }

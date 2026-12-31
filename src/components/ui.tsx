@@ -39,6 +39,7 @@ export function Pantalla({
   pestanas,
   vista,
   doble,
+  centrada,
 }: {
   children: ReactNode;
   /** Deja lugar para la barra de estado (cuando la pantalla no tiene encabezado). */
@@ -58,6 +59,8 @@ export function Pantalla({
   vista?: string;
   /** El contenido va en dos columnas (`Columnas`) y usa más ancho. */
   doble?: boolean;
+  /** Las dos columnas van centradas y no tan anchas, para leer de corrido. */
+  centrada?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const escritorio = useEscritorio();
@@ -68,7 +71,7 @@ export function Pantalla({
     rollo.current?.scrollTo({ y: 0, animated: false });
   }, [vista]);
   const margen = { paddingHorizontal: escritorio ? 24 : 16 };
-  const medida = { width: '100%', maxWidth: doble ? (deArriba ? anchoCentrado : anchoMaximoDoble) : anchoMaximo, alignSelf: deArriba || (!titulo && arriba) ? 'center' : 'flex-start' } as const;
+  const medida = { width: '100%', maxWidth: doble ? (deArriba || centrada ? anchoCentrado : anchoMaximoDoble) : anchoMaximo, alignSelf: deArriba || centrada || (!titulo && arriba) ? 'center' : 'flex-start' } as const;
   const cabeza =
     titulo && !deArriba ? (
       <View style={{ gap: 2 }}>
@@ -292,33 +295,40 @@ export function Selector<T extends string>({
   valor,
   onCambio,
   permitirVacio,
+  enTira,
 }: {
   etiqueta?: string;
   opciones: { valor: T; etiqueta: string }[];
   valor: T | null;
   onCambio: (v: T | null) => void;
   permitirVacio?: boolean;
+  /** En el celular, en un solo renglón que se desliza. */
+  enTira?: boolean;
 }) {
+  const escritorio = useEscritorio();
+  const botones = opciones.map((o) => {
+    const activo = o.valor === valor;
+    return (
+      <Pressable
+        key={o.valor}
+        accessibilityRole="radio"
+        aria-checked={activo}
+        onPress={() => onCambio(activo && permitirVacio ? null : o.valor)}
+        style={[estilos.opcion, activo && estilos.opcionActiva]}>
+        <Text style={[estilos.opcionTexto, activo && { color: color.primario, fontWeight: '600' }]}>{o.etiqueta}</Text>
+      </Pressable>
+    );
+  });
   return (
     <View role="radiogroup" aria-label={etiqueta} style={{ gap: 6 }}>
       {etiqueta ? <Text style={estilos.etiqueta}>{etiqueta}</Text> : null}
-      <View style={estilos.fila}>
-        {opciones.map((o) => {
-          const activo = o.valor === valor;
-          return (
-            <Pressable
-              key={o.valor}
-              accessibilityRole="radio"
-              aria-checked={activo}
-              onPress={() => onCambio(activo && permitirVacio ? null : o.valor)}
-              style={[estilos.opcion, activo && estilos.opcionActiva]}>
-              <Text style={[estilos.opcionTexto, activo && { color: color.primario, fontWeight: '600' }]}>
-                {o.etiqueta}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      {enTira && !escritorio ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
+          {botones}
+        </ScrollView>
+      ) : (
+        <View style={estilos.fila}>{botones}</View>
+      )}
     </View>
   );
 }

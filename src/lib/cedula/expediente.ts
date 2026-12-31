@@ -1,7 +1,8 @@
 // Qué expediente corresponde a una cédula leída y qué se propone si no está
 // cargado. No usa la IA: ordena lo que ya se leyó. El abogado confirma todo.
 import { normalizar } from '../tesauro';
-import type { RolParte, TipoCliente, TipoExpediente } from '../tipos';
+import { normaDelPlazo } from '../ficha-expediente';
+import type { RolParte, TipoCliente, TipoExpediente, Vencimiento } from '../tipos';
 import type { LecturaCedula } from './lectura';
 
 /** Los grupos de cifras de un número: «Nº 00123/26» → «123», «2026». */
@@ -72,4 +73,26 @@ export function movimientoDeCedula(l: LecturaCedula): { titulo: string; descripc
   return titulo.length <= 90
     ? { titulo, descripcion: null }
     : { titulo: `${titulo.slice(0, 89).replace(/\s+\S*$/, '')}…`, descripcion: l.queSeNotifica };
+}
+
+type Anotado = Pick<Vencimiento, 'titulo' | 'fecha' | 'plazo_dias' | 'norma'>;
+
+/**
+ * El vencimiento pendiente de ese expediente que ya cubre lo que se va a agendar:
+ * el mismo título, o los mismos días con la misma norma. Puede tener otra fecha,
+ * si se cargó con otra notificación.
+ */
+export function yaAgendado<T extends Anotado & Pick<Vencimiento, 'expediente_id' | 'cumplido'>>(
+  nuevo: Anotado,
+  delCaso: T[],
+  expedienteId: string,
+): T | null {
+  const norma = normaDelPlazo(nuevo.norma);
+  const iguales = delCaso.filter(
+    (v) =>
+      !v.cumplido &&
+      (!v.expediente_id || v.expediente_id === expedienteId) &&
+      (normalizar(v.titulo) === normalizar(nuevo.titulo) || (!!norma && v.plazo_dias === nuevo.plazo_dias && normaDelPlazo(v.norma) === norma)),
+  );
+  return iguales.find((v) => v.expediente_id) ?? iguales[0] ?? null;
 }

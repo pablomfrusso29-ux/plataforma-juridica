@@ -14,6 +14,7 @@ import { hoyISO, sumarDias } from './fechas';
 import { juntar } from './juntar-problemas';
 import { PREGUNTA_LIQUIDACION } from './liquidacion';
 import type { DatosDelEscrito } from './escritos/completar';
+import { copiasDe, juntarRepetidos, type VencimientoUnido } from './ficha-expediente';
 import type { ParaAgendar } from './que-hacer';
 import type { AvisoPortal } from './portales/avisos';
 import type { Jurisdiccion } from './portales/portales';
@@ -25,7 +26,7 @@ import type { CambioDePaso, EnSeguimiento, JuicioSeguido } from './seguimiento';
 import { tienePlazos } from './plazos/jurisdicciones';
 import { calcularCaducidad, valoresParaEscrito, type EstadoCaducidad, type TipoProceso } from './plazos/caducidad';
 import { conPedidoSinIA } from './pedidoSinIA';
-import { supabase } from './supabase';
+import { sesionCerrada, supabase } from './supabase';
 import { NOMBRE_ROL } from './tipos';
 import type {
   AvisoCliente,
@@ -83,14 +84,15 @@ function o<T>(r: { data: T | null; error: { message: string } | null }): T {
 // --- Agenda (Hoy) -----------------------------------------------------------
 
 /** Todos los vencimientos pendientes, incluidos los atrasados: para Hoy y el calendario. */
-export async function agendaPendiente(): Promise<VencimientoConCaso[]> {
-  return o(
+export async function agendaPendiente(): Promise<(VencimientoConCaso & Pick<VencimientoUnido, 'copias'>)[]> {
+  const filas = o<VencimientoConCaso[]>(
     await supabase
       .from('vencimientos')
       .select('*, casos(id, titulo, cliente_id, clientes(nombre)), expedientes(id, caratula, numero, organismo, tipo)')
       .eq('cumplido', false)
       .order('fecha', { ascending: true }),
   );
+  return juntarRepetidos(filas);
 }
 
 /** Vencimientos pendientes de hoy a 90 días, para los avisos y el calendario. */
@@ -104,7 +106,7 @@ export async function vencimientosParaAvisos(): Promise<VencimientoParaAviso[]> 
       .lte('fecha', sumarDias(hoyISO(), 90))
       .order('fecha', { ascending: true }),
   );
-  return filas.map((v) => ({
+  return juntarRepetidos(filas).map((v) => ({
     id: v.id,
     titulo: v.titulo,
     fecha: v.fecha,
@@ -1624,8 +1626,19 @@ export async function agendarPlazoDelProblema(problemaId: string, v: ParaAgendar
   }
 }
 
+/**
+ * Un plazo del expediente que también anotó el análisis es una sola tarea: se
+ * marcan los dos, para que no quede uno pendiente.
+ */
 export async function marcarVencimiento(id: string, cumplido: boolean) {
-  o(await supabase.from('vencimientos').update({ cumplido }).eq('id', id).select('id'));
+  const v = await obtenerVencimiento(id);
+  const copias = v ? copiasDe(v, await vencimientosDelCaso(v.caso_id)) : [];
+  o(await supabase.from('vencimientos').update({ cumplido }).in('id', [id, ...copias.map((c) => c.id)]).select('id'));
+}
+
+/** Todos los del caso, también los que no son de un expediente. */
+export async function vencimientosDelCaso(casoId: string): Promise<Vencimiento[]> {
+  return o(await supabase.from('vencimientos').select('*').eq('caso_id', casoId).order('fecha')) as Vencimiento[];
 }
 
 export async function borrarVencimiento(id: string) {
@@ -1963,9 +1976,10 @@ export async function guardarMinutosEstimados(userId: string, datos: { minutos_p
 /**
  * Manda una cédula (PDF o foto) al servidor para que la IA lea los datos. El
  * archivo no se guarda. Devuelve la lectura ya validada contra las reglas.
+ * `provincias`: donde trabaja el abogado, para que sus plazos vayan primero.
  */
-export async function leerCedula(archivo: ArchivoAdjunto) {
-  const { lectura } = await pedirLectura<{ lectura: LecturaIA }>(archivo, { reglas: reglasParaLeer() });
+export async function leerCedula(archivo: ArchivoAdjunto, provincias: string[], senal?: AbortSignal) {
+  const { lectura } = await pedirLectura<{ lectura: LecturaIA }>(archivo, { reglas: reglasParaLeer(provincias) }, senal);
   return interpretarLectura(lectura, hoyISO());
 }
 
@@ -1987,19 +2001,29 @@ export async function leerProveido(expedienteId: string, texto: string): Promise
   return interpretarProveido(data.lectura as ProveidoIA, texto, hoyISO());
 }
 
-async function pedirLectura<T>(archivo: ArchivoAdjunto, extra: Record<string, unknown>): Promise<T> {
+/** Un poco más que lo que espera el servidor (150 segundos). */
+const ESPERA_LECTURA = 155_000;
+
+async function pedirLectura<T>(archivo: ArchivoAdjunto, extra: Record<string, unknown>, senal?: AbortSignal): Promise<T> {
   const mime = mimeDeCedula(archivo.name, archivo.mimeType);
   if (!mime) throw new Error('Subí un PDF o una foto JPG, PNG o WEBP.');
   if (archivo.size && archivo.size > MAX_BYTES_CEDULA) throw new Error('El archivo supera los 10 MB.');
   const buffer = await (await fetch(archivo.uri)).arrayBuffer();
   if (buffer.byteLength > MAX_BYTES_CEDULA) throw new Error('El archivo supera los 10 MB.');
+  // Antes de subir el archivo: si la sesión se cerró en otro lado, la app vuelve al ingreso.
+  if (await sesionCerrada()) throw new Error('Tu sesión se cerró. Volvé a ingresar.');
   const { data, error } = await supabase.functions.invoke('leer-cedula', {
     body: { archivo_base64: aBase64(buffer), mime, ...extra },
+    timeout: ESPERA_LECTURA,
+    signal: senal,
   });
   if (error) {
     if (error instanceof FunctionsHttpError) {
       const cuerpo = await error.context.json().catch(() => null);
       if (cuerpo?.error) throw new Error(cuerpo.error);
+    }
+    if (error.context?.name === 'AbortError' || error.context?.status === 504) {
+      throw new Error('La lectura tardó demasiado. Probá de nuevo o completá los datos a mano.');
     }
     throw new Error('No se pudo comunicar con el servidor. Revisá la conexión y probá de nuevo.');
   }
@@ -2112,6 +2136,31 @@ export async function listarEscritos(expedienteId: string): Promise<Escrito[]> {
   return o(
     await supabase.from('escritos').select('*').eq('expediente_id', expedienteId).order('updated_at', { ascending: false }),
   );
+}
+
+export type EscritosDeLaFicha = {
+  /** El último problema validado del caso; `listo` si ya está su análisis. */
+  analisis: { problemaId: string; consultaId: string; listo: boolean } | null;
+  /** La última contestación de demanda redactada con el análisis. */
+  contestacion: (Pick<EscritoProblema, 'id' | 'problema_id' | 'estado' | 'presentado_el'> & { consultaId: string }) | null;
+  /** Los armados desde el expediente, del más nuevo al más viejo (sin el texto). */
+  escritos: Pick<Escrito, 'id' | 'modelo' | 'titulo' | 'presentado_el'>[];
+};
+
+/** Qué hay hecho para cumplir el próximo vencimiento del expediente. */
+export async function escritosDeLaFicha(casoId: string, expedienteId: string): Promise<EscritosDeLaFicha> {
+  const [problemas, escritos] = await Promise.all([
+    supabase.from('problemas').select('id, consulta_id, tablero_estado').eq('caso_id', casoId).eq('estado', 'aceptado').order('created_at', { ascending: false }),
+    supabase.from('escritos').select('id, modelo, titulo, presentado_el').eq('expediente_id', expedienteId).order('updated_at', { ascending: false }),
+  ]);
+  const suyos = o(problemas) as Pick<Problema, 'id' | 'consulta_id' | 'tablero_estado'>[];
+  const elegido = suyos.find((p) => p.tablero_estado === 'listo') ?? suyos[0];
+  const hecha = suyos.length ? (await listarProyectos(suyos.map((p) => p.id))).find((e) => e.tipo === 'contestacion-demanda' && e.estado !== 'error') : undefined;
+  return {
+    analisis: elegido ? { problemaId: elegido.id, consultaId: elegido.consulta_id, listo: elegido.tablero_estado === 'listo' } : null,
+    contestacion: hecha ? { ...hecha, consultaId: suyos.find((p) => p.id === hecha.problema_id)!.consulta_id } : null,
+    escritos: o(escritos) as EscritosDeLaFicha['escritos'],
+  };
 }
 
 export async function obtenerEscrito(id: string): Promise<Escrito | null> {

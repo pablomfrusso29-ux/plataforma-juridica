@@ -186,6 +186,101 @@ function Flujo({ datos, expedienteInicial }: { datos: Cargado; expedienteInicial
   );
 }
 
+/**
+ * La misma lectura, dentro de la ficha: el expediente ya se sabe. Guarda el
+ * movimiento y el próximo paso, y al final ofrece agendar lo que haya.
+ */
+export function PegarEnLaFicha({ expediente, onGuardado, onCerrar }: { expediente: UnExpediente; onGuardado: () => Promise<unknown>; onCerrar: () => void }) {
+  const [texto, setTexto] = useState('');
+  const [leyendo, setLeyendo] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [revision, setRevision] = useState<{ propuesta: ProveidoPropuesto | null } | null>(null);
+  const [guardado, setGuardado] = useState<Guardado | null>(null);
+  const limpio = texto.trim();
+  const falta = limpio.length < MIN_TEXTO_PROVEIDO ? 'Pegá el texto completo del proveído.' : limpio.length > MAX_TEXTO_PROVEIDO ? 'El texto es muy largo. Pegá solo el proveído.' : null;
+  const sinNumero = !falta && !!expediente.numero && buscarExpediente(limpio, [expediente]).por !== 'numero';
+
+  async function leer() {
+    if (!(await confirmarGasto(GASTOS.proveido))) return;
+    setError(null);
+    setLeyendo(true);
+    try {
+      setRevision({ propuesta: await leerProveido(expediente.id, limpio) });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLeyendo(false);
+    }
+  }
+
+  if (guardado) {
+    return (
+      <>
+        <Quedo g={guardado} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {guardado.paraAgendar ? <Boton titulo="Agendarlo" icono="hoy" onPress={() => irAAgendar(expediente)} /> : null}
+          <Boton titulo="Cerrar" variante={guardado.paraAgendar ? 'secundario' : 'primario'} onPress={onCerrar} />
+        </View>
+      </>
+    );
+  }
+  if (revision) {
+    return (
+      <>
+        <View style={{ flexDirection: 'row' }}>
+          <Boton titulo="Cambiar el texto" variante="texto" chico onPress={() => setRevision(null)} />
+        </View>
+        <Revisar
+          expediente={expediente}
+          propuesta={revision.propuesta}
+          onGuardado={(g) => {
+            setGuardado(g);
+            onGuardado();
+          }}
+        />
+      </>
+    );
+  }
+  return (
+    <>
+      <Campo etiqueta="El texto del portal o del correo" value={texto} onChangeText={setTexto} multiline editable={!leyendo} placeholder="Copialo y pegalo acá" style={{ minHeight: 160 }} />
+      {Platform.OS === 'web' ? null : (
+        <View style={{ flexDirection: 'row' }}>
+          <Boton titulo="Pegar lo copiado" icono="pegar" variante="secundario" chico deshabilitado={leyendo} onPress={async () => setTexto(await Clipboard.getStringAsync())} />
+        </View>
+      )}
+      {sinNumero ? <Aviso texto={`El texto no trae el número ${expediente.numero}. Fijate que sea de este expediente.`} /> : null}
+      <TextoSuave chico>La IA resume el movimiento y propone el próximo paso. Vos lo revisás antes de guardar. El texto que pegás no se guarda.</TextoSuave>
+      {error ? <Aviso texto={error} /> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <Boton titulo="Analizar y proponer movimiento" icono="ia" cargando={leyendo} deshabilitado={!!falta} onPress={leer} />
+        {error ? <Boton titulo="Completar a mano, sin IA" variante="texto" onPress={() => setRevision({ propuesta: null })} /> : null}
+      </View>
+    </>
+  );
+}
+
+const irAAgendar = (e: UnExpediente) => router.push({ pathname: '/agregar-vencimiento', params: { caso: e.caso_id, expediente: e.id, nueva: marcaDeEntrada() } });
+
+/** Lo que se guardó y lo que falta agendar. */
+function Quedo({ g }: { g: Guardado }) {
+  return (
+    <>
+      <Tarjeta style={{ gap: 10 }}>
+        <Subtitulo>Quedó en el expediente</Subtitulo>
+        <TextoSuave>{g.expediente.caratula}</TextoSuave>
+        {g.renglones.map((r) => (
+          <View key={r} style={{ flexDirection: 'row', gap: 10 }}>
+            <Icono nombre={r.startsWith('Falta') ? 'alerta' : 'bien'} tam={18} tinta={r.startsWith('Falta') ? color.urgenteFuerte : color.okFuerte} />
+            <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, color: color.texto }}>{r}</Text>
+          </View>
+        ))}
+      </Tarjeta>
+      {g.paraAgendar ? <Aviso texto={`Falta agendar: «${g.paraAgendar}».`} /> : null}
+    </>
+  );
+}
+
 type PropsRevisar = { expediente: UnExpediente; propuesta: ProveidoPropuesto | null; onGuardado: (g: Guardado) => void };
 
 function Revisar(props: PropsRevisar) {
@@ -331,22 +426,8 @@ function Listo({ g, datos }: { g: Guardado; datos: Cargado }) {
   const clienteId = datos.casos.find((c) => c.id === e.caso_id)?.cliente_id;
   return (
     <Pantalla titulo="Listo" vista="listo">
-      <Tarjeta style={{ gap: 10 }}>
-        <Subtitulo>Quedó en el expediente</Subtitulo>
-        <TextoSuave>{e.caratula}</TextoSuave>
-        {g.renglones.map((r) => (
-          <View key={r} style={{ flexDirection: 'row', gap: 10 }}>
-            <Icono nombre={r.startsWith('Falta') ? 'alerta' : 'bien'} tam={18} tinta={r.startsWith('Falta') ? color.urgenteFuerte : color.okFuerte} />
-            <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, color: color.texto }}>{r}</Text>
-          </View>
-        ))}
-      </Tarjeta>
-      {g.paraAgendar ? (
-        <>
-          <Aviso texto={`Falta agendar: «${g.paraAgendar}».`} />
-          <Boton titulo="Agendarlo" icono="hoy" onPress={() => router.push({ pathname: '/agregar-vencimiento', params: { caso: e.caso_id, expediente: e.id, nueva: marcaDeEntrada() } })} />
-        </>
-      ) : null}
+      <Quedo g={g} />
+      {g.paraAgendar ? <Boton titulo="Agendarlo" icono="hoy" onPress={() => irAAgendar(e)} /> : null}
       {clienteId ? (
         <Boton
           titulo="Ir al expediente"

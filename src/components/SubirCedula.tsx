@@ -20,6 +20,7 @@ export function SubirCedula({
   inicial,
   lectura,
   esDeTdf,
+  provincias,
   alLeer,
 }: {
   /** Archivo que llegó con «Compartir» desde otra app. */
@@ -28,25 +29,30 @@ export function SubirCedula({
   lectura: LecturaCedula | null;
   /** Las reglas y los avisos de la lectura son de Tierra del Fuego: en otra provincia no se muestran. */
   esDeTdf: boolean;
+  /** Donde trabaja el abogado. */
+  provincias: string[];
   alLeer: (l: LecturaCedula) => void;
 }) {
   const [leyendo, setLeyendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nombre, setNombre] = useState<string | null>(null);
   const yaLeido = useRef(false);
+  const enCurso = useRef<AbortController | null>(null);
 
   async function leer(a: ArchivoCompartido) {
     if (!(await confirmarGasto(GASTOS.cedula))) return;
     setError(null);
     setLeyendo(true);
     setNombre(a.name);
+    const pedido = new AbortController();
+    enCurso.current = pedido;
     try {
-      const l = await leerCedula(a);
-      alLeer(l);
+      const l = await leerCedula(a, provincias, pedido.signal);
+      if (!pedido.signal.aborted) alLeer(l);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (!pedido.signal.aborted) setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setLeyendo(false);
+      if (enCurso.current === pedido) setLeyendo(false);
     }
   }
 
@@ -58,6 +64,13 @@ export function SubirCedula({
     // Solo al montar, con el archivo compartido.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /** Deja de esperar: lo que llegue después no pisa lo que se completa a mano. */
+  function cancelar() {
+    enCurso.current?.abort();
+    enCurso.current = null;
+    setLeyendo(false);
+  }
 
   async function elegir() {
     const r = await DocumentPicker.getDocumentAsync({
@@ -85,7 +98,12 @@ export function SubirCedula({
           onPress={elegir}
         />
       </View>
-      {leyendo ? <TextoSuave chico>Leyendo {nombre ?? 'la cédula'}…</TextoSuave> : null}
+      {leyendo ? (
+        <View style={{ gap: 6, alignItems: 'flex-start' }}>
+          <TextoSuave chico>Leyendo {nombre ?? 'la cédula'}… Puede tardar hasta dos minutos.</TextoSuave>
+          <Boton titulo="Cancelar y completar a mano" variante="texto" chico onPress={cancelar} />
+        </View>
+      ) : null}
       {error ? <Aviso texto={error} /> : null}
 
       {lectura && !leyendo ? (
