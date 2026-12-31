@@ -37,7 +37,7 @@ import {
   escritosDeLaFicha,
   estadoDeCaducidad,
   marcarImpulso,
-  marcarVencimientoYCopias,
+  marcarVencimiento,
   obtenerCaso,
   obtenerExpediente,
   vencimientosDelCaso,
@@ -222,7 +222,7 @@ export default function DetalleExpediente() {
                 vencimientos={datos.vencimientos}
                 movimientos={datos.movimientos}
                 hechos={datos.hechos}
-                onMarcar={(v, c) => accion(() => marcarVencimientoYCopias(v.id, c))}
+                onMarcar={(v, c) => accion(() => marcarVencimiento(v.id, c))}
                 onBorrar={(v) => accion(() => borrarVencimiento(v.id))}
                 onAnalizar={analizar}
                 onCambio={recargar}

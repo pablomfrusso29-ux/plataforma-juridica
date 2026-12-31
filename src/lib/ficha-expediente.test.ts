@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { controlDeContestacion, copiasDe, esContraparte, modeloDelVencimiento, unirVencimientos } from './ficha-expediente';
+import { controlDeContestacion, copiasDe, esContraparte, juntarRepetidos, modeloDelVencimiento, unirVencimientos } from './ficha-expediente';
 import type { Vencimiento } from './tipos';
 
 const v = (mas: Partial<Vencimiento>): Vencimiento => ({
@@ -27,6 +27,12 @@ describe('vencimientos repetidos', () => {
     }
     const aMano = v({ plazo_dias: null, norma: null });
     assert.deepEqual(copiasDe(aMano, [aMano, { ...delAnalisis, plazo_dias: null, norma: null }]), []);
+  });
+  it('en Hoy y en el caso saca solo la copia, sin mezclar casos', () => {
+    const ajeno = { ...delAnalisis, id: 'x', caso_id: 'otro' };
+    const suelto = v({ id: 's', expediente_id: null, titulo: 'Audiencia', plazo_dias: null, norma: null });
+    const lista = juntarRepetidos([delAnalisis, v({}), ajeno, suelto]);
+    assert.deepEqual(lista.map((x) => [x.id, x.copias.map((c) => c.id)]), [['a', ['b']], ['x', []], ['s', []]]);
   });
   it('con dos expedientes o dos cédulas iguales no adivina de cuál es', () => {
     assert.deepEqual(copiasDe(v({}), [v({}), v({ id: 'z' }), delAnalisis]), []);
