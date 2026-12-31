@@ -69,7 +69,7 @@ export default function Hoy() {
             chico
             onPress={() => router.push({ pathname: '/agregar-vencimiento', params: { nueva: marcaDeEntrada() } })}
           />
-          <Boton titulo="Empezar un caso" icono="sumar" chico onPress={() => router.push('/clientes/analizar')} />
+          <Boton titulo="Empezar caso o contrato" icono="sumar" chico onPress={() => router.push('/clientes/analizar')} />
         </>
       }
       pestanas={

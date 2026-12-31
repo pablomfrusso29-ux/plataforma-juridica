@@ -1,13 +1,15 @@
 // Descarga del escrito en la web: Word como archivo y PDF con el diálogo de
 // impresión del navegador («Guardar como PDF»).
 
-import { Packer } from 'docx';
+import { Packer, type Document } from 'docx';
 
 import { escritoHtml } from './rellenar';
 import { documentoWord, nombreArchivo } from './word';
 
-export async function descargarWord(titulo: string, sumilla: string, cuerpo: string): Promise<void> {
-  const blob = await Packer.toBlob(documentoWord(sumilla, cuerpo));
+export const descargarWord = (titulo: string, sumilla: string, cuerpo: string) => descargarDocumento(titulo, documentoWord(sumilla, cuerpo));
+
+export async function descargarDocumento(titulo: string, documento: Document): Promise<void> {
+  const blob = await Packer.toBlob(documento);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

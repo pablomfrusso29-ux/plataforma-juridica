@@ -7,16 +7,16 @@ import { montos } from '@/components/Honorarios';
 import { Icono } from '@/components/Icono';
 import { Enlace } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
-import { Aviso, Boton, estilos, Etiqueta, TextoSuave, useEscritorio } from '@/components/ui';
+import { Boton, estilos, Etiqueta, TextoSuave, useEscritorio } from '@/components/ui';
 import type { ClienteConAsuntos } from '@/lib/asuntos';
 import type { CasoDelCliente, cuidadosDelCliente } from '@/lib/avisosCliente';
-import { empezarCaso } from '@/lib/empezar-caso';
 import { numeroDeWhatsApp } from '@/lib/mensajeCliente';
 import { NOMBRE_TIPO_CLIENTE } from '@/lib/tipos';
 
 import { CuidadoAlContactar } from './CuidadoAlContactar';
 import { CuentaCorriente } from './CuentaCorriente';
 import { FilaAsunto } from './FilaAsunto';
+import { QueEmpezar } from './QueEmpezar';
 
 /** Con más asuntos que estos, el resto se despliega. */
 const A_LA_VISTA = 3;
@@ -46,24 +46,12 @@ export function TarjetaCliente({
   /** El enlace que se tocó y no se abrió. */
   const [frenado, setFrenado] = useState<string | null>(null);
   const [empezando, setEmpezando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const params = { clienteId: c.id };
   const numero = numeroDeWhatsApp(c.telefono) ?? (c.telefono?.replace(/\D/g, '') || null);
   const libre = !!cuidados && !cuidados.porAcordar.length && !cuidados.acordados.length && !cuidados.consulta;
   const visibles = verTodos ? asuntos : asuntos.slice(0, A_LA_VISTA);
   const resto = asuntos.length - visibles.length;
-
-  async function empezar() {
-    setEmpezando(true);
-    setError(null);
-    try {
-      await empezarCaso(c.id);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-    setEmpezando(false);
-  }
 
   return (
     <View style={estilos.lista}>
@@ -134,15 +122,11 @@ export function TarjetaCliente({
             chico
             onPress={() => setCuenta(true)}
           />
-          <Boton titulo={ancha ? 'Empezar un caso' : 'Caso'} icono="sumar" accesible={`Empezar un caso de ${c.nombre}`} chico cargando={empezando} onPress={empezar} />
+          <Boton titulo={ancha ? 'Empezar caso o contrato' : 'Empezar'} icono="sumar" accesible={`Empezar un caso o un contrato de ${c.nombre}`} chico onPress={() => setEmpezando(true)} />
         </View>
       </View>
       {cuenta ? <CuentaCorriente cliente={c} onCerrar={() => setCuenta(false)} onCobro={onCobro} /> : null}
-      {error ? (
-        <View style={{ padding: 12 }}>
-          <Aviso texto={error} />
-        </View>
-      ) : null}
+      {empezando ? <QueEmpezar clienteId={c.id} onCerrar={() => setEmpezando(false)} /> : null}
       {frenado ? (
         <View style={{ padding: 12 }}>
           <CuidadoAlContactar url={frenado} cuidados={cuidados} error={errorCuidados} recargar={recargarCuidados} onCerrar={() => setFrenado(null)} />

@@ -46,7 +46,7 @@ export default function AppLayout() {
           },
           // Con cinco secciones, «Expedientes» entra justo en un celular angosto.
           tabBarItemStyle: { paddingHorizontal: 0 },
-          tabBarLabelStyle: { fontSize: 12, lineHeight: 18, fontWeight: '600', letterSpacing: -0.3, marginHorizontal: 0 },
+          tabBarLabelStyle: { fontSize: 12, lineHeight: 18, fontWeight: '600', letterSpacing: -0.3, marginHorizontal: -6 },
         }}>
         <Tabs.Screen
           name="index"

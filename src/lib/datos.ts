@@ -251,7 +251,7 @@ function consultaClientesConPendientes() {
       '*, casos(id, titulo, etapa, tipo, paso, pasos_hechos, fecha_inicio, materia, contraparte, resultado, fecha_cierre, ' +
         'expedientes(id, tipo, numero, caratula, movimientos(fecha, titulo)), vencimientos(titulo, fecha, norma), ' +
         'tareas(titulo, fecha, created_at), notas(created_at), entrevistas(titulo, fecha_entrevista)), ' +
-        'consultas(id, titulo, fecha, analisis_estado, caso_id, ' +
+        'consultas(id, titulo, fecha, analisis_estado, caso_id, contratos(estado, representa:datos->>representa), ' +
         'problemas(id, estado, caso_id, camino, tablero_estado, documentos, documentos_recibidos, problema_escritos(presentado_el)))',
     )
     .eq('casos.vencimientos.cumplido', false)
@@ -1792,7 +1792,7 @@ export async function resumirEntrevista(id: string): Promise<void> {
   await llamarServidor({ entrevista_id: id, accion: 'resumir' });
 }
 
-async function llamarServidor(body: Record<string, string | boolean | string[]>, funcion = 'transcribir-entrevista'): Promise<void> {
+export async function llamarServidor(body: Record<string, string | boolean | string[]>, funcion = 'transcribir-entrevista'): Promise<void> {
   const { error } = await supabase.functions.invoke(funcion, { body });
   if (!error) return;
   if (error instanceof FunctionsHttpError) {
