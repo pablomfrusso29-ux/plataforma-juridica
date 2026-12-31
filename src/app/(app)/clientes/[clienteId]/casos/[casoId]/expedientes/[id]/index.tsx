@@ -215,6 +215,33 @@ export default function DetalleExpediente() {
               ) : null}
             </Seccion>
 
+            {exp.tipo === 'judicial' && exp.estado === 'activo' ? (
+              <Seccion titulo="Aclaratoria y reposición">
+                <TextoSuave chico>Se arman con los datos de este expediente, con IA o con la plantilla.</TextoSuave>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {(
+                    [
+                      ['aclaratoria', 'Pedir aclaratoria'],
+                      ['reposicion', 'Interponer reposición'],
+                    ] as const
+                  ).map(([modelo, titulo]) => (
+                    <Boton
+                      key={modelo}
+                      titulo={titulo}
+                      variante="secundario"
+                      chico
+                      onPress={() =>
+                        router.push({
+                          pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]/escritos/[escritoId]',
+                          params: { clienteId, casoId, id, escritoId: 'nuevo', modelo },
+                        })
+                      }
+                    />
+                  ))}
+                </View>
+              </Seccion>
+            ) : null}
+
             <Seccion titulo="Historial">
               <SubirDocumento numero={exp.numero} judicial={exp.tipo === 'judicial'} onGuardar={guardarMovimiento} />
               <FormMovimiento judicial={exp.tipo === 'judicial'} onGuardar={guardarMovimiento} />
