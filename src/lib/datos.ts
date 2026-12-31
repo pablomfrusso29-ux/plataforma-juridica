@@ -14,6 +14,7 @@ import { hoyISO, sumarDias } from './fechas';
 import { juntar } from './juntar-problemas';
 import { PREGUNTA_LIQUIDACION } from './liquidacion';
 import type { DatosDelEscrito } from './escritos/completar';
+import { copiasDe } from './ficha-expediente';
 import type { ParaAgendar } from './que-hacer';
 import type { AvisoPortal } from './portales/avisos';
 import type { Jurisdiccion } from './portales/portales';
@@ -1625,6 +1626,21 @@ export async function marcarVencimiento(id: string, cumplido: boolean) {
   o(await supabase.from('vencimientos').update({ cumplido }).eq('id', id).select('id'));
 }
 
+/**
+ * En el expediente, un plazo que también anotó el análisis es una sola tarea:
+ * se marcan los dos, para que no quede uno pendiente en Hoy.
+ */
+export async function marcarVencimientoYCopias(id: string, cumplido: boolean) {
+  const v = await obtenerVencimiento(id);
+  const copias = v ? copiasDe(v, await vencimientosDelCaso(v.caso_id)) : [];
+  o(await supabase.from('vencimientos').update({ cumplido }).in('id', [id, ...copias.map((c) => c.id)]).select('id'));
+}
+
+/** Todos los del caso, también los que no son de un expediente. */
+export async function vencimientosDelCaso(casoId: string): Promise<Vencimiento[]> {
+  return o(await supabase.from('vencimientos').select('*').eq('caso_id', casoId).order('fecha')) as Vencimiento[];
+}
+
 export async function borrarVencimiento(id: string) {
   o(await supabase.from('vencimientos').delete().eq('id', id).select('id'));
 }
@@ -2110,6 +2126,31 @@ export async function listarEscritos(expedienteId: string): Promise<Escrito[]> {
   return o(
     await supabase.from('escritos').select('*').eq('expediente_id', expedienteId).order('updated_at', { ascending: false }),
   );
+}
+
+export type EscritosDeLaFicha = {
+  /** El último problema validado del caso; `listo` si ya está su análisis. */
+  analisis: { problemaId: string; consultaId: string; listo: boolean } | null;
+  /** La última contestación de demanda redactada con el análisis. */
+  contestacion: (Pick<EscritoProblema, 'id' | 'problema_id' | 'estado' | 'presentado_el'> & { consultaId: string }) | null;
+  /** Los armados desde el expediente, del más nuevo al más viejo (sin el texto). */
+  escritos: Pick<Escrito, 'id' | 'modelo' | 'titulo' | 'presentado_el'>[];
+};
+
+/** Qué hay hecho para cumplir el próximo vencimiento del expediente. */
+export async function escritosDeLaFicha(casoId: string, expedienteId: string): Promise<EscritosDeLaFicha> {
+  const [problemas, escritos] = await Promise.all([
+    supabase.from('problemas').select('id, consulta_id, tablero_estado').eq('caso_id', casoId).eq('estado', 'aceptado').order('created_at', { ascending: false }),
+    supabase.from('escritos').select('id, modelo, titulo, presentado_el').eq('expediente_id', expedienteId).order('updated_at', { ascending: false }),
+  ]);
+  const suyos = o(problemas) as Pick<Problema, 'id' | 'consulta_id' | 'tablero_estado'>[];
+  const elegido = suyos.find((p) => p.tablero_estado === 'listo') ?? suyos[0];
+  const hecha = suyos.length ? (await listarProyectos(suyos.map((p) => p.id))).find((e) => e.tipo === 'contestacion-demanda' && e.estado !== 'error') : undefined;
+  return {
+    analisis: elegido ? { problemaId: elegido.id, consultaId: elegido.consulta_id, listo: elegido.tablero_estado === 'listo' } : null,
+    contestacion: hecha ? { ...hecha, consultaId: suyos.find((p) => p.id === hecha.problema_id)!.consulta_id } : null,
+    escritos: o(escritos) as EscritosDeLaFicha['escritos'],
+  };
 }
 
 export async function obtenerEscrito(id: string): Promise<Escrito | null> {

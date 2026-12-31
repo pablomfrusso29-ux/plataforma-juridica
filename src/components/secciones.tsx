@@ -6,21 +6,33 @@ import { Pressable, Switch, Text, View } from 'react-native';
 import { diasEntre, formatoCorto, hoyISO } from '@/lib/fechas';
 import type { Nota, Vencimiento } from '@/lib/tipos';
 
-import { color, radio } from './tema';
+import { color, radio, rotuloChico } from './tema';
 import { Boton, BotonBorrar, Campo, Subtitulo, Tarjeta, TextoSuave } from './ui';
 
 export function Seccion({
   titulo,
+  sobre,
+  accion,
   children,
   urgente,
 }: {
   titulo: string;
+  /** Rótulo chico encima del título. */
+  sobre?: string;
+  /** Botón o dato a la derecha del título. */
+  accion?: ReactNode;
   children: ReactNode;
   urgente?: boolean;
 }) {
   return (
     <Tarjeta urgente={urgente} style={{ gap: 10 }}>
-      <Subtitulo>{titulo}</Subtitulo>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <View style={{ flexShrink: 1, gap: 2 }}>
+          {sobre ? <Text style={rotuloChico}>{sobre}</Text> : null}
+          <Subtitulo>{titulo}</Subtitulo>
+        </View>
+        {accion}
+      </View>
       {children}
     </Tarjeta>
   );

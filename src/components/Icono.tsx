@@ -44,6 +44,9 @@ const IONICONS = {
   respaldo: 'save-outline',
   creditos: 'flash-outline',
   reiterar: 'refresh-outline',
+  ia: 'sparkles-outline',
+  afuera: 'open-outline',
+  mas: 'ellipsis-horizontal',
 } satisfies Record<string, ComponentProps<typeof Ionicons>['name']>;
 
 const MATERIAL = {

@@ -34,7 +34,7 @@ const modeloId = (guardado: string | undefined, pedido: string | undefined) => g
 
 /** Armar, corregir y descargar un escrito. */
 export default function EditorEscrito() {
-  const { clienteId, id, escritoId, modelo: modeloParam, regla: reglaParam, notificado } = useLocalSearchParams<{
+  const { clienteId, id, escritoId, modelo: modeloParam, regla: reglaParam, notificado, movimiento } = useLocalSearchParams<{
     clienteId: string;
     id: string;
     escritoId: string;
@@ -42,6 +42,8 @@ export default function EditorEscrito() {
     /** Desde «Llegó una cédula»: el plazo elegido y la fecha de notificación. */
     regla?: string;
     notificado?: string;
+    /** Desde el historial: el movimiento que se recurre. */
+    movimiento?: string;
   }>();
   const { sesion } = useAuth();
   const esNuevo = escritoId === 'nuevo';
@@ -62,12 +64,15 @@ export default function EditorEscrito() {
       resoluciones = movimientos.filter((m) => ['resolucion', 'providencia', 'cedula'].includes(m.tipo)).slice(0, 4);
       if (modeloNuevo) {
         const campo = modeloNuevo.campos[0].clave;
-        if (!comunes[campo] && resoluciones[0]) comunes[campo] = comoResolucion(resoluciones[0]);
+        const pedido = movimientos.find((m) => m.id === movimiento);
+        if (pedido && !resoluciones.includes(pedido)) resoluciones = [pedido, ...resoluciones];
+        const cual = pedido ?? resoluciones[0];
+        if (!comunes[campo] && cual) comunes[campo] = comoResolucion(cual);
         comunes.regla_id ||= plazoPorFuero(plazosDelRecurso(modeloNuevo.id, expediente.jurisdiccion), expediente.jurisdiccion, expediente.fuero);
       }
     }
     return { expediente, escrito, comunes, resoluciones };
-  }, `${id}-${escritoId}-${modeloParam ?? ''}-${reglaParam ?? ''}`);
+  }, `${id}-${escritoId}-${modeloParam ?? ''}-${reglaParam ?? ''}-${movimiento ?? ''}`);
 
   const elegido = modeloId(datos?.escrito?.modelo, modeloParam);
   const modelo = MODELOS.find((m) => m.id === elegido);
