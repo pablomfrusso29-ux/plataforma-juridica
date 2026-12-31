@@ -19,7 +19,7 @@ import {
   type EstadoPaso,
   type Guia,
 } from '@/lib/etapas';
-import { formatoCorto } from '@/lib/fechas';
+import { formatoCorto , marcaDeEntrada } from '@/lib/fechas';
 import { NOMBRE_ETAPA, NOMBRE_TIPO_EXPEDIENTE, opciones, type EtapaCaso, type TipoExpediente } from '@/lib/tipos';
 
 import type { DatosFicha } from './tipos';
@@ -152,7 +152,7 @@ export function AccionesDeEtapa({ datos, guia, irA }: { datos: DatosFicha; guia:
       case 'analisis':
         return problema ? irA('analisis') : analizar();
       case 'calcular':
-        return router.push({ pathname: '/plazos', params: { caso: caso.id } });
+        return router.push({ pathname: '/agregar-vencimiento', params: { caso: caso.id, nueva: marcaDeEntrada() } });
       case 'biblioteca':
         return router.navigate('/biblioteca');
       case 'redactar':

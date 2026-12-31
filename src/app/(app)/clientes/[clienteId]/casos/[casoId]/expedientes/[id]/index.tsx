@@ -5,7 +5,7 @@ import { Switch, Text, View } from 'react-native';
 import { AbrirPortal } from '@/components/AbrirPortal';
 import { SeccionCaducidad } from '@/components/Caducidad';
 import { FilaMovimiento, FormMovimiento, SubirDocumento, type NuevoMovimiento } from '@/components/Movimientos';
-import { Desplegable, FilaVencimiento, FormVencimiento, Item, Seccion } from '@/components/secciones';
+import { Desplegable, FilaVencimiento, Item, Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
 import {
   Aviso,
@@ -24,7 +24,6 @@ import {
   actualizarExpediente,
   agregarMovimientoConArchivo,
   agregarParte,
-  agregarVencimiento,
   borrarExpediente,
   borrarMovimiento,
   borrarParte,
@@ -37,8 +36,7 @@ import {
   type ArchivoAdjunto,
 } from '@/lib/datos';
 import { analizarElCaso } from '@/lib/empezar-caso';
-import { formatoCorto, hoyISO } from '@/lib/fechas';
-import { tienePlazos } from '@/lib/plazos';
+import { formatoCorto, hoyISO, marcaDeEntrada } from '@/lib/fechas';
 import { avisoFueraDeTdf, NOMBRE_JURISDICCION } from '@/lib/portales/portales';
 import {
   NOMBRE_ROL,
@@ -188,31 +186,21 @@ export default function DetalleExpediente() {
                   onBorrar={() => accion(() => borrarVencimiento(v.id))}
                 />
               ))}
-              <FormVencimiento
-                onAgregar={(titulo, fecha) =>
-                  accion(() => agregarVencimiento({ caso_id: exp.caso_id, expediente_id: id, titulo, fecha }))
-                }
-              />
-              {deTdf ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 <Boton
                   titulo="Llegó una cédula"
+                  icono="documento"
                   chico
-                  onPress={() => router.push({ pathname: '/cedula', params: { expediente: id, nueva: String(Date.now()) } })}
+                  onPress={() => router.push({ pathname: '/cedula', params: { expediente: id, nueva: marcaDeEntrada() } })}
                 />
-              ) : null}
-              {tienePlazos(exp.jurisdiccion) ? (
                 <Boton
-                  titulo="Calcular un plazo"
+                  titulo="Agregar vencimiento"
+                  icono="sumar"
                   variante="secundario"
                   chico
-                  onPress={() =>
-                    router.push({
-                      pathname: '/plazos',
-                      params: { caso: exp.caso_id, expediente: id, jurisdiccion: exp.jurisdiccion },
-                    })
-                  }
+                  onPress={() => router.push({ pathname: '/agregar-vencimiento', params: { caso: exp.caso_id, expediente: id, nueva: marcaDeEntrada() } })}
                 />
-              ) : null}
+              </View>
             </Seccion>
 
             {exp.tipo === 'judicial' && exp.estado === 'activo' ? (

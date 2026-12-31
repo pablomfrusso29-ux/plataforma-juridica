@@ -1,11 +1,13 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 
 import { QuedanPocos } from '@/components/Creditos';
 import { AvisosDeHoy } from '@/components/AvisarCliente';
 import { AvisosPortalesDeHoy } from '@/components/AvisosPortales';
+import { Calendario } from '@/components/Calendario';
 import { AlertasDeHoy, JuiciosSinControl } from '@/components/Caducidad';
+import { Pestanas } from '@/components/Pestanas';
 import { TarjetaNumero } from '@/components/TarjetaNumero';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, Cargando, Columnas, Etiqueta, Fila, Lista, Pantalla, Subtitulo, Tarjeta, TextoSuave, useEscritorio } from '@/components/ui';
@@ -19,21 +21,31 @@ import {
   sincronizarAvisos,
   type EstadoAvisos,
 } from '@/lib/avisos';
-import { agendaPendiente, caducidades, caducidadesParaAvisos, marcarTarea, marcarVencimiento, tareasPendientes, vencimientosParaAvisos, type JuicioConCaducidad } from '@/lib/datos';
-import { diasEntre, formatoCorto, formatoDiaSemana, formatoLargo, hoyISO } from '@/lib/fechas';
+import { agendaPendiente, caducidades, caducidadesParaAvisos, marcarTarea, marcarVencimiento, tareasPendientes, vencimientosParaAvisos, type JuicioConCaducidad, type TareaConCaso } from '@/lib/datos';
+import { diasEntre, formatoCorto, formatoDiaSemana, formatoLargo, hoyISO, marcaDeEntrada, sumarDias } from '@/lib/fechas';
 import type { VencimientoConCaso } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
+type Vista = 'hoy' | 'calendario';
+/** Cuántos de los que vencen más adelante se ven en Hoy; el resto, en el calendario. */
+const MAS_ADELANTE = 4;
+
 export default function Hoy() {
+  const { vista: pedida, dia, agendado } = useLocalSearchParams<{ vista?: string; dia?: string; agendado?: string }>();
+  const vista: Vista = pedida === 'calendario' ? 'calendario' : 'hoy';
+  const verVista = (v: Vista) => router.setParams({ vista: v, dia: undefined, agendado: undefined });
   const hoy = hoyISO();
   const { datos, error, cargando, recargar } = useCarga(agendaPendiente);
 
   const juicios = useCarga(() => caducidades());
+  const tareas = useCarga(tareasPendientes);
 
   const lista = datos ?? [];
   const atrasados = lista.filter((v) => v.fecha < hoy);
   const deHoy = lista.filter((v) => v.fecha === hoy);
-  const semana = lista.filter((v) => v.fecha > hoy);
+  const finDeSemana = sumarDias(hoy, 7);
+  const semana = lista.filter((v) => v.fecha > hoy && v.fecha <= finDeSemana);
+  const despues = lista.filter((v) => v.fecha > finDeSemana);
 
   return (
     <Pantalla
@@ -47,16 +59,42 @@ export default function Hoy() {
             icono="documento"
             variante="secundario"
             chico
-            onPress={() => router.push({ pathname: '/cedula', params: { nueva: String(Date.now()) } })}
+            onPress={() => router.push({ pathname: '/cedula', params: { nueva: marcaDeEntrada() } })}
+          />
+          <Boton
+            titulo="Vencimiento"
+            accesible="Agregar vencimiento"
+            icono="sumar"
+            variante="secundario"
+            chico
+            onPress={() => router.push({ pathname: '/agregar-vencimiento', params: { nueva: marcaDeEntrada() } })}
           />
           <Boton titulo="Empezar un caso" icono="sumar" chico onPress={() => router.push('/clientes/analizar')} />
         </>
-      }>
+      }
+      pestanas={
+        <Pestanas<Vista>
+          items={[
+            { id: 'hoy', titulo: 'Hoy' },
+            { id: 'calendario', titulo: 'Calendario' },
+          ]}
+          valor={vista}
+          onCambio={verVista}
+        />
+      }
+      vista={vista}>
       <QuedanPocos />
       {error ? <Aviso texto={`No se pudo cargar la agenda: ${error}`} /> : null}
       {juicios.error ? <Aviso texto={`No se pudo revisar la caducidad de los juicios: ${juicios.error}`} /> : null}
       {cargando && !datos ? <Cargando /> : null}
-      {datos ? (
+      {vista === 'calendario' ? (
+        <>
+          {agendado && dia ? <Aviso tono="primario" texto={`Quedó agendado para el ${formatoCorto(dia)}.`} /> : null}
+          {tareas.error ? <Aviso texto={`No se pudieron cargar las tareas: ${tareas.error}`} /> : null}
+          {datos ? <Calendario key={`${dia}-${agendado}`} vencimientos={datos} tareas={tareas.datos ?? []} juicios={juicios.datos ?? []} diaInicial={dia} /> : null}
+        </>
+      ) : null}
+      {vista === 'hoy' && datos ? (
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <TarjetaNumero
             base={0}
@@ -72,23 +110,25 @@ export default function Hoy() {
         </View>
       ) : null}
 
-      <Columnas
+      {vista === 'hoy' ? <Columnas
         proporcion={2.4}
         izquierda={
           <>
-            {datos && lista.length === 0 ? (
+            {datos && lista.length === despues.length ? (
               <Tarjeta>
                 <Text style={{ fontSize: 16, fontWeight: '700', color: color.texto }}>Sin vencimientos esta semana</Text>
-                <TextoSuave>Al validar los problemas de un caso, su plazo se agenda solo. Los demás se cargan desde cada caso.</TextoSuave>
+                <TextoSuave>Al validar los problemas de un caso, su plazo se agenda solo. Los demás se cargan con «Vencimiento» o desde cada caso.</TextoSuave>
               </Tarjeta>
             ) : null}
             <Grupo titulo="Atrasados" lista={atrasados} hoy={hoy} onCambio={recargar} />
             <Grupo titulo="Vencen hoy" lista={deHoy} hoy={hoy} onCambio={recargar} />
             <AlertasDeHoy lista={juicios.datos ?? []} />
             <Grupo titulo="Esta semana" lista={semana} hoy={hoy} onCambio={recargar} />
+            <Grupo titulo="Más adelante" lista={despues.slice(0, MAS_ADELANTE)} hoy={hoy} onCambio={recargar} />
+            {despues.length > MAS_ADELANTE ? <Boton titulo={`Ver los ${despues.length} en el calendario`} variante="texto" chico onPress={() => verVista('calendario')} /> : null}
             <AvisosPortalesDeHoy />
             <AvisosDeHoy />
-            <TareasDeHoy />
+            <TareasDeHoy tareas={tareas} />
           </>
         }
         derecha={
@@ -100,7 +140,7 @@ export default function Hoy() {
             </TextoSuave>
           </>
         }
-      />
+      /> : null}
     </Pantalla>
   );
 }
@@ -203,8 +243,7 @@ function AvisosYCalendario({ agenda, juicios }: { agenda: VencimientoConCaso[] |
 const TAREAS_A_LA_VISTA = 5;
 
 /** «Para hacer»: las tareas pendientes de todos los casos abiertos. */
-function TareasDeHoy() {
-  const { datos, error, recargar } = useCarga(tareasPendientes);
+function TareasDeHoy({ tareas: { datos, error, recargar } }: { tareas: ReturnType<typeof useCarga<TareaConCaso[]>> }) {
   const [todas, setTodas] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   if (error) return <Aviso texto={`No se pudieron cargar las tareas: ${error}`} />;
@@ -296,24 +335,7 @@ function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConCaso; hoy: str
   );
 
   return (
-    <Fila
-      onPress={
-        caso
-          ? () =>
-              router.push(
-                exp
-                  ? {
-                      pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]',
-                      params: { clienteId: caso.cliente_id, casoId: caso.id, id: exp.id },
-                    }
-                  : {
-                      pathname: '/clientes/[clienteId]/casos/[casoId]',
-                      params: { clienteId: caso.cliente_id, casoId: caso.id, vista: 'plazos' },
-                    },
-                { withAnchor: true },
-              )
-          : undefined
-      }>
+    <Fila onPress={() => router.push({ pathname: '/vencimiento', params: { id: v.id } })}>
       <View style={{ flexDirection: 'row', alignItems: escritorio ? 'center' : 'flex-start', gap: 14 }}>
         {/* La fecha, siempre en el mismo lugar para recorrer la lista de un vistazo. */}
         <View

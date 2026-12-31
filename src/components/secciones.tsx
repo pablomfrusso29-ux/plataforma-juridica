@@ -1,12 +1,13 @@
 // Piezas que comparten la ficha del caso y la del expediente.
+import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 
-import { diasEntre, formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
+import { diasEntre, formatoCorto, hoyISO } from '@/lib/fechas';
 import type { Nota, Vencimiento } from '@/lib/tipos';
 
 import { color, radio } from './tema';
-import { Aviso, Boton, BotonBorrar, Campo, Subtitulo, Tarjeta, TextoSuave } from './ui';
+import { Boton, BotonBorrar, Campo, Subtitulo, Tarjeta, TextoSuave } from './ui';
 
 export function Seccion({
   titulo,
@@ -66,7 +67,11 @@ export function FilaVencimiento({
     <Item>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Switch value={v.cumplido} onValueChange={onMarcar} accessibilityLabel="Cumplido" />
-        <View style={{ flex: 1 }}>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityHint="Muestra de dónde sale la fecha y deja corregirla"
+          onPress={() => router.push({ pathname: '/vencimiento', params: { id: v.id } })}
+          style={({ pressed }) => [{ flex: 1 }, pressed && { opacity: 0.6 }]}>
           <Text
             style={{
               fontSize: 14,
@@ -82,59 +87,10 @@ export function FilaVencimiento({
             {v.norma ? ` · ${v.norma}` : ''}
             {detalle ? ` · ${detalle}` : ''}
           </TextoSuave>
-        </View>
+        </Pressable>
         <BotonBorrar onConfirmar={onBorrar} />
       </View>
     </Item>
-  );
-}
-
-export function FormVencimiento({ onAgregar }: { onAgregar: (titulo: string, fecha: string) => Promise<void> }) {
-  const [titulo, setTitulo] = useState('');
-  const [fecha, setFecha] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [guardando, setGuardando] = useState(false);
-  return (
-    <Desplegable titulo="Agregar vencimiento">
-      {(cerrar) => (
-        <>
-          <Campo
-            etiqueta="Qué vence"
-            value={titulo}
-            onChangeText={setTitulo}
-            placeholder="Ej.: Responder carta documento"
-          />
-          <Campo
-            etiqueta="Fecha de vencimiento"
-            value={fecha}
-            onChangeText={setFecha}
-            placeholder="dd/mm/aaaa"
-            keyboardType="numbers-and-punctuation"
-          />
-          {error ? <Aviso texto={error} /> : null}
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Boton
-              titulo="Agregar"
-              chico
-              cargando={guardando}
-              onPress={async () => {
-                const iso = leerFecha(fecha);
-                if (!titulo.trim()) return setError('Escribí qué vence.');
-                if (!iso) return setError('La fecha no es válida. Usá dd/mm/aaaa.');
-                setGuardando(true);
-                await onAgregar(titulo.trim(), iso);
-                setGuardando(false);
-                setTitulo('');
-                setFecha('');
-                setError(null);
-                cerrar();
-              }}
-            />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
-          </View>
-        </>
-      )}
-    </Desplegable>
   );
 }
 

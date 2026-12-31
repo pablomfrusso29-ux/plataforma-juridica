@@ -78,3 +78,8 @@ export function leerFecha(texto: string): string | null {
   }
   return aISO(fecha);
 }
+
+/** Un valor distinto cada vez: abre de cero una pantalla que quedó montada. */
+export function marcaDeEntrada(): string {
+  return String(Date.now());
+}

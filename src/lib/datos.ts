@@ -77,15 +77,13 @@ function o<T>(r: { data: T | null; error: { message: string } | null }): T {
 
 // --- Agenda (Hoy) -----------------------------------------------------------
 
-/** Vencimientos pendientes hasta dentro de 7 días, incluidos los atrasados. */
+/** Todos los vencimientos pendientes, incluidos los atrasados: para Hoy y el calendario. */
 export async function agendaPendiente(): Promise<VencimientoConCaso[]> {
-  const hasta = sumarDias(hoyISO(), 7);
   return o(
     await supabase
       .from('vencimientos')
       .select('*, casos(id, titulo, cliente_id, clientes(nombre)), expedientes(id, caratula, numero, organismo, tipo)')
       .eq('cumplido', false)
-      .lte('fecha', hasta)
       .order('fecha', { ascending: true }),
   );
 }
@@ -1454,8 +1452,48 @@ export type VencimientoCalculado = {
 };
 
 /** Vencimiento calculado por el motor de plazos: la base exige la norma. */
-export async function agregarVencimientoCalculado(v: VencimientoCalculado & { caso_id: string; expediente_id?: string | null }) {
-  o(await supabase.from('vencimientos').insert({ ...v, origen: 'calculado' }).select('id'));
+export async function agregarVencimientoCalculado(v: VencimientoCalculado & { caso_id: string; expediente_id?: string | null; cuenta_desde: string }) {
+  await conCuentaDesde(v, (x) => supabase.from('vencimientos').insert({ ...x, origen: 'calculado' }).select('id'));
+}
+
+/** Guarda desde cuándo corre el plazo. Si la base todavía no tiene esa columna, guarda el resto. */
+async function conCuentaDesde<T extends { cuenta_desde?: string | null }>(
+  v: T,
+  guardar: (x: T | Omit<T, 'cuenta_desde'>) => PromiseLike<{ data: { id: string }[] | null; error: { message: string; code?: string } | null }>,
+) {
+  let r = await guardar(v);
+  if (r.error?.code === 'PGRST204' && r.error.message.includes('cuenta_desde')) {
+    const { cuenta_desde: _sinColumna, ...resto } = v;
+    r = await guardar(resto);
+  }
+  if (o(r).length === 0) throw new Error('No se guardó: el vencimiento ya no está o no tenés permiso.');
+}
+
+export type VencimientoAbierto = Vencimiento & {
+  casos: VencimientoConCaso['casos'];
+  expedientes: Pick<Expediente, 'id' | 'caratula' | 'numero' | 'organismo' | 'tipo' | 'tipo_proceso' | 'fuero' | 'jurisdiccion'> | null;
+  movimientos: Pick<Movimiento, 'fecha' | 'titulo'> | null;
+};
+
+/** Un vencimiento con lo que hace falta para mostrar de dónde sale. */
+export async function obtenerVencimiento(id: string): Promise<VencimientoAbierto | null> {
+  return o(
+    await supabase
+      .from('vencimientos')
+      .select(
+        '*, casos(id, titulo, cliente_id, clientes(nombre)), expedientes(id, caratula, numero, organismo, tipo, tipo_proceso, fuero, jurisdiccion), movimientos(fecha, titulo)',
+      )
+      .eq('id', id)
+      .maybeSingle(),
+  );
+}
+
+/** Corrige la fecha a mano, o el plazo y desde cuándo corre. */
+export async function corregirVencimiento(
+  id: string,
+  cambios: { fecha: string; cuenta_desde?: string | null } | (Omit<VencimientoCalculado, 'titulo'> & { cuenta_desde: string; origen: 'calculado' }),
+) {
+  await conCuentaDesde(cambios, (x) => supabase.from('vencimientos').update(x).eq('id', id).select('id'));
 }
 
 /** Todo lo cargado, para ubicar a qué expediente, caso y cliente corresponde una cédula. */
@@ -1497,25 +1535,6 @@ function parametrosDeDestino(destino: DestinoDeCedula) {
   };
 }
 
-/** Anota la cédula y su vencimiento en un expediente que ya está o en uno nuevo. Todo o nada. */
-export async function cargarCedula(c: {
-  fecha: string;
-  titulo: string;
-  descripcion: string | null;
-  vencimiento: VencimientoCalculado | null;
-  destino: DestinoDeCedula;
-}): Promise<CedulaCargada> {
-  return o(
-    await supabase.rpc('cargar_cedula', {
-      p_fecha: c.fecha,
-      p_titulo: c.titulo,
-      p_descripcion: c.descripcion,
-      p_vencimiento: c.vencimiento,
-      ...parametrosDeDestino(c.destino),
-    }),
-  ) as CedulaCargada;
-}
-
 /** «Llegó una cédula»: la notificación, sus vencimientos y las tareas, de una vez. Todo o nada. */
 export async function agendarCedula(c: {
   fecha: string;
@@ -1543,7 +1562,7 @@ export async function agendarCedula(c: {
 }
 
 /** Agenda el plazo del problema en su caso, una sola vez; con null deja anotado que ya estaba. */
-export async function agendarPlazoDelProblema(problemaId: string, v: ParaAgendar | null) {
+export async function agendarPlazoDelProblema(problemaId: string, v: ParaAgendar | null, desde?: { caso_id: string; cuenta_desde: string } | null) {
   o(
     await supabase.rpc('agendar_plazo_problema', {
       p_problema_id: problemaId,
@@ -1553,6 +1572,16 @@ export async function agendarPlazoDelProblema(problemaId: string, v: ParaAgendar
         : {}),
     }),
   );
+  // Desde cuándo corre, para mostrar la cuenta al abrirlo. Si no se puede guardar, el vencimiento queda igual.
+  if (v?.calculado && desde) {
+    await supabase
+      .from('vencimientos')
+      .update({ cuenta_desde: desde.cuenta_desde })
+      .eq('caso_id', desde.caso_id)
+      .eq('titulo', v.titulo)
+      .eq('fecha', v.fecha)
+      .is('cuenta_desde', null);
+  }
 }
 
 export async function marcarVencimiento(id: string, cumplido: boolean) {
