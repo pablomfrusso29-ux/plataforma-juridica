@@ -174,6 +174,7 @@ export const GASTOS = {
   conclusion: { nombre: 'Actualizar la conclusión', creditos: 1, sinMedir: true },
   cedula: { nombre: 'Leer la cédula', creditos: 1 },
   movimiento: { nombre: 'Leer el PDF del expediente', creditos: 1 },
+  proveido: { nombre: 'Leer el proveído', creditos: 1, sinMedir: true },
   audio: { nombre: 'Pasar el audio a texto', creditos: 1 },
   audioConResumen: { nombre: 'Pasar el audio a texto y resumirlo', creditos: 2 },
   resumen: { nombre: 'Resumir la entrevista', creditos: 1 },

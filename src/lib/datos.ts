@@ -16,6 +16,8 @@ import type { DatosDelEscrito } from './escritos/completar';
 import type { ParaAgendar } from './que-hacer';
 import type { AvisoPortal } from './portales/avisos';
 import type { Jurisdiccion } from './portales/portales';
+import { interpretarProveido, type ProveidoPropuesto } from './proveido/proveido';
+import type { ProveidoIA } from '../../supabase/functions/_shared/proveido';
 import { interpretarMovimiento, type MovimientoIA, type MovimientoPropuesto } from './kayen/movimiento';
 import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
 import type { CambioDePaso, EnSeguimiento, JuicioSeguido } from './seguimiento';
@@ -1968,6 +1970,17 @@ export async function leerMovimiento(archivo: ArchivoAdjunto, numero: string | n
   const { movimiento } = await pedirLectura<{ movimiento?: MovimientoIA }>(archivo, { modo: 'movimiento' });
   if (!movimiento) throw new Error('El servidor todavía no sabe leer estos documentos.');
   return interpretarMovimiento(movimiento, hoyISO(), numero);
+}
+
+/** Manda el texto de un proveído para que la IA proponga el movimiento y el próximo paso. No guarda nada. */
+export async function leerProveido(expedienteId: string, texto: string): Promise<ProveidoPropuesto> {
+  const { data, error } = await supabase.functions.invoke('leer-proveido', { body: { expediente_id: expedienteId, texto } });
+  if (error instanceof FunctionsHttpError) {
+    const cuerpo = await error.context.json().catch(() => null);
+    throw new Error(cuerpo?.error ?? 'No se pudo leer el texto. Probá de nuevo o completá los datos a mano.');
+  }
+  if (error || !data?.lectura) throw new Error('No se pudo comunicar con el servidor. Revisá la conexión y probá de nuevo.');
+  return interpretarProveido(data.lectura as ProveidoIA, texto, hoyISO());
 }
 
 async function pedirLectura<T>(archivo: ArchivoAdjunto, extra: Record<string, unknown>): Promise<T> {

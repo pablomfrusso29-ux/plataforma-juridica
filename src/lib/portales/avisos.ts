@@ -32,25 +32,32 @@ export function numerosDe(texto: string): Numero[] {
 /** El fuero de un expediente nacional: «CIV 12345/2026» → «CIV». Distingue números iguales. */
 const CAMARA = /\b([A-Z]{3})\s*(?:N[°ºo.]*\s*)?\d[\d.]*\s*\/\s*\d{2,4}/;
 
-export function expedientesNombrados<T extends { numero: string | null; jurisdiccion: string }>(
-  aviso: Pick<AvisoPortal, 'portal' | 'asunto' | 'texto'>,
-  expedientes: T[],
-): T[] {
-  const texto = `${aviso.asunto}\n${aviso.texto}`;
+/** Los expedientes cuyo número, con su año, figura en el texto. */
+export function nombradosEn<T extends { numero: string | null }>(texto: string, expedientes: T[]): T[] {
   const nombrados = numerosDe(texto);
   return expedientes.filter((e) => {
-    if (e.jurisdiccion !== aviso.portal || !e.numero) return false;
+    if (!e.numero) return false;
     const [mio] = numerosDe(e.numero);
     if (!mio) return false;
     if (!nombrados.some((n) => n.numero === mio.numero && n.anio === mio.anio && n.resto === mio.resto)) return false;
     const camara = CAMARA.exec(e.numero.toUpperCase())?.[1];
     if (!camara) return true;
-    // Si el aviso trae ese número con fuero, tiene que ser el mismo.
+    // Si el texto trae ese número con fuero, tiene que ser el mismo.
     const conFuero = [...texto.toUpperCase().matchAll(new RegExp(CAMARA, 'g'))]
       .filter((m) => numerosDe(m[0]).some((n) => n.numero === mio.numero && n.anio === mio.anio))
       .map((m) => m[1]);
     return conFuero.length === 0 || conFuero.includes(camara);
   });
+}
+
+export function expedientesNombrados<T extends { numero: string | null; jurisdiccion: string }>(
+  aviso: Pick<AvisoPortal, 'portal' | 'asunto' | 'texto'>,
+  expedientes: T[],
+): T[] {
+  return nombradosEn(
+    `${aviso.asunto}\n${aviso.texto}`,
+    expedientes.filter((e) => e.jurisdiccion === aviso.portal),
+  );
 }
 
 /** Código que manda Gmail para autorizar el reenvío. */
