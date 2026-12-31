@@ -68,6 +68,7 @@ const REGLAS: Partial<Record<JurisdiccionConPlazos, ReglaElectronica>> = {
 
 /** Lo que cambia la fecha y hay que mirar en cada caso. */
 const CUIDADO: Partial<Record<JurisdiccionConPlazos, string>> = {
+  tdf: 'Esa acordada no se aplica a los concursos y quiebras ni a los recursos del art. 38 de la Ley 962 (sanciones de Defensa del Consumidor), art. 10 de la Ley 90, art. 15 de la Ley 798, art. 142 de la Ley 887 y sus concordantes (punto 1.º). Si es uno de esos, verificá desde cuándo corre.',
   pba: 'Si la providencia dice que es urgente, vale el día en que quedó disponible: elegí «Ya es la de notificación».',
   cordoba: 'Si antes retiraste el expediente o te diste por notificado, el plazo corre desde ese día: elegí «Ya es la de notificación» y poné esa fecha.',
 };

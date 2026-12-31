@@ -40,6 +40,7 @@ test('Tierra del Fuego: la acordada no alcanza a concursos y quiebras', () => {
   }
   const comun = corre('tdf', '2026-09-08', null, { caratula: 'Actora c/ Empresa s/ despido' });
   assert.ok('avisos' in comun && comun.avisos[0].includes('art. 21'));
+  for (const ley of ['962', '90', '798', '887']) assert.ok('avisos' in comun && comun.avisos[1].includes(`Ley ${ley}`));
 });
 
 test('donde no da lo mismo, pregunta qué es la fecha en vez de suponerlo', () => {
