@@ -2,9 +2,10 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { Insignia } from '@/components/biblioteca/Insignias';
 import { ChipVoz } from '@/components/SelectorVoces';
 import { color } from '@/components/tema';
-import { Aviso, Boton, Campo, Cargando, Etiqueta, Fila, Lista, Selector, Tarjeta, TextoSuave, estilos } from '@/components/ui';
+import { Aviso, Boton, Campo, Cargando, Selector, Tarjeta, TextoSuave, estilos } from '@/components/ui';
 import { listarFuentes, type FuenteConCasos } from '@/lib/datos';
 import { formatoCorto } from '@/lib/fechas';
 import { normalizar } from '@/lib/tesauro';
@@ -100,20 +101,19 @@ export function MisFuentes() {
       ) : null}
 
       {lista.length > 0 ? (
-        <Lista>
+        <View style={{ gap: 10 }}>
           {lista.map((f) => (
-            <Fila key={f.id} onPress={() => router.push({ pathname: '/biblioteca/mias/[fuenteId]', params: { fuenteId: f.id } })}>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                <Etiqueta texto={NOMBRE_TIPO_FUENTE[f.tipo]} />
-                {f.verificada ? <Etiqueta texto="Cotejada" tono="ok" /> : <Etiqueta texto="Sin cotejar" />}
+            <Tarjeta key={f.id} onPress={() => router.push({ pathname: '/biblioteca/mias/[fuenteId]', params: { fuenteId: f.id } })}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
+                <Insignia texto={NOMBRE_TIPO_FUENTE[f.tipo]} tono="tipo" />
+                {f.verificada ? <Insignia texto="Cotejada" tono="ok" icono="hecho" /> : <Insignia texto="Sin cotejar" tono="aviso" icono="alerta" />}
                 {f.caso_fuentes.length > 0 ? (
-                  <Etiqueta
-                    texto={`En ${f.caso_fuentes.length} ${f.caso_fuentes.length === 1 ? 'caso' : 'casos'}`}
-                    tono="primario"
-                  />
+                  <View style={{ marginLeft: 'auto' }}>
+                    <Insignia texto={`Agregada a ${f.caso_fuentes.length} ${f.caso_fuentes.length === 1 ? 'caso' : 'casos'}`} tono="uso" />
+                  </View>
                 ) : null}
               </View>
-              <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>{f.titulo}</Text>
+              <Text style={{ fontSize: 15, lineHeight: 20, fontWeight: '700', color: color.texto }}>{f.titulo}</Text>
               {f.organismo || f.fecha ? (
                 <TextoSuave chico>{[f.organismo, f.fecha && formatoCorto(f.fecha)].filter(Boolean).join(' · ')}</TextoSuave>
               ) : null}
@@ -129,9 +129,9 @@ export function MisFuentes() {
                   ))}
                 </View>
               ) : null}
-            </Fila>
+            </Tarjeta>
           ))}
-        </Lista>
+        </View>
       ) : null}
     </View>
   );

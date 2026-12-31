@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Text } from 'react-native';
 
 import { color } from '@/components/tema';
-import { Fila, TextoSuave } from '@/components/ui';
+import { Tarjeta, TextoSuave } from '@/components/ui';
 import { buscarArticulo, type ItemBiblioteca } from '@/lib/biblioteca';
 import { coincideCon, TITULO_CCYC } from '@/lib/busquedaBiblioteca';
 import { ULTIMO_ARTICULO } from '@/lib/ccyc';
@@ -20,20 +20,20 @@ export function Directos({ palabras, articulo, normas }: { palabras: string[]; a
   return (
     <>
       {enCcyc ? (
-        <Fila onPress={() => router.push({ pathname: '/biblioteca/ccyc/[articulo]', params: { articulo } })}>
+        <Tarjeta onPress={() => router.push({ pathname: '/biblioteca/ccyc/[articulo]', params: { articulo } })}>
           <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>
             Art. {articulo} · {TITULO_CCYC}
           </Text>
           <TextoSuave chico>Con el comentario de Infojus.</TextoSuave>
-        </Fila>
+        </Tarjeta>
       ) : null}
       {hallados.map((a) => (
-        <Fila key={a.id} onPress={() => router.push({ pathname: '/biblioteca/[id]', params: { id: `n-${a.norma_id}`, articulo: a.id } })}>
+        <Tarjeta key={a.id} onPress={() => router.push({ pathname: '/biblioteca/[id]', params: { id: `n-${a.norma_id}`, articulo: a.id } })}>
           <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>
             Art. {a.numero} · {normas.find((n) => n.id === `n-${a.norma_id}`)?.titulo}
           </Text>
           {a.epigrafe ? <TextoSuave chico>{a.epigrafe}</TextoSuave> : null}
-        </Fila>
+        </Tarjeta>
       ))}
     </>
   );
