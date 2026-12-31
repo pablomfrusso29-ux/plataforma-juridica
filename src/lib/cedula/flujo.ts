@@ -25,7 +25,7 @@ import { formatoCorto } from '../fechas';
 import type { RolParte, TipoExpediente } from '../tipos';
 import type { Regimen, ReglaRegimen } from '../plazos/armar';
 import { sinAvisoElectronico, tieneReglaElectronica } from './electronica';
-import { AVISO_ELECTRONICA, AVISO_ELECTRONICA_DE_OTRA } from './lectura';
+import { AVISO_ELECTRONICA_DE_OTRA } from './lectura';
 
 export type Proceso = 'civil' | 'ejecutivo' | 'laboral' | 'contencioso' | 'administrativo';
 
@@ -617,8 +617,8 @@ export function proponer(e: Entrada): { falta: string } | Propuesta {
       avisos.push('Como la notificación no indicó los recursos, el tope es de 90 días (Ley 141, art. 54). Conviene presentarlo igual en el plazo común.');
     }
   }
-  if (e.electronica && !e.regimen) avisos.push(AVISO_ELECTRONICA);
-  else if (e.electronica && (e.tipo.administrativa || !tieneReglaElectronica(e.regimen!.jurisdiccion))) avisos.push(AVISO_ELECTRONICA_DE_OTRA);
+  const administrativa = e.tipo.administrativa || (!e.regimen && e.proceso === 'administrativo');
+  if (e.electronica && (administrativa || !tieneReglaElectronica(e.regimen?.jurisdiccion ?? 'tdf'))) avisos.push(AVISO_ELECTRONICA_DE_OTRA);
   avisos.push(...(e.regimen ? sinAvisoElectronico(calculo?.avisos ?? []) : (calculo?.avisos ?? [])));
 
   // La feria frena los plazos, no el trabajo del estudio: «ya» es el próximo día de semana que no sea feriado.

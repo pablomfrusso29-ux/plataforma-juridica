@@ -32,8 +32,14 @@ function tercerDiaHabil(disponible: string): string {
   return d;
 }
 
-/** Leídas el 31/12/2026. Las que no están (la justicia de la Ciudad y Tierra del Fuego) solo llevan un aviso. */
+/** Leídas el 31/12/2026; la de Tierra del Fuego, del PDF de la acordada. La que no está (la justicia de la Ciudad) solo lleva un aviso. */
 const REGLAS: Partial<Record<JurisdiccionConPlazos, ReglaElectronica>> = {
+  tdf: {
+    norma: 'Acordada STJ Tierra del Fuego 27/2020, Anexo I, art. 21',
+    mismoDia: true,
+    cuando: (d) => d,
+    regla: 'se tiene por notificada cuando queda disponible en Kayén, aunque no la hayas abierto',
+  },
   nacion: {
     norma: 'Acordada CSJN 31/2011',
     mismoDia: true,
@@ -66,6 +72,11 @@ const CUIDADO: Partial<Record<JurisdiccionConPlazos, string>> = {
   cordoba: 'Si antes retiraste el expediente o te diste por notificado, el plazo corre desde ese día: elegí «Ya es la de notificación» y poné esa fecha.',
 };
 
+/** La Acordada 27/2020 deja afuera los concursos y quiebras (punto 1.º): ahí no se afirma nada. */
+const SIN_REGLA_TDF = /\b(concurso (preventivo|especial|civil|comercial)|quiebra)\b/i;
+export const AVISO_CONCURSO =
+  'Notificación electrónica: la Acordada STJ Tierra del Fuego 27/2020 no se aplica a los concursos y quiebras (punto 1.º). Verificá desde cuándo corre antes de tomar esta fecha.';
+
 /** La app sabe cuándo se tiene por hecha la notificación electrónica en esa justicia. */
 export const tieneReglaElectronica = (j: JurisdiccionConPlazos): boolean => !!REGLAS[j];
 
@@ -79,6 +90,7 @@ export function desdeCuandoCorre(e: {
   electronica: boolean;
   queFecha: QueFecha | null;
   hoy: string;
+  caratula?: string;
 }): { falta: string } | { fecha: string; avisos: string[] } {
   if (!e.fecha) return { falta: 'Escribí la fecha de notificación como dd/mm/aaaa.' };
   const r = e.electronica ? REGLAS[e.jurisdiccion] : undefined;
@@ -86,6 +98,7 @@ export function desdeCuandoCorre(e: {
   const calcula = !!r && (r.mismoDia || e.queFecha === 'disponible');
   // En Buenos Aires y Córdoba la notificación se puede cumplir unos días después de hoy.
   if (e.fecha > e.hoy && !(r && !r.mismoDia && e.queFecha === 'notificada')) return { falta: 'La fecha no puede ser posterior a hoy.' };
+  if (r && e.jurisdiccion === 'tdf' && SIN_REGLA_TDF.test(e.caratula ?? '')) return { fecha: e.fecha, avisos: [AVISO_CONCURSO] };
   if (!calcula) return { fecha: e.fecha, avisos: [] };
   const fecha = r.cuando(e.fecha);
   return {

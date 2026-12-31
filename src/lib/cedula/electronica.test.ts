@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { desdeCuandoCorre, diasEscritos, preguntaQueFecha, sinAvisoElectronico, type QueFecha } from './electronica';
+import { AVISO_CONCURSO, desdeCuandoCorre, diasEscritos, preguntaQueFecha, sinAvisoElectronico, type QueFecha } from './electronica';
 import type { JurisdiccionConPlazos } from '../plazos';
 
 const corre = (jurisdiccion: JurisdiccionConPlazos, fecha: string, queFecha: QueFecha | null = 'disponible', mas = {}) =>
@@ -25,13 +25,21 @@ test('Córdoba: tres días hábiles, sin contar el fin de semana', () => {
   assert.equal(fecha(corre('cordoba', '2026-09-10')), '2026-09-15');
 });
 
-test('Nación y Mendoza: el mismo día, con su norma', () => {
-  for (const [j, norma] of [['nacion', '31/2011'], ['mendoza', '21.149']] as const) {
+test('Tierra del Fuego, Nación y Mendoza: el mismo día, con su norma', () => {
+  for (const [j, norma] of [['tdf', '27/2020'], ['nacion', '31/2011'], ['mendoza', '21.149']] as const) {
     const x = corre(j, '2026-09-08', null);
     assert.equal(fecha(x), '2026-09-08');
     assert.ok('avisos' in x && x.avisos[0].includes(norma));
     assert.equal(preguntaQueFecha(j), false);
   }
+});
+
+test('Tierra del Fuego: la acordada no alcanza a concursos y quiebras', () => {
+  for (const caratula of ['Comercio Sur s/ quiebra', 'Empresa Sur s/ concurso preventivo']) {
+    assert.deepEqual(corre('tdf', '2026-09-08', null, { caratula }), { fecha: '2026-09-08', avisos: [AVISO_CONCURSO] });
+  }
+  const comun = corre('tdf', '2026-09-08', null, { caratula: 'Actora c/ Empresa s/ despido' });
+  assert.ok('avisos' in comun && comun.avisos[0].includes('art. 21'));
 });
 
 test('donde no da lo mismo, pregunta qué es la fecha en vez de suponerlo', () => {

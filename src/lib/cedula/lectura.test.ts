@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { aBase64, AVISO_COMUN, AVISO_ELECTRONICA, AVISO_FECHA, avisosPara, interpretarLectura, mimeDeCedula, type LecturaIA } from './lectura';
+import { aBase64, AVISO_COMUN, AVISO_FECHA, avisosPara, interpretarLectura, mimeDeCedula, type LecturaIA } from './lectura';
 import { reglasParaLeer } from './provincias';
 
 // Datos inventados para la prueba.
@@ -40,17 +40,12 @@ test('regla inexistente o fecha inválida o futura no se usan', () => {
   assert.ok(f.avisos.some((a) => a.includes('posterior a hoy')));
 });
 
-test('la notificación electrónica lleva el aviso de la reglamentación no cargada', () => {
-  const l = interpretarLectura({ ...base, medio: 'electronica' }, '2026-12-21');
-  assert.ok(l.avisos.includes(AVISO_ELECTRONICA));
-});
-
 test('en otra provincia no se muestran los avisos con normas de Tierra del Fuego', () => {
   const { avisos } = interpretarLectura({ ...base, medio: 'electronica' }, '2026-12-21');
   assert.deepEqual(avisosPara(avisos, true), avisos);
   const otra = avisosPara(avisos, false);
   assert.ok(otra.includes(AVISO_FECHA));
-  assert.ok(!otra.includes(AVISO_COMUN) && !otra.includes(AVISO_ELECTRONICA));
+  assert.ok(!otra.includes(AVISO_COMUN));
 });
 
 test('base64 coincide con Buffer y los tipos aceptados', () => {
