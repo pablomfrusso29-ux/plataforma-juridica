@@ -1378,7 +1378,7 @@ export async function borrarPausa(id: string) {
 /** Un juicio en trámite con lo necesario para calcular su caducidad. */
 export type JuicioEnTramite = Pick<
   Expediente,
-  'id' | 'caratula' | 'numero' | 'organismo' | 'jurisdiccion' | 'tipo_proceso' | 'instancia' | 'promovio' | 'rol_cliente' | 'fecha_inicio' | 'prueba_admitida_el'
+  'id' | 'caratula' | 'numero' | 'organismo' | 'jurisdiccion' | 'tipo_proceso' | 'instancia' | 'promovio' | 'rol_cliente' | 'fecha_inicio' | 'prueba_admitida_el' | 'importacion_id'
 > & {
   movimientos: Pick<Movimiento, 'id' | 'fecha' | 'titulo' | 'impulsa'>[];
   expediente_pausas: PausaExpediente[];
@@ -1389,16 +1389,18 @@ export type JuicioConCaducidad = { juicio: JuicioEnTramite; estado: EstadoCaduci
 
 /** Los juicios activos (o solo los de un caso) con el estado de su caducidad, si la app tiene las reglas de esa jurisdicción. */
 export async function caducidades(casoId?: string): Promise<JuicioConCaducidad[]> {
-  let consulta = supabase
-    .from('expedientes')
-    // Con «*», las columnas nuevas vienen cuando la base las tiene.
-    .select('*, movimientos(id, fecha, titulo, impulsa), expediente_pausas(*), casos!inner(id, titulo, cliente_id, etapa, clientes(nombre))')
-    .eq('tipo', 'judicial')
-    .neq('jurisdiccion', 'otra')
-    .eq('estado', 'activo')
-    .neq('casos.etapa', 'cerrado');
-  if (casoId) consulta = consulta.eq('caso_id', casoId);
-  const juicios = o(await consulta) as unknown as JuicioEnTramite[];
+  // De a mil, que es lo que da la base por pedido: con una planilla importada se pueden pasar.
+  const juicios = await todas<JuicioEnTramite>((a, b) => {
+    const consulta = supabase
+      .from('expedientes')
+      // Con «*», las columnas nuevas vienen cuando la base las tiene.
+      .select('*, movimientos(id, fecha, titulo, impulsa), expediente_pausas(*), casos!inner(id, titulo, cliente_id, etapa, clientes(nombre))')
+      .eq('tipo', 'judicial')
+      .neq('jurisdiccion', 'otra')
+      .eq('estado', 'activo')
+      .neq('casos.etapa', 'cerrado');
+    return (casoId ? consulta.eq('caso_id', casoId) : consulta).order('id').range(a, b);
+  });
   const hoy = hoyISO();
   return juicios.flatMap((juicio) => {
     const estado = estadoDeCaducidad(juicio, juicio.expediente_pausas, hoy);
@@ -1408,7 +1410,7 @@ export async function caducidades(casoId?: string): Promise<JuicioConCaducidad[]
 
 /** Nulo si la app no tiene las reglas de esa jurisdicción. */
 export function estadoDeCaducidad(
-  e: Pick<Expediente, 'jurisdiccion' | 'tipo_proceso' | 'instancia' | 'promovio' | 'rol_cliente' | 'fecha_inicio' | 'prueba_admitida_el'> & {
+  e: Pick<Expediente, 'jurisdiccion' | 'tipo_proceso' | 'instancia' | 'promovio' | 'rol_cliente' | 'fecha_inicio' | 'prueba_admitida_el' | 'importacion_id'> & {
     movimientos: Pick<Movimiento, 'id' | 'fecha' | 'titulo' | 'impulsa'>[];
   },
   pausas: PausaExpediente[],
@@ -1420,17 +1422,18 @@ export function estadoDeCaducidad(
 
 /** La vista «Expedientes»: todos los juicios activos (o uno solo), con lo que hace falta para seguirlos. */
 export async function juiciosEnSeguimiento(expedienteId?: string): Promise<EnSeguimiento[]> {
-  let consulta = supabase
-    .from('expedientes')
-    .select(
-      '*, movimientos(id, fecha, titulo, tipo, impulsa), expediente_pausas(*), vencimientos(id, titulo, fecha, cumplido), ' +
-        'casos!inner(*, clientes(nombre, tipo, telefono, email), problemas(titulo, hechos, pretension))',
-    )
-    .eq('tipo', 'judicial')
-    .eq('estado', 'activo')
-    .neq('casos.etapa', 'cerrado');
-  if (expedienteId) consulta = consulta.eq('id', expedienteId);
-  const juicios = o(await consulta) as unknown as JuicioSeguido[];
+  const juicios = await todas<JuicioSeguido>((a, b) => {
+    const consulta = supabase
+      .from('expedientes')
+      .select(
+        '*, movimientos(id, fecha, titulo, tipo, impulsa), expediente_pausas(*), vencimientos(id, titulo, fecha, cumplido), ' +
+          'casos!inner(*, clientes(nombre, tipo, telefono, email), problemas(titulo, hechos, pretension))',
+      )
+      .eq('tipo', 'judicial')
+      .eq('estado', 'activo')
+      .neq('casos.etapa', 'cerrado');
+    return (expedienteId ? consulta.eq('id', expedienteId) : consulta).order('id').range(a, b);
+  });
   const hoy = hoyISO();
   return juicios.map((juicio) => ({ juicio, estado: estadoDeCaducidad(juicio, juicio.expediente_pausas, hoy) }));
 }
@@ -1856,7 +1859,7 @@ export async function honorariosDeCliente(clienteId: string): Promise<DatosHonor
 }
 
 /** De a mil, que es lo máximo que devuelve la base por vez: un saldo con cobros de menos estaría mal. */
-async function todas<T>(pagina: (desde: number, hasta: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
+export async function todas<T>(pagina: (desde: number, hasta: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
   const filas: T[] = [];
   for (;;) {
     const r = await pagina(filas.length, filas.length + 999);

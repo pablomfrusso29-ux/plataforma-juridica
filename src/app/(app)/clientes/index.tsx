@@ -39,7 +39,7 @@ import {
 } from '@/lib/asuntos';
 import { cuidadosDelCliente } from '@/lib/avisosCliente';
 import { clientesConPendientes, honorariosDeTodos, paraContactarA } from '@/lib/datos';
-import { hoyISO } from '@/lib/fechas';
+import { hoyISO, marcaDeEntrada } from '@/lib/fechas';
 import { mesDe, nombreMes } from '@/lib/honorarios';
 import { useCarga } from '@/lib/useCarga';
 import { CON_CREDITOS } from '@/lib/useSaldoIA';
@@ -167,6 +167,8 @@ export default function Clientes() {
 
   const nuevo = <Boton titulo={ancha || todos.length === 0 ? 'Nuevo cliente' : 'Nuevo'} accesible="Nuevo cliente" icono="sumar" onPress={() => router.push('/clientes/nuevo')} />;
 
+  const importar = <Enlace texto="Traer mis causas desde una planilla" onPress={() => router.push({ pathname: '/importar-causas', params: { nueva: marcaDeEntrada() } })} />;
+
   let contenido: ReactNode;
   if (busqueda) {
     const cerradosQueCoinciden = cuentas.mostrar.get('cerrados') ?? 0;
@@ -192,6 +194,7 @@ export default function Clientes() {
   } else if (vista === 'clientes') {
     contenido = (
       <>
+        {importar}
         {clientes.length > 0 ? <TablaDeClientes filas={deLaPagina(clientes)} /> : vacio('Ningún cliente coincide con lo que elegiste.')}
         <Paginas total={clientes.length} pagina={pagina} onPagina={setPagina} />
       </>
@@ -301,6 +304,7 @@ export default function Clientes() {
           <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>Todavía no cargaste clientes</Text>
           {nuevo}
           <TextoSuave>Tocá «Nuevo cliente» para cargar el primero. Después le abrís un caso por cada asunto, aunque todavía no haya expediente.</TextoSuave>
+          {importar}
         </Tarjeta>
       ) : null}
     </Pantalla>
