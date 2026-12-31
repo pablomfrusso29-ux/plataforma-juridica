@@ -53,6 +53,7 @@ const JUDICIALES: [RegExp, string][] = [
   [/pronto despacho/, 'pronto-despacho'],
   [/perici|perit/, 'impugna-pericia'],
   [/contest\w*.*(demanda|reconvencion)|presentar la contestacion/, 'contesta-demanda'],
+  [/(contest\w*|traslado|vista).*cautelar/, 'contesta-cautelar'],
   [/contest\w*|traslado/, 'contesta-traslado'],
   [/oponer excepciones/, 'excepciones-ejecutivo'],
   [/aclaratoria|aclaracion/, 'aclaratoria'],

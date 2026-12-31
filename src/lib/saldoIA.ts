@@ -170,6 +170,11 @@ export const GASTOS = {
   // Uno de dos o tres hojas gastó 0,9; uno de treinta cláusulas, 2.
   contrato: { nombre: 'Revisar el contrato', creditos: 2 },
   cuadro: { nombre: 'Armar el cuadro de la demanda', creditos: 2 },
+  // Con una demanda de 40 páginas y una documental de 260, con 30 escaneadas, gastaron 4,4, 4,1 y 1,6;
+  // con un caso corto, 0,6, 1,3 y 0,8.
+  cautelarLeer: { nombre: 'Leer los papeles de la cautelar', creditos: 3 },
+  cautelarAnalizar: { nombre: 'Analizar el pedido de cautelar', creditos: 3 },
+  cautelarRedactar: { nombre: 'Redactar la contestación de la cautelar', creditos: 2 },
   recursoSimple: { nombre: 'Redactar el escrito', creditos: 1 },
   // Entre 0,5 y 0,9 en los ocho usos del 30/12/2026.
   conclusion: { nombre: 'Actualizar la conclusión', creditos: 1 },
