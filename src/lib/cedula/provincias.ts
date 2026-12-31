@@ -445,15 +445,15 @@ const NOMBRE_JUSTICIA: Record<string, string> = { nacion: 'justicia nacional o f
  * el abogado y después las demás, con lo civil y lo laboral adelante. Si la
  * regla de una cédula quedó afuera, la app no la adivina: pregunta qué notifican.
  */
-export function reglasParaLeer(provincias: string[] = []): { id: string; fuero: string; titulo: string; desde: string }[] {
+export function reglasParaLeer(provincias: string[] = []): { id: string; fuero: string; titulo: string; desde: string; norma: string }[] {
   const grupos = [
     // Los plazos de la Administración para resolver no nacen de una cédula.
-    { jurisdiccion: 'tdf', fuero: 'civil', reglas: REGLAS.filter((x) => !x.obligado).map((x) => ({ id: x.id, fuero: `${x.fuero}, Tierra del Fuego`, titulo: x.titulo, desde: x.desde })) },
+    { jurisdiccion: 'tdf', fuero: 'civil', reglas: REGLAS.filter((x) => !x.obligado).map((x) => ({ id: x.id, fuero: `${x.fuero}, Tierra del Fuego`, titulo: x.titulo, desde: x.desde, norma: x.fuente.norma })) },
     ...Object.entries(POR_REGIMEN).map(([id, tipos]) => {
       const { jurisdiccion, reglas } = REGIMENES.find((x) => x.id === id) as Regimen;
       const fuero = id.slice(id.indexOf('-') + 1);
       const usadas = new Set(tipos.flatMap((t) => t.respuestas.flatMap((x) => x.opciones.map((o) => o.reglaId))));
-      return { jurisdiccion: jurisdiccion as string, fuero, reglas: reglas.filter((x) => usadas.has(x.id)).map((x) => ({ id: x.id, fuero: `${fuero}, ${NOMBRE_JUSTICIA[jurisdiccion]}`, titulo: x.titulo, desde: x.desde })) };
+      return { jurisdiccion: jurisdiccion as string, fuero, reglas: reglas.filter((x) => usadas.has(x.id)).map((x) => ({ id: x.id, fuero: `${fuero}, ${NOMBRE_JUSTICIA[jurisdiccion]}`, titulo: x.titulo, desde: x.desde, norma: x.fuente.norma })) };
     }),
   ];
   // En la Ciudad lo civil y lo laboral tramitan ante la justicia nacional.

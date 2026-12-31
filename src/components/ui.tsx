@@ -118,12 +118,15 @@ export function Columnas({
   derecha,
   proporcion = 1,
   derechaPrimero,
+  estiloDerecha,
 }: {
   izquierda: ReactNode;
   derecha: ReactNode;
   proporcion?: number;
   /** En el celular, lo de la derecha va arriba (p. ej. el próximo vencimiento). */
   derechaPrimero?: boolean;
+  /** En la computadora, por ejemplo para dejar fija esa columna. */
+  estiloDerecha?: ViewStyle;
 }) {
   const escritorio = useEscritorio();
   if (!escritorio) {
@@ -137,7 +140,7 @@ export function Columnas({
   return (
     <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-start' }}>
       <View style={{ flex: proporcion, minWidth: 0, gap: 12 }}>{izquierda}</View>
-      <View style={{ flex: 1, minWidth: 0, gap: 12 }}>{derecha}</View>
+      <View style={[{ flex: 1, minWidth: 0, gap: 12 }, estiloDerecha]}>{derecha}</View>
     </View>
   );
 }
