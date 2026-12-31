@@ -36,6 +36,7 @@ import {
 } from '@/lib/plazos';
 import { opciones, type Expediente, type Movimiento, type PausaExpediente } from '@/lib/tipos';
 
+import { Icono } from './Icono';
 import { PreguntaImpulso } from './Movimientos';
 import { Desplegable, Enlace, Item, Seccion } from './secciones';
 import { color, radio } from './tema';
@@ -70,7 +71,11 @@ export function SeccionCaducidad({
   const sinConfirmar = estado.clase === 'corre' || estado.clase === 'falta' ? estado.sinConfirmar : [];
 
   return (
-    <Seccion titulo="Caducidad por inactividad" urgente={alerta?.urgente}>
+    <Seccion
+      sobre="Régimen procesal"
+      titulo="Caducidad por inactividad"
+      urgente={alerta?.urgente}
+      accion={editando || faltaElegir ? null : <Boton titulo="Cambiar" accesible="Cambiar los datos del proceso" variante="texto" chico onPress={() => setEditando(true)} />}>
       {editando || faltaElegir ? (
         <FormProceso
           exp={exp}
@@ -108,7 +113,6 @@ export function SeccionCaducidad({
                 .filter(Boolean)
                 .join(' · ')}
             </TextoSuave>
-            <Enlace texto="Cambiar" onPress={() => setEditando(true)} />
           </View>
         </>
       )}
@@ -130,7 +134,7 @@ function Estado({ estado, alerta, hoy, jurisdiccion }: { estado: EstadoCaducidad
   if (estado.clase === 'no_corre') {
     return (
       <>
-        <TextoSuave>{estado.motivo}</TextoSuave>
+        <SinRiesgo titulo="Sin riesgo de caducidad" detalle={estado.motivo} />
         <Norma fuente={estado.fuente} />
       </>
     );
@@ -171,12 +175,10 @@ function Estado({ estado, alerta, hoy, jurisdiccion }: { estado: EstadoCaducidad
           <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>{alerta.titulo}</Text>
           <TextoSuave>{alerta.detalle}</TextoSuave>
         </>
+      ) : estado.lado === 'impulsar' ? (
+        <SinRiesgo titulo={`Quedan ${diasEntre(hoy, estado.ultimoHabil)} días para impulsarlo`} />
       ) : (
-        <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>
-          {estado.lado === 'impulsar'
-            ? `Quedan ${diasEntre(hoy, estado.ultimoHabil)} días para impulsarlo`
-            : `Podés pedirla desde el ${formatoCorto(estado.pedirDesde)}`}
-        </Text>
+        <Text style={{ fontSize: 16, fontWeight: '600', color: color.texto }}>Podés pedirla desde el {formatoCorto(estado.pedirDesde)}</Text>
       )}
       <TextoSuave chico>
         {estado.vencida ? 'El plazo se cumplió el ' : 'El plazo se cumple el '}
@@ -198,6 +200,18 @@ function Estado({ estado, alerta, hoy, jurisdiccion }: { estado: EstadoCaducidad
         <Aviso key={a} texto={a} tono="primario" />
       ))}
     </>
+  );
+}
+
+function SinRiesgo({ titulo, detalle }: { titulo: string; detalle?: string }) {
+  return (
+    <View style={{ gap: 2, padding: 12, borderRadius: radio.chico, borderWidth: 1, borderColor: color.okBorde, backgroundColor: color.okFondo }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Icono nombre="bien" tam={18} tinta={color.okFuerte} />
+        <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, fontWeight: '700', color: color.ok }}>{titulo}</Text>
+      </View>
+      {detalle ? <Text style={{ fontSize: 14, lineHeight: 20, color: color.ok }}>{detalle}</Text> : null}
+    </View>
   );
 }
 
