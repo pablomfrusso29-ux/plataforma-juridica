@@ -148,6 +148,42 @@ Solicito se tenga por contestado el traslado en los términos expuestos.
 ${PETITORIO}`,
   },
   {
+    id: 'contesta-cautelar',
+    titulo: 'Contesta el pedido de una medida cautelar',
+    fuero: 'contencioso',
+    reglaId: 'ca-vista-cautelar',
+    campos: [
+      { clave: 'providencia', etiqueta: 'Providencia que corrió el traslado', ayuda: 'Fecha y, si hubo, su rectificación' },
+      { clave: 'antecedentes', etiqueta: 'Antecedentes', largo: true },
+      { clave: 'ilegitimidad', etiqueta: 'Por qué el acto no es manifiestamente ilegítimo', largo: true },
+      { clave: 'dano', etiqueta: 'Por qué no hay un daño grave o irreparable', largo: true },
+      { clave: 'interes_publico', etiqueta: 'Interés público', largo: true },
+    ],
+    sumilla: 'CONTESTA PEDIDO DE MEDIDA CAUTELAR.',
+    cuerpo: `${ENCABEZADO}
+
+I. OBJETO
+Que en tiempo y forma ({{norma}}) vengo a contestar el pedido de medida cautelar corrido por la providencia {{providencia}}, y solicito su rechazo, con costas.
+Esta presentación se limita a la medida cautelar. No contesta la demanda ni consiente su admisión: esta parte se reserva hacerlo cuando se le corra el traslado.
+
+II. ANTECEDENTES
+{{antecedentes}}
+
+III. NO HAY UNA ILEGITIMIDAD MANIFIESTA
+{{ilegitimidad}}
+
+IV. NO HAY UN DAÑO GRAVE O IRREPARABLE
+{{dano}}
+
+V. INTERÉS PÚBLICO
+{{interes_publico}}
+
+VI. PETITORIO
+Solicito se tenga por contestado el pedido y se rechace la medida cautelar, con costas.
+
+${PETITORIO}`,
+  },
+  {
     id: 'reposicion',
     titulo: 'Recurso de reposición',
     fuero: 'civil',

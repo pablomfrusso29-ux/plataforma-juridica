@@ -9,6 +9,7 @@ import { color, sombra } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, TextoSuave } from '@/components/ui';
 import { textoDelSeguimiento } from '@/lib/seguimiento-plazos';
 import type { EscritosDeLaFicha } from '@/lib/datos';
+import { conCautelarIA, MODELO_CAUTELAR } from '@/lib/cautelares';
 import { CON_IA } from '@/lib/escritos/modelos';
 import { diasEntre, formatoCorto, hoyISO, marcaDeEntrada } from '@/lib/fechas';
 import { AVISO_COPIA, controlDeContestacion, modeloDelVencimiento, type VencimientoUnido } from '@/lib/ficha-expediente';
@@ -179,6 +180,18 @@ function Escrito({
   } else if (borrador) {
     estado = 'Borrador pendiente de revisión';
     botones = <Boton titulo="Abrir el borrador" icono="documento" chico onPress={() => abrir(borrador.id)} />;
+  } else if (modelo === MODELO_CAUTELAR && conCautelarIA(exp)) {
+    botones = (
+      <>
+        <Boton
+          titulo="Contestar la cautelar con IA"
+          icono="ia"
+          chico
+          onPress={() => router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]/cautelar', params: { ...ruta, ...(notificado ? { notificado } : {}) } })}
+        />
+        <Boton titulo="Usar la plantilla" variante="secundario" chico onPress={nuevo} />
+      </>
+    );
   } else if (esContestacion) {
     const a = hechos?.analisis;
     estado = a?.listo ? 'Sin borrador. El análisis del caso ya está listo' : 'Sin borrador. Para redactarla, la IA primero analiza el caso con la demanda';

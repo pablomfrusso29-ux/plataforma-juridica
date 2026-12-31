@@ -6,6 +6,7 @@ import { Presentar } from '@/components/Presentar';
 import { Seccion } from '@/components/secciones';
 import { Aviso, Boton, BotonBorrar, Campo, Cargando, Casilla, Pantalla, Rotulo, Selector, TextoSuave } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { conCautelarIA, MODELO_CAUTELAR } from '@/lib/cautelares';
 import { borrarEscrito, datosDeCaducidad, datosParaEscrito, detalleExpediente, guardarEscrito, obtenerEscrito, obtenerExpediente, redactarRecurso, type Escrito } from '@/lib/datos';
 import type { Expediente, Movimiento, Presentacion } from '@/lib/tipos';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
@@ -215,6 +216,18 @@ function Editor({
       ) : null}
 
       {presentado ? null : (modelo.avisos ?? []).map((a) => <TextoSuave key={a} chico>• {a}</TextoSuave>)}
+
+      {!presentado && modelo.id === MODELO_CAUTELAR && conCautelarIA(expediente) ? (
+        <View style={{ flexDirection: 'row' }}>
+          <Boton
+            titulo={avisos.length ? 'Ver el análisis' : 'Contestarla con IA'}
+            icono="ia"
+            variante="secundario"
+            chico
+            onPress={() => router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]/cautelar', params: { clienteId, casoId: expediente.caso_id, id } })}
+          />
+        </View>
+      ) : null}
 
       {presentado ? null : (
         <Seccion titulo="1. Datos">

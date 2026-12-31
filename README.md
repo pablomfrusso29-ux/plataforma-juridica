@@ -788,6 +788,19 @@ Desde la ficha del cliente, desde Hoy o compartiendo desde WhatsApp se cargan au
 
 Reglas en `_shared/contrato.ts`, pedidos a la IA en `revisar-contrato/ia.ts`, estado en la tabla `contratos`. Para publicarlo: migración `20270315000000_revisar_contratos.sql`, después `npx supabase functions deploy revisar-contrato --no-verify-jwt` (controla la sesión adentro) y al final la app, que ya consulta la tabla. Pruebas: `npm run test:clientes` y `supabase/tests/99zza-revisar-contratos.sql`. Capturas en `docs/capturas/contratos/`.
 
+## Contestar una medida cautelar
+
+Desde el vencimiento de un traslado de cautelar, «Contestar la cautelar con IA» (`expedientes/[id]/cautelar`) va en cuatro pasos. El análisis va antes que el escrito.
+
+- **Los papeles:** se suben todos juntos o se usan los que ya tiene el expediente, y quedan en la consulta del caso. La IA reconoce cada uno y dice cuál falta. De los largos lee un renglón por página y elige las que hacen falta; el abogado puede cambiarlas.
+- **Qué se contesta y qué no:** lo que ordena la providencia, con su rectificación si la hay, y desde cuándo corre el plazo. La fecha de la providencia no se toma como notificación.
+- **El análisis:** los riesgos (solo para el abogado, nunca van al escrito), lo que hay que decidir, lo que falta, y cada medida y cada fundamento con su respuesta, la hoja de donde sale y la norma. El servidor busca cada cita en su hoja y muestra qué parte del pedido quedó sin respuesta.
+- **El escrito:** sigue el análisis corregido. El control avisa si quedó un fundamento sin contestar, una frase entre comillas que no está en los papeles o una norma que no es de la Biblioteca. Se guarda con los demás escritos del expediente.
+
+Las instrucciones de la IA son generales: no llevan pistas de ninguna causa, y un test lo controla. No cita fallos. Por ahora funciona solo en lo contencioso administrativo de Tierra del Fuego y del lado de la demandada (`NORMAS_CAUTELAR`, Ley 133); en el resto queda la plantilla.
+
+Reglas y pedidos en `_shared/cautelar.ts`, llamadas a la IA en `contestar-cautelar/ia.ts`, estado en la tabla `cautelares`. La lectura de PDF por tandas pasó a `_shared/leer-documentos.ts`, que comparte con `analizar-consulta`. Para publicarlo: migración `20270319000000_contestar_cautelares.sql`, después `npx supabase functions deploy contestar-cautelar --no-verify-jwt` (controla la sesión adentro) y al final la app. Pruebas: `npm run test:escritos`, con un caso inventado, y `supabase/tests/99zze-contestar-cautelares.sql`.
+
 ## Controles antes de subir cambios
 
 ```bash
