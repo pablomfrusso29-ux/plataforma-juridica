@@ -9,7 +9,7 @@ import { Icono } from '@/components/Icono';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, Campo, Casilla, Selector, TextoSuave } from '@/components/ui';
 import { envioPara, esCasoProtegido, medioDelCaso } from '@/lib/avisosCliente';
-import { actualizarExpediente, agregarMovimiento, estadoDeCaducidad, marcarVencimientoYCopias } from '@/lib/datos';
+import { actualizarExpediente, agregarMovimiento, estadoDeCaducidad, marcarVencimiento } from '@/lib/datos';
 import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import { enlaceDeWhatsApp } from '@/lib/mensajeCliente';
 import { filaDe, mensajeParaReiterar, NOMBRE_PASO, pasoNuevo, semaforo, textoReiteraciones, type FilaDeSeguimiento } from '@/lib/seguimiento';
@@ -246,7 +246,7 @@ function MarcarHecho({ fila, onCerrar, onListo }: Props) {
         await agregarMovimiento({ expediente_id: j.id, fecha: iso, tipo, titulo: que.trim(), descripcion: null, impulsa: impulsa === 'despues' ? null : impulsa === 'si' });
         setCargado(true);
       }
-      if (cumplido && proximo) await marcarVencimientoYCopias(proximo.id, true);
+      if (cumplido && proximo) await marcarVencimiento(proximo.id, true);
       await actualizarExpediente(j.id, sigue.paso.trim() ? pasoNuevo(sigue.paso, sigue.estado, sigue.de) : { paso_estado: 'hecho' });
     });
   }

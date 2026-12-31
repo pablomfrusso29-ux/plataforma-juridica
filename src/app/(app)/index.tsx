@@ -23,6 +23,7 @@ import {
 } from '@/lib/avisos';
 import { agendaPendiente, caducidades, caducidadesParaAvisos, marcarTarea, marcarVencimiento, tareasPendientes, vencimientosParaAvisos, type JuicioConCaducidad, type TareaConCaso } from '@/lib/datos';
 import { diasEntre, formatoCorto, formatoDiaSemana, formatoLargo, hoyISO, marcaDeEntrada, sumarDias } from '@/lib/fechas';
+import { AVISO_COPIA } from '@/lib/ficha-expediente';
 import type { VencimientoConCaso } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
@@ -299,7 +300,9 @@ function TareasDeHoy({ tareas: { datos, error, recargar } }: { tareas: ReturnTyp
   );
 }
 
-function Grupo({ titulo, lista, hoy, onCambio }: { titulo: string; lista: VencimientoConCaso[]; hoy: string; onCambio: () => void }) {
+type EnAgenda = Awaited<ReturnType<typeof agendaPendiente>>[number];
+
+function Grupo({ titulo, lista, hoy, onCambio }: { titulo: string; lista: EnAgenda[]; hoy: string; onCambio: () => void }) {
   if (lista.length === 0) return null;
   return (
     <Lista titulo={titulo}>
@@ -310,7 +313,7 @@ function Grupo({ titulo, lista, hoy, onCambio }: { titulo: string; lista: Vencim
   );
 }
 
-function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConCaso; hoy: string; onCambio: () => void }) {
+function FilaVencimiento({ v, hoy, onCambio }: { v: EnAgenda; hoy: string; onCambio: () => void }) {
   const escritorio = useEscritorio();
   const caso = v.casos;
   const exp = v.expedientes;
@@ -364,6 +367,7 @@ function FilaVencimiento({ v, hoy, onCambio }: { v: VencimientoConCaso; hoy: str
               {[exp.organismo, exp.numero && `Exp. ${exp.numero}`].filter(Boolean).join(' · ') || exp.caratula}
             </TextoSuave>
           ) : null}
+          {v.copias.length > 0 ? <TextoSuave chico>{AVISO_COPIA}.</TextoSuave> : null}
           {!escritorio ? (
             <>
               {etiqueta ? <Etiqueta texto={etiqueta} tono={vencido ? 'peligro' : 'urgente'} /> : null}
