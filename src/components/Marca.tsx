@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 
 export const NOMBRE = 'A Término';
 
-/** La A con la tilde, para las barras oscuras. El nombre va siempre escrito al lado o debajo. */
+/** La A cruzada por la tilde, para las barras oscuras. El nombre va siempre escrito al lado o debajo. */
 export function Isotipo() {
   return <Image source={require('../../assets/images/isotipo.png')} style={{ width: 36, height: 36 }} accessible={false} />;
 }
@@ -14,7 +14,7 @@ export function Isotipo() {
 export function Logo() {
   return (
     <View accessible accessibilityRole="header" accessibilityLabel={NOMBRE}>
-      <Image source={require('../../assets/images/logo.png')} style={{ width: 219, height: 36 }} accessible={false} />
+      <Image source={require('../../assets/images/logo.png')} style={{ width: 217, height: 36 }} accessible={false} />
     </View>
   );
 }
