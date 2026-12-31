@@ -221,6 +221,8 @@ export type Vencimiento = {
   tipo_dias: 'habiles_judiciales' | 'habiles_administrativos' | 'corridos' | null;
   norma: string | null;
   cumplido: boolean;
+  /** Desde qué día corre. No viene si la base todavía no tiene la migración. */
+  cuenta_desde?: string | null;
 };
 
 export type VencimientoConCaso = Vencimiento & {

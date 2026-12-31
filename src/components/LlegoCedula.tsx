@@ -4,9 +4,12 @@ import { Linking, Pressable, Text, View } from 'react-native';
 
 import { Icono } from '@/components/Icono';
 import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
+import { Renglon } from '@/components/Renglon';
+import { SelectorDePlazo, usePlazo } from '@/components/SelectorDePlazo';
+import { SubirCedula } from '@/components/SubirCedula';
 import { useExpedienteNuevo, type CargadoEnLaApp } from '@/components/ExpedienteNuevo';
 import { Recorrido } from '@/components/Recorrido';
-import { color, radio } from '@/components/tema';
+import { color } from '@/components/tema';
 import {
   Aviso,
   Boton,
@@ -27,20 +30,27 @@ import {
   movimientoDe,
   NOMBRE_PROCESO,
   procesoDe,
+  procesoDeLaRegla,
   proponer,
+  proponerPlazo,
   respuestaInicial,
   relatoDeCedula,
   respuestasDe,
   tiposDe,
+  ubicarRegla,
   type Proceso,
   type Propuesta,
 } from '@/lib/cedula/flujo';
 import { avisoFueraDeTdf, type Jurisdiccion } from '@/lib/portales/portales';
 import { agendarCedula, expedientesYCasos, type CedulaCargada } from '@/lib/datos';
+import { expedienteDeLectura, mismoNumero, movimientoDeCedula } from '@/lib/cedula/expediente';
+import type { LecturaCedula } from '@/lib/cedula/lectura';
+import { tomarCompartido, type ArchivoCompartido } from '@/lib/compartido';
 import { analizarElCaso } from '@/lib/empezar-caso';
 import { MODELOS } from '@/lib/escritos/modelos';
-import { diasEntre, formatoCorto, formatoDiaSemana, hoyISO, leerFecha } from '@/lib/fechas';
-import { fechaLarga } from '@/lib/plazos';
+import { diasEntre, formatoCorto, formatoDiaSemana, hoyISO, leerFecha, marcaDeEntrada } from '@/lib/fechas';
+import { fechaLarga, regimenesDe, tienePlazos } from '@/lib/plazos';
+import { plazosComunes, regimenDelExpediente } from '@/lib/vencimientos';
 import { normalizar } from '@/lib/tesauro';
 import { opciones } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
@@ -61,34 +71,74 @@ type Guardado = CedulaCargada & {
 
 /**
  * El abogado dice en qué expediente, qué le notificaron y cuándo; la app propone
- * qué hacer, hasta cuándo y con qué norma, y agenda todo de una vez. Sin IA.
+ * qué hacer, hasta cuándo y con qué norma, y agenda todo de una vez. Si sube el
+ * PDF o la foto, la IA completa esos datos y el abogado los revisa.
  * En el celular va por pasos; en la computadora, todo a la vista.
  */
-export function LlegoCedula({ expedienteInicial }: { expedienteInicial?: string }) {
+export function LlegoCedula({ expedienteInicial, compartida }: { expedienteInicial?: string; /** Llegó con «Compartir» desde otra app. */ compartida?: boolean }) {
   const { datos, error } = useCarga(expedientesYCasos);
+  const [archivo] = useState(() => (compartida ? tomarCompartido() : null));
+  const [leida, setLeida] = useState<{ l: LecturaCedula; n: number } | null>(null);
   if (!datos) {
     return (
       <Pantalla titulo="Llegó una cédula">{error ? <Aviso texto={error} /> : <Cargando />}</Pantalla>
     );
   }
-  return <Flujo datos={datos} expedienteInicial={expedienteInicial} />;
+  // Cada lectura arma la pantalla de nuevo, con lo que se leyó ya puesto.
+  return (
+    <Flujo
+      key={leida?.n ?? 0}
+      datos={datos}
+      expedienteInicial={expedienteInicial}
+      archivo={archivo}
+      lectura={leida?.l ?? null}
+      alLeer={(l) => setLeida((x) => ({ l, n: (x?.n ?? 0) + 1 }))}
+    />
+  );
 }
 
-function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expedienteInicial?: string }) {
+function Flujo({
+  datos,
+  expedienteInicial,
+  archivo,
+  lectura,
+  alLeer,
+}: {
+  datos: CargadoEnLaApp;
+  expedienteInicial?: string;
+  archivo: ArchivoCompartido | null;
+  lectura: LecturaCedula | null;
+  alLeer: (l: LecturaCedula) => void;
+}) {
   const escritorio = useEscritorio();
   const hoy = hoyISO();
-  const activos = datos.expedientes.filter((e) => e.estado === 'activo' || e.id === expedienteInicial);
+  const leido = lectura ? expedienteDeLectura(lectura) : null;
+  const delNumero = (e: { numero: string | null }) => !!leido && mismoNumero(leido.numero, e.numero);
+  const activos = datos.expedientes.filter((e) => e.estado === 'activo' || e.id === expedienteInicial || delNumero(e));
+  const hallados = activos.filter(delNumero);
+  // Con más de uno del mismo número (juzgados distintos), elige el abogado.
+  const alEmpezar = expedienteInicial ?? (hallados.length === 1 ? hallados[0].id : activos.length === 0 || (leido && hallados.length === 0) ? NUEVO : null);
+  const reglaLeida = lectura?.regla ?? null;
+  /** La notificación que se leyó, si está entre las del fuero de ese expediente. */
+  const ubicar = (id: string | null) => {
+    if (!reglaLeida || !id) return null;
+    const e = datos.expedientes.find((x) => x.id === id);
+    return ubicarRegla(e ? procesoDe(e) : procesoDeLaRegla(reglaLeida), reglaLeida.id);
+  };
+  const [ubicada] = useState(() => ubicar(alEmpezar));
 
   const [paso, setPaso] = useState<'completar' | 'propuesta'>('completar');
-  const [elegido, setElegido] = useState<string | null>(expedienteInicial ?? (activos.length === 0 ? NUEVO : null));
-  const [busqueda, setBusqueda] = useState('');
-  const [procesoElegido, setProceso] = useState<Proceso | null>(null);
-  const [tipoId, setTipoId] = useState<string | null>(null);
-  const [respuestaElegida, setRespuesta] = useState<number | null>(null);
-  const [opcion, setOpcion] = useState(0);
+  const [elegido, setElegido] = useState<string | null>(alEmpezar);
+  const [busqueda, setBusqueda] = useState(hallados.length > 1 ? (leido?.numero ?? '') : '');
+  const [procesoElegido, setProceso] = useState<Proceso | null>(alEmpezar === NUEVO && reglaLeida ? procesoDeLaRegla(reglaLeida) : null);
+  const [tipoId, setTipoId] = useState<string | null>(ubicada?.tipoId ?? null);
+  const [respuestaElegida, setRespuesta] = useState<number | null>(ubicada?.respuesta ?? null);
+  const [opcion, setOpcion] = useState(ubicada?.opcion ?? 0);
   const [indicaRecursos, setIndica] = useState(true);
-  const [fecha, setFecha] = useState(formatoCorto(hoy));
-  const [electronica, setElectronica] = useState(false);
+  const [fecha, setFecha] = useState(lectura ? formatoCorto(lectura.fechaNotificacion) : formatoCorto(hoy));
+  const [electronica, setElectronica] = useState(lectura?.electronica ?? false);
+  const [queNotifican, setQueNotifican] = useState(lectura ? movimientoDeCedula(lectura).titulo : '');
+  const [regimenElegido, setRegimen] = useState<string | null>(null);
   const [audiencia, setAudiencia] = useState('');
   const [hora, setHora] = useState('');
   const [dias, setDias] = useState('');
@@ -105,7 +155,7 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
   const jurisdiccionNueva = provinciaNueva ?? mia ?? 'tdf';
   const nuevo = useExpedienteNuevo(datos, {
     jurisdiccion: jurisdiccionNueva,
-    inicial: { caratula: '', numero: '', organismo: '', tipo: proceso === 'administrativo' ? 'administrativo' : 'judicial' },
+    inicial: { caratula: '', numero: '', organismo: '', ...leido, tipo: (proceso === 'administrativo' || regimenElegido?.endsWith('-administrativo')) ? 'administrativo' : 'judicial' },
     sinTipo: true,
   });
 
@@ -117,7 +167,21 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
   const opcionesTipo = respuestas[respuesta]?.opciones ?? [];
   const notificacion = leerFecha(fecha);
   const jurisdiccion = expediente?.jurisdiccion ?? (esNuevo ? jurisdiccionNueva : 'tdf');
-  const propuesta = jurisdiccion !== 'tdf'
+  // Fuera de Tierra del Fuego el abogado elige el plazo entre los de su provincia.
+  const deOtra = jurisdiccion !== 'tdf' && tienePlazos(jurisdiccion);
+  const regimenPropio = expediente ? regimenDelExpediente(expediente) : null;
+  const regimenId = regimenElegido ?? (deOtra ? (regimenPropio ?? regimenesDe(jurisdiccion)[0]).id : 'civil');
+  const plazo = usePlazo(regimenId, { desde: null });
+  if (deOtra && plazo.desde !== fecha) plazo.setDesde(fecha);
+  const propuesta = deOtra
+    ? !notificacion
+      ? { falta: 'Escribí la fecha de notificación como dd/mm/aaaa.' }
+      : notificacion > hoy
+        ? { falta: 'La fecha de notificación no puede ser posterior a hoy.' }
+        : plazo.calculado && plazo.resultado
+          ? proponerPlazo({ regimen: plazo.regimen, regla: plazo.regla, titulo: plazo.titulo, calculado: plazo.calculado, resultado: plazo.resultado, electronica, hoy })
+          : { falta: plazo.esOtro && plazo.resultado ? 'Falta la norma del plazo para poder agendarlo.' : 'Elegí el plazo y acá aparece qué hacer.' }
+    : jurisdiccion !== 'tdf'
     ? { falta: avisoFueraDeTdf(jurisdiccion) }
     : tipo
     ? proponer({
@@ -150,16 +214,24 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
 
   function elegirExpediente(id: string) {
     setElegido(id);
-    setProceso(null);
+    setProceso(id === NUEVO && reglaLeida ? procesoDeLaRegla(reglaLeida) : null);
+    setRegimen(null);
     cambiarTipo(null);
+    const u = ubicar(id);
+    if (!u) return;
+    setTipoId(u.tipoId);
+    setRespuesta(u.respuesta);
+    setOpcion(u.opcion);
   }
 
   async function agendar(p: Propuesta) {
-    if (!tipo || !notificacion || faltaExpediente || !elegido) return;
+    if ((!tipo && !deOtra) || !notificacion || faltaExpediente || !elegido) return;
     setGuardando(true);
     setError(null);
     const tareas = p.tareas.filter((t) => !sinTareas.includes(t.titulo));
-    const movimiento = movimientoDe(tipo, p.respuesta, electronica, proceso);
+    const movimiento = tipo && !deOtra
+      ? movimientoDe(tipo, p.respuesta, electronica, proceso)
+      : { titulo: queNotifican.trim() || 'Notificación', descripcion: electronica ? 'Notificación electrónica.' : 'Notificación en papel.' };
     const modelo = MODELOS.find((m) => m.id === p.opcion.modelo);
     const aDonde = esNuevo ? nuevo.destino() : elegido;
     const exp = typeof aDonde === 'string' ? expediente : aDonde.expediente;
@@ -169,7 +241,7 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
         ...movimiento,
         vencimientos: p.vencimientos,
         tareas,
-        ...(esNuevo || procesoElegido ? datosDeProceso(proceso) : { fuero: null, tipo_proceso: null }),
+        ...(deOtra ? { fuero: esNuevo ? fueroDelRegimen(regimenId) : null, tipo_proceso: null } : esNuevo || procesoElegido ? datosDeProceso(proceso) : { fuero: null, tipo_proceso: null }),
         destino: aDonde,
       });
       setGuardado({
@@ -209,11 +281,18 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
     return [cliente, e.organismo, e.numero && `Exp. ${e.numero}`].filter(Boolean).join(' · ');
   };
   const q = normalizar(busqueda);
-  const hallados = activos.filter((e) => !q || normalizar(`${e.caratula} ${nombreDe(e)}`).includes(q));
-  const visibles = hallados.slice(0, A_LA_VISTA);
+  const encontrados = activos.filter((e) => !q || normalizar(`${e.caratula} ${nombreDe(e)}`).includes(q));
+  const visibles = encontrados.slice(0, A_LA_VISTA);
+
+  // La cédula leída es de otro expediente que el que se abrió.
+  const distinto =
+    expediente && leido?.numero && expediente.numero && !delNumero(expediente)
+      ? `La cédula dice «${leido.numero}» y este expediente tiene cargado «${expediente.numero}». Fijate que sea el mismo.`
+      : null;
 
   const formulario = (
     <>
+      <SubirCedula inicial={archivo} lectura={lectura} esDeTdf={(elegido ? jurisdiccion : (mia ?? 'tdf')) === 'tdf'} alLeer={alLeer} />
       <Tarjeta style={{ gap: 12 }}>
         <Subtitulo>¿En qué expediente?</Subtitulo>
         {expediente ? (
@@ -224,13 +303,15 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
               <Campo etiqueta="Buscar por carátula, cliente o número" value={busqueda} onChangeText={setBusqueda} />
             ) : null}
             {esNuevo ? null : visibles.map((e) => <Renglon key={e.id} titulo={e.caratula} detalle={nombreDe(e)} onPress={() => elegirExpediente(e.id)} />)}
-            {!esNuevo && hallados.length === 0 ? <TextoSuave>Ninguno coincide.</TextoSuave> : null}
-            {!esNuevo && hallados.length > visibles.length ? (
-              <TextoSuave chico>Hay {hallados.length - visibles.length} más: buscalos arriba.</TextoSuave>
+            {!esNuevo && encontrados.length === 0 ? <TextoSuave>Ninguno coincide.</TextoSuave> : null}
+            {!esNuevo && encontrados.length > visibles.length ? (
+              <TextoSuave chico>Hay {encontrados.length - visibles.length} más: buscalos arriba.</TextoSuave>
             ) : null}
             <Renglon titulo="Es un expediente nuevo" detalle="Todavía no está en la app" elegido={esNuevo} onPress={() => elegirExpediente(NUEVO)} />
           </>
         )}
+        {distinto ? <Aviso texto={distinto} /> : null}
+        {expediente && delNumero(expediente) && !expedienteInicial ? <TextoSuave chico>Lo encontramos por el número que dice la cédula.</TextoSuave> : null}
         {(expediente || esNuevo) && activos.length > 0 ? (
           <Boton
             titulo="Elegir otro"
@@ -242,8 +323,8 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
             }}
           />
         ) : null}
-        {esNuevo ? <SelectorJurisdiccion etiqueta="Provincia" valor={jurisdiccionNueva} onCambio={setProvinciaNueva} /> : null}
-        {esNuevo || expediente?.tipo === 'judicial' ? (
+        {esNuevo ? <SelectorJurisdiccion etiqueta="Provincia" valor={jurisdiccionNueva} onCambio={(j) => { setProvinciaNueva(j); setRegimen(null); }} /> : null}
+        {!deOtra && (esNuevo || expediente?.tipo === 'judicial') ? (
           <Selector
             etiqueta="Fuero"
             opciones={opciones(NOMBRE_PROCESO).filter((o) => esNuevo || o.valor !== 'administrativo')}
@@ -257,7 +338,23 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
         {esNuevo ? nuevo.campos : null}
       </Tarjeta>
 
-      {elegido ? (
+      {elegido && deOtra ? (
+        <Tarjeta style={{ gap: 16 }}>
+          <Subtitulo>¿Qué te notifican?</Subtitulo>
+          <Campo etiqueta="Qué dice la cédula" value={queNotifican} onChangeText={setQueNotifican} placeholder="Ej.: Traslado de la demanda" />
+          {esNuevo ? (
+            <Selector
+              etiqueta="Tipo de proceso"
+              opciones={regimenesDe(jurisdiccion).map((r) => ({ valor: r.id, etiqueta: r.nombre }))}
+              valor={regimenId}
+              onCambio={(v) => v && setRegimen(v)}
+            />
+          ) : null}
+          <SelectorDePlazo key={regimenId} plazo={plazo} comunes={plazosComunes(expediente, plazo.regimen)} sinFecha />
+        </Tarjeta>
+      ) : null}
+
+      {elegido && jurisdiccion === 'tdf' ? (
         <Tarjeta style={{ gap: 16 }}>
           <Subtitulo>¿Qué te notifican?</Subtitulo>
           <Selector opciones={tiposDe(proceso).map((t) => ({ valor: t.id, etiqueta: t.titulo }))} valor={tipoId} onCambio={cambiarTipo} />
@@ -287,7 +384,7 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
         </Tarjeta>
       ) : null}
 
-      {tipo ? (
+      {tipo || (elegido && deOtra) ? (
         <Tarjeta style={{ gap: 16 }}>
           <Subtitulo>¿Cuándo te notificaron?</Subtitulo>
           <Campo
@@ -306,7 +403,7 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
             valor={electronica ? 'electronica' : 'papel'}
             onCambio={(v) => setElectronica(v === 'electronica')}
           />
-          {opcionesTipo[opcion]?.audiencia ? (
+          {deOtra ? null : opcionesTipo[opcion]?.audiencia ? (
             <>
               <Campo
                 etiqueta="Día de la audiencia"
@@ -366,7 +463,7 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
 
   if (escritorio) {
     return (
-      <Pantalla doble titulo="Llegó una cédula" detalle={<TextoSuave>Decí qué te notifican y agendá todo de una vez.</TextoSuave>}>
+      <Pantalla doble titulo="Llegó una cédula" detalle={<TextoSuave>Subí la cédula o decí qué te notifican, y agendá todo de una vez.</TextoSuave>}>
         <Columnas izquierda={formulario} derecha={plan} />
       </Pantalla>
     );
@@ -388,6 +485,16 @@ function Flujo({ datos, expedienteInicial }: { datos: CargadoEnLaApp; expediente
       <Boton titulo="Ver qué hacer" deshabilitado={!!falta} onPress={() => setPaso('propuesta')} />
     </Pantalla>
   );
+}
+
+/** Cómo se guarda el fuero de un expediente nuevo de otra provincia, para no volver a preguntarlo. */
+function fueroDelRegimen(id: string): string | null {
+  if (id.endsWith('-administrativo')) return null;
+  if (id.endsWith('-laboral')) return 'Laboral';
+  if (id.endsWith('-familia')) return 'Familia';
+  if (id.endsWith('-consumo')) return 'Consumo';
+  if (id.endsWith('-contencioso')) return 'Contencioso administrativo';
+  return 'Civil y comercial';
 }
 
 function Plan({
@@ -508,7 +615,7 @@ function Listo({ g }: { g: Guardado }) {
         variante="secundario"
         onPress={() => router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]', params: irA }, { withAnchor: true })}
       />
-      <Boton titulo="Cargar otra cédula" variante="texto" onPress={() => router.setParams({ expediente: undefined, nueva: String(Date.now()) })} />
+      <Boton titulo="Cargar otra cédula" variante="texto" onPress={() => router.setParams({ expediente: undefined, compartida: undefined, nueva: marcaDeEntrada() })} />
       {g.despues ? (
         <Tarjeta style={{ gap: 4 }}>
           <Subtitulo>Qué sigue</Subtitulo>
@@ -523,27 +630,6 @@ function EnlaceNorma({ norma, url }: { norma: string; url: string }) {
   return (
     <Pressable accessibilityRole="link" onPress={() => Linking.openURL(url)}>
       <Text style={{ fontSize: 14, color: color.primario, textDecorationLine: 'underline' }}>{norma}</Text>
-    </Pressable>
-  );
-}
-
-function Renglon({ titulo, detalle, elegido, onPress }: { titulo: string; detalle: string; elegido?: boolean; onPress?: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ selected: !!elegido }}
-      disabled={!onPress}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        padding: 12,
-        gap: 2,
-        borderRadius: radio.chico,
-        borderWidth: 1,
-        borderColor: elegido ? color.primario : color.bordeFuerte,
-        backgroundColor: elegido || pressed ? color.primarioSuave : color.superficie,
-      })}>
-      <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '600', color: color.texto }}>{titulo}</Text>
-      {detalle ? <TextoSuave chico>{detalle}</TextoSuave> : null}
     </Pressable>
   );
 }

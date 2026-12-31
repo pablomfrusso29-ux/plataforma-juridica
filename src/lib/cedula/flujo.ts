@@ -14,13 +14,15 @@ import {
   TIPO_DIAS_FUERO,
   type Fuente,
   type Fuero,
+  type JurisdiccionConPlazos,
   type ResultadoPlazo,
   type TipoDias,
   type TipoProceso,
 } from '../plazos';
 import { formatoCorto } from '../fechas';
 import type { RolParte, TipoExpediente } from '../tipos';
-import { AVISO_ELECTRONICA } from './lectura';
+import type { Regimen, ReglaRegimen } from '../plazos/armar';
+import { AVISO_ELECTRONICA, AVISO_ELECTRONICA_DE_OTRA } from './lectura';
 
 export type Proceso = 'civil' | 'ejecutivo' | 'laboral' | 'contencioso' | 'administrativo';
 
@@ -380,7 +382,7 @@ export const TIPOS: TipoNotificacion[] = [
     titulo: 'Aviso de que mi recurso llegó al superior',
     respuestas: [{ texto: 'Recurso elevado', opciones: [{ titulo: 'Mejorar o ampliar los fundamentos', reglaId: 'adm-mejorar-recurso', modelo: 'mejora-fundamentos' }] }],
     tareas: [['Ver qué conviene sumar al recurso', 'ya'], BORRADOR],
-    despues: 'Cuando vencen estos 5 días empieza el plazo para que resuelvan el jerárquico: 30 días hábiles administrativos (Ley 141, art. 135). Lo podés agendar desde Plazos.',
+    despues: 'Cuando vencen estos 5 días empieza el plazo para que resuelvan el jerárquico: 30 días hábiles administrativos (Ley 141, art. 135). Lo podés agendar con «Agregar vencimiento».',
   },
   {
     id: 'vista',
@@ -483,11 +485,11 @@ function diasDeBorrador(habiles: number) {
   return habiles >= 10 ? 3 : 1;
 }
 
-function anterior(fecha: string, dias: number, tipoDias: TipoDias): string {
+function anterior(fecha: string, dias: number, tipoDias: TipoDias, jurisdiccion?: JurisdiccionConPlazos): string {
   let d = fecha;
   for (let n = dias; n > 0; ) {
     d = sumar(d, -1);
-    if (esDiaHabil(d, tipoDias)) n--;
+    if (esDiaHabil(d, tipoDias, jurisdiccion)) n--;
   }
   return d;
 }
@@ -593,6 +595,59 @@ export function proponer(e: Entrada): { falta: string } | Propuesta {
     despues: opcion.despues ?? respuesta.despues ?? e.tipo.despues ?? null,
     reglaDelEscrito: !calculo ? 'lab-audiencia' : !deLaCedula ? regla!.id : opcion.fuente ? 'a-mano' : 'cedula',
   };
+}
+
+/**
+ * Lo que se propone cuando el plazo lo elige el abogado: en las provincias que
+ * todavía no tienen armada la respuesta a cada notificación.
+ */
+export function proponerPlazo(e: {
+  regimen: Regimen;
+  regla: ReglaRegimen | null;
+  titulo: string;
+  calculado: { fecha: string; plazo_dias: number; tipo_dias: TipoDias; norma: string };
+  resultado: ResultadoPlazo;
+  electronica?: boolean;
+  hoy: string;
+}): Propuesta {
+  const { calculado: c, regla, hoy } = e;
+  const j = e.regimen.jurisdiccion;
+  const noAntesDeHoy = (f: string) => (f < hoy ? hoy : f);
+  const manana = proximoDiaHabil(hoy, 'habiles_administrativos', j);
+  return {
+    opcion: { titulo: e.titulo },
+    respuesta: { texto: e.titulo, opciones: [] },
+    vencimientos: [{ titulo: e.titulo, fecha: c.fecha, plazo_dias: c.plazo_dias, tipo_dias: c.tipo_dias, norma: c.norma }],
+    cuenta: `${c.plazo_dias} ${NOMBRE_TIPO_DIAS[c.tipo_dias]}.`,
+    fuente: regla?.fuente ?? null,
+    calculo: e.resultado,
+    avisos: [...new Set([...(e.electronica && !e.resultado.avisos.some((a) => /electr[oó]nica/i.test(a)) ? [AVISO_ELECTRONICA_DE_OTRA] : []), ...(regla?.nota ? [regla.nota] : []), ...e.resultado.avisos])],
+    tareas: [
+      { titulo: 'Avisarle al cliente', fecha: noAntesDeHoy(manana < c.fecha ? manana : c.fecha) },
+      { titulo: 'Tener listo el borrador', fecha: noAntesDeHoy(anterior(c.fecha, diasDeBorrador(c.plazo_dias), c.tipo_dias, j)) },
+    ],
+    despues: null,
+    reglaDelEscrito: 'a-mano',
+  };
+}
+
+/** Dónde está una regla en las preguntas de la pantalla, para dejarla elegida al leer la cédula. */
+export function ubicarRegla(proceso: Proceso, reglaId: string): { tipoId: string; respuesta: number; opcion: number } | null {
+  for (const tipo of tiposDe(proceso)) {
+    const respuestas = respuestasDe(tipo, proceso);
+    for (let respuesta = 0; respuesta < respuestas.length; respuesta++) {
+      const opcion = respuestas[respuesta].opciones.findIndex((o) => o.reglaId === reglaId);
+      if (opcion >= 0) return { tipoId: tipo.id, respuesta, opcion };
+    }
+  }
+  return null;
+}
+
+/** El fuero de un expediente que se crea desde la cédula, por la regla que se leyó. */
+export function procesoDeLaRegla(regla: { id: string; fuero: Fuero }): Proceso {
+  if (regla.id.startsWith('lab-')) return 'laboral';
+  if (regla.id.startsWith('eje-')) return 'ejecutivo';
+  return regla.fuero;
 }
 
 /** Cómo queda la notificación en el historial del expediente. */
