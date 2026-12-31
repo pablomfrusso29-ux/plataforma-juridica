@@ -29,6 +29,8 @@ export const RECURSOS: Record<string, Fuentes> = {
   'nac-aclaratoria': de('nacion', 'aclaratoria', 'ley-nac-17454', '166'),
   'nac-reposicion': de('nacion', 'reposicion', 'ley-nac-17454', '238 239 240 241', '242 248'),
   'nac-lab-aclaratoria': de('nacion', 'aclaratoria', 'ley-nac-18345', '99 100 102 103'),
+  // El art. 155 de la Ley 18.345 manda aplicar los arts. 238 a 240 del CPCCN.
+  'nac-lab-reposicion': de('nacion', 'reposicion', 'ley-nac-17454', '238 239 240'),
   'ccayt-aclaratoria': de('caba', 'aclaratoria', 'ley-caba-189', '151 218 219 220'),
   'ccayt-aclaratoria-camara': de('caba', 'aclaratoria', 'ley-caba-189', '245 151'),
   'ccayt-reposicion': de('caba', 'reposicion', 'ley-caba-189', '214 215 216 217', '221 223'),
