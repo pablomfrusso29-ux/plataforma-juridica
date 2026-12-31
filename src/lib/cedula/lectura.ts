@@ -2,11 +2,14 @@
 // cómo se pasa al calculador de plazos. Sin dependencias de Supabase para
 // poder probarlo con node.
 
+import type { PlazoIA } from '../../../supabase/functions/_shared/plazos-leidos';
+
 import type { ArchivoDeKayen } from '../kayen/enlace';
 import { aISO, desdeISO } from '../plazos/fechas';
 import { tienePlazos, type JurisdiccionConPlazos } from '../plazos/jurisdicciones';
 import { buscarPlazo } from '../plazos/regimenes';
 import { REGLAS, type Fuero, type Regla } from '../plazos/reglas';
+import { conLosQueFaltan, leerPlazos, type PlazoLeido } from './plazos-leidos';
 
 export type MedioNotificacion = 'cedula_papel' | 'electronica' | 'otro' | 'no_se_sabe';
 
@@ -29,6 +32,8 @@ export type LecturaIA = {
   por_que_regla: string;
   fragmentos: string[];
   observaciones: string;
+  /** Todos los que fija. Falta en la versión anterior de la función. */
+  plazos?: PlazoIA[];
 };
 
 /** Lo que usa «Llegó una cédula»: validado contra las reglas y el calendario. */
@@ -57,6 +62,8 @@ export type LecturaCedula = {
   /** Lo que la cédula de Kayen acompaña como enlace. */
   archivos: ArchivoDeKayen[];
   avisos: string[];
+  /** Todos los plazos que fija, también los que cumple otro y los que no se entendieron. */
+  plazos: PlazoLeido[];
   /** Lo que comentó la IA, para mirar si hace falta. */
   observaciones: string;
 };
@@ -146,6 +153,7 @@ export function interpretarLectura(ia: LecturaIA, hoy: string): LecturaCedula {
     destinatario: txt(ia.destinatario).replace(/\s*\([^)]*\)/g, '').trim(),
     archivos: [],
     avisos: [...avisos, ...(fechaNotificacion || fechaDisponible ? [AVISO_FECHA] : []), AVISO_COMUN],
+    plazos: conLosQueFaltan(leerPlazos(ia.plazos), [ia.que_se_notifica, ia.plazo_en_documento, ...(Array.isArray(ia.fragmentos) ? ia.fragmentos : [])].map(txt)),
     observaciones: txt(ia.observaciones),
   };
 }

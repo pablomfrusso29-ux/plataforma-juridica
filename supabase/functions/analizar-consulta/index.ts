@@ -1659,6 +1659,8 @@ const REGLAS_PLAZO: Record<string, string> = {
   'ca-excepciones': 'Excepciones previas contencioso administrativas',
   'ca-contestacion-sumario': 'Contestación de demanda contencioso administrativa (sumario)',
   'ca-traslado': 'Traslado o vista contencioso administrativa sin plazo fijado',
+  'ca-vista-cautelar': 'Contestar la vista de una medida cautelar contencioso administrativa',
+  'ca-expedientes-administrativos': 'Remitir al tribunal los expedientes administrativos (solo si el cliente es el organismo demandado)',
   'civ-reposicion': 'Recurso de reposición (civil, comercial, laboral)',
   'civ-aclaratoria': 'Aclaración y ampliación (civil, comercial, laboral)',
   'civ-apelacion-definitiva': 'Apelación de sentencia definitiva civil o comercial (nunca laboral, sumarísimo ni alimentos)',

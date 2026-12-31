@@ -24,6 +24,9 @@ const FUERO_TDF: Record<Proceso, string> = {
   administrativo: 'administrativo',
 };
 
+/** Con qué ley se cuenta cada proceso en Tierra del Fuego. */
+export const regimenDeTdf = (p: Proceso): Regimen => regimenesDe('tdf').find((r) => r.id === FUERO_TDF[p])!;
+
 /** El régimen que corresponde a lo que ya dice el expediente. Null si su jurisdicción no tiene plazos cargados. */
 export function regimenDelExpediente(e: ExpedienteConRegimen): Regimen | null {
   if (!tienePlazos(e.jurisdiccion)) return null;

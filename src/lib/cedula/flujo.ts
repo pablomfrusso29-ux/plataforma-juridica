@@ -214,6 +214,7 @@ export const TIPOS: TipoNotificacion[] = [
         opciones: [{ titulo: 'Contestar el traslado', reglaId: 'civ-sumarisimo', modelo: 'contesta-traslado' }],
       },
       { procesos: ['contencioso'], texto: 'Un escrito o documentos', opciones: [{ titulo: 'Contestar el traslado', reglaId: 'ca-traslado', modelo: 'contesta-traslado' }] },
+      { procesos: ['contencioso'], texto: 'Un pedido de medida cautelar', opciones: [{ titulo: 'Contestar la medida cautelar', reglaId: 'ca-vista-cautelar', modelo: 'contesta-traslado' }] },
       { procesos: ['civil'], texto: 'Excepciones previas', opciones: [{ titulo: 'Contestar las excepciones', reglaId: 'civ-traslado-excepciones', modelo: 'contesta-traslado' }] },
       { procesos: ['ejecutivo'], texto: 'Excepciones', opciones: [{ titulo: 'Contestar las excepciones', reglaId: 'eje-traslado-excepciones', modelo: 'contesta-traslado' }] },
       { procesos: ['civil'], texto: 'Una reconvención', opciones: [{ titulo: 'Contestar la reconvención', reglaId: 'civ-contestacion-reconvencion', modelo: 'contesta-demanda' }] },
@@ -492,11 +493,11 @@ export type Propuesta = {
 };
 
 /** Días hábiles antes de vencer en que conviene tener el borrador. */
-function diasDeBorrador(habiles: number) {
+export function diasDeBorrador(habiles: number) {
   return habiles >= 10 ? 3 : 1;
 }
 
-function anterior(fecha: string, dias: number, tipoDias: TipoDias, jurisdiccion?: JurisdiccionConPlazos): string {
+export function anterior(fecha: string, dias: number, tipoDias: TipoDias, jurisdiccion?: JurisdiccionConPlazos): string {
   let d = fecha;
   for (let n = dias; n > 0; ) {
     d = sumar(d, -1);

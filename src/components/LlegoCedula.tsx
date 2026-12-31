@@ -6,6 +6,7 @@ import { Icono } from '@/components/Icono';
 import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
 import { Renglon } from '@/components/Renglon';
 import { SelectorDePlazo, usePlazo } from '@/components/SelectorDePlazo';
+import { usePlazosLeidos } from '@/components/PlazosLeidos';
 import { SubirCedula } from '@/components/SubirCedula';
 import { useExpedienteNuevo, type CargadoEnLaApp } from '@/components/ExpedienteNuevo';
 import { Recorrido } from '@/components/Recorrido';
@@ -52,7 +53,7 @@ import { analizarElCaso } from '@/lib/empezar-caso';
 import { MODELOS } from '@/lib/escritos/modelos';
 import { diasEntre, formatoCorto, formatoDiaSemana, hoyISO, leerFecha, marcaDeEntrada } from '@/lib/fechas';
 import { fechaLarga, regimenesDe, tienePlazos } from '@/lib/plazos';
-import { plazosComunes, regimenDelExpediente } from '@/lib/vencimientos';
+import { plazosComunes, regimenDelExpediente, regimenDeTdf } from '@/lib/vencimientos';
 import { normalizar } from '@/lib/tesauro';
 import { opciones } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
@@ -164,6 +165,8 @@ function Flujo({
   const [dictado, setDictado] = useState('');
   const [dias, setDias] = useState('');
   const [sinTareas, setSinTareas] = useState<string[]>([]);
+  /** Prefiere elegir la notificación de la lista en vez de confirmar los plazos leídos. */
+  const [aMano, setAMano] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [guardado, setGuardado] = useState<Guardado | null>(null);
@@ -209,6 +212,18 @@ function Flujo({
   const notificacion = 'falta' in corre ? null : corre.fecha || null;
   const desdeDelPlazo = notificacion ? formatoCorto(notificacion) : '';
   if (deOtra && plazo.desde !== desdeDelPlazo) plazo.setDesde(desdeDelPlazo);
+  // Si la cédula fija varios plazos, o uno que no es una de las notificaciones previstas, se confirman uno por uno.
+  const leidosDelActo = lectura?.plazos ?? [];
+  const enLista = !!elegido && !aMano && leidosDelActo.length > 0 && (leidosDelActo.length > 1 || !ubicarLeida(elegido) || leidosDelActo[0].dias === null);
+  const rol = expediente ? expediente.rol_cliente : esNuevo ? nuevo.rol : null;
+  const varios = usePlazosLeidos({
+    plazos: leidosDelActo,
+    rol,
+    proceso: deOtra ? 'civil' : proceso,
+    regimen: deOtra ? plazo.regimen : jurisdiccion === 'tdf' ? regimenDeTdf(proceso) : null,
+    notificacion: notificacion && (notificacion <= hoy || elegirQueFecha) ? notificacion : null,
+    hoy,
+  });
   const cruda = 'falta' in corre
     ? corre
     : porLista
@@ -246,16 +261,23 @@ function Flujo({
       ? cruda
       : { ...cruda, avisos: [...corre.avisos, ...(corre.avisos.length || !electronica ? sinAvisoElectronico(cruda.avisos) : cruda.avisos)] };
   const lista = 'falta' in propuesta ? null : propuesta;
-  const repetido = lista && expediente ? yaAgendado(lista.vencimientos[0], delCaso ?? [], expediente.id) : null;
+  const repetidos = expediente
+    ? (enLista ? varios.vencimientos : (lista?.vencimientos.slice(0, 1) ?? [])).flatMap((v) => yaAgendado(v, delCaso ?? [], expediente.id) ?? [])
+    : [];
   const diasLeidos = lectura?.plazoEnDocumento ? diasEscritos(lectura.plazoEnDocumento) : null;
   const diasDeLaNorma = lista?.vencimientos[0].plazo_dias ?? null;
   const otroPlazoLeido = tipo && !dias.trim() && diasLeidos && diasDeLaNorma && diasLeidos !== diasDeLaNorma ? diasLeidos : null;
   const faltaExpediente = !elegido ? 'Elegí en qué expediente va.' : esNuevo ? nuevo.falta : null;
 
-  const faltaFecha = !fecha.trim() && (!!tipo || porLista) ? 'Poné la fecha de notificación.' : null;
+  const faltaFecha = !fecha.trim() && (enLista || !!tipo || porLista) ? 'Poné la fecha de notificación.' : null;
   const faltaPropuesta = 'falta' in propuesta ? (!elegido ? null : tipo || porLista || (jurisdiccion !== 'tdf' && !deOtra) ? propuesta.falta : 'Elegí qué te notifican.') : null;
   /** Todo lo que falta para agendar, junto, para no descubrirlo de a uno. */
-  const faltantes = [
+  const faltantes = enLista ? [...new Set([
+    faltaExpediente,
+    faltaFecha ?? ('falta' in corre ? corre.falta : !notificacion || (notificacion > hoy && !elegirQueFecha) ? 'La fecha de notificación tiene que ser válida y no posterior a hoy.' : null),
+    ...varios.faltantes.filter((f) => f !== 'Poné la fecha de notificación.'),
+    varios.vencimientos.length || varios.tareas.length || varios.faltantes.length ? null : 'No quedó ningún plazo para agendar.',
+  ])].filter((x) => x !== null) : [
     faltaExpediente,
     respuesta < 0 && tipo?.pregunta ? `Contestá: ${tipo.pregunta}` : null,
     faltaFecha ?? (respuesta < 0 && tipo ? null : faltaPropuesta),
@@ -323,6 +345,53 @@ function Flujo({
           organismo: exp?.organismo ?? null,
           rol: exp?.rol_cliente ?? null,
           vencimientos: p.vencimientos,
+        }),
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  /** Los plazos confirmados de una cédula que fija varios. */
+  async function agendarVarios() {
+    if (!notificacion || faltantes.length > 0 || !elegido) return;
+    setGuardando(true);
+    setError(null);
+    const titulo = queNotifican.trim() || 'Notificación';
+    const aDonde = esNuevo ? nuevo.destino() : elegido;
+    const exp = typeof aDonde === 'string' ? expediente : aDonde.expediente;
+    const vencimientos = varios.vencimientos.map(({ desde, ...v }) => v);
+    try {
+      const destino = await agendarCedula({
+        fecha: notificacion,
+        titulo,
+        descripcion: electronica ? 'Notificación electrónica.' : 'Notificación en papel.',
+        vencimientos,
+        tareas: varios.tareas,
+        ...(deOtra ? { fuero: esNuevo ? fueroDelRegimen(regimenId) : null, tipo_proceso: null } : esNuevo || procesoElegido ? datosDeProceso(proceso) : { fuero: null, tipo_proceso: null }),
+        destino: aDonde,
+      });
+      setGuardado({
+        ...destino,
+        renglones: [
+          ...(esNuevo ? [{ texto: 'Expediente creado', fecha: null }] : []),
+          { texto: `Notificación anotada: ${titulo}`, fecha: notificacion },
+          ...vencimientos.map((v) => ({ texto: v.titulo, fecha: v.fecha })),
+          ...varios.tareas.map((t) => ({ texto: t.titulo, fecha: t.fecha })),
+        ],
+        escrito: varios.escrito,
+        despues: null,
+        relato: relatoDeCedula({
+          titulo,
+          notificacion,
+          electronica,
+          caratula: exp?.caratula ?? caratula,
+          numero: exp?.numero ?? null,
+          organismo: exp?.organismo ?? null,
+          rol: exp?.rol_cliente ?? null,
+          vencimientos,
         }),
       });
     } catch (e) {
@@ -413,7 +482,7 @@ function Flujo({
         {esNuevo ? nuevo.campos : null}
       </Tarjeta>
 
-      {elegido && deOtra ? (
+      {elegido && deOtra && (!enLista || esNuevo) ? (
         <Tarjeta style={{ gap: 16 }}>
           {esNuevo ? (
             <Selector
@@ -427,6 +496,7 @@ function Flujo({
               }}
             />
           ) : null}
+          {enLista ? null : <>
           <Subtitulo>¿Qué te notifican?</Subtitulo>
           {deLaProvincia ? (
             <Selector
@@ -443,10 +513,11 @@ function Flujo({
           ) : null}
           {avisoSugerida}
           {tipo && respuestas.length > 1 ? preguntaDelTipo : null}
+          </>}
         </Tarjeta>
       ) : null}
 
-      {elegido && jurisdiccion === 'tdf' ? (
+      {elegido && !enLista && jurisdiccion === 'tdf' ? (
         <Tarjeta style={{ gap: 16 }}>
           <Subtitulo>¿Qué te notifican?</Subtitulo>
           <Selector opciones={tiposDe(proceso).map((t) => ({ valor: t.id, etiqueta: t.titulo }))} valor={tipoId} onCambio={cambiarTipo} />
@@ -466,7 +537,7 @@ function Flujo({
         </Tarjeta>
       ) : null}
 
-      {tipo || (elegido && porLista) ? (
+      {enLista || tipo || (elegido && porLista) ? (
         <Tarjeta style={{ gap: 16 }}>
           <Subtitulo>¿Cuándo te notificaron?</Subtitulo>
           <Campo
@@ -501,7 +572,7 @@ function Flujo({
               onCambio={setQueFecha}
             />
           ) : null}
-          {deOtra && correDesdeElDictado(opcionesTipo[opcion]) ? (
+          {!enLista && deOtra && correDesdeElDictado(opcionesTipo[opcion]) ? (
             <Campo
               etiqueta="Día en que se dictó la resolución"
               value={dictado}
@@ -510,7 +581,7 @@ function Flujo({
               keyboardType="numbers-and-punctuation"
             />
           ) : null}
-          {porLista || !opcionesTipo.length ? null : opcionesTipo[opcion]?.audiencia ? (
+          {enLista || porLista || !opcionesTipo.length ? null : opcionesTipo[opcion]?.audiencia ? (
             <>
               <Campo
                 etiqueta="Día de la audiencia"
@@ -531,10 +602,22 @@ function Flujo({
           )}
         </Tarjeta>
       ) : null}
+
+      {enLista ? varios.formulario : null}
+      {elegido && leidosDelActo.length > 0 && (enLista || aMano) ? (
+        <View style={{ flexDirection: 'row' }}>
+          <Boton titulo={aMano ? 'Volver a los plazos leídos' : 'Elegir yo qué me notifican'} variante="texto" chico onPress={() => setAMano(!aMano)} />
+        </View>
+      ) : null}
     </>
   );
 
-  const plan = (
+  const plan = enLista ? (
+    <>
+      {varios.resumen}
+      {'avisos' in corre && corre.avisos.map((a) => <Aviso key={a} texto={a} tono="primario" />)}
+    </>
+  ) : (
     <>
       {otroPlazoLeido ? (
         <Aviso texto={`La cédula dice «${lectura?.plazoEnDocumento}» y la norma da ${diasDeLaNorma} días. Si el juez fijó ese plazo, escribí ${otroPlazoLeido} en «Otro plazo».`} />
@@ -572,14 +655,16 @@ function Flujo({
           ))}
         </Tarjeta>
       ) : null}
-      {repetido ? (
+      {repetidos.map((repetido) => (
         <Aviso
+          key={repetido.id}
           texto={`Este expediente ya tiene agendado «${repetido.titulo}» para el ${formatoCorto(repetido.fecha)}. Si es la misma notificación, no la agendes de nuevo.`}
         />
-      ) : null}
+      ))}
+      {aMano && leidosDelActo.length > 1 ? <Aviso texto={`La cédula nombra ${leidosDelActo.length} plazos y así se agenda solo el que elijas. Los otros cargalos aparte.`} /> : null}
       {error ? <Aviso texto={error} /> : null}
-      <Boton titulo="Agendar todo" cargando={guardando} deshabilitado={!lista || faltantes.length > 0} onPress={() => lista && agendar(lista)} />
-      {lista ? <TextoSuave chico>La app propone fechas con su norma. El control del plazo es siempre del profesional.</TextoSuave> : null}
+      <Boton titulo="Agendar todo" cargando={guardando} deshabilitado={(!enLista && !lista) || faltantes.length > 0} onPress={() => (enLista ? agendarVarios() : lista && agendar(lista))} />
+      {enLista || lista ? <TextoSuave chico>La app propone fechas con su norma. El control del plazo es siempre del profesional.</TextoSuave> : null}
     </>
   );
 
@@ -590,7 +675,7 @@ function Flujo({
           izquierda={formulario}
           derecha={
             <>
-              {lista || opcionesTipo.length > 1 ? (
+              {(enLista ? varios.resumen : lista || opcionesTipo.length > 1) ? (
                 <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 12 }}>
                   {plan}
                 </ScrollView>

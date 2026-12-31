@@ -439,6 +439,11 @@ export function ubicarEnRegimen(regimenId: string, reglaId: string): { tipoId: s
 
 const NOMBRE_JUSTICIA: Record<string, string> = { nacion: 'justicia nacional o federal', caba: 'Ciudad de Buenos Aires', pba: 'Buenos Aires', cordoba: 'Córdoba', mendoza: 'Mendoza' };
 
+/** Los plazos del fuero de un expediente, para leer un proveído suyo. */
+export function reglasDelRegimen(r: Regimen | null): ReturnType<typeof reglasParaLeer> {
+  return (r?.reglas ?? []).map((x) => ({ id: x.id, fuero: r!.nombre, titulo: x.titulo, desde: x.desde, norma: x.fuente.norma }));
+}
+
 /**
  * Las reglas que se mandan a leer, las más probables primero: el servidor lee
  * hasta un tope y corta por el final. Van primero las provincias donde trabaja
