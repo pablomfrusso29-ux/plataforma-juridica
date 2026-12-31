@@ -7,7 +7,7 @@ import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
 import { Renglon } from '@/components/Renglon';
 import { SelectorDePlazo, usePlazo } from '@/components/SelectorDePlazo';
 import { usePlazosLeidos } from '@/components/PlazosLeidos';
-import { PlazoEnLaResolucion, SubirCedula, SumarResolucion, tituloSumar, useLectorDeCedula } from '@/components/SubirCedula';
+import { ArchivosDeLaCedula, comoParece, LoQueLeimos, PreguntaComoLlego, SubirCedula, useLectorDeCedula, type ComoLlego } from '@/components/SubirCedula';
 import { useExpedienteNuevo, type CargadoEnLaApp } from '@/components/ExpedienteNuevo';
 import { Recorrido } from '@/components/Recorrido';
 import { color } from '@/components/tema';
@@ -47,6 +47,7 @@ import { agendarCedula, expedientesYCasos, vencimientosDelCaso, type CedulaCarga
 import { desdeCuandoCorre, diasEscritos, preguntaQueFecha, sinAvisoElectronico, type QueFecha } from '@/lib/cedula/electronica';
 import { respuestaSegura, tiposDelRegimen, ubicarEnRegimen } from '@/lib/cedula/provincias';
 import { acompanaDemanda, expedienteDeLectura, mismoExpediente, movimientoDeCedula, procesoDeLectura, yaAgendado } from '@/lib/cedula/expediente';
+import { nombrarResoluciones, resolucionesSinLeer } from '@/lib/cedula/archivos-sumados';
 import { plazoQueFalta, type LecturaCedula } from '@/lib/cedula/lectura';
 import { tomarCompartido, type ArchivoCompartido } from '@/lib/compartido';
 import { analizarElCaso } from '@/lib/empezar-caso';
@@ -84,6 +85,7 @@ export function LlegoCedula({ expedienteInicial, compartida }: { expedienteInici
   const { datos, error } = useCarga(expedientesYCasos);
   const [archivo] = useState(() => (compartida ? tomarCompartido() : null));
   const [leida, setLeida] = useState<{ l: LecturaCedula; archivos: ArchivoCompartido[]; n: number } | null>(null);
+  const [comoLlego, setComoLlego] = useState<ComoLlego | null>(null);
   if (!datos) {
     return (
       <Pantalla titulo="Llegó una cédula">{error ? <Aviso texto={error} /> : <Cargando />}</Pantalla>
@@ -98,7 +100,13 @@ export function LlegoCedula({ expedienteInicial, compartida }: { expedienteInici
       archivo={archivo}
       lectura={leida?.l ?? null}
       leidos={leida?.archivos ?? []}
-      alLeer={(l, archivos, suma) => setLeida((x) => ({ l, archivos, n: (x?.n ?? 0) + (suma ? 0 : 1) }))}
+      comoLlego={comoLlego}
+      alElegirComo={setComoLlego}
+      alLeer={(l, archivos, suma) => {
+        // La que llegó con «Compartir» se lee antes de preguntar.
+        setComoLlego((c) => c ?? comoParece(l));
+        setLeida((x) => ({ l, archivos, n: (x?.n ?? 0) + (suma ? 0 : 1) }));
+      }}
     />
   );
 }
@@ -109,6 +117,8 @@ function Flujo({
   archivo,
   lectura,
   leidos,
+  comoLlego,
+  alElegirComo,
   alLeer,
 }: {
   datos: CargadoEnLaApp;
@@ -116,6 +126,8 @@ function Flujo({
   archivo: ArchivoCompartido | null;
   lectura: LecturaCedula | null;
   leidos: ArchivoCompartido[];
+  comoLlego: ComoLlego | null;
+  alElegirComo: (c: ComoLlego) => void;
   alLeer: (l: LecturaCedula, archivos: ArchivoCompartido[], suma: boolean) => void;
 }) {
   const escritorio = useEscritorio();
@@ -157,7 +169,7 @@ function Flujo({
   const [indicaRecursos, setIndica] = useState(true);
   const [fecha, setFecha] = useState(lectura ? formatoCorto(lectura.fechaDisponible ?? lectura.fechaNotificacion) : '');
   const [queFecha, setQueFecha] = useState<QueFecha | null>(lectura?.fechaDisponible ? 'disponible' : lectura?.fechaNotificacion ? 'notificada' : null);
-  const [electronica, setElectronica] = useState(lectura?.electronica ?? false);
+  const electronica = comoLlego === 'electronica';
   const [queNotifican, setQueNotifican] = useState(lectura ? movimientoDeCedula(lectura).titulo : '');
   const [regimenElegido, setRegimen] = useState<string | null>(alEmpezar === NUEVO ? (reglaDeOtra?.regimenId ?? null) : null);
   const [audiencia, setAudiencia] = useState('');
@@ -179,7 +191,7 @@ function Flujo({
   const misProvincias = [...new Set([...(mia ? [mia] : []), ...datos.expedientes.map((e) => e.jurisdiccion)])];
   const [provinciaNueva, setProvinciaNueva] = useState<Jurisdiccion | null>(lectura?.jurisdiccion ?? null);
   const jurisdiccionNueva = provinciaNueva ?? mia ?? 'tdf';
-  const lector = useLectorDeCedula({ inicial: archivo, lectura, provincias: misProvincias, alLeer });
+  const lector = useLectorDeCedula({ inicial: archivo, lectura, leidos, comoLlego, provincias: misProvincias, alLeer });
   const nuevo = useExpedienteNuevo(datos, {
     jurisdiccion: jurisdiccionNueva,
     inicial: { caratula: '', numero: '', organismo: '', ...leido, tipo: (proceso === 'administrativo' || regimenElegido?.endsWith('-administrativo')) ? 'administrativo' : 'judicial' },
@@ -299,11 +311,12 @@ function Flujo({
   const faltaFecha = !fecha.trim() && (enLista || !!tipo || porLista) ? 'Poné la fecha de notificación.' : null;
   const faltaPropuesta = 'falta' in propuesta ? (!elegido ? null : tipo || porLista || (jurisdiccion !== 'tdf' && !deOtra) ? propuesta.falta : 'Elegí qué te notifican.') : null;
   /** La cédula no dice el plazo: primero se ofrece sumar la resolución; escribir los días queda como segunda opción. */
-  const falta = lectura ? plazoQueFalta(lectura, leidos.length) : null;
+  const pendientes = resolucionesSinLeer(lector.enlaces);
+  const falta = lectura ? plazoQueFalta(lectura, leidos.length, pendientes.length) : null;
   const opcionElegida = opcionesTipo[opcion];
   const sinPlazo = falta === 'aparte' && !!elegido && !enLista && (porLista ? !plazo.reglaId : !tipo || (respuesta >= 0 && !opcionElegida?.reglaId && !opcionElegida?.audiencia && !dias.trim()));
   /** Todo lo que falta para agendar, junto, para no descubrirlo de a uno. */
-  const faltantes = enLista ? [...new Set([
+  const faltantes = !comoLlego ? ['Decinos cómo te llegó la cédula.'] : enLista ? [...new Set([
     faltaExpediente,
     faltaFecha ?? ('falta' in corre ? corre.falta : !notificacion || (notificacion > hoy && !elegirQueFecha) ? 'La fecha de notificación tiene que ser válida y no posterior a hoy.' : null),
     ...varios.faltantes.filter((f) => f !== 'Poné la fecha de notificación.'),
@@ -312,7 +325,7 @@ function Flujo({
     faltaExpediente,
     respuesta < 0 && tipo?.pregunta ? `Contestá: ${tipo.pregunta}` : null,
     ...(sinPlazo
-      ? [`${tituloSumar(lectura!)}: la cédula no dice el plazo y tendría que estar ahí. Si no podés, ${porLista ? 'elegilo de la lista' : tipo ? 'escribí vos los días' : 'elegí qué te notifican'}.`, faltaFecha]
+      ? [`Subir ${pendientes.length ? nombrarResoluciones(pendientes) : 'la resolución'}: la cédula no dice el plazo y tendría que estar ahí. Si no podés, ${porLista ? 'elegilo de la lista' : tipo ? 'escribí vos los días' : 'elegí qué te notifican'}.`, faltaFecha]
       : [faltaFecha ?? (respuesta < 0 && tipo ? null : faltaPropuesta)]),
   ].filter((x) => x !== null);
 
@@ -467,10 +480,14 @@ function Flujo({
 
   const avisoSugerida = sugerida && tipo ? <TextoSuave chico>Lo sugerimos porque la cédula acompaña una demanda. Si no es eso, elegí otra.</TextoSuave> : null;
 
-  const formulario = (
+  const pregunta = <PreguntaComoLlego valor={comoLlego} onCambio={alElegirComo} parece={lectura ? comoParece(lectura) : null} />;
+  // Lo demás aparece al contestar; lo que llegó con «Compartir» ya se está leyendo.
+  const formulario = !comoLlego && !archivo ? pregunta : (
     <>
-      {falta && lectura ? <PlazoEnLaResolucion falta={falta} lectura={lectura} leidos={leidos} lector={lector} /> : null}
-      <SubirCedula lector={lector} lectura={lectura} leidos={leidos} esDeTdf={(elegido ? jurisdiccion : (mia ?? 'tdf')) === 'tdf'} avisaArriba={!!falta} />
+      {pregunta}
+      <SubirCedula lector={lector} lectura={lectura} comoLlego={comoLlego} sigue={!!comoLlego} />
+      {lectura && comoLlego ? <ArchivosDeLaCedula lector={lector} comoLlego={comoLlego} falta={falta} /> : null}
+      {lectura ? <LoQueLeimos lectura={lectura} esDeTdf={(elegido ? jurisdiccion : (mia ?? 'tdf')) === 'tdf'} /> : null}
       <Tarjeta style={{ gap: 12 }}>
         <Subtitulo>¿En qué expediente?</Subtitulo>
         {expediente ? (
@@ -586,15 +603,6 @@ function Flujo({
               <Boton titulo="Fue hoy" variante="secundario" chico onPress={() => setFecha(formatoCorto(hoy))} />
             </View>
           )}
-          <Selector
-            etiqueta="¿Cómo llegó?"
-            opciones={[
-              { valor: 'papel', etiqueta: 'En papel' },
-              { valor: 'electronica', etiqueta: 'Electrónica' },
-            ]}
-            valor={electronica ? 'electronica' : 'papel'}
-            onCambio={(v) => setElectronica(v === 'electronica')}
-          />
           {elegirQueFecha ? (
             <Selector
               etiqueta="Esa fecha, ¿qué es?"
@@ -687,7 +695,11 @@ function Flujo({
           {faltantes.map((f) => (
             <TextoSuave key={f}>• {f}</TextoSuave>
           ))}
-          {sinPlazo && lectura ? <SumarResolucion lectura={lectura} leidos={leidos} lector={lector} /> : null}
+          {sinPlazo && lectura ? (
+            <View style={{ flexDirection: 'row' }}>
+              <Boton titulo="Elegir archivos" variante="secundario" chico cargando={lector.leyendo} onPress={() => lector.elegirParaSumar()} />
+            </View>
+          ) : null}
         </Tarjeta>
       ) : null}
       {repetidos.map((repetido) => (
@@ -697,6 +709,7 @@ function Flujo({
         />
       ))}
       {aMano && leidosDelActo.length > 1 ? <Aviso texto={`La cédula nombra ${leidosDelActo.length} plazos y así se agenda solo el que elijas. Los otros cargalos aparte.`} /> : null}
+      {pendientes.length > 0 && !sinPlazo ? <Aviso texto={`Sin leer ${nombrarResoluciones(pendientes)}, puede faltar algún plazo.`} /> : null}
       {error ? <Aviso texto={error} /> : null}
       <Boton titulo="Agendar todo" cargando={guardando} deshabilitado={(!enLista && !lista) || faltantes.length > 0} onPress={() => (enLista ? agendarVarios() : lista && agendar(lista))} />
       {enLista || lista ? <TextoSuave chico>La app propone fechas con su norma. El control del plazo es siempre del profesional.</TextoSuave> : null}
@@ -742,7 +755,11 @@ function Flujo({
           {faltantes.map((f) => (
             <TextoSuave key={f}>• {f}</TextoSuave>
           ))}
-          {sinPlazo && lectura ? <SumarResolucion lectura={lectura} leidos={leidos} lector={lector} /> : null}
+          {sinPlazo && lectura ? (
+            <View style={{ flexDirection: 'row' }}>
+              <Boton titulo="Elegir archivos" variante="secundario" chico cargando={lector.leyendo} onPress={() => lector.elegirParaSumar()} />
+            </View>
+          ) : null}
         </View>
       ) : null}
       <Boton titulo="Ver qué hacer" deshabilitado={faltantes.length > 0} onPress={() => setPaso('propuesta')} />
