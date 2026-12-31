@@ -242,6 +242,14 @@ export default function DetalleExpediente() {
             ) : null}
 
             <Seccion titulo="Historial">
+              <View style={{ flexDirection: 'row' }}>
+                <Boton
+                  titulo="Pegar proveído"
+                  icono="pegar"
+                  chico
+                  onPress={() => router.push({ pathname: '/proveido', params: { expediente: id, nueva: marcaDeEntrada() } })}
+                />
+              </View>
               <SubirDocumento numero={exp.numero} judicial={exp.tipo === 'judicial'} onGuardar={guardarMovimiento} />
               <FormMovimiento judicial={exp.tipo === 'judicial'} onGuardar={guardarMovimiento} />
               {datos.movimientos.length === 0 ? <TextoSuave>Sin movimientos.</TextoSuave> : null}

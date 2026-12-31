@@ -144,10 +144,10 @@ function Reiterar({ fila: { juicio: j }, onCerrar, onListo }: Props) {
 
 // --- Qué sigue ---------------------------------------------------------------------
 
-type Sigue = { paso: string; estado: EstadoPaso; de: string };
+export type Sigue = { paso: string; estado: EstadoPaso; de: string };
 const ESTADOS = opciones(NOMBRE_PASO).filter((x) => x.valor !== 'hecho');
 
-function CamposSigue({ valor, onCambio, opcional }: { valor: Sigue; onCambio: (v: Sigue) => void; opcional?: boolean }) {
+export function CamposSigue({ valor, onCambio, opcional }: { valor: Sigue; onCambio: (v: Sigue) => void; opcional?: boolean }) {
   return (
     <>
       <Campo
@@ -186,8 +186,8 @@ function DefinirSigue({ fila: { juicio: j }, onCerrar, onListo }: Props) {
 
 // --- Marcar hecho --------------------------------------------------------------------
 
-type Impulso = 'si' | 'no' | 'despues';
-const IMPULSO: Record<Impulso, string> = { si: 'Sí, impulsa', no: 'No', despues: 'No estoy seguro' };
+export type Impulso = 'si' | 'no' | 'despues';
+export const IMPULSO: Record<Impulso, string> = { si: 'Sí, impulsa', no: 'No', despues: 'No estoy seguro' };
 const TIPOS = opciones(NOMBRE_TIPO_MOVIMIENTO).filter((x) => x.valor !== 'nota');
 
 function MarcarHecho({ fila, onCerrar, onListo }: Props) {
@@ -262,7 +262,7 @@ function Opcion({ activa, titulo, detalle, onPress }: { activa: boolean; titulo:
 }
 
 /** Cómo queda el plazo si se guarda. */
-function Previa({ fila, fecha, impulsa }: { fila: FilaDeSeguimiento; fecha: string; impulsa: Impulso }) {
+export function Previa({ fila, fecha, impulsa }: { fila: FilaDeSeguimiento; fecha: string; impulsa: Impulso }) {
   const hoy = hoyISO();
   const { juicio: j, estado: antes } = fila;
   const movimientos = [...j.movimientos, { id: 'nuevo', fecha, titulo: 'Actuación', tipo: 'otro' as const, impulsa: impulsa === 'despues' ? null : impulsa === 'si' }];
