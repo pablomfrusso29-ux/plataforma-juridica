@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Contador } from './Creditos';
 import { Icono } from './Icono';
-import { color, noche, radio } from './tema';
+import { Isotipo, NOMBRE } from './Marca';
+import { noche, radio } from './tema';
 import { useEscritorio } from './ui';
 
 export function BarraSuperior({ titulo, bajada, children }: { titulo: string; bajada?: string; /** A la derecha: la píldora de datos. */ children?: ReactNode }) {
@@ -23,10 +24,10 @@ export function BarraSuperior({ titulo, bajada, children }: { titulo: string; ba
         paddingBottom: 12,
         backgroundColor: noche.fondo,
       }}>
-      <View style={{ width: 36, height: 36, borderRadius: radio.chico, alignItems: 'center', justifyContent: 'center', backgroundColor: color.primarioVivo }}>
-        <Icono nombre="judicial" tam={20} tinta="#FFFFFF" />
-      </View>
+      {/* En la computadora la marca ya está en la barra del costado. */}
+      {ancha ? null : <Isotipo />}
       <View style={{ flexGrow: 1, flexShrink: ancha || !children ? 1 : 0, flexBasis: 'auto', minWidth: 0 }}>
+        {ancha ? null : <Text style={{ fontSize: 13, lineHeight: 16, fontWeight: '600', color: noche.texto }}>{NOMBRE}</Text>}
         <Text accessibilityRole="header" numberOfLines={2} style={{ fontSize: 17, lineHeight: 22, fontWeight: '700', color: '#FFFFFF' }}>
           {titulo}
         </Text>
