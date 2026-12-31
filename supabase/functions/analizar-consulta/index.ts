@@ -90,6 +90,7 @@ import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, guiaPara } from '../_shared/jurisdiccion.ts';
 import { defensasDelCaso, ordenarDefensas } from '../_shared/defensas.ts';
 import { cuestionesValidas, extractoDe, LUGARES_PARA_REVISAR, partesDelPasaje, repartirPorCuestion, repartirSeleccion, seleccionValida, type Cuestion, type ParteDeFallo } from '../_shared/fallos.ts';
+import { modeloDelEscrito } from '../_shared/modelo-de-escritos.ts';
 import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
 import { leerPapeles, lugarDe, ordenarPapeles, QUIENES, type SalidaDePapeles } from '../_shared/papeles.ts';
 import { marcarDecisivas, opcionesDe, opcionesLimpias, separarPreguntas, type ClaseGuardada, type OpcionDeRespuesta } from '../_shared/preguntas.ts';
@@ -4689,7 +4690,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     admin.from('problema_escritos').update({ estado: 'error', error: mensaje, texto: null, faltantes: [], fuentes_ids: [] }).eq('id', escritoId);
   const usos: Uso[] = [];
   let cortada = false;
-  let modelo = MODELO;
+  let modelo: string = MODELO;
   try {
     const { data: e, error } = await admin
       .from('problema_escritos')
@@ -4698,6 +4699,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       .single();
     if (error || !e) throw error ?? new Error('escrito');
     const tipo = REDACCIONES[e.tipo];
+    modelo = modeloDelEscrito(e.tipo);
     if (!tipo) throw new Error('tipo');
     const { data: p, error: errorP } = await admin
       .from('problemas')
@@ -4788,7 +4790,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const usadasAntes = previo ? (e.fuentes_ids as string[]) : [];
     const avisosAntes = previo ? (e.faltantes as string[]) : [];
     const { mensaje, entera: r } = await pedirHastaElTope(claude, {
-      model: MODELO,
+      model: modelo,
       max_tokens: 32000,
       output_config: { effort: sigue ? 'medium' : 'high', format: { type: 'json_schema', schema: ESQUEMA_REDACCION } },
       betas: ['server-side-fallback-2026-07-01'],
