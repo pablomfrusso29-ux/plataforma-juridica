@@ -1,4 +1,4 @@
-# Plataforma jurídica
+# A Término
 
 App para abogados, en celular y web: clientes y casos (con o sin expediente), cálculo de plazos,
 escritos precargados, buscador jurídico por voz, Resolver un caso y toma de

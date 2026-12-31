@@ -84,7 +84,7 @@ export default function Ingresar() {
       <Pantalla>
         <View style={{ maxWidth: 420, width: '100%', alignSelf: 'center', gap: 16, paddingTop: 40 }}>
           <View style={{ gap: 4 }}>
-            <Titulo>Plataforma jurídica</Titulo>
+            <Titulo>A Término</Titulo>
             <TextoSuave>Agenda de expedientes y vencimientos.</TextoSuave>
           </View>
 

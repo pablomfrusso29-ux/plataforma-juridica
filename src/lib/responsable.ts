@@ -11,7 +11,7 @@ export const RESPONSABLE: Record<'nombre' | 'cuit' | 'domicilio' | 'correo', str
 };
 
 /** Cambia cuando cambia el texto: es lo que queda anotado al aceptarlos. */
-export const VERSION_LEGAL = '2026-12-30';
+export const VERSION_LEGAL = '2026-12-31';
 
 /**
  * Pasa a true cuando los dos textos no tienen ninguna marca «[completar: …]» y
