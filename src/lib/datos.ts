@@ -2177,6 +2177,24 @@ export async function datosParaEscrito(expedienteId: string, userId: string): Pr
   };
 }
 
+/** Redacta con IA la aclaratoria o la reposición de un expediente (consume IA). No la guarda. */
+export async function redactarRecurso(datos: {
+  expediente_id: string;
+  tipo: string;
+  regla: string;
+  resolucion: string;
+  pedido: string;
+  apelacion: boolean;
+}): Promise<{ sumilla: string; cuerpo: string; avisos: string[] }> {
+  const { data, error } = await supabase.functions.invoke('redactar-recurso', { body: datos });
+  if (error instanceof FunctionsHttpError) {
+    const cuerpo = await error.context.json().catch(() => null);
+    throw new Error(cuerpo?.error ?? 'La IA no pudo redactar el escrito. Probá de nuevo.');
+  }
+  if (error || !data?.cuerpo) throw new Error('No se pudo comunicar con el servidor. Revisá la conexión y probá de nuevo.');
+  return data;
+}
+
 // --- Cupo de IA -------------------------------------------------------------
 
 export type CupoGrupo = { grupo: 'analisis' | 'cedula' | 'audio'; usado: number; limite: number | null; queda: number | null };

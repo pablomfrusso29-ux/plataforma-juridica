@@ -7,7 +7,9 @@
 // hay citas escritas a mano que no se hayan cotejado. Los modelos sin regla
 // no citan normas. Los de alimentos (alimentos.ts) citan artículos ya cotejados.
 
-import { REGLAS, type Fuero, type Regla } from '../plazos/reglas';
+import { buscarPlazo, regimenesDe } from '../plazos/regimenes';
+import { tienePlazos } from '../plazos/jurisdicciones';
+import type { Fuero, Regla } from '../plazos/reglas';
 
 import { MODELOS_ALIMENTOS } from './alimentos';
 
@@ -52,9 +54,9 @@ export const CAMPOS_COMUNES: CampoModelo[] = [
   { clave: 'domicilio', etiqueta: 'Domicilio constituido' },
 ];
 
-const ENCABEZADO = `{{cliente}}, en su carácter de {{rol_cliente}}, con el patrocinio letrado de {{letrado}} (matrícula {{matricula}}), con domicilio constituido en {{domicilio}}, en los autos caratulados «{{caratula}}» (expediente {{numero}}), ante {{organismo}} me presento y digo:`;
+export const ENCABEZADO = `{{cliente}}, en su carácter de {{rol_cliente}}, con el patrocinio letrado de {{letrado}} (matrícula {{matricula}}), con domicilio constituido en {{domicilio}}, en los autos caratulados «{{caratula}}» (expediente {{numero}}), ante {{organismo}} me presento y digo:`;
 
-const PETITORIO = `Proveer de conformidad, que SERÁ JUSTICIA.`;
+export const PETITORIO = `Proveer de conformidad, que SERÁ JUSTICIA.`;
 
 export const MODELOS: Modelo[] = [
   {
@@ -620,9 +622,9 @@ Saludo atentamente.`,
  * distintos (una sentencia se apela en 15, 6 o 5 días): si se eligió uno,
  * `valores.regla_id` lo guarda y pisa el del modelo.
  */
-export function reglaDelModelo(m: Modelo, valores: Record<string, string> = {}): Regla | null {
+export function reglaDelModelo(m: Modelo, valores: Record<string, string> = {}): Omit<Regla, 'fuero'> | null {
   const id = valores.regla_id || m.reglaId;
-  return id ? (REGLAS.find((r) => r.id === id) ?? null) : null;
+  return id ? (buscarPlazo(id)?.regla ?? null) : null;
 }
 
 /** Lo que va en {{norma}} cuando el plazo no sale de una regla del motor (valor de `regla_id`). */
@@ -645,3 +647,48 @@ export function valoresDesdeCedula(modelo: Modelo, fecha: string, reglaId: strin
   const campo = CAMPO_NOTIFICADO.find(([clave]) => modelo.campos.some((c) => c.clave === clave));
   return { ...(reglaId ? { regla_id: reglaId } : {}), ...(campo && fecha ? { [campo[0]]: `${campo[1]} ${fecha}` } : {}) };
 }
+
+// --- Aclaratoria y reposición, en cualquier provincia ------------------------------
+
+/** Los modelos que también se pueden redactar con IA (supabase/functions/redactar-recurso). */
+export const CON_IA = ['aclaratoria', 'reposicion'];
+
+/** Cuando el fuero no está entre los cargados: el escrito sale sin norma, con la marca para completarla. */
+export const OTRO_FUERO = 'a-mano';
+
+/** Los plazos cargados para ese recurso en los tribunales de la provincia. */
+export function plazosDelRecurso(modeloId: string, jurisdiccion: string): { valor: string; etiqueta: string }[] {
+  if (!tienePlazos(jurisdiccion)) return [];
+  return regimenesDe(jurisdiccion)
+    .filter((r) => r.tipoDias === 'habiles_judiciales')
+    .flatMap((r) => {
+      const suyos = r.reglas.filter((x) => new RegExp(`^[a-z]+(-[a-z]+)?-${modeloId}(-(camara|auto|sentencia))?$`).test(x.id) && !x.id.includes('contestar') && !x.id.includes('traslado'));
+      return suyos.map((x) => ({ valor: x.id, etiqueta: suyos.length > 1 ? `${r.nombre}: ${x.titulo}` : r.nombre }));
+    });
+}
+
+const POR_FUERO: [RegExp, RegExp][] = [
+  [/labor|trabaj/i, /-lab-/],
+  [/famil/i, /-fam-/],
+  [/contencios/i, /-ca-|^ccayt-/],
+  [/consum/i, /^consumo-/],
+  [/civil|comercial/i, /^(civ|nac|pba|cba|mza)-(aclaratoria|reposicion)/],
+];
+
+/** El plazo que corresponde por el fuero del expediente. Vacío si hay más de uno posible: lo elige el abogado. */
+export function plazoPorFuero(opciones: { valor: string }[], jurisdiccion: string, fuero: string | null): string {
+  // Sin nada cargado para la provincia no hay qué elegir.
+  if (!opciones.length) return OTRO_FUERO;
+  // En Tierra del Fuego la Ley 147 es la única para lo civil, lo laboral y lo de familia.
+  if (jurisdiccion === 'tdf') return /contencios/i.test(fuero ?? '') ? '' : opciones[0].valor;
+  const regla = POR_FUERO.find(([f]) => f.test(fuero ?? ''))?.[1];
+  const suyos = regla ? opciones.filter((x) => regla.test(x.valor)) : [];
+  return suyos.length === 1 ? suyos[0].valor : '';
+}
+
+/** Un movimiento del expediente como lo pide el campo de la resolución. */
+export const comoResolucion = (m: { fecha: string; titulo: string; descripcion: string | null }) =>
+  `del ${m.fecha.split('-').reverse().join('/')}: ${m.titulo}${m.descripcion ? `. ${m.descripcion}` : ''}`;
+
+/** El escrito de la IA con el encabezado y el cierre de los modelos, que llevan los datos ya cargados. */
+export const conEncabezado = (m: Modelo, r: { sumilla: string; cuerpo: string }): Modelo => ({ ...m, sumilla: r.sumilla, cuerpo: `${ENCABEZADO}\n\n${r.cuerpo}\n\n${PETITORIO}` });
