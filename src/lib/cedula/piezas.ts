@@ -1,4 +1,4 @@
-// Las piezas con que se arman las notificaciones de provincias.ts y provincias-laboral.ts.
+// Las piezas con que se arman las notificaciones de provincias.ts y provincias-*.ts.
 import { BORRADOR, PEDIR_RESPUESTA, PEDIR_VERSION, PRESENTAR, type Opcion, type Respuesta, type TipoNotificacion } from './flujo';
 
 export const op = (titulo: string, reglaId: string, modelo?: string, aviso?: string): Opcion => ({ titulo, reglaId, modelo, aviso });

@@ -93,7 +93,7 @@ const corto = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, m
 function leerReglas(v: unknown): ReglaResumida[] {
   if (!Array.isArray(v)) return [];
   return v
-    .slice(0, 250)
+    .slice(0, 500)
     .map((r) => ({
       id: corto(r?.id, 60),
       fuero: corto(r?.fuero, 60),

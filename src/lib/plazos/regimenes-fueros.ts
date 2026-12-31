@@ -22,11 +22,11 @@ const lpaPba = saij('Procedimiento administrativo Buenos Aires (Decreto-Ley 7647
 const ccaPba = ley('CCA Buenos Aires (Ley 12.008)', 'https://normas.gba.gob.ar/documentos/bqjMwcn6.html');
 const labPba = saij('Procedimiento laboral Buenos Aires (Ley 15.057)', '15057-123456789-0abc-defg-750-5100bvorpyel');
 const lpaCba = saij('Procedimiento administrativo Córdoba (Ley 5350)', '5350-123456789-0abc-defg-053-5000ovorpyel');
-const ccaCba = saij('Contencioso administrativo Córdoba (Ley 7182)', '7182-123456789-0abc-defg-281-7000ovorpyel');
+export const ccaCba = saij('Contencioso administrativo Córdoba (Ley 7182)', '7182-123456789-0abc-defg-281-7000ovorpyel');
 const labCba = saij('Código Procesal del Trabajo Córdoba (Ley 7987)', '7987-123456789-0abc-defg-789-7000ovorpyel');
 const famCba = saij('Procedimiento de familia Córdoba (Ley 10.305)', '10305-123456789-0abc-defg-503-0100ovorpyel');
 const lpaMza = saij('Procedimiento administrativo Mendoza (Ley 9003)', '9003-123456789-0abc-defg-300-9000mvorpyel');
-const ccaMza = saij('Código Procesal Administrativo Mendoza (Ley 3918)', '3918-123456789-0abc-defg-819-3000mvorpyel');
+export const ccaMza = saij('Código Procesal Administrativo Mendoza (Ley 3918)', '3918-123456789-0abc-defg-819-3000mvorpyel');
 const labMza = saij('Código Procesal Laboral Mendoza (Ley 2144)', '2144-123456789-0abc-defg-441-2000mvorpyel');
 const famMza = saij('Código Procesal de Familia Mendoza (Ley 9120)', '9120-123456789-0abc-defg-021-9000mvorpyel');
 
@@ -140,7 +140,8 @@ const PBA_CONTENCIOSO: Regimen = {
     'Los artículos son los del texto oficial de la Provincia. En SAIJ, y en la Biblioteca, están corridos un número: el art. 18 figura como 17.',
     ASUETOS,
   ],
-  reglas: armar('pba-ca', ccaPba, [
+  reglas: [
+    ...armar('pba-ca', ccaPba, [
     ['demanda', 'Demandar a la Administración, proceso ordinario', 90, 'la notificación del acto que agota la vía administrativa', 'art. 18', 'Es perentorio. El artículo no aclara que sean días hábiles: se cuentan así por la regla general del CPCC. No lo dejes para el final.'],
     ['demanda-sumario', 'Demandar por el proceso sumario de ilegitimidad', 60, 'la notificación del acto que agota la vía administrativa', 'art. 69'],
     ['demanda-empleo', 'Demandar contra una sanción disciplinaria a un agente público, sumario', 60, 'la notificación del acto que agota la vía administrativa', 'art. 72'],
@@ -151,6 +152,9 @@ const PBA_CONTENCIOSO: Regimen = {
     ['contestacion', 'Contestar demanda, proceso ordinario contencioso', 45, D, 'art. 38'],
     ['contestacion-sumario', 'Contestar demanda, sumario de ilegitimidad', 20, D, 'art. 69'],
     ['contestacion-reconvencion', 'Contestar la reconvención, contencioso', 30, T, 'art. 39'],
+    ['contestacion-tras-excepciones', 'Contestar la demanda después de que rechazan las excepciones, contencioso', 30, R, 'art. 36'],
+    ['pericia', 'Contestar el traslado de la pericia, contencioso', 10, 'la notificación del traslado del dictamen', 'art. 77 inc. 2'],
+    ['liquidacion', 'Observar la liquidación, contencioso', 10, T, 'art. 77 inc. 2'],
     ['documentos', 'Contestar el traslado de documentos de la reconvención, contencioso', 5, T, 'art. 40'],
     ['alegato', 'Alegato, proceso ordinario contencioso', 10, 'la notificación que pone los autos para alegar', 'art. 48', 'El plazo es común: controlá desde qué última notificación corre.'],
     ['alegato-sumario', 'Alegato, sumario de ilegitimidad', 5, 'la notificación de la vista para alegar', 'art. 69', 'El plazo es común: controlá desde qué última notificación corre.'],
@@ -160,7 +164,20 @@ const PBA_CONTENCIOSO: Regimen = {
     ['apelacion', 'Apelar otras resoluciones, contencioso', 5, R, 'art. 56', 'Se presenta fundado.'],
     ['contestar-apelacion-sentencia', 'Contestar la apelación de la sentencia definitiva, contencioso', 10, T, 'arts. 58 y 56'],
     ['contestar-apelacion', 'Contestar la apelación de otras resoluciones, contencioso', 5, T, 'arts. 58 y 56'],
-  ]),
+    ]),
+    ...armar('pba-ca', (a) => supletorio(pba(a), 'art. 77 de la Ley 12.008'), [
+      ['traslado', 'Contestar un traslado o una vista sin plazo fijado, contencioso', 5, T, 'art. 150'],
+      ['incidente', 'Contestar un incidente, contencioso', 5, T, 'art. 180'],
+      ['contestar-reposicion', 'Contestar el traslado de la reposición, contencioso', 3, T, 'art. 240'],
+      ['queja', 'Queja por apelación denegada, contencioso', 5, DENEGATORIA, 'art. 275'],
+    ]),
+    ...armar('pba-ca', (a) => supletorio(pba(a), 'art. 60 de la Ley 12.008'), [
+      ['inaplicabilidad', 'Recurso de inaplicabilidad de ley o doctrina legal, contencioso', 10, S, 'art. 279', 'Controlá el monto mínimo del art. 278 y el depósito previo del art. 280.'],
+      ['nulidad-extraordinaria', 'Recurso extraordinario de nulidad, contencioso', 10, S, 'arts. 297 y 279'],
+      ['inconstitucionalidad', 'Recurso extraordinario de inconstitucionalidad, contencioso', 10, S, 'arts. 300 y 279'],
+      ['queja-scba', 'Queja ante la Suprema Corte, contencioso', 5, DENEGATORIA, 'art. 292'],
+    ]),
+  ],
 };
 
 const PBA_LABORAL: Regimen = {
@@ -220,6 +237,10 @@ const PBA_FAMILIA: Regimen = {
     ['contestacion', 'Contestar demanda de familia', 10, D, 'arts. 838 y 484', 'En el mismo escrito va toda la prueba.'],
     ['adecuar', 'Adecuar la presentación al cambio de tipo de proceso, familia', 10, 'la notificación de la intimación', 'art. 838'],
     ['ampliar-prueba', 'Ampliar la prueba por hechos nuevos de la contestación, familia', 5, 'la notificación de la providencia que tiene por contestada la demanda', 'arts. 838 y 484'],
+    ['contestacion-reconvencion', 'Contestar la reconvención, familia', 10, T, 'arts. 838 y 485'],
+    ['incidente', 'Contestar un incidente, familia', 5, T, 'arts. 853 y 180'],
+    ['pericia', 'Pedir explicaciones sobre la pericia, familia', 5, 'la notificación del traslado del dictamen', 'arts. 844, 473 y 150', 'El perito da las explicaciones en la vista de la causa (art. 844). El art. 473 no fija los días del traslado: rige el plazo general del art. 150.'],
+    ['liquidacion', 'Observar la liquidación, familia', 5, T, 'arts. 853 y 501'],
     ['incidente-alimentos', 'Contestar un pedido de aumento, reducción o cese de alimentos', 5, T, 'arts. 647 y 180'],
     ['alimentos-pago', 'Pagar los alimentos fijados antes del embargo', 5, 'la intimación de pago', 'art. 645'],
     ['traslado', 'Contestar un traslado o una vista sin plazo fijado, familia', 5, T, 'arts. 853 y 150'],
@@ -230,6 +251,13 @@ const PBA_FAMILIA: Regimen = {
     ['apelacion', 'Recurso de apelación, familia', 5, R, 'arts. 852 y 244', 'Si la sentencia concede los alimentos, la apelación no frena el pago (art. 644).'],
     ['memorial', 'Memorial, apelación concedida en relación, familia', 5, 'la notificación de la providencia que concede el recurso', 'arts. 852 y 246'],
     ['contestar-memorial', 'Contestar el memorial, familia', 5, T, 'arts. 852 y 246'],
+    ['agravios', 'Expresar agravios, familia', 5, 'la notificación de la providencia de Cámara', 'arts. 838 y 254', 'Es el plazo del juicio sumario, que es la regla en familia. Si el juez le dio trámite ordinario, son 10 días (art. 254).'],
+    ['contestar-agravios', 'Contestar agravios, familia', 5, T, 'arts. 838 y 260', 'Es el plazo del juicio sumario, que es la regla en familia. Si el juez le dio trámite ordinario, son 10 días (art. 260).'],
+    ['aclaratoria-camara', 'Aclaratoria en Cámara, familia', 5, S, 'art. 267'],
+    ['inaplicabilidad', 'Recurso de inaplicabilidad de ley o doctrina legal, familia', 10, S, 'art. 279', 'Controlá el monto mínimo del art. 278 y el depósito previo del art. 280.'],
+    ['nulidad-extraordinaria', 'Recurso extraordinario de nulidad, familia', 10, S, 'arts. 297 y 279'],
+    ['inconstitucionalidad', 'Recurso extraordinario de inconstitucionalidad, familia', 10, S, 'arts. 300 y 279'],
+    ['queja-scba', 'Queja ante la Suprema Corte, familia', 5, DENEGATORIA, 'art. 292'],
     ['queja', 'Queja por apelación denegada, familia', 5, DENEGATORIA, 'arts. 852 y 275'],
   ]),
 };
@@ -268,7 +296,8 @@ const CORDOBA_CONTENCIOSO: Regimen = {
     'Si la notificación fue por cédula electrónica, se tiene por hecha vencidos tres días hábiles desde que quedó disponible: poné ese día (Acuerdo Reglamentario TSJ 1103).',
     ASUETOS,
   ],
-  reglas: armar('cba-ca', ccaCba, [
+  reglas: [
+    ...armar('cba-ca', ccaCba, [
     ['demanda', 'Demandar a la Administración', 30, 'la notificación del acto que agota la vía administrativa', 'art. 8'],
     ['contestacion', 'Contestar demanda, contencioso', 18, 'la notificación del traslado de la demanda', 'art. 23', 'Corre después de comparecer.'],
     ['traslado-excepciones', 'Contestar las excepciones previas, contencioso', 5, T, 'art. 27'],
@@ -277,7 +306,16 @@ const CORDOBA_CONTENCIOSO: Regimen = {
     ['casacion', 'Recurso de casación, contencioso', 10, S, 'art. 45'],
     ['comparecer-tsj', 'Comparecer ante el Tribunal Superior, contencioso', 3, 'la recepción de los autos en el Tribunal Superior', 'art. 46', 'Si el recurrente no comparece, el recurso queda desierto (art. 47).'],
     ['informe-tsj', 'Informe sobre el recurso ante el Tribunal Superior, contencioso', 9, T, 'art. 47'],
-  ]),
+    ]),
+    ...armar('cba-ca', (a) => supletorio(cba(a), 'art. 13 de la Ley 7182'), [
+      ['traslado', 'Contestar un traslado o una vista sin plazo fijado, contencioso', 3, T, 'art. 171'],
+      ['perito-control', 'Informe del perito de control, contencioso', 5, 'la notificación de la agregación del dictamen', 'art. 278'],
+      ['reposicion', 'Recurso de reposición, contencioso', 3, R, 'art. 359', 'Procede contra providencias dictadas sin sustanciación (Ley 7182, art. 42).'],
+      ['contestar-reposicion', 'Contestar el traslado de la reposición, contencioso', 3, T, 'art. 359'],
+      ['apelacion', 'Recurso de apelación, contencioso', 5, R, 'art. 366', 'Procede solo si la Provincia es parte y en los casos del art. 43 de la Ley 7182.'],
+      ['recurso-directo', 'Recurso directo (queja), contencioso', 10, DENEGATORIA, 'art. 402'],
+    ]),
+  ],
 };
 
 const CORDOBA_LABORAL: Regimen = {
@@ -327,7 +365,8 @@ const CORDOBA_FAMILIA: Regimen = {
     'Si la notificación fue por cédula electrónica, se tiene por hecha vencidos tres días hábiles desde que quedó disponible: poné ese día (Acuerdo Reglamentario TSJ 1103).',
     ASUETOS,
   ],
-  reglas: armar('cba-fam', famCba, [
+  reglas: [
+    ...armar('cba-fam', famCba, [
     ['contestacion', 'Contestar demanda, juicio común de familia', 6, D, 'art. 77', 'En el mismo escrito van las excepciones, la reconvención y toda la prueba.'],
     ['traslado-responde', 'Contestar excepciones o reconvención, familia', 6, T, 'art. 77'],
     ['alimentos', 'Contestar la demanda de alimentos o de régimen de comunicación', 3, T, 'arts. 89 y 99 inc. 2', 'Tramita como incidente: al contestar se ofrece toda la prueba.'],
@@ -347,7 +386,13 @@ const CORDOBA_FAMILIA: Regimen = {
     ['queja', 'Queja por un recurso denegado, familia', 5, DENEGATORIA, 'art. 138'],
     ['casacion', 'Recurso de casación, familia', 10, S, 'art. 153'],
     ['revision', 'Recurso de revisión, familia', 30, 'el conocimiento del fraude o el hallazgo de los documentos', 'art. 169'],
-  ]),
+    ]),
+    ...armar('cba-fam', (a) => supletorio(cba(a), 'art. 177 de la Ley 10.305'), [
+      ['traslado', 'Contestar un traslado o una vista sin plazo fijado, familia', 3, T, 'art. 171'],
+      ['perito-control', 'Informe del perito de control, familia', 5, 'la notificación de la agregación del dictamen', 'art. 278'],
+      ['aclaratoria', 'Aclaratoria, familia', 3, S, 'art. 336'],
+    ]),
+  ],
 };
 
 const MENDOZA_ADMINISTRATIVO: Regimen = {
@@ -383,7 +428,8 @@ const MENDOZA_CONTENCIOSO: Regimen = {
   computo: supletorio(mza('art. 63'), 'art. 76 de la Ley 3918'),
   gracia: GRACIA_MZA('art. 76 de la Ley 3918'),
   avisos: [ELECTRONICOS_MZA, ASUETOS],
-  reglas: armar('mza-ca', ccaMza, [
+  reglas: [
+    ...armar('mza-ca', ccaMza, [
     ['demanda', 'Promover la acción procesal administrativa (en días corridos)', 30, 'la notificación de la decisión administrativa', 'art. 20', 'Si hubo denegación tácita, corre desde que vencieron los 60 días. La ley no dice que la feria lo suspenda.', 'corridos'],
     ['contestacion', 'Contestar demanda, acción procesal administrativa', 15, D, 'art. 42'],
     ['excepciones', 'Oponer excepciones previas, acción procesal administrativa', 8, D, 'art. 47', 'Suspende el plazo para contestar la demanda.'],
@@ -393,7 +439,20 @@ const MENDOZA_CONTENCIOSO: Regimen = {
     ['alegato', 'Alegato, acción procesal administrativa', 10, 'la notificación que pone los autos para alegar', 'art. 56'],
     ['nulidad', 'Recurso de nulidad contra la sentencia, acción procesal administrativa', 5, S, 'art. 66'],
     ['contestar-nulidad', 'Contestar el recurso de nulidad, acción procesal administrativa', 5, T, 'art. 66'],
-  ]),
+    ]),
+    ...armar('mza-ca', (a) => supletorio(mza(a), 'art. 76 de la Ley 3918'), [
+      ['traslado', 'Contestar un traslado o una vista sin plazo fijado, acción procesal administrativa', 3, T, 'art. 65'],
+      ['incidente', 'Contestar un incidente, acción procesal administrativa', 5, T, 'art. 93.II'],
+      ['pericia', 'Observar la pericia, acción procesal administrativa', 5, 'la notificación de la agregación del dictamen', 'art. 183.IV'],
+      ['reposicion', 'Recurso de reposición, acción procesal administrativa', 5, R, 'art. 131.III'],
+      ['contestar-reposicion', 'Contestar la vista de la reposición, acción procesal administrativa', 3, 'la notificación de la vista', 'art. 131.IV'],
+      ['aclaratoria-auto', 'Aclaratoria de un auto, acción procesal administrativa', 1, R, 'art. 132.II'],
+      ['liquidacion', 'Observar la liquidación, acción procesal administrativa', 3, 'la notificación de la vista', 'art. 297'],
+    ]),
+    ...armar('mza-ca', (a) => supletorio(mza(a), 'art. 64 de la Ley 3918'), [
+      ['aclaratoria-sentencia', 'Aclaratoria de la sentencia, acción procesal administrativa', 2, S, 'art. 132.II'],
+    ]),
+  ],
 };
 
 const MENDOZA_LABORAL: Regimen = {
@@ -443,7 +502,8 @@ const MENDOZA_FAMILIA: Regimen = {
   computo: supletorio(mza('art. 63'), 'art. 3 inc. i de la Ley 9120'),
   gracia: GRACIA_MZA('art. 3 inc. i de la Ley 9120'),
   avisos: [ELECTRONICOS_MZA, ASUETOS],
-  reglas: armar('mza-fam', famMza, [
+  reglas: [
+    ...armar('mza-fam', famMza, [
     ['contestacion', 'Contestar demanda, proceso ordinario de familia', 10, D, 'art. 49'],
     ['contestacion-abreviado', 'Contestar demanda, proceso abreviado de familia', 5, D, 'art. 63', 'Va por esta vía, entre otros, el cuidado personal, la comunicación y la filiación (art. 13 inc. 2).'],
     ['alimentos', 'Contestar la demanda de alimentos definitivos', 5, D, 'arts. 163 y 63'],
@@ -456,9 +516,31 @@ const MENDOZA_FAMILIA: Regimen = {
     ['apelacion-violencia', 'Apelar una medida de protección por violencia familiar', 3, 'la notificación de la medida', 'art. 93', 'No suspende la medida.'],
     ['apelacion-adoptabilidad', 'Apelar la sentencia de adoptabilidad', 3, S, 'art. 190', 'Se presenta fundado.'],
     ['restitucion-defensas', 'Oponer defensas en la restitución internacional', 5, 'la notificación de la citación', 'art. 213'],
+    ['restitucion-oposicion', 'Contestar las defensas en la restitución internacional', 5, T, 'art. 216'],
     ['restitucion-apelacion', 'Apelar en la restitución internacional', 3, R, 'arts. 214 y 220', 'Se presenta fundado.'],
     ['restitucion-traslado', 'Contestar la apelación en la restitución internacional', 3, T, 'art. 220'],
-  ]),
+    ]),
+    ...armar('mza-fam', (a) => supletorio(mza(a), 'art. 3 inc. i de la Ley 9120'), [
+      ['traslado', 'Contestar un traslado o una vista sin plazo fijado, familia', 3, T, 'art. 65'],
+      ['incidente', 'Contestar un incidente, familia', 5, T, 'art. 93.II'],
+      ['pericia', 'Observar la pericia, familia', 5, 'la notificación de la agregación del dictamen', 'art. 183.IV'],
+      ['liquidacion', 'Observar la liquidación, familia', 3, 'la notificación de la vista', 'art. 297'],
+      ['monitorio-oposicion', 'Oponerse a la sentencia monitoria por alimentos', 5, 'la notificación de la sentencia monitoria', 'art. 235.I', 'Solo se admiten el pago documentado y la prescripción (Ley 9120, art. 165).'],
+      ['monitorio-traslado', 'Contestar la oposición en la ejecución de alimentos', 5, T, 'art. 236.I'],
+    ]),
+    ...armar('mza-fam', (a) => supletorio(mza(a), 'art. 37 de la Ley 9120'), [
+      ['aclaratoria-auto', 'Aclaratoria de un auto, familia', 1, R, 'art. 132.II'],
+      ['aclaratoria-sentencia', 'Aclaratoria de la sentencia, familia', 2, S, 'art. 132.II'],
+      ['reposicion', 'Recurso de reposición, familia', 5, R, 'art. 131.III'],
+      ['contestar-reposicion', 'Contestar la vista de la reposición, familia', 3, 'la notificación de la vista', 'art. 131.IV'],
+      ['agravios', 'Expresar agravios, familia', 5, 'la notificación del decreto de Cámara', 'art. 137.I'],
+      ['contestar-agravios', 'Contestar agravios, familia', 5, T, 'art. 137.II'],
+      ['apelacion-abreviada', 'Fundar o contestar la apelación abreviada, familia', 3, 'la notificación', 'art. 142.I'],
+      ['recurso-directo', 'Recurso directo por apelación denegada, familia', 3, DENEGATORIA, 'art. 143.I'],
+      ['extraordinario', 'Recurso extraordinario provincial, familia', 15, R, 'art. 146.III', 'No confíes en que la aclaratoria interrumpe el plazo: no lo hace en los casos del mismo artículo.'],
+      ['contestar-extraordinario', 'Contestar el recurso extraordinario provincial, familia', 15, T, 'art. 149.I'],
+    ]),
+  ],
 };
 
 export const FUEROS: Regimen[] = [

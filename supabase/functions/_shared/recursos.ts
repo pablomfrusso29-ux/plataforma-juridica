@@ -43,6 +43,7 @@ export const RECURSOS: Record<string, Fuentes> = {
   'pba-lab-aclaratoria': de('pba', 'aclaratoria', 'ley-pba-15057', '68'),
   'pba-lab-reposicion': de('pba', 'reposicion', 'ley-pba-15057', '69 70'),
   'pba-fam-aclaratoria': de('pba', 'aclaratoria', 'ley-pba-7425', '853 166'),
+  'pba-fam-aclaratoria-camara': de('pba', 'aclaratoria', 'ley-pba-7425', '267 166'),
   'pba-fam-reposicion': de('pba', 'reposicion', 'ley-pba-7425', '852 238 239 240 241', '242 248'),
   // En la Biblioteca la Ley 12.008 está corrida un número: ver numeroOficial.
   'pba-ca-aclaratoria': de('pba', 'aclaratoria', 'ley-pba-12008', '51'),
@@ -51,12 +52,22 @@ export const RECURSOS: Record<string, Fuentes> = {
   'cba-reposicion': de('cordoba', 'reposicion', 'ley-cba-8465', '358 359 360', '361'),
   'cba-lab-reposicion': de('cordoba', 'reposicion', 'ley-cba-7987', '91 92 93', '94'),
   'cba-fam-reposicion': de('cordoba', 'reposicion', 'ley-cba-10305', '134 135 136 137', '143 144'),
+  'cba-fam-aclaratoria': de('cordoba', 'aclaratoria', 'ley-cba-8465', '336 337'),
   'cba-ca-aclaratoria': de('cordoba', 'aclaratoria', 'ley-cba-7182', '40'),
+  // La Ley 7182 dice cuándo procede (art. 42) pero no fija el plazo: sale del código civil, por su art. 13.
+  'cba-ca-reposicion': de('cordoba', 'reposicion', 'ley-cba-8465', '358 359 360'),
   'mza-aclaratoria-auto': de('mendoza', 'aclaratoria', 'ley-mza-9001', '132'),
   'mza-aclaratoria-sentencia': de('mendoza', 'aclaratoria', 'ley-mza-9001', '132'),
   'mza-reposicion': de('mendoza', 'reposicion', 'ley-mza-9001', '131', '133'),
   'mza-lab-aclaratoria': de('mendoza', 'aclaratoria', 'ley-mza-2144', '78'),
   'mza-lab-reposicion': de('mendoza', 'reposicion', 'ley-mza-2144', '83'),
+  // Familia (Ley 9120, art. 37) y lo procesal administrativo (Ley 3918, arts. 64 y 76) remiten al código civil.
+  'mza-fam-aclaratoria-auto': de('mendoza', 'aclaratoria', 'ley-mza-9001', '132'),
+  'mza-fam-aclaratoria-sentencia': de('mendoza', 'aclaratoria', 'ley-mza-9001', '132'),
+  'mza-fam-reposicion': de('mendoza', 'reposicion', 'ley-mza-9001', '131'),
+  'mza-ca-aclaratoria-auto': de('mendoza', 'aclaratoria', 'ley-mza-9001', '132'),
+  'mza-ca-aclaratoria-sentencia': de('mendoza', 'aclaratoria', 'ley-mza-9001', '132'),
+  'mza-ca-reposicion': de('mendoza', 'reposicion', 'ley-mza-9001', '131'),
 };
 
 /** Las fuentes del plazo elegido, si son de ese recurso y de la provincia del expediente. En la Ciudad también rige lo nacional. */

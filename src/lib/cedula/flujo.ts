@@ -24,7 +24,7 @@ import {
 import { formatoCorto } from '../fechas';
 import type { RolParte, TipoExpediente } from '../tipos';
 import type { Regimen, ReglaRegimen } from '../plazos/armar';
-import { sinAvisoElectronico } from './electronica';
+import { sinAvisoElectronico, tieneReglaElectronica } from './electronica';
 import { AVISO_ELECTRONICA, AVISO_ELECTRONICA_DE_OTRA } from './lectura';
 
 export type Proceso = 'civil' | 'ejecutivo' | 'laboral' | 'contencioso' | 'administrativo';
@@ -102,6 +102,8 @@ export type TipoNotificacion = {
   avisosPorCaratula?: { caratula: RegExp; aviso: string }[];
   tareas: TareaTipo[];
   despues?: string;
+  /** La notifica la Administración: la regla de la cédula electrónica judicial no se aplica. */
+  administrativa?: true;
 };
 
 export const BORRADOR: TareaTipo = ['Tener listo el borrador', 'borrador'];
@@ -527,7 +529,7 @@ export function proponer(e: Entrada): { falta: string } | Propuesta {
   if (!opcion) return { falta: e.tipo.pregunta && e.respuesta < 0 ? `Falta un dato para saber el plazo: ${e.tipo.pregunta}` : 'Elegí qué te notifican.' };
   if (!e.notificacion) return { falta: 'Escribí la fecha de notificación como dd/mm/aaaa.' };
   // Fuera de Tierra del Fuego la electrónica se puede tener por notificada unos días después (electronica.ts).
-  if (e.notificacion > e.hoy && !e.regimen) return { falta: 'La fecha de notificación no puede ser posterior a hoy.' };
+  if (e.notificacion > e.hoy && (!e.regimen || e.tipo.administrativa)) return { falta: 'La fecha de notificación no puede ser posterior a hoy.' };
   if (opcion.audiencia && !e.audiencia) return { falta: 'Escribí el día de la audiencia como dd/mm/aaaa.' };
   if (opcion.audiencia && e.audiencia! < e.notificacion) return { falta: 'La audiencia no puede ser anterior a la notificación.' };
 
@@ -616,6 +618,7 @@ export function proponer(e: Entrada): { falta: string } | Propuesta {
     }
   }
   if (e.electronica && !e.regimen) avisos.push(AVISO_ELECTRONICA);
+  else if (e.electronica && (e.tipo.administrativa || !tieneReglaElectronica(e.regimen!.jurisdiccion))) avisos.push(AVISO_ELECTRONICA_DE_OTRA);
   avisos.push(...(e.regimen ? sinAvisoElectronico(calculo?.avisos ?? []) : (calculo?.avisos ?? [])));
 
   // La feria frena los plazos, no el trabajo del estudio: «ya» es el próximo día de semana que no sea feriado.

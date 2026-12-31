@@ -223,7 +223,7 @@ const CORDOBA: TipoNotificacion[] = [
     ],
     { pregunta: '¿Dónde está el tribunal que tiene que resolverlo?', tareas: AVISAR_RECURSO },
   ),
-  tipo('administrativa', 'Una sanción de la autoridad del trabajo', [r('Sanción', op('Apelar la sanción', 'cba-lab-multa-administrativa', 'apelacion-interlocutoria'))], { tareas: AVISAR_RECURSO }),
+  tipo('administrativa', 'Una sanción de la autoridad del trabajo', [r('Sanción', op('Apelar la sanción', 'cba-lab-multa-administrativa', 'apelacion-interlocutoria'))], { administrativa: true, tareas: AVISAR_RECURSO }),
   AUDIENCIA(),
 ];
 
@@ -268,7 +268,7 @@ const MENDOZA: TipoNotificacion[] = [
       r('No concedieron mi apelación de una multa', op('Ir directo a la Cámara', 'mza-lab-queja-multa')),
       r('Otra resolución', op('Apelar la resolución', 'mza-lab-apelacion-administrativa', 'apelacion-interlocutoria')),
     ],
-    { pregunta: '¿Qué resuelve?', tareas: AVISAR_RECURSO },
+    { administrativa: true, pregunta: '¿Qué resuelve?', tareas: AVISAR_RECURSO },
   ),
   AUDIENCIA(),
 ];
