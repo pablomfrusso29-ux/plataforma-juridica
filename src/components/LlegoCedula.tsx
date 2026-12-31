@@ -164,6 +164,7 @@ function Flujo({
   const esNuevo = elegido === NUEVO;
   const proceso: Proceso = procesoElegido ?? (expediente ? procesoDe(expediente) : 'civil');
   const mia = useMiJurisdiccion();
+  const misProvincias = [...new Set([...(mia ? [mia] : []), ...datos.expedientes.map((e) => e.jurisdiccion)])];
   const [provinciaNueva, setProvinciaNueva] = useState<Jurisdiccion | null>(lectura?.jurisdiccion ?? null);
   const jurisdiccionNueva = provinciaNueva ?? mia ?? 'tdf';
   const nuevo = useExpedienteNuevo(datos, {
@@ -188,7 +189,7 @@ function Flujo({
   // -1: falta un dato y se pregunta.
   const respuesta = respuestaElegida ?? (!tipo ? 0 : deOtra ? respuestaSegura(tipo, tipoProceso, caratula) : respuestaInicial(tipo, proceso, tipoProceso, caratula));
   const opcionesTipo = respuestas[respuesta]?.opciones ?? [];
-  const judicial = deOtra && plazo.regimen.tipoDias === 'habiles_judiciales';
+  const judicial = deOtra && plazo.regimen.tipoDias === 'habiles_judiciales' && !tipo?.administrativa;
   const elegirQueFecha = judicial && electronica && preguntaQueFecha(plazo.regimen.jurisdiccion);
   const corre = judicial
     ? desdeCuandoCorre({ jurisdiccion: plazo.regimen.jurisdiccion, fecha: leerFecha(fecha), electronica, queFecha, hoy })
@@ -341,7 +342,7 @@ function Flujo({
 
   const formulario = (
     <>
-      <SubirCedula inicial={archivo} lectura={lectura} esDeTdf={(elegido ? jurisdiccion : (mia ?? 'tdf')) === 'tdf'} alLeer={alLeer} />
+      <SubirCedula inicial={archivo} lectura={lectura} esDeTdf={(elegido ? jurisdiccion : (mia ?? 'tdf')) === 'tdf'} provincias={misProvincias} alLeer={alLeer} />
       <Tarjeta style={{ gap: 12 }}>
         <Subtitulo>¿En qué expediente?</Subtitulo>
         {expediente ? (

@@ -20,6 +20,7 @@ export function SubirCedula({
   inicial,
   lectura,
   esDeTdf,
+  provincias,
   alLeer,
 }: {
   /** Archivo que llegó con «Compartir» desde otra app. */
@@ -28,6 +29,8 @@ export function SubirCedula({
   lectura: LecturaCedula | null;
   /** Las reglas y los avisos de la lectura son de Tierra del Fuego: en otra provincia no se muestran. */
   esDeTdf: boolean;
+  /** Donde trabaja el abogado. */
+  provincias: string[];
   alLeer: (l: LecturaCedula) => void;
 }) {
   const [leyendo, setLeyendo] = useState(false);
@@ -41,7 +44,7 @@ export function SubirCedula({
     setLeyendo(true);
     setNombre(a.name);
     try {
-      const l = await leerCedula(a);
+      const l = await leerCedula(a, provincias);
       alLeer(l);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

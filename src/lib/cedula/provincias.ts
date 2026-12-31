@@ -4,12 +4,14 @@
 // en cada código (los artículos están en la Biblioteca).
 //
 // Si el plazo depende del trámite y el expediente no lo dice, se pregunta:
-// ninguna respuesta queda elegida por defecto. Lo laboral está en
-// provincias-laboral.ts.
+// ninguna respuesta queda elegida por defecto. Los otros fueros están en
+// provincias-laboral.ts, provincias-familia.ts y provincias-contencioso.ts.
 import { REGIMENES, REGLAS, type Regimen } from '../plazos';
 import type { TipoProceso } from '../plazos/caducidad';
 import { AVISAR_RECURSO, BORRADOR, DEMANDA, ES_DE_ALIMENTOS, type TipoNotificacion } from './flujo';
 import { ALEGAR, APELABLE, AUDIENCIA, contestar, contestarDemanda, CORTAS, op, PAGO, PERICIA, r, REHACER, SIN_FUNDAR, tipo } from './piezas';
+import { CONTENCIOSOS } from './provincias-contencioso';
+import { FAMILIAS } from './provincias-familia';
 import { LABORAL } from './provincias-laboral';
 
 const DESALOJO = /\bdesalojo\b/i;
@@ -404,11 +406,13 @@ const MENDOZA: TipoNotificacion[] = [
 ];
 
 const POR_REGIMEN: Record<string, TipoNotificacion[]> = {
-  ...LABORAL,
   'nac-civil': NACION,
   'pba-civil': PBA,
   'cba-civil': CORDOBA,
   'mza-civil': MENDOZA,
+  ...LABORAL,
+  ...FAMILIAS,
+  ...CONTENCIOSOS,
 };
 
 /** Las notificaciones que ya tienen su plazo en ese régimen. Null: el plazo se elige de la lista. */
@@ -433,19 +437,27 @@ export function ubicarEnRegimen(regimenId: string, reglaId: string): { tipoId: s
   return lugares.length && lugares.every((l) => l.tipoId === lugares[0].tipoId) ? { ...lugares[0], respuesta: -1, opcion: 0 } : null;
 }
 
-const NOMBRE_JUSTICIA: Record<string, string> = { nacion: 'justicia nacional o federal', pba: 'Buenos Aires', cordoba: 'Córdoba', mendoza: 'Mendoza' };
+const NOMBRE_JUSTICIA: Record<string, string> = { nacion: 'justicia nacional o federal', caba: 'Ciudad de Buenos Aires', pba: 'Buenos Aires', cordoba: 'Córdoba', mendoza: 'Mendoza' };
 
-/** Las reglas que se mandan a leer: las de Tierra del Fuego primero y las civiles y laborales de las otras. */
-export function reglasParaLeer(): { id: string; fuero: string; titulo: string; desde: string }[] {
-  const otras = Object.entries(POR_REGIMEN).flatMap(([id, tipos]) => {
-    const regimen = REGIMENES.find((x) => x.id === id) as Regimen;
-    const usadas = new Set(tipos.flatMap((t) => t.respuestas.flatMap((x) => x.opciones.map((o) => o.reglaId))));
-    return regimen.reglas.filter((x) => usadas.has(x.id)).map((x) => ({ id: x.id, fuero: `${id.endsWith('-laboral') ? 'laboral' : 'civil'}, ${NOMBRE_JUSTICIA[regimen.jurisdiccion]}`, titulo: x.titulo, desde: x.desde }));
-  });
-  return [
+/**
+ * Las reglas que se mandan a leer, las más probables primero: el servidor lee
+ * hasta un tope y corta por el final. Van primero las provincias donde trabaja
+ * el abogado y después las demás, con lo civil y lo laboral adelante. Si la
+ * regla de una cédula quedó afuera, la app no la adivina: pregunta qué notifican.
+ */
+export function reglasParaLeer(provincias: string[] = []): { id: string; fuero: string; titulo: string; desde: string }[] {
+  const grupos = [
     // Los plazos de la Administración para resolver no nacen de una cédula.
-    ...REGLAS.filter((x) => !x.obligado).map((x) => ({ id: x.id, fuero: `${x.fuero}, Tierra del Fuego`, titulo: x.titulo, desde: x.desde })),
-    ...otras,
+    { jurisdiccion: 'tdf', fuero: 'civil', reglas: REGLAS.filter((x) => !x.obligado).map((x) => ({ id: x.id, fuero: `${x.fuero}, Tierra del Fuego`, titulo: x.titulo, desde: x.desde })) },
+    ...Object.entries(POR_REGIMEN).map(([id, tipos]) => {
+      const { jurisdiccion, reglas } = REGIMENES.find((x) => x.id === id) as Regimen;
+      const fuero = id.slice(id.indexOf('-') + 1);
+      const usadas = new Set(tipos.flatMap((t) => t.respuestas.flatMap((x) => x.opciones.map((o) => o.reglaId))));
+      return { jurisdiccion: jurisdiccion as string, fuero, reglas: reglas.filter((x) => usadas.has(x.id)).map((x) => ({ id: x.id, fuero: `${fuero}, ${NOMBRE_JUSTICIA[jurisdiccion]}`, titulo: x.titulo, desde: x.desde })) };
+    }),
   ];
+  // En la Ciudad lo civil y lo laboral tramitan ante la justicia nacional.
+  const suyas = new Set(provincias.flatMap((j) => (j === 'caba' ? ['caba', 'nacion'] : [j])));
+  const orden = (g: { jurisdiccion: string; fuero: string }) => (suyas.has(g.jurisdiccion) ? 0 : g.fuero === 'civil' || g.fuero === 'laboral' ? 1 : 2);
+  return grupos.sort((a, b) => orden(a) - orden(b)).flatMap((g) => g.reglas);
 }
-

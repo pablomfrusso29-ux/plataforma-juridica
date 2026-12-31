@@ -207,7 +207,7 @@ const MENDOZA: Regimen = {
 };
 
 const JURISTECA = 'https://juristeca.jusbaires.gob.ar/compilacion-normativa-juristeca';
-const ccayt = (a: string): Fuente => ({ norma: `CCAyT CABA (Ley 189), ${a}`, url: `${JURISTECA}/ley-189/`, oficial: true });
+export const ccayt = (a: string): Fuente => ({ norma: `CCAyT CABA (Ley 189), ${a}`, url: `${JURISTECA}/ley-189/`, oficial: true });
 const consumo = (a: string): Fuente => ({
   norma: `Código de la Justicia en las Relaciones de Consumo CABA (Ley 6407), ${a}`,
   url: `${JURISTECA}/ley-6407/`,
@@ -281,6 +281,7 @@ const CABA_CONSUMO: Regimen = {
   reglas: armar('consumo', consumo, [
     ['contestacion-ordinario', 'Contestar demanda, proceso ordinario', 5, D, 'art. 215', 'En el mismo escrito van las excepciones; no admite reconvención (art. 216). El pedido de proceso ampliado se hace en este plazo y lo suspende (art. 211).'],
     ['contestacion-ampliado', 'Contestar demanda, proceso ampliado', 15, D, 'art. 234'],
+    ['subsanar', 'Subsanar los defectos de la demanda', 3, 'la notificación de la intimación', 'art. 214', 'Si no se subsana, se tiene por desistida la acción.'],
     ['plazo-ordinario', 'Otros plazos del proceso ordinario', 3, 'la notificación', 'art. 219'],
     ['contestacion-reconvencion', 'Contestar la reconvención, proceso ampliado', 15, T, 'art. 236'],
     ['traslado-documentos', 'Contestar el traslado de documentos, proceso ampliado', 5, T, 'art. 236'],

@@ -66,6 +66,9 @@ const CUIDADO: Partial<Record<JurisdiccionConPlazos, string>> = {
   cordoba: 'Si antes retiraste el expediente o te diste por notificado, el plazo corre desde ese día: elegí «Ya es la de notificación» y poné esa fecha.',
 };
 
+/** La app sabe cuándo se tiene por hecha la notificación electrónica en esa justicia. */
+export const tieneReglaElectronica = (j: JurisdiccionConPlazos): boolean => !!REGLAS[j];
+
 /** Hay que preguntar qué es la fecha: en esa justicia no da lo mismo. */
 export const preguntaQueFecha = (j: JurisdiccionConPlazos): boolean => REGLAS[j]?.mismoDia === false;
 

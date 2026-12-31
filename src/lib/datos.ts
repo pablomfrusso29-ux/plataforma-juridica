@@ -1960,9 +1960,10 @@ export async function guardarMinutosEstimados(userId: string, datos: { minutos_p
 /**
  * Manda una cédula (PDF o foto) al servidor para que la IA lea los datos. El
  * archivo no se guarda. Devuelve la lectura ya validada contra las reglas.
+ * `provincias`: donde trabaja el abogado, para que sus plazos vayan primero.
  */
-export async function leerCedula(archivo: ArchivoAdjunto) {
-  const { lectura } = await pedirLectura<{ lectura: LecturaIA }>(archivo, { reglas: reglasParaLeer() });
+export async function leerCedula(archivo: ArchivoAdjunto, provincias: string[]) {
+  const { lectura } = await pedirLectura<{ lectura: LecturaIA }>(archivo, { reglas: reglasParaLeer(provincias) });
   return interpretarLectura(lectura, hoyISO());
 }
 
