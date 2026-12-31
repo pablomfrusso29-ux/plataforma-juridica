@@ -2,17 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { modeloDelEscrito } from '../../supabase/functions/_shared/modelo-de-escritos.ts';
+import { MODELO_DE_ESCRITOS } from '../../supabase/functions/_shared/modelo-de-escritos.ts';
 
-test('Sonnet redacta solo los escritos que se compararon; los demás siguen con Opus', () => {
-  for (const t of ['contestacion-demanda', 'carta-documento', 'nota']) assert.equal(modeloDelEscrito(t), 'claude-sonnet-5-6');
-  for (const t of ['demanda', 'recurso-reconsideracion', 'recurso-jerarquico', 'otro']) assert.equal(modeloDelEscrito(t), 'claude-opus-5-5');
-});
-
-test('las dos funciones que redactan eligen el modelo según el escrito', () => {
+test('las dos funciones que redactan usan Sonnet para todos los escritos', () => {
+  assert.equal(MODELO_DE_ESCRITOS, 'claude-sonnet-5-6');
   for (const f of ['analizar-consulta', 'redactar-escrito']) {
     const fn = readFileSync(`supabase/functions/${f}/index.ts`, 'utf8').split('async function redactar(')[1];
-    assert.match(fn, /modelo = modeloDelEscrito\(e\.tipo\);/);
-    assert.match(fn, /model: modelo,\n/);
+    assert.match(fn, /let modelo: string = MODELO_DE_ESCRITOS;/);
+    assert.match(fn, /model: MODELO_DE_ESCRITOS,\n/);
   }
 });

@@ -1,8 +1,6 @@
 /**
- * Con qué modelo se redacta cada escrito. Sonnet en los que se compararon a
- * ciegas con Opus y quedaron igual de bien (decisión de Pablo del 30/12/2026).
- * Los demás, como las demandas y los recursos, siguen con Opus.
+ * Con qué modelo se redactan los escritos. Pablo eligió Sonnet para todos el
+ * 30/12/2026, después de comparar a ciegas seis escritos con Opus. No se
+ * compararon los recursos administrativos ni los escritos de la administración.
  */
-const CON_SONNET = ['contestacion-demanda', 'carta-documento', 'nota'];
-
-export const modeloDelEscrito = (tipo: string) => (CON_SONNET.includes(tipo) ? 'claude-sonnet-5-6' : 'claude-opus-5-5');
+export const MODELO_DE_ESCRITOS = 'claude-sonnet-5-6';
