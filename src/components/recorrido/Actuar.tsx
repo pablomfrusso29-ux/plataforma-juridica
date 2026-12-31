@@ -29,6 +29,7 @@ import type { FuenteProblema, Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
 import { avisoDeIncompleto, esAvisoDeIncompleto, partesQueFaltan } from '../../../supabase/functions/_shared/completo';
+import { loQueQuedoViejo } from '../../../supabase/functions/_shared/dialogo';
 
 import { Caja, Negrita, Parrafo } from './piezas';
 
@@ -148,6 +149,8 @@ export function Escrito({
     // El de incompleto se rehace arriba, sobre el texto de ahora.
     ...e.faltantes.filter((x) => !sinVerificar.includes(x) && !esAvisoDeIncompleto(x)),
   ];
+  // Lo corregido a mano y sin guardar, contra lo que estaba: avisa dónde quedó el dato viejo.
+  const viejos = texto === null || presentado ? [] : loQueQuedoViejo(completarDatos(redactado, cargados || {}, comoLlamaAlCliente(e)).texto, texto);
   const deUnaVez = completado.sinCargar;
   const porRenglon = ancha ? 80 : 34;
   const renglones = actual.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / porRenglon)), 0);
@@ -239,6 +242,20 @@ export function Escrito({
       <View style={{ flexDirection: ancha ? 'row' : 'column', gap: 18, alignItems: ancha ? 'flex-start' : 'stretch' }}>
         <View style={{ flex: ancha ? 1.9 : undefined, minWidth: 0 }}>{hoja}</View>
         <View style={{ flex: ancha ? 1 : undefined, minWidth: 0, gap: 16 }}>
+          {viejos.length > 0 ? (
+            <Caja
+              titulo={viejos.length === 1 ? 'Queda 1 párrafo con el dato anterior' : `Quedan ${viejos.length} párrafos con el dato anterior`}
+              detalle="Cambiaste un monto o una fecha que también está en otra parte. Fijate si va igual. Lo busca la app y no gasta créditos."
+              tono="amarillo"
+            >
+              {viejos.slice(0, AVISOS_A_LA_VISTA).map((v) => (
+                <Parrafo key={v.parrafo}>
+                  <Negrita>{v.dato}</Negrita> en «{v.parrafo.length > 140 ? `${v.parrafo.slice(0, 140)}…` : v.parrafo}»
+                </Parrafo>
+              ))}
+              {viejos.length > AVISOS_A_LA_VISTA ? <TextoSuave>Y {viejos.length - AVISOS_A_LA_VISTA} más.</TextoSuave> : null}
+            </Caja>
+          ) : null}
           {!presentado && revisar.length > 0 ? (
             <Caja titulo="Antes de firmar" detalle="Primero lo más grave. Lo controla la app. Que no avise algo no quiere decir que esté bien." tono="amarillo">
               {(todosLosAvisos ? revisar : revisar.slice(0, AVISOS_A_LA_VISTA)).map((x) => (
