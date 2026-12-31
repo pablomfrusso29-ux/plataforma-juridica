@@ -100,11 +100,11 @@ async function registrarUso(
   admin: SupabaseClient,
   userId: string,
   tipo: 'analisis' | 'fuentes' | 'resumen' | 'cedula' | 'audio',
-  datos: { cantidad?: number; modelo?: string; usos?: (Uso | null | undefined)[]; caso?: { problema_id?: string; consulta_id?: string | null } } = {},
+  datos: { cantidad?: number; modelo?: string; usos?: (Uso | null | undefined)[] } = {},
 ) {
   const usos = (datos.usos ?? []).filter(Boolean) as Uso[];
   const suma = (f: (u: Uso) => number | null | undefined) => (usos.length ? usos.reduce((a, u) => a + (f(u) ?? 0), 0) : null);
-  const fila = {
+  const { error } = await admin.from('uso_ia').insert({
     user_id: userId,
     tipo,
     cantidad: datos.cantidad ?? 1,
@@ -112,10 +112,7 @@ async function registrarUso(
     tokens_entrada: suma((u) => u.input_tokens),
     tokens_salida: suma((u) => u.output_tokens),
     busquedas_web: suma((u) => u.server_tool_use?.web_search_requests),
-  };
-  let { error } = await admin.from('uso_ia').insert({ ...fila, ...datos.caso });
-  // Si el caso se borró mientras tanto, el uso igual cuenta para el cupo.
-  if (error && datos.caso) ({ error } = await admin.from('uso_ia').insert(fila));
+  });
   if (error) console.error('registrarUso', error.message);
 }
 
@@ -609,11 +606,9 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
   let uso: Uso | null = null;
   let cortada = false;
   let modelo = MODELO;
-  let problemaId: string | undefined;
   try {
     const { data: e, error } = await admin.from('problema_escritos').select('*').eq('id', escritoId).single();
     if (error || !e) throw error ?? new Error('escrito');
-    problemaId = e.problema_id;
     const tipo = REDACCIONES[e.tipo];
     const { data: p, error: errorP } = await admin
       .from('problemas')
@@ -803,7 +798,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     await fallar(seAcaboElTiempo() ? 'Se cortó la redacción porque tardó más de lo que permite el servidor. Probá de nuevo.' : `Se cortó la redacción. Detalle: ${detalleDeError(err)}`);
   } finally {
     // Una corrida cortada no descuenta del cupo: lo descuenta la que termina el escrito.
-    if (uso) await registrarUso(admin, userId, 'analisis', { modelo, usos: [uso], cantidad: cortada ? 0 : 1, caso: { problema_id: problemaId } });
+    if (uso) await registrarUso(admin, userId, 'analisis', { modelo, usos: [uso], cantidad: cortada ? 0 : 1 });
   }
 }
 
@@ -876,7 +871,7 @@ async function datosDeLiquidacion(admin: SupabaseClient, claude: Anthropic, prob
     },
     { signal: AbortSignal.timeout(90_000) },
   );
-  await registrarUso(admin, userId, 'analisis', { modelo: r.model, usos: [r.usage], cantidad: 0, caso: { problema_id: problemaId } });
+  await registrarUso(admin, userId, 'analisis', { modelo: r.model, usos: [r.usage], cantidad: 0 });
   if (r.stop_reason !== 'end_turn') throw new Error(`stop_reason: ${r.stop_reason}`);
   return salidaJson<Record<string, unknown>>(r);
 }

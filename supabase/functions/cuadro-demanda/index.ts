@@ -87,11 +87,11 @@ async function registrarUso(
   admin: SupabaseClient,
   userId: string,
   tipo: 'analisis' | 'fuentes' | 'resumen' | 'cedula' | 'audio',
-  datos: { cantidad?: number; modelo?: string; usos?: (Uso | null | undefined)[]; caso?: { problema_id?: string; consulta_id?: string | null } } = {},
+  datos: { cantidad?: number; modelo?: string; usos?: (Uso | null | undefined)[] } = {},
 ) {
   const usos = (datos.usos ?? []).filter(Boolean) as Uso[];
   const suma = (f: (u: Uso) => number | null | undefined) => (usos.length ? usos.reduce((a, u) => a + (f(u) ?? 0), 0) : null);
-  const fila = {
+  const { error } = await admin.from('uso_ia').insert({
     user_id: userId,
     tipo,
     cantidad: datos.cantidad ?? 1,
@@ -99,10 +99,7 @@ async function registrarUso(
     tokens_entrada: suma((u) => u.input_tokens),
     tokens_salida: suma((u) => u.output_tokens),
     busquedas_web: suma((u) => u.server_tool_use?.web_search_requests),
-  };
-  let { error } = await admin.from('uso_ia').insert({ ...fila, ...datos.caso });
-  // Si el caso se borró mientras tanto, el uso igual cuenta para el cupo.
-  if (error && datos.caso) ({ error } = await admin.from('uso_ia').insert(fila));
+  });
   if (error) console.error('registrarUso', error.message);
 }
 
@@ -324,7 +321,7 @@ async function armar(admin: SupabaseClient, claude: Anthropic, problemaId: strin
       system: INSTRUCCIONES,
       messages: [{ role: 'user', content: contenido }],
     });
-    if (mensaje) await registrarUso(admin, userId, 'analisis', { modelo: mensaje.model, usos: [mensaje.usage], cantidad: 0, caso: { problema_id: problemaId } });
+    if (mensaje) await registrarUso(admin, userId, 'analisis', { modelo: mensaje.model, usos: [mensaje.usage], cantidad: 0 });
     if (entera?.stop_reason !== 'end_turn') {
       await fallar(entera?.stop_reason === 'refusal' ? 'La IA no pudo armar el cuadro de esta demanda.' : 'La IA no llegó a terminar el cuadro. Probá de nuevo.');
       return;

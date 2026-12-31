@@ -213,11 +213,11 @@ async function registrarUso(
   admin: SupabaseClient,
   userId: string,
   tipo: 'analisis' | 'fuentes' | 'resumen' | 'cedula' | 'audio',
-  datos: { cantidad?: number; modelo?: string; usos?: (Uso | null | undefined)[]; caso?: { problema_id?: string; consulta_id?: string | null } } = {},
+  datos: { cantidad?: number; modelo?: string; usos?: (Uso | null | undefined)[] } = {},
 ) {
   const usos = (datos.usos ?? []).filter(Boolean) as Uso[];
   const suma = (f: (u: Uso) => number | null | undefined) => (usos.length ? usos.reduce((a, u) => a + (f(u) ?? 0), 0) : null);
-  const fila = {
+  const { error } = await admin.from('uso_ia').insert({
     user_id: userId,
     tipo,
     cantidad: datos.cantidad ?? 1,
@@ -225,10 +225,7 @@ async function registrarUso(
     tokens_entrada: suma((u) => u.input_tokens),
     tokens_salida: suma((u) => u.output_tokens),
     busquedas_web: suma((u) => u.server_tool_use?.web_search_requests),
-  };
-  let { error } = await admin.from('uso_ia').insert({ ...fila, ...datos.caso });
-  // Si el caso se borró mientras tanto, el uso igual cuenta para el cupo.
-  if (error && datos.caso) ({ error } = await admin.from('uso_ia').insert(fila));
+  });
   if (error) console.error('registrarUso', error.message);
 }
 
@@ -956,7 +953,7 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
       });
       // Lo que no sirvió se registra, pero no descuenta del cupo.
       if (mensaje && (!entera || entera.stop_reason === 'refusal')) {
-        await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: mensaje.model, usos: [mensaje.usage], caso: { consulta_id: consultaId } });
+        await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: mensaje.model, usos: [mensaje.usage] });
       }
       return entera;
     };
@@ -971,7 +968,7 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
       await fallar('La consulta es muy larga para analizarla de una vez. Probá dividirla en dos consultas. No se descontó del cupo.');
       return;
     }
-    await registrarUso(admin, userId, 'analisis', { modelo: respuesta.model, usos: [respuesta.usage], caso: { consulta_id: consultaId } });
+    await registrarUso(admin, userId, 'analisis', { modelo: respuesta.model, usos: [respuesta.usage] });
     const texto = respuesta.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
     const salida = JSON.parse(texto) as SalidaDePapeles & { resumen: string; problemas: ProblemaIA[] };
     const plegadas = leidos.map((d) => (d.paginas ?? []).map(plegar));
@@ -1227,7 +1224,7 @@ async function buscarFuentes(admin: SupabaseClient, claude: Anthropic, problemaI
 
     const todos = [...fragmentos, ...deBiblioteca];
     // La búsqueda ya se hizo: cuenta para el cupo aunque no haya fichas.
-    const registrar = (extra: Uso[] = []) => registrarUso(admin, userId, 'fuentes', { modelo: modeloUsado, usos: [...usos, ...extra], caso: { problema_id: problemaId } });
+    const registrar = (extra: Uso[] = []) => registrarUso(admin, userId, 'fuentes', { modelo: modeloUsado, usos: [...usos, ...extra] });
     if (todos.length === 0) {
       await registrar();
       await admin
@@ -1322,7 +1319,6 @@ const MINIMO_DE_LETRAS = 200;
 
 type Documento = {
   id: string;
-  consulta_id: string;
   nombre: string;
   mime: string;
   storage_path: string;
@@ -1388,7 +1384,7 @@ async function leerDocumentos(
 ): Promise<Documento[] | null> {
   const { data, error } = await admin
     .from('consulta_documentos')
-    .select('id, consulta_id, nombre, mime, storage_path, texto, estado, error, paginas, paginas_total, por_leer, sin_leer, intentos')
+    .select('id, nombre, mime, storage_path, texto, estado, error, paginas, paginas_total, por_leer, sin_leer, intentos')
     .eq(columna, valor)
     .order('created_at');
   if (error) throw error;
@@ -1553,7 +1549,7 @@ async function transcribir(
     messages: [{ role: 'user', content: [bloque, { type: 'text', text: `Documento: ${d.nombre}. Son ${ns.length} páginas.` }] }],
   });
   // Se registra el consumo; no descuenta del cupo (cuenta el análisis).
-  await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: r.model, usos: [r.usage], caso: { consulta_id: d.consulta_id } });
+  await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: r.model, usos: [r.usage] });
   const entera = r.stop_reason === 'end_turn';
   const leidas = entera ? salidaJson<{ paginas: { n: number; texto: string }[] }>(r).paginas : [];
   const completas = leidas.length === ns.length && ns.every((_, i) => leidas.filter((x) => x.n === i + 1).length === 1);
@@ -2417,7 +2413,7 @@ const alRechazar = (ctx: Contexto, mensaje: string) =>
 
 /** Anota los tokens de cada paso. El cupo se descuenta una sola vez, cuando el tablero queda listo. */
 const consumo = (ctx: Contexto, r: { model: string; usage: Uso }, cantidad = 0) =>
-  registrarUso(ctx.admin, ctx.userId, 'fuentes', { cantidad, modelo: r.model, usos: [r.usage], caso: { problema_id: ctx.problemaId } });
+  registrarUso(ctx.admin, ctx.userId, 'fuentes', { cantidad, modelo: r.model, usos: [r.usage] });
 
 /**
  * Empieza de cero o, si el armado anterior quedó a medias, lo deja listo para
@@ -3256,7 +3252,7 @@ async function candidatasDeLaWeb(ctx: Contexto, problema: string): Promise<Pick<
     console.error('buscarEnWeb', detalleDeError(err));
     return { candidatas: [], informe: '', huecos: ['La búsqueda en sitios oficiales falló: conviene hacerla a mano en los portales.'] };
   }
-  await registrarUso(ctx.admin, ctx.userId, 'fuentes', { cantidad: 0, modelo: ctx.modelo, usos: web.usos, caso: { problema_id: ctx.problemaId } });
+  await registrarUso(ctx.admin, ctx.userId, 'fuentes', { cantidad: 0, modelo: ctx.modelo, usos: web.usos });
   const huecos = web.cortada
     ? ['La búsqueda en sitios oficiales no llegó a terminar: conviene completarla a mano en los portales.']
     : [];
@@ -3981,7 +3977,7 @@ async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, pr
     },
     { signal: AbortSignal.timeout(MS_PARA_ACTUALIZAR), maxRetries: 0 },
   );
-  await registrarUso(admin, userId, 'fuentes', { cantidad: 0, modelo: r.model, usos: [r.usage], caso: { problema_id: problemaId } });
+  await registrarUso(admin, userId, 'fuentes', { cantidad: 0, modelo: r.model, usos: [r.usage] });
   if (r.stop_reason === 'refusal') throw new Rechazo('La IA no pudo revisar la conclusión con estas respuestas.');
   const s = salidaCompleta<SalidaActualizar>(r);
   const cambia = (x: (typeof PARTES_QUE_CAMBIAN)[number]) => s.partes.includes(x);
@@ -4166,7 +4162,7 @@ async function repartir(admin: SupabaseClient, claude: Anthropic, cargaId: strin
         },
       ],
     });
-    if (mensaje) await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: mensaje.model, usos: [mensaje.usage], caso: { problema_id: c.problema_id } });
+    if (mensaje) await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: mensaje.model, usos: [mensaje.usage] });
     if (respuesta?.stop_reason === 'refusal') {
       await fallar('La IA no pudo leer este material. Cargá las respuestas a mano.');
       return;
@@ -4284,7 +4280,7 @@ async function controlarRespuesta(admin: SupabaseClient, claude: Anthropic, prob
     },
     { signal: AbortSignal.timeout(MS_PARA_CONTROLAR), maxRetries: 0 },
   );
-  await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: r.model, usos: [r.usage], caso: { problema_id: problemaId } });
+  await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: r.model, usos: [r.usage] });
   if (r.stop_reason === 'refusal') return null;
   const s = salidaCompleta<{ contesta: boolean; otra: string; incompatible: boolean; choca: string }>(r);
   return {
@@ -4340,7 +4336,7 @@ async function prepararPreguntasAlCliente(admin: SupabaseClient, claude: Anthrop
       },
     ],
   }, hastaResponder());
-  await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: r.model, usos: [r.usage], caso: { problema_id: problemaId } });
+  await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: r.model, usos: [r.usage] });
   if (r.stop_reason !== 'end_turn') throw new Error(`La IA no terminó de escribir las preguntas (${r.stop_reason}).`);
   const salida = salidaJson<{ preguntas: { ref: string; para_cliente: boolean; texto: string }[] }>(r);
   const de = new Map(salida.preguntas.map((x) => [Number(/^Q(\d+)$/i.exec(x.ref.trim())?.[1]) - 1, x]));
@@ -4464,7 +4460,7 @@ async function proponerArgumentos(admin: SupabaseClient, claude: Anthropic, prob
     ],
   }, hastaResponder());
   // Queda registrado el consumo, sin descontar del cupo.
-  await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: r.model, usos: [r.usage], caso: { problema_id: problemaId } });
+  await registrarUso(admin, userId, 'analisis', { cantidad: 0, modelo: r.model, usos: [r.usage] });
   if (r.stop_reason !== 'end_turn') throw new Error(`La IA no terminó de proponer los argumentos (${r.stop_reason}).`);
   const salida = salidaJson<{ argumentos: { ref: string; titulo: string; fundamento: string }[] }>(r);
 
@@ -4694,7 +4690,6 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
   const usos: Uso[] = [];
   let cortada = false;
   let modelo = MODELO;
-  let problemaId: string | undefined;
   try {
     const { data: e, error } = await admin
       .from('problema_escritos')
@@ -4702,7 +4697,6 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       .eq('id', escritoId)
       .single();
     if (error || !e) throw error ?? new Error('escrito');
-    problemaId = e.problema_id;
     const tipo = REDACCIONES[e.tipo];
     if (!tipo) throw new Error('tipo');
     const { data: p, error: errorP } = await admin
@@ -4878,6 +4872,6 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     await fallar(mensajeDeError(err, 'la redacción'));
   } finally {
     // Una corrida cortada no descuenta del cupo: lo descuenta la que termina el escrito.
-    if (usos.length) await registrarUso(admin, userId, 'analisis', { modelo, usos, cantidad: cortada ? 0 : 1, caso: { problema_id: problemaId } });
+    if (usos.length) await registrarUso(admin, userId, 'analisis', { modelo, usos, cantidad: cortada ? 0 : 1 });
   }
 }

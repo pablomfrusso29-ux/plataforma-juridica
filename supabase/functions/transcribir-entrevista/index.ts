@@ -208,11 +208,11 @@ async function registrarUso(
   admin: SupabaseClient,
   userId: string,
   tipo: 'analisis' | 'fuentes' | 'resumen' | 'cedula' | 'audio',
-  datos: { cantidad?: number; modelo?: string; usos?: (Uso | null | undefined)[]; caso?: { problema_id?: string; consulta_id?: string | null } } = {},
+  datos: { cantidad?: number; modelo?: string; usos?: (Uso | null | undefined)[] } = {},
 ) {
   const usos = (datos.usos ?? []).filter(Boolean) as Uso[];
   const suma = (f: (u: Uso) => number | null | undefined) => (usos.length ? usos.reduce((a, u) => a + (f(u) ?? 0), 0) : null);
-  const fila = {
+  const { error } = await admin.from('uso_ia').insert({
     user_id: userId,
     tipo,
     cantidad: datos.cantidad ?? 1,
@@ -220,10 +220,7 @@ async function registrarUso(
     tokens_entrada: suma((u) => u.input_tokens),
     tokens_salida: suma((u) => u.output_tokens),
     busquedas_web: suma((u) => u.server_tool_use?.web_search_requests),
-  };
-  let { error } = await admin.from('uso_ia').insert({ ...fila, ...datos.caso });
-  // Si el caso se borró mientras tanto, el uso igual cuenta para el cupo.
-  if (error && datos.caso) ({ error } = await admin.from('uso_ia').insert(fila));
+  });
   if (error) console.error('registrarUso', error.message);
 }
 
@@ -322,7 +319,7 @@ Deno.serve(async (req) => {
   if (!tomada || tomada.length === 0) return responder(409, { error: 'La entrevista ya se está transcribiendo.' });
 
   // 3. Transcribir (y resumir) en segundo plano.
-  return enSegundoPlano(transcribir(admin, entrevistaId, entrevista.storage_path, entrevista.consulta_id, claveDeepgram, userId, token, conResumen), 'transcribiendo');
+  return enSegundoPlano(transcribir(admin, entrevistaId, entrevista.storage_path, claveDeepgram, userId, token, conResumen), 'transcribiendo');
 });
 
 /** Responde enseguida y deja el trabajo corriendo en el servidor. */
@@ -339,7 +336,6 @@ async function transcribir(
   admin: SupabaseClient,
   entrevistaId: string,
   storagePath: string,
-  consultaId: string | null,
   claveDeepgram: string,
   userId: string,
   token: string,
@@ -390,7 +386,7 @@ async function transcribir(
       .eq('id', entrevistaId);
     if (error) throw error;
     const minutos = Math.ceil(((resultado.metadata?.duration ?? 0) / 60) * 10) / 10;
-    await registrarUso(admin, userId, 'audio', { cantidad: minutos, modelo: `deepgram ${MODELO}`, caso: { consulta_id: consultaId } });
+    await registrarUso(admin, userId, 'audio', { cantidad: minutos, modelo: `deepgram ${MODELO}` });
   } catch (e) {
     console.error('transcribir-entrevista', e);
     await fallar(
@@ -479,7 +475,7 @@ async function resumir(admin: SupabaseClient, entrevistaId: string, claveAnthrop
   try {
     const { data: e, error } = await admin
       .from('entrevistas')
-      .select('transcripcion, tipo_audio, consulta_id')
+      .select('transcripcion, tipo_audio')
       .eq('id', entrevistaId)
       .single();
     if (error || !e?.transcripcion?.trim()) {
@@ -518,7 +514,7 @@ async function resumir(admin: SupabaseClient, entrevistaId: string, claveAnthrop
     if (!respuesta || respuesta.stop_reason === 'max_tokens') {
       // No llegó a terminar: lo repite otra corrida.
       const parcial = respuesta ?? corriente.currentMessage;
-      if (parcial) await registrarUso(admin, userId, 'resumen', { cantidad: 0, modelo: parcial.model, usos: [parcial.usage], caso: { consulta_id: e.consulta_id } });
+      if (parcial) await registrarUso(admin, userId, 'resumen', { cantidad: 0, modelo: parcial.model, usos: [parcial.usage] });
       const desde = intento < CORRIDAS_POR_RESUMEN ? new Date().toISOString() : null;
       if (desde) {
         await admin.from('entrevistas').update({ resumen_iniciado_at: desde }).eq('id', entrevistaId);
@@ -528,7 +524,7 @@ async function resumir(admin: SupabaseClient, entrevistaId: string, claveAnthrop
       return;
     }
 
-    await registrarUso(admin, userId, 'resumen', { modelo: respuesta.model, usos: [respuesta.usage], caso: { consulta_id: e.consulta_id } });
+    await registrarUso(admin, userId, 'resumen', { modelo: respuesta.model, usos: [respuesta.usage] });
     if (respuesta.stop_reason === 'refusal') {
       await fallar('La IA no pudo resumir esta entrevista. Probá de nuevo o escribí los apuntes a mano.');
       return;
