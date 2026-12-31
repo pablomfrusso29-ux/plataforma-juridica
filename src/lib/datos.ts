@@ -18,6 +18,8 @@ import type { AvisoPortal } from './portales/avisos';
 import type { Jurisdiccion } from './portales/portales';
 import { interpretarMovimiento, type MovimientoIA, type MovimientoPropuesto } from './kayen/movimiento';
 import type { AcuerdoHonorarios, Cobro, RegistroTiempo } from './honorarios';
+import type { CambioDePaso, EnSeguimiento, JuicioSeguido } from './seguimiento';
+import { tienePlazos } from './plazos/jurisdicciones';
 import { calcularCaducidad, valoresParaEscrito, type EstadoCaducidad, type TipoProceso } from './plazos/caducidad';
 import { conPedidoSinIA } from './pedidoSinIA';
 import { supabase } from './supabase';
@@ -1241,9 +1243,11 @@ export async function crearExpediente(casoId: string, datos: DatosExpediente): P
 
 export async function actualizarExpediente(
   id: string,
-  datos: Partial<DatosExpediente & Pick<Expediente, 'estado' | 'tipo_proceso' | 'instancia' | 'promovio'>>,
+  datos: Partial<DatosExpediente & CambioDePaso & Pick<Expediente, 'estado' | 'tipo_proceso' | 'instancia' | 'promovio' | 'prueba_admitida_el'>>,
 ): Promise<void> {
-  o(await supabase.from('expedientes').update(datos).eq('id', id).select('id'));
+  const r = await supabase.from('expedientes').update(datos).eq('id', id).select('id');
+  if (r.error?.code === 'PGRST204') throw new Error('Esto todavía no se puede guardar: falta sumar estos campos a la base.');
+  if (o(r).length === 0) throw new Error('No se guardó: el expediente ya no está o no tenés permiso.');
 }
 
 /** Borra el expediente con sus partes, movimientos, adjuntos y vencimientos. Las notas y entrevistas quedan en el caso. */
@@ -1371,7 +1375,7 @@ export async function borrarPausa(id: string) {
 /** Un juicio en trámite con lo necesario para calcular su caducidad. */
 export type JuicioEnTramite = Pick<
   Expediente,
-  'id' | 'caratula' | 'numero' | 'organismo' | 'tipo_proceso' | 'instancia' | 'promovio' | 'rol_cliente' | 'fecha_inicio'
+  'id' | 'caratula' | 'numero' | 'organismo' | 'jurisdiccion' | 'tipo_proceso' | 'instancia' | 'promovio' | 'rol_cliente' | 'fecha_inicio' | 'prueba_admitida_el'
 > & {
   movimientos: Pick<Movimiento, 'id' | 'fecha' | 'titulo' | 'impulsa'>[];
   expediente_pausas: PausaExpediente[];
@@ -1380,22 +1384,52 @@ export type JuicioEnTramite = Pick<
 
 export type JuicioConCaducidad = { juicio: JuicioEnTramite; estado: EstadoCaducidad };
 
-/** Los juicios activos de Tierra del Fuego (o solo los de un caso) con el estado de su caducidad. */
+/** Los juicios activos (o solo los de un caso) con el estado de su caducidad, si la app tiene las reglas de esa jurisdicción. */
 export async function caducidades(casoId?: string): Promise<JuicioConCaducidad[]> {
   let consulta = supabase
     .from('expedientes')
-    .select(
-      'id, caratula, numero, organismo, tipo_proceso, instancia, promovio, rol_cliente, fecha_inicio, ' +
-        'movimientos(id, fecha, titulo, impulsa), expediente_pausas(*), casos!inner(id, titulo, cliente_id, etapa, clientes(nombre))',
-    )
+    // Con «*», las columnas nuevas vienen cuando la base las tiene.
+    .select('*, movimientos(id, fecha, titulo, impulsa), expediente_pausas(*), casos!inner(id, titulo, cliente_id, etapa, clientes(nombre))')
     .eq('tipo', 'judicial')
-    .eq('jurisdiccion', 'tdf')
+    .neq('jurisdiccion', 'otra')
     .eq('estado', 'activo')
     .neq('casos.etapa', 'cerrado');
   if (casoId) consulta = consulta.eq('caso_id', casoId);
   const juicios = o(await consulta) as unknown as JuicioEnTramite[];
   const hoy = hoyISO();
-  return juicios.map((juicio) => ({ juicio, estado: calcularCaducidad({ ...juicio, pausas: juicio.expediente_pausas }, hoy) }));
+  return juicios.flatMap((juicio) => {
+    const estado = estadoDeCaducidad(juicio, juicio.expediente_pausas, hoy);
+    return estado ? [{ juicio, estado }] : [];
+  });
+}
+
+/** Nulo si la app no tiene las reglas de esa jurisdicción. */
+export function estadoDeCaducidad(
+  e: Pick<Expediente, 'jurisdiccion' | 'tipo_proceso' | 'instancia' | 'promovio' | 'rol_cliente' | 'fecha_inicio' | 'prueba_admitida_el'> & {
+    movimientos: Pick<Movimiento, 'id' | 'fecha' | 'titulo' | 'impulsa'>[];
+  },
+  pausas: PausaExpediente[],
+  hoy: string,
+): EstadoCaducidad | null {
+  const { jurisdiccion } = e;
+  return tienePlazos(jurisdiccion) ? calcularCaducidad({ ...e, jurisdiccion, pausas }, hoy) : null;
+}
+
+/** La vista «Expedientes»: todos los juicios activos (o uno solo), con lo que hace falta para seguirlos. */
+export async function juiciosEnSeguimiento(expedienteId?: string): Promise<EnSeguimiento[]> {
+  let consulta = supabase
+    .from('expedientes')
+    .select(
+      '*, movimientos(id, fecha, titulo, tipo, impulsa), expediente_pausas(*), vencimientos(id, titulo, fecha, cumplido), ' +
+        'casos!inner(*, clientes(nombre, tipo, telefono, email), problemas(titulo, hechos, pretension))',
+    )
+    .eq('tipo', 'judicial')
+    .eq('estado', 'activo')
+    .neq('casos.etapa', 'cerrado');
+  if (expedienteId) consulta = consulta.eq('id', expedienteId);
+  const juicios = o(await consulta) as unknown as JuicioSeguido[];
+  const hoy = hoyISO();
+  return juicios.map((juicio) => ({ juicio, estado: estadoDeCaducidad(juicio, juicio.expediente_pausas, hoy) }));
 }
 
 /** Para los avisos del teléfono y el calendario: los juicios con el plazo corriendo. */
@@ -1421,8 +1455,8 @@ export function caducidadesParaAvisos(lista: JuicioConCaducidad[]): CaducidadPar
 export async function datosDeCaducidad(expedienteId: string): Promise<Record<string, string>> {
   const [expediente, { movimientos, pausas }] = await Promise.all([obtenerExpediente(expedienteId), detalleExpediente(expedienteId)]);
   if (!expediente) return {};
-  const e = calcularCaducidad({ ...expediente, movimientos, pausas }, hoyISO());
-  return e.clase === 'corre' ? valoresParaEscrito(e) : {};
+  const e = estadoDeCaducidad({ ...expediente, movimientos }, pausas, hoyISO());
+  return e?.clase === 'corre' ? valoresParaEscrito(e) : {};
 }
 
 export async function agregarNota(caso_id: string, texto: string) {

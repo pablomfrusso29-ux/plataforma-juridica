@@ -16,12 +16,9 @@ export const NOMBRE_JURISDICCION: Record<Jurisdiccion, string> = {
   otra: 'Otra',
 };
 
-/** Lo que la app no hace en los expedientes de fuera de Tierra del Fuego. */
-export function avisoFueraDeTdf(jurisdiccion: Jurisdiccion): string {
-  return jurisdiccion === 'otra'
-    ? 'La app no tiene los plazos de esta jurisdicción ni controla la caducidad. Calculá los vencimientos vos y cargalos a mano.'
-    : 'En esta jurisdicción la app calcula los plazos, pero no controla la caducidad.';
-}
+/** Lo que la app no hace fuera de las jurisdicciones que tiene cargadas. */
+export const AVISO_OTRA_JURISDICCION =
+  'La app no tiene los plazos de esta jurisdicción ni controla la caducidad. Calculá los vencimientos vos y cargalos a mano.';
 
 export type Portal = {
   /** Como se lo nombra en los botones: «Buscar en …». */

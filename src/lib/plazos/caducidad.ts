@@ -1,16 +1,18 @@
 /**
- * Caducidad de instancia por inactividad en Tierra del Fuego (Ley 147, arts.
- * 326 a 334, cotejados el 25/12/2026 con la edición digital de la Legislatura).
+ * Caducidad de instancia por inactividad. Acá están el cálculo y las reglas de
+ * Tierra del Fuego (Ley 147, arts. 326 a 334, cotejados el 25/12/2026 con la
+ * edición digital de la Legislatura); las demás, en caducidad-provincias.ts.
  *
  * El plazo corre desde el último acto que impulsó el proceso, sigue en los días
- * inhábiles y no cuenta las ferias judiciales (art. 327.1) ni el tiempo de
- * suspensión (art. 327.2). Qué movimiento impulsa lo decide el abogado: la app
+ * inhábiles y no cuenta el tiempo de suspensión ni, según el código, las ferias. Qué movimiento impulsa lo decide el abogado: la app
  * no lo supone, y mientras haya movimientos sin confirmar lo dice.
  */
 
 import { diasEntre } from '../fechas';
+import { AVISO_SUSPENSION, pausaProvincial, reglaProvincial, TEXTOS, topeDePrueba, type TextosCaducidad } from './caducidad-provincias';
 import { feriaJudicial, feriasSinCargar, type Fuente } from './calendario';
 import { aISO, desdeISO, fechaLarga, sumar } from './fechas';
+import type { JurisdiccionConPlazos } from './jurisdicciones';
 import { esDiaHabil, proximoDiaHabil } from './motor';
 
 export type TipoProceso =
@@ -72,12 +74,18 @@ function ley147(articulo: string, pagina = 46): Fuente {
   };
 }
 
-export const FUENTE_PAUSA: Record<MotivoPausa, Fuente> = {
+const PAUSAS_TDF: Record<MotivoPausa, Fuente> = {
   suspension: ley147('art. 327.2'),
   tribunal: ley147('art. 329.3'),
   sentencia: ley147('art. 329.4'),
   mediacion: ley147('art. 329.6'),
 };
+
+/** De dónde sale que ese tiempo no se cuenta; nulo si el código no lo prevé. */
+export const fuenteDePausa = (motivo: MotivoPausa, j: JurisdiccionConPlazos = 'tdf'): Fuente | null =>
+  j === 'tdf' ? PAUSAS_TDF[motivo] : pausaProvincial(j, motivo);
+
+export { AVISO_SUSPENSION, topeDePrueba };
 
 export const FUENTES_CADUCIDAD = {
   computo: ley147('art. 327'),
@@ -97,10 +105,13 @@ export const FUENTES_CADUCIDAD = {
 } satisfies Record<string, Fuente>;
 
 export type ReglaCaducidad =
-  | { corre: true; cantidad: number; unidad: 'meses' | 'dias'; plazo: string; fuente: Fuente }
-  | { corre: false; motivo: string; fuente: Fuente };
+  | { corre: true; cantidad: number; unidad: 'meses' | 'dias'; plazo: string; fuente: Fuente; notas?: string[] }
+  | { corre: false; motivo: string; fuente: Fuente }
+  /** El texto leído no alcanza para dar un plazo: no se calcula. */
+  | { corre: 'confirmar'; motivo: string; fuente: Fuente | null };
 
-export function reglaDeCaducidad(tipo: TipoProceso, instancia: Instancia): ReglaCaducidad {
+export function reglaDeCaducidad(tipo: TipoProceso, instancia: Instancia, jurisdiccion: JurisdiccionConPlazos = 'tdf'): ReglaCaducidad {
+  if (jurisdiccion !== 'tdf') return reglaProvincial(jurisdiccion, tipo, instancia);
   const meses = (cantidad: number, plazo: string, articulo: string): ReglaCaducidad => ({
     corre: true,
     cantidad,
@@ -137,6 +148,10 @@ export type MovimientoCaducidad = { id: string; fecha: string; titulo: string; i
 export type Pausa = { id: string; motivo: MotivoPausa; desde: string; hasta: string | null };
 
 export type DatosCaducidad = {
+  /** Tierra del Fuego, si falta. */
+  jurisdiccion?: JurisdiccionConPlazos;
+  /** Cuándo se admitió la prueba o se declaró de puro derecho. Solo cuenta donde es un tope (topeDePrueba). */
+  prueba_admitida_el?: string | null;
   tipo_proceso: TipoProceso | null;
   instancia: Instancia;
   promovio: Promotor | null;
@@ -162,16 +177,26 @@ export function sumarMeses(iso: string, meses: number): string {
   return aISO(new Date(Date.UTC(ultimo.getUTCFullYear(), ultimo.getUTCMonth(), Math.min(d, ultimo.getUTCDate()))));
 }
 
+type ReglaQueCorre = Extract<ReglaCaducidad, { corre: true }>;
+
+/** Los días que el código manda no contar. */
+function esFeriaDescontada(d: string, regla: ReglaQueCorre, j: JurisdiccionConPlazos): boolean {
+  if (j === 'mendoza') return false; // Días corridos (Ley 9001, art. 79.III).
+  // Solo enero, y no en el plazo de un año (Ley 8465, art. 340).
+  if (j === 'cordoba') return d.slice(5, 7) === '01' && (regla.unidad === 'dias' || regla.cantidad <= 6);
+  return Boolean(feriaJudicial(d, j));
+}
+
 type Cuenta = { vencimiento: string; ferias: number; pausas: number };
 
-function contar(inicio: string, regla: Extract<ReglaCaducidad, { corre: true }>, pausas: Pausa[]): Cuenta {
+function contar(inicio: string, regla: ReglaQueCorre, pausas: Pausa[], j: JurisdiccionConPlazos): Cuenta {
   const base = regla.unidad === 'meses' ? sumarMeses(inicio, regla.cantidad) : sumar(inicio, regla.cantidad);
   let fin = base;
   let ferias = 0;
   let enPausa = 0;
   // Cada día descontado corre el vencimiento, y ese corrimiento puede entrar en otra feria.
   for (let d = sumar(inicio, 1); d <= fin; d = sumar(d, 1)) {
-    if (feriaJudicial(d)) ferias++;
+    if (esFeriaDescontada(d, regla, j)) ferias++;
     else if (pausas.some((p) => p.hasta && d >= p.desde && d < p.hasta)) enPausa++;
     else continue;
     fin = sumar(fin, 1);
@@ -184,11 +209,14 @@ type Impulso = { fecha: string; titulo: string | null };
 
 export type EstadoCaducidad =
   | { clase: 'no_corre'; motivo: string; fuente: Fuente }
+  /** No hay norma leída que dé el plazo: la app no lo controla. */
+  | { clase: 'confirmar'; motivo: string; fuente: Fuente | null }
   /** Falta un dato para calcular: el tipo de proceso, quién impulsa o desde cuándo. */
   | { clase: 'falta'; que: 'tipo' | 'promotor' | 'inicio'; sinConfirmar: MovimientoCaducidad[] }
   | { clase: 'en_pausa'; pausa: Pausa }
   | {
       clase: 'corre';
+      jurisdiccion: JurisdiccionConPlazos;
       /** Lo que le toca al cliente: mover el proceso o pedir la caducidad. */
       lado: 'impulsar' | 'pedir';
       plazo: string;
@@ -207,14 +235,23 @@ export type EstadoCaducidad =
       /** El plazo ya se había cumplido antes del último impulso. */
       anterior: { desde: Impulso; vencimiento: string; actuacion: string } | null;
       avisos: string[];
+      /** Particularidades de esa norma que la app no puede saber si se dan. */
+      notas: string[];
     };
 
 export type Corre = Extract<EstadoCaducidad, { clase: 'corre' }>;
 
 export function calcularCaducidad(d: DatosCaducidad, hoy: string): EstadoCaducidad {
   if (!d.tipo_proceso) return { clase: 'falta', que: 'tipo', sinConfirmar: [] };
-  const regla = reglaDeCaducidad(d.tipo_proceso, d.instancia);
+  const j = d.jurisdiccion ?? 'tdf';
+  const regla = reglaDeCaducidad(d.tipo_proceso, d.instancia, j);
+  if (regla.corre === 'confirmar') return { clase: 'confirmar', motivo: regla.motivo, fuente: regla.fuente };
   if (!regla.corre) return { clase: 'no_corre', motivo: regla.motivo, fuente: regla.fuente };
+
+  const tope = topeDePrueba(j, d.tipo_proceso, d.instancia);
+  if (tope && d.prueba_admitida_el && d.prueba_admitida_el <= hoy) {
+    return { clase: 'no_corre', motivo: 'Ya se admitió la prueba o se declaró de puro derecho: la primera instancia no caduca.', fuente: tope };
+  }
 
   // Una audiencia ya fijada para más adelante todavía no impulsó nada.
   const pasados = d.movimientos.filter((m) => m.fecha <= hoy).sort((a, b) => a.fecha.localeCompare(b.fecha));
@@ -231,32 +268,36 @@ export function calcularCaducidad(d: DatosCaducidad, hoy: string): EstadoCaducid
   if (!quien) return { clase: 'falta', que: 'promotor', sinConfirmar: [] };
   if (!desde) return { clase: 'falta', que: 'inicio', sinConfirmar };
 
-  const cuenta = contar(desde.fecha, regla, d.pausas);
-  const abierta = d.pausas.filter((p) => !p.hasta && p.desde <= hoy).sort((a, b) => a.desde.localeCompare(b.desde))[0];
+  const pausas = d.pausas.filter((p) => fuenteDePausa(p.motivo, j));
+  const cuenta = contar(desde.fecha, regla, pausas, j);
+  const abierta = pausas.filter((p) => !p.hasta && p.desde <= hoy).sort((a, b) => a.desde.localeCompare(b.desde))[0];
   // Una pausa que empezó con el plazo ya cumplido no lo borra.
   if (abierta && abierta.desde <= cuenta.vencimiento) return { clase: 'en_pausa', pausa: abierta };
 
   const { vencimiento } = cuenta;
   let ultimoHabil = vencimiento;
-  while (ultimoHabil > desde.fecha && !esDiaHabil(ultimoHabil, 'habiles_judiciales')) ultimoHabil = sumar(ultimoHabil, -1);
+  while (ultimoHabil > desde.fecha && !esDiaHabil(ultimoHabil, 'habiles_judiciales', j)) ultimoHabil = sumar(ultimoHabil, -1);
 
   const previo = impulsos.filter((m) => m.fecha < desde.fecha).at(-1);
-  const vencimientoPrevio = previo ? contar(previo.fecha, regla, d.pausas).vencimiento : null;
+  const vencimientoPrevio = previo ? contar(previo.fecha, regla, pausas, j).vencimiento : null;
 
-  const avisos = feriasSinCargar(desde.fecha, vencimiento);
-  if (desdeISO(desde.fecha) < desdeISO('2026-01-01')) {
+  // En Córdoba y Mendoza el cálculo no depende de las ferias que se cargan cada año.
+  const conFerias = j !== 'cordoba' && j !== 'mendoza';
+  const avisos = conFerias ? feriasSinCargar(desde.fecha, vencimiento, j) : [];
+  if (conFerias && desdeISO(desde.fecha) < desdeISO('2026-01-01')) {
     avisos.push('El calendario de ferias está cargado desde 2026. Si hubo una feria anterior dentro del plazo, el vencimiento es posterior al calculado.');
   }
 
   return {
     clase: 'corre',
+    jurisdiccion: j,
     lado: quien === 'cliente' ? 'impulsar' : 'pedir',
     plazo: regla.plazo,
     fuente: regla.fuente,
     desde: { fecha: desde.fecha, titulo: desde.titulo },
     vencimiento,
     ultimoHabil,
-    pedirDesde: proximoDiaHabil(vencimiento, 'habiles_judiciales'),
+    pedirDesde: proximoDiaHabil(vencimiento, 'habiles_judiciales', j),
     vencida: hoy > vencimiento,
     descontados: { ferias: cuenta.ferias, pausas: cuenta.pausas },
     sinConfirmar,
@@ -265,12 +306,36 @@ export function calcularCaducidad(d: DatosCaducidad, hoy: string): EstadoCaducid
         ? { desde: { fecha: previo.fecha, titulo: previo.titulo }, vencimiento: vencimientoPrevio, actuacion: desde.fecha }
         : null,
     avisos,
+    notas: tope ? ['Solo puede caducar hasta que se admita la prueba o se declare de puro derecho. Cuando pase, anotalo acá.', ...(regla.notas ?? [])] : (regla.notas ?? []),
   };
+}
+
+/** Si el plazo sale del código procesal y no de una ley especial (amparo, contencioso, laboral). */
+const esDelCodigo = (f: Fuente) => /^(Ley 147 |CPCC|Ley 189 |Ley 8465 |Ley 9001 )/.test(f.norma);
+
+/** Los textos de cada código. Con una ley especial no se citan artículos del código, que no son los suyos. */
+export function textosDeCaducidad({ jurisdiccion, fuente }: Pick<Corre, 'jurisdiccion' | 'fuente'>): TextosCaducidad {
+  const t = TEXTOS[jurisdiccion];
+  if (esDelCodigo(fuente)) return t;
+  return {
+    ...t,
+    declaracion: soloAPedido(jurisdiccion) ? 'Solo se declara a pedido de parte.' : 'También puede declararse de oficio.',
+    pedido: 'Pedila antes de que el juicio vuelva a moverse.',
+    tardia: 'Revisá si todavía podés pedir la caducidad.',
+    prescripcion: null,
+    feria: t.feria.replace(/ \(art[^)]*\)/, ''),
+  };
+}
+
+/** El artículo del plazo con los del cómputo y el pedido. Las leyes especiales se citan solas. */
+function normaParaEscrito({ fuente, jurisdiccion }: Corre): string {
+  const { acompanan } = TEXTOS[jurisdiccion];
+  if (jurisdiccion === 'tdf') return fuente.norma.replace(/art\. (326\.\d)/, `arts. $1, ${acompanan}`);
+  return esDelCodigo(fuente) ? `${fuente.norma}, y ${/ y /.test(acompanan) ? 'arts.' : 'art.'} ${acompanan}` : fuente.norma;
 }
 
 /** Los campos del cálculo que usan los escritos (src/lib/escritos/modelos.ts). */
 export function valoresParaEscrito(e: Corre): Record<string, string> {
-  const amparo = e.fuente.norma === FUENTES_CADUCIDAD.amparo.norma;
   // Si la otra parte se movió tarde, el plazo que se invoca es el que ya se había cumplido.
   const cumplido = e.vencida ? e : e.anterior;
   const { desde } = cumplido ?? e;
@@ -279,7 +344,7 @@ export function valoresParaEscrito(e: Corre): Record<string, string> {
     ultimo_impulso: `${desde.titulo ? `«${desde.titulo}»` : 'la demanda'}, del ${del(desde.fecha)}`,
     plazo_caducidad: e.plazo,
     vencimiento_caducidad: cumplido ? del(cumplido.vencimiento) : '',
-    norma_caducidad: amparo ? e.fuente.norma : e.fuente.norma.replace(/art\. (326\.\d)/, 'arts. $1, 327 y 331.1'),
+    norma_caducidad: normaParaEscrito(e),
   };
 }
 
@@ -298,6 +363,9 @@ export type Alerta = {
   urgente: boolean;
 };
 
+/** Córdoba (Ley 8465, art. 339) y Mendoza (Ley 9001, art. 79.IV). */
+const soloAPedido = (j: JurisdiccionConPlazos) => j === 'cordoba' || j === 'mendoza';
+
 const diaYMes = (iso: string) => iso.split('-').reverse().slice(0, 2).join('/');
 const dia = (iso: string) => fechaLarga(iso).replace(/ de \d{4}$/, '');
 
@@ -311,7 +379,7 @@ export function alertaDeCaducidad(e: EstadoCaducidad, hoy: string): Alerta | nul
         lado: e.lado,
         titulo: 'Mové el expediente',
         cuando: 'Plazo cumplido',
-        detalle: `El plazo de caducidad se cumplió el ${dia(e.vencimiento)}. La otra parte puede pedirla, y también puede declararse de oficio.`,
+        detalle: `El plazo de caducidad se cumplió el ${dia(e.vencimiento)}. La otra parte puede pedirla${soloAPedido(e.jurisdiccion) ? '' : ', y también puede declararse de oficio'}.`,
         fecha: e.vencimiento,
         urgente: true,
       };
@@ -336,7 +404,7 @@ export function alertaDeCaducidad(e: EstadoCaducidad, hoy: string): Alerta | nul
       cuando: `Se cumplió el ${diaYMes(e.vencimiento)}`,
       detalle: dudas
         ? 'Falta confirmar si un movimiento posterior impulsó el proceso.'
-        : 'Pedila antes de consentir cualquier actuación posterior al vencimiento.',
+        : textosDeCaducidad(e).pedido,
       fecha: e.vencimiento,
       urgente: true,
     };
@@ -346,7 +414,7 @@ export function alertaDeCaducidad(e: EstadoCaducidad, hoy: string): Alerta | nul
       lado: e.lado,
       titulo: 'Se movió con el plazo ya cumplido',
       cuando: `Se había cumplido el ${diaYMes(e.anterior.vencimiento)}`,
-      detalle: `Hubo una actuación el ${dia(e.anterior.actuacion)}. Todavía podés pedir la caducidad si no la consentiste.`,
+      detalle: `Hubo una actuación el ${dia(e.anterior.actuacion)}. ${textosDeCaducidad(e).tardia}`,
       fecha: e.anterior.actuacion,
       urgente: true,
     };
