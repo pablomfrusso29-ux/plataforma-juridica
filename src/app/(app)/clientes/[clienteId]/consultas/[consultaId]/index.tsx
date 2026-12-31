@@ -77,6 +77,8 @@ import { errorDelTablero, LEYENDA_IA, MINUTOS_REINTENTO, tableroEnCurso } from '
 import type { ModeloAnalisis, Problema } from '@/lib/tipos';
 import { aceptarYAgendar, useAgendarPlazos } from '@/lib/useAgendarPlazos';
 import { useCarga } from '@/lib/useCarga';
+import { GASTOS, gastoDeAnalisis, gastoDeDatos, gastoDeEscrito } from '@/lib/saldoIA';
+import { confirmarGasto } from '@/lib/useSaldoIA';
 
 import { conDecision, conDefensa, defensasDelCaso, llevaDefensas } from '../../../../../../../supabase/functions/_shared/defensas';
 import { leerPapeles } from '../../../../../../../supabase/functions/_shared/papeles';
@@ -279,11 +281,14 @@ export default function RecorridoDelCaso() {
     await actualizarConsulta(consultaId, { relato: relato.trim() || null });
   }
 
-  const sacarDatos = () =>
-    avanzar(async () => {
+  const papelesParaLeer = datos.documentos.length;
+  const sacarDatos = async () => {
+    if (!(await confirmarGasto(gastoDeDatos(papelesParaLeer)))) return;
+    await avanzar(async () => {
       await guardarRelato();
       await analizarConsulta(consultaId);
     });
+  };
 
   /** Todos los problemas validados van al mismo caso: lo abre el primero. */
   const validar = () =>
@@ -314,6 +319,8 @@ export default function RecorridoDelCaso() {
   /** La IA busca en toda la Biblioteca. Lo que el abogado sacó o sumó se respeta. */
   async function analizar(cuales: Problema[], retomar = false) {
     const van = cuales.filter((x) => !pidiendo.includes(x.id));
+    // Lo que se cortó sigue desde donde estaba: ya se avisó al empezar.
+    if (!retomar && !(await confirmarGasto(gastoDeAnalisis(van.map((x) => x.materia))))) return;
     const ids = van.map((x) => x.id);
     setPidiendo((ya) => [...ya, ...ids]);
     subir();
@@ -327,6 +334,7 @@ export default function RecorridoDelCaso() {
 
   /** Solo la conclusión, con lo que se respondió: no busca fuentes de nuevo. */
   async function actualizar(x: Problema) {
+    if (!(await confirmarGasto(GASTOS.conclusion))) return;
     setActualizando(true);
     const bien = await intentar(() => actualizarConclusion(x.id));
     setActualizando(false);
@@ -343,6 +351,8 @@ export default function RecorridoDelCaso() {
     const d = r ? leerDeTexto(r.respuesta) : null;
     return { guardada: r, datos: d, cuenta: d ? liquidar(d, hoyISO()) : null };
   }
+
+  const permisoParaRedactar = (x: Problema, tipo: string) => confirmarGasto(gastoDeEscrito(tipo, buscarRedaccion(tipo)?.titulo ?? 'Escrito', x.materia));
 
   async function redactar(x: Problema, pedido: { tipo: string; paso: string | null; eleccion: Eleccion }) {
     const { cuenta } = liquidacionDe(x);
@@ -368,7 +378,7 @@ export default function RecorridoDelCaso() {
         documentos={datos.documentos}
         fuentes={datos.fuentes.filter((f) => f.problema_id === p.id)}
         ahora={ahora}
-        onArmar={(documentos) => intentar(() => pedirCuadro(p.id, documentos))}
+        onArmar={async (documentos) => (await confirmarGasto(GASTOS.cuadro)) && intentar(() => pedirCuadro(p.id, documentos))}
         onCambios={(cambios) => intentar(() => guardarCambiosDelCuadro(p.id, cambios))}
       />
     ) : null;
@@ -765,7 +775,9 @@ export default function RecorridoDelCaso() {
               clienteId={clienteId}
               egreso={liquidacionDe(p).datos?.egreso}
               liquidacion={liquidacionDe(p).cuenta}
-              onVolverARedactar={(pedido) => redactar(p, pedido)}
+              onVolverARedactar={async (pedido) => {
+                if (await permisoParaRedactar(p, pedido.tipo)) await redactar(p, pedido);
+              }}
               onBorrado={() => {
                 setEscritoElegido(null);
                 recargar();
@@ -831,7 +843,9 @@ export default function RecorridoDelCaso() {
                       titulo: 'Redactar',
                       nota: faltaDecidir ? 'Decidí arriba si planteás la defensa que admite deber algo.' : `${sinDecidir ? `${sinDecidir === 1 ? 'Queda 1 punto' : `Quedan ${sinDecidir} puntos`} sin decidir: ${sinDecidir === 1 ? 'va marcado' : 'van marcados'} en el escrito. ` : ''}Tarda de uno a cuatro minutos.`,
                       deshabilitado: !redaccion || actualizando || faltaDecidir,
-                      onPress: () => avanzar(() => redactar(p, { tipo: camino.escrito, paso: camino.paso, eleccion }), () => irAPaso(5)),
+                      onPress: async () => {
+                        if (await permisoParaRedactar(p, camino.escrito)) await avanzar(() => redactar(p, { tipo: camino.escrito, paso: camino.paso, eleccion }), () => irAPaso(5));
+                      },
                     }
                   : redaccion && camino
                     ? {

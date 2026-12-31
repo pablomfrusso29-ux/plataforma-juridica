@@ -6,6 +6,8 @@ import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import { enlaceAdjunto, leerMovimiento, type ArchivoAdjunto } from '@/lib/datos';
 import type { MovimientoPropuesto } from '@/lib/kayen/movimiento';
 import { NOMBRE_TIPO_MOVIMIENTO, opciones, type Adjunto, type Movimiento, type TipoMovimiento } from '@/lib/tipos';
+import { GASTOS } from '@/lib/saldoIA';
+import { confirmarGasto } from '@/lib/useSaldoIA';
 
 import { Desplegable, Item } from './secciones';
 import { Icono } from '@/components/Icono';
@@ -74,6 +76,7 @@ export function SubirDocumento({ numero, judicial, onGuardar }: { numero: string
     const r = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true, multiple: false });
     if (r.canceled || !r.assets[0]) return;
     const a = comoAdjunto(r.assets[0]);
+    if (!(await confirmarGasto(GASTOS.movimiento))) return;
     limpiar();
     setArchivo(a);
     setLeyendo(true);

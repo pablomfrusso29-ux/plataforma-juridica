@@ -315,6 +315,12 @@ from uso_ia cross join lateral (
 where created_at >= date_trunc('month', now()) group by tipo, modelo order by tipo, modelo;
 ```
 
+### Contador de créditos (solo en la copia de prueba)
+
+Se ve si está `EXPO_PUBLIC_COPIA`. Son una propuesta: no hay precios decididos ni cobro. Las reglas están en `src/lib/saldoIA.ts` (prueba en `npm run test:clientes`): 1 crédito son US$0,14 de IA, y lo gastado sale de los tokens de `uso_ia` desde `INICIO_CONTADOR`. El plan elegido y las compras de prueba quedan en el dispositivo (`src/lib/useSaldoIA.ts`), sin tocar la base.
+
+Un botón nuevo que llame a la IA pregunta antes con `confirmarGasto(...)`, que muestra el aviso si hace falta y devuelve si se puede empezar. Los pasos chicos que la app hace sola (repartir respuestas, leer los datos de la liquidación, preparar preguntas) no avisan, pero descuentan. Antes de cobrar de verdad, el saldo y el freno tienen que pasar al servidor.
+
 ## Panel de administración y respaldo físico
 
 Cuenta → «Panel de administración» (`src/app/(app)/administracion/`): una tarjeta por tarea (`TarjetaPanel`), con su estado a la vista. Lo ven los editores y los administradores; cada tarjeta puede pedir un permiso más estricto.

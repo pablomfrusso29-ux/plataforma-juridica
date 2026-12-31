@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 
+import { QuedanPocos } from '@/components/Creditos';
 import { AvisosDeHoy } from '@/components/AvisarCliente';
 import { AvisosPortalesDeHoy } from '@/components/AvisosPortales';
 import { AlertasDeHoy, JuiciosSinControl } from '@/components/Caducidad';
@@ -51,6 +52,7 @@ export default function Hoy() {
           <Boton titulo="Empezar un caso" icono="sumar" chico onPress={() => router.push('/clientes/analizar')} />
         </>
       }>
+      <QuedanPocos />
       {error ? <Aviso texto={`No se pudo cargar la agenda: ${error}`} /> : null}
       {juicios.error ? <Aviso texto={`No se pudo revisar la caducidad de los juicios: ${juicios.error}`} /> : null}
       {cargando && !datos ? <Cargando /> : null}
