@@ -99,7 +99,7 @@ export default function Terminos() {
   return (
     <TextoLegal
       titulo="Términos de uso"
-      resumen="Las reglas para usar la plataforma jurídica: qué hace, qué tenés que revisar vos y cómo dejarla."
+      resumen="Las reglas para usar A Término: qué hace, qué tenés que revisar vos y cómo dejarla."
       secciones={SECCIONES}
       enlaces={[{ texto: 'Política de privacidad', href: '/privacidad' }]}
     />

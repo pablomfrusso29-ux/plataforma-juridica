@@ -79,7 +79,7 @@ export default function Privacidad() {
   return (
     <TextoLegal
       titulo="Política de privacidad"
-      resumen="Qué datos guarda la plataforma jurídica, para qué, dónde están y cómo ejercer tus derechos según la Ley 25.326 de protección de los datos personales."
+      resumen="Qué datos guarda A Término, para qué, dónde están y cómo ejercer tus derechos según la Ley 25.326 de protección de los datos personales."
       secciones={SECCIONES}
       enlaces={[
         { texto: 'Texto de la Ley 25.326 en InfoLEG', href: LEY },

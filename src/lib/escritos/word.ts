@@ -9,7 +9,7 @@ const CM = 567; // twips por centímetro
 export function documentoWord(sumilla: string, cuerpo: string): Document {
   const fuente = { font: 'Times New Roman', size: 24 };
   return new Document({
-    creator: 'Plataforma jurídica',
+    creator: 'A Término',
     title: sumilla,
     styles: { default: { document: { run: fuente, paragraph: { spacing: { line: 360 } } } } },
     sections: [

@@ -37,7 +37,7 @@ async function prepararFactor(inscribir: boolean): Promise<{ factorId: string; a
   }
   const r = await supabase.auth.mfa.enroll({
     factorType: 'totp',
-    issuer: 'Plataforma jurídica',
+    issuer: 'A Término',
     friendlyName: `App autenticadora ${new Date().toISOString().slice(0, 19)}`,
   });
   if (r.error) throw r.error;
