@@ -70,6 +70,13 @@ export const numeroOficial = (normaId: string, numero: string) => (normaId === '
 /** Sin la nota de renumeración, que trae otro número de artículo. */
 export const textoDelArticulo = (t: string) => t.replace(/^\(ex art[ií]culo[^)]*\)\.?\s*/i, '').replace(/\s*NOTA DE REDACCI[\s\S]*$/, '').trim();
 
+/** Varios códigos no traen epígrafe y el título es la primera oración: «Citación del testigo. 396.1…». */
+export function tituloDelArticulo(a: { epigrafe: string | null; texto_vigente: string | null }): string {
+  if (a.epigrafe) return a.epigrafe;
+  const primera = textoDelArticulo(a.texto_vigente ?? '').split(/[.\n]/)[0];
+  return primera.length <= 120 ? primera : '';
+}
+
 export type FuenteDelRecurso = { cita: string; texto: string; vigencia?: string };
 
 export type DatosDelRecurso = {
@@ -154,6 +161,27 @@ export function pedidoDelRecurso(d: DatosDelRecurso, lugar: string): string {
 
 const NOMBRA_NORMA = /\b(?:arts?\.|art[ií]culos?)\s*\d+|\b(?:ley|decreto(?:-ley)?|acordada)\s+(?:provincial\s+|nacional\s+)?(?:n[.º°]*\s*)*\d[\d./]*|\bFallos:?\s*\d+/gi;
 
+/** «Ley provincial N.º 147 — Código Procesal…» queda «Ley provincial N.º 147». */
+const nombreCorto = (norma: string) => norma.split(' — ').find((x) => /^(?:Ley|Decreto)\b/.test(x)) ?? norma;
+
+/** Junta los artículos de una misma norma. El nombre completo va solo la primera vez que aparece en el escrito. */
+function juntarCitas(citas: string[], nombradas: Set<string>): string {
+  const porNorma = new Map<string, string[]>();
+  for (const c of new Set(citas)) {
+    const i = c.lastIndexOf(', art. ');
+    const [norma, articulo] = i < 0 ? [c, ''] : [c.slice(0, i), c.slice(i + 7)];
+    porNorma.set(norma, [...(porNorma.get(norma) ?? []), ...(articulo ? [articulo] : [])]);
+  }
+  return [...porNorma]
+    .map(([norma, arts]) => {
+      const nombre = nombradas.has(norma) ? nombreCorto(norma) : norma;
+      nombradas.add(norma);
+      if (!arts.length) return nombre;
+      return arts.length === 1 ? `${nombre}, art. ${arts[0]}` : `${nombre}, arts. ${arts.slice(0, -1).join(', ')} y ${arts.at(-1)}`;
+    })
+    .join('; ');
+}
+
 const plano = (t: string) => t.replace(/\s+/g, ' ').toLowerCase();
 
 /**
@@ -165,6 +193,7 @@ export function controlarRecurso(s: { sumilla: string; cuerpo: string; avisos: s
   const dicho = plano(delAbogado);
   const sueltas = [...new Set([...`${s.sumilla}\n${s.cuerpo}`.matchAll(NOMBRA_NORMA)].map((m) => m[0]))].filter((x) => !dicho.includes(plano(x)));
   if (sueltas.length) avisos.push(`Confirmá: el escrito nombra ${sueltas.map((x) => `«${x}»`).join(', ')} sin una fuente de la Biblioteca. Controlalo o borralo.`);
+  const nombradas = new Set<string>();
   const citar = (t: string) =>
     t
       .replace(/https?:\/\/\S+/gi, '')
@@ -176,7 +205,7 @@ export function controlarRecurso(s: { sumilla: string; cuerpo: string; avisos: s
           if (!f) avisos.push('La IA marcó una cita que no está entre las fuentes: completala o borrala.');
           return f ? f.cita : '[completar: cita]';
         });
-        return `(${[...new Set(citas)].join('; ')})${/\s$/.test(grupo) ? ' ' : ''}`;
+        return `(${juntarCitas(citas, nombradas)})${/\s$/.test(grupo) ? ' ' : ''}`;
       })
       .replace(/ +([.,;:])/g, '$1')
       .trim();

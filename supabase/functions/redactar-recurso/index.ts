@@ -26,6 +26,7 @@ import {
   numeroOficial,
   pedidoDelRecurso,
   textoDelArticulo,
+  tituloDelArticulo,
   type FuenteDelRecurso,
   type TipoRecurso,
 } from '../_shared/recursos.ts';
@@ -33,7 +34,9 @@ import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
 import { notaDeVigencia } from '../_shared/vigencia.ts';
 
 /** Artículos del mismo código que se suman por lo que cuenta el abogado (por ejemplo, los de la prueba de testigos). */
-const DEL_CASO = 5;
+const DEL_CASO = 8;
+/** El título dice de qué trata el artículo: pesa más que una palabra suelta en uno largo. */
+const POR_TITULO = { de: tituloDelArticulo, peso: 2.5 };
 /** De los papeles del caso entra menos que en una demanda: el escrito es corto. */
 const TOPE_DOCUMENTOS = { documento: 12_000, total: 24_000 };
 
@@ -120,7 +123,7 @@ async function buscarFuentes(admin: SupabaseClient, tipo: TipoRecurso, regla: un
   // Sin los del recurso, los demás no alcanzan para fundarlo: mejor decir que no hay fuente.
   if (!fijos.length) return [];
   const aparte = new Set([...f.articulos, ...(f.apelacion ?? [])]);
-  const elegidos = [...fijos, ...elegirArticulos(todos.filter((a) => !aparte.has(a.id)), caso, DEL_CASO)];
+  const elegidos = [...fijos, ...elegirArticulos(todos.filter((a) => !aparte.has(a.id)), caso, DEL_CASO, POR_TITULO)];
   return elegidos.map((a) => ({
     cita: `${a.biblioteca_normas?.titulo ?? a.norma_id}, art. ${numeroOficial(a.norma_id, a.numero)}`,
     texto: [a.epigrafe, textoDelArticulo(a.texto_vigente!)].filter(Boolean).join('. '),
