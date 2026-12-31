@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { leerCaratula, mismoNombre, mismoNumero, movimientoDeCedula, tipoDeCliente, tituloDeCaso } from './expediente';
+import { leerCaratula, mismoNombre, mismoNumero, movimientoDeCedula, tipoDeCliente, tituloDeCaso, yaAgendado } from './expediente';
 import type { LecturaCedula } from './lectura';
 
 // Partes inventadas.
@@ -43,4 +43,14 @@ test('el movimiento lleva qué se notificó; si es largo, el resto va en la desc
   assert.ok(largo.titulo.length <= 90 && largo.titulo.endsWith('…'));
   assert.ok(largo.descripcion);
   assert.equal(l('').titulo, 'Notificación');
+});
+
+test('avisa si el expediente ya tiene ese vencimiento, aunque sea con otra fecha', () => {
+  const nuevo = { titulo: 'Contestar la demanda', fecha: '2027-02-16', plazo_dias: 10, norma: 'Ley 147 (TDF), art. 431.1. Cómputo: Ley 147 (TDF), art. 168' };
+  const v = (mas: object) => ({ ...nuevo, fecha: '2027-02-12', expediente_id: 'e1' as string | null, cumplido: false, ...mas });
+  const delAnalisis = v({ titulo: 'Presentar la contestación', norma: 'Ley 147 (TDF), art. 431.1', expediente_id: null });
+  assert.equal(yaAgendado(nuevo, [delAnalisis], 'e1'), delAnalisis);
+  const propio = v({});
+  assert.equal(yaAgendado(nuevo, [delAnalisis, propio], 'e1'), propio);
+  assert.equal(yaAgendado(nuevo, [v({ cumplido: true }), v({ expediente_id: 'e2' }), v({ titulo: 'Otro', plazo_dias: 5 })], 'e1'), null);
 });

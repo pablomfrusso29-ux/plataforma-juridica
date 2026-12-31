@@ -1,6 +1,6 @@
 import 'react-native-url-polyfill/auto';
 
-import { createClient } from '@supabase/supabase-js';
+import { createClient, isAuthSessionMissingError } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
 import { almacenSeguro } from './almacenSeguro';
@@ -20,6 +20,16 @@ export const supabase = createClient(url ?? 'http://localhost', clave ?? 'sin-cl
     detectSessionInUrl: false,
   },
 });
+
+/**
+ * true si la sesión guardada ya no existe en el servidor (por ejemplo, porque se
+ * cerró desde otra pestaña). Supabase la borra también de acá y la app vuelve al
+ * ingreso. Sin conexión no se sabe, y sigue como está.
+ */
+export async function sesionCerrada(): Promise<boolean> {
+  const { error } = await supabase.auth.getUser();
+  return isAuthSessionMissingError(error);
+}
 
 // En celular, refresca la sesión solo mientras la app está en primer plano.
 if (Platform.OS !== 'web') {

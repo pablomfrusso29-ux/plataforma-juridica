@@ -1,8 +1,10 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { AppState } from 'react-native';
+
 import { estadoDosPasos, type DosPasos } from './dosPasos';
-import { supabase } from './supabase';
+import { sesionCerrada, supabase } from './supabase';
 
 type EstadoAuth = {
   sesion: Session | null;
@@ -51,9 +53,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Supabase pide no llamarlo dentro de este aviso, porque se traba: va después.
       setTimeout(() => aplicar(nueva), 0);
     });
+    // Al abrir la app y al volver a ella: si la sesión se cerró en otro lado, va al ingreso.
+    const revisar = () => sesionCerrada().catch(() => false);
+    void revisar();
+    const alVolver = AppState.addEventListener('change', (estado) => {
+      if (estado === 'active') void revisar();
+    });
     return () => {
       ultimo = Infinity;
       data.subscription.unsubscribe();
+      alVolver.remove();
     };
   }, []);
 
