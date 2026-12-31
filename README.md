@@ -467,8 +467,7 @@ La función `analizar-consulta` (`supabase/functions/analizar-consulta/index.ts`
 trabaja siempre desde el servidor. Los problemas de la consulta se separan con
 Claude Haiku 5.5 (`MODELO_PROBLEMAS`). El tablero se arma también con Haiku, o
 con Sonnet 5.6 si el abogado toca «Análisis profundo» (`modelo: 'sonnet'` en
-la acción `tablero`). Las contestaciones de demanda, las cartas documento o
-telegramas y las notas se redactan con Sonnet 5.6, y los demás escritos con Opus
+la acción `tablero`). Los escritos se redactan con Sonnet 5.6
 (`_shared/modelo-de-escritos.ts`); lo demás usa Claude Opus 5.5. Para que los pedidos queden
 por debajo de los 100.000 tokens, donde Haiku cuesta la quinta parte, el primer
 paso dice qué regímenes especiales toca el problema (`REGIMENES`) y se leen
