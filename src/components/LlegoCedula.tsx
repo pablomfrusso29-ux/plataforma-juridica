@@ -199,10 +199,11 @@ function Flujo({
   const sinSaber = sugerida && !deOtra && !tipoProceso && respuestas.length > 1 && !respuestas.some((r) => r.caratula?.test(caratula));
   const respuesta = respuestaElegida ?? (!tipo ? 0 : sinSaber ? -1 : deOtra ? respuestaSegura(tipo, tipoProceso, caratula) : respuestaInicial(tipo, proceso, tipoProceso, caratula));
   const opcionesTipo = respuestas[respuesta]?.opciones ?? [];
-  const judicial = deOtra && plazo.regimen.tipoDias === 'habiles_judiciales' && !tipo?.administrativa;
-  const elegirQueFecha = judicial && electronica && preguntaQueFecha(plazo.regimen.jurisdiccion);
+  const judicial = !tipo?.administrativa && (deOtra ? plazo.regimen.tipoDias === 'habiles_judiciales' : jurisdiccion === 'tdf' && proceso !== 'administrativo');
+  const deJusticia = deOtra ? plazo.regimen.jurisdiccion : 'tdf';
+  const elegirQueFecha = judicial && electronica && preguntaQueFecha(deJusticia);
   const corre = judicial
-    ? desdeCuandoCorre({ jurisdiccion: plazo.regimen.jurisdiccion, fecha: leerFecha(fecha), electronica, queFecha, hoy })
+    ? desdeCuandoCorre({ jurisdiccion: deJusticia, fecha: leerFecha(fecha), electronica, queFecha, hoy, caratula })
     : { fecha: leerFecha(fecha) ?? '', avisos: [] as string[] };
   /** Desde cuándo corre el plazo: en las electrónicas no siempre es el día que se cargó. */
   const notificacion = 'falta' in corre ? null : corre.fecha || null;

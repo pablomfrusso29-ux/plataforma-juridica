@@ -268,3 +268,9 @@ test('electrónica en otra provincia: la regla de la provincia o, si no está ca
   assert.ok(!con(resultado.avisos).includes(AVISO_ELECTRONICA_DE_OTRA));
   assert.ok(con([]).includes(AVISO_ELECTRONICA_DE_OTRA));
 });
+
+test('Tierra del Fuego: el aviso de la electrónica sin regla queda solo para la vía administrativa', () => {
+  const avisos = (proceso: Proceso, tipo: string) => propuesta(proceso, tipo, { electronica: true, dias: 5 }).avisos;
+  assert.ok(!avisos('civil', 'resolucion').includes(AVISO_ELECTRONICA_DE_OTRA));
+  assert.ok(avisos('administrativo', 'acto').includes(AVISO_ELECTRONICA_DE_OTRA));
+});

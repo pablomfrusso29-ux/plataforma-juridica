@@ -73,12 +73,9 @@ const txt = (v: unknown) => (typeof v === 'string' ? v.replace(/[\p{Cc}\p{Co}\p{
 export const AVISO_FECHA =
   'Confirmá la fecha de notificación con la constancia del diligenciamiento antes de agendar: la IA puede leer mal una fecha.';
 
-export const AVISO_ELECTRONICA =
-  'Notificación electrónica: el momento en que se tiene por notificada lo fija la reglamentación del Superior Tribunal de Justicia de Tierra del Fuego, que la app todavía no tiene cargada. Verificalo antes de tomar esta fecha.';
-
-/** Fuera de Tierra del Fuego: la app no tiene cargada la reglamentación, así que no cita ninguna. */
+/** Donde la app no tiene cargada la reglamentación (la Ciudad y la vía administrativa), no cita ninguna. */
 export const AVISO_ELECTRONICA_DE_OTRA =
-  'Notificación electrónica: la app no tiene cargada la regla de esa provincia que fija cuándo se tiene por notificada. Verificala antes de tomar esta fecha.';
+  'Notificación electrónica: la app no tiene cargada la regla que fija cuándo se tiene por notificada. Verificala antes de tomar esta fecha.';
 
 export const AVISO_COMUN =
   'Si el plazo es común a varias partes, corre desde la última notificación (Ley 147, art. 168).';
@@ -123,8 +120,6 @@ export function interpretarLectura(ia: LecturaIA, hoy: string): LecturaCedula {
   const leida = ia.jurisdiccion && tienePlazos(ia.jurisdiccion) ? ia.jurisdiccion : null;
   const jurisdiccion = leida ?? otra?.regimen.jurisdiccion ?? (regla ? 'tdf' : null);
   if (!regla && !otra && !txt(ia.plazo_en_documento)) avisos.push('La cédula no dice el plazo. Controlalo en la resolución antes de agendar.');
-
-  if (ia.medio === 'electronica') avisos.push(AVISO_ELECTRONICA);
 
   const datos = [
     { etiqueta: 'Tribunal u organismo', valor: txt(ia.tribunal) },
@@ -198,5 +193,5 @@ export const MAX_BYTES_CEDULA = 10 * 1024 * 1024;
 
 /** Los avisos que valen para el expediente: los que citan normas de Tierra del Fuego no van en otra provincia. */
 export function avisosPara(avisos: string[], esDeTdf: boolean): string[] {
-  return esDeTdf ? avisos : avisos.filter((a) => a !== AVISO_ELECTRONICA && a !== AVISO_COMUN);
+  return esDeTdf ? avisos : avisos.filter((a) => a !== AVISO_COMUN);
 }
