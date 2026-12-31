@@ -9,6 +9,7 @@ import { normalizar } from '../tesauro';
 import type { Cliente, EstadoExpediente, Expediente, RolParte, TipoCliente, TipoExpediente } from '../tipos';
 import { NOMBRE_ROL } from '../tipos';
 import { CAMPOS, NOMBRE_CAMPO, type Campo, type Mapa } from './columnas';
+import { direccionDe, portalDeLaDireccion } from './contenido';
 import type { Fila } from './planilla';
 
 export const MAX_CAUSAS = 1000;
@@ -82,6 +83,8 @@ export type Causa = {
   faltan: Campo[];
   /** Por qué no se vuelve a cargar. */
   repite: string | null;
+  /** El expediente que ya está cargado, si es ese. */
+  repiteId: string | null;
   cliente: { nombre: string; existe: boolean } | null;
   cargar: CausaParaCargar;
 };
@@ -164,7 +167,7 @@ const ADMINISTRATIVO = /ministerio|municipal|direccion (?:general|provincial|nac
 export function valoresDe(f: Fila, o: Pick<Opciones, 'mapa' | 'clienteUnico'>, editados: Partial<Valores> = {}): Valores {
   const v = Object.fromEntries(CAMPOS.map((c) => [c, ''])) as Valores;
   // Una fila corrida no se reparte: cada dato quedaría en la columna de al lado.
-  if (!f.corrida) o.mapa.forEach((c, k) => c && (v[c] = f.celdas[k] ?? ''));
+  if (!f.corrida) o.mapa.forEach((c, k) => c && c !== 'afuera' && (v[c] = c === 'enlace' ? (direccionDe(f, k) ?? '') : (f.celdas[k] ?? '')));
   if (!o.mapa.includes('cliente')) v.cliente = o.clienteUnico.trim();
   return { ...v, ...editados };
 }
@@ -174,6 +177,7 @@ export function revisar(filas: Fila[], o: Opciones, ya: YaCargado, r: Resuelto):
   const valores = filas.map((f) => valoresDe(f, o, r.ediciones[f.n]));
   const clientes = agruparClientes(valores, ya, r);
   const cargados = ya.expedientes.map((e) => ({
+    id: e.id,
     clave: claveDeNumero(e.numero ?? ''),
     j: e.jurisdiccion as Jurisdiccion | null,
     caratula: claveDeNombre(e.caratula),
@@ -217,7 +221,7 @@ export function revisar(filas: Fila[], o: Opciones, ya: YaCargado, r: Resuelto):
     const vence = fecha('vencimiento');
 
     // Dónde tramita
-    const jurisdiccion = v.jurisdiccion ? leerJurisdiccion(v.jurisdiccion) : o.jurisdiccion;
+    const jurisdiccion = v.jurisdiccion ? leerJurisdiccion(v.jurisdiccion) : (portalDeLaDireccion(v.enlace) ?? o.jurisdiccion);
     const { objeto, partes } = leerCaratula(v.caratula);
     const conExpediente = !!(v.numero || v.organismo || partes.length === 2 || objeto);
     if (conExpediente && !jurisdiccion) {
@@ -229,6 +233,7 @@ export function revisar(filas: Fila[], o: Opciones, ya: YaCargado, r: Resuelto):
 
     // Número
     let repite: string | null = null;
+    let repiteId: string | null = null;
     if (/^\d{2}\/\d{2}\/\d{4}$/.test(v.numero)) {
       const [, m, a] = v.numero.split('/');
       const probable = `${Number(m)}/${a}`;
@@ -251,8 +256,10 @@ export function revisar(filas: Fila[], o: Opciones, ya: YaCargado, r: Resuelto):
       const a = buscar(cargados);
       const b = buscar(vistos);
       if (!respondio) {
-        if (a.igual) repite = `Ya está cargada: ${a.igual.que}.`;
-        else if (b.igual) repite = `Es igual a la fila ${b.igual.n}.`;
+        if (a.igual) {
+          repite = `Ya está cargada: ${a.igual.que}.`;
+          repiteId = a.igual.id;
+        } else if (b.igual) repite = `Es igual a la fila ${b.igual.n}.`;
         else if (a.parecido || b.parecido) {
           problemas.push({
             campo: 'numero',
@@ -327,6 +334,8 @@ export function revisar(filas: Fila[], o: Opciones, ya: YaCargado, r: Resuelto):
         if (v[c] && !igual) sinLugar.push([NOMBRE_CAMPO[c], v[c]]);
       }
     }
+    // Sin expediente no hay dónde anotar movimientos.
+    if (!conExpediente) o.mapa.forEach((c, k) => c === 'historial' && f.celdas[k] && sinLugar.push([o.encabezados[k] || NOMBRE_CAMPO.historial, f.saltos?.[k] ?? f.celdas[k]]));
     if (f.corrida) sinLugar.push(['Como venía en la planilla', f.celdas.join(' | ')]);
     else o.mapa.forEach((c, k) => !c && f.celdas[k] && sinLugar.push([o.encabezados[k] || `Columna ${k + 1}`, f.celdas[k]]));
     f.celdas.slice(o.mapa.length).forEach((t) => !f.corrida && t && sinLugar.push(['Sin encabezado', t]));
@@ -356,6 +365,7 @@ export function revisar(filas: Fila[], o: Opciones, ya: YaCargado, r: Resuelto):
       avisos,
       faltan,
       repite,
+      repiteId,
       cliente: grupo ? { nombre: grupo.nombre, existe: !!grupo.cliente.id } : null,
       cargar: {
         cliente: grupo?.cliente.clave ?? '',

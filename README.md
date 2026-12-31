@@ -218,24 +218,28 @@ El paso se guarda en `expedientes.paso*` (migración `20270316000000_proximo_pas
 
 ## Importar causas
 
-Expedientes → «Importar planilla» (o Clientes → «Traer mis causas desde una planilla»). Lee Excel (.xlsx) y CSV en el dispositivo, sin IA y sin guardar el archivo; el .xls viejo se rechaza con la indicación de guardarlo como .xlsx. Hasta 10 MB y 1000 causas por vez.
+Expedientes → «Importar planilla» (o Clientes → «Traer mis causas desde una planilla»). Trae en una sola carga las causas de un estudio, su historial y los enlaces al portal, desde Excel (.xlsx) o CSV: el que ya usa el abogado o el que exporta otro sistema. Se lee en el dispositivo, sin IA y sin guardar el archivo. Hasta 10 MB, 1000 causas y 5000 movimientos por vez; el .xls viejo se rechaza con la indicación de guardarlo como .xlsx.
 
-1. **Columnas.** Reconoce cada una por su título y se puede corregir. Solo son obligatorios el cliente y la carátula. Hay una planilla modelo para bajar.
-2. **Revisión.** Separa las listas, las dudosas (una fecha que no existe, un número que Excel convirtió en fecha, una fila sin cliente) y las que ya estaban. Una dudosa no se carga hasta que se resuelve.
-3. **Carga.** Todo o nada, con la función `importar_causas`. «Deshacer» borra lo que entró, salvo los casos en los que ya se trabajó.
+1. **Hojas.** Propone qué trae cada una: causas, historial, las dos cosas o nada.
+2. **Columnas.** Las reconoce por el título y, si no alcanza, por el contenido (números, carátulas, fechas, juzgados, enlaces). Todo se corrige.
+3. **Revisión.** Separa lo listo, lo dudoso y lo que ya estaba. Lo dudoso no se carga hasta que se resuelve.
+4. **Carga.** Todo o nada, con `importar_planilla`. «Deshacer» borra lo que entró, salvo lo que ya se trabajó.
+
+El historial puede venir en una hoja aparte, en una hoja por causa (se reconoce por el nombre de la hoja o por lo que tiene arriba), en una fila por movimiento con los datos de la causa repetidos, o escrito en una celda o en varias columnas de la fila de la causa: en ese caso se separa por las fechas (`partirHistorial`).
 
 Reglas:
 
 - Lo que la planilla no trae queda como «falta». El rol del cliente se toma de la carátula solo cuando el cliente figura de un lado, y la pantalla lo avisa.
-- En un juicio importado, la fecha de inicio no cuenta como impulso: sin «Último impulso», queda sin semáforo. La columna «Último movimiento» tampoco cuenta hasta que se confirme.
-- Un cliente que ya existe se reutiliza y sus datos no se tocan. Un expediente repetido no se carga de nuevo.
-- Los vencimientos futuros entran con «(importado, sin controlar)». Los pasados, el monto, la etapa y las columnas no reconocidas van a una nota del caso.
+- En un juicio importado, la fecha de inicio no cuenta como impulso: sin «Último impulso», queda sin semáforo. Tampoco cuentan el «Último movimiento» ni los del historial, hasta que se confirmen.
+- Un cliente que ya existe se reutiliza y sus datos no se tocan. Un expediente o un movimiento repetido no se carga de nuevo; si solo se parece a otro del mismo día, se pregunta.
+- En una hoja de historial, el detalle, los montos y las columnas no reconocidas empiezan sin marcar. Los dictámenes y las notas internas, también. Las columnas con enlaces a sitios que no son un portal judicial quedan afuera.
+- El enlace se guarda en «Enlace en el portal» solo si es del portal de esa justicia y la causa no tenía uno. Se lee el destino del hipervínculo, no el texto de la celda.
+- Las fechas programadas y los vencimientos futuros entran con «(importado, sin controlar)».
+- En la hoja de causas, los vencimientos pasados, el monto, la etapa y las columnas no reconocidas van a una nota del caso.
 
-Código en `src/lib/importar/` y `src/components/importar/`. **Orden para publicar: la migración `20270317000000_importar_causas.sql` y después la app**; sin la migración, la pantalla avisa y no deja importar. Pruebas: `npm run test:importar` y `supabase/tests/99zzc-importar-causas.sql`. Capturas en `docs/capturas/importar-causas/`.
+Límites: una sola hoja de causas por carga (las demás se suben después, sin repetir), y los archivos adjuntos no se traen.
 
-## Seguimiento de cada vencimiento
-
-Al abrir un vencimiento se anota cuándo se pidió, cada vez que se reiteró y si cumplieron en parte (`src/components/SeguimientoDelPlazo.tsx`, `src/lib/seguimiento-plazos.ts`). «Cumplido» se marca con los botones de siempre y la fecha la anota un disparador. Si venció sin cumplirse, sugiere reiterar. En qué quedó se ve también en Hoy y en el expediente. Es distinto del «próximo paso», que es uno solo por juicio. Migración `20270318000000_seguimiento_de_vencimientos.sql` (prueba `supabase/tests/99zzd-seguimiento-de-vencimientos.sql`); sin ella la app anda igual, sin esa parte.
+Código en `src/lib/importar/` y `src/components/importar/`. **Orden para publicar: las migraciones `20270317000000_importar_causas.sql` y `20270319000000_importar_historial.sql`, y después la app**; sin ellas, la pantalla avisa y no deja importar. Pruebas: `npm run test:importar`, `supabase/tests/99zzc-importar-causas.sql` y `99zze-importar-historial.sql`. Capturas en `docs/capturas/importar-causas/`.
 
 ## Pegar proveído
 

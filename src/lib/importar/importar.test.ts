@@ -62,7 +62,7 @@ test('lee un Excel: textos compartidos, fechas, celdas salteadas y varias hojas'
 });
 
 test('la planilla modelo se lee de vuelta y todas sus columnas se reconocen', () => {
-  const [causas, ejemplo] = [leerPlanilla(escribirXlsx(planillaModelo()), 'm.xlsx')[0], leerPlanilla(escribirXlsx(planillaModelo()), 'm.xlsx')[1]];
+  const [causas, ejemplo] = [leerPlanilla(escribirXlsx(planillaModelo()), 'm.xlsx')[0], leerPlanilla(escribirXlsx(planillaModelo()), 'm.xlsx')[2]];
   assert.equal(causas.filas.length, 1);
   const r = reconocer(ejemplo.filas);
   assert.ok(r.mapa.every(Boolean));
