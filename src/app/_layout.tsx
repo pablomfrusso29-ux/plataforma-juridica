@@ -4,11 +4,12 @@ import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { puedeEntrar } from '@/lib/dosPasos';
 
 SplashScreen.preventAutoHideAsync();
 
 function Navegacion() {
-  const { sesion, cargando } = useAuth();
+  const { sesion, dosPasos, cargando } = useAuth();
 
   useEffect(() => {
     if (!cargando) SplashScreen.hideAsync();
@@ -16,12 +17,20 @@ function Navegacion() {
 
   if (cargando) return null;
 
+  // Adónde ir cuando una pantalla deja de estar disponible: al entrar, al salir y al faltar el código.
+  const entra = !!sesion && puedeEntrar(dosPasos);
+  const donde = entra ? '(app)' : sesion ? 'dos-pasos' : 'ingresar';
+
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={!!sesion}>
+      <Stack.Protected guard={entra} redirectTo={donde}>
         <Stack.Screen name="(app)" />
       </Stack.Protected>
-      <Stack.Protected guard={!sesion}>
+      {/* Con contraseña y sin el código es la única que se abre; también se llega desde Cuenta para activarla. */}
+      <Stack.Protected guard={!!sesion} redirectTo={donde}>
+        <Stack.Screen name="dos-pasos" />
+      </Stack.Protected>
+      <Stack.Protected guard={!sesion} redirectTo={donde}>
         <Stack.Screen name="ingresar" />
       </Stack.Protected>
       {/* Pública, con o sin sesión. */}
