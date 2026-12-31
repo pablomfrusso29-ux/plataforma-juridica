@@ -99,7 +99,7 @@ export function SubirCedula({
           <View style={{ gap: 2 }}>
             <Rotulo>Fecha de notificación leída</Rotulo>
             <Text style={{ fontSize: 14, color: color.texto }}>
-              {lectura.fechaNotificacion ? formatoCorto(lectura.fechaNotificacion) : 'No se pudo leer'}
+              {lectura.fechaNotificacion ? formatoCorto(lectura.fechaNotificacion) : lectura.fechaDisponible ? `Quedó disponible el ${formatoCorto(lectura.fechaDisponible)}` : 'No se pudo leer'}
               {lectura.fechaEmision ? ` (cédula emitida el ${formatoCorto(lectura.fechaEmision)})` : ''}
             </Text>
           </View>
@@ -111,6 +111,11 @@ export function SubirCedula({
                 <TextoSuave chico>Plazo que menciona la cédula: {lectura.plazoEnDocumento}</TextoSuave>
               ) : null}
             </View>
+          ) : null}
+          {!esDeTdf && lectura.reglaDeOtra ? (
+            <TextoSuave chico>
+              Plazo propuesto: {lectura.reglaDeOtra.titulo}. {lectura.porQueRegla}
+            </TextoSuave>
           ) : null}
           {lectura.regla && esDeTdf ? (
             <TextoSuave chico>

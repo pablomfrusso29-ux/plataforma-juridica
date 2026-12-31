@@ -3,6 +3,8 @@
 // poder probarlo con node.
 
 import { aISO, desdeISO } from '../plazos/fechas';
+import { tienePlazos, type JurisdiccionConPlazos } from '../plazos/jurisdicciones';
+import { buscarPlazo } from '../plazos/regimenes';
 import { REGLAS, type Fuero, type Regla } from '../plazos/reglas';
 
 export type MedioNotificacion = 'cedula_papel' | 'electronica' | 'otro' | 'no_se_sabe';
@@ -12,6 +14,9 @@ export type LecturaIA = {
   es_notificacion: boolean;
   medio: MedioNotificacion;
   fecha_notificacion: string;
+  /** Solo en las electrónicas. Falta en la versión anterior de la función. */
+  fecha_disponible?: string;
+  jurisdiccion?: string;
   fecha_emision: string;
   tribunal: string;
   caratula: string;
@@ -28,8 +33,15 @@ export type LecturaIA = {
 /** Lo que usa «Llegó una cédula»: validado contra las reglas y el calendario. */
 export type LecturaCedula = {
   fechaNotificacion: string | null;
+  /** Día en que la electrónica quedó disponible, si el documento lo dice. */
+  fechaDisponible: string | null;
   fechaEmision: string | null;
+  /** De qué justicia es. Null si no se sabe. */
+  jurisdiccion: JurisdiccionConPlazos | null;
+  /** Plazo de Tierra del Fuego que encaja. */
   regla: Regla | null;
+  /** Plazo de otra jurisdicción que encaja, con el régimen al que pertenece. */
+  reglaDeOtra: { id: string; titulo: string; regimenId: string } | null;
   fuero: Fuero | null;
   electronica: boolean;
   datos: { etiqueta: string; valor: string }[];
@@ -41,14 +53,6 @@ export type LecturaCedula = {
   fragmentos: string[];
   avisos: string[];
 };
-
-/**
- * Reglas que se mandan al servidor para que la IA elija una (no calcula nada).
- * Los plazos de la Administración para resolver no nacen de una cédula.
- */
-export function reglasParaLeer(): { id: string; fuero: Fuero; titulo: string; desde: string }[] {
-  return REGLAS.filter((r) => !r.obligado).map((r) => ({ id: r.id, fuero: r.fuero, titulo: r.titulo, desde: r.desde }));
-}
 
 function fechaValida(v: string | undefined | null): string | null {
   const t = (v ?? '').trim();
@@ -90,11 +94,18 @@ export function interpretarLectura(ia: LecturaIA, hoy: string): LecturaCedula {
     avisos.push('La fecha de notificación leída es posterior a hoy. Cargala a mano.');
     fechaNotificacion = null;
   }
-  if (!fechaNotificacion) avisos.push('No se pudo leer la fecha de notificación.');
+  let fechaDisponible = ia.medio === 'electronica' ? fechaValida(ia.fecha_disponible) : null;
+  if (fechaDisponible && fechaDisponible > hoy) fechaDisponible = null;
+  if (!fechaNotificacion && !fechaDisponible) avisos.push('No se pudo leer la fecha de notificación.');
   const fechaEmision = fechaValida(ia.fecha_emision);
 
   const regla = REGLAS.find((r) => r.id === ia.regla_id) ?? null;
-  if (!regla) avisos.push('Ningún plazo cargado encaja con seguridad. Elegilo vos o usá «Otro plazo».');
+  const otra = regla ? null : buscarPlazo(ia.regla_id);
+  const reglaDeOtra = otra ? { id: otra.regla.id, titulo: otra.regla.titulo, regimenId: otra.regimen.id } : null;
+  // Si el plazo es de una justicia y la cédula de otra, algo se leyó mal: manda la cédula.
+  const leida = ia.jurisdiccion && tienePlazos(ia.jurisdiccion) ? ia.jurisdiccion : null;
+  const jurisdiccion = leida ?? otra?.regimen.jurisdiccion ?? (regla ? 'tdf' : null);
+  if (!regla && !otra) avisos.push('Ningún plazo cargado encaja con seguridad. Elegilo vos o usá «Otro plazo».');
 
   if (ia.medio === 'electronica') avisos.push(AVISO_ELECTRONICA);
   if (txt(ia.observaciones)) avisos.push(`Observaciones de la lectura: ${txt(ia.observaciones)}`);
@@ -108,15 +119,18 @@ export function interpretarLectura(ia: LecturaIA, hoy: string): LecturaCedula {
 
   return {
     fechaNotificacion,
+    fechaDisponible,
     fechaEmision,
+    jurisdiccion,
     regla,
-    fuero: regla?.fuero ?? null,
+    reglaDeOtra,
+    fuero: regla?.fuero ?? (reglaDeOtra ? 'civil' : null),
     electronica: ia.medio === 'electronica',
     datos,
     expediente: { caratula: txt(ia.caratula), numero: txt(ia.numero_expediente), organismo: txt(ia.tribunal) },
     queSeNotifica: txt(ia.que_se_notifica),
     plazoEnDocumento: txt(ia.plazo_en_documento),
-    porQueRegla: regla ? txt(ia.por_que_regla) : '',
+    porQueRegla: regla || reglaDeOtra ? txt(ia.por_que_regla) : '',
     fragmentos: Array.isArray(ia.fragmentos) ? ia.fragmentos.map(txt).filter(Boolean).slice(0, 6) : [],
     avisos: [...avisos, AVISO_FECHA, AVISO_COMUN],
   };
