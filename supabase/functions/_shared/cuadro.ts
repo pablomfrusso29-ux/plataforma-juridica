@@ -3,6 +3,8 @@
 // qué parte de ella no tiene respuesta sin tener que creerle a la IA. Lo usan la
 // app y el servidor.
 
+import { normasNombradas, plano } from './normas-nombradas.ts';
+
 export type Postura = 'niega' | 'reconoce' | 'discute';
 export type Peso = 'decisivo' | 'importante' | 'menor';
 export type Tramo = { pagina: number | null; texto: string };
@@ -88,24 +90,6 @@ export function partirDemanda(texto: string): Tramo[] {
 
 /** La demanda como la lee la IA: cada tramo con su número. */
 export const demandaNumerada = (tramos: Tramo[]) => tramos.map((t, i) => `[T${i + 1}] ${t.texto}`).join('\n');
-
-const plano = (t: string) =>
-  una(t)
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-
-/** Los artículos y las leyes que nombra un texto, sin puntos de miles. */
-function normasNombradas(t: string): string[] {
-  const x = plano(t.replace(/(\d)\.(\d{3})/g, '$1$2'));
-  const salida: string[] = [];
-  for (const [, tipo, resto] of x.matchAll(/\b(arts?|articulos?|ley|leyes|decretos?|dec) ((?:(?:n|nro|y|e|a|bis|ter|quater|inc|inciso|[a-z]|\d+) ?)+)/g)) {
-    for (const [n] of resto.matchAll(/\d+/g)) salida.push(`${tipo.startsWith('art') ? 'art' : 'ley'} ${n}`);
-  }
-  return salida;
-}
 
 type SalidaDeOpcion = { postura: string; respuesta: string };
 

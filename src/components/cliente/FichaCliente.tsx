@@ -12,7 +12,6 @@ import { cuidadosDelCliente } from '@/lib/avisosCliente';
 import { asuntosDelCliente, otrasConsultas } from '@/lib/asuntos';
 import { sucesosDelCaso, type CasoDeLista, type ConsultaDeLista } from '@/lib/clientes';
 import { borrarCliente, clienteConPendientes, honorariosDeCliente, paraContactar } from '@/lib/datos';
-import { empezarCaso } from '@/lib/empezar-caso';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
 import { numeroDeWhatsApp } from '@/lib/mensajeCliente';
 import { mesDe, nombreMes, resumenDelMes } from '@/lib/honorarios';
@@ -21,6 +20,7 @@ import { useCarga } from '@/lib/useCarga';
 
 import { CuidadoAlContactar } from './CuidadoAlContactar';
 import { FilaAsunto } from './FilaAsunto';
+import { QueEmpezar } from './QueEmpezar';
 
 export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBorrar: () => void }) {
   const { datos, error, cargando, recargar } = useCarga(async () => {
@@ -92,23 +92,14 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
             <Boton titulo="Llamar" icono="llamar" variante="secundario" chico onPress={() => contactar(`tel:${telefono}`)} />
           ) : null}
           <Boton
-            titulo="Empezar un caso"
+            titulo="Empezar caso o contrato"
             icono="sumar"
             chico
-            cargando={empezando}
-            onPress={async () => {
-              setEmpezando(true);
-              setErrorAccion(null);
-              try {
-                await empezarCaso(clienteId);
-              } catch (e) {
-                setErrorAccion(e instanceof Error ? e.message : String(e));
-              }
-              setEmpezando(false);
-            }}
+            onPress={() => setEmpezando(true)}
           />
         </>
       }>
+      {empezando ? <QueEmpezar clienteId={clienteId} onCerrar={() => setEmpezando(false)} /> : null}
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
       {frenado?.clienteId === clienteId ? (
         <CuidadoAlContactar
@@ -121,10 +112,10 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
         />
       ) : null}
 
-      <Lista titulo="Sus casos">
+      <Lista titulo="Sus casos y contratos">
         {abiertos.length === 0 ? (
           <Fila>
-            <TextoSuave>No hay casos abiertos. Tocá «Empezar un caso» y cargá la entrevista.</TextoSuave>
+            <TextoSuave>No hay casos abiertos. Tocá «Empezar caso o contrato».</TextoSuave>
           </Fila>
         ) : null}
         {abiertos.map((a) => (

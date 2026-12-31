@@ -728,6 +728,17 @@ Los datos del caso salen de tres lugares, en este orden: los papeles, la entrevi
 
 Los casos anteriores se ven como antes hasta que se vuelven a leer. Para publicarlo: migración `20270313000000_datos_de_los_papeles.sql`, después `analizar-consulta`, `cuadro-demanda` y `redactar-escrito`, y al final la app. Pruebas: `npm run test:tablero` y `supabase/tests/99zz-datos-de-los-papeles.sql`. Capturas en `docs/capturas/papeles-y-revision/`.
 
+## Lo que mandó el cliente y revisar un contrato
+
+Desde la ficha del cliente, desde Hoy o compartiendo desde WhatsApp se cargan audios, fotos, PDF y un mensaje. La función `revisar-contrato` los lee y propone qué pide el cliente; el abogado lo confirma y, si es un contrato, a quién representa. Recién ahí se revisa.
+
+- **La revisión** pone un color a cada cláusula, desde la parte que se representa: riesgosa, a negociar, falta o correcta. Una primera llamada (Haiku) elige los artículos del índice y la segunda (Sonnet) revisa con su texto vigente. Solo puede citar esos: si nombra otra norma, la app avisa que hay que controlarla. Si una parte del contrato no quedó en ninguna cláusula, también se avisa.
+- **La salida**: el abogado corrige, acepta o deja cada cambio. Baja un Word con control de cambios, que lleva el texto pero no el formato del original, y un mensaje para el cliente. Nada se manda solo.
+- **Límites**: 60 páginas, 30 de ellas escaneadas. Los Word todavía no se leen: hay que guardarlos como PDF.
+- **Costo medido el 31/12/2026**: un contrato de dos o tres hojas, US$ 0,13; uno de treinta cláusulas, US$ 0,28; cada hoja en foto, US$ 0,01.
+
+Reglas en `_shared/contrato.ts`, pedidos a la IA en `revisar-contrato/ia.ts`, estado en la tabla `contratos`. Para publicarlo: migración `20270315000000_revisar_contratos.sql`, después `npx supabase functions deploy revisar-contrato --no-verify-jwt` (controla la sesión adentro) y al final la app, que ya consulta la tabla. Pruebas: `npm run test:clientes` y `supabase/tests/99zza-revisar-contratos.sql`. Capturas en `docs/capturas/contratos/`.
+
 ## Controles antes de subir cambios
 
 ```bash

@@ -49,6 +49,8 @@ export type Asunto = {
   caso: CasoDeLista | null;
   /** El recorrido de cinco pasos. Sin él (un caso cargado a mano) se abre la carpeta. */
   recorrido: { consultaId: string; problemaId: string | null } | null;
+  /** Lo que mandó el cliente o la revisión de su contrato: se abre en su propia pantalla. */
+  contrato?: { consultaId: string };
   via: Via | null;
   /** «Paso 3 de 5 · Reunir», o la etapa si no tiene recorrido. */
   paso: string;
@@ -77,6 +79,14 @@ export function asuntosDelCliente(c: Pick<ClienteDeLista, 'casos' | 'consultas'>
   return [...deCasos, ...deConsultas].sort((a, b) => compararProximos(a.proximo, b.proximo));
 }
 
+const PASO_DEL_CONTRATO: Record<NonNullable<ConsultaDeLista['contratos']>['estado'], string> = {
+  leyendo: 'Leyendo lo que mandó',
+  leido: 'Falta confirmar qué pide',
+  revisando: 'Revisando el contrato',
+  listo: 'Contrato revisado',
+  error: 'No se pudo terminar',
+};
+
 function armar(caso: CasoDeLista | null, consulta: ConsultaDeLista | null, problemas: ProblemaDeLista[], proximo: Proximo): Asunto {
   const problema = problemas.find(estaConfirmado) ?? problemas[0] ?? null;
   const comun = {
@@ -87,6 +97,18 @@ function armar(caso: CasoDeLista | null, consulta: ConsultaDeLista | null, probl
     proximo,
     ultimo: caso ? sucesosDelCaso(caso)[0].fecha : consulta!.fecha,
   };
+  if (consulta?.contratos) {
+    const { estado, representa } = consulta.contratos;
+    return {
+      ...comun,
+      recorrido: null,
+      contrato: { consultaId: consulta.id },
+      via: representa ? 'contratos' : comun.via,
+      paso: PASO_DEL_CONTRATO[estado],
+      tono: estado === 'listo' ? 'ok' : 'primario',
+      documentos: 0,
+    };
+  }
   if (!consulta) return { ...comun, recorrido: null, paso: nombreDeEtapa(caso!), tono: 'neutro', documentos: 0 };
 
   const escritos = problemas.flatMap((p) => p.problema_escritos);
@@ -114,6 +136,12 @@ function armar(caso: CasoDeLista | null, consulta: ConsultaDeLista | null, probl
 /** Lo que sigue en una consulta que todavía no abrió un caso. */
 function proximoDeConsulta(q: ConsultaDeLista): Proximo {
   const base = { fecha: null, urgente: false, dias: null, norma: null };
+  if (q.contratos) {
+    const { estado, representa } = q.contratos;
+    if (estado === 'leyendo' || estado === 'revisando') return { grupo: 'espera', titulo: estado === 'leyendo' ? 'La IA está leyendo lo que mandó' : 'La IA está revisando el contrato', cuando: '', ...base };
+    if (estado === 'listo') return { grupo: 'hacer', titulo: 'Decidir los cambios y mandárselos', cuando: '', ...base };
+    return { grupo: 'hacer', titulo: estado === 'error' ? 'Probar de nuevo' : representa ? 'Revisar el contrato' : 'Confirmar qué pide', cuando: '', ...base };
+  }
   const n = q.problemas.filter((p) => p.estado === 'propuesto').length;
   if (q.analisis_estado === 'generando') return { grupo: 'espera', titulo: 'La IA está leyendo el relato', cuando: '', ...base };
   if (n > 0) return { grupo: 'hacer', titulo: n === 1 ? 'Validar el problema' : `Validar los ${n} problemas`, cuando: '', ...base };
@@ -122,7 +150,7 @@ function proximoDeConsulta(q: ConsultaDeLista): Proximo {
 
 /** Las consultas a las que no se llega tocando ningún asunto. */
 export function otrasConsultas(c: Pick<ClienteDeLista, 'consultas'>, asuntos: Asunto[]): ConsultaDeLista[] {
-  const abiertas = new Set(asuntos.map((a) => a.recorrido?.consultaId));
+  const abiertas = new Set(asuntos.map((a) => a.recorrido?.consultaId ?? a.contrato?.consultaId));
   return c.consultas.filter((q) => !abiertas.has(q.id));
 }
 

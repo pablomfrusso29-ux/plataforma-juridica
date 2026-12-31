@@ -18,6 +18,8 @@ export type ConsultaDeLista = Pick<Consulta, 'id' | 'titulo' | 'fecha' | 'analis
   problemas: (Pick<Problema, 'id' | 'estado' | 'caso_id' | 'camino' | 'tablero_estado' | 'documentos' | 'documentos_recibidos'> & {
     problema_escritos: Pick<Presentacion, 'presentado_el'>[];
   })[];
+  /** Si lo que mandó el cliente se está leyendo o es un contrato para revisar. `representa` falta hasta que el abogado lo confirma. */
+  contratos?: { estado: 'leyendo' | 'leido' | 'revisando' | 'listo' | 'error'; representa: string | null } | null;
 };
 
 export type ClienteDeLista = Cliente & { casos: CasoDeLista[]; consultas: ConsultaDeLista[] };
