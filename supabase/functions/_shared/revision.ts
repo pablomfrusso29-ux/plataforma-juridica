@@ -79,8 +79,8 @@ export function puntosDeRevision(d: {
     const clase = claseDe(d.clases ?? [], r.pregunta);
     const posibles = opcionesDe(d.clases ?? [], r.pregunta);
     const { opcion } = partirRespuesta(r.respuesta, posibles);
-    // «No se sabe» en una pregunta de detalle no frena: el escrito ya lo deja sin afirmar.
-    const motivo: MotivoDeRevision | null = r.sin_dato ? (clase?.clave ? 'sin_confirmar' : null) : una(r.duda) ? 'duda' : opcion?.perjudica ? 'perjudica' : null;
+    // «No se sabe» en una pregunta de detalle no frena, salvo que alguna respuesta posible perjudique: hay que definir qué se dice.
+    const motivo: MotivoDeRevision | null = r.sin_dato ? (clase?.clave || posibles.some((o) => o.perjudica) ? 'sin_confirmar' : null) : una(r.duda) ? 'duda' : opcion?.perjudica ? 'perjudica' : null;
     if (!motivo || (!r.sin_dato && !una(r.respuesta))) continue;
     // Si ya está dicho con qué no coincide, el porqué de la pregunta lo repetiría.
     const contexto = una(r.duda) ? '' : una(clase?.porque);
