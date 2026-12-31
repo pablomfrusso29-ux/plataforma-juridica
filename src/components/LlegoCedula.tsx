@@ -769,7 +769,7 @@ function Flujo({
 
 /** En la computadora, qué hacer y el botón quedan fijos mientras se completa lo de al lado. */
 const PEGADO = { position: 'sticky', top: 16 } as unknown as ViewStyle;
-/** La barra de arriba, el cartel de la copia de prueba y los márgenes. */
+/** La barra de arriba y los márgenes. */
 const ALTO_DE_LA_BARRA = 130;
 
 /** Qué se notifica, según la lectura. `sugerida`: la cédula no trae el plazo y se deduce de lo que acompaña. */
