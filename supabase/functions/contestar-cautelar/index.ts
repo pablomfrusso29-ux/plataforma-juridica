@@ -16,7 +16,7 @@
 //     guarda con los demás escritos del expediente.
 //
 // Las tres responden enseguida y siguen en segundo plano; la app mira el estado
-// en la tabla cautelares (20270319000000_contestar_cautelares.sql). Las reglas,
+// en la tabla cautelares (20270322000000_contestar_cautelares.sql). Las reglas,
 // en _shared/cautelar.ts, y las llamadas a la IA, en ia.ts.
 //
 // Secretos: ANTHROPIC_API_KEY.

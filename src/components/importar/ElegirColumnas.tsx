@@ -5,18 +5,26 @@ import { Pressable, Text, View } from 'react-native';
 import { Icono } from '@/components/Icono';
 import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
 import { color } from '@/components/tema';
-import { Aviso, Boton, Campo as CampoDeTexto, Columnas, Etiqueta, Fila, Lista, Selector, Subtitulo, Tarjeta, TextoSuave } from '@/components/ui';
+import { Aviso, Campo as CampoDeTexto, Columnas, Etiqueta, Fila, Lista, Selector, Subtitulo, Tarjeta, TextoSuave } from '@/components/ui';
 import { CAMPOS, elegirCampo, NOMBRE_CAMPO, type Campo, type Mapa, type Reconocida } from '@/lib/importar/columnas';
-import type { Hoja } from '@/lib/importar/planilla';
 import type { Jurisdiccion } from '@/lib/portales/portales';
 
 const A_NOTA = 'nota';
 
+export const etiquetaDe = (c: Mapa[number]) => (c === null ? 'Va a una nota' : c === 'afuera' ? 'No entra' : NOMBRE_CAMPO[c]);
+
+/** Lo que impide seguir, o nulo. */
+export const faltaEnCausas = (r: Reconocida, maximo: number) =>
+  r.filas.length === 0
+    ? 'Esta hoja no tiene causas debajo del encabezado.'
+    : r.filas.length > maximo
+      ? `Tiene ${r.filas.length.toLocaleString('es-AR')} filas y se importan hasta ${maximo.toLocaleString('es-AR')} causas por vez. Dividila en dos planillas.`
+      : !r.mapa.includes('caratula')
+        ? 'Decí qué columna es la carátula.'
+        : null;
+
 export function ElegirColumnas({
-  archivo,
-  hojas,
-  hoja,
-  onHoja,
+  titulo,
   reconocida: r,
   onMapa,
   jurisdiccion,
@@ -24,13 +32,8 @@ export function ElegirColumnas({
   clienteUnico,
   onClienteUnico,
   maximo,
-  onSeguir,
-  onOtra,
 }: {
-  archivo: string;
-  hojas: Hoja[];
-  hoja: number;
-  onHoja: (k: number) => void;
+  titulo: string;
   reconocida: Reconocida;
   onMapa: (m: Mapa) => void;
   jurisdiccion: Jurisdiccion | null;
@@ -38,22 +41,13 @@ export function ElegirColumnas({
   clienteUnico: string;
   onClienteUnico: (t: string) => void;
   maximo: number;
-  onSeguir: () => void;
-  onOtra: () => void;
 }) {
   const [abierta, setAbierta] = useState<number | null>(null);
   const conDatos = r.encabezados.map((_, k) => r.filas.find((f) => !f.corrida && f.celdas[k])?.celdas[k] ?? null);
   // Una columna sin encabezado y sin datos no es nada.
   const columnas = r.encabezados.map((e, k) => ({ k, encabezado: e, ejemplo: conDatos[k] })).filter((c) => c.encabezado || c.ejemplo);
   const sinCliente = !r.mapa.includes('cliente');
-  const falta =
-    r.filas.length === 0
-      ? 'Esta hoja no tiene causas debajo del encabezado.'
-      : r.filas.length > maximo
-        ? `Tiene ${r.filas.length.toLocaleString('es-AR')} filas y se importan hasta ${maximo.toLocaleString('es-AR')} por vez. Dividila en dos planillas.`
-        : !r.mapa.includes('caratula')
-          ? 'Decí qué columna es la carátula.'
-          : null;
+  const falta = faltaEnCausas(r, maximo);
 
   return (
     <Columnas
@@ -66,7 +60,7 @@ export function ElegirColumnas({
               <Fila key={k}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${encabezado || `Columna ${k + 1}`}: ${campo ? NOMBRE_CAMPO[campo] : 'va a una nota'}. Cambiar`}
+                  accessibilityLabel={`${encabezado || `Columna ${k + 1}`}: ${etiquetaDe(campo)}. Cambiar`}
                   aria-expanded={abierta === k}
                   onPress={() => setAbierta(abierta === k ? null : k)}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
@@ -77,14 +71,14 @@ export function ElegirColumnas({
                     </Text>
                   </View>
                   <View style={{ flexShrink: 1, maxWidth: '48%' }}>
-                    <Etiqueta texto={campo ? NOMBRE_CAMPO[campo] : ejemplo ? 'Va a una nota' : 'Sin datos'} tono={campo ? 'primario' : ejemplo ? 'urgente' : 'neutro'} />
+                    <Etiqueta texto={campo || ejemplo ? etiquetaDe(campo) : 'Sin datos'} tono={campo === 'afuera' || (!campo && !ejemplo) ? 'neutro' : campo ? 'primario' : 'urgente'} />
                   </View>
                   <Icono nombre={abierta === k ? 'abierto' : 'cerrado'} />
                 </Pressable>
                 {abierta === k ? (
-                  <Selector<Campo | typeof A_NOTA>
+                  <Selector<Campo | 'afuera' | typeof A_NOTA>
                     etiqueta="Es…"
-                    opciones={[...CAMPOS.map((c) => ({ valor: c, etiqueta: NOMBRE_CAMPO[c] })), { valor: A_NOTA, etiqueta: 'Otra cosa: que vaya a una nota' }]}
+                    opciones={[...CAMPOS.map((c) => ({ valor: c, etiqueta: NOMBRE_CAMPO[c] })), { valor: A_NOTA, etiqueta: 'Otra cosa: que vaya a una nota' }, { valor: 'afuera', etiqueta: 'No entra' }]}
                     valor={campo ?? A_NOTA}
                     onCambio={(v) => {
                       onMapa(elegirCampo(r.mapa, k, v === A_NOTA ? null : v));
@@ -100,13 +94,12 @@ export function ElegirColumnas({
       derecha={
         <Tarjeta style={{ gap: 14 }}>
           <View style={{ gap: 2 }}>
-            <Subtitulo>{archivo}</Subtitulo>
+            <Subtitulo>{titulo}</Subtitulo>
             <TextoSuave>
               {r.filas.length === 1 ? '1 fila' : `${r.filas.length.toLocaleString('es-AR')} filas`}
               {r.salteadas.length ? `. Arriba del encabezado había otra cosa y no se carga: «${r.salteadas.join(' / ')}»` : ''}
             </TextoSuave>
           </View>
-          {hojas.length > 1 ? <Selector etiqueta="Hoja" opciones={hojas.map((h, k) => ({ valor: String(k), etiqueta: h.nombre }))} valor={String(hoja)} onCambio={(v) => v !== null && Number(v) !== hoja && onHoja(Number(v))} /> : null}
           {sinCliente ? (
             <CampoDeTexto
               etiqueta="No encontré la columna del cliente"
@@ -122,8 +115,6 @@ export function ElegirColumnas({
             onCambio={onJurisdiccion}
           />
           {falta ? <Aviso texto={falta} /> : null}
-          <Boton titulo="Revisar las causas" deshabilitado={!!falta} onPress={onSeguir} />
-          <Boton titulo="Elegir otra planilla" variante="texto" onPress={onOtra} />
         </Tarjeta>
       }
     />

@@ -1,0 +1,52 @@
+# La copia de prueba no se usa más: su dirección (plataforma-juridica--prueba.expo.app)
+# lleva a la misma pantalla de la app publicada. Nunca usa --prod.
+# Corre solo cuando cambia este archivo, o a mano.
+name: Redirigir la copia de prueba
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/redirigir-prueba.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  redirigir:
+    name: Redirigir la copia de prueba
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Armar la página que redirige
+        run: |
+          mkdir redirigir
+          cat > redirigir/index.html <<'HTML'
+          <!doctype html>
+          <html lang="es-AR">
+            <head>
+              <meta charset="utf-8" />
+              <meta name="viewport" content="width=device-width, initial-scale=1" />
+              <title>Plataforma jurídica</title>
+              <script>
+                location.replace('https://plataforma-juridica.expo.app' + location.pathname + location.search + location.hash);
+              </script>
+            </head>
+            <body>
+              <p>La copia de prueba no se usa más. <a href="https://plataforma-juridica.expo.app">Abrir la app</a></p>
+            </body>
+          </html>
+          HTML
+      - name: Publicar en EAS Hosting
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@28.5.0 deploy --export-dir redirigir --alias prueba --non-interactive

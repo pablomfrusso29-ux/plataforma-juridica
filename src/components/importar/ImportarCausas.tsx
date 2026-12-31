@@ -1,29 +1,33 @@
-// «Importar causas»: el abogado sube su planilla, dice qué es cada columna,
-// revisa y recién ahí se carga. La planilla se lee en el dispositivo: no pasa
+// «Importar causas»: el abogado sube su planilla, dice qué trae cada hoja y cada
+// columna, revisa y recién ahí se cargan juntas las causas y su historial. La planilla se lee en el dispositivo: no pasa
 // por la IA ni se guarda. Cada importación se puede deshacer.
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { FilaDeFiltros, Opcion, Opciones } from '@/components/cliente/Opciones';
 import { color } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Cargando, Columnas, Fila, Lista, Pantalla, Subtitulo, Tarjeta, TextoSuave } from '@/components/ui';
 import { formatoCorto, fechaDeInstante, hoyISO } from '@/lib/fechas';
-import { MAX_CAUSAS, NADA_RESUELTO, paraCargar, revisar, type Resuelto, type YaCargado } from '@/lib/importar/causas';
-import { reconocer, type Reconocida } from '@/lib/importar/columnas';
-import { deshacerImportacion, importarCausas, listarImportaciones, yaCargado, type Importacion } from '@/lib/importar/datos';
+import { MAX_CAUSAS, NADA_RESUELTO, type Resuelto } from '@/lib/importar/causas';
+import { deshacerImportacion, importarPlanilla, listarImportaciones, yaCargado, type Importacion } from '@/lib/importar/datos';
+import { MAX_MOVIMIENTOS, NADA_RESUELTO_HISTORIAL, reconocerHistorial, type ResueltoHistorial } from '@/lib/importar/historial';
+import { clasesDe, porColumnas, reconocerCausas, revisarLibro, type Clase, type Libro, type ParaCargar, type YaTodo } from '@/lib/importar/libro';
 import { bajarModelo } from '@/lib/importar/modelo';
 import { leerPlanilla, MAX_BYTES_PLANILLA, type Hoja } from '@/lib/importar/planilla';
 import type { Jurisdiccion } from '@/lib/portales/portales';
 import { useCarga } from '@/lib/useCarga';
 import { useMiJurisdiccion } from '@/lib/useMiJurisdiccion';
 
-import { ElegirColumnas } from './ElegirColumnas';
+import { ColumnasHistorial } from './ColumnasHistorial';
+import { ElegirColumnas, faltaEnCausas } from './ElegirColumnas';
+import { ElegirHojas } from './ElegirHojas';
 import { RevisarCausas } from './RevisarCausas';
+import { RevisarHistorial } from './RevisarHistorial';
 
 const TITULO = 'Importar causas';
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const casos = (n: number) => (n === 1 ? '1 caso' : `${n.toLocaleString('es-AR')} casos`);
 const clientes = (n: number) => (n === 1 ? '1 cliente nuevo' : `${n.toLocaleString('es-AR')} clientes nuevos`);
 
 /** Identifica el pedido, para que un segundo toque o un corte no cargue dos veces. */
@@ -34,27 +38,52 @@ function idNuevo() {
   return h.join('').replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
 }
 
-type Abierta = { id: string; archivo: string; hojas: Hoja[]; hoja: number; reconocida: Reconocida };
-type Hecha = { id: string; casos: number; clientes: number; sinCargar: number };
+type Abierta = { id: string; archivo: string; hojas: Hoja[]; clases: Clase[]; libro: Libro };
+type Hecha = { id: string; partes: string[]; sinCargar: number };
+type Paso = 'hojas' | 'columnas' | 'revisar';
+
+const contar = (n: number, uno: string, varios: string) => (n ? `${n.toLocaleString('es-AR')} ${n === 1 ? uno : varios}` : null);
+const enTexto = (p: string[]) => (p.length > 1 ? `${p.slice(0, -1).join(', ')} y ${p[p.length - 1]}` : (p[0] ?? ''));
+/** «65 causas, 249 movimientos y 50 enlaces» */
+const partesDe = (d: ParaCargar) =>
+  [contar(d.causas.length, 'causa', 'causas'), contar(d.movimientos.length, 'movimiento', 'movimientos'), contar(d.enlaces.length, 'enlace', 'enlaces')].filter((x) => x !== null);
+
+function armarLibro(hojas: Hoja[], clases: Clase[]): Libro {
+  const k = clases.findIndex((c) => c === 'causas' || c === 'ambas');
+  return {
+    causas: k < 0 ? null : { nombre: hojas[k].nombre, ...reconocerCausas(hojas[k], clases[k]) },
+    historial: hojas.flatMap((h, i) => (clases[i] === 'historial' || clases[i] === 'ambas' ? [{ nombre: h.nombre, r: reconocerHistorial(h.filas) }] : [])),
+  };
+}
 
 export function ImportarCausas() {
   const importaciones = useCarga(listarImportaciones);
   const mia = useMiJurisdiccion();
   const [abierta, setAbierta] = useState<Abierta | null>(null);
-  const [ya, setYa] = useState<YaCargado | null>(null);
+  const [ya, setYa] = useState<YaTodo | null>(null);
   const [elegida, setElegida] = useState<Jurisdiccion | null>(null);
   const [clienteUnico, setClienteUnico] = useState('');
   const [resuelto, setResuelto] = useState<Resuelto>(NADA_RESUELTO);
-  const [paso, setPaso] = useState<'columnas' | 'revisar'>('columnas');
+  const [resueltoH, setResueltoH] = useState<ResueltoHistorial>(NADA_RESUELTO_HISTORIAL);
+  const [ids] = useState(() => new Map<string, string>());
+  const [paso, setPaso] = useState<Paso>('columnas');
+  /** Dentro del paso: las causas o qué hojas de historial. */
+  const [solapa, setSolapa] = useState(0);
   const [hecha, setHecha] = useState<Hecha | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
   const jurisdiccion = elegida ?? mia;
-  const armar = (cargado: YaCargado) =>
-    abierta && revisar(abierta.reconocida.filas, { ...abierta.reconocida, archivo: abierta.archivo, jurisdiccion, clienteUnico, hoy: hoyISO() }, cargado, resuelto);
+  const armar = (cargado: YaTodo) =>
+    abierta &&
+    revisarLibro(abierta.libro, { archivo: abierta.archivo, jurisdiccion, clienteUnico, hoy: hoyISO() }, cargado, { causas: resuelto, historial: resueltoH }, (n) => {
+      // El mismo id en cada vuelta: el historial apunta a él.
+      const k = `${abierta.id} ${n}`;
+      if (!ids.has(k)) ids.set(k, idNuevo());
+      return ids.get(k)!;
+    });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const revision = useMemo(() => (ya && paso === 'revisar' ? armar(ya) : null), [abierta, ya, paso, jurisdiccion, clienteUnico, resuelto]);
+  const revision = useMemo(() => (ya && paso === 'revisar' ? armar(ya) : null), [abierta, ya, paso, jurisdiccion, clienteUnico, resuelto, resueltoH]);
 
   async function hacer(f: () => Promise<void>) {
     setError(null);
@@ -68,11 +97,20 @@ export function ImportarCausas() {
     }
   }
 
-  function abrirHoja(archivo: string, hojas: Hoja[], hoja: number) {
-    setAbierta({ id: idNuevo(), archivo, hojas, hoja, reconocida: reconocer(hojas[hoja].filas) });
+  function olvidar() {
     setResuelto(NADA_RESUELTO);
-    setClienteUnico('');
-    setPaso('columnas');
+    setResueltoH(NADA_RESUELTO_HISTORIAL);
+  }
+  function irA(p: Paso) {
+    setError(null);
+    setSolapa(0);
+    setPaso(p);
+  }
+  function cambiarLibro(libro: Libro) {
+    if (!abierta) return;
+    setAbierta({ ...abierta, libro });
+    // Las correcciones eran sobre las columnas de antes.
+    olvidar();
   }
 
   async function elegir() {
@@ -81,10 +119,14 @@ export function ImportarCausas() {
     const a = r.canceled ? null : r.assets[0];
     if (!a) return;
     await hacer(async () => {
-      if ((a.size ?? 0) > MAX_BYTES_PLANILLA) throw new Error('La planilla pesa más de 10 MB. Dejá solo la hoja con las causas.');
+      if ((a.size ?? 0) > MAX_BYTES_PLANILLA) throw new Error('La planilla pesa más de 10 MB. Dejá solo las hojas que vas a importar.');
       const hojas = leerPlanilla(new Uint8Array(await (await fetch(a.uri)).arrayBuffer()), a.name);
       setYa(await yaCargado());
-      abrirHoja(a.name, hojas, 0);
+      const clases = clasesDe(hojas);
+      setAbierta({ id: idNuevo(), archivo: a.name, hojas, clases, libro: armarLibro(hojas, clases) });
+      olvidar();
+      setClienteUnico('');
+      irA(hojas.length > 1 ? 'hojas' : 'columnas');
     });
   }
 
@@ -94,17 +136,17 @@ export function ImportarCausas() {
       // Otro del estudio pudo cargar algo mientras se revisaba.
       const actual = await yaCargado();
       const ahora = armar(actual)!;
-      const datos = paraCargar(ahora);
-      if (datos.causas.length !== paraCargar(revision).causas.length) {
+      const datos = ahora.paraCargar;
+      if (partesDe(datos).join() !== partesDe(revision.paraCargar).join()) {
         setYa(actual);
         throw new Error('Mientras revisabas cambió lo que hay cargado en la app. Fijate de nuevo cuáles quedaron para revisar.');
       }
-      await importarCausas(abierta.id, abierta.archivo, datos);
+      await importarPlanilla(abierta.id, abierta.archivo, datos);
+      const nuevos = datos.clientes.filter((c) => !c.id).length;
       setHecha({
         id: abierta.id,
-        casos: datos.causas.length,
-        clientes: datos.clientes.filter((c) => !c.id).length,
-        sinCargar: ahora.causas.filter((c) => c.estado === 'revisar').length,
+        partes: [...partesDe(datos), ...(nuevos ? [clientes(nuevos)] : [])],
+        sinCargar: [...(ahora.causas?.causas ?? []), ...(ahora.historial?.filas ?? [])].filter((c) => c.estado === 'revisar').length,
       });
       setAbierta(null);
       void importaciones.recargar();
@@ -124,11 +166,11 @@ export function ImportarCausas() {
       <Pantalla titulo={TITULO} vista="hecha">
         {error ? <Aviso texto={error} /> : null}
         <Tarjeta style={{ gap: 10 }}>
-          <Subtitulo>Listo: se {hecha.casos === 1 ? 'cargó' : 'cargaron'} {casos(hecha.casos)}</Subtitulo>
+          <Subtitulo>Listo: se cargaron {enTexto(hecha.partes)}</Subtitulo>
           <TextoSuave>
-            {hecha.clientes > 0 ? `Con ${clientes(hecha.clientes)}. ` : ''}En Expedientes, los juicios sin la fecha del último impulso aparecen sin semáforo hasta que la completes.
+            En Expedientes, los juicios sin la fecha del último impulso aparecen sin semáforo hasta que la completes.
           </TextoSuave>
-          {hecha.sinCargar > 0 ? <Aviso texto={`Quedaron ${hecha.sinCargar} sin cargar porque les falta resolver algo. Si las corregís en la planilla y la volvés a subir, las que ya están no se repiten.`} /> : null}
+          {hecha.sinCargar > 0 ? <Aviso texto={`${hecha.sinCargar === 1 ? 'Quedó 1 fila' : `Quedaron ${hecha.sinCargar.toLocaleString('es-AR')} filas`} sin cargar porque falta resolver algo. Si las corregís en la planilla y la volvés a subir, lo que ya está no se repite.`} /> : null}
           <Boton titulo="Ver Expedientes" icono="judicial" onPress={() => router.navigate('/expedientes')} />
           <Boton titulo="Ver Clientes" variante="secundario" onPress={() => router.navigate('/clientes')} />
           <BotonBorrar titulo="Deshacer la importación" onConfirmar={() => deshacer(hecha.id)} />
@@ -138,45 +180,86 @@ export function ImportarCausas() {
   }
 
   if (abierta) {
-    const { reconocida } = abierta;
+    const { libro, hojas, clases } = abierta;
+    const grupos = porColumnas(libro.historial);
+    const filasH = libro.historial.reduce((n, h) => n + h.r.filas.length, 0);
+    const datos = revision?.paraCargar;
+    const partes = datos ? partesDe(datos) : [];
+    const falta =
+      paso === 'hojas'
+        ? null
+        : ((libro.causas && faltaEnCausas(libro.causas, MAX_CAUSAS)) ??
+          ((datos ? datos.movimientos.length : filasH) > MAX_MOVIMIENTOS ? `Hay más de ${MAX_MOVIMIENTOS.toLocaleString('es-AR')} movimientos. Dividila en dos planillas.` : null));
+    const solapas =
+      paso === 'columnas'
+        ? [...(libro.causas ? ['Causas'] : []), ...grupos.map((g) => (g.length === 1 ? `Historial: ${g[0].nombre}` : `Historial: ${g.length} hojas`))]
+        : [...(revision?.causas ? [`Causas (${revision.causas.causas.length.toLocaleString('es-AR')})`] : []), ...(revision?.historial ? [`Historial (${revision.historial.filas.length.toLocaleString('es-AR')})`] : [])];
+    const actual = Math.min(solapa, Math.max(0, solapas.length - 1));
+    const enCausas = actual === 0 && !!libro.causas;
+    const grupo = grupos[actual - (libro.causas ? 1 : 0)];
     return (
       <Pantalla titulo={TITULO} doble vista={paso}>
-        {paso === 'columnas' ? (
-          <ElegirColumnas
-            archivo={abierta.archivo}
-            hojas={abierta.hojas}
-            hoja={abierta.hoja}
-            onHoja={(k) => abrirHoja(abierta.archivo, abierta.hojas, k)}
-            reconocida={reconocida}
-            onMapa={(mapa) => {
-              setAbierta({ ...abierta, reconocida: { ...reconocida, mapa } });
-              // Las correcciones eran sobre las columnas de antes.
-              setResuelto(NADA_RESUELTO);
+        {error ? <Aviso texto={error} /> : null}
+        <Tarjeta style={{ gap: 10 }}>
+          <TextoSuave>
+            {abierta.archivo} · {paso === 'hojas' ? 'Hojas' : paso === 'columnas' ? 'Columnas' : 'Revisión: no se carga nada hasta que confirmás'}
+          </TextoSuave>
+          {paso === 'revisar' && partes.length ? <Subtitulo>Para cargar: {enTexto(partes)}</Subtitulo> : null}
+          {falta && paso === 'revisar' ? <Aviso texto={falta} /> : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+            {paso === 'hojas' ? <Boton titulo="Seguir" deshabilitado={clases.every((c) => c === 'no')} onPress={() => irA('columnas')} /> : null}
+            {paso === 'columnas' ? <Boton titulo="Revisar antes de cargar" deshabilitado={!!falta} onPress={() => irA('revisar')} /> : null}
+            {paso === 'revisar' ? <Boton titulo={partes.length ? 'Cargar lo que está listo' : 'Nada listo para cargar'} cargando={ocupado} deshabilitado={!partes.length || !!falta} onPress={cargar} /> : null}
+            {paso === 'revisar' ? <Boton titulo="Volver a las columnas" variante="texto" deshabilitado={ocupado} onPress={() => irA('columnas')} /> : null}
+            {paso === 'columnas' && hojas.length > 1 ? <Boton titulo="Volver a las hojas" variante="texto" onPress={() => irA('hojas')} /> : null}
+            {paso !== 'revisar' ? <Boton titulo="Elegir otra planilla" variante="texto" onPress={() => setAbierta(null)} /> : null}
+          </View>
+        </Tarjeta>
+        {paso !== 'hojas' && solapas.length > 1 ? (
+          <FilaDeFiltros>
+            <Opciones titulo="Ver">
+              {solapas.map((t, k) => (
+                <Opcion key={t} texto={t} activa={k === actual} onPress={() => setSolapa(k)} />
+              ))}
+            </Opciones>
+          </FilaDeFiltros>
+        ) : null}
+        {paso === 'hojas' ? (
+          <ElegirHojas
+            hojas={hojas}
+            clases={clases}
+            onClases={(c) => {
+              setAbierta({ ...abierta, clases: c, libro: armarLibro(hojas, c) });
+              olvidar();
             }}
-            jurisdiccion={jurisdiccion}
-            onJurisdiccion={setElegida}
-            clienteUnico={clienteUnico}
-            onClienteUnico={setClienteUnico}
-            maximo={MAX_CAUSAS}
-            onSeguir={() => setPaso('revisar')}
-            onOtra={() => setAbierta(null)}
           />
-        ) : revision ? (
-          <RevisarCausas
-            revision={revision}
-            filas={reconocida.filas}
-            resuelto={resuelto}
-            onResuelto={setResuelto}
-            error={error}
-            cargando={ocupado}
-            onVolver={() => {
-              setError(null);
-              setPaso('columnas');
-            }}
-            onCargar={cargar}
-          />
-        ) : (
+        ) : paso === 'columnas' ? (
+          enCausas ? (
+            <ElegirColumnas
+              titulo={libro.causas!.nombre}
+              reconocida={libro.causas!}
+              onMapa={(mapa) => cambiarLibro({ ...libro, causas: { ...libro.causas!, mapa } })}
+              jurisdiccion={jurisdiccion}
+              onJurisdiccion={setElegida}
+              clienteUnico={clienteUnico}
+              onClienteUnico={setClienteUnico}
+              maximo={MAX_CAUSAS}
+            />
+          ) : grupo ? (
+            <ColumnasHistorial
+              key={actual}
+              hojas={grupo}
+              onColumnas={(columnas) => cambiarLibro({ ...libro, historial: libro.historial.map((h) => (grupo.some((g) => g.nombre === h.nombre) ? { ...h, r: { ...h.r, columnas } } : h)) })}
+            />
+          ) : null
+        ) : !revision ? (
           <Cargando />
+        ) : enCausas && revision.causas ? (
+          <RevisarCausas revision={revision.causas} filas={libro.causas!.filas} resuelto={resuelto} onResuelto={setResuelto} />
+        ) : revision.historial ? (
+          <RevisarHistorial revision={revision.historial} causas={revision.historial.causas} resuelto={resueltoH} onResuelto={setResueltoH} />
+        ) : (
+          <TextoSuave>No hay nada para revisar.</TextoSuave>
         )}
       </Pantalla>
     );
@@ -190,14 +273,14 @@ export function ImportarCausas() {
       {quedaron === null ? null : (
         <Aviso
           tono="primario"
-          texto={quedaron === 0 ? 'La importación se deshizo: no quedó nada de lo que había cargado.' : `La importación se deshizo, salvo ${casos(quedaron)} donde ya se había trabajado.`}
+          texto={quedaron === 0 ? 'La importación se deshizo: no quedó nada de lo que había cargado.' : `La importación se deshizo, salvo ${quedaron === 1 ? 'un dato' : `${quedaron} datos`} que ya habías trabajado.`}
         />
       )}
       <Columnas
         izquierda={
           <Tarjeta style={{ gap: 12 }}>
             <Subtitulo>Subí tu planilla</Subtitulo>
-            <TextoSuave>Excel (.xlsx) o CSV, con las columnas que ya usás. Lo único obligatorio es el cliente y la carátula.</TextoSuave>
+            <TextoSuave>Excel (.xlsx) o CSV, tal como la tenés o como la exporta tu sistema. Puede traer el historial y los enlaces al portal de cada causa.</TextoSuave>
             {sinMigracion ? <Aviso texto="Todavía no se puede importar: falta actualizar la base." /> : null}
             <Boton titulo="Elegir la planilla" icono="adjunto" cargando={ocupado} deshabilitado={sinMigracion} onPress={elegir} />
             <TextoSuave>¿No tenés una? Bajá la planilla modelo y completala.</TextoSuave>
@@ -210,9 +293,9 @@ export function ImportarCausas() {
           <>
             <Tarjeta style={{ gap: 6 }}>
               <Subtitulo>Qué va a pasar</Subtitulo>
-              <TextoSuave>1. La app reconoce qué es cada columna. Si se equivoca, lo corregís.</TextoSuave>
+              <TextoSuave>1. La app reconoce qué trae cada hoja y cada columna. Si se equivoca, lo corregís, y elegís qué entra.</TextoSuave>
               <TextoSuave>2. Ves qué está listo, qué falta, qué hay que revisar y qué ya tenías cargado.</TextoSuave>
-              <TextoSuave>3. Confirmás y se cargan los clientes, los casos y los expedientes. Se puede deshacer.</TextoSuave>
+              <TextoSuave>3. Confirmás y se cargan juntos los clientes, las causas y su historial. Se puede deshacer.</TextoSuave>
               <TextoSuave chico>La planilla se lee en tu dispositivo: no pasa por la IA, no gasta créditos y no se guarda.</TextoSuave>
             </Tarjeta>
             {importaciones.datos?.length ? (
@@ -234,15 +317,23 @@ function FilaImportacion({ i, onDeshacer }: { i: Importacion; onDeshacer: () => 
     <Fila>
       <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.texto }}>{i.archivo}</Text>
       <TextoSuave chico>
-        {formatoCorto(fechaDeInstante(i.created_at))} · {casos(i.casos)}
-        {i.clientes ? ` · ${clientes(i.clientes)}` : ''}
+        {[
+          formatoCorto(fechaDeInstante(i.created_at)),
+          contar(i.casos, 'caso', 'casos'),
+          i.clientes ? clientes(i.clientes) : null,
+          contar(i.movimientos, 'movimiento', 'movimientos'),
+          contar(i.vencimientos, 'fecha en la agenda', 'fechas en la agenda'),
+          contar(i.enlaces.length, 'enlace', 'enlaces'),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
       </TextoSuave>
       {i.deshecha_el ? (
-        <TextoSuave chico>Deshecha{i.quedaron ? `, salvo ${casos(i.quedaron)} donde ya se había trabajado` : ''}.</TextoSuave>
+        <TextoSuave chico>Deshecha{i.quedaron ? `, salvo lo que ya habías trabajado` : ''}.</TextoSuave>
       ) : (
         <>
           <BotonBorrar titulo="Deshacer" onConfirmar={onDeshacer} />
-          <TextoSuave chico>Borra lo que cargó, salvo los casos donde ya trabajaste.</TextoSuave>
+          <TextoSuave chico>Borra lo que cargó, salvo lo que ya trabajaste.</TextoSuave>
         </>
       )}
     </Fila>

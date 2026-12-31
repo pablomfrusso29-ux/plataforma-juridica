@@ -176,7 +176,10 @@ export const GASTOS = {
   cautelarAnalizar: { nombre: 'Analizar el pedido de cautelar', creditos: 3 },
   cautelarRedactar: { nombre: 'Redactar la contestación de la cautelar', creditos: 2 },
   recursoSimple: { nombre: 'Redactar el escrito', creditos: 1 },
-  conclusion: { nombre: 'Actualizar la conclusión', creditos: 1, sinMedir: true },
+  // Entre 0,5 y 0,9 en los ocho usos del 30/12/2026.
+  conclusion: { nombre: 'Actualizar la conclusión', creditos: 1 },
+  // El primer mensaje: 1,1 en un escrito, 0,7 en el análisis y 0,6 en un punto marcado. Los que siguen enseguida, 0,2.
+  dialogo: { nombre: 'Hablar con la IA', creditos: 1 },
   cedula: { nombre: 'Leer la cédula', creditos: 1 },
   movimiento: { nombre: 'Leer el PDF del expediente', creditos: 1 },
   proveido: { nombre: 'Leer el proveído', creditos: 1, sinMedir: true },

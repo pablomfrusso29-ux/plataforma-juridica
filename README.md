@@ -218,24 +218,28 @@ El paso se guarda en `expedientes.paso*` (migración `20270316000000_proximo_pas
 
 ## Importar causas
 
-Expedientes → «Importar planilla» (o Clientes → «Traer mis causas desde una planilla»). Lee Excel (.xlsx) y CSV en el dispositivo, sin IA y sin guardar el archivo; el .xls viejo se rechaza con la indicación de guardarlo como .xlsx. Hasta 10 MB y 1000 causas por vez.
+Expedientes → «Importar planilla» (o Clientes → «Traer mis causas desde una planilla»). Trae en una sola carga las causas de un estudio, su historial y los enlaces al portal, desde Excel (.xlsx) o CSV: el que ya usa el abogado o el que exporta otro sistema. Se lee en el dispositivo, sin IA y sin guardar el archivo. Hasta 10 MB, 1000 causas y 5000 movimientos por vez; el .xls viejo se rechaza con la indicación de guardarlo como .xlsx.
 
-1. **Columnas.** Reconoce cada una por su título y se puede corregir. Solo son obligatorios el cliente y la carátula. Hay una planilla modelo para bajar.
-2. **Revisión.** Separa las listas, las dudosas (una fecha que no existe, un número que Excel convirtió en fecha, una fila sin cliente) y las que ya estaban. Una dudosa no se carga hasta que se resuelve.
-3. **Carga.** Todo o nada, con la función `importar_causas`. «Deshacer» borra lo que entró, salvo los casos en los que ya se trabajó.
+1. **Hojas.** Propone qué trae cada una: causas, historial, las dos cosas o nada.
+2. **Columnas.** Las reconoce por el título y, si no alcanza, por el contenido (números, carátulas, fechas, juzgados, enlaces). Todo se corrige.
+3. **Revisión.** Separa lo listo, lo dudoso y lo que ya estaba. Lo dudoso no se carga hasta que se resuelve.
+4. **Carga.** Todo o nada, con `importar_planilla`. «Deshacer» borra lo que entró, salvo lo que ya se trabajó.
+
+El historial puede venir en una hoja aparte, en una hoja por causa (se reconoce por el nombre de la hoja o por lo que tiene arriba), en una fila por movimiento con los datos de la causa repetidos, o escrito en una celda o en varias columnas de la fila de la causa: en ese caso se separa por las fechas (`partirHistorial`).
 
 Reglas:
 
 - Lo que la planilla no trae queda como «falta». El rol del cliente se toma de la carátula solo cuando el cliente figura de un lado, y la pantalla lo avisa.
-- En un juicio importado, la fecha de inicio no cuenta como impulso: sin «Último impulso», queda sin semáforo. La columna «Último movimiento» tampoco cuenta hasta que se confirme.
-- Un cliente que ya existe se reutiliza y sus datos no se tocan. Un expediente repetido no se carga de nuevo.
-- Los vencimientos futuros entran con «(importado, sin controlar)». Los pasados, el monto, la etapa y las columnas no reconocidas van a una nota del caso.
+- En un juicio importado, la fecha de inicio no cuenta como impulso: sin «Último impulso», queda sin semáforo. Tampoco cuentan el «Último movimiento» ni los del historial, hasta que se confirmen.
+- Un cliente que ya existe se reutiliza y sus datos no se tocan. Un expediente o un movimiento repetido no se carga de nuevo; si solo se parece a otro del mismo día, se pregunta.
+- En una hoja de historial, el detalle, los montos y las columnas no reconocidas empiezan sin marcar. Los dictámenes y las notas internas, también. Las columnas con enlaces a sitios que no son un portal judicial quedan afuera.
+- El enlace se guarda en «Enlace en el portal» solo si es del portal de esa justicia y la causa no tenía uno. Se lee el destino del hipervínculo, no el texto de la celda.
+- Las fechas programadas y los vencimientos futuros entran con «(importado, sin controlar)».
+- En la hoja de causas, los vencimientos pasados, el monto, la etapa y las columnas no reconocidas van a una nota del caso.
 
-Código en `src/lib/importar/` y `src/components/importar/`. **Orden para publicar: la migración `20270317000000_importar_causas.sql` y después la app**; sin la migración, la pantalla avisa y no deja importar. Pruebas: `npm run test:importar` y `supabase/tests/99zzc-importar-causas.sql`. Capturas en `docs/capturas/importar-causas/`.
+Límites: una sola hoja de causas por carga (las demás se suben después, sin repetir), y los archivos adjuntos no se traen.
 
-## Seguimiento de cada vencimiento
-
-Al abrir un vencimiento se anota cuándo se pidió, cada vez que se reiteró y si cumplieron en parte (`src/components/SeguimientoDelPlazo.tsx`, `src/lib/seguimiento-plazos.ts`). «Cumplido» se marca con los botones de siempre y la fecha la anota un disparador. Si venció sin cumplirse, sugiere reiterar. En qué quedó se ve también en Hoy y en el expediente. Es distinto del «próximo paso», que es uno solo por juicio. Migración `20270318000000_seguimiento_de_vencimientos.sql` (prueba `supabase/tests/99zzd-seguimiento-de-vencimientos.sql`); sin ella la app anda igual, sin esa parte.
+Código en `src/lib/importar/` y `src/components/importar/`. **Orden para publicar: las migraciones `20270317000000_importar_causas.sql` y `20270319000000_importar_historial.sql`, y después la app**; sin ellas, la pantalla avisa y no deja importar. Pruebas: `npm run test:importar`, `supabase/tests/99zzc-importar-causas.sql` y `99zze-importar-historial.sql`. Capturas en `docs/capturas/importar-causas/`.
 
 ## Pegar proveído
 
@@ -364,9 +368,9 @@ from uso_ia cross join lateral (
 where created_at >= date_trunc('month', now()) group by tipo, modelo order by tipo, modelo;
 ```
 
-### Contador de créditos (solo en la copia de prueba)
+### Contador de créditos
 
-Se ve si está `EXPO_PUBLIC_COPIA`. Son una propuesta: no hay precios decididos ni cobro. Las reglas están en `src/lib/saldoIA.ts` (prueba en `npm run test:clientes`): 1 crédito son US$0,14 de IA, y lo gastado sale de los tokens de `uso_ia` desde `INICIO_CONTADOR`. El plan elegido y las compras de prueba quedan en el dispositivo (`src/lib/useSaldoIA.ts`), sin tocar la base.
+Es una propuesta: no hay precios decididos ni cobro, la pantalla lo dice y sin saldo se puede seguir igual. Las reglas están en `src/lib/saldoIA.ts` (prueba en `npm run test:clientes`): 1 crédito son US$0,14 de IA, y lo gastado sale de los tokens de `uso_ia` desde `INICIO_CONTADOR`. El plan elegido y las compras de prueba quedan en el dispositivo (`src/lib/useSaldoIA.ts`), sin tocar la base.
 
 Un botón nuevo que llame a la IA pregunta antes con `confirmarGasto(...)`, que muestra el aviso si hace falta y devuelve si se puede empezar. Los pasos chicos que la app hace sola (repartir respuestas, leer los datos de la liquidación, preparar preguntas) no avisan, pero descuentan. Antes de cobrar de verdad, el saldo y el freno tienen que pasar al servidor.
 
@@ -568,6 +572,15 @@ Migración `20270121000000_buscar_por_voces.sql` y prueba `supabase/tests/99o-bu
 La versión web se publica sola en Expo (EAS Hosting) cada vez que se suma un cambio a `main`. Lo hace GitHub Actions con `.github/workflows/publicar-web.yml`, que usa las variables públicas de `.env.production` y el secreto `EXPO_TOKEN` del repositorio (una clave de acceso de Expo; si vence o se borra, hay que cargar otra). El proyecto de Expo es `plataforma-juridica`, de la organización `plataforma-juridica`. El historial se ve en la pestaña Actions del repositorio, y desde ahí también se puede publicar a mano. Los flujos de Expo no se usan porque su plan gratuito tiene 60 minutos por mes.
 
 Intereses y actualización de créditos laborales (`src/lib/creditos.ts`, en «Actualizar un monto a hoy» del caso, en la liquidación y en «Cuánto se arriesga»): LCT, art. 276, o Ley 27.802, art. 55, según cuándo empezó el juicio, con el criterio de los tribunales de cada provincia (`criterio`, controlado en la fecha `CRITERIOS_AL`: hay que revisarlo cuando salga un fallo nuevo). Los índices salen de `tas5_ser.txt`, del Banco Central: los trae la función `indices-bcra` cuando faltan días y quedan en `indices_diarios`. Migración `20270310000000_indices_bcra.sql`, prueba `supabase/tests/99zx-indices-bcra.sql`, y `npm run test:tablero`. **Orden: la migración, después `indices-bcra` y `redactar-escrito`, y al final la app.** Capturas en `docs/capturas/actualizar-credito/`.
+
+## Hablar con la IA
+
+En «Evaluar» y en «Actuar» el abogado pregunta, corrige o cuenta un dato, y la IA propone cambios de a uno (`src/components/recorrido/Dialogo.tsx`, función `dialogar`). Nada cambia hasta que los acepta; aceptar, descartar y deshacer no usa IA. En el escrito también puede hablar de un solo punto. Los datos que cuenta quedan en `problema_respuestas`, salvo que toque «No guardarlo».
+
+- Lo que no gasta IA está en `supabase/functions/_shared/dialogo.ts`: numerar, aplicar, deshacer y buscar los párrafos que quedaron con el dato anterior. Lo que se le manda a la IA, en `dialogo-pedido.ts`; el análisis como renglones, en `analisis-en-renglones.ts`. Los títulos de pasos, defensas y opciones no se cambian, porque las decisiones se guardan con ese título.
+- El primer mensaje lee el caso; los que siguen dentro de los cinco minutos aprovechan esa lectura (caché de Anthropic). Para eso `problema_dialogo` guarda, palabra por palabra, lo que se mandó y lo que contestó, en columnas que la app no puede leer. Si se cambia el formato de esos mensajes, se pierde el ahorro.
+- Costo medido el 31/12/2026 con un caso inventado, en créditos: 1,1 el primer mensaje de un escrito, 0,6 sobre un punto, 0,7 en el análisis y 0,2 los que siguen. Escribir de nuevo la contestación gastó 3,8. «Actualizar la conclusión» gasta entre 0,5 y 0,9.
+- **Orden para publicar: la migración `20270321000000_dialogo_con_la_ia.sql`, después `npx supabase functions deploy dialogar --no-verify-jwt` (controla la sesión adentro) y al final la app.** Sin la migración, la charla no aparece y todo sigue como antes. Pruebas: `npm run test:tablero` y `supabase/tests/99zzg-dialogo-con-la-ia.sql`.
 
 ## Probar la seguridad de la base
 
@@ -799,7 +812,7 @@ Desde el vencimiento de un traslado de cautelar, «Contestar la cautelar con IA�
 
 Las instrucciones de la IA son generales: no llevan pistas de ninguna causa, y un test lo controla. No cita fallos. Por ahora funciona solo en lo contencioso administrativo de Tierra del Fuego y del lado de la demandada (`NORMAS_CAUTELAR`, Ley 133); en el resto queda la plantilla.
 
-Reglas y pedidos en `_shared/cautelar.ts`, llamadas a la IA en `contestar-cautelar/ia.ts`, estado en la tabla `cautelares`. La lectura de PDF por tandas pasó a `_shared/leer-documentos.ts`, que comparte con `analizar-consulta`. Para publicarlo: migración `20270319000000_contestar_cautelares.sql`, después `npx supabase functions deploy contestar-cautelar --no-verify-jwt` (controla la sesión adentro) y al final la app. Pruebas: `npm run test:escritos`, con un caso inventado, y `supabase/tests/99zze-contestar-cautelares.sql`.
+Reglas y pedidos en `_shared/cautelar.ts`, llamadas a la IA en `contestar-cautelar/ia.ts`, estado en la tabla `cautelares`. La lectura de PDF por tandas pasó a `_shared/leer-documentos.ts`, que comparte con `analizar-consulta`. Para publicarlo: migración `20270322000000_contestar_cautelares.sql`, después `npx supabase functions deploy contestar-cautelar --no-verify-jwt` (controla la sesión adentro) y al final la app. Pruebas: `npm run test:escritos`, con un caso inventado, y `supabase/tests/99zzh-contestar-cautelares.sql`.
 
 ## Controles antes de subir cambios
 

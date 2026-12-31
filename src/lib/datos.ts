@@ -43,6 +43,7 @@ import type {
   CuadroProblema,
   DocumentoConsulta,
   EscritoProblema,
+  MensajeDialogo,
   Argumento,
   CampoSugerido,
   CargaRespuestas,
@@ -695,6 +696,39 @@ export async function pedirCuadro(problemaId: string, documentos: string[]) {
 
 export async function guardarCambiosDelCuadro(problemaId: string, cambios: CambiosDelCuadro) {
   o(await supabase.from('problema_cuadros').update({ cambios }).eq('problema_id', problemaId).select('problema_id'));
+}
+
+// --- Diálogo con la IA ----------------------------------------------------------------
+
+/** Los mensajes sobre un escrito o, sin escrito, sobre el análisis. Null si la base no tiene la migración. */
+export async function listarDialogo(problemaId: string, escritoId: string | null): Promise<MensajeDialogo[] | null> {
+  let q = supabase
+    .from('problema_dialogo')
+    .select('id, pedido, punto, estado, error, respuesta, contradicciones, alcance, cambios, decisiones, respuestas_ids, modelo, tokens_entrada, tokens_salida, created_at')
+    .eq('problema_id', problemaId);
+  q = escritoId ? q.eq('escrito_id', escritoId) : q.is('escrito_id', null);
+  const r = await q.order('created_at').order('id');
+  if (r.error?.code === 'PGRST205' || r.error?.code === '42P01') return null;
+  if (r.error) throw new Error(r.error.message);
+  return r.data as unknown as MensajeDialogo[];
+}
+
+/** Le manda un mensaje a la IA. Contesta en el servidor: después se consulta listarDialogo. */
+export async function hablarConLaIA(d: { problemaId: string; escritoId: string | null; pedido: string; punto?: { linea: number; citadas: string[] } | null }) {
+  await llamarServidor(
+    { accion: 'hablar', problema_id: d.problemaId, pedido: d.pedido, ...(d.escritoId ? { escrito_id: d.escritoId } : {}), ...(d.punto ? { linea: d.punto.linea, citadas: d.punto.citadas } : {}) },
+    'dialogar',
+  );
+}
+
+/** Hace o deshace en el análisis un cambio que propuso la IA. No gasta. */
+export async function cambiarEnElAnalisis(dialogoId: string, indice: number, deshacer: boolean) {
+  await llamarServidor({ accion: deshacer ? 'deshacer' : 'aplicar', dialogo_id: dialogoId, indice }, 'dialogar');
+}
+
+/** Qué hizo el abogado con cada cambio propuesto. */
+export async function guardarDecisionesDelDialogo(id: string, decisiones: MensajeDialogo['decisiones']) {
+  o(await supabase.from('problema_dialogo').update({ decisiones }).eq('id', id).select('id'));
 }
 
 async function listarCargas(problemaIds: string[]): Promise<CargaRespuestas[]> {
@@ -1874,7 +1908,7 @@ export async function resumirEntrevista(id: string): Promise<void> {
   await llamarServidor({ entrevista_id: id, accion: 'resumir' });
 }
 
-export async function llamarServidor(body: Record<string, string | boolean | string[]>, funcion = 'transcribir-entrevista'): Promise<void> {
+export async function llamarServidor(body: Record<string, string | number | boolean | string[]>, funcion = 'transcribir-entrevista'): Promise<void> {
   const { error } = await supabase.functions.invoke(funcion, { body });
   if (!error) return;
   if (error instanceof FunctionsHttpError) {

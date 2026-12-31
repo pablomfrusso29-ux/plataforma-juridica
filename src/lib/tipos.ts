@@ -1,4 +1,5 @@
 import type { CambiosDelCuadro, Cuadro } from '../../supabase/functions/_shared/cuadro';
+import type { Alcance, Cambio } from '../../supabase/functions/_shared/dialogo';
 import type { Defensa } from '../../supabase/functions/_shared/defensas';
 import type { ClaseGuardada } from '../../supabase/functions/_shared/preguntas';
 import type { Jurisdiccion } from './portales/portales';
@@ -569,6 +570,27 @@ export type OpcionDePaso = {
   /** Lo que hay que hacer, en orden. Los análisis viejos no lo traen. */
   pasos: string[];
   escrito: string | null;
+};
+
+/** Un mensaje del abogado a la IA sobre el análisis o sobre un escrito, con lo que contestó. */
+export type MensajeDialogo = {
+  id: string;
+  pedido: string;
+  /** El título del punto marcado, si habló de uno solo. */
+  punto: string | null;
+  estado: 'pensando' | 'listo' | 'error';
+  error: string | null;
+  respuesta: string | null;
+  contradicciones: string[];
+  alcance: Alcance | null;
+  cambios: Cambio[];
+  /** Por el lugar de cada cambio en la lista. Falta: todavía no decidió. */
+  decisiones: Record<string, 'aceptado' | 'descartado'>;
+  respuestas_ids: string[];
+  modelo: string | null;
+  tokens_entrada: number | null;
+  tokens_salida: number | null;
+  created_at: string;
 };
 
 /** Un paso de la estrategia como lo guarda el servidor; los viejos solo traen paso y escrito. */

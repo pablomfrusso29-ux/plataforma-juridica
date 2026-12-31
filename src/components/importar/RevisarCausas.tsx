@@ -8,7 +8,7 @@ import { Paginas } from '@/components/cliente/Tablas';
 import { Icono } from '@/components/Icono';
 import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
 import { color, radio } from '@/components/tema';
-import { Aviso, Boton, Campo as CampoDeTexto, estilos, Etiqueta, Subtitulo, Tarjeta, TextoSuave } from '@/components/ui';
+import { Boton, Campo as CampoDeTexto, estilos, Etiqueta, Subtitulo, Tarjeta, TextoSuave } from '@/components/ui';
 import { formatoCorto } from '@/lib/fechas';
 import { leerJurisdiccion, paraCargar, resumenDeFaltantes, type Causa, type Estado, type Resuelto, type Revision, type Valores } from '@/lib/importar/causas';
 import { CAMPOS, NOMBRE_CAMPO, type Campo } from '@/lib/importar/columnas';
@@ -39,19 +39,11 @@ export function RevisarCausas({
   filas,
   resuelto,
   onResuelto,
-  error,
-  cargando,
-  onVolver,
-  onCargar,
 }: {
   revision: Revision;
   filas: Fila[];
   resuelto: Resuelto;
   onResuelto: (r: Resuelto) => void;
-  error: string | null;
-  cargando: boolean;
-  onVolver: () => void;
-  onCargar: () => void;
 }) {
   const { causas } = revision;
   const de = (e: Estado) => causas.filter((c) => c.estado === e);
@@ -77,7 +69,7 @@ export function RevisarCausas({
     <>
       <Tarjeta style={{ gap: 10 }}>
         <Subtitulo>
-          {listas.length === 0 ? 'Todavía no hay ninguna lista para cargar' : `${cuantas(listas.length, 'causa lista', 'causas listas')} para cargar`}
+          {listas.length === 0 ? 'Todavía no hay ninguna causa lista' : `${cuantas(listas.length, 'causa lista', 'causas listas')}`}
         </Subtitulo>
         {listas.length ? (
           <TextoSuave>
@@ -101,11 +93,6 @@ export function RevisarCausas({
             ))}
           </View>
         ) : null}
-        {error ? <Aviso texto={error} /> : null}
-        <View style={[estilos.fila, { columnGap: 12 }]}>
-          <Boton titulo={listas.length ? `Cargar ${cuantas(listas.length, 'causa', 'causas')}` : 'Cargar'} cargando={cargando} deshabilitado={!listas.length} onPress={onCargar} />
-          <Boton titulo="Volver a las columnas" variante="texto" deshabilitado={cargando} onPress={onVolver} />
-        </View>
         {paraRevisar ? <TextoSuave chico>{cuantas(paraRevisar, 'fila queda afuera hasta que la resuelvas', 'filas quedan afuera hasta que las resuelvas')}.</TextoSuave> : null}
       </Tarjeta>
 
@@ -262,7 +249,7 @@ const PRIMEROS: Campo[] = ['cliente', 'caratula', 'numero', 'organismo', 'impuls
 function Corregir({ valores, onGuardar, onCancelar }: { valores: Valores; onGuardar: (v: Partial<Valores>) => void; onCancelar: () => void }) {
   const [v, setV] = useState(valores);
   const [todos, setTodos] = useState(false);
-  const campos = CAMPOS.filter((c) => c !== 'jurisdiccion').filter((c) => todos || PRIMEROS.includes(c) || valores[c]);
+  const campos = CAMPOS.filter((c) => c !== 'jurisdiccion' && c !== 'historial').filter((c) => todos || PRIMEROS.includes(c) || valores[c]);
   return (
     <View style={{ gap: 12, paddingTop: 6 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
