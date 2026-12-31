@@ -50,6 +50,7 @@ export type LecturaCedula = {
   reglaDeOtra: { id: string; titulo: string; regimenId: string } | null;
   fuero: Fuero | null;
   electronica: boolean;
+  medio: MedioNotificacion;
   datos: { etiqueta: string; valor: string }[];
   /** Lo mismo que `datos`, para crear o encontrar el expediente. */
   expediente: { caratula: string; numero: string; organismo: string };
@@ -143,6 +144,7 @@ export function interpretarLectura(ia: LecturaIA, hoy: string): LecturaCedula {
     reglaDeOtra,
     fuero: regla?.fuero ?? (reglaDeOtra ? 'civil' : null),
     electronica: ia.medio === 'electronica',
+    medio: ia.medio,
     datos,
     expediente: { caratula: txt(ia.caratula), numero: txt(ia.numero_expediente), organismo: txt(ia.tribunal) },
     queSeNotifica: txt(ia.que_se_notifica),
@@ -158,16 +160,16 @@ export function interpretarLectura(ia: LecturaIA, hoy: string): LecturaCedula {
 }
 
 /**
- * La cédula que no dice ningún plazo: está en la resolución que la acompaña.
- * `aparte`: falta leerla. `ninguno`: se leyó con otros archivos y tampoco está.
- * Si se propuso uno por el tipo de notificación, igual se avisa cuando la
- * resolución viene enlazada: puede fijar otros.
+ * No se leyó ningún plazo. `aparte`: falta leer la resolución que acompaña a la
+ * cédula. `ninguno`: se leyó con otros archivos y tampoco está. Si se propuso
+ * uno por el tipo de notificación, alcanza salvo que haya resoluciones
+ * enlazadas sin leer (`sinLeer`): pueden fijar otros.
  */
-export function plazoQueFalta(l: LecturaCedula, leidos: number): 'aparte' | 'ninguno' | null {
+export function plazoQueFalta(l: LecturaCedula, leidos: number, sinLeer: number): 'aparte' | 'ninguno' | null {
   if (l.plazos.length > 0 || l.plazoEnDocumento) return null;
-  const propuesto = !!(l.regla || l.reglaDeOtra);
-  if (leidos > 1) return propuesto ? null : 'ninguno';
-  return propuesto && !l.archivos.some((a) => a.clase === 'resolucion') ? null : 'aparte';
+  if (sinLeer > 0) return 'aparte';
+  if (l.regla || l.reglaDeOtra) return null;
+  return leidos > 1 ? 'ninguno' : 'aparte';
 }
 
 const TABLA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';

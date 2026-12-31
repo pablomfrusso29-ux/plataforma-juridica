@@ -76,14 +76,12 @@ test('sin fecha de entrega se pide, sin usar la de la cédula ni la de la resolu
 
 test('si la cédula no dice el plazo se pide la resolución', () => {
   const sin = interpretarLectura({ ...base, regla_id: 'ninguna', plazo_en_documento: '', que_se_notifica: 'Primer despacho.', fragmentos: [], plazos: [] }, '2026-12-21');
-  const resolucion = { url: 'https://kayen.justierradelfuego.gov.ar/get_pdf/0', clase: 'resolucion' as const };
-  assert.equal(plazoQueFalta(sin, 1), 'aparte');
-  assert.equal(plazoQueFalta({ ...sin, archivos: [resolucion] }, 1), 'aparte');
-  assert.equal(plazoQueFalta(sin, 2), 'ninguno');
-  assert.equal(plazoQueFalta({ ...sin, plazoEnDocumento: 'cinco días' }, 1), null);
+  assert.equal(plazoQueFalta(sin, 1, 0), 'aparte');
+  assert.equal(plazoQueFalta(sin, 2, 1), 'aparte');
+  assert.equal(plazoQueFalta(sin, 2, 0), 'ninguno');
+  assert.equal(plazoQueFalta({ ...sin, plazoEnDocumento: 'cinco días' }, 1, 1), null);
   // Propuesto por el tipo de notificación: la resolución enlazada puede fijar otros.
   const propuesto = { ...sin, regla: REGLAS[0] };
-  assert.equal(plazoQueFalta(propuesto, 1), null);
-  assert.equal(plazoQueFalta({ ...propuesto, archivos: [resolucion] }, 1), 'aparte');
-  assert.equal(plazoQueFalta({ ...propuesto, archivos: [resolucion] }, 2), null);
+  assert.equal(plazoQueFalta(propuesto, 1, 0), null);
+  assert.equal(plazoQueFalta(propuesto, 1, 1), 'aparte');
 });
