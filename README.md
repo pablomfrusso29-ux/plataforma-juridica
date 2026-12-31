@@ -624,8 +624,8 @@ Todo el cálculo vive en `src/lib/plazos/` y no depende de la base ni de la red.
 - `FALTA_CARGAR` dice en pantalla qué no está.
 - `calendarios-otras.ts`: feriados locales y ferias. Lo que solo se encontró en una
   fuente secundaria queda `no_laborable`: se cuenta como hábil y se avisa.
-- `calcularPlazo` recibe `fuero` (Tierra del Fuego) o `regimen`. La lectura de
-  cédulas y «Llegó una cédula» siguen siendo solo de Tierra del Fuego.
+- `calcularPlazo` recibe `fuero` (Tierra del Fuego) o `regimen`. «Llegó una
+  cédula» propone el plazo en Tierra del Fuego y en lo civil y comercial de las otras.
 - Cada año: feria de invierno (`INVIERNO`) y asuetos de fin de año.
 
 **Mantenimiento anual de Tierra del Fuego y feriados nacionales** (en `calendario.ts`): días turísticos del año
