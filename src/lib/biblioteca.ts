@@ -7,6 +7,7 @@ import { formatoCorto } from './fechas';
 import { lugarDe, lugarDeFallo, type Lugar } from './gruposNormas';
 import { supabase } from './supabase';
 import type { PosicionFuente, TipoFuente } from './tipos';
+import { claveDeCaso, cuantosCasos, TIPOS_DE_NORMA, type FilaDeUso } from './usosBiblioteca';
 import { vocesDeFuente, vocesDeFuentes, type VozDeFuente } from './voces';
 
 export type TipoBiblioteca = 'norma' | 'fallo' | 'plenaria' | 'dictamen' | 'doctrina';
@@ -355,9 +356,8 @@ async function sumariosValidados(refId: number): Promise<Sumario[]> {
   return (s.data as Sumario[]).map((x) => ({ ...x, voces: vocesLimpias(x.voces) }));
 }
 
-async function fichaDeNorma(normaId: string): Promise<Ficha | null> {
-  const fila = await filaDeNorma(normaId);
-  if (!fila) return null;
+/** Todo el articulado de una norma. */
+export async function articulosDeNorma(normaId: string): Promise<Articulo[]> {
   // El servidor devuelve hasta 1000 filas por pedido, y el Código Aduanero tiene más.
   const articulos: Articulo[] = [];
   for (let desde = 0; ; desde += 1000) {
@@ -369,9 +369,15 @@ async function fichaDeNorma(normaId: string): Promise<Ficha | null> {
       .range(desde, desde + 999);
     if (a.error) throw new Error(a.error.message);
     articulos.push(...(a.data as Articulo[]));
-    if (a.data.length < 1000) break;
+    if (a.data.length < 1000) return articulos;
   }
-  return armarFichaDeNorma(fila, await vocesDeFuente('norma', normaId), articulos);
+}
+
+async function fichaDeNorma(normaId: string): Promise<Ficha | null> {
+  const fila = await filaDeNorma(normaId);
+  if (!fila) return null;
+  const [articulos, voces] = await Promise.all([articulosDeNorma(normaId), vocesDeFuente('norma', normaId)]);
+  return armarFichaDeNorma(fila, voces, articulos);
 }
 
 async function filaDeNorma(normaId: string): Promise<FilaNorma | null> {
@@ -402,11 +408,15 @@ function armarFichaDeNorma(fila: FilaNorma, voces: VozDeFuente[], articulos: Art
 
 /** Lo que muestra la ficha lateral: sin todo el articulado, para que abra rápido. */
 export type Resumen = {
+  /** En una norma, con los primeros artículos. */
   ficha: Ficha;
   cantidadArticulos: number;
   /** De qué texto salió y cuándo se consultó. */
   vigenteSegun: string | null;
 };
+
+/** Artículos que trae la ficha antes de pedir el resto. */
+export const PRIMEROS_ARTICULOS = 5;
 
 export async function obtenerResumen(id: string): Promise<Resumen | null> {
   if (!id.startsWith('n-')) {
@@ -423,7 +433,7 @@ export async function obtenerResumen(id: string): Promise<Resumen | null> {
       .eq('norma_id', normaId)
       .gt('orden', 0)
       .order('orden')
-      .limit(1),
+      .limit(PRIMEROS_ARTICULOS),
   ]);
   if (a.error) throw new Error(a.error.message);
   if (!fila) return null;
@@ -445,8 +455,15 @@ export type ProblemaConFuente = {
   cliente: string | null;
 };
 
+/** Un caso al que el abogado le agregó la fuente a mano. */
+export type CasoConFuente = { id: string; titulo: string; nota: string | null; clienteId: string; cliente: string | null };
+
 export type UsoDeFuente = {
   problemas: ProblemaConFuente[];
+  /** Los casos vinculados a mano que no están ya en `problemas`. */
+  casos: CasoConFuente[];
+  /** En cuántos casos distintos se usa, con la misma cuenta que la lista. */
+  cuantos: number;
   /** La copia en «Mis fuentes», si está guardada. */
   mia: { id: string; verificada: boolean; verificada_el?: string | null } | null;
 };
@@ -456,33 +473,60 @@ type FilaUso = {
   problemas: {
     id: string;
     titulo: string;
+    caso_id: string | null;
     consulta_id: string;
     consultas: { cliente_id: string; clientes: { nombre: string } | null } | null;
   } | null;
 };
 
+type FilaMia = NonNullable<UsoDeFuente['mia']> & {
+  caso_fuentes: { nota: string | null; casos: { id: string; titulo: string; cliente_id: string; clientes: { nombre: string } | null } | null }[];
+};
+
+/** Las fuentes de la Biblioteca que están en el análisis de algún problema, para contar los casos de cada una. */
+export async function usosEnProblemas(): Promise<FilaDeUso[]> {
+  const filas: FilaDeUso[] = [];
+  for (let desde = 0; ; desde += 1000) {
+    const r = await supabase
+      .from('problema_fuentes')
+      .select('norma_id, fuente_tipo, fuente_id, problemas!inner(id, caso_id)')
+      .eq('origen', 'biblioteca')
+      .or('decision.is.null,decision.neq.descartada')
+      .neq('problemas.estado', 'descartado')
+      .order('id')
+      .range(desde, desde + 999);
+    if (r.error) throw new Error(r.error.message);
+    filas.push(...(r.data as unknown as FilaDeUso[]));
+    if (r.data.length < 1000) return filas;
+  }
+}
+
 /** Dónde usa el abogado una fuente de la Biblioteca y si la tiene guardada. */
 export async function usoDeFuente(id: string, url: string | null): Promise<UsoDeFuente> {
   const deProblemas = supabase
     .from('problema_fuentes')
-    .select('posicion, problemas!inner(id, titulo, consulta_id, consultas(cliente_id, clientes(nombre)))')
+    .select('posicion, problemas!inner(id, titulo, caso_id, consulta_id, consultas(cliente_id, clientes(nombre)))')
     .eq('origen', 'biblioteca')
     .or('decision.is.null,decision.neq.descartada')
+    .neq('problemas.estado', 'descartado')
     .order('orden');
   const [p, m] = await Promise.all([
     id.startsWith('n-')
-      ? // Una norma se usa por sus artículos; las referencias que cuelgan de ella no cuentan.
-        deProblemas.eq('norma_id', id.slice(2)).in('fuente_tipo', ['norma', 'articulo', 'reglamentacion'])
+      ? deProblemas.eq('norma_id', id.slice(2)).in('fuente_tipo', TIPOS_DE_NORMA)
       : deProblemas.eq('fuente_tipo', 'referencia').eq('fuente_id', id.slice(2)),
-    url ? supabase.from('fuentes').select('*').eq('url', url).limit(1) : Promise.resolve({ data: [], error: null }),
+    url
+      ? supabase.from('fuentes').select('*, caso_fuentes(nota, casos(id, titulo, cliente_id, clientes(nombre)))').eq('url', url).limit(1)
+      : Promise.resolve({ data: [], error: null }),
   ]);
   const error = p.error ?? m.error;
   if (error) throw new Error(error.message);
   const problemas = new Map<string, ProblemaConFuente>();
+  const delAnalisis = new Set<string>();
   for (const f of p.data as unknown as FilaUso[]) {
     const x = f.problemas;
     // Varios artículos de la misma norma en un problema cuentan una sola vez.
     if (!x?.consultas || problemas.has(x.id)) continue;
+    delAnalisis.add(claveDeCaso(x));
     problemas.set(x.id, {
       id: x.id,
       titulo: x.titulo,
@@ -492,7 +536,16 @@ export async function usoDeFuente(id: string, url: string | null): Promise<UsoDe
       cliente: x.consultas.clientes?.nombre ?? null,
     });
   }
-  return { problemas: [...problemas.values()], mia: (m.data as UsoDeFuente['mia'][])[0] ?? null };
+  const mia = (m.data as unknown as FilaMia[])[0] ?? null;
+  const vinculados = (mia?.caso_fuentes ?? []).flatMap(({ nota, casos: c }) =>
+    c ? [{ id: c.id, titulo: c.titulo, nota, clienteId: c.cliente_id, cliente: c.clientes?.nombre ?? null }] : [],
+  );
+  return {
+    problemas: [...problemas.values()],
+    casos: vinculados.filter((c) => !delAnalisis.has(c.id)),
+    cuantos: cuantosCasos(delAnalisis, vinculados.map((c) => c.id)),
+    mia,
+  };
 }
 
 /** Cita formal para pegar en un escrito. */
