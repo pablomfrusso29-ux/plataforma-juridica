@@ -70,6 +70,7 @@ import type {
   Parte,
   PausaExpediente,
   Presentacion,
+  SeguimientoVencimiento,
   Vencimiento,
   VencimientoConCaso,
   RolParte,
@@ -86,14 +87,40 @@ function o<T>(r: { data: T | null; error: { message: string } | null }): T {
 
 /** Todos los vencimientos pendientes, incluidos los atrasados: para Hoy y el calendario. */
 export async function agendaPendiente(): Promise<(VencimientoConCaso & Pick<VencimientoUnido, 'copias'>)[]> {
-  const filas = o<VencimientoConCaso[]>(
-    await supabase
+  const [filas, anotado] = await Promise.all([
+    supabase
       .from('vencimientos')
       .select('*, casos(id, titulo, cliente_id, clientes(nombre)), expedientes(id, caratula, numero, organismo, tipo)')
       .eq('cumplido', false)
       .order('fecha', { ascending: true }),
-  );
-  return juntarRepetidos(filas);
+    seguimientos(),
+  ]);
+  return juntarRepetidos(conSeguimiento(o<VencimientoConCaso[]>(filas), anotado));
+}
+
+/**
+ * El seguimiento de esos vencimientos, o el de todos los pendientes. Null si la
+ * base todavía no tiene la migración: la app sigue igual, sin esa parte.
+ */
+async function seguimientos(ids?: string[]): Promise<SeguimientoVencimiento[] | null> {
+  if (ids?.length === 0) return [];
+  const campos = 'id, vencimiento_id, estado, fecha, detalle, created_at';
+  const r = ids
+    ? await supabase.from('vencimiento_seguimiento').select(campos).in('vencimiento_id', ids)
+    : await supabase.from('vencimiento_seguimiento').select(`${campos}, vencimientos!inner(cumplido)`).eq('vencimientos.cumplido', false);
+  if (r.error?.code === 'PGRST205' || r.error?.code === '42P01') return null;
+  return o<SeguimientoVencimiento[]>(r as { data: SeguimientoVencimiento[] | null; error: { message: string } | null });
+}
+
+const conSeguimiento = <T extends Vencimiento>(l: T[], s: SeguimientoVencimiento[] | null): T[] =>
+  s ? l.map((v) => ({ ...v, seguimiento: s.filter((x) => x.vencimiento_id === v.id) })) : l;
+
+export async function anotarSeguimiento(s: Pick<SeguimientoVencimiento, 'vencimiento_id' | 'estado' | 'fecha' | 'detalle'>) {
+  o(await supabase.from('vencimiento_seguimiento').insert(s).select('id'));
+}
+
+export async function borrarSeguimiento(id: string) {
+  o(await supabase.from('vencimiento_seguimiento').delete().eq('id', id).select('id'));
 }
 
 /** Vencimientos pendientes de hoy a 90 días, para los avisos y el calendario. */
@@ -1292,10 +1319,11 @@ export async function detalleExpediente(id: string): Promise<DetalleExpediente> 
       .order('fecha'),
     supabase.from('expediente_pausas').select('*').eq('expediente_id', id).order('desde', { ascending: false }),
   ]);
+  const plazos = o<Vencimiento[]>(vencimientos);
   return {
     partes: o(partes),
     movimientos: o(movimientos),
-    vencimientos: o(vencimientos),
+    vencimientos: conSeguimiento(plazos, await seguimientos(plazos.map((v) => v.id))),
     pausas: o(pausas),
   };
 }
@@ -1520,15 +1548,18 @@ export type VencimientoAbierto = Vencimiento & {
 
 /** Un vencimiento con lo que hace falta para mostrar de dónde sale. */
 export async function obtenerVencimiento(id: string): Promise<VencimientoAbierto | null> {
-  return o(
-    await supabase
+  const [v, anotado] = await Promise.all([
+    supabase
       .from('vencimientos')
       .select(
         '*, casos(id, titulo, cliente_id, clientes(nombre)), expedientes(id, caratula, numero, organismo, tipo, tipo_proceso, fuero, jurisdiccion), movimientos(fecha, titulo)',
       )
       .eq('id', id)
       .maybeSingle(),
-  );
+    seguimientos([id]),
+  ]);
+  const abierto = o<VencimientoAbierto | null>(v);
+  return abierto && conSeguimiento([abierto], anotado)[0];
 }
 
 /** Corrige la fecha a mano, o el plazo y desde cuándo corre. */

@@ -236,6 +236,18 @@ export type Vencimiento = {
   cumplido: boolean;
   /** Desde qué día corre. No viene si la base todavía no tiene la migración. */
   cuenta_desde?: string | null;
+  /** Pedido, reiterado, cumplido. No viene si no se pidió o si la base todavía no tiene la migración. */
+  seguimiento?: SeguimientoVencimiento[];
+};
+
+export type SeguimientoVencimiento = {
+  id: string;
+  vencimiento_id: string;
+  /** 'pendiente': se había marcado cumplido y se volvió atrás. */
+  estado: 'pedido' | 'reiterado' | 'parcial' | 'cumplido' | 'pendiente';
+  fecha: string;
+  detalle: string | null;
+  created_at: string;
 };
 
 export type VencimientoConCaso = Vencimiento & {
