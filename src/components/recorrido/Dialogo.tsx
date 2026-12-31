@@ -13,7 +13,7 @@ import { borrarRespuesta, guardarDecisionesDelDialogo, hablarConLaIA, listarDial
 import { creditosDe, GASTOS, type Gasto } from '@/lib/saldoIA';
 import type { MensajeDialogo } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
-import { confirmarGasto, CON_CREDITOS, refrescarSaldo } from '@/lib/useSaldoIA';
+import { confirmarGasto, refrescarSaldo } from '@/lib/useSaldoIA';
 
 import { diferencia, parteQueCambia, porQueRehacer, type Cambio } from '../../../supabase/functions/_shared/dialogo';
 
@@ -219,7 +219,7 @@ export function Charla({
           <Parrafo tinta={semaforo.amarillo.texto}>
             <Negrita>Conviene hacerlo de nuevo. </Negrita>
             {porque}
-            {CON_CREDITOS ? ` Gasta unos ${enCreditos(rehacer.gasto.creditos)}.` : ''} Lo que contaste ya está guardado en el caso y lo va a tener en cuenta.
+            {` Gasta unos ${enCreditos(rehacer.gasto.creditos)}.`} Lo que contaste ya está guardado en el caso y lo va a tener en cuenta.
           </Parrafo>
           <View style={{ flexDirection: 'row' }}>
             <Boton titulo={rehacer.boton} variante="secundario" chico cargando={ocupado} onPress={() => hacer(() => rehacer.onPress(ultimo?.pedido ?? ''))} />
@@ -249,12 +249,12 @@ export function Charla({
           editable={!enviando}
           placeholder={escritoId ? 'Por ejemplo: el 23/12 le depositaron lo que faltaba y tengo el comprobante.' : 'Por ejemplo: el riesgo del plazo no va, porque la cédula llegó el 15.'}
           ayuda={`Si tenés varias cosas, mandalas juntas: gasta menos.${
-            !CON_CREDITOS ? '' : punto ? ' Cada mensaje sobre un solo punto gasta cerca de 0,6 créditos.' : ` El primer mensaje gasta cerca de ${escritoId ? '1,1' : '0,7'} créditos, y los que mandes enseguida, bastante menos.`
+            punto ? ' Cada mensaje sobre un solo punto gasta cerca de 0,6 créditos.' : ` El primer mensaje gasta cerca de ${escritoId ? '1,1' : '0,7'} créditos, y los que mandes enseguida, bastante menos.`
           }`}
         />
         <View style={[estilos.fila, { alignItems: 'center', justifyContent: 'space-between' }]}>
           <Boton titulo="Enviar" chico cargando={enviando || pensando} deshabilitado={!pedido.trim()} onPress={enviar} />
-          {CON_CREDITOS && gastado > 0 ? <TextoSuave chico>Esta charla gastó {enCreditos(gastado)}.</TextoSuave> : null}
+          {gastado > 0 ? <TextoSuave chico>Esta charla gastó {enCreditos(gastado)}.</TextoSuave> : null}
         </View>
       </View>
     </View>

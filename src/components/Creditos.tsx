@@ -1,5 +1,5 @@
 // El contador de créditos a la vista, el aviso antes de cada trabajo con IA y la
-// pantalla para comprar más. Por ahora solo en la copia de prueba y sin cobro.
+// pantalla para sumar más. Los precios son una propuesta y todavía no hay cobro.
 import { router, usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
@@ -7,14 +7,14 @@ import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import { formatoMonto } from '@/lib/honorarios';
 import { alcanzaPara, cuantos, enteros, nivelDe, PAQUETES, planDe, PLANES, type Nivel, type Paquete } from '@/lib/saldoIA';
-import { cambiarPrueba, CON_CREDITOS, empezarDeNuevo, refrescarSaldo, sumarDePrueba, useSaldoIA, type AvisoDeGasto } from '@/lib/useSaldoIA';
+import { cambiarPrueba, empezarDeNuevo, refrescarSaldo, sumarDePrueba, useSaldoIA, type AvisoDeGasto } from '@/lib/useSaldoIA';
 
 import { Icono } from './Icono';
 import { Item, Seccion } from './secciones';
 import { color, noche, radio } from './tema';
 import { Aviso, Boton, BotonBorrar, Casilla, Cargando, Pantalla, Selector, TextoSuave, useEscritorio } from './ui';
 
-const irAComprar = () => router.push('/creditos');
+const irACreditos = () => router.push('/creditos');
 
 /** Sobre el azul noche de las barras. */
 const TINTA: Record<Nivel, string> = { bien: '#FFFFFF', pocos: '#FCD34D', nada: '#FCA5A5' };
@@ -26,12 +26,11 @@ export function CuidarSaldo() {
   const userId = sesion?.user.id ?? null;
   const ruta = usePathname();
   useEffect(() => {
-    if (!CON_CREDITOS) return;
     void refrescarSaldo(userId);
     const reloj = setInterval(() => void refrescarSaldo(userId), 60_000);
     return () => clearInterval(reloj);
   }, [userId, ruta]);
-  return CON_CREDITOS ? <AvisoAntesDeEmpezar /> : null;
+  return <AvisoAntesDeEmpezar />;
 }
 
 /**
@@ -40,14 +39,14 @@ export function CuidarSaldo() {
  */
 export function Contador({ alCostado }: { alCostado?: boolean }) {
   const { saldo } = useSaldoIA();
-  if (!CON_CREDITOS || !saldo) return null;
+  if (!saldo) return null;
   const nivel = nivelDe(saldo);
   const n = enteros(saldo.queda);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${cuantos(n)} de IA disponibles${DICE[nivel]}. Ver y comprar`}
-      onPress={irAComprar}
+      accessibilityLabel={`${cuantos(n)} de IA disponibles${DICE[nivel]}. Ver y sumar más`}
+      onPress={irACreditos}
       style={({ pressed }) => [
         { alignItems: 'center', justifyContent: 'center', borderRadius: radio.chico, borderWidth: 1, borderColor: nivel === 'bien' ? noche.linea : TINTA[nivel], backgroundColor: pressed ? noche.linea : noche.pildora },
         alCostado ? { minHeight: 64, paddingVertical: 8, marginTop: 8, gap: 2 } : { minHeight: 44, minWidth: 44, paddingHorizontal: 10, flexDirection: 'row', gap: 5 },
@@ -71,13 +70,13 @@ export function ContadorDelEncabezado() {
 /** En «Hoy», cuando se están por acabar. */
 export function QuedanPocos() {
   const { saldo } = useSaldoIA();
-  if (!CON_CREDITOS || !saldo || nivelDe(saldo) === 'bien') return null;
+  if (!saldo || nivelDe(saldo) === 'bien') return null;
   const n = enteros(saldo.queda);
   return (
     <Seccion titulo={n > 0 ? `Te ${n === 1 ? 'queda' : 'quedan'} ${cuantos(n)} de IA` : 'No te quedan créditos de IA'} urgente>
-      <TextoSuave>{n > 0 ? 'Puede no alcanzar para el próximo análisis o escrito.' : 'La agenda, los plazos, la Biblioteca y las plantillas siguen funcionando.'}</TextoSuave>
+      <TextoSuave>Todavía no se cobra, así que podés seguir usando la IA igual.</TextoSuave>
       <View style={{ flexDirection: 'row' }}>
-        <Boton titulo="Comprar créditos" chico onPress={irAComprar} />
+        <Boton titulo="Sumar créditos" chico onPress={irACreditos} />
       </View>
     </Seccion>
   );
@@ -111,7 +110,7 @@ function VentanaDeAviso({ aviso }: { aviso: AvisoDeGasto }) {
   };
   const comprar = () => {
     responder(false);
-    irAComprar();
+    irACreditos();
   };
   const titulo = alcanza ? (justo ? 'Se te están por acabar los créditos' : 'Antes de empezar') : 'No te alcanzan los créditos';
   return (
@@ -136,12 +135,11 @@ function VentanaDeAviso({ aviso }: { aviso: AvisoDeGasto }) {
               )}
             </View>
             {gasto.sinMedir ? <TextoSuave chico>Este trabajo todavía no se midió: el gasto puede ser bastante distinto.</TextoSuave> : null}
-            {!alcanza ? <TextoSuave chico>En esta copia de prueba podés seguir igual. En la versión final habría que comprar antes de empezar.</TextoSuave> : null}
+            {!alcanza ? <TextoSuave chico>Todavía no se cobra, así que podés seguir igual. Cuando haya cobro, habrá que sumar créditos antes de empezar.</TextoSuave> : null}
             {alcanza && !justo ? <Casilla marcada={solo} onCambio={setSolo} texto="Avisarme solo cuando me queden pocos" /> : null}
             <View style={{ gap: 8 }}>
-              {alcanza ? <Boton titulo="Empezar" onPress={seguir} /> : <Boton titulo="Comprar créditos" onPress={comprar} />}
-              {justo ? <Boton titulo="Comprar créditos" variante="secundario" onPress={comprar} /> : null}
-              {!alcanza ? <Boton titulo="Seguir igual, por ser prueba" variante="secundario" onPress={seguir} /> : null}
+              <Boton titulo={alcanza ? 'Empezar' : 'Seguir igual'} onPress={seguir} />
+              {!alcanza || justo ? <Boton titulo="Sumar créditos" variante="secundario" onPress={comprar} /> : null}
               <Boton titulo="Cancelar" variante="texto" onPress={cancelar} />
             </View>
           </ScrollView>
@@ -176,8 +174,8 @@ export function PantallaCreditos() {
         <Cargando />
       )}
 
-      <Seccion titulo="Comprar más">
-        <Aviso tono="primario" texto="Precios de propuesta, sin decidir. Todavía no se cobra nada." />
+      <Seccion titulo="Sumar más">
+        <Aviso tono="primario" texto="Los precios son una propuesta, sin decidir. Todavía no se cobra nada." />
         <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {PAQUETES.map((p) => {
             const activo = p.creditos === elegido.creditos;
@@ -206,13 +204,13 @@ export function PantallaCreditos() {
           deshabilitado={!saldo}
           onPress={() => {
             sumarDePrueba(elegido.creditos);
-            setListo(`Se sumaron ${cuantos(elegido.creditos)} de prueba. En la versión final, acá se abriría el pago.`);
+            setListo(`Se sumaron ${cuantos(elegido.creditos)} de prueba. Cuando haya cobro, acá se va a abrir el pago.`);
           }}
         />
       </Seccion>
 
       <Seccion titulo="Para probar">
-        <TextoSuave chico>Esto solo se ve en la copia de prueba y queda en este dispositivo. Lo que gasta la IA sí es real.</TextoSuave>
+        <TextoSuave chico>Todavía no hay planes contratados: el que elijas acá es solo para probar y queda en este dispositivo. Lo que gasta la IA sí es real.</TextoSuave>
         <Selector
           etiqueta="Ver la app como si tuvieras el plan"
           opciones={PLANES.map((p) => ({ valor: p.id, etiqueta: `${p.nombre} (${p.creditos})` }))}

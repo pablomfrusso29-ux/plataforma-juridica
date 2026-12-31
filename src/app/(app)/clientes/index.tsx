@@ -42,7 +42,6 @@ import { clientesConPendientes, honorariosDeTodos, paraContactarA } from '@/lib/
 import { hoyISO, marcaDeEntrada } from '@/lib/fechas';
 import { mesDe, nombreMes } from '@/lib/honorarios';
 import { useCarga } from '@/lib/useCarga';
-import { CON_CREDITOS } from '@/lib/useSaldoIA';
 
 type Vista = 'atender' | 'casos' | 'clientes';
 
@@ -237,7 +236,7 @@ export default function Clientes() {
       barra={
         <BarraSuperior titulo="Clientes" bajada={ancha ? 'Casos, consultas y honorarios' : undefined}>
           {honorarios.datos && todos.length > 0 ? (
-            <PildoraImporte rotulo={!ancha && CON_CREDITOS ? 'Cobrado' : `Cobrado en ${nombreMes(mesDe(hoy)).split(' ')[0]}`} valor={montos(numeros.cobrado)} visible={importes} onCambio={() => setImportes(!importes)} />
+            <PildoraImporte rotulo={!ancha ? 'Cobrado' : `Cobrado en ${nombreMes(mesDe(hoy)).split(' ')[0]}`} valor={montos(numeros.cobrado)} visible={importes} onCambio={() => setImportes(!importes)} />
           ) : null}
         </BarraSuperior>
       }
