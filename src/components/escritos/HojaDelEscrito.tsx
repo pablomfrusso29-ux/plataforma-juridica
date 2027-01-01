@@ -6,6 +6,8 @@ import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { color } from '@/components/tema';
 import type { Parte, Renglon } from '@/lib/escritos/bloques';
 
+/** Como en el Word y el PDF: en el teléfono no hay sangría de primera línea, van espacios anchos. */
+const SANGRIA = '\u2003\u2003';
 const FUENTE = { fontSize: 16, lineHeight: 26, color: color.texto };
 
 export function HojaDelEscrito({
@@ -77,6 +79,7 @@ export function HojaDelEscrito({
           <Text
             accessibilityRole={r.clase === 'titulo' || r.clase === 'subtitulo' ? 'header' : undefined}
             style={[FUENTE, (r.clase === 'titulo' || r.clase === 'subtitulo') && { fontWeight: '700' }]}>
+            {r.clase === 'parrafo' ? SANGRIA : null}
             {r.partes.map(parte)}
           </Text>
         </View>

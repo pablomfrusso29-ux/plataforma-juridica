@@ -78,3 +78,9 @@ test('en la demanda el actor es el cliente, y en el telegrama laboral, el trabaj
   assert.equal(comoLlamaAlCliente({ tipo: 'carta-documento', titulo: 'Carta documento al trabajador' }), null);
   assert.equal(completarDatos('[completar: domicilio del demandado] [completar: nombre del trabajador]', d, comoLlamaAlCliente({ tipo: 'demanda', titulo: 'x' })).completadas, 0);
 });
+
+test('la matrícula no repite la palabra que ya está en el texto', () => {
+  const con = { matricula: 'Matrícula N.º 000 (Colegio)' };
+  assert.equal(completarDatos('Letrada C, matrícula [completar: matrícula].', con).texto, 'Letrada C, matrícula N.º 000, Colegio.');
+  assert.equal(completarDatos('Letrada C, [completar: matrícula].', con).texto, 'Letrada C, Matrícula N.º 000 (Colegio).');
+});

@@ -7,6 +7,7 @@
 //   [[norma|texto]]  la cita de una norma, que se puede abrir
 
 import { formatoCorto, leerFecha } from '../fechas';
+import { soloMatricula } from '../matricula';
 
 export type Parte =
   | { tipo: 'texto'; texto: string }
@@ -211,9 +212,6 @@ export type Derivados = Record<string, { de: string; armar: (valor: string, v: V
 /** La forma que concuerda con «el hijo», «la hija», «los hijos» o «las hijas». */
 export const segunHijos = (uno: string, varios: string) => ({ de: 'hijos_como', armar: (c: string) => (/^l[oa]s /.test(c) ? varios : uno) });
 
-/** «Matrícula N.º 100 (Colegio)» → «N.º 100, Colegio»: la palabra y los paréntesis ya están en el escrito. */
-const soloMatricula = (t: string) => t.replace(/^(?:matr[ií]cula|mat\.)\s*/i, '').replace(/\s*\(([^()]*)\)/g, ', $1').replace(/^, /, '') || t;
-
 /** Lee los datos del caso para las plantillas de un escrito. */
 export function lector(
   v: Valores,
@@ -302,6 +300,28 @@ export const camposDelLetrado = ({ enExpediente = false } = {}): CampoEscrito[] 
 /** Sin respuesta, se entiende que va con patrocinio. */
 export const esApoderado = (v: Valores) => v.presentacion === APODERADO || v.presentacion === PODER_PRESENTADO;
 
+export const elPoderComoTexto = (v: Valores) => (v.presentacion === APODERADO ? 'el poder que se acompaña' : 'el poder ya presentado');
+
+/** Cómo se acredita la personería, si no se escribió otra cosa. */
+export const personeria = (v: Valores) => `Acredito la personería invocada con ${elPoderComoTexto(v)}.`;
+
+/**
+ * Cómo arranca un escrito nuevo: igual que el último del mismo expediente o, si
+ * no hay, que el último del mismo cliente. Van del más nuevo al más viejo.
+ */
+export function presentacionSugerida(
+  anteriores: { expediente_id: string | null; presentado_el: string | null; presentacion: string | null }[],
+  expedienteId: string | null,
+): string {
+  const con = anteriores.filter((e) => e.presentacion);
+  const suyos = expedienteId ? con.filter((e) => e.expediente_id === expedienteId) : [];
+  const ultimo = suyos[0] ?? con[0];
+  if (!ultimo || ultimo.presentacion === CON_PATROCINIO) return CON_PATROCINIO;
+  // El poder se acompaña una vez en cada expediente.
+  const yaPresentado = suyos.some((e) => e.presentacion === PODER_PRESENTADO || (e.presentacion === APODERADO && e.presentado_el));
+  return yaPresentado ? PODER_PRESENTADO : APODERADO;
+}
+
 /** El poder, para la prueba documental, si se acompaña con el escrito. */
 export const elPoder = (v: Valores) => (v.presentacion === APODERADO ? ['poder'] : []);
 
@@ -311,8 +331,7 @@ export const domicilios = (v: Valores, constituido = 'domicilio', electronico = 
 export function encabezado(v: Valores): string {
   const cliente = '{{cliente}}, DNI {{documento}}, con domicilio real en {{domicilio_real}}';
   if (!esApoderado(v)) return `${cliente}, con el patrocinio de {{letrado}} (matrícula {{matricula}}) y ${domicilios(v)}, se presenta y dice:`;
-  const poder = v.presentacion === APODERADO ? 'el poder que se acompaña' : 'el poder ya presentado';
-  return `{{letrado}} (matrícula {{matricula}}), con ${domicilios(v)}, se presenta en representación de ${cliente}, según ${poder} ([[l147_65|art. 65 de la Ley 147]]), y dice:`;
+  return `{{letrado}} (matrícula {{matricula}}), con ${domicilios(v)}, se presenta en representación de ${cliente}, según ${elPoderComoTexto(v)} ([[l147_65|art. 65 de la Ley 147]]), y dice:`;
 }
 
 /** «Pide» → «En nombre de …, pide», para que se entienda quién demanda cuando firma el apoderado. */

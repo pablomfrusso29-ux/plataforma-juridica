@@ -12,6 +12,7 @@ import { tienePlazos } from '../plazos/jurisdicciones';
 import type { Fuero, Regla } from '../plazos/reglas';
 
 import { MODELOS_ALIMENTOS } from './alimentos';
+import { elPoderComoTexto, esApoderado, type Valores } from './bloques';
 
 export type CampoModelo = {
   clave: string;
@@ -55,6 +56,19 @@ export const CAMPOS_COMUNES: CampoModelo[] = [
 ];
 
 export const ENCABEZADO = `{{cliente}}, en su carácter de {{rol_cliente}}, con el patrocinio letrado de {{letrado}} (matrícula {{matricula}}), con domicilio constituido en {{domicilio}}, en los autos caratulados «{{caratula}}» (expediente {{numero}}), ante {{organismo}} me presento y digo:`;
+
+const PATROCINADO = /^\{\{cliente\}\}, (.*?), con el patrocinio letrado de (\{\{letrado\}\} .*?\{\{domicilio\}\}), /;
+
+/** El escrito lo encabeza el cliente con su abogado: se puede presentar también como apoderado. */
+export const admiteApoderado = (m: Modelo) => PATROCINADO.test(m.cuerpo);
+
+/** Si va como apoderado, el que se presenta es el abogado, en representación del cliente. */
+export function conPresentacion(cuerpo: string, v: Valores): string {
+  if (!esApoderado(v) || !PATROCINADO.test(cuerpo)) return cuerpo;
+  return cuerpo
+    .replace(PATROCINADO, (_, quien: string, abogado: string) => `${abogado}, en representación de {{cliente}}, ${quien.replace('en su carácter de ', '')}, según ${elPoderComoTexto(v)}, `)
+    .replace('Se me tenga por presentado/a, por parte y', 'Se me tenga por presentado/a en el carácter invocado, por parte y');
+}
 
 export const PETITORIO = `Proveer de conformidad, que SERÁ JUSTICIA.`;
 

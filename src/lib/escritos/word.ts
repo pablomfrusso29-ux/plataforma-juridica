@@ -2,7 +2,7 @@
 
 import { AlignmentType, Document, Paragraph, TextRun } from 'docx';
 
-import { parrafos } from './rellenar';
+import { esTitulo, parrafos, SANGRIA_CM } from './rellenar';
 
 const CM = 567; // twips por centímetro
 
@@ -21,13 +21,22 @@ export function documentoWord(sumilla: string, cuerpo: string): Document {
           },
         },
         children: [
-          new Paragraph({
-            alignment: AlignmentType.RIGHT,
-            spacing: { after: 360 },
-            children: [new TextRun({ text: sumilla, bold: true })],
-          }),
+          // Los que redacta la IA traen la sumilla en el texto.
+          ...(sumilla
+            ? [
+                new Paragraph({
+                  alignment: AlignmentType.RIGHT,
+                  spacing: { after: 360 },
+                  children: [new TextRun({ text: sumilla, bold: true })],
+                }),
+              ]
+            : []),
           ...parrafos(cuerpo).map(
-            (p) => new Paragraph({ alignment: AlignmentType.JUSTIFIED, children: [new TextRun(p)] }),
+            (p) => new Paragraph({
+                alignment: AlignmentType.JUSTIFIED,
+                ...(!p || esTitulo(p) ? {} : { indent: { firstLine: Math.round(SANGRIA_CM * CM) } }),
+                children: [new TextRun(p)],
+              }),
           ),
         ],
       },

@@ -6,6 +6,8 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
+import { paraImprimir } from './imprimir';
+
 function nombreArchivo(titulo: string, extension: string) {
   const base = titulo
     .normalize('NFD')
@@ -56,7 +58,7 @@ export async function exportarPdf(html: string, titulo: string) {
     const doc = marco.contentDocument;
     if (!doc || !marco.contentWindow) throw new Error('El navegador no permitió preparar el PDF.');
     doc.open();
-    doc.write(html);
+    doc.write(paraImprimir(html));
     doc.close();
     marco.contentWindow.focus();
     marco.contentWindow.print();
