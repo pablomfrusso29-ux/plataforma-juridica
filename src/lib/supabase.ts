@@ -4,6 +4,7 @@ import { createClient, isAuthSessionMissingError } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
 import { almacenSeguro } from './almacenSeguro';
+import { empezarAAnotar, fetchQueAnota } from './fallas';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const clave = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -19,6 +20,13 @@ export const supabase = createClient(url ?? 'http://localhost', clave ?? 'sin-cl
     persistSession: true,
     detectSessionInUrl: false,
   },
+  global: { fetch: fetchQueAnota },
+});
+
+empezarAAnotar(async (datos) => {
+  // Sin sesión la base no lo acepta.
+  const { data } = await supabase.auth.getSession();
+  if (data.session) await supabase.rpc('anotar_falla', datos);
 });
 
 /**
