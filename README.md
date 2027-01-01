@@ -657,7 +657,7 @@ En «Actuar», el abogado puede pedir que la IA lea el escrito terminado como si
 ### Datos que sirven para el siguiente escrito
 
 - Lo que el abogado completa en un escrito se guarda en `problemas.datos_escritos` y se pone solo en los demás del mismo problema (`src/lib/escritos/datos-guardados.ts`). Solo se pone sin preguntar lo que identifica a una persona o una cosa: DNI, nombre, domicilio. Un monto o un testigo se ofrece escrito y se confirma.
-- Son datos personales: se ponen en el dispositivo y no se mandan a la IA.
+- Los nombres, documentos, domicilios y testigos se ponen en el dispositivo, sin IA. Lo demás se le pasa a la IA solo si el abogado toca «Ajustar el escrito» (ver «Que el escrito use lo que se completa»).
 - **Orden para publicar: la migración `20270401000000_datos_de_los_escritos.sql`, después `redactar-escrito` y al final la app.** Sin la migración, se vuelve a pedir el dato, como antes. Pruebas: `npm run test:escritos` y `supabase/tests/99zzo-datos-de-los-escritos.sql`.
 
 ### Fallos a favor en cada escrito
@@ -670,6 +670,16 @@ En «Actuar», el abogado puede pedir que la IA lea el escrito terminado como si
 
 - `partesDistintas` y `pagoMasDeLoQueGana` (`src/lib/estimado.ts`) avisan si la cuota y el reembolso cargan partes distintas del gasto, y si el cliente dice haber pagado más de lo que gana. En la demanda queda un `[completar: …]` con qué lo pagó.
 - `avisoDeHijoMayor` (`_shared/fallos-a-favor.ts`) avisa si se cita un fallo del art. 663 (hijo mayor que estudia) en el caso de un niño sin decirlo.
+
+## Que el escrito use lo que se completa
+
+Lo que el abogado completa se pega donde estaba la marca. Para que además cambie el escrito:
+
+- «Ajustar el escrito» (`src/lib/escritos/ajustar.ts`) manda por la charla las respuestas que cambian algo: bienes, ingresos, mediación, búsqueda de trabajo, para quién trabajaba. No manda nombres, documentos, domicilios ni testigos. Van también las que contestó en otro escrito del mismo caso.
+- Las reglas las agrega el servidor (`_shared/ajuste.ts`): rehacer las oraciones pegadas, usar cada dato en los argumentos, la prueba y los pedidos, preguntar lo que no cierra y no tocar los montos. Devuelve cambios que el abogado acepta o descarta, y los datos quedan en el caso.
+- Gasta cerca de 1 crédito por escrito. Es una estimación: un mensaje con 11 cambios gastó 0,7.
+- Sin IA: la app pone los testigos ya nombrados en otro escrito, aclara al preguntar si el dato es de entonces y avisa si el ingreso de la otra parte es facturación.
+- **Para publicar: `dialogar`, `redactar-escrito` y después la app.** Pruebas: `npm run test:escritos`.
 
 ## La página de cada cita de un fallo
 

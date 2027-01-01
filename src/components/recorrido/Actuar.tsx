@@ -23,10 +23,11 @@ import { acortarCitas, acortarEnElEscrito, citasEnOrden, citadasEnElTexto, sinCi
 import { conPedidoNuevo, eleccionGuardada, LARGO_PEDIDO, llevaExtension, type Eleccion } from '@/lib/como-se-hace';
 import { conDuracionContada, controlarEscrito } from '@/lib/control-escrito';
 import { avisoSinRevisar } from '@/lib/tipos-revisados';
-import { borrarEscritoProblema, datosGuardados, datosParaCompletar, guardarDatoDelEscrito, guardarDecisionesDeLectura, guardarDecisionesDelDialogo, guardarEscritoProblema, obtenerEscritoProblema } from '@/lib/datos';
+import { borrarEscritoProblema, datosGuardados, datosParaCompletar, guardarDatoDelEscrito, guardarDecisionesDeLectura, guardarDecisionesDelDialogo, guardarEscritoProblema, hablarConLaIA, obtenerEscritoProblema } from '@/lib/datos';
+import { avisosDeLoCompletado, paraAjustar, pedidoDeAjuste } from '@/lib/escritos/ajustar';
 import { DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto, ponerDato, propuestaPara } from '@/lib/escritos/completar';
 import { avisoDeFallosSinUsar, fallosSinUsar } from '../../../supabase/functions/_shared/fallos-a-favor';
-import { loGuardado, type DatosGuardados } from '@/lib/escritos/datos-guardados';
+import { AVISO_DE_TESTIGOS, esDeTestigo, loGuardado, type DatosGuardados } from '@/lib/escritos/datos-guardados';
 import { completarEscrito } from '@/lib/escritos/texto-final';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { datoSiguiente } from '@/lib/escritos/lugar-del-dato';
@@ -35,9 +36,10 @@ import type { EstadoDelEscrito } from '@/lib/guia-del-paso';
 import type { Liquidacion } from '@/lib/liquidacion';
 import { enContraParaAvisar } from '@/lib/pedido-escrito';
 import { AVISO_PROYECTO } from '@/lib/redaccion';
-import { gastoDeEscrito } from '@/lib/saldoIA';
+import { GASTOS, gastoDeEscrito } from '@/lib/saldoIA';
 import type { FuenteProblema, LecturaDelEscrito, MensajeDialogo, Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
+import { confirmarGasto } from '@/lib/useSaldoIA';
 
 import { avisoDeIncompleto, esAvisoDeIncompleto, partesQueFaltan } from '../../../supabase/functions/_shared/completo';
 import { fueLeida } from '../../../supabase/functions/_shared/fuente-leida';
@@ -117,6 +119,7 @@ export function Escrito({
   /** Lo que se está por mandar a la charla, y los puntos de la lectura crítica que lleva. */
   const [mensaje, setMensaje] = useState('');
   const [lleva, setLleva] = useState<{ lectura: LecturaDelEscrito; indices: number[] } | null>(null);
+  const [ajustando, setAjustando] = useState(false);
   const [irA, setIrA] = useState<{ parrafo: number; vez: number } | null>(null);
 
   // Mientras el servidor redacta, consultar cada 4 segundos.
@@ -190,6 +193,10 @@ export function Escrito({
   const sinRevisar = presentado ? null : avisoSinRevisar(p, e.tipo);
   const incompleto = avisoDeIncompleto(partesQueFaltan(actual, e.tipo));
   const delTexto = controlarEscrito(actual, { problema: p, tipo: e.tipo, hoy: hoyISO(), egreso, liquidacion, cliente: cargados });
+  if (!presentado) {
+    delTexto.push(...avisosDeLoCompletado(guardados));
+    if (pendientesDelTexto(texto ?? redactado).some((x) => esDeTestigo(x) && !faltan.includes(x))) delTexto.push(AVISO_DE_TESTIGOS);
+  }
   // Un fallo a favor que no se usó se nombra: lo suma o lo deja el abogado.
   const elegido = eleccionGuardada(e.indicaciones);
   if (!presentado && elegido.fallos && llevaExtension(e.tipo)) delTexto.push(...avisoDeFallosSinUsar(fallosSinUsar(fuentes.filter(fueLeida), elegido.reclamos?.van ?? null, e.fuentes_ids, actual, e.faltantes)));
@@ -230,7 +237,7 @@ export function Escrito({
         ...(lectura.disponible && actual.trim() ? [{ id: 'lectura' as const, titulo: 'Lectura crítica' }] : []),
         ...(dialogo.turnos && actual.trim() ? [{ id: 'hablar' as const, titulo: dialogo.pensando ? 'La IA está contestando…' : 'Hablar con la IA', cuenta: porDecidir }] : []),
       ];
-  const costado: Pestana = pestanas.find((x) => x.id === parte)?.id ?? (parte === 'salir' || porCompletar ? pestanas[0]?.id : null) ?? 'revisar';
+  const costado: Pestana = pestanas.find((x) => x.id === parte)?.id ?? (parte === 'salir' || porCompletar ? pestanas[0]?.id : null) ?? pestanas.find((x) => x.id === 'hablar' && (dialogo.pensando || porDecidir > 0))?.id ?? 'revisar';
   const setCostado = (id: Pestana) => onParte(id);
   const irAlDato = (pendiente: string | null, parrafo: number | null = null) => setDato((antes) => (pendiente ? { pendiente, parrafo, vez: (antes?.vez ?? 0) + 1 } : null));
   const manejo: ManejoDeDatos = {
@@ -345,6 +352,40 @@ export function Escrito({
         },
       }}
     />
+  ) : null;
+
+  // --- Lo que completó y el escrito todavía no usa ---
+  // En uno recién redactado la IA ya leyó lo que se contestó antes.
+  const sinUsar = conCharla && !dialogo.pensando && e.editado_at ? paraAjustar(guardados, turnos.filter((t) => t.estado !== 'error').map((t) => t.pedido)) : [];
+  const ajustar = sinUsar.length ? (
+    <Caja
+      titulo="Que el escrito use lo que completaste"
+      detalle={`${sinUsar.length === 1 ? 'Hay 1 dato que puede cambiar el escrito' : `Hay ${sinUsar.length} datos que pueden cambiar el escrito`}, y la app solo los pegó. La IA corrige esas oraciones y los usa en los argumentos y la prueba. Vos aceptás o descartás cada cambio. Gasta cerca de 1 crédito.${faltan.length ? ' Si vas a completar otros, hacelo antes y mandalos juntos.' : ''}`}
+      tono="elegido">
+      <View style={{ flexDirection: 'row' }}>
+        <Boton
+          titulo="Ajustar el escrito"
+          variante={faltan.length ? 'secundario' : 'primario'}
+          cargando={ajustando}
+          onPress={() =>
+            hacer(async () => {
+              if (!(await confirmarGasto(GASTOS.ajuste))) return;
+              setAjustando(true);
+              try {
+                if (conCambios) await guardar();
+                await hablarConLaIA({ problemaId: p.id, escritoId, pedido: pedidoDeAjuste(sinUsar) });
+                dialogo.seMando();
+                await dialogo.recargar();
+                setMarcado(null);
+                setCostado('hablar');
+              } finally {
+                setAjustando(false);
+              }
+            })
+          }
+        />
+      </View>
+    </Caja>
   ) : null;
 
   const lecturaCritica = !presentado && actual.trim() ? (
@@ -519,6 +560,7 @@ export function Escrito({
       <View style={{ flexDirection: ancha ? 'row' : 'column', gap: 18, alignItems: 'stretch' }}>
         {ancha ? <View style={{ flex: 1.9, minWidth: 0 }}>{hoja}</View> : null}
         <View style={{ flex: ancha ? (costado === 'hablar' || (costado === 'lectura' && lectura.lista) ? 1.25 : 1) : undefined, minWidth: 0, gap: 16 }}>
+          {costado === 'completar' || costado === 'revisar' ? ajustar : null}
           {costado === 'completar' ? cargarUnaVez : null}
           {costado === 'completar' && !conPanel ? (
             porCompletar ? (

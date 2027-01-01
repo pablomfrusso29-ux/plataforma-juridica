@@ -25,10 +25,10 @@ test('reconoce el mismo dato dicho de otra forma', () => {
 test('pone solo lo que no cambia, y del nombre entero saca el apellido', () => {
   const t = 'Mi hijo Roque [completar: apellido del hijo], DNI [completar: DNI del niño], contra el padre, DNI [completar: DNI del demandado], con domicilio real en [completar: domicilio real del demandado]. Pido [completar: monto de las litisexpensas]. Testigo: [completar: nombre del primer testigo]. [completar: fecha de nacimiento del hijo]';
   const r = ponerLoGuardado(t, guardados);
-  assert.equal(r.puestos, 4);
+  assert.equal(r.puestos, 5);
   assert.match(r.texto, /Roque Ejemplo Prueba, DNI 50000000, contra el padre, DNI 20000000, con domicilio real en Calle Inventada 10 de Ushuaia\./);
-  // Un monto o un testigo se ofrece, y lo confirma el abogado.
-  assert.match(r.texto, /\[completar: monto de las litisexpensas\].*\[completar: nombre del primer testigo\]/);
+  // Un monto se ofrece, y lo confirma el abogado. El testigo ya lo nombró: no se le vuelve a pedir.
+  assert.match(r.texto, /\[completar: monto de las litisexpensas\].*Testigo: Testigo Ejemplo\./);
   assert.equal(loGuardado('monto de las litisexpensas', guardados), '$300.000');
   assert.equal(loGuardado('monto del embargo', guardados), '');
 });
@@ -49,12 +49,12 @@ test('lo que no parece una fecha o un DNI se vuelve a pedir', () => {
 });
 
 test('ante la duda no lo pone', () => {
-  for (const x of ['domicilio', 'nombre', 'nombre del segundo testigo', 'monto del reembolso', 'fecha del pedido']) assert.equal(sePoneSolo(x), false, x);
+  for (const x of ['domicilio', 'nombre', 'nombre del testigo', 'monto del reembolso', 'fecha del pedido']) assert.equal(sePoneSolo(x), false, x);
   // Sin el nombre de pila adelante no se sabe qué parte es el apellido.
   assert.equal(loGuardado('apellido del hijo', guardados, 'el menor '), '');
   assert.deepEqual(ponerLoGuardado('[completar: DNI del hijo]', {}), { texto: '[completar: DNI del hijo]', puestos: 0 });
 });
 
-test('lo completado no llega a la IA', () => {
+test('las funciones no leen lo completado: lo que se usa va en el pedido de ajuste', () => {
   for (const f of ['redactar-escrito', 'analizar-consulta', 'dialogar', 'lectura-critica']) assert.ok(!readFileSync(`supabase/functions/${f}/index.ts`, 'utf8').includes('datos_escritos'), f);
 });

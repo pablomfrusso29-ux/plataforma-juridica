@@ -21,7 +21,8 @@ import { avanceDelTablero, errorDelTablero } from '@/lib/tablero';
 import { separarPreguntas } from '@/lib/caso';
 import { citasEnOrden } from '@/lib/citas-cortas';
 import type { RepartoDeReclamos } from '@/lib/como-se-hace';
-import { datosGuardados, datosParaCompletar, guardarDatoDelEscrito, guardarEscritoProblema, guardarRespuestas, obtenerEscritoProblema, type DatosTablero } from '@/lib/datos';
+import { datosGuardados, datosParaCompletar, guardarDatoDelEscrito, guardarEscritoProblema, guardarRespuestas, hablarConLaIA, listarDialogo, obtenerEscritoProblema, type DatosTablero } from '@/lib/datos';
+import { avisosDeLoCompletado, ayudaDelDato, paraAjustar, pedidoDeAjuste } from '@/lib/escritos/ajustar';
 import { pendientesDelTexto, ponerDato, propuestaPara } from '@/lib/escritos/completar';
 import { loGuardado } from '@/lib/escritos/datos-guardados';
 import { descargarWord } from '@/lib/escritos/exportar';
@@ -40,6 +41,7 @@ import { GASTOS, gastoDeAnalisis, gastoDeDatos, gastoDeEscrito } from '@/lib/sal
 import { avisoSinRevisar } from '@/lib/tipos-revisados';
 import type { DocumentoConsulta, Entrevista, EscritoProblema, Problema, RespuestaProblema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
+import { confirmarGasto } from '@/lib/useSaldoIA';
 
 import type { DefensaDelCaso } from '../../../supabase/functions/_shared/defensas';
 import { fueLeida } from '../../../supabase/functions/_shared/fuente-leida';
@@ -220,14 +222,39 @@ export function CaminoCorto({
   const { datos: bajables, error: errorDeEscritos, recargar: recargarEscritos } = useCarga(async () => {
     const listos = escritos.filter((e) => e.estado === 'listo');
     if (!p || !sesion || listos.length === 0) return null;
-    const [textos, cargados, guardados] = await Promise.all([Promise.all(listos.map((e) => obtenerEscritoProblema(e.id))), datosParaCompletar(clienteId, p.caso_id, sesion.user.id), datosGuardados(p.id)]);
+    const [textos, cargados, guardados, charlas] = await Promise.all([
+      Promise.all(listos.map((e) => obtenerEscritoProblema(e.id))),
+      datosParaCompletar(clienteId, p.caso_id, sesion.user.id),
+      datosGuardados(p.id),
+      // Sin la charla, el escrito se completa y se baja igual.
+      Promise.all(listos.map((e) => listarDialogo(p.id, e.id).catch(() => null))),
+    ]);
+    const charlaDe = new Map(listos.map((e, i) => [e.id, charlas[i]]));
     return {
       cargados,
       guardados,
-      lista: textos.filter((e): e is EscritoProblema => !!e?.texto).map((e) => ({ escrito: e, texto: textoParaBajar(e, fuentes, cargados, guardados) })),
+      lista: textos.filter((e): e is EscritoProblema => !!e?.texto).map((e) => ({ escrito: e, texto: textoParaBajar(e, fuentes, cargados, guardados), charla: charlaDe.get(e.id) ?? null })),
     };
   }, claveDeEscritos);
   const faltan = [...new Set((bajables?.lista ?? []).filter((x) => !x.escrito.presentado_el).flatMap((x) => pendientesDelTexto(x.texto)))];
+
+  // Lo que completó y cada escrito todavía no usa, y los cambios que ya propuso la IA.
+  const deLaCharla = (bajables?.lista ?? []).filter((x) => x.charla && !x.escrito.presentado_el);
+  const porAjustar = deLaCharla.flatMap((x) => {
+    const renglones = x.escrito.editado_at ? paraAjustar(bajables!.guardados, x.charla!.filter((t) => t.estado !== 'error').map((t) => t.pedido)) : [];
+    return renglones.length ? [{ ...x, renglones }] : [];
+  });
+  const ajustando = deLaCharla.some((x) => x.charla!.some((t) => t.estado === 'pensando' && ahora - Date.parse(t.created_at) < 5 * 60_000));
+  useEffect(() => {
+    if (!ajustando) return;
+    const t = setInterval(recargarEscritos, 4000);
+    return () => clearInterval(t);
+  }, [ajustando, recargarEscritos]);
+  const conPropuestas = deLaCharla.flatMap((x) => {
+    const ultimo = x.charla![x.charla!.length - 1];
+    const cuantos = ultimo?.cambios.filter((_, i) => !ultimo.decisiones[String(i)]).length ?? 0;
+    return cuantos ? [{ escrito: x.escrito, cuantos }] : [];
+  });
 
   // Cada pantalla arranca desde arriba.
   const clave = `${actual.id}-${dato}-${redactando}`;
@@ -309,6 +336,17 @@ export function CaminoCorto({
       await guardarDatoDelEscrito(p.id, pendiente, valor);
       setBorrador({});
       await recargarEscritos();
+    });
+
+  const ajustar = () =>
+    hacer(async () => {
+      if (!p || !(await confirmarGasto({ ...GASTOS.ajuste, creditos: GASTOS.ajuste.creditos * porAjustar.length }))) return;
+      for (const x of porAjustar) {
+        // La IA lee lo guardado: tiene que ser lo mismo que se ve.
+        if (x.texto !== x.escrito.texto) await guardarEscritoProblema(x.escrito.id, { texto: x.texto });
+        await hablarConLaIA({ problemaId: p.id, escritoId: x.escrito.id, pedido: pedidoDeAjuste(x.renglones) });
+      }
+      onTodo(5, porAjustar[0].escrito.id);
     });
 
   // --- Las pantallas ---
@@ -627,7 +665,7 @@ export function CaminoCorto({
       return {
         cuerpo: (
           <>
-            <Pregunta ayuda="Lo escribís una vez y se pone en todos los escritos del caso.">{`${q.charAt(0).toUpperCase()}${q.slice(1)}`}</Pregunta>
+            <Pregunta ayuda={ayudaDelDato(q) ?? 'Lo escribís una vez y se pone en todos los escritos del caso.'}>{`${q.charAt(0).toUpperCase()}${q.slice(1)}`}</Pregunta>
             <TextInput key={q} accessibilityLabel={q} value={valor} onChangeText={(t) => setBorrador({ [q]: t })} autoFocus={ancha} style={[estilos.campo, { fontSize: 20 }]} />
           </>
         ),
@@ -660,10 +698,25 @@ export function CaminoCorto({
               <Renglon key={e.id} icono="documento" titulo={e.titulo} hecho={!!e.presentado_el} accion={e.estado === 'error' ? 'Abrir' : 'Leer'} onPress={() => onTodo(5, e.id)} />
             ))}
           </View>
+          {presentados ? null : avisosDeLoCompletado(bajables?.guardados ?? {}).map((a) => <Aviso key={a} texto={a} />)}
           {presentados ? (
             <Renglon icono="novedades" titulo="Contar qué pasó" accion="Abrir" onPress={() => onTodo(5, escritos[0].id)} />
           ) : (
             <>
+              {ajustando ? <Girando texto="La IA está ajustando el escrito a lo que completaste. Tarda cerca de un minuto." /> : null}
+              {conPropuestas.map((x) => (
+                <Renglon key={x.escrito.id} icono="ia" titulo={x.cuantos === 1 ? 'Decidir 1 cambio que propuso la IA' : `Decidir ${x.cuantos} cambios que propuso la IA`} detalle={x.escrito.titulo} accion="Ver" onPress={() => onTodo(5, x.escrito.id)} />
+              ))}
+              {porAjustar.length ? (
+                <Renglon
+                  icono="ia"
+                  titulo={porAjustar.length === 1 ? 'Que el escrito use lo que completaste' : 'Que los escritos usen lo que completaste'}
+                  detalle={`Ahora tus respuestas están solo pegadas. La IA corrige esas oraciones y las usa en los argumentos. ${creditos(GASTOS.ajuste.creditos * porAjustar.length)}`}
+                  accion="Ajustar"
+                  ocupado={guardando}
+                  onPress={() => void ajustar()}
+                />
+              ) : null}
               <Subtitulo>Para mejorarlo, si querés</Subtitulo>
               <View style={{ gap: 10 }}>
                 <Renglon icono="editar" hecho={!faltan.length} titulo={faltan.length ? `Completar ${faltan.length} ${faltan.length === 1 ? 'dato' : 'datos'}` : 'Datos completos'} detalle={faltan.length ? 'Se preguntan de a uno' : null} accion={faltan.length ? 'Completar' : undefined} ocupado={!bajables && !errorDeEscritos && !conError} onPress={() => faltan.length && setDato(0)} />
@@ -679,7 +732,7 @@ export function CaminoCorto({
       ),
       principal: { titulo: varios ? (escritos.length === 2 ? 'Bajar los dos Word' : 'Bajar los Word') : 'Bajar el Word', icono: 'bajar', cargando: guardando, deshabilitado: !bajables?.lista.length, onPress: () => void bajar() },
       otro: presentados || !bajado ? null : { titulo: 'Marcar como presentado', onPress: () => onTodo(5, escritos[0].id) },
-      nota: 'No usa créditos.',
+      nota: conPropuestas.length ? 'Los cambios que no decidiste no van en el Word.' : 'No usa créditos.',
     };
   }
 
