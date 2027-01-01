@@ -3,12 +3,14 @@
 // cada una con su fuente, y el monto lo elige el abogado. El método lo aprobó
 // Pablo el 1/1/2027: si se cambia, hay que volver a pasarlo por su revisión.
 // Lo que no se puede calcular dice qué dato falta: no se inventa.
-import { PREGUNTA_ESTIMADO } from '../../supabase/functions/_shared/estimado';
+import { PREGUNTA_ESTIMADO, RUBROS } from '../../supabase/functions/_shared/estimado';
 import { leerReclamos } from '../../supabase/functions/_shared/reclamos';
 
 import { saludo } from './avisosCliente';
 import { avisosDeImportes } from './control-escrito';
+import { escribirMonto } from './escritos/bloques';
 import { diasEntre, formatoCorto, leerFecha } from './fechas';
+import { hayDetalle, partirGastos, respuestaConDetalle, sumaDelDetalle, type Detalle } from './gastos-del-hijo';
 import { leerNumero, masMeses, numero, pesos } from './liquidacion';
 import type { Cliente, Problema, RespuestaProblema } from './tipos';
 
@@ -24,7 +26,9 @@ export type DatosEstimado = {
   trabaja: 'sueldo' | 'independiente' | '';
   ingreso_otro: number | null;
   ingreso_cliente: number | null;
+  /** El total por mes: la suma de los rubros y lo que no está detallado. */
   gastos: number | null;
+  rubros: Detalle;
   comprobantes: number | null;
   pagado: number | null;
   union: 'convivencia' | 'matrimonio' | '';
@@ -43,7 +47,7 @@ export const SIN_ELEGIR: Elegidos = { cuota: null, provisorios: null, reembolso:
 /** Los meses que tomó la Cámara de Apelaciones de Río Cuarto, 2.ª Nominación, sentencia 150 del 21/12/2023. */
 const MESES_PARA_RECOMPONER = 36;
 export const ESTIMADO_VACIO: DatosEstimado = {
-  edades: [], trabaja: '', ingreso_otro: null, ingreso_cliente: null, gastos: null, comprobantes: null, pagado: null,
+  edades: [], trabaja: '', ingreso_otro: null, ingreso_cliente: null, gastos: null, rubros: {}, comprobantes: null, pagado: null,
   union: '', inicio: '', cese: '', interpelacion: '', puesto: null, meses: MESES_PARA_RECOMPONER, elegidos: SIN_ELEGIR,
 };
 
@@ -255,6 +259,9 @@ function compensacion(d: DatosEstimado, { hoy }: Contexto): Estimacion {
   };
 }
 
+/** Lo que falta repartir en rubros. */
+export const sinDetallar = (d: Pick<DatosEstimado, 'gastos' | 'rubros'>) => Math.max(0, (d.gastos ?? 0) - sumaDelDetalle(d.rubros));
+
 export type QueReclama = { alimentos: boolean; compensacion: boolean };
 
 /** Con lo que propone la app en lo que el abogado todavía no tocó. */
@@ -268,6 +275,8 @@ export function estimar(d: DatosEstimado, que: QueReclama, c: Contexto): Estimad
   if (que.alimentos && d.ingreso_otro && d.trabaja !== 'sueldo') {
     avisos.push('Los fallos del 20% y del 30% son de empleados. Si trabaja por su cuenta, el ingreso hay que probarlo: pedí informes a ARCA, bancos y billeteras virtuales, y a los registros de autos y de inmuebles.');
   }
+  const falta = sinDetallar(d);
+  if (que.alimentos && falta) avisos.push(`Falta el detalle por rubro de ${falta === d.gastos ? 'los gastos' : `${pesos(falta)} de los gastos`}: podés seguir igual, y la demanda lo marca para completar.`);
   if (que.alimentos && d.edades.length && c.hoy > masMeses(CANASTA.desde, 4)) avisos.push(`La canasta de crianza que tiene la app es de ${CANASTA.mes}: buscá el último valor del INDEC.`);
   if (que.compensacion && c.hoy.slice(0, 7) > SALARIO_MINIMO[SALARIO_MINIMO.length - 1][0]) avisos.push(`El último salario mínimo que tiene la app es de ${mesEscrito(SALARIO_MINIMO[SALARIO_MINIMO.length - 1][0])}.`);
   return { estimaciones, avisos };
@@ -302,7 +311,7 @@ export function queSeEstima(p: Pick<Problema, 'titulo' | 'materia' | 'pretension
 
 // --- Cómo se guarda ----------------------------------------------------------------------
 
-type Clave = Exclude<keyof DatosEstimado, 'elegidos'>;
+type Clave = Exclude<keyof DatosEstimado, 'elegidos' | 'rubros'>;
 const RENGLONES: [Clave, string][] = [
   ['edades', 'Edad de los hijos'],
   ['trabaja', 'La otra parte trabaja'],
@@ -321,6 +330,8 @@ const RENGLONES: [Clave, string][] = [
 export const TRABAJA = { sueldo: 'en relación de dependencia', independiente: 'por su cuenta' } as const;
 const PEDIDO: Record<Monto, string> = { cuota: 'Cuota que se pide', provisorios: 'Provisorios que se piden', reembolso: 'Reembolso que se pide', compensacion: 'Compensación que se pide' };
 
+const delRubro = (nombre: string) => `Gasto por mes en los hijos, ${nombre.toLowerCase()}`;
+
 export function guardarEstimado(d: DatosEstimado): string {
   const lineas = RENGLONES.flatMap(([k, nombre]) => {
     const v = d[k];
@@ -329,7 +340,8 @@ export function guardarEstimado(d: DatosEstimado): string {
     if (k === 'trabaja') return `${nombre}: ${TRABAJA[v as keyof typeof TRABAJA]}`;
     return `${nombre}: ${typeof v === 'number' ? numero(v) : k === 'union' ? v : formatoCorto(v)}`;
   });
-  return [...lineas, ...MONTOS.flatMap((m) => (d.elegidos[m] === null ? [] : `${PEDIDO[m]}: ${numero(d.elegidos[m])}`))].join('\n');
+  const rubros = RUBROS.flatMap((r) => (d.rubros[r.clave] ? `${delRubro(r.nombre)}: ${numero(d.rubros[r.clave]!)}` : []));
+  return [...lineas, ...rubros, ...MONTOS.flatMap((m) => (d.elegidos[m] === null ? [] : `${PEDIDO[m]}: ${numero(d.elegidos[m])}`))].join('\n');
 }
 
 /** «6 y 9», «6, 9»; null si no son edades. */
@@ -350,6 +362,7 @@ export function leerEstimado(t: string): DatosEstimado {
     ingreso_otro: monto(texto('ingreso_otro')),
     ingreso_cliente: monto(texto('ingreso_cliente')),
     gastos: monto(texto('gastos')),
+    rubros: Object.fromEntries(RUBROS.flatMap((r) => { const n = monto(de.get(delRubro(r.nombre))); return n ? [[r.clave, n]] : []; })),
     comprobantes: monto(texto('comprobantes')),
     pagado: monto(texto('pagado')),
     union: union === 'convivencia' || union === 'matrimonio' ? union : '',
@@ -366,13 +379,16 @@ export function leerEstimado(t: string): DatosEstimado {
 export function estimadoDeLaIA(x: Record<string, unknown>): DatosEstimado {
   const fecha = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && leerFecha(v.split('-').reverse().join('/')) ? v : '');
   const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+  const leidos = (x.rubros && typeof x.rubros === 'object' ? x.rubros : {}) as Record<string, unknown>;
+  const rubros: Detalle = Object.fromEntries(RUBROS.flatMap((r) => (n(leidos[r.clave]) ? [[r.clave, n(leidos[r.clave])]] : [])));
   return {
     ...ESTIMADO_VACIO,
     edades: (Array.isArray(x.edades) ? x.edades : []).filter((e): e is number => typeof e === 'number' && e >= 0 && e <= 25).map(Math.floor),
     trabaja: x.trabaja === 'sueldo' || x.trabaja === 'independiente' ? x.trabaja : '',
     ingreso_otro: n(x.ingreso_otro),
     ingreso_cliente: n(x.ingreso_cliente),
-    gastos: n(x.gastos),
+    gastos: hayDetalle(rubros) ? Math.max(n(x.gastos) ?? 0, sumaDelDetalle(rubros)) : n(x.gastos),
+    rubros,
     comprobantes: n(x.comprobantes),
     pagado: n(x.pagado),
     union: x.union === 'convivencia' || x.union === 'matrimonio' ? x.union : '',
@@ -385,6 +401,13 @@ export function estimadoDeLaIA(x: Record<string, unknown>): DatosEstimado {
 
 export const respuestaDelEstimado = (problemaId: string, respuestas: RespuestaProblema[] | null | undefined) =>
   (respuestas ?? []).find((r) => r.problema_id === problemaId && r.pregunta === PREGUNTA_ESTIMADO) ?? null;
+
+/** El detalle por rubro que ya está en el caso, como lo pide la demanda por bloques. */
+export function gastosParaLaDemanda(respuestas: Pick<RespuestaProblema, 'pregunta' | 'respuesta'>[]): Record<string, string> {
+  const montos = respuestas.map((r) => (r.pregunta === PREGUNTA_ESTIMADO ? leerEstimado(r.respuesta).rubros : {})).find(hayDetalle);
+  const detalle = montos ?? partirGastos(respuestaConDetalle(respuestas)?.respuesta ?? '').detalle;
+  return Object.fromEntries(Object.entries(detalle).map(([k, n]) => [k, escribirMonto(n)]));
+}
 
 export const hayElegidos = (m: Elegidos) => MONTOS.some((k) => m[k] !== null);
 
@@ -415,6 +438,12 @@ export const montosSinElegir = (d: DatosEstimado, e: Estimado, solo: Monto[] | n
     .filter((x) => d.elegidos[x.monto] === null && (!solo || solo.includes(x.monto)))
     .map((x) => `${NOMBRE[x.monto]}${!x.rango && x.falta.length ? ` (falta ${x.falta.length > 1 ? `${x.falta.slice(0, -1).join(', ')} y ${x.falta.at(-1)}` : x.falta[0]})` : ''}`);
 
+function detalleParaLaDemanda(d: DatosEstimado): string {
+  const falta = sinDetallar(d);
+  const rubros = RUBROS.flatMap((r) => (d.rubros[r.clave] ? `${r.nombre.toLowerCase()}, ${pesos(d.rubros[r.clave]!)}` : []));
+  return `Lo que se gasta por mes en los hijos, para contarlo en los hechos (no es un pedido): ${rubros.join('; ')}${falta ? `; sin detallar, ${pesos(falta)} [completar: detalle del resto del gasto mensual]` : ''}. En total, ${pesos(d.gastos ?? 0)}.`;
+}
+
 /** Los montos que eligió el abogado, como los recibe quien redacta la demanda. */
 export function textoDeMontos(d: DatosEstimado, e: Estimado, solo: Monto[] | null = null): string | null {
   const m: Elegidos = solo ? { ...SIN_ELEGIR, ...Object.fromEntries(solo.map((k) => [k, d.elegidos[k]])) } : d.elegidos;
@@ -437,6 +466,7 @@ export function textoDeMontos(d: DatosEstimado, e: Estimado, solo: Monto[] | nul
     'Montos que eligió el abogado. Cada uno es un pedido aparte: no se suman y no hay un total.',
     m.cuota && mensual('Cuota alimentaria', m.cuota),
     m.provisorios && mensual('Alimentos provisorios', m.provisorios),
+    (m.cuota || m.provisorios) && hayDetalle(d.rubros) && detalleParaLaDemanda(d),
     m.reembolso && `Reembolso de gastos: ${pesos(m.reembolso)}.${cuentaDe('reembolso')}`,
     m.compensacion && `Compensación económica: ${pesos(m.compensacion)}.${cuentaDe('compensacion')}`,
     (m.cuota || m.provisorios) && d.trabaja !== 'sueldo' && d.ingreso_otro && `El ingreso de la otra parte (${pesos(d.ingreso_otro)}) es una estimación: presentalo así y pedí la prueba para acreditarlo.`,

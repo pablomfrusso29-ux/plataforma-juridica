@@ -21,6 +21,7 @@ import {
   datosDeOtroEscrito,
   datosParaCompletar,
   datosParaEscrito,
+  gastosCargadosDelCaso,
   guardarEscrito,
   obtenerEscrito,
   presentacionHabitual,
@@ -49,12 +50,13 @@ export function ArmadorPorBloques({ definicion }: { definicion: EscritoPorBloque
       if (!escrito) throw new Error('El escrito no existe o no tenés acceso.');
       return { escrito, cargados: {} };
     }
-    const [caso, ficha, expediente, otro, habitual] = await Promise.all([
+    const [caso, ficha, expediente, otro, habitual, gastos] = await Promise.all([
       casoParaPreguntar(casoId),
       datosParaCompletar(clienteId, casoId, sesion.user.id),
       expedienteId ? datosParaEscrito(expedienteId, sesion.user.id) : ({} as Valores),
       definicion.tomaDatosDe ? datosDeOtroEscrito(casoId, definicion.tomaDatosDe) : ({} as Valores),
       presentacionHabitual(clienteId, expedienteId ?? null),
+      definicion.campos.some((c) => c.clave === 'gasto_comida') ? gastosCargadosDelCaso(casoId) : ({} as Valores),
     ]);
     const problema = caso.problemas[0];
     const formas = definicion.campos.find((c) => c.clave === 'presentacion')?.opciones ?? [];
@@ -84,6 +86,8 @@ export function ArmadorPorBloques({ definicion }: { definicion: EscritoPorBloque
       const valor = previos[clave] || (cargados[clave] ? '' : expediente[clave]);
       if (valor && (!opciones || opciones.includes(valor))) cargados[clave] = valor;
     }
+    // Los gastos ya cargados por rubro, tampoco. Van todos de un mismo lado, para no mezclar dos cuentas.
+    if (!Object.keys(cargados).some((c) => c.startsWith('gasto_') && cargados[c])) Object.assign(cargados, gastos);
     // Y lo que ya está contado en los hechos, tampoco.
     const contados = datosDeLosHechos([problema?.hechos, caso.descripcion, problema?.pretension], definicion, cargados);
     return { escrito: null, cargados: conDatosDeLosHechos(cargados, faltantesDeLosHechos(contados, cargados, definicion.inicial)) };
