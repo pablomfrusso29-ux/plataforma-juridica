@@ -593,6 +593,10 @@ La versión web se publica sola en Expo (EAS Hosting) cada vez que se suma un ca
 
 Intereses y actualización de créditos laborales (`src/lib/creditos.ts`, en «Actualizar un monto a hoy» del caso, en la liquidación y en «Cuánto se arriesga»): LCT, art. 276, o Ley 27.802, art. 55, según cuándo empezó el juicio, con el criterio de los tribunales de cada provincia (`criterio`, controlado en la fecha `CRITERIOS_AL`: hay que revisarlo cuando salga un fallo nuevo). Los índices salen de `tas5_ser.txt`, del Banco Central: los trae la función `indices-bcra` cuando faltan días y quedan en `indices_diarios`. Migración `20270310000000_indices_bcra.sql`, prueba `supabase/tests/99zx-indices-bcra.sql`, y `npm run test:tablero`. **Orden: la migración, después `indices-bcra` y `redactar-escrito`, y al final la app.** Capturas en `docs/capturas/actualizar-credito/`.
 
+## Datos que faltan en el escrito
+
+En «Actuar», cada marca «[completar: …]» está unida a su pregunta (`src/components/escritos/DatosQueFaltan.tsx`). En la computadora la lista queda al costado, sigue la lectura y, al entrar en un campo, el texto va hasta su lugar; tocar lo amarillo lleva a la pregunta. En el celular el campo se abre debajo del párrafo. Qué preguntas corresponden a lo que se ve y cuál sigue está en `src/lib/escritos/lugar-del-dato.ts`, con `npm run test:escritos`. Capturas en `docs/capturas/datos-que-faltan/`.
+
 ## Hablar con la IA
 
 En «Evaluar» y en «Actuar» el abogado pregunta, corrige o cuenta un dato, y la IA propone cambios de a uno (`src/components/recorrido/Dialogo.tsx`, función `dialogar`). Nada cambia hasta que los acepta; aceptar, descartar y deshacer no usa IA. En el escrito también puede hablar de un solo punto. Los datos que cuenta quedan en `problema_respuestas`, salvo que toque «No guardarlo».
