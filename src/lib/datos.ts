@@ -45,6 +45,7 @@ import type {
   CuadroProblema,
   DocumentoConsulta,
   EscritoProblema,
+  LecturaDelEscrito,
   MensajeDialogo,
   Argumento,
   CampoSugerido,
@@ -733,6 +734,29 @@ export async function guardarDecisionesDelDialogo(id: string, decisiones: Mensaj
   o(await supabase.from('problema_dialogo').update({ decisiones }).eq('id', id).select('id'));
 }
 
+// --- Lectura crítica del escrito --------------------------------------------------------
+
+/** Las lecturas de un escrito, de la más nueva a la más vieja. Null si la base no tiene la migración. */
+export async function listarLecturas(escritoId: string): Promise<LecturaDelEscrito[] | null> {
+  const r = await supabase
+    .from('escrito_lecturas')
+    .select('id, estado, error, resumen, puntos, decisiones, modelo, tokens_entrada, tokens_salida, created_at')
+    .eq('escrito_id', escritoId)
+    .order('created_at', { ascending: false })
+    .limit(5);
+  if (r.error?.code === 'PGRST205' || r.error?.code === '42P01') return null;
+  if (r.error) throw new Error(r.error.message);
+  return r.data as unknown as LecturaDelEscrito[];
+}
+
+/** La hace el servidor: después se consulta listarLecturas. */
+export const pedirLecturaCritica = (escritoId: string, avisos: string[]) => llamarServidor({ escrito_id: escritoId, avisos }, 'lectura-critica');
+
+/** Qué hizo el abogado con cada punto. */
+export async function guardarDecisionesDeLectura(id: string, decisiones: LecturaDelEscrito['decisiones']) {
+  o(await supabase.from('escrito_lecturas').update({ decisiones }).eq('id', id).select('id'));
+}
+
 async function listarCargas(problemaIds: string[]): Promise<CargaRespuestas[]> {
   const r = await supabase
     .from('problema_cargas')
@@ -1256,7 +1280,12 @@ export async function actualizarFuente(id: string, datos: Partial<DatosFuente> &
   o(await supabase.from('fuentes').update(datos).eq('id', id).select('id'));
 }
 
-export async function borrarFuente(id: string) {
+export async function borrarFuente(id: string, archivo?: string | null) {
+  // Primero el PDF: si eso falla, la fuente sigue y se puede volver a intentar.
+  if (archivo) {
+    const r = await supabase.storage.from('mis-fuentes').remove([archivo]);
+    if (r.error) throw new Error(r.error.message);
+  }
   o(await supabase.from('fuentes').delete().eq('id', id).select('id'));
 }
 
@@ -1759,7 +1788,7 @@ export async function borrarVencimiento(id: string) {
 
 export type ArchivoAdjunto = { uri: string; name: string; mimeType: string | null; size: number | null };
 
-function nombreSeguro(nombre: string) {
+export function nombreSeguro(nombre: string) {
   return nombre.normalize('NFD').replace(/[^\w.-]+/g, '_').slice(-120);
 }
 

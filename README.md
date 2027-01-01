@@ -601,6 +601,17 @@ El apartado «Fuentes» del tablero trae normas, dictámenes y fallos por las vo
 
 Migración `20270121000000_buscar_por_voces.sql` y prueba `supabase/tests/99o-buscar-por-voces.sql`. La migración también copia a las voces vigentes los vínculos del tesauro anterior con igual nombre o sinónimo, revisados de a uno; los anteriores no se tocan. **La migración va antes que la app, y la función `analizar-consulta` se publica apenas se fusiona:** hasta entonces «Analizar con IA» busca todo, como antes.
 
+## «Falta este»: sumar un fallo o una norma que el análisis no trajo
+
+Al pie de cada reclamo, en «Evaluar» (si el caso es de un solo reclamo, en el recuadro de en qué se basa). Se busca en la Biblioteca y en «Mis fuentes»: los fallos por carátula, expediente o palabras; las normas por ley y artículo. Si no está, se sube el PDF o se anota como pendiente de conseguir.
+
+- **El PDF** queda en el depósito privado `mis-fuentes` y lo ve solo la cuenta que lo subió, ni siquiera los colegas del estudio. Ellos ven la cita y «qué resolvió» en el caso y en «Mis fuentes». Si se borra de «Mis fuentes», se borra el archivo y la cita sale de los análisis.
+- **La lectura** la hace la función `leer-fuente` con Claude Haiku (reglas en `_shared/fuente-propia.ts`): propone carátula, tribunal, fecha, expediente, qué resolvió y un pasaje. Antes de mandar el texto tapa DNI y CUIT, pero los nombres van. El pasaje se guarda solo si está textual en el documento. De un escaneado se mandan las páginas tal cual, sin poder tapar nada, y no sale pasaje. Si la lectura falla, se completa a mano.
+- **Sin documento no se cita:** lo pendiente está en `analisis_faltantes` y nunca entra a `problema_fuentes`. Lo sumado entra con `por_voces`, así sobrevive a «Analizar de nuevo».
+- **Casos de prueba:** cada faltante guarda en `contexto` la materia, la jurisdicción y qué había traído el análisis.
+
+Migración `20270330120000_falta_este.sql` y prueba `supabase/tests/99zzm-falta-este.sql`. Para publicarlo: primero la migración, después `npx supabase functions deploy leer-fuente --no-verify-jwt` (controla la sesión adentro) y por último la app. Sin la migración, el botón no aparece. Pruebas: `npm run test:tablero`. Capturas en `docs/capturas/falta-este/`.
+
 ## Publicación web
 
 La versión web se publica sola en Expo (EAS Hosting) cada vez que se suma un cambio a `main`. Lo hace GitHub Actions con `.github/workflows/publicar-web.yml`, que usa las variables públicas de `.env.production` y el secreto `EXPO_TOKEN` del repositorio (una clave de acceso de Expo; si vence o se borra, hay que cargar otra). El proyecto de Expo es `plataforma-juridica`, de la organización `plataforma-juridica`. El historial se ve en la pestaña Actions del repositorio, y desde ahí también se puede publicar a mano. Los flujos de Expo no se usan porque su plan gratuito tiene 60 minutos por mes.
@@ -620,6 +631,16 @@ En «Evaluar» y en «Actuar» el abogado pregunta, corrige o cuenta un dato, y 
 - Si el abogado nombra un artículo o pide fallos, la IA los busca en la Biblioteca antes de contestar (`_shared/biblioteca-en-la-charla.ts`), hasta dos veces por mensaje. Cita con una marca y el servidor escribe la cita; una marca que no salió de la Biblioteca queda como [completar]. Los fallos hallados se guardan en `problema_fuentes` y en `problema_dialogo.fallos`, a favor o en contra.
 - Costo medido el 31/12/2026 con un caso inventado, en créditos: 1,1 el primer mensaje de un escrito, 0,6 sobre un punto, 0,7 en el análisis y 0,2 los que siguen. El 1/1/2027, con IA real, completar tres artículos y buscar fallos en una demanda corta gastó 0,5, y pedir después fallos de otras provincias, 0,7. Buscar fallos suma cerca de 0,3. Escribir de nuevo la contestación gastó 3,8. «Actualizar la conclusión» gasta entre 0,5 y 0,9.
 - **Orden para publicar: las migraciones `20270321000000_dialogo_con_la_ia.sql` y `20270325000000_fallos_en_la_charla.sql`, después `npx supabase functions deploy dialogar --no-verify-jwt` (controla la sesión adentro) y al final la app.** Sin la migración, la charla no aparece y todo sigue como antes. Pruebas: `npm run test:tablero` y `supabase/tests/99zzg-dialogo-con-la-ia.sql`.
+
+## Lectura crítica del escrito
+
+En «Actuar», el abogado puede pedir que la IA lea el escrito terminado como si fuera el abogado de la otra parte (`src/components/recorrido/LecturaCritica.tsx`, función `lectura-critica`). Marca hasta diez puntos débiles, con la frase que se ataca, qué pueden decir y qué conviene cambiar. No toca el escrito: «Corregir con la IA» arma el mensaje para la charla, y cada cambio se acepta ahí. Sirve para cualquier escrito.
+
+- Lo que se le pide y lo que se controla sin IA está en `supabase/functions/_shared/lectura-critica.ts`. Antes de mostrar un punto, el servidor revisa que la frase citada esté en el escrito y saca las oraciones que nombran una norma o un fallo que la IA no leyó. La IA tiene que anotar qué dice ya el escrito sobre el tema antes de decir que falta.
+- Recibe los avisos de «Antes de firmar» para no repetirlos, y los puntos que el abogado descartó en lecturas anteriores.
+- Puede leer artículos y buscar fallos en la Biblioteca, hasta dos veces por lectura.
+- Costo medido el 1/1/2027 con IA real y escritos inventados, en créditos: 1,4 una demanda de familia que fue a buscar leyes y fallos, 0,5 una demanda corta y 0,3 una carta documento. Con muchos documentos en el caso gasta más. Corregir los puntos en la charla se paga aparte.
+- **Orden para publicar: la migración `20270331000000_lectura_critica.sql`, después `npx supabase functions deploy lectura-critica --no-verify-jwt` (controla la sesión adentro) y al final la app.** Sin la migración, la lectura no aparece y todo sigue como antes. Pruebas: `npm run test:tablero` y `supabase/tests/99zzn-lectura-critica.sql`. Capturas en `docs/capturas/lectura-critica/`.
 
 ## Probar la seguridad de la base
 

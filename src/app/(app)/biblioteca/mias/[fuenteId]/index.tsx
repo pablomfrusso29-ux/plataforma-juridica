@@ -13,6 +13,7 @@ import {
   obtenerFuente,
   vincularFuente,
 } from '@/lib/datos';
+import { enlaceDelPdf } from '@/lib/faltantes';
 import { formatoCorto } from '@/lib/fechas';
 import { NOMBRE_TIPO_FUENTE } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
@@ -65,8 +66,25 @@ export default function FichaFuente() {
         <Text selectable style={{ fontSize: 24, lineHeight: 30, fontWeight: '700', color: color.texto }}>
           {f.titulo}
         </Text>
-        <TextoSuave chico>{f.url}</TextoSuave>
-        <BotonSuave texto="Abrir la fuente" onPress={() => Linking.openURL(f.url).catch(() => setErrorAccion('No se pudo abrir el enlace.'))} />
+        {f.url ? (
+          <>
+            <TextoSuave chico>{f.url}</TextoSuave>
+            <BotonSuave texto="Abrir la fuente" onPress={() => Linking.openURL(f.url!).catch(() => setErrorAccion('No se pudo abrir el enlace.'))} />
+          </>
+        ) : null}
+        {f.archivo ? (
+          <BotonSuave
+            texto="Abrir el PDF que subiste"
+            onPress={async () => {
+              setErrorAccion(null);
+              try {
+                await Linking.openURL(await enlaceDelPdf(f.archivo!));
+              } catch (e) {
+                setErrorAccion(e instanceof Error ? e.message : String(e));
+              }
+            }}
+          />
+        ) : null}
       </View>
 
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
@@ -84,7 +102,7 @@ export default function FichaFuente() {
           </Text>
         </View>
         <TextoSuave chico>
-          Abrí el enlace, leé el texto y confirmá que la cita y el sumario son correctos antes de usarla en un escrito.
+          Abrí el documento, leé el texto y confirmá que la cita y el sumario son correctos antes de usarla en un escrito.
         </TextoSuave>
       </Seccion>
 
@@ -172,11 +190,16 @@ export default function FichaFuente() {
           texto="Editar"
           onPress={() => router.push({ pathname: '/biblioteca/mias/[fuenteId]/editar', params: { fuenteId: f.id } })}
         />
+        {f.archivo ? <TextoSuave chico>Si la borrás, se borra también el PDF y deja de citarse en los casos.</TextoSuave> : null}
         <BotonBorrar
           titulo="Borrar de la biblioteca"
           onConfirmar={async () => {
-            await borrarFuente(f.id);
-            router.back();
+            try {
+              await borrarFuente(f.id, f.archivo);
+              router.back();
+            } catch (e) {
+              setErrorAccion(e instanceof Error ? e.message : String(e));
+            }
           }}
         />
       </View>

@@ -17,10 +17,13 @@ const AYUDA_TITULO: Record<TipoFuente, string> = {
 
 export function FormularioFuente({
   inicial,
+  conPdf,
   textoBoton,
   onGuardar,
 }: {
   inicial?: Partial<DatosFuente>;
+  /** Tiene su PDF guardado: el enlace es optativo. */
+  conPdf?: boolean;
   textoBoton: string;
   onGuardar: (datos: DatosFuente) => Promise<void>;
 }) {
@@ -40,7 +43,7 @@ export function FormularioFuente({
   async function guardar() {
     setError(null);
     if (!titulo.trim()) return setError('Poné la cita o el título de la fuente.');
-    if (!/^https?:\/\/\S+$/i.test(url.trim())) {
+    if (!(conPdf && !url.trim()) && !/^https?:\/\/\S+$/i.test(url.trim())) {
       return setError('Falta el enlace a la fuente pública (tiene que empezar con http:// o https://).');
     }
     let iso: string | null = null;
@@ -57,7 +60,7 @@ export function FormularioFuente({
         jurisdiccion: jurisdiccion.trim() || null,
         fecha: iso,
         identificador: identificador.trim() || null,
-        url: url.trim(),
+        url: url.trim() || null,
         sumario: sumario.trim() || null,
         texto: texto.trim() || null,
         voces,
@@ -86,7 +89,7 @@ export function FormularioFuente({
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="url"
-        ayuda="Obligatorio: sin enlace no se guarda. Mejor el sitio oficial (Legislatura, Poder Judicial, InfoLEG, SAIJ, CSJN)."
+        ayuda={conPdf ? 'Optativo: ya tiene el PDF que subiste.' : 'Obligatorio: sin enlace no se guarda. Mejor el sitio oficial (Legislatura, Poder Judicial, InfoLEG, SAIJ, CSJN).'}
       />
       <Campo
         etiqueta={tipo === 'doctrina' ? 'Autor' : 'Tribunal u organismo'}

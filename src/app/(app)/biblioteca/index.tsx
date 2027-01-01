@@ -86,10 +86,10 @@ export default function Biblioteca() {
     setOtros((o) => ({ ...o, ...resto }));
   };
 
-  const guardadas = useMemo(() => new Map((mias ?? []).map((f) => [enlacePublico(f.url) ?? f.url, f.verificada])), [mias]);
+  const guardadas = useMemo(() => new Map((mias ?? []).map((f) => [enlacePublico(f.url) ?? f.url ?? f.id, f.verificada])), [mias]);
   const casosDe = useMemo(() => {
     const delAnalisis = casosPorFuente(usos ?? []);
-    const vinculados = new Map((mias ?? []).map((f) => [enlacePublico(f.url) ?? f.url, f.caso_fuentes.flatMap((c) => c.casos?.id ?? [])]));
+    const vinculados = new Map((mias ?? []).map((f) => [enlacePublico(f.url) ?? f.url ?? f.id, f.caso_fuentes.flatMap((c) => c.casos?.id ?? [])]));
     return (f: Fuente) => cuantosCasos(delAnalisis.get(f.id) ?? [], (f.url && vinculados.get(f.url)) || []);
   }, [usos, mias]);
   const materiaDeVoz = useMemo(() => new Map(tesauro.flatMap((v) => (v.materia ? [[v.id, v.materia] as const] : []))), [tesauro]);
