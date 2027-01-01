@@ -28,6 +28,7 @@ import { comoQuedaElCambio, resolverCambios } from '@/lib/escritos/cambios';
 import { pendientesDelTexto, ponerDato, propuestaPara } from '@/lib/escritos/completar';
 import { loGuardado } from '@/lib/escritos/datos-guardados';
 import { descargarWord } from '@/lib/escritos/exportar';
+import { loQueSeDijo } from '@/lib/escritos/lo-que-se-dijo';
 import { textoParaBajar } from '@/lib/escritos/texto-final';
 import { avisosDeMontos, cuotaQueYaPaga, estimar, ESTIMADO_VACIO, guardarEstimado, hayElegidos, leerEstimado, montosDe, PREGUNTA_ESTIMADO, type DatosEstimado, type Monto, type QueReclama } from '@/lib/estimado';
 import { hoyISO } from '@/lib/fechas';
@@ -75,6 +76,7 @@ export function CaminoCorto({
   ahora,
   papeles,
   texto,
+  contado,
   onTexto,
   onGuardarTexto,
   hayMaterial,
@@ -125,6 +127,8 @@ export function CaminoCorto({
   ahora: number;
   papeles: Papeles;
   texto: string;
+  /** El relato y lo que se dijo en los audios. */
+  contado: string;
   onTexto: (t: string) => void;
   onGuardarTexto: () => Promise<unknown>;
   hayMaterial: boolean;
@@ -709,11 +713,19 @@ export function CaminoCorto({
     if (!presentados && dato) {
       const propuesta = bajables ? propuestaPara(dato, bajables.cargados) || loGuardado(dato, bajables.guardados) : '';
       const valor = borrador[dato] ?? propuesta;
+      const dicho = propuesta ? [] : loQueSeDijo(dato, contado);
       return {
         cuerpo: (
           <>
             <Pregunta ayuda={ayudaDelDato(dato) ?? 'Lo escribís una vez y se pone en todos los escritos del caso.'}>{`${dato.charAt(0).toUpperCase()}${dato.slice(1)}`}</Pregunta>
             <TextInput key={dato} accessibilityLabel={dato} value={valor} onChangeText={(t) => setBorrador({ [dato]: t })} autoFocus={ancha} style={[estilos.campo, { fontSize: 20 }]} />
+            {dicho.length ? (
+              <Bloque titulo="Lo que se dijo en la entrevista">
+                {dicho.map((x) => (
+                  <Text key={x} style={estilos.texto}>{`«${x}»`}</Text>
+                ))}
+              </Bloque>
+            ) : null}
           </>
         ),
         // Al completarlo sale de la lista y queda el que sigue.
