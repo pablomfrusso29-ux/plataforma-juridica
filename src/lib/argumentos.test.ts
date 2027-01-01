@@ -65,10 +65,10 @@ test('el cotejo cuenta lo que se ve y no las descartadas', () => {
 });
 
 test('al recortar la lista no se pierden las trabajadas', () => {
-  const fs = Array.from({ length: 13 }, (_, i) => fuente(String(i), { orden: i }));
-  fs[12].cotejada_el = 'x';
-  fs[11].en_argumento = true;
-  assert.deepEqual(agruparPorClase(fs).Fallos.visibles.map((f) => f.id), ['0', '1', '2', '3', '4', '5', '6', '7', '11', '12']);
+  const fs = Array.from({ length: 18 }, (_, i) => fuente(String(i), { orden: i }));
+  fs[17].cotejada_el = 'x';
+  fs[16].en_argumento = true;
+  assert.deepEqual(agruparPorClase(fs).Fallos.visibles.map((f) => f.id), ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '16', '17']);
 });
 
 test('los contraargumentos se traen una sola vez', () => {
