@@ -93,6 +93,7 @@ import { leerReclamos, reclamosDelPaso, type ReclamosDelProblema } from '../_sha
 import { comoTermino, comoVenia } from '../_shared/biblioteca-en-la-charla.ts';
 import { cuestionesValidas, extractoDe, type FalloDeReclamo, LUGARES_DE_FALLOS, LUGARES_PARA_REVISAR, LUGARES_POR_VOZ, partesDelPasaje, reclamosSinFallos, reclamosValidos, repartirPorCuestion, repartirSeleccion, seleccionValida, topesDeFallos, type Cuestion, type ParteDeFallo } from '../_shared/fallos.ts';
 import { fueLeida, SIN_LEER } from '../_shared/fuente-leida.ts';
+import { normasDeBase, topeDeArticulos } from '../_shared/normas-de-base.ts';
 import { type Comentario, comentarioLeido, ESQUEMA_COMENTARIO, INSTRUCCIONES_COMENTARIO, type LecturaDeComentario, paginaImpresa, pedidoDeComentarios } from '../_shared/comentarios-ccyc.ts';
 import { MODELO_DE_ESCRITOS } from '../_shared/modelo-de-escritos.ts';
 import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
@@ -1921,6 +1922,8 @@ type Candidata = {
   desenlace?: string;
   /** Un fallo que no obliga en este caso: su peso no lo decide la IA. */
   solo_orienta?: boolean;
+  /** Norma de base de un reclamo: para qué sirve. No ocupa lugar en el tope. */
+  de_base?: string;
   /** De un fallo: para qué reclamos se eligió leerlo y de qué lado lo puso la primera lectura. */
   reclamos?: string[];
   lado?: FalloDeReclamo['lado'];
@@ -1978,7 +1981,7 @@ const INSTRUCCIONES_VOCES = `Sos asistente de un estudio jurídico argentino.
 
 Te paso un problema jurídico y la lista cerrada de voces del tesauro del estudio (id y nombre). Elegí:
 - voces: de 2 a 5 ids de la lista que mejor describan el problema. Solo ids que estén en la lista; nunca inventes voces.
-- ccyc: números de artículos del Código Civil y Comercial de la Nación que probablemente apliquen (hasta 10). El servidor trae el texto oficial de cada uno y después se decide si aplica; si la materia no es civil o comercial, devolvé la lista vacía.
+- ccyc: números de artículos del Código Civil y Comercial de la Nación que probablemente apliquen: hasta 10, o hasta 8 por cada reclamo si el problema junta varios, sin dejar afuera ninguno. Además de los que fundan el reclamo, pensá en los del plazo, las medidas urgentes y el juez competente. El servidor trae el texto oficial de cada uno y después se decide si aplica; si la materia no es civil o comercial, devolvé la lista vacía.
 - busqueda: de 3 a 8 palabras clave para buscar en la biblioteca.
 - reclamos: cada cosa que pide el cliente (o que le reclaman) y que tiene sus propios requisitos, su prueba o su plazo, con un nombre de una a cuatro palabras («Alimentos», «Horas extras», «Daño moral»). Los rubros que salen de un mismo hecho y se prueban igual son un solo reclamo. Si hay uno solo, uno; hasta 6. Para cada uno: nombre y voces, de 1 a 3 ids de la misma lista que digan de qué es ese reclamo y lo distingan de los otros, primero la más propia; no pongas voces procesales. Con ellas se buscan fallos que tratan lo mismo con otras palabras.
 - cuestiones: para buscar fallos de cada una por separado. Con un solo reclamo, de 4 a 8. Con varios, de 3 a 4 de cada uno, sin dejar ninguno afuera y hasta 12 en total: el punto de fondo que decide ese reclamo, lo que oponga la otra parte y su plazo. No juntes dos reclamos en una cuestión. Son los puntos que tendría que resolver un tribunal: cada defensa que puede plantear el cliente (o cada fundamento de su reclamo), cada rubro o punto que se discute y lo que probablemente oponga la otra parte. Si hay un plazo para recurrir o demandar, también qué pasa si venció. Si te paso las defensas del análisis anterior, que cada una quede cubierta. Primero las que más pesan. Para cada una:
@@ -2699,7 +2702,8 @@ async function leerProblema(admin: SupabaseClient, problemaId: string) {
   ]
     .filter(Boolean)
     .join('\n');
-  return { problema, titulo: p.titulo as string, materia: p.materia as string | null, respuestas, jurisdiccion };
+  const deBase = normasDeBase({ tipo: 'analisis', materia: p.materia ?? '', reclama: [p.titulo, p.pretension].filter(Boolean).join('\n'), hechos: p.hechos ?? '', ccyc: [] });
+  return { problema, titulo: p.titulo as string, materia: p.materia as string | null, respuestas, jurisdiccion, deBase };
 }
 
 /** Paso 1: voces del tesauro y candidatas de la Biblioteca. */
@@ -2890,8 +2894,10 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
     ].filter((n) => Number.isInteger(n) && n >= 1 && n <= 2671),
   );
   const comentarioDe = new Map<number, string>();
-  if (numerosCcyc.size > 0) {
-    const lista = [...numerosCcyc].slice(0, 12);
+  const paraQue = new Map(p.deBase.map((n) => [n.articulo, n.para]));
+  if (numerosCcyc.size + paraQue.size > 0) {
+    // Las de base van siempre: el tope es para las que propone la búsqueda.
+    const lista = [...new Set([...paraQue.keys(), ...[...numerosCcyc].filter((n) => !paraQue.has(n)).slice(0, topeDeArticulos(p.titulo))])];
     const [{ data: ccyc }, { data: indice }] = await Promise.all([
       admin.from('ccyc_articulos').select('articulo, epigrafe, texto, fuente_url').in('articulo', lista),
       admin.from('ccyc_indice').select('articulo, pagina, url_pdf').in('articulo', lista),
@@ -2924,6 +2930,7 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
         ccyc_articulo: comentarioDe.has(a.articulo) ? a.articulo : null,
         jerarquia: null,
         contenido: recortar(a.texto, LARGO_ARTICULO),
+        ...(paraQue.has(a.articulo) ? { de_base: paraQue.get(a.articulo) } : {}),
       });
     }
     const faltan = lista.filter((n) => !((ccyc ?? []) as { articulo: number }[]).some((a) => a.articulo === n));
@@ -3458,8 +3465,8 @@ async function pedirParte<T>(
 /** Paso 3: suma a las fuentes de la Biblioteca lo que sirve de la búsqueda web. */
 async function pasoFuentes(ctx: Contexto, datos: DatosBorrador): Promise<DatosBorrador> {
   if (datos.candidatas.length > 0) {
-    const { problema, materia, jurisdiccion } = await leerProblema(ctx.admin, ctx.problemaId);
-    await elegirFuentes(ctx, datos, problema, materia, jurisdiccion, false);
+    const { problema, materia, jurisdiccion, deBase } = await leerProblema(ctx.admin, ctx.problemaId);
+    await elegirFuentes(ctx, datos, problema, materia, jurisdiccion, false, deBase.map((n) => `ccyc:${n.articulo}`));
   }
   return { candidatas: [], informe: '', comentarios: {}, huecos: datos.huecos };
 }
@@ -3531,7 +3538,7 @@ async function completarReclamos(
  * enlaces y registros los pone el servidor. Con «reemplazar» borra lo que el
  * abogado no decidió, cotejó ni usó en un argumento; si no, suma a lo ya elegido.
  */
-async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: string, materia: string | null, jurisdiccion: string, reemplazar: boolean) {
+async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: string, materia: string | null, jurisdiccion: string, reemplazar: boolean, clavesDeBase: string[] = []) {
   const { admin, problemaId, userId } = ctx;
   const { candidatas, informe } = datos;
   const comentarioDe = new Map(Object.entries(datos.comentarios).map(([n, url]) => [Number(n), url]));
@@ -3540,17 +3547,17 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
     return;
   }
   const cuenta: Record<Clase, number> = { Normativa: 0, Precedentes: 0, Fallos: 0, Doctrina: 0 };
-  let elegidas: { clase: string; cita: string | null; titulo: string }[] = [];
+  let elegidas: { clase: string; clave: string | null; cita: string | null; titulo: string }[] = [];
   if (!reemplazar) {
     const { data, error } = await admin
       .from('problema_fuentes')
-      .select('clase, cita, titulo')
+      .select('clase, clave, cita, titulo')
       .eq('problema_id', problemaId)
       .or('decision.is.null,decision.eq.aceptada')
       .order('orden');
     if (error) throw error;
     elegidas = data ?? [];
-    for (const f of elegidas) cuenta[f.clase as Clase]++;
+    for (const f of elegidas) if (!clavesDeBase.includes(f.clave ?? '')) cuenta[f.clase as Clase]++;
   }
   const previas = elegidas.length;
   const guias = guiasDe(await guiasDelCaso(admin, jurisdiccion), materia);
@@ -3558,6 +3565,7 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
   const encabezados = candidatas.map((c) => `[${c.ref}]${c.clase ? ` (${c.clase})` : ''} ${c.titulo}${c.organo ? ` · ${c.organo}` : ''}${c.fecha ? ` · ${c.fecha}` : ''}\n`);
   const fijo = [problema, guia, informe, ...encabezados, ...candidatas.map((c) => c.desenlace ?? '')].reduce((n, t) => n + t.length, 0);
   const contenidos = ajustarLargo(candidatas.map((c) => c.contenido), LARGO_PEDIDO - fijo);
+  const deBase = candidatas.filter((c) => c.de_base);
   const textoDe = candidatas.map((c, i) => `${encabezados[i]}${contenidos[i]}${c.desenlace ?? ''}`);
   const lista = textoDe.join('\n\n');
   const reclamos = datos.reclamos ?? [];
@@ -3573,6 +3581,9 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
       previas
         ? `Ya se eligieron estas fuentes de la Biblioteca. No las repitas: de las candidatas, elegí solo lo que agrega algo, sobre todo dictámenes.\n${elegidas.map((f) => `- ${f.cita || f.titulo}`).join('\n')}`
         : '',
+      deBase.length
+        ? `<normas_de_base>\n${deBase.map((c) => `[${c.ref}] ${c.de_base}`).join('\n')}\nSon las normas de base de los reclamos. Elegí todas las que sirvan en este caso, también la competencia y las medidas urgentes: no cuentan para el máximo de Normativa. En por_que decí para qué sirve acá, con el hecho del caso.\n</normas_de_base>`
+        : '',
       reclamos.length && leidosPorReclamo.length ? fallosPorReclamo(reclamos, leidosPorReclamo, maximoFallos) : '',
       `<candidatas>\n${lista}\n</candidatas>`,
     ],
@@ -3585,8 +3596,9 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
   s2.fuentes = await completarReclamos(ctx, { problema, reclamos, leidos: leidosPorReclamo, elegidas: s2.fuentes, maximo: maximoFallos, porRef, textoDe: new Map(candidatas.map((c, i) => [c.ref, textoDe[i]])) });
   const filasFuentes: Record<string, unknown>[] = [];
   const agregar = (c: Candidata, clase: Clase, f: SalidaTablero['fuentes'][number], extra?: Partial<Candidata>) => {
-    if (cuenta[clase] >= (clase === 'Fallos' ? maximoFallos : MAXIMO_POR_CLASE[clase])) return;
-    cuenta[clase]++;
+    const sinTope = !!c.de_base && clase === 'Normativa';
+    if (!sinTope && cuenta[clase] >= (clase === 'Fallos' ? maximoFallos : MAXIMO_POR_CLASE[clase])) return;
+    if (!sinTope) cuenta[clase]++;
     const fuerza = c.solo_orienta ? 'orientadora' : ['vinculante', 'orientadora', 'doctrinaria'].includes(f.fuerza) ? f.fuerza : fuerzaPorDefecto(clase);
     const final = { ...c, ...extra };
     filasFuentes.push({

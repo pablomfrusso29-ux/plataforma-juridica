@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { aplicarCambio, deshacerCambio } from '../../supabase/functions/_shared/dialogo';
 import { SISTEMA_ESCRITO } from '../../supabase/functions/_shared/dialogo-pedido';
+import { llevaTasa } from '../../supabase/functions/_shared/tasa';
 import { acortarCitas, acortarEnElEscrito, citasEnOrden } from './citas-cortas';
 import { controlarEscrito } from './control-escrito';
 import { ponerDato } from './escritos/completar';
@@ -52,6 +53,22 @@ test('un empleo provincial o municipal fueguino lleva la Caja provincial', () =>
   assert.equal(con(t('el Ministerio de Salud de la Provincia'), /561/).length, 1);
   assert.equal(con(t('un comercio'), /561/).length, 0);
   assert.equal(con(t('la Municipalidad de Ushuaia', ' y a la Caja de Previsión Social'), /561/).length, 0);
+});
+
+test('la compensación paga tasa aunque los alimentos estén exentos', () => {
+  const t = (cuerpo: string, objeto = 'una cuota alimentaria y una compensación económica de $10.000.000') => escrito({ objeto, petitorio: 'Haga lugar a la demanda en todas sus partes', cuerpo: `Vivo en Ushuaia. ${cuerpo}` });
+  const exenta = 'La demanda está exenta de la tasa de justicia (Ley 162, art. 13).';
+  assert.match(con(t(exenta), /art\. 13, inc\. i/)[0], /el 3%: serían \$300\.000, la mitad al iniciar/);
+  assert.equal(con(t(exenta, 'una cuota alimentaria'), /inc\. i/).length, 0);
+  assert.equal(con(t('Pido el beneficio de litigar sin gastos.'), /inc\. i/).length, 0);
+  assert.equal(con(t(`${exenta} Por la compensación acompaño el pago de la tasa.`), /inc\. i/).length, 0);
+  assert.equal(con(t(exenta).replace('Ushuaia', 'Mendoza'), /inc\. i/).length, 0);
+});
+
+test('a quien redacta se le separa lo exento de lo que paga', () => {
+  const caso = { tipo: 'demanda', jurisdiccion: 'tdf', materia: 'familia (alimentos)', reclama: 'Cuota alimentaria; compensación por la convivencia' };
+  assert.ok(llevaTasa(caso));
+  for (const x of [{ jurisdiccion: 'mendoza' }, { materia: 'laboral' }, { reclama: 'Cuota alimentaria' }, { tipo: 'contestacion-demanda' }]) assert.ok(!llevaTasa({ ...caso, ...x }));
 });
 
 test('los incisos de una lista no son una afirmación', () => {

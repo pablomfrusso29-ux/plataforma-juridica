@@ -37,6 +37,7 @@ import { ESQUEMA_ESTIMADO, INSTRUCCIONES_ESTIMADO, PREGUNTA_ESTIMADO } from '../
 import { ESQUEMA_ESCENARIOS, INSTRUCCIONES_ESCENARIOS } from '../_shared/escenarios.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, bloqueDeJuzgado, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
 import { avisoDeIncompleto, hastaDondeSirve, llegoAlFinal, partesQueFaltan } from '../_shared/completo.ts';
+import { ARTICULOS_DE_TASA, BLOQUE_DE_TASA, llevaTasa } from '../_shared/tasa.ts';
 import { bloqueDeRecibidos } from '../_shared/papeles.ts';
 import { documentosParaRedactar } from '../_shared/lectura.ts';
 import { fueLeida } from '../_shared/fuente-leida.ts';
@@ -539,9 +540,9 @@ async function jurisdiccionDelProblema(admin: SupabaseClient, problemaId: string
 }
 
 /** Artículos de la guía que no están entre las fuentes ni los descartó el abogado. */
-async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], deConvenio: string[], tipo: string, jurisdiccion: string, yaEstan: Set<string | null>): Promise<Fuente[]> {
+async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], deConvenio: string[], tipo: string, jurisdiccion: string, deTasa: string[], yaEstan: Set<string | null>): Promise<Fuente[]> {
   const delTipo = deTodoJuicio(tipo, jurisdiccion);
-  const ids = [...new Set([...guias.flatMap((g) => g.articulos), ...delTipo, ...deConvenio])].filter((id) => !yaEstan.has(id));
+  const ids = [...new Set([...guias.flatMap((g) => g.articulos), ...delTipo, ...deConvenio, ...deTasa])].filter((id) => !yaEstan.has(id));
   if (!ids.length) return [];
   const { data, error } = await admin
     .from('biblioteca_articulos')
@@ -561,7 +562,7 @@ async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], deConvenio:
         titulo,
         pagina: null,
         pasaje: null,
-        por_que: delTipo.includes(a.id) ? 'Va en todo juicio.' : deConvenio.includes(a.id) ? 'Es del convenio colectivo que nombra el caso o de un acuerdo que lo completa.' : 'La indica la guía de la materia.',
+        por_que: delTipo.includes(a.id) ? 'Va en todo juicio.' : deTasa.includes(a.id) ? 'Dice qué reclamo paga tasa de justicia y cuál no.' : deConvenio.includes(a.id) ? 'Es del convenio colectivo que nombra el caso o de un acuerdo que lo completa.' : 'La indica la guía de la materia.',
         posicion: 'neutra',
         regla: recortar(a.texto_vigente, LARGO_ARTICULO),
         vigencia: notaDeVigencia(a),
@@ -715,15 +716,17 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const deConvenio = await articulosDeConvenios(admin, [p.titulo, p.materia, p.hechos, p.pretension, ...respuestas.map((r) => `${r.pregunta ?? ''} ${r.respuesta}`)].filter(Boolean).join('\n'));
     const elegidas = fuentes.filter((f) => f.decision !== 'descartada' && fueLeida(f));
     const reclamos = reclamosDelEscrito(e.indicaciones);
+    const reclama = reclamos?.join('\n') ?? [p.titulo, p.pretension, e.paso].filter(Boolean).join('\n');
+    const conTasa = llevaTasa({ tipo: e.tipo, jurisdiccion, materia: p.materia ?? '', reclama });
     const deBase = normasDeBase({
       tipo: e.tipo,
       materia: p.materia ?? '',
-      reclama: reclamos?.join('\n') ?? [p.titulo, p.pretension, e.paso].filter(Boolean).join('\n'),
+      reclama,
       hechos: p.hechos ?? '',
       ccyc: elegidas.flatMap((f) => (/^ccyc:\d+$/.test(f.clave ?? '') ? [Number(f.fuente_id)] : [])),
     });
     const vigencias = await vigenciasDe(admin, elegidas.flatMap((f) => (f.clase === 'Normativa' && f.fuente_id ? [f.fuente_id] : [])));
-    const lista: Fuente[] = [...elegidas.map((f) => ({ ...f, vigencia: vigencias.get(f.fuente_id ?? '') })), ...(await articulosDeGuia(admin, guias, deConvenio, e.tipo, jurisdiccion, new Set(fuentes.map((f) => f.fuente_id)))), ...(await articulosDeBase(admin, deBase, new Set(fuentes.map((f) => f.clave))))];
+    const lista: Fuente[] = [...elegidas.map((f) => ({ ...f, vigencia: vigencias.get(f.fuente_id ?? '') })), ...(await articulosDeGuia(admin, guias, deConvenio, e.tipo, jurisdiccion, conTasa ? ARTICULOS_DE_TASA : [], new Set(fuentes.map((f) => f.fuente_id)))), ...(await articulosDeBase(admin, deBase, new Set(fuentes.map((f) => f.clave))))];
     const ultima = Math.max(0, ...fuentes.map((f) => f.orden ?? 0));
 
     const plazo = p.plazo_sugerido as { motivo: string | null; de_fondo?: unknown } | null;
@@ -763,6 +766,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
         const i = lista.findIndex((f) => f.clave === `ccyc:${n}`);
         return i < 0 ? null : `[[F${i + 1}]]`;
       }),
+      conTasa && BLOQUE_DE_TASA,
       tipo.reglas && `<reglas_de_este_escrito>\n${tipo.reglas}\n</reglas_de_este_escrito>`,
       indicaciones && `<indicaciones_del_abogado>\n${indicaciones}\n</indicaciones_del_abogado>`,
       liquidacion && `<liquidacion>\n${liquidacion}\n</liquidacion>`,

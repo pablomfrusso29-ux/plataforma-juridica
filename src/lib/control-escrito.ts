@@ -252,13 +252,29 @@ const enLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')
 const ORGANISMO = /\bpoder (ejecutivo|legislativo|judicial) (provincial|de la provincia|de tierra del fuego)|\bgobierno (provincial|de la provincia|de tierra del fuego)|\bministerio [^.;\n]{0,60}\b(provincial|de la provincia|tierra del fuego)|\blegislatura (provincial|de la provincia)|\bmunicipalidad de (ushuaia|rio grande|tolhuin)/;
 const DE_TRABAJO = /\btrabaj(e|o|aba|ando)\b|\bemplead[oa]\b|\bempleo\b|\bantiguedad\b|\bremuneracion|\baportes\b/;
 
+const EN_TIERRA_DEL_FUEGO = /\bushuaia\b|\brio grande\b|\btolhuin\b|tierra del fuego/;
+
 /** Ley provincial 561, arts. 1 y 2: el personal de los tres poderes y de las municipalidades está en la Caja provincial. */
 function aportesProvinciales(todo: string): string[] {
-  if (!/\banses\b/.test(todo) || /caja de prevision social/.test(todo) || !/\bushuaia\b|\brio grande\b|\btolhuin\b|tierra del fuego/.test(todo)) return [];
+  if (!/\banses\b/.test(todo) || /caja de prevision social/.test(todo) || !EN_TIERRA_DEL_FUEGO.test(todo)) return [];
   const suyo = todo.split(/[.;\n]/).some((x) => ORGANISMO.test(x) && DE_TRABAJO.test(x));
   return suyo
     ? ['Pide informes a ANSES por un empleo provincial o municipal. Ese personal aporta a la Caja de Previsión Social de la Provincia (Ley provincial 561, arts. 1 y 2): sumala al pedido. La policía y el servicio penitenciario tienen otro régimen.']
     : [];
+}
+
+// --- Tasa de justicia, si se junta la compensación económica con reclamos exentos ------
+
+/** Ley provincial 162: el art. 13, inc. i, exime lo de familia que no es patrimonial, y la compensación lo es. */
+function tasaDeLaCompensacion(texto: string, todo: string): string[] {
+  if (!EN_TIERRA_DEL_FUEGO.test(todo) || !/compensacion economica/.test(llano(capituloDe(texto, /\bobjeto\b/) ?? ''))) return [];
+  if (/beneficio de litigar sin gastos/.test(todo)) return [];
+  const frases = todo.split(/[.;\n](?=\s|$)/).filter((x) => /\btasa\b/.test(x));
+  // Ya separa lo que paga de lo que no.
+  if (frases.some((x) => /compensacion/.test(x) && !/\bexen|no (paga|tributa|abona)|eximid/.test(x))) return [];
+  const pide = leerNumero(COMPENSACION.exec(todo)?.[1] ?? '');
+  const cuenta = pide ? `: serían ${pesos(Math.round(pide * 0.03))}, la mitad al iniciar` : ', la mitad al iniciar';
+  return [`La exención de tasa es para los alimentos y lo de familia sin carácter patrimonial (Ley 162, art. 13, inc. i). La compensación económica pagaría el 3%${cuenta} (arts. 2, 4 y 9). Aclaralo en el escrito, o pedí el beneficio de litigar sin gastos (Ley 147, art. 88).`];
 }
 
 // --- Testigos en los alimentos de Tierra del Fuego ----------------------------------
@@ -297,7 +313,7 @@ export function controlarEscrito(texto: string, { problema, tipo, hoy, egreso, l
     ...distintoDeLaFicha(texto, cliente),
     ...duracionesQueNoCierran(texto).map(avisoDeDuracion),
     ...importesParaRevisar(texto, llanoEntero, hoy),
-    ...(tipo === 'demanda' ? [...pedidosSueltos(texto), ...testigosDeMas(llanoEntero), ...aportesProvinciales(llanoEntero)] : []),
+    ...(tipo === 'demanda' ? [...pedidosSueltos(texto), ...testigosDeMas(llanoEntero), ...aportesProvinciales(llanoEntero), ...tasaDeLaCompensacion(texto, llanoEntero)] : []),
     ...(JUEZ_REPETIDO.test(llanoEntero) ? ['El encabezado nombra al juez dos veces: dejá una sola.'] : []),
   ];
   const normas = pendientesDelTexto(texto).filter((x) => ES_NORMA.test(llano(x)));

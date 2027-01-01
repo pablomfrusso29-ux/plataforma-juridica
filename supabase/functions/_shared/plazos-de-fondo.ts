@@ -27,7 +27,7 @@ export type ReglaDeFondo = {
   nota: string;
 };
 
-const SIN_PAUSA = 'Es un plazo de caducidad: no se suspende ni se interrumpe, salvo que una ley diga lo contrario (art. 2567).';
+const SIN_PAUSA = 'Es un plazo de caducidad: no se suspende ni se interrumpe, salvo que una ley diga lo contrario (art. 2567). No cuentes con que negociar o ir a mediación lo frene si no encontraste esa norma.';
 
 export const COMPUTO_DE_FONDO = ccyc('art. 6');
 

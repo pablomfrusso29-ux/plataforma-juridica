@@ -24,6 +24,11 @@ export function PlazoDeFondo({ plazo, hoy }: { plazo: Plazo; hoy: string }) {
           {formatoLargo(t.alerta.fecha).toLowerCase()} de {t.alerta.fecha.slice(0, 4)}
         </Text>
       ) : null}
+      {t.alerta ? (
+        <Text selectable style={{ fontSize: 14, lineHeight: 20, fontWeight: '700', color: color.textoSuave }}>
+          Cómo se calculó
+        </Text>
+      ) : null}
       {[t.detalle, ...t.versiones].map((x) => (
         <Text key={x} selectable style={{ fontSize: 15, lineHeight: 22, color: color.texto }}>
           {x}
