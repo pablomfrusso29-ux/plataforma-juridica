@@ -45,6 +45,7 @@ import type {
   CuadroProblema,
   DocumentoConsulta,
   EscritoProblema,
+  LecturaDelEscrito,
   MensajeDialogo,
   Argumento,
   CampoSugerido,
@@ -731,6 +732,29 @@ export async function cambiarEnElAnalisis(dialogoId: string, indice: number, des
 /** Qué hizo el abogado con cada cambio propuesto. */
 export async function guardarDecisionesDelDialogo(id: string, decisiones: MensajeDialogo['decisiones']) {
   o(await supabase.from('problema_dialogo').update({ decisiones }).eq('id', id).select('id'));
+}
+
+// --- Lectura crítica del escrito --------------------------------------------------------
+
+/** Las lecturas de un escrito, de la más nueva a la más vieja. Null si la base no tiene la migración. */
+export async function listarLecturas(escritoId: string): Promise<LecturaDelEscrito[] | null> {
+  const r = await supabase
+    .from('escrito_lecturas')
+    .select('id, estado, error, resumen, puntos, decisiones, modelo, tokens_entrada, tokens_salida, created_at')
+    .eq('escrito_id', escritoId)
+    .order('created_at', { ascending: false })
+    .limit(5);
+  if (r.error?.code === 'PGRST205' || r.error?.code === '42P01') return null;
+  if (r.error) throw new Error(r.error.message);
+  return r.data as unknown as LecturaDelEscrito[];
+}
+
+/** La hace el servidor: después se consulta listarLecturas. */
+export const pedirLecturaCritica = (escritoId: string, avisos: string[]) => llamarServidor({ escrito_id: escritoId, avisos }, 'lectura-critica');
+
+/** Qué hizo el abogado con cada punto. */
+export async function guardarDecisionesDeLectura(id: string, decisiones: LecturaDelEscrito['decisiones']) {
+  o(await supabase.from('escrito_lecturas').update({ decisiones }).eq('id', id).select('id'));
 }
 
 async function listarCargas(problemaIds: string[]): Promise<CargaRespuestas[]> {

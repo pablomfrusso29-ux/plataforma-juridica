@@ -632,6 +632,16 @@ En «Evaluar» y en «Actuar» el abogado pregunta, corrige o cuenta un dato, y 
 - Costo medido el 31/12/2026 con un caso inventado, en créditos: 1,1 el primer mensaje de un escrito, 0,6 sobre un punto, 0,7 en el análisis y 0,2 los que siguen. El 1/1/2027, con IA real, completar tres artículos y buscar fallos en una demanda corta gastó 0,5, y pedir después fallos de otras provincias, 0,7. Buscar fallos suma cerca de 0,3. Escribir de nuevo la contestación gastó 3,8. «Actualizar la conclusión» gasta entre 0,5 y 0,9.
 - **Orden para publicar: las migraciones `20270321000000_dialogo_con_la_ia.sql` y `20270325000000_fallos_en_la_charla.sql`, después `npx supabase functions deploy dialogar --no-verify-jwt` (controla la sesión adentro) y al final la app.** Sin la migración, la charla no aparece y todo sigue como antes. Pruebas: `npm run test:tablero` y `supabase/tests/99zzg-dialogo-con-la-ia.sql`.
 
+## Lectura crítica del escrito
+
+En «Actuar», el abogado puede pedir que la IA lea el escrito terminado como si fuera el abogado de la otra parte (`src/components/recorrido/LecturaCritica.tsx`, función `lectura-critica`). Marca hasta diez puntos débiles, con la frase que se ataca, qué pueden decir y qué conviene cambiar. No toca el escrito: «Corregir con la IA» arma el mensaje para la charla, y cada cambio se acepta ahí. Sirve para cualquier escrito.
+
+- Lo que se le pide y lo que se controla sin IA está en `supabase/functions/_shared/lectura-critica.ts`. Antes de mostrar un punto, el servidor revisa que la frase citada esté en el escrito y saca las oraciones que nombran una norma o un fallo que la IA no leyó. La IA tiene que anotar qué dice ya el escrito sobre el tema antes de decir que falta.
+- Recibe los avisos de «Antes de firmar» para no repetirlos, y los puntos que el abogado descartó en lecturas anteriores.
+- Puede leer artículos y buscar fallos en la Biblioteca, hasta dos veces por lectura.
+- Costo medido el 1/1/2027 con IA real y escritos inventados, en créditos: 1,4 una demanda de familia que fue a buscar leyes y fallos, 0,5 una demanda corta y 0,3 una carta documento. Con muchos documentos en el caso gasta más. Corregir los puntos en la charla se paga aparte.
+- **Orden para publicar: la migración `20270331000000_lectura_critica.sql`, después `npx supabase functions deploy lectura-critica --no-verify-jwt` (controla la sesión adentro) y al final la app.** Sin la migración, la lectura no aparece y todo sigue como antes. Pruebas: `npm run test:tablero` y `supabase/tests/99zzn-lectura-critica.sql`. Capturas en `docs/capturas/lectura-critica/`.
+
 ## Probar la seguridad de la base
 
 Con un Postgres 15 o superior local:
