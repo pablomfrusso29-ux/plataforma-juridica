@@ -3120,6 +3120,8 @@ async function candidatasDeFallos(
   const conTema = locales.flatMap((e) => (temas.has(e.fallo.fallo_id) ? [{ fallo_id: e.fallo.fallo_id, tribunal: e.fallo.tribunal, tema: temas.get(e.fallo.fallo_id)!.tema }] : []));
   const fijos = new Set(reclamos.flatMap((r) => delTemaDelReclamo(r, conTema)));
   const delTema = locales.filter((e) => fijos.has(e.fallo.fallo_id) && !elegidos.some((x) => x.fallo.fallo_id === e.fallo.fallo_id)).map((e) => ({ fallo: e.fallo, para: e.para.length ? e.para : (e.temas ?? []), lado: undefined }));
+  // Ocupan lugar: salen los últimos que había elegido la primera lectura, para no pagar más.
+  elegidos.splice(Math.max(0, topesDeFallos(reclamos.length).leer - delTema.length));
   elegidos.push(...delTema);
   console.log('fallos del tema', ctx.problemaId, delTema.map((e) => e.fallo.fallo_id).join(' ') || 'ninguno más');
   const citados = await fallosCitados(ctx, cuestiones, [...previos, ...elegidos.map((e) => e.fallo)]);
