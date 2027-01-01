@@ -91,6 +91,7 @@ import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdi
 import { defensasDelCaso, ordenarDefensas } from '../_shared/defensas.ts';
 import { cuestionesValidas, extractoDe, LUGARES_PARA_REVISAR, partesDelPasaje, repartirPorCuestion, repartirSeleccion, seleccionValida, type Cuestion, type ParteDeFallo } from '../_shared/fallos.ts';
 import { fueLeida, SIN_LEER } from '../_shared/fuente-leida.ts';
+import { type Comentario, comentarioLeido, ESQUEMA_COMENTARIO, INSTRUCCIONES_COMENTARIO, type LecturaDeComentario, paginaImpresa, pedidoDeComentarios } from '../_shared/comentarios-ccyc.ts';
 import { MODELO_DE_ESCRITOS } from '../_shared/modelo-de-escritos.ts';
 import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
 import { leerPapeles, lugarDe, ordenarPapeles, QUIENES, type SalidaDePapeles } from '../_shared/papeles.ts';
@@ -3435,7 +3436,7 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
     agregar(c, clase, f);
     // Artículo del CCyC con comentario: también en Doctrina, con «Ver comentario».
     if (c.origen === 'ccyc' && c.ccyc_articulo) {
-      // Va como enlace para leer: nadie leyó el comentario, así que no dice a quién le da la razón.
+      // Entra como enlace para leer, sin decir a quién le da la razón. Si la cuenta puede, leerComentarios le pone su pasaje.
       agregar(c, 'Doctrina', { ...f, fuerza: 'doctrinaria', posicion: 'neutra', por_que: SIN_LEER, pasaje: '' }, {
         titulo: `CCyC comentado, art. ${c.ccyc_articulo}`,
         cita: `Código Civil y Comercial de la Nación comentado (Infojus), comentario al art. ${c.ccyc_articulo}`,
@@ -3444,9 +3445,13 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
         regla: null,
         aviso: undefined,
       });
+      const enlace = filasFuentes.at(-1);
+      const tomo = Number(/tomo[_-](\d)/i.exec(String(enlace?.url))?.[1]);
+      if (enlace?.clase === 'Doctrina' && enlace.pagina && tomo) enlace.pagina = paginaImpresa(tomo, enlace.pagina as number);
     }
   }
 
+  const leidos = await leerComentarios(ctx, problema, filasFuentes);
   await completarPasajes(ctx, filasFuentes, new Map(s2.fuentes.map((f) => [porRef.get(f.ref.trim())?.fuente_id ?? '', f.pasaje])));
 
   // Conservar lo que el abogado ya decidió, cotejó o usó en un argumento; reemplazar lo demás.
@@ -3456,6 +3461,67 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
       .from('problema_fuentes')
       .upsert(filasFuentes, { onConflict: 'problema_id,clave', ignoreDuplicates: true });
     if (e) throw e;
+  }
+  // El comentario que el abogado ya había aceptado cuando era solo un enlace: se completa sin tocar su decisión.
+  for (const { clave, titulo, cita, organo, url, texto, pasaje, pagina, por_que, posicion } of leidos) {
+    const { error: e } = await admin
+      .from('problema_fuentes')
+      .update({ titulo, cita, organo, url, texto, pasaje, pagina, por_que, posicion })
+      .eq('problema_id', problemaId)
+      .eq('clave', clave as string)
+      .is('texto', null)
+      .is('pasaje', null);
+    if (e) throw e;
+  }
+}
+
+/**
+ * Lee los comentarios del Código de los artículos elegidos y les pone el pasaje
+ * que sirve para el caso, con quién lo firma y la página impresa. Devuelve los
+ * que leyó. Solo para las cuentas anotadas: ver la migración
+ * 20270326000000_comentarios_ccyc.sql. Si algo falla, quedan como enlace.
+ */
+async function leerComentarios(ctx: Contexto, problema: string, filas: Record<string, unknown>[]): Promise<Record<string, unknown>[]> {
+  const enlaces = filas.filter((f) => f.clase === 'Doctrina' && f.ccyc_articulo && !f.texto);
+  if (enlaces.length === 0) return [];
+  try {
+    const { data: lector, error } = await ctx.admin.from('ccyc_comentarios_lectores').select('user_id').eq('user_id', ctx.userId).maybeSingle();
+    if (error) throw error;
+    if (!lector) return [];
+    const { data, error: e } = await ctx.admin
+      .from('ccyc_comentarios')
+      .select('tomo, articulos, autor, actualizado, paginas')
+      .overlaps('articulos', enlaces.map((f) => String(f.ccyc_articulo)));
+    if (e) throw e;
+    const comentarios = (data ?? []) as Comentario[];
+    if (comentarios.length === 0) return [];
+    const r = await ctx.claude.beta.messages.create(
+      {
+        ...conModelo(ctx.modelo),
+        max_tokens: 6000,
+        output_config: { effort: 'low', format: { type: 'json_schema', schema: ESQUEMA_COMENTARIO } },
+        system: INSTRUCCIONES_COMENTARIO,
+        messages: [{ role: 'user', content: pedidoDeComentarios(problema, comentarios) }],
+      },
+      { signal: AbortSignal.timeout(MS_PARA_REVISAR), maxRetries: 0 },
+    );
+    await consumo(ctx, r);
+    const leidos: Record<string, unknown>[] = [];
+    for (const l of salidaCompleta<{ comentarios: LecturaDeComentario[] }>(r).comentarios) {
+      const c = comentarios[l.comentario - 1];
+      // Uno conjunto comenta varios artículos: va una sola vez.
+      const suyas = c ? enlaces.filter((f) => c.articulos.includes(String(f.ccyc_articulo))) : [];
+      if (!suyas.length || suyas.some((f) => f.texto)) continue;
+      const leido = comentarioLeido(c, l, pasajeLiteral);
+      if (!leido) continue;
+      leidos.push(Object.assign(suyas[0], leido));
+      for (const otra of suyas.slice(1)) filas.splice(filas.indexOf(otra), 1);
+    }
+    console.log('comentarios del Código', ctx.problemaId, `${leidos.length} de ${comentarios.length}`);
+    return leidos;
+  } catch (err) {
+    console.error('leer comentarios', err instanceof Error ? err.message : (err as { message?: string })?.message ?? err);
+    return [];
   }
 }
 

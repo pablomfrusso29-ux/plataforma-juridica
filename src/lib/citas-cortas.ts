@@ -18,6 +18,8 @@ const SIGLAS: Record<string, { corta: string; entera: string }> = {
 };
 /** El Código comentado se cita seguido: después de la primera vez va abreviado. */
 const COMENTADO = /^(Código Civil y Comercial de la Nación comentado \(Infojus\)), comentario al (art\. .+)$/;
+/** El comentario leído lleva a quien lo firma: «Ana Pérez, comentario al art. 525, en Herrera…». */
+const FIRMADO = /^(.+, comentario (?:al|a los) arts?\. .+?), (en Herrera, Caramelo y Picasso \(dirs\.\), .+)$/;
 
 /** «Nacional, Ley 20.744 — Contrato de Trabajo (t.o. 1976), art. 245 — Indemnización…» → LCT, 245. Null si no es un artículo. */
 function articuloDe(f: Fuente): Articulo | null {
@@ -46,6 +48,8 @@ function falloDe(f: Fuente): { entera: string; repetida: string; obra?: string }
   const pagina = f.pagina ? `, p. ${f.pagina}` : '';
   const comentado = COMENTADO.exec(base);
   if (comentado) return { entera: `(${base}${pagina})`, repetida: `(CCyC comentado, ${comentado[2]}${pagina})`, obra: `(${comentado[1]}` };
+  const firmado = FIRMADO.exec(base);
+  if (firmado) return { entera: `(${base}${pagina})`, repetida: `(${firmado[1]}, en CCyC comentado${pagina})`, obra: firmado[2] };
   const caratula = /[«"](.+)[»"]/.exec(base)?.[1];
   if (!caratula) return { entera: `(${base}${pagina})`, repetida: `(${base}${pagina})` };
   const corta = caratula.length > 60 ? `${caratula.slice(0, 60).replace(/\s\S*$/, '')}…` : caratula;
