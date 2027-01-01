@@ -48,6 +48,8 @@ test('las reglas van solo con el ajuste', () => {
   const pedido = pedidoDeAjuste(['- hecho: algo']);
   assert.ok(esAjuste(pedido));
   assert.match(conReglasDelAjuste(pedido), /No cambies los montos/);
+  // Lo que falló en la primera prueba con la IA real.
+  for (const x of [/hacía crecer/, /no se vuelve a preguntar/, /art\. 663/, /la parte de la casa/, /con qué pagó/, /arts\. 548 y 669/]) assert.match(conReglasDelAjuste(pedido), x);
   assert.equal(conReglasDelAjuste('Sacá el punto 3.'), 'Sacá el punto 3.');
 });
 

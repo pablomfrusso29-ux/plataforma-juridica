@@ -92,6 +92,8 @@ export function partesDeEvaluar(s: {
 export type EstadoDelEscrito = {
   escritoId: string;
   faltan: number;
+  /** Los cambios que propuso la IA y el abogado no aceptó ni descartó. */
+  porDecidir: number;
   avisos: number;
   /** Null si la base no tiene la lectura crítica. */
   lectura: 'sin-hacer' | 'leyendo' | 'hecha' | null;
@@ -107,6 +109,7 @@ export function partesDeActuar(s: EstadoDelEscrito | null): Parte[] {
     ];
   }
   return [
+    ...si(s.porDecidir > 0, { id: 'hablar', titulo: cuantos(s.porDecidir, 'Decidir 1 cambio de la IA', 'Decidir # cambios de la IA'), detalle: 'Lo que no aceptes no va en el Word', ahora: cuantos(s.porDecidir, 'aceptá o descartá el cambio que propuso la IA.', 'aceptá o descartá los # cambios que propuso la IA.') }),
     { id: 'completar', titulo: s.faltan ? cuantos(s.faltan, 'Completar 1 dato', 'Completar # datos') : 'Completar los datos', hecha: s.faltan === 0, ahora: s.faltan ? cuantos(s.faltan, 'completá el dato resaltado.', 'completá los # datos resaltados.') : 'leé el escrito entero.' },
     { id: 'revisar', titulo: s.avisos ? cuantos(s.avisos, 'Mirar 1 aviso', 'Mirar los # avisos') : 'Mirar los avisos', detalle: s.avisos ? 'Conviene resolverlos antes de firmar' : 'No hay ninguno', hecha: s.avisos === 0, ahora: s.avisos ? cuantos(s.avisos, 'mirá el aviso.', 'mirá los # avisos.') : 'mirá las fuentes que cita.' },
     ...si(!!s.lectura, { id: 'lectura', titulo: 'Lectura crítica', detalle: 'La IA busca por dónde lo atacarían', hecha: s.lectura === 'hecha', opcional: true, ahora: s.lectura === 'leyendo' ? 'esperá: la IA lo está leyendo.' : s.lectura === 'hecha' ? 'mirá lo que marcó la lectura crítica.' : 'pedí la lectura crítica, si querés.' }),

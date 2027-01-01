@@ -6,7 +6,7 @@ import { parteActual, partesDeActuar, partesDeEntrevista, partesDeEvaluar, parte
 const ids = (x: Parte[]) => x.map((y) => y.id);
 const evaluar = (extra: Partial<Parameters<typeof partesDeEvaluar>[0]> = {}) =>
   partesDeEvaluar({ analizado: true, armando: false, preguntas: 4, quedaContestar: true, montos: 'Elegir cuánto pedir', conMontos: false, hayEscrito: false, sePuedeRedactar: true, dosDemandas: true, ...extra });
-const escrito = (extra = {}) => ({ escritoId: 'e', faltan: 5, avisos: 4, lectura: 'sin-hacer' as const, presentado: false, ...extra });
+const escrito = (extra = {}) => ({ escritoId: 'e', faltan: 5, porDecidir: 0, avisos: 4, lectura: 'sin-hacer' as const, presentado: false, ...extra });
 
 test('la guía de Evaluar muestra las dos demandas desde el principio', () => {
   assert.deepEqual(ids(evaluar()), ['saber', 'montos', 'elegir', 'redactar']);
@@ -31,6 +31,13 @@ test('en Actuar, la lectura crítica está a la vista y lo hecho queda marcado',
   assert.ok(!ids(partesDeActuar(escrito({ lectura: null }))).includes('lectura'));
   assert.equal(parteActual(partesDeActuar(escrito({ presentado: true })), null)?.id, 'novedad');
   assert.equal(parteActual(partesDeActuar(null), null), null);
+});
+
+test('con cambios de la IA sin decidir, Actuar empieza por ahí', () => {
+  const partes = partesDeActuar(escrito({ porDecidir: 17 }));
+  assert.equal(parteActual(partes, null)?.titulo, 'Decidir 17 cambios de la IA');
+  assert.equal(parteActual(partes, 'completar')?.id, 'completar');
+  assert.ok(!ids(partesDeActuar(escrito({ porDecidir: 3, presentado: true }))).includes('hablar'));
 });
 
 test('Entrevista, Problemas y Reunir', () => {

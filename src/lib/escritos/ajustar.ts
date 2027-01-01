@@ -34,7 +34,7 @@ export function pedidoDeAjuste(renglones: string[]): string {
 /** En la charla alcanza con cuántos datos fueron. */
 export function pedidoALaVista(pedido: string): string {
   const n = pedido.split('\n').length - 1;
-  return esAjuste(pedido) && n > 0 ? `Ajustá el escrito a ${n === 1 ? 'el dato que completé' : `los ${n} datos que completé`}.` : pedido;
+  return esAjuste(pedido) && n > 0 ? `Ajustá el escrito ${n === 1 ? 'al dato que completé' : `a los ${n} datos que completé`}.` : pedido;
 }
 
 const DE_ENTONCES = /\bal (iniciar|empezar|comenzar)\b|\b(al|cuando) (inicio|comienzo)\b|\bantes de la (union|convivencia)\b/;

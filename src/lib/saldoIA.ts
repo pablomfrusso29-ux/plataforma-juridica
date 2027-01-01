@@ -185,8 +185,8 @@ export const GASTOS = {
   conclusion: { nombre: 'Actualizar la conclusión', creditos: 1 },
   // El primer mensaje: 1,1 en un escrito, 0,7 en el análisis y 0,6 en un punto marcado. Los que siguen enseguida, 0,2.
   dialogo: { nombre: 'Hablar con la IA', creditos: 1 },
-  // Un mensaje de la charla con 11 cambios gastó 0,7; este propone más.
-  ajuste: { nombre: 'Ajustar el escrito a tus datos', creditos: 1, sinMedir: true },
+  // Por escrito. El 1/1/2027, con IA real y dos demandas de familia: 1,4 y 1,5.
+  ajuste: { nombre: 'Ajustar el escrito a tus datos', creditos: 1.5 },
   // El 1/1/2027, con IA real: 1,4 una demanda de familia que fue a buscar leyes y fallos, 0,5 una corta y 0,3 una carta documento.
   lecturaCritica: { nombre: 'Hacer la lectura crítica', creditos: 2 },
   cedula: { nombre: 'Leer la cédula', creditos: 1 },
@@ -208,7 +208,7 @@ export function hayQueAvisar(s: Saldo, g: Gasto, soloSiQuedanPocos: boolean): bo
   return g.creditos > 1 && !soloSiQuedanPocos;
 }
 
-export const cuantos = (n: number) => (n === 1 ? '1 crédito' : `${n} créditos`);
+export const cuantos = (n: number) => (n === 1 ? '1 crédito' : `${n.toLocaleString('es-AR')} créditos`);
 
 /** Para qué alcanza un paquete, en trabajos: un caso analizado con papeles gasta 7 y una contestación, 4. */
 export function alcanzaPara(creditos: number): string {
