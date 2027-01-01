@@ -21,6 +21,8 @@ export type Sitio = {
 };
 
 const SITIOS: { host: RegExp; sitio: Sitio }[] = [
+  // El Código comentado, que se sirve desde la propia app.
+  { host: /^plataforma-juridica\.expo\.app$/i, sitio: { nombre: 'Código comentado (Infojus)', embebible: true, conPagina: true } },
   { host: /(^|\.)ptn\.gob\.ar$/i, sitio: { nombre: 'Procuración del Tesoro', embebible: true, conPagina: true } },
   { host: /(^|\.)csjn\.gov\.ar$/i, sitio: { nombre: 'Corte Suprema', embebible: true, conPagina: false } },
   { host: /^juris\.justierradelfuego\.gov\.ar$/i, sitio: { nombre: 'Juris, Tierra del Fuego', embebible: false, conPagina: true } },
@@ -112,7 +114,8 @@ export type ModoVisor =
  */
 export function modoVisor(f: Pick<FuenteProblema, 'url' | 'texto' | 'regla' | 'origen' | 'pagina'> & Partial<Pick<FuenteProblema, 'fuente_tipo'>>, web: boolean): ModoVisor {
   const sitio = sitioDe(f.url);
-  const url = f.url ? urlEnPagina(f.url, f.pagina ?? paginaDe(f.url), sitio) : null;
+  // La del enlace es la hoja del PDF; la guardada es la impresa, y en un libro no coinciden.
+  const url = f.url ? urlEnPagina(f.url, paginaDe(f.url) ?? f.pagina, sitio) : null;
   // Con la página del fallo guardada, se ve el pasaje marcado ahí mismo; el original queda en su botón.
   if (f.fuente_tipo === 'fallo' && f.texto) return { tipo: 'texto', texto: f.texto };
   if (url && sitio?.embebible && web) return { tipo: 'embebido', url, sitio };
