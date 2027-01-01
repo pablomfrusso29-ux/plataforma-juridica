@@ -201,25 +201,22 @@ export function repartirSeleccion<F extends FalloHallado>(previos: string[], fal
 
 export type FalloDeReclamo = { ref: string; id: string; reclamos: string[]; lado: 'a_favor' | 'en_contra' };
 
-/**
- * Los reclamos que quedaron sin un fallo a favor, o sin uno en contra, habiendo
- * alguno que la primera lectura marcó para ese lado y que nadie eligió. `elegidos`
- * son los del tablero, con la posición que les dio la IA.
- */
-export function reclamosSinFallos(
-  reclamos: string[],
-  leidos: FalloDeReclamo[],
-  elegidos: { id: string; posicion: string }[],
-): { reclamo: string; lado: FalloDeReclamo['lado']; refs: string[] }[] {
-  const yaVan = new Set(elegidos.map((e) => e.id));
-  return reclamos.flatMap((reclamo) =>
-    (['a_favor', 'en_contra'] as const).flatMap((lado) => {
-      const suyos = leidos.filter((f) => f.reclamos.includes(reclamo));
-      const cubierto = elegidos.some((e) => e.posicion === lado && suyos.some((f) => f.id === e.id));
-      const refs = suyos.filter((f) => f.lado === lado && !yaVan.has(f.id)).map((f) => f.ref);
-      return cubierto || !refs.length ? [] : [{ reclamo, lado, refs }];
-    }),
-  );
+/** Los que la primera lectura marcó para ese lado de ese reclamo y nadie eligió. */
+export function sinElegir(reclamo: string, lado: FalloDeReclamo['lado'], leidos: FalloDeReclamo[], elegidos: Set<string>): string[] {
+  return leidos.filter((f) => f.reclamos.includes(reclamo) && f.lado === lado && !elegidos.has(f.id)).map((f) => f.ref);
+}
+
+/** La página que trata el tema: la que tiene más de las expresiones. Null si ninguna las nombra. */
+export function paginaDelTema<P extends { texto: string | null }>(paginas: P[], expresiones: string[]): P | null {
+  const patrones = expresiones.flatMap((e) => patron(e) ?? []);
+  let mejor: { p: P; nota: number } | null = null;
+  for (const p of paginas) {
+    const t = sinTildes(p.texto ?? '');
+    const veces = patrones.map((r) => [...t.matchAll(r)].length);
+    const nota = veces.filter(Boolean).length * 10 + Math.min(9, veces.reduce((a, b) => a + b, 0));
+    if (nota > (mejor?.nota ?? 0)) mejor = { p, nota };
+  }
+  return mejor?.p ?? null;
 }
 
 const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

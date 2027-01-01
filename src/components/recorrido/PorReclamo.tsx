@@ -10,7 +10,10 @@ import { Etiqueta, TextoSuave } from '@/components/ui';
 import { loQueSigue, NOMBRE_CUANDO, type PasoAMostrar } from '@/lib/que-hacer';
 import { COMO_SE_COMBINAN, escritoDelReclamo, plazosDelReclamo, type EstrategiaPorReclamo, type PasoConCuando } from '@/lib/reclamos';
 import { buscarRedaccion } from '@/lib/redaccion';
+import { huecosDelTablero } from '@/lib/tablero';
 import type { Problema } from '@/lib/tipos';
+
+import { avisosDelReclamo } from '../../../supabase/functions/_shared/control-de-reclamos';
 
 import type { Camino } from './Evaluar';
 import { Caja, Negrita, Parrafo } from './piezas';
@@ -21,6 +24,7 @@ export function PorReclamo({ p, separada, plazo, fondo, ...acciones }: { p: Prob
   const { combinar, compartidos, reclamos, delPlazo } = separada;
   const nombres = reclamos.map((r) => r.nombre);
   const porDefecto = escritoDelReclamo(p);
+  const huecos = huecosDelTablero(p);
   return (
     <>
       <Caja titulo="Cómo conviene combinar los reclamos" tono="elegido">
@@ -59,6 +63,9 @@ export function PorReclamo({ p, separada, plazo, fondo, ...acciones }: { p: Prob
                 {r.plazo}
               </Parrafo>
             ) : null}
+            {avisosDelReclamo(huecos, r.nombre).map((a) => (
+              <TextoSuave key={a}>{a}</TextoSuave>
+            ))}
             {r.pasos.length > 0 ? <TextoSuave>Lo que conviene hacer ahora</TextoSuave> : null}
             {r.pasos.map((x, i) =>
               i === 0 ? (
