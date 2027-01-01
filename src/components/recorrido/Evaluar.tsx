@@ -13,6 +13,8 @@ import { color, radio } from '@/components/tema';
 import { Boton, Etiqueta, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { nombreConFecha } from '@/lib/citas';
 import { decidirFuente } from '@/lib/datos';
+import { faltantesDe } from '@/lib/faltaEste';
+import { listarFaltantes } from '@/lib/faltantes';
 import { formatoLargo } from '@/lib/fechas';
 import { fuentesVisibles } from '@/lib/filtroFuentes';
 import { mejoresArgumentos } from '@/lib/mejores-argumentos';
@@ -23,12 +25,14 @@ import { documentosPendientes } from '@/lib/recorrido';
 import { buscarRedaccion, redaccionesDelLado } from '@/lib/redaccion';
 import { huecosDelTablero, LEYENDA_IA } from '@/lib/tablero';
 import { NOMBRE_POSICION, type FuenteProblema, type Problema, type VozDeProblema } from '@/lib/tipos';
+import { useCarga } from '@/lib/useCarga';
 
 import { esAvisoDelControl } from '../../../supabase/functions/_shared/control-de-reclamos';
 import { defensasDelCaso } from '../../../supabase/functions/_shared/defensas';
 import { leerReclamos } from '../../../supabase/functions/_shared/reclamos';
 
 import { Defensas } from './Defensas';
+import { FaltaEste } from './FaltaEste';
 import { Caja, Negrita, Parrafo, semaforo } from './piezas';
 import { PorReclamo } from './PorReclamo';
 
@@ -86,6 +90,21 @@ export function Evaluar({
   const [vista, setVista] = useState<FuenteProblema | null>(null);
 
   const separada = estrategiaPorReclamo(p, hoy);
+  const faltantes = useCarga(() => listarFaltantes(p.id), p.id);
+  const reclamos = separada?.reclamos.map((r) => r.nombre) ?? [];
+  /** Al pie de un reclamo o, con null, donde está en qué se basa. */
+  const faltaEste = (reclamo: string | null) =>
+    faltantes.datos ? (
+      <FaltaEste
+        problemaId={p.id}
+        reclamo={reclamo}
+        lista={faltantesDe(faltantes.datos, reclamo, reclamos)}
+        sinBoton={!!separada && reclamo === null}
+        fuentes={fuentes}
+        onVer={setVista}
+        recargar={() => Promise.all([faltantes.recargar(), recargar()])}
+      />
+    ) : null;
   const plazo = limite ? (
     <Parrafo tinta={color.urgente}>
       <Negrita>
@@ -104,7 +123,7 @@ export function Evaluar({
 
   const izquierda = (
     <>
-      {separada ? <PorReclamo p={p} separada={separada} plazo={plazo} fondo={fondo} camino={camino} onCamino={onCamino} opcionesDe={(x) => <Opciones paso={x} onElegir={(o) => onElegirOpcion(x.paso, o)} />} /> : null}
+      {separada ? <PorReclamo p={p} faltaEste={faltaEste} separada={separada} plazo={plazo} fondo={fondo} camino={camino} onCamino={onCamino} opcionesDe={(x) => <Opciones paso={x} onElegir={(o) => onElegirOpcion(x.paso, o)} />} /> : null}
       {separada ? null : (
         <Caja tono="elegido">
           <Text style={{ fontSize: 15, lineHeight: 21, color: color.textoSuave }}>Lo que conviene hacer ahora</Text>
@@ -197,7 +216,7 @@ export function Evaluar({
         </Caja>
       ) : null}
 
-      <EnQueSeBasa p={p} fuentes={fuentes} voces={voces} onVer={setVista} onReanalizar={onReanalizar} accion={accion} recargar={recargar} />
+      <EnQueSeBasa p={p} fuentes={fuentes} voces={voces} onVer={setVista} onReanalizar={onReanalizar} accion={accion} recargar={recargar} faltaEste={faltaEste(null)} />
       <TextoSuave>{LEYENDA_IA}</TextoSuave>
     </>
   );
@@ -318,8 +337,11 @@ function EnQueSeBasa({
   onReanalizar,
   accion,
   recargar,
+  faltaEste,
 }: {
   p: Problema;
+  /** El botón «Falta este», si el caso es de un solo reclamo. */
+  faltaEste: ReactNode;
   fuentes: FuenteProblema[];
   voces: VozDeProblema[];
   onVer: (f: FuenteProblema) => void;
@@ -401,6 +423,7 @@ function EnQueSeBasa({
           ) : null}
         </>
       ) : null}
+      {faltaEste}
     </Caja>
   );
 }

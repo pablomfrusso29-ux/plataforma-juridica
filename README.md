@@ -604,6 +604,17 @@ El apartado «Fuentes» del tablero trae normas, dictámenes y fallos por las vo
 
 Migración `20270121000000_buscar_por_voces.sql` y prueba `supabase/tests/99o-buscar-por-voces.sql`. La migración también copia a las voces vigentes los vínculos del tesauro anterior con igual nombre o sinónimo, revisados de a uno; los anteriores no se tocan. **La migración va antes que la app, y la función `analizar-consulta` se publica apenas se fusiona:** hasta entonces «Analizar con IA» busca todo, como antes.
 
+## «Falta este»: sumar un fallo o una norma que el análisis no trajo
+
+Al pie de cada reclamo, en «Evaluar» (si el caso es de un solo reclamo, en el recuadro de en qué se basa). Se busca en la Biblioteca y en «Mis fuentes»: los fallos por carátula, expediente o palabras; las normas por ley y artículo. Si no está, se sube el PDF o se anota como pendiente de conseguir.
+
+- **El PDF** queda en el depósito privado `mis-fuentes` y lo ve solo la cuenta que lo subió, ni siquiera los colegas del estudio. Ellos ven la cita y «qué resolvió» en el caso y en «Mis fuentes». Si se borra de «Mis fuentes», se borra el archivo y la cita sale de los análisis.
+- **La lectura** la hace la función `leer-fuente` con Claude Haiku (reglas en `_shared/fuente-propia.ts`): propone carátula, tribunal, fecha, expediente, qué resolvió y un pasaje. Antes de mandar el texto tapa DNI y CUIT, pero los nombres van. El pasaje se guarda solo si está textual en el documento. De un escaneado se mandan las páginas tal cual, sin poder tapar nada, y no sale pasaje. Si la lectura falla, se completa a mano.
+- **Sin documento no se cita:** lo pendiente está en `analisis_faltantes` y nunca entra a `problema_fuentes`. Lo sumado entra con `por_voces`, así sobrevive a «Analizar de nuevo».
+- **Casos de prueba:** cada faltante guarda en `contexto` la materia, la jurisdicción y qué había traído el análisis.
+
+Migración `20270330120000_falta_este.sql` y prueba `supabase/tests/99zzm-falta-este.sql`. Para publicarlo: primero la migración, después `npx supabase functions deploy leer-fuente --no-verify-jwt` (controla la sesión adentro) y por último la app. Sin la migración, el botón no aparece. Pruebas: `npm run test:tablero`. Capturas en `docs/capturas/falta-este/`.
+
 ## Publicación web
 
 La versión web se publica sola en Expo (EAS Hosting) cada vez que se suma un cambio a `main`. Lo hace GitHub Actions con `.github/workflows/publicar-web.yml`, que usa las variables públicas de `.env.production` y el secreto `EXPO_TOKEN` del repositorio (una clave de acceso de Expo; si vence o se borra, hay que cargar otra). El proyecto de Expo es `plataforma-juridica`, de la organización `plataforma-juridica`. El historial se ve en la pestaña Actions del repositorio, y desde ahí también se puede publicar a mano. Los flujos de Expo no se usan porque su plan gratuito tiene 60 minutos por mes.

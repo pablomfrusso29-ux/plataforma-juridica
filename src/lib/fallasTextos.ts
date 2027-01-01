@@ -90,6 +90,7 @@ export const FUNCIONES: Record<string, string> = {
   dialogar: 'Conversar con la IA',
   'leer-cedula': 'Lectura de cédulas',
   'leer-proveido': 'Lectura de proveídos',
+  'leer-fuente': 'Lectura de fallos y normas en PDF',
   'revisar-contrato': 'Revisión de contratos',
   'transcribir-entrevista': 'Transcripción de audio',
   'norma-original': 'Textos oficiales',
