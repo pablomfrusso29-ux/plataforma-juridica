@@ -1379,6 +1379,526 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
 insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'cordoba',
+  'amparo',
+  'Amparo y cobertura de salud en Córdoba',
+  array['amparo', 'cobertura de salud', 'obra social', 'prepaga']::text[],
+  array['cp-cba-027', 'cp-cba-048', 'cp-cba-059', 'ley-cba-4915-001', 'ley-cba-4915-002', 'ley-cba-4915-003', 'ley-cba-4915-004', 'ley-cba-4915-004-bis', 'ley-cba-4915-005', 'ley-cba-4915-006', 'ley-cba-4915-007', 'ley-cba-4915-008', 'ley-cba-4915-009', 'ley-cba-4915-010', 'ley-cba-4915-011', 'ley-cba-4915-014', 'ley-cba-4915-015', 'ley-cba-4915-016', 'ley-cba-4915-017', 'ley-cba-9277-003', 'ley-cba-9277-010', 'ley-cba-9277-012', 'ley-cba-9277-013', 'ley-cba-9277-014', 'ley-cba-9277-015', 'ley-cba-9277-039', 'ley-cba-8465-459', 'ley-cba-8465-483', 'ley-cba-8465-484', 'ley-cba-10543-006', 'ley-cba-6006-354', 'ley-nac-23661-038', 'ley-nac-26682-007', 'ley-nac-24901-001', 'ley-nac-24901-002', 'ley-nac-24901-009', 'ley-nac-24901-010', 'ley-nac-24901-011', 'ley-nac-24901-015', 'ley-nac-24901-016', 'ley-nac-24901-019', 'ley-nac-24901-034', 'ley-nac-24901-039', 'ley-nac-26061-003', 'ley-nac-26061-014']::text[],
+  'Esta guía cubre el amparo, con la cobertura de salud como caso más común. Lo primero es saber a quién se demanda: la APROSS va a la justicia provincial, ante una Cámara, y las obras sociales nacionales, a la federal.
+
+## Qué preguntar primero
+
+1. ¿Quién decidió, qué decidió y qué día lo avisó? ¿Hay algo por escrito?
+2. ¿Hasta cuándo sigue la cobertura o qué día se produce el daño?
+3. ¿La obra social es provincial, nacional o una prepaga? ¿Quién es el titular?
+4. ¿Qué indicó el médico, con qué informe y de qué fecha? ¿Qué pasa si se interrumpe?
+5. ¿Hay certificado de discapacidad vigente?
+6. ¿Qué reclamos se hicieron: escritos, en el mostrador o por mensaje? ¿Qué constancia quedó?
+7. ¿Puede pagarlo mientras tanto? ¿Cuánto cuesta y cuánto gana?
+8. Si es para un hijo, ¿quién lo representa?
+
+## Qué normas mirar primero
+
+1. Constitución de la Provincia, arts. 27 (discapacidad), 48 (amparo) y 59 (salud).
+2. Ley provincial 4915, que regula el amparo: cuándo no procede y en qué plazo (art. 2), juez (arts. 4 y 4 bis), demanda y prueba (arts. 6 y 7), trámite (arts. 8 a 11) y apelación (art. 15).
+3. Ley provincial 9277, arts. 10, 12, 14 y 15: qué cubre la APROSS, qué excluye y quién decide lo que no está previsto.
+4. Contra una obra social nacional: Ley 23.661, art. 38 (justicia federal), y Ley 24.901, arts. 1, 2, 34 y 39 (cobertura total para las personas con discapacidad). La prepaga también las debe dar (Ley 26.682, art. 7).
+5. Ley 26.061, arts. 3 y 14, y Código Civil y Comercial, arts. 26 y 103, si es un niño.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Presentar el amparo | 15 días hábiles desde que el acto se ejecutó o debió producirse | Ley 4915, art. 2 inc. e | sin regla: se cuenta a mano |
+| Contestar el informe | El que fije el juez, hasta 3 días | Ley 4915, art. 8 | sin regla |
+| Audiencia de prueba | Dentro de los 3 días | Ley 4915, art. 9 | sin regla: corre para el juez |
+| Sentencia | 3 días | Ley 4915, art. 11 | sin regla: corre para el juez |
+| Apelar, con el recurso fundado | 48 horas | Ley 4915, art. 15 | sin regla: se cuenta en horas |
+| Recurso directo si se deniega la apelación | 24 horas | Ley 4915, art. 15 | sin regla: se cuenta en horas |
+
+## Trampas propias de la Provincia
+
+- El error más caro es el tribunal. Contra la Provincia, la APROSS u otro ente provincial no va al juez de primera instancia: va a la Cámara en lo Contencioso Administrativo de turno y, en el interior, a la Cámara Civil y Comercial con esa competencia (Ley 4915, art. 4 bis). Contra un particular, al juez de primera instancia de turno (art. 4).
+- Si resuelve una Cámara, la Ley 4915 no dice en los artículos cargados qué recurso sigue: el abogado confirma el recurso y el plazo antes de que corran las 48 horas.
+- Son 15 días hábiles. Si se cortó una cobertura que se daba todos los meses, hay que explicar que la lesión sigue y que por eso se está en término.
+- Hay que decir por qué no sirve otro camino y por qué no hace falta más prueba o debate: son dos causas de rechazo sin trámite (Ley 4915, arts. 2 y 3).
+- Obra social nacional: justicia federal, con la Ley 16.986. Prepaga: en general se va a la federal, pero no se encontró en la ley un artículo que lo diga; el abogado lo confirma.
+- La APROSS se va a defender con su propia ley: cubre «en la medida de las posibilidades» (art. 13), excluye lo que no está en sus listados (art. 14) y trata como inadmisibles los reclamos por lo excluido (art. 39). Hay que contestarlo de entrada: mostrar que la prestación entra en el art. 12, que incluye la atención especial de la discapacidad, o plantear que esa exclusión es inconstitucional en el caso.
+- A favor: la Cámara Contencioso Administrativa de 3.ª Nominación obligó a la APROSS a cubrir un medicamento fuera de su menú (sentencia 46, 7 de septiembre de 2023). El caso era de una enfermedad poco frecuente, con una ley propia: abrir el fallo y ver si sirve para este.
+- Discapacidad: no se encontró el texto de una adhesión plena de la Provincia a la Ley 24.901. Una resolución provincial de 2005 dice que la Ley 8811 aprobó un convenio de incorporación gradual. Leer esa ley antes de afirmar que la APROSS está obligada por la 24.901, y fundar primero en la Constitución provincial.
+- Como máximo, cinco testigos por parte, y cada parte se ocupa de que vayan. No hay absolución de posiciones (Ley 4915, art. 7).
+- Si quien demanda falta a la audiencia, se lo tiene por desistido y paga las costas (art. 10): avisarle la fecha por escrito.
+- No hay excepciones previas, incidentes ni recusación sin causa (art. 16).
+- La cautelar sigue las reglas del Código Procesal: derecho, urgencia y contracautela (Ley 8465, arts. 459, 483 y 484).
+- No paga tasa (Código Tributario, art. 354 inc. 6) ni lleva mediación (Ley 10.543, art. 6 inc. 4).
+- En enero hay feria judicial: pedir que se habiliten días y horas.
+- No hay que decir que hubo un reclamo escrito si fue en el mostrador o por mensaje: se cuenta como fue.
+
+## Qué escritos se usan
+
+- Amparo con cautelar y habilitación de feria, que en la app es «Demanda». Es lo principal si el corte ya tiene fecha.
+- Como resguardo, el mismo día: el reclamo escrito a la APROSS o a la obra social con el informe médico. Nunca demora el amparo.
+- Después: apelación fundada en 48 horas, denuncia de incumplimiento de la cautelar.
+
+## Dónde buscar
+
+1. Buscador del Poder Judicial de Córdoba (https://www.justiciacordoba.gob.ar/): primero el Tribunal Superior de Justicia, después las Cámaras en lo Contencioso Administrativo.
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas: los fallos que nombra salen de un resumen y hay que abrirlos enteros antes de citarlos.
+
+## Fuentes
+
+- Constitución de la Provincia, Ley 4915 (amparo) y Ley 9277 (APROSS): en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Cámara Contencioso Administrativa de 3.ª Nominación, sentencia 46 del 7 de septiembre de 2023: https://www.justiciacordoba.gob.ar/JusticiaCordoba/Inicio/fileAdjunto.aspx?id=22719
+- Resolución 105/2005 del IPAM, que menciona la Ley 8811: https://e-legis-ar.msal.gov.ar/htdocs/legisalud/migration/pdf/9273.pdf
+- Ley 8465, Código Procesal Civil y Comercial de la Provincia: en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Ley 10.543, mediación previa: en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Código Tributario (Ley 6006): en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Leyes 16.986, 23.661, 24.901, 26.061 y 26.682: los artículos nombrados, en el texto cargado en la app.
+- Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
+  'vigente'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'cordoba',
+  'cobro',
+  'Cobro de pesos y facturas impagas en Córdoba',
+  array['cobro de pesos', 'cobro de facturas']::text[],
+  array['ley-cba-8465-006', 'ley-cba-8465-101', 'ley-cba-8465-103', 'ley-cba-8465-107', 'ley-cba-8465-163', 'ley-cba-8465-175', 'ley-cba-8465-182', 'ley-cba-8465-192', 'ley-cba-8465-197', 'ley-cba-8465-418', 'ley-cba-8465-465', 'ley-cba-8465-466', 'ley-cba-8465-493', 'ley-cba-8465-507', 'ley-cba-8465-508', 'ley-cba-8465-510', 'ley-cba-8465-517', 'ley-cba-8465-518', 'ley-cba-8465-519', 'ley-cba-8465-526', 'ley-cba-8465-545', 'ley-cba-8465-547', 'ley-cba-10543-005', 'ley-cba-10543-006', 'ley-cba-10543-007', 'ley-cba-10543-017', 'ley-cba-10543-019', 'ley-cba-10543-022', 'ley-cba-10543-029', 'ley-cba-10543-030', 'ley-cba-10543-080', 'ley-cba-10555-001', 'ley-cba-10555-002', 'ley-cba-10555-003', 'ley-cba-6006-347', 'ley-cba-6006-354']::text[],
+  'Esta guía cubre deudas de dinero sin un título ejecutivo: facturas, presupuestos aceptados, préstamos sin pagaré. Con cheque, pagaré, alquileres o una firma reconocida hay que mirar el juicio ejecutivo.
+
+## Qué preguntar primero
+
+1. ¿Quién es el acreedor y quién el deudor: la persona o la sociedad? Nombre completo y CUIT.
+2. ¿Qué se contrató, cuándo y cómo se aceptó?
+3. De cada factura: fecha, importe, vencimiento, cómo se entregó y si la observaron.
+4. ¿Qué se pagó, cuándo y qué dijo el pago? ¿Cuánto queda sin contar lo ya pagado?
+5. ¿Cómo se prueba la entrega de cada parte? ¿Qué no tiene remito?
+6. ¿Hubo quejas por lo entregado? ¿Cómo terminaron?
+7. ¿Se pactaron intereses? ¿Hay cheques, pagarés o un reconocimiento firmado?
+8. ¿El cliente aceptaría cuotas, y con qué garantía?
+
+## Qué normas mirar primero
+
+1. Código Civil y Comercial, arts. 730, 766, 768 y 886: el cobro, los intereses moratorios y la mora automática al vencer el plazo. Para una deuda con plazo no hace falta intimar.
+2. Código Civil y Comercial, art. 1145: la factura no observada dentro de los diez días de recibida se presume aceptada.
+3. Código Civil y Comercial, arts. 900 a 903: a qué se imputa un pago parcial.
+4. Ley provincial 10.543: mediación previa, obligatoria en el juicio de conocimiento y optativa para quien ejecuta (art. 7).
+5. Ley 8465, arts. 6, 175, 182, 418, 493 y 508: lugar, demanda, tipo de juicio y traslado. Arts. 517, 518, 519, 526, 545 y 547: juicio ejecutivo.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Prescripción, si no hay un plazo especial | 5 años desde cada vencimiento | Código Civil y Comercial, art. 2560 | sin regla: la calcula el análisis |
+| Primera reunión de mediación | Dentro de los 10 días hábiles desde que queda firme la aceptación de los mediadores | Ley 10.543, art. 17 | sin regla: corre para el Centro de Mediación |
+| Duración de la mediación | 60 días hábiles desde la primera reunión; se prorroga hasta otro tanto por acuerdo | Ley 10.543, art. 30 | sin regla |
+| Comparecer y contestar la demanda en el juicio abreviado, con toda la prueba | 6 días | CPCC Córdoba (Ley 8465), art. 508 | `cba-contestacion-abreviado` |
+| Contestar las excepciones o la reconvención en el abreviado | 6 días | CPCC Córdoba (Ley 8465), art. 510 | `cba-traslado-abreviado` |
+| Comparecer en el juicio ordinario | 3 días | CPCC Córdoba (Ley 8465), art. 163 | `cba-comparendo` |
+| Contestar la demanda en el juicio ordinario, después de comparecer | 10 días | CPCC Córdoba (Ley 8465), art. 493 | `cba-contestacion-ordinario` |
+| Contestar el traslado de los documentos del responde | 6 días | CPCC Córdoba (Ley 8465), art. 197 | `cba-traslado-documentos` |
+| Comparecer y oponer excepciones en el juicio ejecutivo | 6 días | CPCC Córdoba (Ley 8465), arts. 163, 526 y 545 | `cba-ejecutivo-excepciones` |
+| Demandar después de trabar una cautelar previa | 10 días hábiles | Ley 8465, art. 465 | sin regla: se cuenta desde la traba, o desde que la deuda es exigible |
+| Apelar la sentencia, sin fundar | 5 días | CPCC Córdoba (Ley 8465), art. 366 | `cba-apelacion` |
+| Expresar agravios en la Cámara | 10 días | CPCC Córdoba (Ley 8465), art. 371 | `cba-agravios` |
+| Recurso de casación ante el Tribunal Superior | 15 días | CPCC Córdoba (Ley 8465), art. 385 | `cba-casacion` |
+
+## Trampas propias de la Provincia
+
+- Qué juicio es: hasta 250 jus va por abreviado, con 6 días para comparecer, contestar y ofrecer la prueba; si los supera, por ordinario (Ley 8465, arts. 418 y 508). Si la cantidad es parte de una deuda mayor discutida, cuenta la mayor (art. 421).
+- En el ordinario primero se comparece, en 3 días, y recién después corre el traslado de 10 para contestar (Ley 8465, arts. 163 y 493).
+- El juicio es por audiencias. La Ley 10.555, modificada por la Ley 10.855, rige el proceso oral, y un informe del Tribunal Superior dice que desde octubre de 2023 los juzgados civiles tramitan así todos los juicios declarativos. El texto de la Ley 10.555 cargado en la app es anterior a esa reforma: leer los dos antes de citar un artículo. Si nadie va a la audiencia preliminar sin justificarlo, se archiva la causa.
+- Juez: el Juzgado Civil y Comercial del lugar donde había que pagar; si no se pactó, el del lugar del contrato. Con un solo demandado, también se puede elegir su domicilio (Ley 8465, art. 6).
+- Mediación previa: la demanda sin el certificado de cumplimiento es inadmisible (Ley 8465, art. 182). Quedan afuera, entre otros, las cautelares, la prueba anticipada y las causas contra la Provincia o un municipio (Ley 10.543, art. 6). La ley entró en vigencia de a una sede por vez (art. 80): si la causa no va a la ciudad de Córdoba ni a Río Cuarto, confirmar que ya rija ahí.
+- Se puede elegir el Centro Judicial o un centro o mediador habilitado (Ley 10.543, art. 5). Hay que ir en persona y con abogado (art. 19). Faltar a la primera reunión cuesta 5 jus a una persona y 10 a una empresa (art. 22); si falta quien reclama, tiene que empezar de nuevo.
+- El acuerdo se ejecuta como una sentencia y sin homologarlo, salvo que haya que inscribir un bien o haya personas incapaces (Ley 10.543, art. 29).
+- La prescripción se suspende desde la notificación de la primera reunión y se reanuda 20 días hábiles después de notificada el acta de cierre (Ley 10.543, art. 17). El Código Civil y Comercial, art. 2542, no dice «hábiles»: por prudencia, contarlos corridos.
+- Reconocer la deuda, también con un pago parcial o un audio que se pueda probar, interrumpe la prescripción (Código Civil y Comercial, art. 2545).
+- Una factura común no es título ejecutivo (Ley 8465, art. 518). Si hay un documento firmado, se puede pedir antes que el deudor reconozca la firma (art. 519).
+- El embargo preventivo se puede pedir antes de demandar y sin acreditar la deuda: alcanza con una fianza o caución suficiente (Ley 8465, art. 466). Es una ventaja de esta Provincia.
+- La cautelar trabada antes se cae a pedido del deudor si no se demanda en 10 días hábiles. Iniciar la mediación suspende ese plazo hasta el acta (Ley 8465, art. 465).
+- El capital es lo facturado menos lo pagado. Si el cliente habla del total como si fuera el saldo, hay que corregirlo: reclamar de más expone a costas.
+- Intereses: los juzgados civiles suelen usar la tasa pasiva del Banco Central más 2% mensual hasta el 31 de diciembre de 2022 y más 3% desde el 1 de enero de 2023, la de «Seren» (Sala Laboral del Tribunal Superior, sentencia 128, 1 de septiembre de 2023). Así lo hizo, por ejemplo, el Juzgado de 49.ª Nominación en la sentencia 140 del 27 de junio de 2025. No se encontró un fallo reciente de la Sala Civil que fije la tasa: confirmar el criterio del juzgado.
+- Quien obtiene el beneficio de litigar sin gastos no paga la tasa (Ley 8465, art. 107). Para que alcance a la tasa hay que iniciarlo junto con la demanda, y caduca a los seis meses sin impulso (Código Tributario, art. 354 inc. 1). La alícuota y el momento de pago los fija la Ley Impositiva del año: hay que confirmarlos.
+- Si el deudor es un consumidor, cambian las reglas: no usar los plazos de esta guía sin revisarlo.
+- La queja por lo entregado es la defensa que va a venir: conviene adelantarse con la prueba de que se arregló.
+
+## Qué escritos se usan
+
+- Quien reclama: carta documento, propuesta de pago en cuotas con reconocimiento de deuda, embargo preventivo, solicitud de mediación, demanda.
+- Quien es reclamado: respuesta a la intimación, observación de la factura, comparendo, contestación de demanda, excepciones en el juicio ejecutivo.
+
+## Dónde buscar
+
+1. Buscador del Poder Judicial de Córdoba (https://www.justiciacordoba.gob.ar/): primero el Tribunal Superior de Justicia, después las Cámaras de Apelaciones en lo Civil y Comercial.
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas: los fallos que nombra salen de un resumen y hay que abrirlos enteros antes de citarlos.
+
+## Fuentes
+
+- Ley 8465, Código Procesal Civil y Comercial de la Provincia: en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Ley 10.543, mediación previa: en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Ley 10.855, que modifica el proceso oral de la Ley 10.555: https://legislaturacba.gob.ar/wp-content/uploads/2022/12/14-12-2022-ley-10.855-Modificaciones-a-la-Ley-Nº-10555.pdf
+- Informe del Tribunal Superior de Justicia sobre el fuero civil, julio de 2024 a diciembre de 2025: https://www.justiciacordoba.gob.ar/CargaWebWeb/_News/file.aspx?id=23167
+- Código Tributario (Ley 6006): en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Sentencia 140 del Juzgado Civil y Comercial de 49.ª Nominación (27 de junio de 2025), sobre la tasa de interés: https://www.justiciacordoba.gob.ar/cargawebweb/_News/file.aspx?id=23147
+- Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
+  'vigente'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'cordoba',
+  'danos',
+  'Daños y accidentes de tránsito en Córdoba',
+  array['danos y perjuicios', 'responsabilidad civil']::text[],
+  array['ley-cba-8465-006', 'ley-cba-8465-101', 'ley-cba-8465-103', 'ley-cba-8465-107', 'ley-cba-8465-163', 'ley-cba-8465-175', 'ley-cba-8465-182', 'ley-cba-8465-192', 'ley-cba-8465-197', 'ley-cba-8465-418', 'ley-cba-8465-493', 'ley-cba-8465-507', 'ley-cba-8465-508', 'ley-cba-8465-510', 'ley-cba-10543-005', 'ley-cba-10543-006', 'ley-cba-10543-017', 'ley-cba-10543-019', 'ley-cba-10543-022', 'ley-cba-10543-029', 'ley-cba-10543-030', 'ley-cba-10543-080', 'ley-cba-10555-001', 'ley-cba-10555-002', 'ley-cba-10555-003', 'ley-cba-8560-050', 'ley-cba-8560-052', 'ley-cba-8560-054', 'ley-cba-8560-055', 'ley-cba-8560-080', 'ley-cba-8560-104', 'ley-cba-6006-347', 'ley-cba-6006-354', 'ley-nac-17418-109', 'ley-nac-17418-118']::text[],
+  'Esta guía cubre los daños entre particulares y los choques ocurridos en la Provincia. El accidente de trabajo, la mala praxis y los reclamos contra el Estado tienen sus propias reglas: no hay que resolverlos con esta.
+
+## Qué preguntar primero
+
+1. ¿El cliente reclama o lo reclaman?
+2. ¿Qué día, a qué hora y dónde fue? ¿Cómo fue la maniobra de cada uno?
+3. ¿Quién manejaba, quién es el dueño del vehículo y cuál es la aseguradora?
+4. ¿Qué lesiones hubo, qué tratamiento y qué quedó? ¿Tiene alta y pronóstico?
+5. ¿De qué trabaja, cuánto gana y cómo lo prueba? ¿Cuánto tiempo no pudo trabajar?
+6. ¿Qué gastó y qué presupuesto tiene? ¿A nombre de quién está el vehículo?
+7. ¿Hay acta policial, testigos, fotos o cámaras?
+8. ¿Iba con casco o cinturón? ¿Hay algo que le juegue en contra?
+9. ¿Le ofrecieron plata? ¿Firmó algo? ¿Volvía del trabajo o iba?
+
+## Qué normas mirar primero
+
+1. Código Civil y Comercial, arts. 1757, 1758 y 1769: en un choque la responsabilidad del dueño y del guardián es objetiva. Art. 1729: el hecho de la víctima la puede limitar o excluir.
+2. Código Civil y Comercial, arts. 1737 a 1746: qué daños se pagan. La incapacidad es el art. 1746 y las consecuencias no patrimoniales, el art. 1741.
+3. Ley 17.418, art. 118: citación en garantía de la aseguradora, hasta que la causa se reciba a prueba, ante el juez del lugar del hecho o del domicilio de la aseguradora.
+4. Ley provincial 8560, de tránsito: velocidad (50), prioridad de paso (52), semáforo (54), peatones (55), casco y cinturón (80).
+5. Ley provincial 10.543: mediación previa y obligatoria.
+6. Ley 8465, arts. 6, 175, 182, 418, 493 y 508: lugar, demanda, documentos, tipo de juicio y traslado. Ley 10.555: proceso oral.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Prescripción de la acción de daños | 3 años | Código Civil y Comercial, art. 2561 | sin regla: la calcula el análisis |
+| Primera reunión de mediación | Dentro de los 10 días hábiles desde que queda firme la aceptación de los mediadores | Ley 10.543, art. 17 | sin regla: corre para el Centro de Mediación |
+| Duración de la mediación | 60 días hábiles desde la primera reunión; se prorroga hasta otro tanto por acuerdo | Ley 10.543, art. 30 | sin regla |
+| Comparecer y contestar la demanda en el juicio abreviado, con toda la prueba | 6 días | CPCC Córdoba (Ley 8465), art. 508 | `cba-contestacion-abreviado` |
+| Contestar las excepciones o la reconvención en el abreviado | 6 días | CPCC Córdoba (Ley 8465), art. 510 | `cba-traslado-abreviado` |
+| Comparecer en el juicio ordinario | 3 días | CPCC Córdoba (Ley 8465), art. 163 | `cba-comparendo` |
+| Contestar la demanda en el juicio ordinario, después de comparecer | 10 días | CPCC Córdoba (Ley 8465), art. 493 | `cba-contestacion-ordinario` |
+| Contestar el traslado de los documentos del responde | 6 días | CPCC Córdoba (Ley 8465), art. 197 | `cba-traslado-documentos` |
+| Apelar la sentencia, sin fundar | 5 días | CPCC Córdoba (Ley 8465), art. 366 | `cba-apelacion` |
+| Expresar agravios en la Cámara | 10 días | CPCC Córdoba (Ley 8465), art. 371 | `cba-agravios` |
+| Recurso de casación ante el Tribunal Superior | 15 días | CPCC Córdoba (Ley 8465), art. 385 | `cba-casacion` |
+
+## Trampas propias de la Provincia
+
+- Qué juicio es: hasta 250 jus va por abreviado; si los supera, por ordinario (Ley 8465, art. 418). El valor del jus cambia: se toma el del día de la demanda. En la duda, el más amplio (art. 420).
+- En el abreviado son 6 días para todo: comparecer, contestar y ofrecer la prueba. Quien demanda ofrece la suya con la demanda o la pierde (Ley 8465, arts. 507 y 508).
+- En el ordinario primero se comparece, en 3 días, y recién después corre el traslado de 10 para contestar (Ley 8465, arts. 163 y 493). Son dos vencimientos distintos: hay que agendar los dos.
+- El juicio es por audiencias. La Ley 10.555, modificada por la Ley 10.855, rige el proceso oral, y un informe del Tribunal Superior dice que desde octubre de 2023 los juzgados civiles tramitan así todos los juicios declarativos. El texto de la Ley 10.555 cargado en la app es anterior a esa reforma: leer los dos antes de citar un artículo. Si nadie va a la audiencia preliminar sin justificarlo, se archiva la causa.
+- Juez: el Juzgado Civil y Comercial del lugar del hecho. Con un solo demandado, también se puede elegir su domicilio (Ley 8465, art. 6).
+- Prioridad: pasa el que viene por la derecha, salvo que haya una señal, que venga por calle sin pavimentar, que el otro ya esté en la rotonda o que gire a la izquierda frente a quien viene en sentido contrario (Ley 8560, art. 52). El artículo no nombra a las avenidas como excepción: no hay que traer esa regla de otra provincia.
+- El peatón tiene prioridad en la senda y en las esquinas urbanas sin semáforo, aunque no haya senda pintada (Ley 8560, art. 55).
+- En una esquina sin semáforo ni señal, la velocidad nunca puede pasar de 30 km/h (Ley 8560, art. 50).
+- La Ley 8560, art. 104, presume responsable a quien violó la prioridad o cometió una infracción, pero aclara que es para la falta de tránsito. Para la indemnización manda el Código Civil y Comercial: la infracción se usa como prueba, no como presunción automática.
+- El casco es obligatorio para quien maneja la moto y para el acompañante (Ley 8560, art. 80). Importa si agravó la lesión.
+- Mediación previa: la demanda sin el certificado de cumplimiento es inadmisible (Ley 8465, art. 182). Quedan afuera, entre otros, las cautelares, la prueba anticipada y las causas contra la Provincia o un municipio (Ley 10.543, art. 6). La ley entró en vigencia de a una sede por vez (art. 80): si la causa no va a la ciudad de Córdoba ni a Río Cuarto, confirmar que ya rija ahí.
+- Se puede elegir el Centro Judicial o un centro o mediador habilitado (Ley 10.543, art. 5). Hay que ir en persona y con abogado (art. 19). Faltar a la primera reunión cuesta 5 jus a una persona y 10 a una empresa (art. 22); si falta quien reclama, tiene que empezar de nuevo.
+- El acuerdo se ejecuta como una sentencia y sin homologarlo, salvo que haya que inscribir un bien o haya personas incapaces (Ley 10.543, art. 29).
+- La prescripción se suspende desde la notificación de la primera reunión y se reanuda 20 días hábiles después de notificada el acta de cierre (Ley 10.543, art. 17). El Código Civil y Comercial, art. 2542, no dice «hábiles»: por prudencia, contarlos corridos.
+- La carta documento suspende la prescripción una sola vez, hasta seis meses (Código Civil y Comercial, art. 2541). Negociar con la aseguradora no la suspende por sí solo.
+- A la mediación conviene citar a todos los que se va a demandar: conductor, dueño y aseguradora.
+- La demanda lleva el monto cuando es posible, también el de los rubros que dependen del criterio del juez (Ley 8465, art. 175 inc. 3).
+- Al contestar, callar o responder con evasivas puede tomarse como confesión (Ley 8465, art. 192): hay que negar hecho por hecho y documento por documento.
+- Intereses: los juzgados civiles suelen usar la tasa pasiva del Banco Central más 2% mensual hasta el 31 de diciembre de 2022 y más 3% desde el 1 de enero de 2023, la de «Seren» (Sala Laboral del Tribunal Superior, sentencia 128, 1 de septiembre de 2023). Así lo hizo, por ejemplo, el Juzgado de 49.ª Nominación en la sentencia 140 del 27 de junio de 2025. No se encontró un fallo reciente de la Sala Civil que fije la tasa: confirmar el criterio del juzgado.
+- Quien obtiene el beneficio de litigar sin gastos no paga la tasa (Ley 8465, art. 107). Para que alcance a la tasa hay que iniciarlo junto con la demanda, y caduca a los seis meses sin impulso (Código Tributario, art. 354 inc. 1). La alícuota y el momento de pago los fija la Ley Impositiva del año: hay que confirmarlos.
+- Cada rubro va separado, con su prueba y su cuenta. El porcentaje de incapacidad sale de la pericia: no se inventa. El monto se pide «o lo que en más o en menos resulte de la prueba».
+- Un hecho en contra se avisa al abogado. En la demanda no se confiesa, ni se afirma lo contrario de lo que contó el cliente.
+- Aceptar el pago total de la aseguradora cierra el reclamo. Si volvía del trabajo o iba, puede haber además un reclamo por accidente de trabajo.
+
+## Qué escritos se usan
+
+- Quien reclama: carta documento al conductor, al dueño y a la aseguradora; solicitud de mediación; demanda con citación en garantía; beneficio de litigar sin gastos, el mismo día.
+- Quien es reclamado: denuncia a su aseguradora, comparendo, contestación con la citación en garantía.
+
+## Dónde buscar
+
+1. Buscador del Poder Judicial de Córdoba (https://www.justiciacordoba.gob.ar/): primero el Tribunal Superior de Justicia, después las Cámaras de Apelaciones en lo Civil y Comercial.
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas: los fallos que nombra salen de un resumen y hay que abrirlos enteros antes de citarlos.
+
+## Fuentes
+
+- Ley 8465, Código Procesal Civil y Comercial de la Provincia: en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Ley 10.543, mediación previa: en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Ley 10.855, que modifica el proceso oral de la Ley 10.555: https://legislaturacba.gob.ar/wp-content/uploads/2022/12/14-12-2022-ley-10.855-Modificaciones-a-la-Ley-Nº-10555.pdf
+- Informe del Tribunal Superior de Justicia sobre el fuero civil, julio de 2024 a diciembre de 2025: https://www.justiciacordoba.gob.ar/CargaWebWeb/_News/file.aspx?id=23167
+- Ley 8560, de tránsito: en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Código Tributario (Ley 6006): en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Sentencia 140 del Juzgado Civil y Comercial de 49.ª Nominación (27 de junio de 2025), sobre la tasa de interés: https://www.justiciacordoba.gob.ar/cargawebweb/_News/file.aspx?id=23147
+- Ley 17.418: https://www.argentina.gob.ar/normativa/nacional/ley-17418-39520/actualizacion
+- Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
+  'vigente'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'cordoba',
+  'familia',
+  'Divorcio y alimentos en Córdoba',
+  array['familia', 'alimento', 'alimentari', 'divorci']::text[],
+  array['ley-cba-10305-016', 'ley-cba-10305-021', 'ley-cba-10305-054', 'ley-cba-10305-056', 'ley-cba-10305-060', 'ley-cba-10305-064', 'ley-cba-10305-065', 'ley-cba-10305-073', 'ley-cba-10305-074', 'ley-cba-10305-076', 'ley-cba-10305-077', 'ley-cba-10305-089', 'ley-cba-10305-090', 'ley-cba-10305-091', 'ley-cba-10305-092', 'ley-cba-10305-093', 'ley-cba-10305-094', 'ley-cba-10305-095', 'ley-cba-10305-096', 'ley-cba-10305-097', 'ley-cba-10305-099', 'ley-cba-10305-110', 'ley-cba-10305-121', 'ley-cba-10305-122', 'ley-cba-10305-123', 'ley-cba-10305-144', 'ley-cba-8892-002', 'ley-cba-8892-003', 'ley-cba-8892-004', 'ley-cba-10543-006', 'ley-cba-6006-354', 'ley-nac-13944-001', 'ley-nac-13944-002', 'ley-nac-13944-002-bis', 'ley-nac-13944-003']::text[],
+  'Esta guía cubre el divorcio y los alimentos. Violencia, cuidado personal, autorización de viaje y filiación no están: no hay que resolverlos con esta.
+
+## Qué preguntar primero
+
+1. ¿El cliente pide o le piden? ¿Divorcio, alimentos o las dos cosas?
+2. Divorcio: ¿cuándo y dónde se casaron, cuál fue el último domicilio juntos y desde cuándo están separados? ¿El otro está de acuerdo?
+3. ¿Qué bienes y deudas hay, cuándo se compraron y a nombre de quién? ¿Quién vive en la casa?
+4. ¿Alguno quedó en peor situación económica por el matrimonio? ¿Dejó de trabajar o de estudiar?
+5. ¿Hay hijos? Edad de cada uno, con quién viven y quién los cuida cada día. Entre 21 y 25 años: ¿estudia y no puede mantenerse?
+6. ¿Ya hay una cuota fijada o acordada? ¿Qué se pagó y qué no, mes por mes, y con qué comprobante?
+7. ¿De qué trabaja quien tiene que pagar y cuánto gana? ¿Cuánto se gasta por mes en alquiler, comida, escuela, salud y ropa?
+8. ¿Hubo una carta documento, una mediación o una denuncia? ¿Qué día se recibió? Define desde cuándo se cobra.
+9. ¿Hay violencia? Si la hay, primero la protección.
+
+## Qué normas mirar primero
+
+1. Código Civil y Comercial, arts. 437 a 445: divorcio, propuesta, convenio, uso de la vivienda y compensación económica (arts. 441 y 442). Arts. 658 a 670: alimentos de los hijos.
+2. Ley provincial 10.305, el Código de Procedimiento de Familia: divorcio (arts. 91 a 98), alimentos (arts. 89, 90 y 99), etapa previa (arts. 54 a 65) y ejecución (arts. 121 a 125).
+3. Código Civil y Comercial, arts. 716 y 717: qué juez corresponde.
+4. Ley provincial 8892: Registro de Deudores Alimentarios Morosos.
+5. Ley 13.944: delito de incumplimiento de los deberes de asistencia familiar.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Contestar el pedido de divorcio y presentar otra propuesta | 10 días | Procedimiento de familia Córdoba (Ley 10.305), art. 95 | `cba-fam-divorcio` |
+| Contestar la propuesta del otro cónyuge | 5 días | Procedimiento de familia Córdoba (Ley 10.305), art. 95 | `cba-fam-divorcio-propuesta` |
+| Contestar la demanda de alimentos | 3 días | Procedimiento de familia Córdoba (Ley 10.305), arts. 89 y 99 inc. 2 | `cba-fam-alimentos` |
+| Audiencia de alimentos | Dentro de los 5 días de proveída la prueba | Ley 10.305, art. 89 | sin regla: corre para el juez |
+| Pagar en la ejecución de alimentos | 3 días | Procedimiento de familia Córdoba (Ley 10.305), art. 122 | `cba-fam-ejecucion-alimentos` |
+| Observar la liquidación u oponer excepciones | 3 días | Procedimiento de familia Córdoba (Ley 10.305), art. 122 | `cba-fam-liquidacion` |
+| Contestar la demanda en el juicio común de familia | 6 días | Procedimiento de familia Córdoba (Ley 10.305), art. 77 | `cba-fam-contestacion` |
+| Apelar, con el recurso fundado | 10 días | Procedimiento de familia Córdoba (Ley 10.305), art. 144 | `cba-fam-apelacion` |
+| Iniciar la etapa previa o la demanda después de una medida patrimonial | 10 días | Procedimiento de familia Córdoba (Ley 10.305), art. 74 | `cba-fam-cautelar-demanda` |
+| Pedir la compensación económica | 6 meses desde la sentencia de divorcio | Código Civil y Comercial, art. 442 | sin regla: son meses |
+| Demandar después de intimar, para cobrar desde la intimación | 6 meses | Código Civil y Comercial, arts. 548 y 669 | sin regla: son meses |
+
+## Trampas propias de la Provincia
+
+### Del juzgado
+
+- Interviene el Juzgado de Familia (Ley 10.305, art. 21). Donde no hay uno, confirmar qué juzgado de la sede tiene esa competencia.
+- La apelación en familia va fundada y son 10 días (art. 144). No es como en lo civil, donde son 5 y se funda después: es la confusión más peligrosa.
+
+### Del divorcio
+
+- Sin convenio o propuesta no se le da trámite, salvo que se diga que no hay nada que convenir o que se ratifique un convenio anterior (Ley 10.305, art. 92). Hay que acompañar también los elementos en que se funda (art. 96).
+- Juzgado: el del último domicilio conyugal o el del demandado, a elección de quien pide; si es de común acuerdo, el de cualquiera de los dos (Código Civil y Comercial, art. 717).
+- Si van juntos, alcanza con un solo escrito y un solo abogado. Si llevan propuestas distintas, un abogado cada uno (Ley 10.305, art. 94).
+- No lleva mediación ni etapa previa (Ley 10.543, art. 6 inc. 2). Sí la lleva la compensación económica (Ley 10.305, arts. 54 y 56).
+- Lo que no se acuerda no frena el divorcio: se dicta la sentencia y hay una audiencia dentro de los 20 días (Ley 10.305, arts. 93 a 95).
+- Nada se reclama por culpa: no se cuentan infidelidades ni reproches como fundamento.
+
+### De los alimentos
+
+- Etapa previa: es obligatoria en lo que nace de la responsabilidad parental, ante el Asesor de Familia o el Centro de Mediación, y sin el certificado no se admite la demanda (Ley 10.305, arts. 54, 56 y 65). El artículo no nombra los alimentos por separado: confirmar el criterio del juzgado.
+- No hace falta esa etapa para pedir alimentos provisorios (art. 54). Se resuelven en una audiencia a la que hay que llevar toda la prueba; si es urgente, el juez los puede fijar antes (art. 73).
+- Tramita como incidente: la demanda va fundada, con los documentos y toda la prueba, y se contesta en solo 3 días (arts. 89 y 99).
+- Apelar no frena el cobro de la cuota fijada (art. 90).
+- En la ejecución solo se pueden oponer falsedad, prescripción, pago y quita, espera o remisión; el pago se prueba con un papel del que cobra (art. 123).
+- Con tres cuotas seguidas o cinco alternadas impagas, corresponde informar al Registro de Deudores Alimentarios (Ley 8892, arts. 2 y 3).
+- La sentencia o el acuerdo tienen que decir cómo se actualiza la cuota: conviene proponerlo.
+- Interés: el del Código Civil y Comercial, art. 552, al que remite la Ley 10.305, art. 122. Los juzgados de familia de la ciudad de Córdoba informaron en 2023 que usan la tasa pasiva del Banco Central más 3% mensual: confirmar si sigue.
+
+### De las dos cosas
+
+- No pagan tasa los alimentos, el cuidado de los hijos ni el régimen de comunicación (Código Tributario, art. 354 inc. 3). El divorcio no aparece nombrado: confirmarlo. La liquidación de los bienes se rige por las normas de la sucesión (Ley 10.305, art. 121).
+- El juicio común caduca al año, y los incidentes y las modificaciones, a los tres meses sin impulso (Ley 10.305, art. 110).
+
+## Qué escritos se usan
+
+- Divorcio: petición conjunta con convenio regulador, petición unilateral con propuesta, contestación con otra propuesta.
+- Alimentos: intimación por carta documento, presentación ante el Asesor de Familia o pedido de mediación, pedido de alimentos provisorios, demanda de alimentos, ejecución, inscripción en el registro de deudores.
+- Aparte: liquidación de la comunidad de bienes, compensación económica, uso de la vivienda, si no se acordaron.
+
+## Dónde buscar
+
+1. Buscador del Poder Judicial de Córdoba (https://www.justiciacordoba.gob.ar/): primero el Tribunal Superior de Justicia, después las Cámaras de Familia.
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas: los fallos que nombra salen de un resumen y hay que abrirlos enteros antes de citarlos.
+
+## Fuentes
+
+- Ley 10.305, Código de Procedimiento de Familia, y Ley 8892, Registro de Deudores Alimentarios: en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Ley 10.543, mediación previa: en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Código Tributario (Ley 6006): en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Tasa de interés de los juzgados de familia (22 de mayo de 2023): https://www.justiciacordoba.gob.ar/justiciacordoba/Inicio/indexDetalle.aspx?codNovedad=33157
+- Ley nacional 13.944: https://www.argentina.gob.ar/normativa/nacional/ley-13944-129755/actualizacion
+- Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
+  'vigente'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'cordoba',
+  'laboral',
+  'Despido y registración en el empleo privado en Córdoba',
+  array['laboral', 'despido', 'contrato de trabajo', 'derecho del trabajo']::text[],
+  array['ley-cba-7987-001', 'ley-cba-7987-003', 'ley-cba-7987-004', 'ley-cba-7987-009', 'ley-cba-7987-015', 'ley-cba-7987-025', 'ley-cba-7987-029', 'ley-cba-7987-039', 'ley-cba-7987-046', 'ley-cba-7987-047', 'ley-cba-7987-048', 'ley-cba-7987-049', 'ley-cba-7987-050', 'ley-cba-7987-051', 'ley-cba-7987-052', 'ley-cba-7987-068', 'ley-cba-7987-069', 'ley-cba-7987-083-ter', 'ley-cba-7987-083-quater', 'ley-cba-7987-083-quinquies', 'ley-cba-7987-094', 'ley-cba-7987-095', 'ley-cba-7987-099', 'ley-cba-7987-100', 'ley-cba-6006-354', 'ley-cba-10543-006']::text[],
+  'Esta parte se suma a la nacional: la causa del despido, las indemnizaciones, los telegramas y la reforma laboral son iguales en todo el país.
+
+## Qué preguntar primero
+
+- ¿Dónde se trabajó, dónde se firmó el contrato y dónde vive el trabajador?
+- ¿La relación está registrada? ¿Bien o mal? De eso depende si se puede usar la vía abreviada.
+- ¿Hay salarios impagos? ¿Se intimó por telegrama, y qué día se recibió?
+
+## Qué normas mirar primero
+
+- El juicio: Ley provincial 7987. Empieza ante el Juzgado de Conciliación y Trabajo (art. 4). La demanda es el art. 46; la audiencia, los arts. 47 a 50, y la contestación, el art. 51. En el juicio común decide la Cámara del Trabajo, en instancia única y oral (art. 3).
+- Vía rápida: Ley provincial 7987, arts. 83 bis a 83 septies, procedimiento abreviado con audiencia única, que resuelve el Juzgado de Conciliación. Arts. 68 y 69: juicio ejecutivo y cómo prepararlo.
+
+## Qué plazos corren
+
+Del juicio en Córdoba, en días hábiles judiciales:
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Contestar la demanda en el juicio común | En la audiencia de conciliación, si no hay acuerdo | Ley 7987, arts. 47 y 51 | sin regla: se agenda la fecha de la audiencia |
+| Contestar la reconvención | 3 días | Código Procesal del Trabajo Córdoba (Ley 7987), art. 51 | `cba-lab-contestacion-reconvencion` |
+| Ofrecer la prueba en el juicio común | 6 días | Código Procesal del Trabajo Córdoba (Ley 7987), art. 52 | `cba-lab-ofrecer-prueba` |
+| Contestar la demanda en el abreviado, con toda la prueba | 6 días | Código Procesal del Trabajo Córdoba (Ley 7987), art. 83 quater | `cba-lab-contestacion-abreviado` |
+| Contestar las excepciones y ampliar la prueba en el abreviado | 3 días | Código Procesal del Trabajo Córdoba (Ley 7987), art. 83 quater | `cba-lab-traslado-abreviado` |
+| Apelar la sentencia del abreviado | 5 días | Código Procesal del Trabajo Córdoba (Ley 7987), art. 83 septies | `cba-lab-apelacion-abreviado` |
+| Apelar una resolución del Juzgado de Conciliación, con el recurso fundado | 5 días | Código Procesal del Trabajo Córdoba (Ley 7987), art. 95 | `cba-lab-apelacion` |
+| Recurso de casación contra la sentencia de la Cámara | 10 días | Código Procesal del Trabajo Córdoba (Ley 7987), art. 100 | `cba-lab-casacion` |
+
+## Trampas propias de la Provincia
+
+### Del juicio en Córdoba
+
+- No hay una conciliación administrativa previa como el SECLO: la conciliación es la primera audiencia del juicio (Ley 7987, arts. 47 a 50), y la mediación civil no se aplica (Ley 10.543, art. 6 inc. 12). Por eso conviene demandar sin esperar: el plazo de prescripción es de dos años.
+- La audiencia de conciliación es el día clave. Si falta quien demanda sin justificarlo, se lo tiene por desistido; si falta el empleador, se presumen ciertos los hechos de la demanda (art. 49). Si no hay acuerdo, el empleador contesta ahí mismo, con las excepciones y la reconvención (art. 51): tiene que llegar con el escrito listo.
+- Hay que ir en persona, con abogado. El empleador puede mandar un apoderado con poder para obligarse (art. 49).
+- Abreviado: entran, entre otros, el despido directo sin causa, el indirecto fundado solo en salarios impagos ya intimados, los salarios en mora y la entrega de certificados (art. 83 bis). No procede si la relación no está registrada. Si está mal registrada o hay deudores solidarios, el juez lo puede pasar al común (art. 83 quinquies). El art. 83 bis no está en la biblioteca: leerlo en la fuente de abajo antes de elegir la vía.
+- En el abreviado toda la prueba va con la demanda (art. 83 ter) o con la contestación, y no hay reconvención (art. 83 quater).
+- El trabajador elige dónde demandar: el lugar de trabajo, el de celebración del contrato, su propio domicilio o el del demandado (art. 9). Poder demandar en el propio domicilio es una ventaja de esta Provincia.
+- En el juicio común no hay apelación contra la sentencia de la Cámara: queda solo la casación, en 10 días (arts. 99 y 100).
+- Al empleador le toca probar lo contrario cuando se reclaman obligaciones de la ley o del convenio, cuando no exhibe los libros o no están en regla, o cuando se discute el sueldo legal (art. 39).
+- El trabajador no paga tasa (Código Tributario, art. 354 inc. 2), y el Estado le anticipa los gastos del juicio (Ley 7987, art. 29). Pedir de más sin excusa se paga con costas, y también las paga el abogado (art. 28).
+- Interés: el Tribunal Superior aplica el art. 55 de la Ley 27.802 solo desde el 6 de marzo de 2026 («Manzanelli», 23 de septiembre de 2026). Antes va la tasa de «Seren»: pasiva del Banco Central más 2% mensual hasta el 31 de diciembre de 2022 y más 3% desde el 1 de enero de 2023. El de «Manzanelli» es un sumario: abrir el fallo antes de citarlo. Es anterior al de la Corte Suprema en «Cabana Opanasiuk» (5 de noviembre de 2026): el corte se puede discutir.
+
+## Qué escritos se usan
+
+- Trabajador, en Córdoba: demanda ante el Juzgado de Conciliación y Trabajo, común o abreviada; preparación de la vía ejecutiva por salarios; recurso de casación.
+- Empleador, en Córdoba: contestación de demanda lista para la audiencia, con las excepciones; ofrecimiento de prueba; recurso de casación.
+
+## Dónde buscar
+
+- En Córdoba, primero: buscador del Poder Judicial (https://www.justiciacordoba.gob.ar/): la Sala Laboral del Tribunal Superior y después las Cámaras del Trabajo.
+
+## Fuentes
+
+- Ley 7987, Código Procesal del Trabajo: en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Ley 10.596, que creó el procedimiento abreviado (art. 83 bis): https://www.argentina.gob.ar/normativa/provincial/ley-10596-123456789-0abc-defg-695-0100ovorpyel/actualizacion
+- Código Tributario (Ley 6006): en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Sumario de «Manzanelli»: https://www.eldial.com/nuevo/nuevo_diseno/v2/fallo4.asp?base=14&id=66611&t=j&h=u
+- Fallo «Seren»: https://ninolegal.com/fallo/seren',
+  'vigente'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'cordoba',
+  'sucesion',
+  'Sucesiones en Córdoba',
+  array['sucesi', 'sucesori']::text[],
+  array['ley-cba-8465-649', 'ley-cba-8465-654', 'ley-cba-8465-655', 'ley-cba-8465-656', 'ley-cba-8465-658', 'ley-cba-8465-659', 'ley-cba-8465-660', 'ley-cba-8465-661', 'ley-cba-8465-669', 'ley-cba-8465-670', 'ley-cba-8465-671', 'ley-cba-7869-002', 'ley-cba-7869-003', 'ley-cba-7869-004', 'ley-cba-10543-006', 'ley-cba-6006-347', 'ley-cba-6006-354']::text[],
+  'Esta guía cubre la sucesión sin testamento y el comienzo de la que lo tiene. Las peleas entre herederos (colación, reducción, indignidad) no están.
+
+## Qué preguntar primero
+
+1. ¿Cuándo y dónde murió? ¿Cuál fue su último domicilio?
+2. ¿Hay testamento, o se sabe de alguno?
+3. ¿Estaba casado o en pareja? ¿Desde cuándo?
+4. ¿Qué hijos tuvo, de todas sus parejas? ¿Alguno murió antes? ¿Dejó hijos? ¿De qué edad?
+5. ¿Qué bienes hay, a nombre de quién y cuándo se compraron?
+6. ¿Qué deudas dejó? ¿Hay algún juicio o intimación?
+7. ¿Están todos de acuerdo? ¿Quién vive en la casa?
+8. ¿Alguien empezó un trámite, vendió o sacó algo?
+
+## Qué normas mirar primero
+
+1. Código Civil y Comercial, arts. 2424 a 2433: quiénes heredan y en qué parte. Los hijos de un hijo fallecido lo representan y heredan por estirpe (arts. 2427 a 2429).
+2. Código Civil y Comercial, art. 2433: el cónyuge que concurre con descendientes no hereda sobre la mitad de los gananciales del que murió; su propia mitad ya es suya. En los bienes propios lleva la parte de un hijo.
+3. Código Civil y Comercial, arts. 2336, 2337 y 2340: juez del último domicilio, investidura de pleno derecho y declaratoria para transferir lo registrable.
+4. Código Civil y Comercial, art. 2383: derecho de habitación del cónyuge, si la casa fue el último hogar y no estaba en condominio con otros.
+5. Ley 8465, arts. 654 a 671: primero la declaratoria de herederos y después el juicio sucesorio. Ley 7869: Registro Público de Juicios Universales.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Que se presenten los que se crean con derecho | 20 días desde el último edicto, según el Código Procesal; 30 días, según el Código Civil y Comercial | Ley 8465, art. 658, y Código Civil y Comercial, art. 2340 | sin regla: lo ordena el juez |
+| Publicar los edictos | 1 día en el Boletín Oficial, según el Código Civil y Comercial; el Código Procesal remite a la forma ordinaria | Código Civil y Comercial, art. 2340, y Ley 8465, art. 658 | sin regla: lo ordena el juez |
+| Audiencia, después de los edictos | Se convoca con 6 días de anticipación | Ley 8465, art. 660 | sin regla: la fija el juez |
+| Comunicar el inicio al Registro de Juicios Universales | 3 días | Ley 7869, art. 3 | sin regla: corre para el juzgado |
+| Apelar la sentencia, sin fundar | 5 días | CPCC Córdoba (Ley 8465), art. 366 | `cba-apelacion` |
+
+## Trampas propias de la Provincia
+
+- Juez: el Civil y Comercial del último domicilio (Código Civil y Comercial, art. 2336).
+- Son dos etapas: primero se pide la declaratoria de herederos y, cuando queda firme, se abre el juicio sucesorio para repartir (Ley 8465, arts. 654 y 669). El primer escrito pide la declaratoria, no la partición.
+- No es una demanda contra alguien: no lleva demandado, condena ni pedido de costas contra la familia.
+- Con quien se presenta: partida de defunción, documentos que prueban su vínculo y domicilios que conozca de los otros herederos (Ley 8465, art. 655). Si el cliente dice «somos dos», hay que revisar quiénes son por ley.
+- Edictos y plazo: los dos códigos no dicen lo mismo, y el Civil y Comercial es posterior. El juzgado dice cuál aplica: no publicar antes de leer el decreto.
+- Sin el informe del Registro de Juicios Universales no hay declaratoria (Ley 7869, art. 4): controlar que el juzgado lo haya pedido.
+- Interviene el Ministerio Público Fiscal y, si hay menores o personas incapaces, el asesor letrado (Ley 8465, art. 659).
+- Para ahorrar tiempo y honorarios: si todos los herederos firman la manifestación y adjudicación de bienes, no hace falta audiencia para nombrar perito inventariador, tasador y partidor (Ley 8465, art. 670).
+- Con un heredero menor de edad la partición es judicial (Código Civil y Comercial, art. 2371) e interviene el Ministerio Público (art. 103).
+- No se vende ni se transfiere un bien registrable sin declaratoria. Si hay un menor, la venta necesita además la autorización del juez.
+- Si hay riesgo de que alguien saque bienes, se pueden pedir medidas conservatorias (Ley 8465, art. 649).
+- No lleva mediación previa, salvo las cuestiones patrimoniales que nazcan de la sucesión (Ley 10.543, art. 6 inc. 8).
+- La tasa de justicia, su base y el momento de pago los fija la Ley Impositiva del año: hay que confirmarlos, no están cargados.
+- El saldo del banco y las deudas se piden por oficio dentro de la sucesión. No se inventan valores.
+- El abogado puede representar a varios herederos si no hay intereses opuestos: con una viuda o un menor que pueda perder algo, hay que avisarlo.
+
+## Qué escritos se usan
+
+- Pedido de declaratoria de herederos, que en la app es «Demanda». Es lo principal: si nadie lo inició, es el escrito que conviene preparar.
+- Dentro del trámite: constancia de los edictos, oficios a bancos y registros, apertura del sucesorio, manifestación y adjudicación de bienes de común acuerdo, autorización para vender, inscripción.
+- Aparte: una nota a un heredero para que no venda ni retire bienes. Es un aviso, no reemplaza al inicio.
+
+## Dónde buscar
+
+1. Buscador del Poder Judicial de Córdoba (https://www.justiciacordoba.gob.ar/): primero el Tribunal Superior de Justicia, después las Cámaras de Apelaciones en lo Civil y Comercial.
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas: los fallos que nombra salen de un resumen y hay que abrirlos enteros antes de citarlos.
+
+## Fuentes
+
+- Ley 8465, Código Procesal Civil y Comercial de la Provincia: en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Ley 7869, Registro Público de Juicios Universales: en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Ley 10.543, mediación previa: en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Código Tributario (Ley 6006): en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
+- Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
+  'vigente'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
   'mendoza',
   'amparo',
   'Amparo y cobertura de salud en Mendoza',
@@ -1876,6 +2396,500 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
   - Ley 9001, Código Procesal Civil, Comercial y Tributario: https://www.argentina.gob.ar/normativa/provincial/ley-9001-123456789-0abc-defg-100-9000mvorpyel/actualizacion
   - Ley 9388, Oficina de Conciliación Civil y Comercial: https://www.argentina.gob.ar/normativa/provincial/ley-9388-123456789-0abc-defg-883-9000mvorpyel/actualizacion
 - Código Fiscal de Mendoza (texto ordenado 2026): https://atm.mendoza.gov.ar/wp-content/uploads/2026/03/CODIGO-FISCAL-2026-TO-14-1.pdf
+- Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
+  'vigente'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'pba',
+  'amparo',
+  'Amparo y cobertura de salud en la provincia de Buenos Aires',
+  array['amparo', 'cobertura de salud', 'obra social', 'prepaga']::text[],
+  array['cp-pba-020', 'cp-pba-036', 'ley-pba-13928-002', 'ley-pba-13928-003', 'ley-pba-13928-005', 'ley-pba-13928-006', 'ley-pba-13928-009', 'ley-pba-13928-010', 'ley-pba-13928-011', 'ley-pba-13928-013', 'ley-pba-13928-016', 'ley-pba-13928-017', 'ley-pba-13928-020', 'ley-pba-13928-022', 'ley-pba-13928-023', 'ley-pba-13928-025', 'ley-pba-6982-001', 'ley-pba-6982-007', 'ley-pba-6982-010', 'ley-pba-6982-015', 'ley-pba-6982-022', 'ley-pba-13951-004', 'ley-nac-23661-038', 'ley-nac-26682-007', 'ley-nac-24901-001', 'ley-nac-24901-002', 'ley-nac-24901-009', 'ley-nac-24901-010', 'ley-nac-24901-011', 'ley-nac-24901-015', 'ley-nac-24901-016', 'ley-nac-24901-019', 'ley-nac-24901-034', 'ley-nac-24901-039', 'ley-nac-26061-003', 'ley-nac-26061-014']::text[],
+  'Esta guía cubre el amparo, con la cobertura de salud como caso más común. Lo primero es saber a quién se demanda: el IOMA va a la justicia provincial y las obras sociales nacionales, a la federal.
+
+## Qué preguntar primero
+
+1. ¿Quién decidió, qué decidió y qué día lo avisó? ¿Hay algo por escrito?
+2. ¿Hasta cuándo sigue la cobertura o qué día se produce el daño?
+3. ¿La obra social es provincial, nacional o una prepaga? ¿Quién es el titular?
+4. ¿Qué indicó el médico, con qué informe y de qué fecha? ¿Qué pasa si se interrumpe?
+5. ¿Hay certificado de discapacidad vigente?
+6. ¿Qué reclamos se hicieron: escritos, en el mostrador o por mensaje? ¿Qué constancia quedó?
+7. ¿Puede pagarlo mientras tanto? ¿Cuánto cuesta y cuánto gana?
+8. Si es para un hijo, ¿quién lo representa?
+
+## Qué normas mirar primero
+
+1. Constitución de la Provincia, art. 20 inc. 2 (amparo) y art. 36 (niñez, discapacidad y salud).
+2. Ley provincial 13.928, que regula el amparo: cuándo no procede (art. 2), juez (art. 3), plazo (art. 5), demanda (art. 6) y trámite (arts. 9 a 17).
+3. Ley provincial 6982, arts. 1, 7 y 10: qué es el IOMA, qué presta y cómo se recurre lo que decide.
+4. Ley provincial 10.592, art. 19: asistencia integral del IOMA a sus afiliados con discapacidad. No está cargada en la app: leerla antes de citarla.
+5. Contra una obra social nacional: Ley 23.661, art. 38 (justicia federal), y Ley 24.901, arts. 1, 2, 34 y 39 (cobertura total para las personas con discapacidad). La prepaga también las debe dar (Ley 26.682, art. 7).
+6. Ley 26.061, arts. 3 y 14, y Código Civil y Comercial, arts. 26 y 103, si es un niño.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Presentar el amparo | 30 días desde que se conoció el acto o la omisión; si se repite, se cuenta cada uno | Ley 13.928, art. 5 | sin regla: se cuenta a mano |
+| Contestar el amparo | 5 días | Ley 13.928, art. 10 | sin regla: se cuenta a mano |
+| Audiencia | Dentro de los 10 días | Ley 13.928, art. 11 | sin regla: corre para el juez |
+| Sentencia | 5 días | Ley 13.928, art. 13 | sin regla: corre para el juez |
+| Apelar, con el recurso fundado | 3 días | Ley 13.928, arts. 16 y 17 | sin regla: se cuenta a mano |
+| Recurrir en sede administrativa una decisión del directorio del IOMA | 10 días hábiles, ante el Poder Ejecutivo y solo por ilegitimidad | Ley 6982, art. 10 | sin regla: no frena el plazo del amparo |
+
+## Trampas propias de la Provincia
+
+- El error más caro es confiar en el reclamo administrativo: ni las intimaciones ni las presentaciones ante el IOMA interrumpen los 30 días (Ley 13.928, art. 5). Si la cobertura se niega todos los meses, cada negativa tiene su propio plazo: hay que decirlo con fechas.
+- El art. 5 no aclara si los 30 días son hábiles o corridos. Por prudencia, contarlos corridos.
+- IOMA: justicia provincial. La Suprema Corte lo resolvió en la causa A. 78.463 (12 de mayo de 2023), siguiendo a la Corte Suprema. Sirve cualquier juez letrado del lugar donde la falta de cobertura tiene efecto (art. 3).
+- Obra social nacional: justicia federal, con la Ley 16.986, que tiene 15 días hábiles para presentarlo y 48 horas para apelar. Prepaga: en general se va a la federal, pero no se encontró en la ley un artículo que lo diga; el abogado lo confirma.
+- No se encontró una ley de la Provincia que adhiera a la Ley 24.901. Contra el IOMA conviene apoyarse primero en la Constitución provincial, la Ley 6982 y la Ley 10.592, y usar la 24.901 como refuerzo.
+- Hay que mostrar por qué otro camino llegaría tarde o causaría un daño grave (Ley 13.928, art. 2), y que la arbitrariedad es manifiesta: qué no explicó la nota, qué informe no consideró, qué venía cubriendo.
+- La cautelar se puede pedir en cualquier momento y se resuelve el mismo día (Ley 13.928, art. 23). El juez puede pedir contracautela: ofrecer la juratoria y decir por qué.
+- Si quien demanda falta a la audiencia, se lo tiene por desistido (art. 11): avisarle al cliente la fecha por escrito.
+- No hay reconvención, incidentes ni recusación sin causa (art. 22). No paga tasa (art. 20) ni lleva mediación (Ley 13.951, art. 4 inc. 5).
+- En enero hay feria judicial: pedir que se habiliten días y horas.
+- No hay que decir que hubo un reclamo escrito si fue en el mostrador o por mensaje: se cuenta como fue.
+
+## Qué escritos se usan
+
+- Amparo con cautelar y habilitación de feria, que en la app es «Demanda». Es lo principal si el corte ya tiene fecha.
+- Como resguardo, el mismo día: el reclamo escrito al IOMA o a la obra social con el informe médico. Nunca demora el amparo.
+- Después: apelación fundada en 3 días, denuncia de incumplimiento de la cautelar.
+
+## Dónde buscar
+
+1. JUBA, el buscador de la Suprema Corte de Justicia de la Provincia (https://juba.scba.gov.ar/): primero la Suprema Corte, después las Cámaras de Apelación en lo Contencioso Administrativo.
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas y no se leyó ningún fallo completo para hacerla: los que nombra salen de notas y hay que abrirlos antes de citarlos.
+
+## Fuentes
+
+- Constitución de la Provincia, Ley 13.928 (amparo) y Ley 6982 (IOMA): en el texto actualizado cargado en la app (cotejar en https://normas.gba.gob.ar/).
+- Suprema Corte, causa A. 78.463, competencia en los amparos contra el IOMA: https://cijur.mpba.gov.ar/files/articles/4564/scba_competencia_judicial_IOMA_2023_Ver_sentencia__causa_A_78463_.pdf
+- Ley 13.951, mediación previa: en el texto actualizado cargado en la app (cotejar en https://normas.gba.gob.ar/).
+- Leyes 16.986, 23.661, 24.901, 26.061 y 26.682: los artículos nombrados, en el texto cargado en la app.
+- Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
+  'vigente'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'pba',
+  'cobro',
+  'Cobro de pesos y facturas impagas en la provincia de Buenos Aires',
+  array['cobro de pesos', 'cobro de facturas']::text[],
+  array['ley-pba-7425-005', 'ley-pba-7425-083', 'ley-pba-7425-207', 'ley-pba-7425-320', 'ley-pba-7425-330', 'ley-pba-7425-332', 'ley-pba-7425-484', 'ley-pba-7425-518', 'ley-pba-7425-521', 'ley-pba-7425-523', 'ley-pba-7425-529', 'ley-pba-7425-540', 'ley-pba-13951-002', 'ley-pba-13951-004', 'ley-pba-13951-005', 'ley-pba-13951-007', 'ley-pba-13951-009', 'ley-pba-13951-012', 'ley-pba-13951-014', 'ley-pba-13951-015', 'ley-pba-13951-016', 'ley-pba-13951-018', 'ley-pba-13951-019', 'ley-pba-13951-020', 'ley-pba-13951-023', 'ley-pba-13951-040', 'ley-pba-5827-050', 'ley-pba-5827-061', 'ley-pba-10397-337', 'ley-pba-10397-338']::text[],
+  'Esta guía cubre deudas de dinero sin un título ejecutivo: facturas, presupuestos aceptados, préstamos sin pagaré. Con cheque, pagaré, alquileres o un reconocimiento con firma certificada hay que mirar el juicio ejecutivo.
+
+## Qué preguntar primero
+
+1. ¿Quién es el acreedor y quién el deudor: la persona o la sociedad? Nombre completo y CUIT.
+2. ¿Qué se contrató, cuándo y cómo se aceptó?
+3. De cada factura: fecha, importe, vencimiento, cómo se entregó y si la observaron.
+4. ¿Qué se pagó, cuándo y qué dijo el pago? ¿Cuánto queda sin contar lo ya pagado?
+5. ¿Cómo se prueba la entrega de cada parte? ¿Qué no tiene remito?
+6. ¿Hubo quejas por lo entregado? ¿Cómo terminaron?
+7. ¿Se pactaron intereses? ¿Hay cheques, pagarés o un reconocimiento firmado?
+8. ¿El cliente aceptaría cuotas, y con qué garantía?
+
+## Qué normas mirar primero
+
+1. Código Civil y Comercial, arts. 730, 766, 768 y 886: el cobro, los intereses moratorios y la mora automática al vencer el plazo. Para una deuda con plazo no hace falta intimar.
+2. Código Civil y Comercial, art. 1145: la factura no observada dentro de los diez días de recibida se presume aceptada.
+3. Código Civil y Comercial, arts. 900 a 903: a qué se imputa un pago parcial.
+4. Ley provincial 13.951: mediación previa, obligatoria en el juicio de conocimiento y optativa para quien ejecuta (art. 5).
+5. Decreto-Ley 7425/68, arts. 5, 320, 330, 332 y 484: lugar, tipo de juicio, demanda y traslado. Arts. 518, 521, 523, 529 y 540: juicio ejecutivo.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Prescripción, si no hay un plazo especial | 5 años desde cada vencimiento | Código Civil y Comercial, art. 2560 | sin regla: la calcula el análisis |
+| Presentar el formulario sorteado al mediador | 3 días | Ley 13.951, art. 8 | sin regla: se cuenta a mano |
+| Primera audiencia de mediación | Dentro de los 45 días corridos | Ley 13.951, art. 9 | sin regla: corre para el mediador |
+| Duración de la mediación | 60 días corridos, con una prórroga de hasta 15 | Ley 13.951, art. 12 | sin regla |
+| Contestar la demanda en el juicio sumario | 10 días | CPCC Buenos Aires (Decreto-Ley 7425/68), art. 484 | `pba-contestacion-sumario` |
+| Ampliar la prueba por los hechos nuevos de la contestación, en el sumario | 5 días | CPCC Buenos Aires (Decreto-Ley 7425/68), art. 484 | `pba-ampliar-prueba-sumario` |
+| Contestar la demanda en el juicio ordinario | 15 días | CPCC Buenos Aires (Decreto-Ley 7425/68), art. 337 | `pba-contestacion-ordinario` |
+| Contestar el traslado de los documentos del responde, en el ordinario | 5 días | CPCC Buenos Aires (Decreto-Ley 7425/68), art. 356 | `pba-traslado-documentos` |
+| Oponer excepciones en el juicio ejecutivo | 5 días | CPCC Buenos Aires (Decreto-Ley 7425/68), art. 540 | `pba-ejecutivo-excepciones` |
+| Demandar después de trabar una cautelar previa | 10 días | Decreto-Ley 7425/68, art. 207 | sin regla: se cuenta desde la traba |
+| Apelar, sin fundar | 5 días | CPCC Buenos Aires (Decreto-Ley 7425/68), art. 244 | `pba-apelacion` |
+| Expresar agravios en la Cámara, en el sumario | 5 días | CPCC Buenos Aires (Decreto-Ley 7425/68), art. 254 | `pba-agravios-sumario` |
+| Expresar agravios en la Cámara, en el ordinario | 10 días | CPCC Buenos Aires (Decreto-Ley 7425/68), art. 254 | `pba-agravios-ordinario` |
+| Recurso de inaplicabilidad de ley ante la Suprema Corte | 10 días | CPCC Buenos Aires (Decreto-Ley 7425/68), art. 279 | `pba-inaplicabilidad` |
+
+## Trampas propias de la Provincia
+
+- Qué juicio es: hasta 4.500 jus va por sumario, con 10 días para contestar; si los supera, por ordinario, con 15 (Decreto-Ley 7425/68, arts. 320, 337 y 484). El valor del jus cambia: se toma el del día de la demanda.
+- En el sumario toda la prueba va con la demanda o con la contestación (art. 484).
+- Juez: el Juzgado Civil y Comercial (Ley 5827, art. 50). El ejecutivo también puede ir al Juzgado de Paz Letrado, si el partido no está en la lista del art. 61, inciso I, de esa ley.
+- Lugar: donde había que pagar; si no surge, a elección de quien reclama, el domicilio del demandado o el lugar del contrato si el demandado se encuentra ahí (Decreto-Ley 7425/68, art. 5 inc. 3).
+- Mediación previa: sin el acta no se puede demandar (Ley 13.951, arts. 2 y 18). Quedan afuera las cautelares, la prueba anticipada, las causas contra el Estado, las de menores que requieren al Ministerio Público y las que van a un Juzgado de Paz Letrado (art. 4).
+- En el mismo sorteo salen el mediador y el juzgado que va a intervenir (Ley 13.951, art. 7). Hay que ir en persona y con abogado (arts. 15 y 16); faltar sin justificar lleva multa (art. 14).
+- El acuerdo lo homologa el juzgado sorteado (Ley 13.951, arts. 19 y 20). Si no se cumple, se ejecuta con una multa que puede llegar al 30% (art. 23).
+- Prescripción: la Ley 13.951, art. 40, le da a la mediación el efecto de una intimación y remite al Código Civil anterior. El Código Civil y Comercial la suspende desde la notificación de la audiencia, o desde que se hace, hasta 20 días después del acta (art. 2542). Como no dicen lo mismo, no conviene llegar justo.
+- Reconocer la deuda, también con un pago parcial o un audio que se pueda probar, interrumpe la prescripción (Código Civil y Comercial, art. 2545).
+- Una factura común no es título ejecutivo. Si hay un documento firmado, se puede pedir antes que el deudor reconozca la firma (Decreto-Ley 7425/68, art. 523).
+- La cautelar trabada antes de la demanda se cae sola a los 10 días si la deuda ya es exigible y no se demanda (art. 207). El artículo no dice que la mediación frene ese plazo: el abogado lo define antes de trabarla.
+- El capital es lo facturado menos lo pagado. Si el cliente habla del total como si fuera el saldo, hay que corregirlo: reclamar de más expone a costas.
+- Intereses y actualización: en «Barrios» (causa C. 124.096, 17 de abril de 2024), la Suprema Corte declaró inconstitucional en ese caso la prohibición de indexar del art. 7 de la Ley 23.928. Según la nota oficial, es el juez quien elige cómo actualizar. Hay que pedirlo y fundarlo en la demanda, mostrando cuánto se licúa el crédito, y abrir el fallo antes de citarlo.
+- La tasa la paga quien demanda al iniciar (Código Fiscal, art. 338) y se calcula sobre el monto (art. 337). La alícuota la fija la Ley Impositiva del año: hay que confirmarla, no está cargada. Mientras se tramita el beneficio de litigar sin gastos no se paga (Decreto-Ley 7425/68, art. 83).
+- Si el deudor es un consumidor, cambian las reglas: no usar los plazos de esta guía sin revisarlo.
+- La queja por lo entregado es la defensa que va a venir: conviene adelantarse con la prueba de que se arregló.
+
+## Qué escritos se usan
+
+- Quien reclama: carta documento, propuesta de pago en cuotas con reconocimiento de deuda, formulario de mediación, demanda, pedido de embargo preventivo.
+- Quien es reclamado: respuesta a la intimación, observación de la factura, contestación de demanda, excepciones en el juicio ejecutivo.
+
+## Dónde buscar
+
+1. JUBA, el buscador de la Suprema Corte de Justicia de la Provincia (https://juba.scba.gov.ar/): primero la Suprema Corte, después la Cámara Civil y Comercial del departamento judicial.
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas y no se leyó ningún fallo completo para hacerla: los que nombra salen de notas y hay que abrirlos antes de citarlos.
+
+## Fuentes
+
+- Decreto-Ley 7425/68, Código Procesal Civil y Comercial de la Provincia: en el texto actualizado cargado en la app (cotejar en https://normas.gba.gob.ar/).
+- Ley 13.951, mediación previa: en el texto actualizado cargado en la app (cotejar en https://normas.gba.gob.ar/).
+- Código Fiscal (Ley 10.397) y Ley 5827, orgánica del Poder Judicial: los artículos nombrados, en el texto cargado en la app.
+- Nota de la Suprema Corte sobre el fallo «Barrios» (17 de abril de 2024): https://www.scba.gov.ar/institucional/nota.asp?id=54323
+- Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
+  'vigente'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'pba',
+  'danos',
+  'Daños y accidentes de tránsito en la provincia de Buenos Aires',
+  array['danos y perjuicios', 'responsabilidad civil']::text[],
+  array['ley-pba-7425-005', 'ley-pba-7425-083', 'ley-pba-7425-320', 'ley-pba-7425-330', 'ley-pba-7425-332', 'ley-pba-7425-484', 'ley-pba-13951-002', 'ley-pba-13951-004', 'ley-pba-13951-007', 'ley-pba-13951-009', 'ley-pba-13951-012', 'ley-pba-13951-014', 'ley-pba-13951-015', 'ley-pba-13951-016', 'ley-pba-13951-018', 'ley-pba-13951-019', 'ley-pba-13951-020', 'ley-pba-13951-023', 'ley-pba-13951-040', 'ley-pba-13927-001', 'ley-pba-13927-028-bis', 'ley-pba-13927-028-ter', 'ley-pba-13927-028-quater', 'ley-pba-13927-048', 'ley-pba-10397-337', 'ley-pba-10397-338', 'ley-nac-24449-064', 'ley-nac-17418-109', 'ley-nac-17418-118']::text[],
+  'Esta guía cubre los daños entre particulares y los choques ocurridos en la Provincia. El accidente de trabajo, la mala praxis y los reclamos contra el Estado tienen sus propias reglas: no hay que resolverlos con esta.
+
+## Qué preguntar primero
+
+1. ¿El cliente reclama o lo reclaman?
+2. ¿Qué día, a qué hora y dónde fue? ¿Cómo fue la maniobra de cada uno?
+3. ¿Quién manejaba, quién es el dueño del vehículo y cuál es la aseguradora?
+4. ¿Qué lesiones hubo, qué tratamiento y qué quedó? ¿Tiene alta y pronóstico?
+5. ¿De qué trabaja, cuánto gana y cómo lo prueba? ¿Cuánto tiempo no pudo trabajar?
+6. ¿Qué gastó y qué presupuesto tiene? ¿A nombre de quién está el vehículo?
+7. ¿Hay acta policial, testigos, fotos o cámaras?
+8. ¿Iba con casco o cinturón? ¿Hay algo que le juegue en contra?
+9. ¿Le ofrecieron plata? ¿Firmó algo? ¿Volvía del trabajo o iba?
+
+## Qué normas mirar primero
+
+1. Código Civil y Comercial, arts. 1757, 1758 y 1769: en un choque la responsabilidad del dueño y del guardián es objetiva. Art. 1729: el hecho de la víctima la puede limitar o excluir.
+2. Código Civil y Comercial, arts. 1737 a 1746: qué daños se pagan. La incapacidad es el art. 1746 y las consecuencias no patrimoniales, el art. 1741.
+3. Ley 17.418, art. 118: citación en garantía de la aseguradora, hasta que la causa se reciba a prueba, ante el juez del lugar del hecho o del domicilio de la aseguradora.
+4. Ley provincial 13.927, que es el Código de Tránsito: velocidad (28 bis), alcohol (28 ter), prioridad de paso (28 quater) y casco (48). La Provincia adhirió a la Ley nacional 24.449 en lo que no se le oponga (art. 1).
+5. Ley provincial 13.951: mediación previa y obligatoria.
+6. Decreto-Ley 7425/68, arts. 5, 320, 330, 332 y 484: lugar, tipo de juicio, demanda, documentos y traslado.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Prescripción de la acción de daños | 3 años | Código Civil y Comercial, art. 2561 | sin regla: la calcula el análisis |
+| Presentar el formulario sorteado al mediador | 3 días | Ley 13.951, art. 8 | sin regla: se cuenta a mano |
+| Primera audiencia de mediación | Dentro de los 45 días corridos | Ley 13.951, art. 9 | sin regla: corre para el mediador |
+| Duración de la mediación | 60 días corridos, con una prórroga de hasta 15 | Ley 13.951, art. 12 | sin regla |
+| Contestar la demanda en el juicio sumario | 10 días | CPCC Buenos Aires (Decreto-Ley 7425/68), art. 484 | `pba-contestacion-sumario` |
+| Ampliar la prueba por los hechos nuevos de la contestación, en el sumario | 5 días | CPCC Buenos Aires (Decreto-Ley 7425/68), art. 484 | `pba-ampliar-prueba-sumario` |
+| Apelar, sin fundar | 5 días | CPCC Buenos Aires (Decreto-Ley 7425/68), art. 244 | `pba-apelacion` |
+| Expresar agravios en la Cámara, en el sumario | 5 días | CPCC Buenos Aires (Decreto-Ley 7425/68), art. 254 | `pba-agravios-sumario` |
+| Recurso de inaplicabilidad de ley ante la Suprema Corte | 10 días | CPCC Buenos Aires (Decreto-Ley 7425/68), art. 279 | `pba-inaplicabilidad` |
+
+## Trampas propias de la Provincia
+
+- El juicio de daños por un hecho ilícito va por sumario, sin importar el monto (Decreto-Ley 7425/68, art. 320 inc. 2). Por eso se contesta en 10 días, no en 15.
+- En el sumario toda la prueba se ofrece con la demanda o con la contestación, y no se puede recusar sin causa (art. 484). Lo que falta ese día no entra después, salvo por los hechos nuevos que traiga la otra parte.
+- Juez: el Juzgado Civil y Comercial del lugar del hecho o del domicilio del demandado, a elección de quien reclama (art. 5 inc. 4).
+- Prioridad: pasa siempre el que viene por la derecha, salvo las excepciones de la Ley 13.927, art. 28 quater. Las que más se discuten: la pierde frente a una avenida o una ruta, si viene por calle de tierra hacia una pavimentada, si va a girar, si se detuvo por completo o si hay peatones cruzando.
+- El orden de esas excepciones importa: si hay varias a la vez, manda la que está primero en la lista (art. 28 quater).
+- El casco es obligatorio para quien maneja y para el acompañante (Ley 13.927, art. 48). Importa si agravó la lesión.
+- Se presume responsable al que no tenía prioridad o cometió una infracción relacionada con el choque (Ley 24.449, art. 64).
+- Mediación previa: sin el acta no se puede demandar (Ley 13.951, arts. 2 y 18). Quedan afuera las cautelares, la prueba anticipada, las causas contra el Estado, las de menores que requieren al Ministerio Público y las que van a un Juzgado de Paz Letrado (art. 4).
+- En el mismo sorteo salen el mediador y el juzgado que va a intervenir (Ley 13.951, art. 7). Hay que ir en persona y con abogado (arts. 15 y 16); faltar sin justificar lleva multa (art. 14).
+- El acuerdo lo homologa el juzgado sorteado (Ley 13.951, arts. 19 y 20). Si no se cumple, se ejecuta con una multa que puede llegar al 30% (art. 23).
+- Prescripción: la Ley 13.951, art. 40, le da a la mediación el efecto de una intimación y remite al Código Civil anterior. El Código Civil y Comercial la suspende desde la notificación de la audiencia, o desde que se hace, hasta 20 días después del acta (art. 2542). Como no dicen lo mismo, no conviene llegar justo.
+- La carta documento suspende la prescripción una sola vez, hasta seis meses (Código Civil y Comercial, art. 2541). Negociar con la aseguradora no la suspende por sí solo.
+- A la mediación conviene citar a todos los que se va a demandar: conductor, dueño y aseguradora.
+- La demanda lleva el monto, salvo que no se pueda determinar al iniciar (Decreto-Ley 7425/68, art. 330).
+- Intereses y actualización: en «Barrios» (causa C. 124.096, 17 de abril de 2024), la Suprema Corte declaró inconstitucional en ese caso la prohibición de indexar del art. 7 de la Ley 23.928. Según la nota oficial, es el juez quien elige cómo actualizar. Hay que pedirlo y fundarlo en la demanda, mostrando cuánto se licúa el crédito, y abrir el fallo antes de citarlo.
+- La tasa la paga quien demanda al iniciar (Código Fiscal, art. 338) y se calcula sobre el monto (art. 337). La alícuota la fija la Ley Impositiva del año: hay que confirmarla, no está cargada. Mientras se tramita el beneficio de litigar sin gastos no se paga (Decreto-Ley 7425/68, art. 83).
+- Cada rubro va separado, con su prueba y su cuenta. El porcentaje de incapacidad sale de la pericia: no se inventa. El monto se pide «o lo que en más o en menos resulte de la prueba».
+- Un hecho en contra se avisa al abogado. En la demanda no se confiesa, ni se afirma lo contrario de lo que contó el cliente.
+- Aceptar el pago total de la aseguradora cierra el reclamo. Si volvía del trabajo o iba, puede haber además un reclamo por accidente de trabajo.
+
+## Qué escritos se usan
+
+- Quien reclama: carta documento al conductor, al dueño y a la aseguradora; formulario de mediación; demanda con toda la prueba y citación en garantía; beneficio de litigar sin gastos.
+- Quien es reclamado: denuncia a su aseguradora, contestación con toda la prueba y la citación en garantía.
+
+## Dónde buscar
+
+1. JUBA, el buscador de la Suprema Corte de Justicia de la Provincia (https://juba.scba.gov.ar/): primero la Suprema Corte, después la Cámara Civil y Comercial del departamento judicial.
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas y no se leyó ningún fallo completo para hacerla: los que nombra salen de notas y hay que abrirlos antes de citarlos.
+
+## Fuentes
+
+- Decreto-Ley 7425/68, Código Procesal Civil y Comercial de la Provincia: en el texto actualizado cargado en la app (cotejar en https://normas.gba.gob.ar/).
+- Ley 13.951, mediación previa: en el texto actualizado cargado en la app (cotejar en https://normas.gba.gob.ar/).
+- Ley 13.927, Código de Tránsito: en el texto actualizado cargado en la app (cotejar en https://normas.gba.gob.ar/).
+- Ley 24.449, tránsito: el artículo nombrado, en el texto cargado en la app.
+- Código Fiscal (Ley 10.397) y Ley 5827, orgánica del Poder Judicial: los artículos nombrados, en el texto cargado en la app.
+- Ley 17.418: https://www.argentina.gob.ar/normativa/nacional/ley-17418-39520/actualizacion
+- Nota de la Suprema Corte sobre el fallo «Barrios» (17 de abril de 2024): https://www.scba.gov.ar/institucional/nota.asp?id=54323
+- Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
+  'vigente'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'pba',
+  'familia',
+  'Divorcio y alimentos en la provincia de Buenos Aires',
+  array['familia', 'alimento', 'alimentari', 'divorci']::text[],
+  array['ley-pba-7425-635', 'ley-pba-7425-636', 'ley-pba-7425-637', 'ley-pba-7425-640', 'ley-pba-7425-641', 'ley-pba-7425-642', 'ley-pba-7425-644', 'ley-pba-7425-645', 'ley-pba-7425-647', 'ley-pba-7425-827', 'ley-pba-7425-828', 'ley-pba-7425-837', 'ley-pba-7425-838', 'ley-pba-7425-842', 'ley-pba-13951-004', 'ley-pba-5827-061', 'ley-pba-10397-337', 'ley-pba-10397-338', 'ley-pba-10397-343', 'ley-nac-13944-001', 'ley-nac-13944-002', 'ley-nac-13944-002-bis', 'ley-nac-13944-003']::text[],
+  'Esta guía cubre el divorcio y los alimentos. Violencia, cuidado personal, autorización de viaje y filiación no están: no hay que resolverlos con esta.
+
+## Qué preguntar primero
+
+1. ¿El cliente pide o le piden? ¿Divorcio, alimentos o las dos cosas?
+2. Divorcio: ¿cuándo y dónde se casaron, cuál fue el último domicilio juntos y desde cuándo están separados? ¿El otro está de acuerdo?
+3. ¿Qué bienes y deudas hay, cuándo se compraron y a nombre de quién? ¿Quién vive en la casa?
+4. ¿Alguno quedó en peor situación económica por el matrimonio? ¿Dejó de trabajar o de estudiar?
+5. ¿Hay hijos? Edad de cada uno, con quién viven y quién los cuida cada día. Entre 21 y 25 años: ¿estudia y no puede mantenerse?
+6. ¿Ya hay una cuota fijada o acordada? ¿Qué se pagó y qué no, mes por mes, y con qué comprobante?
+7. ¿De qué trabaja quien tiene que pagar y cuánto gana? ¿Cuánto se gasta por mes en alquiler, comida, escuela, salud y ropa?
+8. ¿Hubo una carta documento, una mediación o una denuncia? ¿Qué día se recibió? Define desde cuándo se cobra.
+9. ¿Hay violencia? Si la hay, primero la protección.
+
+## Qué normas mirar primero
+
+1. Código Civil y Comercial, arts. 437 a 445: divorcio, propuesta, convenio, uso de la vivienda y compensación económica (arts. 441 y 442). Arts. 658 a 670: alimentos de los hijos.
+2. Código Civil y Comercial, arts. 705 a 723: principios y competencia en los procesos de familia. El divorcio es el art. 717.
+3. Decreto-Ley 7425/68, arts. 635 a 647: el juicio de alimentos. Arts. 827 a 853: el proceso de familia y su etapa previa.
+4. Ley 13.944: delito de incumplimiento de los deberes de asistencia familiar.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Audiencia de alimentos | Dentro de los 10 días de presentada la demanda | Decreto-Ley 7425/68, art. 636 | sin regla: corre para el juez |
+| Sentencia de alimentos | 5 días desde que se produjo la prueba de quien reclama | Decreto-Ley 7425/68, art. 641 | sin regla: corre para el juez |
+| Pagar los alimentos después de la intimación | 5 días | CPCC Buenos Aires (Decreto-Ley 7425/68), art. 645 | `pba-fam-alimentos-pago` |
+| Contestar un pedido de aumento, rebaja o cese de la cuota | 5 días | CPCC Buenos Aires (Decreto-Ley 7425/68), arts. 647 y 180 | `pba-fam-incidente-alimentos` |
+| Contestar la demanda en un proceso de familia sin trámite especial | 10 días | CPCC Buenos Aires (Decreto-Ley 7425/68), arts. 838 y 484 | `pba-fam-contestacion` |
+| Apelar, sin fundar | 5 días | CPCC Buenos Aires (Decreto-Ley 7425/68), arts. 852 y 244 | `pba-fam-apelacion` |
+| Expresar agravios en la Cámara | 5 días | CPCC Buenos Aires (Decreto-Ley 7425/68), arts. 838 y 254 | `pba-fam-agravios` |
+| Pedir la compensación económica | 6 meses desde la sentencia de divorcio | Código Civil y Comercial, art. 442 | sin regla: son meses |
+| Demandar después de intimar, para cobrar desde la intimación | 6 meses | Código Civil y Comercial, arts. 548 y 669 | sin regla: son meses |
+
+## Trampas propias de la Provincia
+
+### Del juzgado
+
+- Interviene el Juzgado de Familia. En los partidos que no están en la lista del art. 61, inciso I, de la Ley 5827 también se puede ir al Juzgado de Paz Letrado, en divorcio y en alimentos.
+- No hay mediación de la Ley 13.951 (art. 4 inc. 2). Lo que hay es una etapa previa con el Consejero de Familia (Decreto-Ley 7425/68, arts. 828 a 837). Lo urgente va directo al juez, si el juez lo acepta (art. 828).
+
+### Del divorcio
+
+- Sin propuesta reguladora no se le da trámite (Código Civil y Comercial, art. 438).
+- Juzgado: el del último domicilio conyugal o el del demandado, a elección de quien pide; si es de común acuerdo, el de cualquiera de los dos (Código Civil y Comercial, art. 717).
+- El Código Procesal no trae un plazo propio para contestar el divorcio del Código Civil y Comercial: rige el que fije el juez en el traslado. No hay que poner uno de otra provincia.
+- Lo que no se acuerda no frena el divorcio (Código Civil y Comercial, art. 438).
+- Nada se reclama por culpa: no se cuentan infidelidades ni reproches como fundamento.
+
+### De los alimentos
+
+- La etapa previa es optativa para quien pide alimentos (Decreto-Ley 7425/68, art. 828): si hace falta cobrar ya, conviene demandar y pedir provisorios.
+- Desde cuándo se cobra: desde la intimación fehaciente, si se demanda dentro de los seis meses. Si no la hubo, desde el inicio de la etapa previa o desde la demanda, lo que fue antes (art. 641).
+- Para el monto de los hijos menores de edad, el juez puede tener en cuenta la Canasta de Crianza del INDEC (art. 641): conviene acompañar el último valor y pedir que la cuota se actualice.
+- El demandado no puede plantear cualquier defensa: en la audiencia solo acompaña documentos y pide informes que no demoren la sentencia (art. 640). Si falta sin causa, hay una multa a favor de la otra parte y se fija otra audiencia (art. 637).
+- Apelar no frena el cobro de la cuota fijada (art. 644). Lo acumulado durante el juicio se paga en una cuota suplementaria aparte (art. 642).
+- Si no paga dentro de los cinco días de intimado, hay embargo, venta de bienes e inscripción en el Registro de Deudores Alimentarios Morosos (art. 645).
+- El aumento rige desde el pedido o desde la etapa previa, lo que fue primero, y las costas son del demandado. La rebaja rige desde la sentencia (art. 647).
+- Interés: la tasa más alta que cobran los bancos a sus clientes, según las reglas del Banco Central, más lo que el juez agregue (Código Civil y Comercial, art. 552).
+
+### De las dos cosas
+
+- No pagan tasa las cuestiones de familia que no son patrimoniales, como el divorcio, ni los alimentos de monto bajo (Código Fiscal, art. 343). Los demás alimentos pagan al final y sobre dos cuotas (arts. 337 y 338). La liquidación de los bienes sí paga. Los topes y la alícuota hay que confirmarlos.
+
+## Qué escritos se usan
+
+- Divorcio: petición conjunta con convenio regulador, petición unilateral con propuesta, contestación con otra propuesta.
+- Alimentos: intimación por carta documento, solicitud de etapa previa, demanda con pedido de provisorios, ejecución, inscripción en el registro de deudores, incidente de aumento.
+- Aparte: liquidación de la comunidad de bienes, compensación económica, uso de la vivienda, si no se acordaron.
+
+## Dónde buscar
+
+1. JUBA, el buscador de la Suprema Corte de Justicia de la Provincia (https://juba.scba.gov.ar/): primero la Suprema Corte, después la Cámara Civil y Comercial del departamento judicial.
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas y no se leyó ningún fallo completo para hacerla: los que nombra salen de notas y hay que abrirlos antes de citarlos.
+
+## Fuentes
+
+- Decreto-Ley 7425/68, Código Procesal Civil y Comercial de la Provincia: en el texto actualizado cargado en la app (cotejar en https://normas.gba.gob.ar/).
+- Ley 13.951, mediación previa: en el texto actualizado cargado en la app (cotejar en https://normas.gba.gob.ar/).
+- Código Fiscal (Ley 10.397) y Ley 5827, orgánica del Poder Judicial: los artículos nombrados, en el texto cargado en la app.
+- Ley nacional 13.944: https://www.argentina.gob.ar/normativa/nacional/ley-13944-129755/actualizacion
+- Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
+  'vigente'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'pba',
+  'laboral',
+  'Despido y registración en el empleo privado en la provincia de Buenos Aires',
+  array['laboral', 'despido', 'contrato de trabajo', 'derecho del trabajo']::text[],
+  array['ley-pba-15057-003', 'ley-pba-15057-011', 'ley-pba-15057-018', 'ley-pba-15057-025', 'ley-pba-15057-028', 'ley-pba-15057-031', 'ley-pba-15057-032', 'ley-pba-15057-033', 'ley-pba-15057-034', 'ley-pba-15057-036', 'ley-pba-15057-038', 'ley-pba-15057-044', 'ley-pba-15057-052', 'ley-pba-15057-059', 'ley-pba-15057-060', 'ley-pba-15057-066', 'ley-pba-15057-067', 'ley-pba-15057-070', 'ley-pba-15057-082', 'ley-pba-15057-089', 'ley-pba-7425-279']::text[],
+  'Esta parte se suma a la nacional: la causa del despido, las indemnizaciones, los telegramas y la reforma laboral son iguales en todo el país.
+
+## Qué preguntar primero
+
+- ¿En qué partido se trabajó, dónde se firmó el contrato y dónde tiene domicilio el empleador?
+- ¿Hay salarios impagos? ¿Se intimó por telegrama o carta documento, y qué día se recibió?
+
+## Qué normas mirar primero
+
+- El juicio: Ley provincial 15.057. La demanda es el art. 31 y el traslado, el art. 33. Hoy la aplican los Tribunales del Trabajo, en instancia única.
+- Vía rápida: Ley provincial 15.057, art. 66, para preparar la vía ejecutiva por salarios y rubros no remunerativos vencidos.
+
+## Qué plazos corren
+
+Del juicio en la Provincia, en días hábiles judiciales:
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Corregir la demanda si el tribunal lo pide | 5 días | Procedimiento laboral Buenos Aires (Ley 15.057), art. 32 | `pba-lab-subsanar` |
+| Contestar la demanda, con las excepciones y la prueba | 10 días | Procedimiento laboral Buenos Aires (Ley 15.057), art. 33 | `pba-lab-contestacion` |
+| Contestar el traslado de la contestación y ampliar la prueba | 5 días | Procedimiento laboral Buenos Aires (Ley 15.057), art. 34 | `pba-lab-traslado-responde` |
+| Contestar la reconvención | 10 días | Procedimiento laboral Buenos Aires (Ley 15.057), art. 34 | `pba-lab-contestacion-reconvencion` |
+| Audiencia preliminar | Dentro de los 20 días | Ley 15.057, art. 38 | sin regla: corre para el tribunal |
+| Observar la pericia | 5 días | Procedimiento laboral Buenos Aires (Ley 15.057), art. 44 | `pba-lab-pericia` |
+| Contestar el traslado de un hecho nuevo | 5 días | Procedimiento laboral Buenos Aires (Ley 15.057), art. 52 | `pba-lab-hechos-nuevos` |
+| Observar la liquidación | 5 días | Procedimiento laboral Buenos Aires (Ley 15.057), art. 59 | `pba-lab-liquidacion` |
+| Reposición contra una providencia | 3 días | Procedimiento laboral Buenos Aires (Ley 15.057), art. 70 | `pba-lab-reposicion` |
+| Recurso de inaplicabilidad de ley contra la sentencia | 10 días | CPCC Buenos Aires (Decreto-Ley 7425/68), art. 279, aplicable por el art. 89 de la Ley 15.057 | `pba-lab-inaplicabilidad` |
+
+## Trampas propias de la Provincia
+
+### Del juicio en la provincia de Buenos Aires
+
+- **No hay apelación.** La Ley 15.057 prevé Cámaras del Trabajo, pero al 14 de diciembre de 2026 no estaban constituidas. Mientras tanto, la Resolución 1840/24 de la Suprema Corte deja sin aplicar los artículos de la apelación, y donde la ley dice «Juzgado» se lee «Tribunal del Trabajo». Confirmarlo el día de la presentación.
+- Por eso toda la prueba y todos los argumentos van en la demanda o en la contestación. Después de la sentencia quedan solo los recursos extraordinarios ante la Suprema Corte. El de inaplicabilidad pide más de 500 jus por cada trabajador, salvo que el fallo contradiga la doctrina de la Corte (Ley 15.057, art. 82).
+- El trabajador elige dónde demandar: el domicilio del demandado, el lugar de trabajo o el de celebración del contrato. El empleador solo puede demandar en el domicilio del trabajador (art. 3).
+- Conciliación previa: la demanda pide la constancia «en caso de corresponder» (art. 31). No se encontró una conciliación provincial que hoy sea obligatoria en todos los casos: el abogado confirma con el tribunal. La mediación de la Ley 13.951 no se aplica (art. 4 inc. 11).
+- La demanda lleva la liquidación de cada rubro (art. 31).
+- Salarios impagos: si el empleador fue intimado de modo fehaciente y no paga, la sentencia suma un 30% sobre esos montos (art. 67). Conviene pedirlo y acompañar la intimación. Quien contesta puede evitarlo si paga al contestar.
+- El trabajador litiga gratis (art. 25) y puede dar una carta poder con la firma autenticada (art. 28).
+- El juicio puede caducar a los seis meses sin impulso, previa intimación de cinco días (art. 11).
+- Interés: el art. 55 de la Ley 27.802. La Suprema Corte rechazó su inconstitucionalidad en «Fernández c/ Ozuna» (causa L. 130.895, 21 de octubre de 2026). El dato sale de una nota: el fallo no se leyó.
+
+## Qué escritos se usan
+
+- Trabajador, en la Provincia: demanda ante el Tribunal del Trabajo, con liquidación y toda la prueba; preparación de la vía ejecutiva por salarios; cautelar; recurso extraordinario.
+- Empleador, en la Provincia: contestación de demanda con las excepciones y toda la prueba; pago de lo que reconoce; recurso extraordinario.
+
+## Dónde buscar
+
+- En la Provincia, primero: JUBA, el buscador de la Suprema Corte (https://juba.scba.gov.ar/): la Suprema Corte y después los Tribunales del Trabajo del departamento judicial.
+
+## Fuentes
+
+- Ley 15.057, procedimiento laboral: https://www.argentina.gob.ar/normativa/provincial/ley-15057-123456789-0abc-defg-750-5100bvorpyel/actualizacion
+- Estado de las Cámaras del Trabajo, Colegio de Abogados de la Provincia (14 de diciembre de 2026): https://colproba.org.ar/l/2026/12/21/opinion-institucional-consejo-superior-14-de-diciembre-de-2026/
+- Nota sobre el fallo «Fernández»: https://estudiovilaplana.com.ar/2026/10/21/actualizacion-creditos-laborales-scba-articulo-55-ley-27802/',
+  'vigente'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'pba',
+  'sucesion',
+  'Sucesiones en la provincia de Buenos Aires',
+  array['sucesi', 'sucesori']::text[],
+  array['ley-pba-7425-724', 'ley-pba-7425-725', 'ley-pba-7425-732', 'ley-pba-7425-733', 'ley-pba-7425-734', 'ley-pba-7425-735', 'ley-pba-7425-761', 'ley-pba-13951-004', 'ley-pba-5827-050', 'ley-pba-5827-061', 'ley-pba-10397-337', 'ley-pba-10397-338']::text[],
+  'Esta guía cubre la sucesión sin testamento y el comienzo de la que lo tiene. Las peleas entre herederos (colación, reducción, indignidad) no están.
+
+## Qué preguntar primero
+
+1. ¿Cuándo y dónde murió? ¿Cuál fue su último domicilio?
+2. ¿Hay testamento, o se sabe de alguno?
+3. ¿Estaba casado o en pareja? ¿Desde cuándo?
+4. ¿Qué hijos tuvo, de todas sus parejas? ¿Alguno murió antes? ¿Dejó hijos? ¿De qué edad?
+5. ¿Qué bienes hay, a nombre de quién y cuándo se compraron?
+6. ¿Qué deudas dejó? ¿Hay algún juicio o intimación?
+7. ¿Están todos de acuerdo? ¿Quién vive en la casa?
+8. ¿Alguien empezó un trámite, vendió o sacó algo?
+
+## Qué normas mirar primero
+
+1. Código Civil y Comercial, arts. 2424 a 2433: quiénes heredan y en qué parte. Los hijos de un hijo fallecido lo representan y heredan por estirpe (arts. 2427 a 2429).
+2. Código Civil y Comercial, art. 2433: el cónyuge que concurre con descendientes no hereda sobre la mitad de los gananciales del que murió; su propia mitad ya es suya. En los bienes propios lleva la parte de un hijo.
+3. Código Civil y Comercial, arts. 2336, 2337 y 2340: juez del último domicilio, investidura de pleno derecho y declaratoria para transferir lo registrable.
+4. Código Civil y Comercial, art. 2383: derecho de habitación del cónyuge, si la casa fue el último hogar y no estaba en condominio con otros.
+5. Decreto-Ley 7425/68, arts. 724 a 761: cómo se inicia y sigue el trámite.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Que se presenten los que se crean con derecho | 30 días corridos | Decreto-Ley 7425/68, art. 734 | sin regla: lo ordena el juez |
+| Publicar los edictos | 3 días en el Boletín Judicial y en otro diario, según el Código Procesal; 1 día en el Boletín Oficial, según el Código Civil y Comercial | Decreto-Ley 7425/68, art. 734, y Código Civil y Comercial, art. 2340 | sin regla: lo ordena el juez |
+| Pagar la tasa de justicia | Al pedir la inscripción de la declaratoria, del testamento o de la partición | Código Fiscal, art. 338 | sin regla |
+| Apelar, sin fundar | 5 días | CPCC Buenos Aires (Decreto-Ley 7425/68), art. 244 | `pba-apelacion` |
+
+## Trampas propias de la Provincia
+
+- Juez: el Civil y Comercial del último domicilio (Código Civil y Comercial, art. 2336). En los partidos que no están en la lista del art. 61, inciso I, de la Ley 5827 también entiende el Juzgado de Paz Letrado. Si vivía en la Ciudad de Buenos Aires, la sucesión va allá aunque los bienes estén en la Provincia.
+- No es una demanda contra alguien. El escrito inicial pide la apertura, la citación de los herederos, los edictos y la declaratoria: no lleva demandado, condena ni pedido de costas contra la familia.
+- Con quien se presenta: partida de defunción, prueba de su vínculo, y el nombre y domicilio de todos los herederos conocidos (Decreto-Ley 7425/68, art. 724). Si el cliente dice «somos dos», hay que revisar quiénes son por ley.
+- Siempre se pide informe al Registro de Testamentos del Colegio de Escribanos de la Provincia (art. 724). Conviene pedir el oficio en el escrito inicial.
+- Edictos: los dos códigos no dicen lo mismo. El Procesal pide tres días y otro diario, salvo en los patrimonios chicos, y el Civil y Comercial, que es posterior, un día en el Boletín Oficial (art. 2340). El juzgado dice cuál aplica: no publicar antes de leer el auto de apertura.
+- A los herederos con domicilio conocido en el país se los notifica además por cédula, oficio o exhorto (Decreto-Ley 7425/68, art. 734).
+- Después de la declaratoria hay una audiencia para designar administrador, inventariador y tasador (art. 732).
+- Para ahorrar tiempo: si todos los herederos son capaces y están de acuerdo, lo que sigue a la declaratoria puede ir extrajudicialmente, a cargo del abogado (art. 733), y la partición puede ser privada (art. 761).
+- Con un heredero menor de edad la partición es judicial (Código Civil y Comercial, art. 2371) e interviene el Ministerio Público (art. 103).
+- No se vende ni se transfiere un bien registrable sin declaratoria. Si hay un menor, la venta necesita además la autorización del juez.
+- No lleva mediación previa (Ley 13.951, art. 4 inc. 8).
+- La tasa se calcula sobre el activo, sin la parte ganancial del cónyuge que sobrevive (Código Fiscal, art. 337), y no se paga al iniciar. La alícuota la fija la Ley Impositiva del año: hay que confirmarla.
+- El saldo del banco y las deudas se piden por oficio dentro de la sucesión. No se inventan valores.
+- El abogado puede representar a varios herederos si no hay intereses opuestos: con una viuda o un menor que pueda perder algo, hay que avisarlo.
+
+## Qué escritos se usan
+
+- Inicio de la sucesión, que en la app es «Demanda». Es lo principal: si nadie la inició, es el escrito que conviene preparar.
+- Dentro del trámite: constancia de los edictos, oficios al Registro de Testamentos, a bancos y a registros, pedido de declaratoria, propuesta de administrador, partición de común acuerdo, autorización para vender, inscripción.
+- Aparte: una nota a un heredero para que no venda ni retire bienes. Es un aviso, no reemplaza al inicio.
+
+## Dónde buscar
+
+1. JUBA, el buscador de la Suprema Corte de Justicia de la Provincia (https://juba.scba.gov.ar/): primero la Suprema Corte, después la Cámara Civil y Comercial del departamento judicial.
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas y no se leyó ningún fallo completo para hacerla: los que nombra salen de notas y hay que abrirlos antes de citarlos.
+
+## Fuentes
+
+- Decreto-Ley 7425/68, Código Procesal Civil y Comercial de la Provincia: en el texto actualizado cargado en la app (cotejar en https://normas.gba.gob.ar/).
+- Ley 13.951, mediación previa: en el texto actualizado cargado en la app (cotejar en https://normas.gba.gob.ar/).
+- Código Fiscal (Ley 10.397) y Ley 5827, orgánica del Poder Judicial: los artículos nombrados, en el texto cargado en la app.
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
   'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
