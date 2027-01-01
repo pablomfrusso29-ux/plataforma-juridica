@@ -93,7 +93,8 @@ function unaSolaForma(texto: string, yaNombradas = ''): string {
 }
 
 /** Para el Word y el PDF: la forma entera va en la primera cita, aunque un cambio haya quedado antes. */
-export function citasEnOrden(texto: string): string {
+export function citasEnOrden(original: string): string {
+  const texto = puntuarListas(original);
   return Object.values(SIGLAS).reduce((t, { corta, entera }) => {
     if (!t.includes(`${entera}, art`)) return t;
     let dicha = false;
@@ -103,6 +104,22 @@ export function citasEnOrden(texto: string): string {
       return antes + forma;
     });
   }, texto);
+}
+
+const INCISO = /^([a-zñ])\) /;
+
+/** La lista de incisos termina en punto y los del medio en punto y coma, aunque se haya sumado o sacado uno. */
+export function puntuarListas(texto: string): string {
+  const renglones = texto.split('\n');
+  const conTexto = renglones.flatMap((r, i) => (r.trim() ? [i] : []));
+  conTexto.forEach((i, n) => {
+    if (!INCISO.test(renglones[i])) return;
+    const sigue = (k: number) => INCISO.test(renglones[conTexto[k]] ?? '') && !renglones[conTexto[k]].startsWith('a) ');
+    // Los del medio se tocan solo si el resto de la lista usa punto y coma.
+    if (!sigue(n + 1)) renglones[i] = renglones[i].replace(/;\s*$/, '.');
+    else if (sigue(n) && /;\s*$/.test(renglones[conTexto[n - 1]])) renglones[i] = renglones[i].replace(/\.\s*$/, ';');
+  });
+  return renglones.join('\n');
 }
 
 /** Las citas de un cambio de la charla, como van en ese escrito. Da lo mismo antes de aceptarlo que después. */

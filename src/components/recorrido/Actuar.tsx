@@ -195,7 +195,7 @@ export function Escrito({
   const incompleto = avisoDeIncompleto(partesQueFaltan(actual, e.tipo));
   const delTexto = controlarEscrito(actual, { problema: p, tipo: e.tipo, hoy: hoyISO(), egreso, liquidacion, cliente: cargados });
   if (!presentado) {
-    delTexto.push(...avisosDeLoCompletado(guardados));
+    delTexto.push(...avisosDeLoCompletado(guardados, actual));
     if (pendientesDelTexto(texto ?? redactado).some((x) => esDeTestigo(x) && !faltan.includes(x))) delTexto.push(AVISO_DE_TESTIGOS);
   }
   // Un fallo a favor que no se usó se nombra: lo suma o lo deja el abogado.
@@ -238,7 +238,8 @@ export function Escrito({
         ...(lectura.disponible && actual.trim() ? [{ id: 'lectura' as const, titulo: 'Lectura crítica' }] : []),
         ...(dialogo.turnos && actual.trim() ? [{ id: 'hablar' as const, titulo: dialogo.pensando ? 'La IA está contestando…' : 'Hablar con la IA', cuenta: porDecidir }] : []),
       ];
-  const costado: Pestana = pestanas.find((x) => x.id === parte)?.id ?? (parte === 'salir' || porCompletar ? pestanas[0]?.id : null) ?? pestanas.find((x) => x.id === 'hablar' && (dialogo.pensando || porDecidir > 0))?.id ?? 'revisar';
+  const costado: Pestana = pestanas.find((x) => x.id === parte)?.id ?? (parte === 'salir' ? pestanas[0]?.id : null) ?? pestanas.find((x) => x.id === 'hablar' && (dialogo.pensando || porDecidir > 0))?.id ?? (porCompletar ? pestanas[0]?.id : null) ?? 'revisar';
+  const sinDecidir = !presentado && porDecidir > 0;
   const setCostado = (id: Pestana) => onParte(id);
   const irAlDato = (pendiente: string | null, parrafo: number | null = null) => setDato((antes) => (pendiente ? { pendiente, parrafo, vez: (antes?.vez ?? 0) + 1 } : null));
   const manejo: ManejoDeDatos = {
@@ -307,6 +308,7 @@ export function Escrito({
         const renglon = actual.split('\n').indexOf(comillasRectas(c.antes));
         return renglon < 0 ? null : (puntoDe(actual, renglon)?.titulo ?? null);
       }}
+      comoQueda={comoQueda}
       antesDeHablar={async () => {
         if (conCambios) await guardar();
       }}
@@ -347,7 +349,7 @@ export function Escrito({
   const ajustar = sinUsar.length ? (
     <Caja
       titulo="Que el escrito use lo que completaste"
-      detalle={`${sinUsar.length === 1 ? 'Hay 1 dato que puede cambiar el escrito' : `Hay ${sinUsar.length} datos que pueden cambiar el escrito`}, y la app solo los pegó. La IA corrige esas oraciones y los usa en los argumentos y la prueba. Vos aceptás o descartás cada cambio. Gasta cerca de 1 crédito.${faltan.length ? ' Si vas a completar otros, hacelo antes y mandalos juntos.' : ''}`}
+      detalle={`${sinUsar.length === 1 ? 'Hay 1 dato que puede cambiar el escrito' : `Hay ${sinUsar.length} datos que pueden cambiar el escrito`}, y la app solo los pegó. La IA corrige esas oraciones y los usa en los argumentos y la prueba. Vos aceptás o descartás cada cambio. Gasta cerca de ${GASTOS.ajuste.creditos.toLocaleString('es-AR')} créditos.${faltan.length ? ' Si vas a completar otros, hacelo antes y mandalos juntos.' : ''}`}
       tono="elegido">
       <View style={{ flexDirection: 'row' }}>
         <Boton
@@ -428,11 +430,19 @@ export function Escrito({
   const paraBajar = (
     <Seccion de="salir">
       <Caja>
+        {sinDecidir ? (
+          <>
+            <Aviso texto={porDecidir === 1 ? 'La IA propuso 1 cambio que no aceptaste ni descartaste. Si lo bajás ahora, sale sin ese cambio.' : `La IA propuso ${porDecidir} cambios que no aceptaste ni descartaste. Si lo bajás ahora, sale sin esos cambios.`} />
+            <View style={{ flexDirection: 'row' }}>
+              <Boton titulo={porDecidir === 1 ? 'Ver el cambio' : 'Ver los cambios'} onPress={() => setCostado('hablar')} />
+            </View>
+          </>
+        ) : null}
         <View style={[estilos.fila, { alignItems: 'flex-start' }]}>
           <Boton titulo="Copiar" variante="secundario" onPress={() => hacer(() => Clipboard.setStringAsync(citasEnOrden(actual)), 'Copiado')} />
           <Boton titulo="PDF" variante="secundario" onPress={() => bajar('pdf')} />
           {/* Mientras falte algo, el botón destacado es el de la barra de abajo. */}
-          <Boton titulo="Descargar Word (.docx)" variante={presentado || (!porCompletar && parte === 'salir') ? 'primario' : 'secundario'} onPress={() => bajar('word')} />
+          <Boton titulo="Descargar Word (.docx)" variante={presentado || (!porCompletar && !sinDecidir && parte === 'salir') ? 'primario' : 'secundario'} onPress={() => bajar('word')} />
           {aviso ? <TextoSuave>{aviso}</TextoSuave> : null}
         </View>
         <Presentar
@@ -538,8 +548,8 @@ export function Escrito({
     <>
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
       {presentado ? <Seccion de="novedad"><QuePaso onListo={onQuePaso} /></Seccion> : null}
-      <AvisarEstado escritoId={escritoId} faltan={faltan.length} avisos={cuantosAvisos} lectura={!lectura.disponible || !actual.trim() ? null : lectura.leyendo ? 'leyendo' : lectura.lista ? 'hecha' : 'sin-hacer'} presentado={presentado} onEstado={onEstado} />
-      <Seccion de={['completar', 'revisar', 'lectura']}>
+      <AvisarEstado escritoId={escritoId} faltan={faltan.length} porDecidir={porDecidir} avisos={cuantosAvisos} lectura={!lectura.disponible || !actual.trim() ? null : lectura.leyendo ? 'leyendo' : lectura.lista ? 'hecha' : 'sin-hacer'} presentado={presentado} onEstado={onEstado} />
+      <Seccion de={['completar', 'revisar', 'lectura', 'hablar']}>
         <Caja titulo={e.titulo} detalle={presentado ? undefined : e.modelo ? AVISO_PROYECTO.replace('del tablero', 'del análisis') : undefined}>
           {pestanas.length > 1 ? <Pestanas items={pestanas} valor={costado} onCambio={setCostado} /> : null}
         </Caja>
@@ -679,8 +689,8 @@ export function Escrito({
 }
 
 /** Le cuenta a la pantalla del caso cuánto falta, cada vez que cambia. */
-function AvisarEstado({ onEstado, escritoId, faltan, avisos, lectura, presentado }: EstadoDelEscrito & { onEstado: (e: EstadoDelEscrito) => void }) {
-  useEffect(() => onEstado({ escritoId, faltan, avisos, lectura, presentado }), [onEstado, escritoId, faltan, avisos, lectura, presentado]);
+function AvisarEstado({ onEstado, escritoId, faltan, porDecidir, avisos, lectura, presentado }: EstadoDelEscrito & { onEstado: (e: EstadoDelEscrito) => void }) {
+  useEffect(() => onEstado({ escritoId, faltan, porDecidir, avisos, lectura, presentado }), [onEstado, escritoId, faltan, porDecidir, avisos, lectura, presentado]);
   return null;
 }
 
