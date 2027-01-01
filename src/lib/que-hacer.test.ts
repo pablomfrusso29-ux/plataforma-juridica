@@ -167,3 +167,13 @@ test('el escrito principal del análisis va antes que una nota', () => {
   // Lo que cumple un plazo no se saltea.
   assert.equal(x('demanda', [paso('Contestar', { escrito: 'nota', vence: true }), pasos[1]]), 'nota');
 });
+
+test('en un amparo, ir al juez se decide antes que el recurso administrativo', () => {
+  const recurso = paso('Presentar reconsideración', { escrito: 'recurso-reconsideracion', vence: true, cuando: 'ya' });
+  const decidir = paso('Decidir el amparo', { decision: true, cuando: 'ya', opciones: [opcion('Amparar ya', 'demanda'), opcion('Acordar', 'nota')] });
+  const caso = (titulo: string, decisiones = {}) => ({ ...p({ titulo, decisiones, estrategia: [recurso, decidir] }) });
+  const obra = 'Corte de la cobertura de salud';
+  assert.equal(escritoQueSigue(caso(obra), HOY), null);
+  assert.equal(escritoQueSigue(caso(obra, { 'Decidir el amparo': 'Amparar ya' }), HOY)?.escrito, 'demanda');
+  assert.equal(escritoQueSigue(caso('Multa'), HOY)?.escrito, 'recurso-reconsideracion');
+});

@@ -4,6 +4,7 @@ import { leerReclamos, type Reclamo, type ReclamosDelProblema } from '../../supa
 
 import { AL_REVES } from '../../supabase/functions/_shared/demanda-de-familia';
 import { queReclama } from '../../supabase/functions/_shared/normas-de-base';
+import { tiposDeDemanda, type DelCaso as DatosDelTipo } from '../../supabase/functions/_shared/tipos-de-demanda';
 
 import { eleccionGuardada, llevaReclamos, type Eleccion, type RepartoDeReclamos } from './como-se-hace';
 import { dejaLosAlimentos, type Monto } from './estimado';
@@ -70,11 +71,13 @@ export function escritoDelReclamo(p: Pick<Problema, 'lado' | 'camino'>): string 
  * Qué reclamos lleva un escrito: los que tildó el abogado o, si no tocó nada, los
  * del paso que lo pide. Si no sale de un paso, todos. Null si no hay que repartir.
  */
-export function reclamosDelEscrito(p: ConEstrategia & Pick<Problema, 'hechos' | 'pretension'>, camino: { escrito: string; paso: string; reclamos?: string[] }, hoy: string): RepartoDeReclamos | null {
+export function reclamosDelEscrito(p: ConEstrategia & DatosDelTipo & Pick<Problema, 'hechos' | 'pretension'>, camino: { escrito: string; paso: string; reclamos?: string[] }, hoy: string): RepartoDeReclamos | null {
   const lista = leerReclamos(p.reclamos)?.lista.map((r) => r.nombre);
   if (!lista || !llevaReclamos(camino.escrito)) return null;
   const paso = pasosEnOrden(ordenarQueHacer(p, hoy)).find((x) => loQueSigue(x.paso).paso === camino.paso)?.paso;
-  const pedidos = lista.filter((n) => (camino.reclamos ?? paso?.reclamos ?? lista).includes(n));
+  // Por un despido se demanda todo junto: la sentencia no da lo que no se pidió, y lo demás sigue prescribiendo.
+  const delPaso = camino.escrito === 'demanda' && tiposDeDemanda(p).includes('despido') ? lista : paso?.reclamos;
+  const pedidos = lista.filter((n) => (camino.reclamos ?? delPaso ?? lista).includes(n));
   const todos = pedidos.length ? pedidos : lista;
   // Lo que el cliente no quiere discutir queda afuera, salvo que el abogado lo tilde.
   const sinAlimentos = !camino.reclamos && dejaLosAlimentos(p) ? todos.filter((n) => !esAlimentos(n)) : todos;

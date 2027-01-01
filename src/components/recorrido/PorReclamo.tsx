@@ -115,7 +115,7 @@ function UnPaso({ x: { paso: x, cuando }, primero, deQuien, camino, onCamino, op
       <PasosDeOpcion pasos={pasos} />
       {x.opciones.length > 0 ? opcionesDe(x) : null}
       {escrito && !elegido && (x.opciones.length === 0 || x.elegida) ? (
-        <BotonSuave texto={`Elegir este: ${buscarRedaccion(escrito)?.titulo ?? 'escrito'}`} onPress={() => onCamino({ escrito, paso, reclamos: x.reclamos })} />
+        <BotonSuave texto={`Elegir este: ${buscarRedaccion(escrito)?.titulo ?? 'escrito'}`} onPress={() => onCamino({ escrito, paso })} />
       ) : null}
     </>
   );
