@@ -211,9 +211,9 @@ export async function guardarMedioDeAviso(casoId: string, medio_aviso: MedioAvis
 
 /** El caso de un problema, con lo que hace falta para saber cómo se le puede escribir al cliente. */
 export async function casoParaPreguntar(casoId: string) {
-  const r = await supabase.from('casos').select('*, clientes(telefono), problemas(titulo, hechos, pretension)').eq('id', casoId).single();
+  const r = await supabase.from('casos').select('*, clientes(nombre, tipo, telefono), problemas(titulo, hechos, pretension)').eq('id', casoId).single();
   return o(r) as unknown as Caso & {
-    clientes: Pick<Cliente, 'telefono'> | null;
+    clientes: Pick<Cliente, 'nombre' | 'tipo' | 'telefono'> | null;
     problemas: Pick<Problema, 'titulo' | 'hechos' | 'pretension'>[];
   };
 }
@@ -886,7 +886,7 @@ export async function pedirRedaccion(datos: {
 }
 
 /** Las fechas, los montos y los horarios que la IA encuentra en el caso. La cuenta la hace la app. */
-export async function leerDatosLiquidacion(problemaId: string, accion: 'datos_liquidacion' | 'datos_escenarios' = 'datos_liquidacion'): Promise<Record<string, unknown>> {
+export async function leerDatosLiquidacion(problemaId: string, accion: 'datos_liquidacion' | 'datos_escenarios' | 'datos_estimado' = 'datos_liquidacion'): Promise<Record<string, unknown>> {
   const { data, error } = await supabase.functions.invoke('redactar-escrito', { body: { accion, problema_id: problemaId } });
   if (error || !data?.datos) throw new Error('La IA no pudo leer los datos del caso. Cargalos acá abajo.');
   return data.datos as Record<string, unknown>;
