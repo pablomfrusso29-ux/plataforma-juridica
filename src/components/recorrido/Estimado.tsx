@@ -37,7 +37,7 @@ import {
   type QueReclama,
 } from '@/lib/estimado';
 import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
-import { hayDetalle, mismoDetalle, partirGastos, sumaDelDetalle, unirGastos } from '@/lib/gastos-del-hijo';
+import { hayDetalle, mismoDetalle, partirGastos, sumaDelDetalle, totalDelMes, unirGastos } from '@/lib/gastos-del-hijo';
 import { leerNumero, numero, pesos, SIN_REVISAR } from '@/lib/liquidacion';
 import type { RespuestaProblema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
@@ -433,7 +433,7 @@ const CAMPOS: { clave: Clave; etiqueta: string; ayuda?: string; para: 'alimentos
   { clave: 'puesto', etiqueta: 'Sueldo de hoy en el trabajo que dejó', para: 'compensacion' },
   { clave: 'meses', etiqueta: 'Meses para recomponer su ingreso', para: 'compensacion' },
 ];
-const SIN_DETALLE = 'Gasto total, o lo que falte detallar';
+const GASTO_TOTAL = 'Gasto total';
 type Fecha = 'inicio' | 'cese' | 'interpelacion';
 const esFecha = (k: Clave): k is Fecha => k === 'inicio' || k === 'cese' || k === 'interpelacion';
 
@@ -450,7 +450,8 @@ function Formulario({ inicial, que, onGuardar, onCancelar }: { inicial: DatosEst
       ) as Record<Clave, string>,
   );
   const [rubros, setRubros] = useState(() => textosDeGastos(inicial.rubros));
-  const [aparte, setAparte] = useState(() => (sinDetallar(inicial) ? numero(sinDetallar(inicial)) : ''));
+  // Con todo detallado queda vacío: el total sigue a los rubros.
+  const [cargado, setCargado] = useState(() => (sinDetallar(inicial) ? numero(inicial.gastos!) : ''));
   const [trabaja, setTrabaja] = useState(inicial.trabaja || null);
   const [union, setUnion] = useState(inicial.union || null);
   const [error, setError] = useState<string | null>(null);
@@ -460,10 +461,10 @@ function Formulario({ inicial, que, onGuardar, onCancelar }: { inicial: DatosEst
     const d: DatosEstimado = { ...inicial, trabaja: trabaja ?? '', union: union ?? '' };
     if (que.alimentos) {
       const { detalle, mal } = leerTextosDeGastos(rubros);
-      const resto = leerNumero(aparte.trim());
-      if (mal || resto === null) return setError(`Revisá «${mal ?? SIN_DETALLE}»: poné solo el número.`);
+      const total = leerNumero(cargado.trim());
+      if (mal || total === null) return setError(`Revisá «${mal ?? GASTO_TOTAL}»: poné solo el número.`);
       d.rubros = detalle;
-      d.gastos = sumaDelDetalle(detalle) + resto || null;
+      d.gastos = totalDelMes(total, detalle).total || null;
     }
     for (const { clave, etiqueta } of campos) {
       const t = textos[clave].trim();
@@ -532,8 +533,10 @@ function Formulario({ inicial, que, onGuardar, onCancelar }: { inicial: DatosEst
           <Parrafo>
             <Negrita>Gastos de los hijos, por mes</Negrita>
           </Parrafo>
-          <GastosPorRubro textos={rubros} aparte={leerNumero(aparte.trim()) ?? 0} onTextos={setRubros} />
-          <Campo etiqueta={SIN_DETALLE} ayuda="Si solo sabés el total, ponelo acá y dejá los rubros vacíos. Se suma a los rubros." value={aparte} onChangeText={setAparte} inputMode="decimal" />
+          <View style={{ maxWidth: 320 }}>
+            <Campo etiqueta={GASTO_TOTAL} accessibilityLabel="Gasto total de los hijos, por mes" ayuda="Si lo sabés. Los rubros lo reparten: no se le suman." value={cargado} onChangeText={setCargado} inputMode="decimal" />
+          </View>
+          <GastosPorRubro textos={rubros} cargado={leerNumero(cargado.trim()) ?? 0} onTextos={setRubros} />
         </View>
       ) : null}
       {error ? <Parrafo tinta={color.urgente}>{error}</Parrafo> : null}

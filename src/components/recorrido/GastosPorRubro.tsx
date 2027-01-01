@@ -2,8 +2,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Campo, useEscritorio } from '@/components/ui';
-import { partirGastos, sumaDelDetalle, unirGastos, type Detalle } from '@/lib/gastos-del-hijo';
+import { Aviso, Campo, useEscritorio } from '@/components/ui';
+import { hayDetalle, partirGastos, totalDelMes, unirGastos, type Detalle } from '@/lib/gastos-del-hijo';
 import { leerNumero, numero, pesos } from '@/lib/liquidacion';
 import { color } from '@/components/tema';
 
@@ -20,10 +20,10 @@ export function leerTextosDeGastos(t: TextosDeGastos): { detalle: Detalle; mal: 
   return { detalle: Object.fromEntries(leidos.flatMap((r) => (r.n ? [[r.clave, r.n]] : []))), mal: leidos.find((r) => r.n === null)?.nombre ?? null };
 }
 
-export function GastosPorRubro({ textos, aparte = 0, editable = true, onTextos, onSalir }: { textos: TextosDeGastos; /** Lo que no está detallado y también suma. */ aparte?: number; editable?: boolean; onTextos: (t: TextosDeGastos) => void; onSalir?: () => void }) {
+export function GastosPorRubro({ textos, cargado = 0, editable = true, onTextos, onSalir }: { textos: TextosDeGastos; /** El total que se cargó aparte: los rubros lo reparten. */ cargado?: number; editable?: boolean; onTextos: (t: TextosDeGastos) => void; onSalir?: () => void }) {
   const ancha = useEscritorio();
   const { detalle, mal } = leerTextosDeGastos(textos);
-  const total = sumaDelDetalle(detalle) + aparte;
+  const { total, falta, sobra } = totalDelMes(cargado, detalle);
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
@@ -38,8 +38,10 @@ export function GastosPorRubro({ textos, aparte = 0, editable = true, onTextos, 
         <Parrafo>
           <Negrita>Total por mes: </Negrita>
           {pesos(total)}
+          {falta && hayDetalle(detalle) ? `. Falta detallar ${pesos(falta)}.` : ''}
         </Parrafo>
       ) : null}
+      {sobra ? <Aviso texto={`Los rubros suman ${pesos(sobra)} más que el gasto total que cargaste (${pesos(cargado)}). Corregí lo que esté mal; si no, se usa la suma de los rubros.`} /> : null}
     </View>
   );
 }
