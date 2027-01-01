@@ -184,7 +184,7 @@ export function Decisivas({
       ) : null}
       {hayParaActualizar ? (
         <View style={{ flexDirection: 'row' }}>
-          <Boton titulo={listas > 1 ? `Actualizar con las ${listas} respuestas` : 'Actualizar la conclusión'} cargando={actualizando} deshabilitado={listas === 0} onPress={actualizar} />
+          <Boton titulo={listas > 1 ? `Actualizar con las ${listas} respuestas` : 'Actualizar la conclusión'} variante="secundario" cargando={actualizando} deshabilitado={listas === 0} onPress={actualizar} />
         </View>
       ) : null}
       {actualizando ? <TextoSuave>Revisando la conclusión con tus respuestas. Suele tardar alrededor de un minuto.</TextoSuave> : null}

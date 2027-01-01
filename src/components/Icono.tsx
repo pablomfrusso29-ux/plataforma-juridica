@@ -38,6 +38,7 @@ const IONICONS = {
   ocultar: 'eye-off-outline',
   filtros: 'options-outline',
   llamar: 'call-outline',
+  bajar: 'download-outline',
   guardado: 'bookmark',
   guardar: 'bookmark-outline',
   copiar: 'copy-outline',

@@ -1,0 +1,789 @@
+// El camino corto: una pregunta por pantalla, un solo botón destacado y, en la
+// computadora, el escrito armándose al costado. Qué pantalla toca lo decide
+// `lib/camino-corto.ts`. Lo que no está acá se abre con «Todo el caso».
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Linking, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+
+import { TarjetaConfirmar } from '@/components/consulta/PasoProblema';
+import { Icono, type NombreIcono } from '@/components/Icono';
+import { DecidirDefensa } from '@/components/recorrido/Defensas';
+import { CargarRelato } from '@/components/recorrido/Entrevista';
+import { Opciones, type Camino } from '@/components/recorrido/Evaluar';
+import { LosPapeles } from '@/components/recorrido/LosPapeles';
+import { ProvinciaDelCaso } from '@/components/recorrido/ProvinciaDelCaso';
+import { controlar, dudaDeLaOpcion } from '@/components/recorrido/Respuesta';
+import { EstadoDelArmado } from '@/components/Tablero';
+import { color, noche } from '@/components/tema';
+import { Aviso, Boton, Selector, useEscritorio } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
+import { comoDecirHijos, conPuntos, enFrase, ETAPAS, etapaDe, lugarDeLaPregunta, pantallaActual, pantallasDelCamino, preguntaLoQueGana, preguntasDelCamino } from '@/lib/camino-corto';
+import { avanceDelTablero, errorDelTablero } from '@/lib/tablero';
+import { separarPreguntas } from '@/lib/caso';
+import { citasEnOrden } from '@/lib/citas-cortas';
+import type { RepartoDeReclamos } from '@/lib/como-se-hace';
+import { datosGuardados, datosParaCompletar, guardarDatoDelEscrito, guardarEscritoProblema, guardarRespuestas, obtenerEscritoProblema, type DatosTablero } from '@/lib/datos';
+import { pendientesDelTexto, ponerDato, propuestaPara } from '@/lib/escritos/completar';
+import { loGuardado } from '@/lib/escritos/datos-guardados';
+import { descargarWord } from '@/lib/escritos/exportar';
+import { textoParaBajar } from '@/lib/escritos/texto-final';
+import { avisosDeMontos, estimar, ESTIMADO_VACIO, guardarEstimado, hayElegidos, leerEstimado, montosDe, PREGUNTA_ESTIMADO, type DatosEstimado, type Monto, type QueReclama } from '@/lib/estimado';
+import { hoyISO } from '@/lib/fechas';
+import { esPreguntaDeGastos } from '@/lib/gastos-del-hijo';
+import { pesos, SIN_REVISAR } from '@/lib/liquidacion';
+import type { Jurisdiccion } from '@/lib/portales/portales';
+import { ordenarQueHacer, pasosEnOrden } from '@/lib/que-hacer';
+import { documentosPendientes, estaConfirmado } from '@/lib/recorrido';
+import type { TipoRedaccion } from '@/lib/redaccion';
+import type { EstadoFaltaSaber } from '@/lib/respuestas';
+import { escritosALaVista } from '@/lib/reclamos';
+import { GASTOS, gastoDeAnalisis, gastoDeDatos, gastoDeEscrito } from '@/lib/saldoIA';
+import type { DocumentoConsulta, Entrevista, EscritoProblema, Problema, RespuestaProblema } from '@/lib/tipos';
+import { useCarga } from '@/lib/useCarga';
+
+import type { DefensaDelCaso } from '../../../supabase/functions/_shared/defensas';
+import { fueLeida } from '../../../supabase/functions/_shared/fuente-leida';
+import type { Papeles } from '../../../supabase/functions/_shared/papeles';
+import { claseDe, opcionesDe } from '../../../supabase/functions/_shared/preguntas';
+import { leerReclamos } from '../../../supabase/functions/_shared/reclamos';
+import { partirRespuesta, unirRespuesta } from '../../../supabase/functions/_shared/revision';
+
+import { HojaEnVivo, type ParteDeLaHoja } from './HojaEnVivo';
+import { Bloque, DeFondo, Girando, Plata, Plegado, Pregunta, Renglon, Subtitulo, estilos, useLetra } from './piezas';
+
+const creditos = (n: number) => `Usa ${n} ${n === 1 ? 'crédito' : 'créditos'}.`;
+const numeroDe = (t: string) => Number(t.replace(/\D/g, '')) || null;
+const mensajeDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export type PasoDeTodo = 1 | 2 | 3 | 4 | 5;
+type Destacado = { titulo: string; icono?: NombreIcono; cargando?: boolean; deshabilitado?: boolean; onPress: () => void };
+type Vista = { cuerpo: ReactNode; principal: Destacado | null; otro?: { titulo: string; onPress: () => void } | null; nota?: string | null };
+
+/** El alto para que el relato se lea entero, hasta un tope. */
+const altoDelRelato = (texto: string, porRenglon: number) => {
+  const renglones = texto.split('\n').reduce((a, r) => a + Math.max(1, Math.ceil(r.length / porRenglon)), 0);
+  return Math.min(420, Math.max(190, (renglones + 1) * 27 + 28));
+};
+
+export function CaminoCorto({
+  datos,
+  clienteId,
+  ahora,
+  papeles,
+  texto,
+  onTexto,
+  onGuardarTexto,
+  hayMaterial,
+  audiosPendientes,
+  analizando,
+  onLeer,
+  activos,
+  p,
+  juntos,
+  onJuntos,
+  onDescartar,
+  onConfirmar,
+  provincia,
+  onProvincia,
+  inicioJuicio,
+  saber,
+  listo,
+  armando,
+  pidiendo,
+  onReintentar,
+  que,
+  guardada,
+  liquidacion,
+  camino,
+  salen,
+  redaccion,
+  onCamino,
+  onElegirOpcion,
+  porDecidir,
+  onDecidirDefensa,
+  faltaDecidir,
+  sinUsar,
+  actualizando,
+  onActualizar,
+  sinDecidir,
+  onRedactar,
+  onOtroProblema,
+  onPedirPapeles,
+  avanzando,
+  error,
+  recargar,
+  onTodo,
+  onSalir,
+}: {
+  datos: DatosTablero & { audios: Entrevista[]; documentos: DocumentoConsulta[]; delExpediente: Jurisdiccion | null };
+  clienteId: string;
+  ahora: number;
+  papeles: Papeles;
+  texto: string;
+  onTexto: (t: string) => void;
+  onGuardarTexto: () => Promise<unknown>;
+  hayMaterial: boolean;
+  audiosPendientes: boolean;
+  analizando: boolean;
+  onLeer: () => void;
+  activos: Problema[];
+  p: Problema | null;
+  juntos: boolean;
+  onJuntos: (si: boolean) => void;
+  onDescartar: (id: string) => Promise<unknown>;
+  /** Valida los problemas y pide el análisis. */
+  onConfirmar: () => void;
+  provincia: string;
+  onProvincia: (j: Jurisdiccion) => Promise<unknown>;
+  inicioJuicio: string;
+  saber: EstadoFaltaSaber | null;
+  listo: boolean;
+  armando: boolean;
+  pidiendo: boolean;
+  onReintentar: () => void;
+  /** Qué montos se pueden estimar y los datos guardados. */
+  que: QueReclama | null;
+  guardada: RespuestaProblema | null;
+  /** La liquidación laboral o lo que se arriesga, si el caso lo lleva. */
+  liquidacion: { titulo: string; contenido: ReactNode; hecha: boolean } | null;
+  camino: Camino | null;
+  /** Las dos demandas, si salen dos. */
+  salen: RepartoDeReclamos[] | null;
+  redaccion: TipoRedaccion | null;
+  onCamino: (c: Camino) => void;
+  onElegirOpcion: (paso: string, opcion: string | null) => void;
+  porDecidir: DefensaDelCaso[];
+  onDecidirDefensa: (titulo: string, va: boolean) => Promise<unknown>;
+  faltaDecidir: boolean;
+  /** Respuestas que la conclusión todavía no usó. */
+  sinUsar: number;
+  actualizando: boolean;
+  onActualizar: () => void;
+  /** Puntos de la revisión sin decidir. */
+  sinDecidir: number;
+  onRedactar: () => void;
+  onOtroProblema: (id: string) => void;
+  onPedirPapeles: () => void;
+  avanzando: boolean;
+  error: string | null;
+  recargar: () => Promise<void>;
+  /** Abre los cinco pasos, con todo. */
+  onTodo: (paso?: PasoDeTodo, escritoId?: string) => void;
+  onSalir: () => void;
+}) {
+  const ancha = useEscritorio();
+  const { width } = useWindowDimensions();
+  const letra = useLetra();
+  const { sesion } = useAuth();
+  const desplazable = useRef<ScrollViewInstance>(null);
+  const [elegida, setElegida] = useState<string | null>(null);
+  /** Lo que se dejó sin contestar en esta visita. */
+  const [saltadas, setSaltadas] = useState<string[]>([]);
+  const [vistas, setVistas] = useState<string[]>([]);
+  const [borrador, setBorrador] = useState<Record<string, string>>({});
+  const [forma, setForma] = useState<'escribir' | 'audio' | 'papeles'>('escribir');
+  const [corrigiendo, setCorrigiendo] = useState(false);
+  const [dato, setDato] = useState<number | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [fallo, setFallo] = useState<string | null>(null);
+  const [bajado, setBajado] = useState(false);
+
+  // --- Cómo está el caso ---
+  const hoy = hoyISO();
+  const nombreCliente = datos.cliente?.nombre ?? 'tu cliente';
+  const contraparte = p?.contraparte?.trim() || 'la otra parte';
+  const hijos = comoDecirHijos(p);
+  const respuestas = (datos.respuestas ?? []).filter((r) => r.problema_id === p?.id);
+  const d: DatosEstimado = guardada ? leerEstimado(guardada.respuesta) : ESTIMADO_VACIO;
+  const contexto = { hoy, inicioJuicio, jurisdiccion: provincia };
+  const estimado = que ? estimar(d, que, contexto) : null;
+  const confirmado = !!p && estaConfirmado(p) && (!!p.tablero_estado || armando);
+  const escritos = p ? escritosALaVista(datos.escritos.filter((e) => e.problema_id === p.id), null) : [];
+  const fuentes = datos.fuentes.filter((f) => f.problema_id === p?.id);
+  const conPlata = !!que?.alimentos;
+  const pantallas = pantallasDelCamino({
+    hayProblemas: activos.length > 0 && !analizando,
+    confirmado,
+    gana: conPlata ? { hecha: d.ingreso_otro !== null || saltadas.includes('gana') } : null,
+    gasta: conPlata ? { hecha: d.gastos !== null || saltadas.includes('gasta') } : null,
+    preguntas: p && saber ? preguntasDelCamino(p, saber, vistas, conPlata) : [],
+    listo,
+    montos: que && datos.respuestas ? { hecha: hayElegidos(d.elegidos) || saltadas.includes('montos'), sinAnalisis: true } : liquidacion ? { hecha: saltadas.includes('montos'), sinAnalisis: false } : null,
+    hayEscritos: escritos.length > 0,
+  });
+  const actual = pantallaActual(pantallas, elegida);
+  const lugar = pantallas.indexOf(actual);
+  const redactando = escritos.some((e) => e.estado === 'generando');
+
+  // Los escritos ya listos, con su texto, para leerlos, completarlos y bajarlos.
+  const claveDeEscritos = escritos.map((e) => `${e.id}${e.estado}${e.redactado_at}`).join();
+  const { datos: bajables, error: errorDeEscritos, recargar: recargarEscritos } = useCarga(async () => {
+    const listos = escritos.filter((e) => e.estado === 'listo');
+    if (!p || !sesion || listos.length === 0) return null;
+    const [textos, cargados, guardados] = await Promise.all([Promise.all(listos.map((e) => obtenerEscritoProblema(e.id))), datosParaCompletar(clienteId, p.caso_id, sesion.user.id), datosGuardados(p.id)]);
+    return {
+      cargados,
+      guardados,
+      lista: textos.filter((e): e is EscritoProblema => !!e?.texto).map((e) => ({ escrito: e, texto: textoParaBajar(e, fuentes, cargados, guardados) })),
+    };
+  }, claveDeEscritos);
+  const faltan = [...new Set((bajables?.lista ?? []).filter((x) => !x.escrito.presentado_el).flatMap((x) => pendientesDelTexto(x.texto)))];
+
+  // Cada pantalla arranca desde arriba.
+  const clave = `${actual.id}-${dato}-${redactando}`;
+  useEffect(() => {
+    desplazable.current?.scrollTo({ y: 0, animated: false });
+  }, [clave]);
+
+  // --- Lo que se hace en cada pantalla ---
+  async function hacer(f: () => Promise<unknown>): Promise<boolean> {
+    setGuardando(true);
+    setFallo(null);
+    try {
+      await f();
+      return true;
+    } catch (e) {
+      setFallo(mensajeDe(e));
+      return false;
+    } finally {
+      setGuardando(false);
+    }
+  }
+  const sigue = (salta?: string) => {
+    if (salta) setSaltadas((ya) => [...new Set([...ya, salta])]);
+    setElegida(null);
+  };
+  const volver = () => {
+    setFallo(null);
+    if (dato !== null) return setDato(dato > 0 ? dato - 1 : null);
+    const antes = pantallas.slice(0, lugar).reverse().find((x) => x.tipo !== 'analizando');
+    if (antes) setElegida(antes.id);
+    else onSalir();
+  };
+
+  /** Guarda un número de la cuota y, si el caso lo preguntaba, lo da por contestado. */
+  async function guardarPlata(cual: 'gana' | 'gasta', valor: number) {
+    if (!p) return;
+    const nuevo = { ...d, ...(cual === 'gana' ? { ingreso_otro: valor } : { gastos: valor, rubros: valor === d.gastos ? d.rubros : {} }) };
+    const preguntada = separarPreguntas(p.preguntas).find((q) => (cual === 'gana' ? preguntaLoQueGana(q, p.contraparte) : esPreguntaDeGastos(q)));
+    // Cambió la base de la cuenta: los montos se vuelven a proponer.
+    const sinMontos = { ...nuevo, elegidos: valor === (cual === 'gana' ? d.ingreso_otro : d.gastos) ? d.elegidos : ESTIMADO_VACIO.elegidos };
+    await guardarRespuestas(p.id, [
+      { pregunta: PREGUNTA_ESTIMADO, respuesta: guardarEstimado(sinMontos), origen: 'cliente', duda: null },
+      ...(preguntada ? [{ pregunta: preguntada, respuesta: `${pesos(valor)} por mes, en total.`, origen: 'cliente' as const }] : []),
+    ]);
+    setSaltadas((ya) => ya.filter((x) => x !== 'montos' && x !== cual));
+    setBorrador({});
+    await recargar();
+  }
+
+  async function guardarRespuesta(pregunta: string, respuesta: string | null) {
+    if (!p) return;
+    const opciones = opcionesDe(p.clases_preguntas ?? [], pregunta);
+    const ya = respuestas.find((r) => r.pregunta === pregunta);
+    if (respuesta === null) await guardarRespuestas(p.id, [{ pregunta, respuesta: '', origen: null, sin_dato: true }]);
+    else if (respuesta !== ya?.respuesta) await guardarRespuestas(p.id, [{ pregunta, respuesta, origen: 'cliente', duda: dudaDeLaOpcion(respuesta, opciones) }]);
+    setVistas((v) => (v.includes(pregunta) ? v : [...v, pregunta]));
+    await recargar();
+    // Lo que no coincide con un papel se mira después, sin frenar.
+    if (respuesta !== null && respuesta !== ya?.respuesta) controlar(p.id, pregunta, respuesta, opciones).then((c) => c && recargar());
+  }
+
+  const montoDe = (m: Monto) => borrador[m] ?? (estimado ? conPuntos(String(montosDe(estimado, d.elegidos)[m] ?? '')) : '');
+  const aElegir = (estimado?.estimaciones ?? []).filter((x) => x.rango || x.monto === 'cuota' || x.monto === 'compensacion');
+  const elegidos = { ...ESTIMADO_VACIO.elegidos, ...Object.fromEntries(aElegir.map((x) => [x.monto, numeroDe(montoDe(x.monto))])) };
+
+  const bajar = () =>
+    hacer(async () => {
+      for (const x of bajables?.lista ?? []) await descargarWord(x.escrito.titulo, '', citasEnOrden(x.texto));
+      setBajado(true);
+    });
+
+  const completar = (pendiente: string, valor: string) =>
+    hacer(async () => {
+      if (!p || !bajables) return;
+      for (const x of bajables.lista) {
+        if (x.escrito.presentado_el || !pendientesDelTexto(x.texto).includes(pendiente)) continue;
+        await guardarEscritoProblema(x.escrito.id, { texto: ponerDato(x.texto, pendiente, valor) });
+      }
+      await guardarDatoDelEscrito(p.id, pendiente, valor);
+      setBorrador({});
+      await recargarEscritos();
+    });
+
+  // --- Las pantallas ---
+  const deFondo = confirmado && !actual.hecha ? <DeFondo listo={listo} /> : null;
+
+  function relato(): Vista {
+    if (analizando) return { cuerpo: <><Pregunta ayuda="Saco los hechos y los problemas. Tarda menos de un minuto.">Estoy leyendo el caso</Pregunta><Girando texto="Esta pantalla sigue sola." /></>, principal: null };
+    const nota = audiosPendientes ? 'Esperá a que el audio pase a texto.' : hayMaterial ? creditos(gastoDeDatos(datos.documentos.length).creditos) : 'Contá algo o subí un papel para seguir.';
+    const errorDeLectura = datos.consulta.analisis_estado === 'error' ? datos.consulta.analisis_error : datos.consulta.analisis_estado === 'generando' ? 'La lectura se cortó. Podés pedirla de nuevo.' : datos.consulta.analisis_estado === 'listo' && activos.length === 0 ? 'No surgió ningún problema jurídico. Sumá más datos y probá de nuevo.' : null;
+    return {
+      cuerpo: (
+        <>
+          <Pregunta ayuda="Contalo con tus palabras. No hace falta que esté ordenado.">¿Qué te contó tu cliente?</Pregunta>
+          {errorDeLectura ? <Aviso texto={errorDeLectura} /> : null}
+          {forma === 'audio' ? (
+            <CargarRelato consulta={datos.consulta} audios={datos.audios} texto={texto} onTexto={onTexto} onGuardarTexto={onGuardarTexto} recargar={recargar} />
+          ) : forma === 'papeles' ? (
+            <LosPapeles consultaId={datos.consulta.id} documentos={datos.documentos} papeles={papeles} leido={activos.length > 0} recargar={recargar} />
+          ) : (
+            <TextInput accessibilityLabel="El relato" value={texto} onChangeText={onTexto} onBlur={onGuardarTexto} multiline placeholder="Qué pasó, cuándo, con quién y qué quiere lograr." placeholderTextColor={color.textoAyuda} style={[estilos.campo, { minHeight: altoDelRelato(texto, ancha ? 62 : 34) }]} />
+          )}
+          <View style={{ flexDirection: ancha ? 'row' : 'column', gap: 12 }}>
+            {(
+              [
+                ['escribir', 'editar', 'Escribirlo', null],
+                ['audio', 'microfono', 'Grabar o subir audio', datos.audios.length ? `${datos.audios.length} cargados` : null],
+                ['papeles', 'adjunto', 'Subir papeles', datos.documentos.length ? `${datos.documentos.length} cargados` : null],
+              ] as const
+            )
+              .filter(([id]) => id !== forma)
+              .map(([id, icono, titulo, detalle]) => (
+                <View key={id} style={ancha ? { flex: 1 } : undefined}>
+                  <Renglon icono={icono} titulo={titulo} detalle={detalle} onPress={() => setForma(id)} />
+                </View>
+              ))}
+          </View>
+        </>
+      ),
+      principal: activos.length > 0 ? { titulo: 'Seguir', onPress: () => sigue() } : { titulo: 'Leer el caso', cargando: avanzando, deshabilitado: !hayMaterial || audiosPendientes, onPress: onLeer },
+      otro: activos.length > 0 ? { titulo: 'Leerlo de nuevo', onPress: onLeer } : null,
+      nota,
+    };
+  }
+
+  function entendi(): Vista {
+    const analisis = juntos ? gastoDeAnalisis([activos[0]?.materia]) : gastoDeAnalisis(activos.map((x) => x.materia));
+    return {
+      cuerpo: (
+        <>
+          <Pregunta ayuda={activos.length > 1 ? `Encontré ${activos.length} problemas.` : null}>¿Lo entendí bien?</Pregunta>
+          {corrigiendo
+            ? activos.map((x) => <TarjetaConfirmar key={x.id} p={x} onDescartar={async () => void (await onDescartar(x.id))} onRestaurar={async () => {}} recargar={recargar} />)
+            : activos.map((x) => (
+                <Bloque key={x.id} titulo={x.titulo}>
+                  {x.hechos ? <Text selectable style={estilos.texto}>{x.hechos}</Text> : null}
+                  {x.pretension ? (
+                    <View style={{ flexDirection: 'row', gap: 10, padding: 14, borderRadius: 12, backgroundColor: color.superficie }}>
+                      <Icono nombre="bien" tam={22} tinta={color.okFuerte} />
+                      <Text selectable style={[estilos.texto, { flex: 1 }]}>
+                        <Text style={{ fontWeight: '700' }}>Lo que quiere: </Text>
+                        {x.pretension}
+                      </Text>
+                    </View>
+                  ) : null}
+                </Bloque>
+              ))}
+          {activos.length > 1 ? (
+            <Selector
+              etiqueta="¿Cómo los trabajamos?"
+              opciones={[
+                { valor: 'juntos', etiqueta: 'Juntos' },
+                { valor: 'separados', etiqueta: 'Cada uno por separado' },
+              ]}
+              valor={juntos ? 'juntos' : 'separados'}
+              onCambio={(v) => v && onJuntos(v === 'juntos')}
+            />
+          ) : null}
+          <ProvinciaDelCaso consulta={datos.consulta} delExpediente={datos.delExpediente} onCambio={onProvincia} />
+        </>
+      ),
+      principal: confirmado ? { titulo: 'Seguir', onPress: () => sigue() } : { titulo: 'Sí, es así', cargando: avanzando || pidiendo, onPress: onConfirmar },
+      otro: { titulo: corrigiendo ? 'Terminar de corregir' : 'Corregir', onPress: () => setCorrigiendo(!corrigiendo) },
+      nota: confirmado ? null : `Al confirmar busco normas y fallos. ${creditos(analisis.creditos)}`,
+    };
+  }
+
+  function plata(cual: 'gana' | 'gasta'): Vista {
+    const cargado = cual === 'gana' ? d.ingreso_otro : d.gastos;
+    const valor = borrador[cual] ?? (cargado ? conPuntos(String(Math.round(cargado))) : '');
+    const n = numeroDe(valor);
+    const guardar = () => n && hacer(() => guardarPlata(cual, n)).then((bien) => bien && sigue());
+    return {
+      cuerpo: (
+        <>
+          {deFondo}
+          <Pregunta ayuda={cual === 'gana' ? 'Sirve para calcular la cuota. Alcanza con lo que te contaron: en la demanda va como una estimación.' : 'Comida, escuela, ropa, salud y lo demás. Alcanza con el total.'}>
+            {cual === 'gana' ? `¿Cuánto gana ${contraparte} por mes?` : `¿Cuánto cuesta${hijos === 'los hijos' ? 'n' : ''} ${hijos} por mes?`}
+          </Pregunta>
+          <Plata key={cual} solo etiqueta={cual === 'gana' ? 'Lo que gana por mes, en pesos' : 'Lo que cuestan por mes, en pesos'} valor={valor} onCambio={(t) => setBorrador({ ...borrador, [cual]: t })} onListo={guardar} />
+        </>
+      ),
+      principal: { titulo: 'Seguir', cargando: guardando, deshabilitado: !n, onPress: guardar },
+      otro: { titulo: 'No lo sé', onPress: () => sigue(cual) },
+      nota: lugarDeLaPregunta(pantallas, cual),
+    };
+  }
+
+  function pregunta(q: string): Vista {
+    const clase = claseDe(p?.clases_preguntas ?? [], q);
+    const opciones = opcionesDe(p?.clases_preguntas ?? [], q);
+    const ya = respuestas.find((r) => r.pregunta === q);
+    const valor = borrador[q] ?? ya?.respuesta ?? '';
+    const { opcion, detalle } = partirRespuesta(valor, opciones);
+    const poner = (t: string) => setBorrador({ ...borrador, [q]: t });
+    const seguir = (t: string | null) => hacer(() => guardarRespuesta(q, t)).then((bien) => bien && sigue());
+    return {
+      cuerpo: (
+        <>
+          {deFondo}
+          <Pregunta ayuda={clase?.porque}>{q}</Pregunta>
+          {clase?.decide ? (
+            <Text style={estilos.texto}>
+              <Text style={{ fontWeight: '700' }}>Qué cambia: </Text>
+              {clase.decide}
+            </Text>
+          ) : null}
+          {opciones.length ? (
+            <View style={{ gap: 10 }}>
+              {opciones.map((o) => (
+                <Renglon key={o.texto} titulo={o.texto} elegido={opcion?.texto === o.texto} onPress={() => poner(unirRespuesta(o.texto, detalle))} />
+              ))}
+            </View>
+          ) : null}
+          <TextInput accessibilityLabel={opciones.length ? `Detalle: ${q}` : q} value={detalle} onChangeText={(t) => poner(unirRespuesta(opcion?.texto ?? null, t))} multiline maxLength={4800} placeholder={opciones.length ? 'Algo para agregar (optativo)' : 'Escribí la respuesta'} placeholderTextColor={color.textoAyuda} style={[estilos.campo, { minHeight: opciones.length ? 64 : 120 }]} />
+        </>
+      ),
+      principal: { titulo: 'Seguir', cargando: guardando, deshabilitado: !valor.trim(), onPress: () => void seguir(valor.trim()) },
+      otro: { titulo: 'No lo sé', onPress: () => void seguir(null) },
+      nota: lugarDeLaPregunta(pantallas, actual.id),
+    };
+  }
+
+  function montos(): Vista {
+    if (!que || !estimado) return { cuerpo: <><Pregunta>{liquidacion?.titulo ?? 'Los montos'}</Pregunta>{liquidacion?.contenido}</>, principal: { titulo: 'Seguir', onPress: () => sigue('montos') }, nota: liquidacion?.hecha ? null : 'Podés seguir sin cargarla.' };
+    const leido = guardada?.duda?.startsWith(SIN_REVISAR);
+    const avisos = avisosDeMontos(d, elegidos, estimado);
+    return {
+      cuerpo: (
+        <>
+          {deFondo}
+          <Pregunta>¿Cuánto pedimos?</Pregunta>
+          {leido ? (
+            <Bloque>
+              <Text style={estilos.texto}>
+                Lo leí en el caso: {[d.ingreso_otro ? `${contraparte} gana ${pesos(d.ingreso_otro)}` : '', d.gastos ? `${hijos} cuesta${hijos === 'los hijos' ? 'n' : ''} ${pesos(d.gastos)} por mes` : ''].filter(Boolean).join(' y ') || 'algunos datos'}. Revisalo antes de seguir.
+              </Text>
+              <View style={{ flexDirection: 'row' }}>
+                <Boton titulo="Corregirlo" variante="secundario" chico onPress={() => setElegida('gana')} />
+              </View>
+            </Bloque>
+          ) : null}
+          {aElegir.map((x) => (
+            <Bloque key={x.monto} titulo={x.titulo}>
+              <Plata chico etiqueta={`Voy a pedir: ${x.titulo}`} valor={montoDe(x.monto)} onCambio={(t) => setBorrador({ ...borrador, [x.monto]: t })} />
+              <Text style={estilos.nota}>
+                {x.rango
+                  ? `${x.propuesto !== null && montoDe(x.monto) === conPuntos(String(x.propuesto)) ? 'Es lo que te propongo. ' : ''}La cuenta va de ${pesos(x.rango[0])} a ${pesos(x.rango[1])}.`
+                  : `Para proponerte un número falta ${x.falta.join(' y ')}. Podés dejarlo vacío: queda marcado en el escrito.`}
+              </Text>
+            </Bloque>
+          ))}
+          {avisos.map((a) => (
+            <Aviso key={a} texto={a} />
+          ))}
+          <Plegado titulo="Ver cómo sale la cuenta">
+            {aElegir.map((x) => (
+              <Bloque key={x.monto} titulo={x.titulo}>
+                {x.cuentas.map((c) => (
+                  <View key={c.titulo} style={{ gap: 2 }}>
+                    <Text style={[estilos.texto, { fontWeight: '600' }]}>{c.titulo}</Text>
+                    {c.filas.map((f) => (
+                      <Text key={f.nombre} style={estilos.texto}>
+                        {f.nombre}: {pesos(f.monto)}
+                      </Text>
+                    ))}
+                    {c.nota ? <Text style={estilos.nota}>{c.nota}</Text> : null}
+                  </View>
+                ))}
+                <Text style={estilos.nota}>{x.norma}</Text>
+                {x.fallos.map((f) => (
+                  <Pressable key={f.url} accessibilityRole="link" onPress={() => Linking.openURL(f.url)}>
+                    <Text style={[estilos.nota, { color: color.primario, textDecorationLine: 'underline' }]}>{f.nombre}</Text>
+                  </Pressable>
+                ))}
+              </Bloque>
+            ))}
+          </Plegado>
+        </>
+      ),
+      principal: {
+        titulo: hayElegidos(elegidos) ? 'Seguir con estos montos' : 'Seguir sin montos',
+        cargando: guardando,
+        onPress: () => {
+          if (!hayElegidos(elegidos)) return sigue('montos');
+          hacer(async () => {
+            await guardarRespuestas(p!.id, [{ pregunta: PREGUNTA_ESTIMADO, respuesta: guardarEstimado({ ...d, elegidos }), origen: 'cliente', duda: null }]);
+            setBorrador({});
+            await recargar();
+          }).then((bien) => bien && sigue());
+        },
+      },
+      nota: 'Los podés cambiar después.',
+    };
+  }
+
+  function analizandoVista(): Vista {
+    return {
+      cuerpo: (
+        <>
+          <Pregunta ayuda="Ya no tenés nada más para contestar. Cuando termine, te digo qué conviene presentar.">Estoy buscando normas y fallos</Pregunta>
+          {p && (errorDelTablero(p, ahora) || avanceDelTablero(p, ahora)) ? <EstadoDelArmado p={p} ahora={ahora} pidiendo={pidiendo} onReintentar={onReintentar} /> : <Girando texto="Esta pantalla sigue sola." />}
+        </>
+      ),
+      principal: null,
+    };
+  }
+
+  function plan(): Vista {
+    if (!p) return { cuerpo: null, principal: null };
+    const reclamos = leerReclamos(p.reclamos)?.lista ?? [];
+    const conviene = (n: string) => reclamos.find((r) => r.nombre === n)?.conviene;
+    const base = fuentes.filter((f) => f.posicion !== 'en_contra' && fueLeida(f)).slice(0, 5);
+    const sinElegir = pasosEnOrden(ordenarQueHacer(p, hoy)).map((x) => x.paso).filter((x) => x.opciones.length > 0 && !x.elegida);
+    const gasto = camino && redaccion ? gastoDeEscrito(camino.escrito, redaccion.titulo, p.materia, salen?.length) : null;
+    const puedeUna = !!salen && !!camino;
+    return {
+      cuerpo: (
+        <>
+          <Pregunta ayuda={salen ? 'Los alimentos van aparte porque no se acumulan a otra pretensión (CCyC, art. 543).' : camino && redaccion ? camino.paso : 'Hay más de un camino y la decisión es tuya.'}>
+            {salen ? 'Conviene presentar dos demandas' : redaccion ? `Conviene preparar: ${redaccion.titulo.charAt(0).toLowerCase()}${redaccion.titulo.slice(1)}` : '¿Cómo seguimos?'}
+          </Pregunta>
+          {salen ? (
+            <View style={{ flexDirection: ancha ? 'row' : 'column', gap: 14 }}>
+              {salen.map((s, i) => (
+                <View key={s.van.join()} style={ancha ? { flex: 1 } : undefined}>
+                  <Bloque titulo={`${i + 1}. ${enFrase(s.van)}`}>
+                    {s.van.map((n) => (conviene(n) ? <Text key={n} style={estilos.nota}>{conviene(n)}</Text> : null))}
+                  </Bloque>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          {!redaccion ? sinElegir.slice(0, 1).map((x) => <Opciones key={x.paso} paso={x} onElegir={(o) => onElegirOpcion(x.paso, o)} />) : null}
+          {!redaccion && sinElegir.length === 0 ? <Renglon icono="carpeta" titulo="Ver lo que conviene hacer" detalle="El análisis no propuso un escrito" accion="Abrir" onPress={() => onTodo(4)} /> : null}
+          {porDecidir.map((x) => (
+            <Bloque key={x.titulo}>
+              <DecidirDefensa defensa={x} onDecidir={onDecidirDefensa} />
+            </Bloque>
+          ))}
+          {p.riesgos[0] ? (
+            <View style={{ flexDirection: 'row', gap: 12, padding: 18, borderRadius: 14, backgroundColor: color.urgenteSuave }}>
+              <Icono nombre="alerta" tam={22} tinta={color.urgente} />
+              <Text selectable style={[estilos.texto, { flex: 1, color: color.urgente }]}>
+                <Text style={{ fontWeight: '700' }}>Lo más flojo: </Text>
+                {p.riesgos[0]}
+              </Text>
+            </View>
+          ) : null}
+          {sinUsar > 0 ? <Renglon icono="reiterar" titulo="Revisar el consejo con lo que contestaste" detalle={`Optativo: el escrito ya usa tus respuestas. ${creditos(GASTOS.conclusion.creditos)}`} accion="Revisar" ocupado={actualizando} onPress={onActualizar} /> : null}
+          <View>
+            {base.length ? (
+              <Plegado titulo="Ver en qué se basa">
+                <Bloque>
+                  {base.map((f) => (
+                    <View key={f.id}>
+                      <Text selectable style={[estilos.texto, { fontWeight: '600' }]}>{f.cita}</Text>
+                      {f.por_que ? <Text selectable style={estilos.nota}>{f.por_que}</Text> : null}
+                    </View>
+                  ))}
+                  <Renglon titulo="Ver todo el análisis" accion="Abrir" onPress={() => onTodo(4)} />
+                </Bloque>
+              </Plegado>
+            ) : null}
+            {camino ? (
+              <Plegado titulo="Prefiero hacer otra cosa">
+                <View style={{ gap: 10 }}>
+                  {puedeUna ? <Renglon titulo="Una sola demanda, con todo" detalle="El juez puede pedir que separes los alimentos" onPress={() => onCamino({ ...camino, unoSolo: true })} /> : null}
+                  {camino.unoSolo ? <Renglon titulo="Dos demandas" detalle="Los alimentos, aparte" onPress={() => onCamino({ ...camino, unoSolo: undefined })} /> : null}
+                  {p.lado !== 'administracion' && camino.escrito !== 'carta-documento' ? <Renglon titulo="Primero, una carta documento" onPress={() => onCamino({ escrito: 'carta-documento', paso: 'Carta documento o telegrama' })} /> : null}
+                  <Renglon titulo="Ver todos los caminos" accion="Abrir" onPress={() => onTodo(4)} />
+                </View>
+              </Plegado>
+            ) : null}
+          </View>
+        </>
+      ),
+      principal: escritos.length
+        ? { titulo: 'Seguir', onPress: () => sigue() }
+        : { titulo: salen ? 'Redactar las dos' : 'Redactar', cargando: avanzando, deshabilitado: !redaccion || faltaDecidir || actualizando, onPress: onRedactar },
+      otro: escritos.length && redaccion ? { titulo: 'Redactar de nuevo', onPress: () => { setElegida(null); onRedactar(); } } : null,
+      nota: faltaDecidir ? 'Decidí arriba si planteás la defensa.' : [gasto ? creditos(gasto.creditos) : '', sinDecidir ? `${sinDecidir === 1 ? 'Queda 1 punto' : `Quedan ${sinDecidir} puntos`} sin decidir: ${sinDecidir === 1 ? 'va marcado' : 'van marcados'} en el escrito.` : ''].filter(Boolean).join(' '),
+    };
+  }
+
+  function listoVista(): Vista {
+    const varios = escritos.length > 1;
+    const conError = escritos.find((e) => e.estado === 'error');
+    if (redactando) return { cuerpo: <><Pregunta ayuda="Tarda de uno a cuatro minutos. Podés salir: sigue sola.">{varios ? 'Estoy redactando tus escritos' : 'Estoy redactando'}</Pregunta><Girando texto="Esta pantalla sigue sola." /></>, principal: null };
+    if (dato !== null && faltan.length) {
+      const q = faltan[Math.min(dato, faltan.length - 1)];
+      const propuesta = bajables ? propuestaPara(q, bajables.cargados) || loGuardado(q, bajables.guardados) : '';
+      const valor = borrador[q] ?? propuesta;
+      const ultimo = dato >= faltan.length - 1;
+      return {
+        cuerpo: (
+          <>
+            <Pregunta ayuda="Lo escribís una vez y se pone en todos los escritos del caso.">{`${q.charAt(0).toUpperCase()}${q.slice(1)}`}</Pregunta>
+            <TextInput key={q} accessibilityLabel={q} value={valor} onChangeText={(t) => setBorrador({ [q]: t })} autoFocus={ancha} style={[estilos.campo, { fontSize: 20 }]} />
+          </>
+        ),
+        principal: {
+          titulo: 'Seguir',
+          cargando: guardando,
+          deshabilitado: !valor.trim(),
+          // Al completarlo sale de la lista: el que sigue queda en el mismo lugar.
+          onPress: () => void completar(q, valor.trim()).then((bien) => bien && ultimo && setDato(null)),
+        },
+        otro: { titulo: 'No lo tengo', onPress: () => { setBorrador({}); setDato(ultimo ? null : dato + 1); } },
+        nota: faltan.length === 1 ? 'Es el último' : `Faltan ${faltan.length} datos`,
+      };
+    }
+    const presentados = escritos.length > 0 && escritos.every((e) => !!e.presentado_el);
+    const porPedir = p ? documentosPendientes(p).length : 0;
+    const otros = activos.filter((x) => x.id !== p?.id && !datos.escritos.some((e) => e.problema_id === x.id));
+    return {
+      cuerpo: (
+        <>
+          <Pregunta ayuda={presentados ? 'Cuando haya una novedad, contala y te digo cómo sigue.' : faltan.length ? 'Lo que falta va marcado en amarillo: lo completás acá o directamente en Word.' : 'Leelo entero antes de firmar.'}>
+            {presentados ? 'Ya está presentado' : bajado ? (varios ? 'Bajaste los dos Word' : 'Bajaste el Word') : varios ? (escritos.length === 2 ? 'Tus dos escritos están listos' : 'Tus escritos están listos') : 'Tu escrito está listo'}
+          </Pregunta>
+          {errorDeEscritos ? <Aviso texto={errorDeEscritos} /> : null}
+          {conError ? <Aviso texto={`No se pudo redactar «${conError.titulo}». Abrilo para probar de nuevo.`} /> : null}
+          <View style={{ gap: 10 }}>
+            {escritos.map((e) => (
+              <Renglon key={e.id} icono="documento" titulo={e.titulo} hecho={!!e.presentado_el} accion={e.estado === 'error' ? 'Abrir' : 'Leer'} onPress={() => onTodo(5, e.id)} />
+            ))}
+          </View>
+          {presentados ? (
+            <Renglon icono="novedades" titulo="Contar qué pasó" accion="Abrir" onPress={() => onTodo(5, escritos[0].id)} />
+          ) : (
+            <>
+              <Subtitulo>Para mejorarlo, si querés</Subtitulo>
+              <View style={{ gap: 10 }}>
+                <Renglon icono="editar" hecho={!faltan.length} titulo={faltan.length ? `Completar ${faltan.length} ${faltan.length === 1 ? 'dato' : 'datos'}` : 'Datos completos'} detalle={faltan.length ? 'Se preguntan de a uno' : null} accion={faltan.length ? 'Completar' : undefined} ocupado={!bajables && !errorDeEscritos && !conError} onPress={() => faltan.length && setDato(0)} />
+                {porPedir || p?.mensaje_cliente_at ? <Renglon icono="mensaje" hecho={!!p?.mensaje_cliente_at} titulo={p?.mensaje_cliente_at ? 'Ya le pediste los papeles' : `Pedirle ${porPedir} ${porPedir === 1 ? 'papel' : 'papeles'} a ${nombreCliente}`} detalle={p?.mensaje_cliente_at ? 'Cuando conteste, cargalo acá' : 'En un solo mensaje, ya escrito'} accion="Abrir" onPress={() => (p?.mensaje_cliente_at ? onTodo(3) : onPedirPapeles())} /> : null}
+                <Renglon icono="ia" titulo="Buscar por dónde lo atacarían" detalle="Avisos y lectura crítica, dentro del escrito" accion="Abrir" onPress={() => onTodo(5, escritos[0]?.id)} />
+              </View>
+            </>
+          )}
+          {otros.map((x) => (
+            <Renglon key={x.id} icono="judicial" titulo={`Seguir con: ${x.titulo}`} accion="Seguir" onPress={() => onOtroProblema(x.id)} />
+          ))}
+        </>
+      ),
+      principal: { titulo: varios ? (escritos.length === 2 ? 'Bajar los dos Word' : 'Bajar los Word') : 'Bajar el Word', icono: 'bajar', cargando: guardando, deshabilitado: !bajables?.lista.length, onPress: () => void bajar() },
+      otro: presentados || !bajado ? null : { titulo: 'Marcar como presentado', onPress: () => onTodo(5, escritos[0].id) },
+      nota: 'No usa créditos.',
+    };
+  }
+
+  const vista: Vista =
+    actual.tipo === 'relato' ? relato()
+    : actual.tipo === 'entendi' ? entendi()
+    : actual.tipo === 'gana' || actual.tipo === 'gasta' ? plata(actual.tipo)
+    : actual.tipo === 'pregunta' ? pregunta(actual.pregunta!)
+    : actual.tipo === 'montos' ? montos()
+    : actual.tipo === 'analizando' ? analizandoVista()
+    : actual.tipo === 'plan' ? plan()
+    : listoVista();
+
+  // --- La hoja del costado ---
+  const conHoja = width >= 1100;
+  const nuevo = (ids: string[]) => ids.includes(pantallas[lugar - 1]?.id ?? '');
+  const primero = bajables?.lista[0];
+  const partesDeLaHoja: ParteDeLaHoja[] = [
+    { trozos: p ? [{ texto: `${nombreCliente}, por derecho propio, me presento y digo:`, nuevo: actual.tipo === 'entendi' }] : null, barras: [100, 72] },
+    {
+      titulo: 'Objeto',
+      trozos: p?.pretension ? [{ texto: p.pretension, nuevo: actual.tipo === 'entendi' }, ...(d.elegidos.cuota ? [{ texto: ` Pido una cuota de ${pesos(d.elegidos.cuota)} por mes.`, nuevo: nuevo(['montos']) }] : []), ...(d.elegidos.compensacion ? [{ texto: ` La compensación se estima en ${pesos(d.elegidos.compensacion)}.`, nuevo: nuevo(['montos']) }] : [])] : null,
+      barras: [100, 70],
+    },
+    {
+      titulo: 'Hechos',
+      trozos: p?.hechos ? [{ texto: p.hechos, nuevo: actual.tipo === 'entendi' }, ...(d.ingreso_otro ? [{ texto: ` Se estima que ${contraparte} gana ${pesos(d.ingreso_otro)} por mes.`, nuevo: nuevo(['gana']) }] : []), ...(d.gastos ? [{ texto: ` Los gastos ${hijos === 'los hijos' ? 'de los hijos' : hijos === 'la hija' ? 'de la hija' : 'del hijo'} son de ${pesos(d.gastos)} por mes.`, nuevo: nuevo(['gasta']) }] : [])] : null,
+      barras: [100, 94, 100, 48],
+    },
+    { titulo: 'Derecho', trozos: listo && fuentes.length ? [{ texto: `${fuentes.filter((f) => f.posicion !== 'en_contra' && fueLeida(f)).slice(0, 4).map((f) => f.cita).join('; ')}.`, nuevo: actual.tipo === 'plan' }] : null, barras: [100, 88, 62] },
+    { titulo: 'Prueba', trozos: null, barras: [100, 80, 92, 40] },
+  ];
+  const encabezado = p ? (listo && redaccion ? redaccion.titulo : p.titulo) : null;
+
+  const etapa = etapaDe(actual.tipo);
+  const margen = ancha ? 40 : 18;
+  const pastilla = (icono: NombreIcono, titulo: string, onPress: () => void) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={titulo} onPress={onPress} style={({ pressed }) => ({ minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: ancha ? 16 : 12, borderRadius: 999, borderWidth: 1, borderColor: '#DBE3EE', backgroundColor: pressed ? color.primarioSuave : color.superficie })}>
+      <Icono nombre={icono} tam={18} tinta={color.textoSuave} />
+      {ancha ? <Text style={{ fontSize: 15, fontWeight: '600', color: color.textoSuave }}>{titulo}</Text> : null}
+    </Pressable>
+  );
+  const boton = vista.principal;
+
+  return (
+    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: color.superficie }}>
+      {conHoja ? (
+        <View style={[{ width: '38%', maxWidth: 560, padding: 36, paddingBottom: 0, gap: 24, overflow: 'hidden', backgroundColor: noche.fondo }, { [Platform.OS === 'web' ? 'backgroundImage' : 'experimental_backgroundImage']: 'linear-gradient(160deg, #1E3A8A, #0F172A 75%)' } as object]}>
+          <View style={{ gap: 4 }}>
+            <Text style={{ fontSize: 14, color: noche.texto }}>{datos.cliente?.nombre}</Text>
+            <Text numberOfLines={2} style={[letra.titulo, { fontSize: 24, lineHeight: 29, color: '#FFFFFF' }]}>{datos.consulta.titulo}</Text>
+          </View>
+          <HojaEnVivo encabezado={encabezado} partes={partesDeLaHoja} texto={actual.tipo === 'listo' ? (primero?.texto ?? null) : null} dos={actual.tipo === 'listo' ? escritos.length > 1 : !!salen && actual.tipo === 'plan'} />
+        </View>
+      ) : null}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: margen, paddingTop: ancha ? 20 : 12 }}>
+          {pastilla('volver', 'Volver', volver)}
+          <View accessibilityLabel={`Etapa ${etapa + 1} de 3: ${ETAPAS[etapa]}`} accessible style={{ flexDirection: 'row', alignItems: 'center', gap: ancha ? 12 : 8 }}>
+            {ETAPAS.map((x, i) => (
+              <View key={x} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                <View style={[{ width: 10, height: 10, borderRadius: 5, backgroundColor: i < etapa ? color.okFuerte : i === etapa ? color.primario : '#CBD5E1' }, i === etapa && { boxShadow: '0 0 0 5px #DBEAFE' }]} />
+                <Text style={{ fontSize: ancha ? 15 : 13, fontWeight: i === etapa ? '700' : '400', color: i === etapa ? color.primario : color.textoAyuda }}>{x}</Text>
+              </View>
+            ))}
+          </View>
+          {pastilla('carpeta', 'Todo el caso', () => onTodo())}
+        </View>
+        <ScrollView ref={desplazable} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: ancha ? 'center' : 'flex-start', paddingHorizontal: margen, paddingVertical: 28 }} keyboardShouldPersistTaps="handled">
+          <View style={{ width: '100%', maxWidth: 600, alignSelf: 'center', gap: 22 }}>
+            {error || fallo ? <Aviso texto={(error ?? fallo)!} /> : null}
+            {vista.cuerpo}
+          </View>
+        </ScrollView>
+        {boton || vista.otro ? (
+          <View style={{ paddingHorizontal: margen, paddingTop: 14, paddingBottom: ancha ? 28 : 14, borderTopWidth: ancha ? 0 : 1, borderTopColor: color.borde }}>
+            <View style={{ width: '100%', maxWidth: 600, alignSelf: 'center', flexDirection: ancha ? 'row' : 'column-reverse', alignItems: ancha ? 'center' : 'stretch', gap: ancha ? 14 : 8 }}>
+              <View style={{ flex: ancha ? 1 : undefined, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>{vista.nota ? <Text style={estilos.nota}>{vista.nota}</Text> : null}</View>
+                {vista.otro ? (
+                  <Pressable accessibilityRole="button" disabled={guardando || avanzando} onPress={vista.otro.onPress} style={({ pressed }) => ({ minHeight: 48, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 10, backgroundColor: pressed ? color.primarioSuave : 'transparent' })}>
+                    <Text style={{ fontSize: 16, fontWeight: '600', color: color.primario }}>{vista.otro.titulo}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              {boton ? <BotonGrande {...boton} /> : null}
+            </View>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function BotonGrande({ titulo, icono, cargando, deshabilitado, onPress }: Destacado) {
+  const inactivo = !!deshabilitado || !!cargando;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: inactivo, busy: !!cargando }}
+      disabled={inactivo}
+      onPress={onPress}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 28, borderRadius: 14, backgroundColor: hovered && !inactivo ? '#1D4ED8' : color.primario },
+        deshabilitado && !cargando ? { backgroundColor: '#CBD5E1' } : { boxShadow: '0 10px 24px rgba(30, 58, 138, 0.28)' },
+        pressed && { opacity: 0.85 },
+      ]}>
+      <Text style={{ fontSize: 18, fontWeight: '700', color: deshabilitado && !cargando ? color.textoSuave : '#FFFFFF' }}>{cargando ? 'Un momento…' : titulo}</Text>
+      {cargando || !icono ? null : <Icono nombre={icono} tam={20} tinta={deshabilitado ? color.textoSuave : '#FFFFFF'} />}
+    </Pressable>
+  );
+}
