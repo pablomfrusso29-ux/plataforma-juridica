@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { PREGUNTA_ESTIMADO as CLAVE } from '../../supabase/functions/_shared/estimado';
 import { puntosDeRevision } from '../../supabase/functions/_shared/revision';
 import {
+  cuotaQueYaPaga,
   avisoDeCambios, avisosDeMontos, claveDeMontos, constanciaDeAviso, estimadoDeLaIA, estimar, ESTIMADO_VACIO, guardarEstimado, leerEdades, leerEstimado,
   mensajeDeMontos, mesesEntre, montosDe, montosSinElegir, gastosParaLaDemanda, queSeEstima, SIN_ELEGIR, sinDetallar, textoDeMontos, type DatosEstimado, type Estimado, type Monto,
 } from './estimado';
@@ -222,4 +223,18 @@ test('avisa si cuota y reembolso cargan partes distintas y si pagó más de lo q
   assert.match(texto, /No incluye la vivienda/);
   const parejo = { ...con, ingreso_cliente: 3_000_000, elegidos: { ...con.elegidos, reembolso: null } };
   assert.doesNotMatch(avisosDeMontos(parejo, parejo.elegidos, estimar(parejo, TODO, c)).join('\n'), /misma proporción|con qué lo pagó/);
+});
+
+test('no se propone menos de lo que ya paga', () => {
+  const hechos = 'Los hijos viven con la cliente. Desde que se fue, les pasa 500000 pesos por mes por transferencia. La cliente paga $ 300.000 por mes del crédito.';
+  const p = { hechos };
+  assert.equal(cuotaQueYaPaga(p, []), 500_000);
+  assert.equal(cuotaQueYaPaga(p, [{ pregunta: '¿Cuánto le pasa por mes, en pesos?', respuesta: '450.000 pesos' }]), 450_000);
+  assert.equal(cuotaQueYaPaga({ ...p, hechos: 'La cliente les pasa 200000 por mes.' }, null), null);
+  assert.equal(cuotaQueYaPaga({ ...p, hechos: 'Les pasa 200000 por mes. Después dice que pasa 300000 por mes.' }, null), null);
+  const con = (pagaHoy: number | null) => de(estimar({ ...caso, ingreso_otro: 1_400_000 }, TODO, { ...c, pagaHoy }), 'cuota');
+  assert.equal(con(500_000).propuesto, 500_000);
+  assert.equal(con(500_000).yaPaga, 500_000);
+  assert.equal(con(100_000).propuesto, 280_000);
+  assert.equal(con(null).propuesto, 280_000);
 });

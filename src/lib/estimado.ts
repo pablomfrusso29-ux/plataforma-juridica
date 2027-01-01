@@ -89,13 +89,15 @@ export type Estimacion = {
   rango: [number, number] | null;
   /** Lo que propone la app; null si lo tiene que elegir el abogado. */
   propuesto: number | null;
+  /** Si lo propuesto es lo que ya paga, porque la cuenta da menos. */
+  yaPaga?: number | null;
   cuentas: Cuenta[];
   falta: string[];
   norma: string;
   fallos: Fallo[];
 };
 export type Estimado = { estimaciones: Estimacion[]; avisos: string[] };
-export type Contexto = { hoy: string; /** Del expediente, si ya se inició. */ inicioJuicio?: string; jurisdiccion: string };
+export type Contexto = { hoy: string; /** Del expediente, si ya se inició. */ inicioJuicio?: string; jurisdiccion: string; /** Lo que ya pasa por mes para los hijos, según el caso. */ pagaHoy?: number | null };
 
 const redondo = (n: number) => Math.round(n);
 const suma = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -107,7 +109,25 @@ export function mesesEntre(a: string, b: string): number {
 }
 const cantidad = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
-function alimentos(d: DatosEstimado, { jurisdiccion }: Contexto): Estimacion[] {
+/** Lo que la otra parte ya pasa por mes para los hijos, si lo dice el relato o una respuesta. Null si no se dijo o si se dijeron dos montos. */
+export function cuotaQueYaPaga(p: Pick<Problema, 'hechos'>, respuestas: Pick<RespuestaProblema, 'pregunta' | 'respuesta'>[] | null | undefined): number | null {
+  const pasa = /\b(?:pasa|transfiere|deposita|aporta)\b/i;
+  const mes = /por mes|mensual|cada mes|todos los meses/i;
+  const otraCosa = /\b(?:cliente|abuel[oa]s?|alquiler|crédito|préstamo|hipoteca|tarjeta)\b/i;
+  const enPesos = (t: string) => [...t.matchAll(/\d{1,3}(?:\.\d{3})+|\d{5,}/g)].map((x) => Number(x[0].replace(/\./g, '')));
+  const montos = (t: string, contexto = t) => (pasa.test(contexto) && mes.test(contexto) && !otraCosa.test(contexto) ? enPesos(t) : []);
+  const contestado = (respuestas ?? []).flatMap((r) => (r.respuesta ? montos(r.respuesta!, r.pregunta ?? '') : []));
+  const dichos = new Set(contestado.length ? contestado : (p.hechos ?? '').split(/\.\s|\n|;/).flatMap((f) => montos(f)));
+  return dichos.size === 1 ? [...dichos][0] : null;
+}
+
+/** El cliente ya cobra y dijo que ahora no quiere reclamar los alimentos: no se le arma esa demanda. */
+export function dejaLosAlimentos(p: Pick<Problema, 'hechos' | 'pretension'>): boolean {
+  const frases = [p.pretension, p.hechos].join('\n').split(/\.\s|\n|;/).filter((f) => /\bno (?:lo |la |los )?quiere (?:discutir|reclamar|pedir|tocar|cambiar|pelear)/i.test(f));
+  return frases.some((f) => /\baliment|\bcuota/i.test(f)) || (cuotaQueYaPaga(p, null) !== null && frases.some((f) => /\bmonto|\bplata|\bdinero/i.test(f)));
+}
+
+function alimentos(d: DatosEstimado, { jurisdiccion, pagaHoy }: Contexto): Estimacion[] {
   const zona = jurisdiccion === 'tdf';
   const canasta = suma(d.edades.map(canastaDe));
   const conZona = redondo(canasta * (zona ? ZONA : 1));
@@ -132,7 +152,11 @@ function alimentos(d: DatosEstimado, { jurisdiccion }: Contexto): Estimacion[] {
   const sinIngreso: Cuenta[] = canasta ? [{ titulo: 'Sin saber cuánto gana', filas: [{ nombre: 'La mitad de la canasta', monto: mitad, fuerte: true }], nota: 'Es un piso para empezar. Con el ingreso se pasa a un porcentaje.' }] : [];
   const falta = [...faltaIngreso, ...(d.edades.length ? [] : ['la edad de los hijos'])];
   const rango = (ps: number[]): [number, number] | null => (ingreso ? [parte(ps[0]), parte(ps[ps.length - 1])] : canasta ? [mitad, Math.max(mitad, d.gastos ?? 0)] : null);
-  const propuesto = ingreso ? parte(20) : canasta ? mitad : null;
+  const segunCuenta = ingreso ? parte(20) : canasta ? mitad : null;
+  // Pedir menos de lo que ya paga empeora al cliente.
+  const sigue = pagaHoy && pagaHoy > (segunCuenta ?? 0) ? pagaHoy : null;
+  const propuesto = sigue ?? segunCuenta;
+  const yaPaga: Cuenta[] = pagaHoy ? [{ titulo: 'Lo que ya paga', filas: [{ nombre: 'Por mes, según el caso', monto: pagaHoy, fuerte: !!sigue }], nota: sigue ? 'Es más que lo que da la cuenta: se propone mantenerlo, para no pedir menos de lo que hoy reciben.' : undefined }] : [];
   const definitiva = tope === 40 ? [20, 30, 40] : [20, 25, 30];
   return [
     {
@@ -140,7 +164,8 @@ function alimentos(d: DatosEstimado, { jurisdiccion }: Contexto): Estimacion[] {
       titulo: 'Cuota alimentaria, por mes',
       rango: rango(definitiva),
       propuesto,
-      cuentas: [...(ingreso ? [{ titulo: deQue, filas: porcentajes(definitiva), nota: tope === 40 ? 'El 40% se encontró en un fallo para dos hijos.' : 'Para un solo hijo, el más alto que se encontró es del 30%.' }] : sinIngreso), ...control],
+      yaPaga: sigue,
+      cuentas: [...yaPaga, ...(ingreso ? [{ titulo: deQue, filas: porcentajes(definitiva), nota: tope === 40 ? 'El 40% se encontró en un fallo para dos hijos.' : 'Para un solo hijo, el más alto que se encontró es del 30%.' }] : sinIngreso), ...control],
       falta,
       norma: 'CCyC, arts. 658, 659 y 660. La ley no fija un porcentaje: cuentan lo que puede pagar uno y lo que necesita el otro.',
       fallos: FALLOS_CUOTA,
@@ -150,7 +175,9 @@ function alimentos(d: DatosEstimado, { jurisdiccion }: Contexto): Estimacion[] {
       titulo: 'Alimentos provisorios, por mes',
       rango: rango([15, 20, 25]),
       propuesto,
+      yaPaga: sigue,
       cuentas: [
+        ...yaPaga,
         ...(ingreso ? [{ titulo: deQue, filas: porcentajes([15, 20, 25]) }] : sinIngreso),
         ...(canasta ? [{ titulo: 'Mínimo para pedir junto', filas: [{ nombre: '40% de la canasta', monto: minimo, fuerte: true }], nota: 'Sirve por si el ingreso baja o no se puede probar.' }] : []),
       ],

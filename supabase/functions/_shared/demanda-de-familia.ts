@@ -43,6 +43,9 @@ const SOLO_ALIMENTOS = `Los alimentos van solos en este escrito, porque no se ac
 const SIN_REEMBOLSO = `El reembolso de lo gastado antes de la cuota no se pide acá: es un crédito del progenitor por derecho propio (art. 669) y va en el otro escrito. Acá pedí la cuota desde la fecha que corresponda.`;
 const ALIMENTOS_APARTE = `Los alimentos del hijo van en otra demanda, porque no se acumulan a otra pretensión (art. 543). Acá no pidas la cuota, los provisorios ni las litisexpensas, y no ofrezcas prueba que sirva solo para eso. Alcanza con una oración que diga que se reclaman por separado.`;
 
+/** La propuesta reguladora habla de los alimentos aunque no se los demande (art. 439). */
+const ALIMENTOS_DEL_DIVORCIO = `Los alimentos de los hijos no se demandan en este escrito: no pidas que se condene a pagarlos, ni provisorios, ni litisexpensas. La propuesta reguladora igual tiene que decir qué se propone (art. 439). Si la otra parte ya pasa un monto y el cliente no quiere discutirlo, proponé mantenerlo, con el importe y la forma de pago que surgen del caso, aclarando que no es una renuncia. No digas que se reclaman por separado si el caso no lo dice.`;
+
 const LITISEXPENSAS = `Litisexpensas. Si se piden, son solo para los gastos del reclamo de alimentos. No incluyas los de otros reclamos, como la compensación económica o la vivienda, tampoco sus pericias: para esos está el beneficio de litigar sin gastos. Si una prueba sirve a los dos reclamos, decí qué parte se pide por los alimentos.`;
 
 const VIVIENDA_DE_LA_UNION = `Uso de la vivienda.
@@ -86,7 +89,7 @@ export function bloqueDeFamilia(caso: Reclamo, { aparte = [], jurisdiccion = '' 
   const otros = q.compensacion || q.vivienda || q.cuidado || q.divorcio || q.reembolso;
   const partes = [
     alimentos && !otros && aparte.length > 0 && SOLO_ALIMENTOS,
-    !q.alimentos && /\baliment/.test(afuera) && ALIMENTOS_APARTE,
+    !q.alimentos && /\baliment/.test(afuera) && (q.divorcio ? ALIMENTOS_DEL_DIVORCIO : ALIMENTOS_APARTE),
     q.compensacion && COMPENSACION,
     alimentos && [ALIMENTOS, jurisdiccion === 'tdf' && ALIMENTOS_TDF].filter(Boolean).join('\n'),
     alimentos && LITISEXPENSAS,

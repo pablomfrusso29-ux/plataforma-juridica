@@ -136,6 +136,226 @@ Buscar siempre también lo que juega en contra, y citar con página y enlace al 
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
 insert into public.guias_materia (materia, titulo, alias, articulos, contenido, estado) values (
+  'amparo',
+  'Amparo y cobertura de salud en Tierra del Fuego',
+  array['amparo', 'cobertura de salud', 'obra social', 'prepaga']::text[],
+  array['cp-tdf-020', 'cp-tdf-043', 'cp-tdf-053', 'ley-tdf-1496-001', 'ley-tdf-1496-003', 'ley-tdf-1496-004', 'ley-tdf-1496-005', 'ley-tdf-1496-006', 'ley-tdf-1496-007', 'ley-tdf-1496-009', 'ley-tdf-1496-010', 'ley-tdf-1496-011', 'ley-tdf-1496-014', 'ley-tdf-1496-016', 'ley-tdf-1496-017', 'ley-tdf-1496-019', 'ley-tdf-1496-020', 'ley-tdf-1496-022', 'ley-tdf-133-017', 'ley-tdf-133-018', 'ley-tdf-133-019', 'ley-tdf-147-165', 'ley-tdf-147-224', 'ley-tdf-162-013', 'ley-tdf-1071-001', 'ley-tdf-1071-002', 'ley-tdf-1071-003', 'ley-nac-24901-001', 'ley-nac-24901-002', 'ley-nac-24901-009', 'ley-nac-24901-010', 'ley-nac-24901-011', 'ley-nac-24901-015', 'ley-nac-24901-016', 'ley-nac-24901-019', 'ley-nac-24901-034', 'ley-nac-24901-039', 'ley-nac-26061-003', 'ley-nac-26061-014']::text[],
+  'Esta guía cubre el amparo provincial, con la cobertura de salud como caso más común. Contra una obra social nacional o una prepaga puede corresponder la justicia federal: hay que revisar la competencia antes de usarla.
+
+## Qué preguntar primero
+
+1. ¿Quién decidió, qué decidió y qué día lo avisó? ¿Hay algo por escrito?
+2. ¿Hasta cuándo sigue la cobertura o qué día se produce el daño?
+3. ¿La obra social es provincial, nacional o una prepaga? ¿Quién es el titular?
+4. ¿Qué indicó el médico, con qué informe y de qué fecha? ¿Qué pasa si se interrumpe?
+5. ¿Hay certificado de discapacidad vigente?
+6. ¿Qué reclamos se hicieron: escritos, en el mostrador o por mensaje? ¿Qué constancia quedó?
+7. ¿Puede pagarlo mientras tanto? ¿Cuánto cuesta y cuánto gana?
+8. Si es para un hijo, ¿quién lo representa?
+
+## Qué normas mirar primero
+
+1. Ley provincial 1496, que regula el amparo del art. 43 de la Constitución provincial: cuándo procede (art. 3), ante quién (art. 4), qué lleva el escrito (art. 5), cautelar (art. 9) y prueba (arts. 10 y 11).
+2. Ley 24.901, arts. 1, 2, 34 y 39: cobertura total de las prestaciones básicas para las personas con discapacidad. Obliga a las obras sociales de la Ley 23.660.
+3. Ley provincial 1071, art. 1: la obra social de la Provincia se rige por su ley y por las Leyes 23.660 y 23.661. Es el apoyo para aplicarle la 24.901, y hay que decir que el abogado lo confirme.
+4. Ley 26.061, arts. 3 y 14, y Código Civil y Comercial, arts. 26 y 103, si es un niño.
+5. Constitución provincial, arts. 20 y 53: discapacidad y salud.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Contestar el amparo | 3 días, sin plazo de gracia | Ley 1496, art. 7 | `amp-contestacion` |
+| Apelar la sentencia, el rechazo o una cautelar, con el recurso fundado | 2 días, sin plazo de gracia | Ley 1496, art. 16 | `amp-apelacion` |
+| Casación | 2 días, sin plazo de gracia | Ley 1496, art. 17 | `amp-casacion` |
+| El juez decide si lo admite | 2 días desde que se presenta | Ley 1496, art. 6 | sin regla: corre para el juez |
+| Caducidad por falta de impulso | 30 días; no se cuentan las ferias | Ley 1496, art. 19 | sin regla |
+
+## Trampas propias de la Provincia
+
+- Si el daño es inminente, el amparo es el camino principal y su escrito es «Demanda». Un recurso administrativo no frena el corte: la reconsideración se resuelve en 30 días (Ley 141, art. 129).
+- La reconsideración con pedido de suspensión se puede presentar el mismo día, como resguardo. Sirve porque la Ley 133, que se aplica en forma supletoria a la cautelar contra una autoridad pública, pide haber planteado antes la suspensión ante la Administración si el acto todavía se puede impugnar (Ley 1496, art. 9, y Ley 133, art. 19). Nunca demora el amparo.
+- Hay que explicar por qué no existe otra vía más idónea (art. 3) y por qué el daño es actual o inminente (art. 6): por eso lo pueden rechazar sin trámite.
+- Hay que mostrar la arbitrariedad: qué no explicó la nota, qué informe no consideró, qué venía cubriendo.
+- La cautelar se resuelve con una vista de dos días, salvo urgencia: pedir que se dicte sin sustanciar (art. 9).
+- En enero hay feria judicial: pedir que se habiliten días y horas (Ley 147, art. 165).
+- La competencia contra una autoridad pública es del juzgado civil y comercial del distrito donde la decisión tiene efecto; en empleo público, el del trabajo (art. 4).
+- Toda la prueba documental va con el escrito, con tres testigos como máximo (arts. 10 y 11). La pericia es excepcional.
+- No hay que decir que hubo un reclamo escrito si fue en el mostrador o por mensaje: se cuenta como fue.
+- No paga tasa si no se lo rechaza (Ley 162, art. 13 inc. b). No lleva mediación previa: la Ley 804 no lo nombra (art. 18).
+
+## Qué escritos se usan
+
+- Amparo con cautelar y habilitación de feria, que en la app es «Demanda». Es lo principal si el corte ya tiene fecha.
+- Como resguardo, el mismo día: recurso de reconsideración y pedido de suspensión, con el informe médico.
+- Después: apelación en dos días, denuncia de incumplimiento de la cautelar.
+
+## Dónde buscar
+
+1. Juris, del Poder Judicial de Tierra del Fuego (https://juris.justierradelfuego.gov.ar/): primero el Superior Tribunal, después la Cámara del distrito del caso. Campo «Voces».
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas: no nombra fallos porque no se leyó ninguno para hacerla.
+
+## Fuentes
+
+- Ley provincial 1496: https://www.argentina.gob.ar/normativa/provincial/ley-1496-123456789-0abc-defg-694-1000vvorpyel/actualizacion
+- Ley provincial 1071: https://www.argentina.gob.ar/normativa/provincial/ley-1071-123456789-0abc-defg-665-1000vvorpyel/actualizacion
+- Ley provincial 147, edición digital de la Legislatura: https://www.legistdf.gob.ar/lp/leyes/Ediciones%20Digitales/147%20Final.pdf
+- Ley provincial 804: https://www.argentina.gob.ar/normativa/provincial/ley-804-123456789-0abc-defg-003-1000vvorpyel/actualizacion
+- Ley provincial 162: https://www.argentina.gob.ar/normativa/provincial/ley-162-123456789-0abc-defg-446-0000vvorpyel/actualizacion
+- Leyes provinciales 133 y 141 y Constitución provincial: textos cargados en la app.
+- Ley 24.901: https://www.argentina.gob.ar/normativa/nacional/ley-24901-47677/actualizacion
+- Ley 26.061: https://www.argentina.gob.ar/normativa/nacional/ley-26061-110778/actualizacion',
+  'borrador'
+) on conflict (materia) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (materia, titulo, alias, articulos, contenido, estado) values (
+  'cobro',
+  'Cobro de pesos y facturas impagas en Tierra del Fuego',
+  array['cobro de pesos', 'cobro de facturas']::text[],
+  array['ley-tdf-804-004', 'ley-tdf-804-007', 'ley-tdf-804-018', 'ley-tdf-804-019', 'ley-tdf-804-020', 'ley-tdf-147-020', 'ley-tdf-147-335', 'ley-tdf-147-336', 'ley-tdf-147-338', 'ley-tdf-147-340', 'ley-tdf-147-346', 'ley-tdf-162-002', 'ley-tdf-162-004', 'ley-tdf-162-009', 'ley-tdf-162-013']::text[],
+  'Esta guía cubre deudas de dinero sin un título ejecutivo: facturas, presupuestos aceptados, préstamos sin pagaré. Con cheque, pagaré o un reconocimiento con firma certificada hay que mirar el juicio ejecutivo.
+
+## Qué preguntar primero
+
+1. ¿Quién es el acreedor y quién el deudor: la persona o la sociedad? Nombre completo y CUIT.
+2. ¿Qué se contrató, cuándo y cómo se aceptó?
+3. De cada factura: fecha, importe, vencimiento, cómo se entregó y si la observaron.
+4. ¿Qué se pagó, cuándo y qué dijo el pago? ¿Cuánto queda sin contar lo ya pagado?
+5. ¿Cómo se prueba la entrega de cada parte? ¿Qué no tiene remito?
+6. ¿Hubo quejas por lo entregado? ¿Cómo terminaron?
+7. ¿Se pactaron intereses? ¿Hay cheques, pagarés o un reconocimiento firmado?
+8. ¿El cliente aceptaría cuotas, y con qué garantía?
+
+## Qué normas mirar primero
+
+1. Código Civil y Comercial, arts. 730, 766, 768 y 886: el cobro, los intereses moratorios y la mora automática al vencer el plazo. Para una deuda con plazo no hace falta intimar.
+2. Código Civil y Comercial, art. 1145: la factura no observada dentro de los diez días de recibida se presume aceptada.
+3. Código Civil y Comercial, arts. 900 a 903: a qué se imputa un pago parcial.
+4. Ley provincial 804, art. 18 incs. a y b: mediación previa y obligatoria en las acciones de cobro y de cumplimiento de contrato.
+5. Ley provincial 147, arts. 20.3, 335, 336 y 338: juez y tipo de proceso. Art. 340.3: se puede pedir antes la intimación y los documentos.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Prescripción, si no hay un plazo especial | 5 años desde cada vencimiento | Código Civil y Comercial, art. 2560 | sin regla: la calcula el análisis |
+| Duración de la mediación | Hasta 45 días hábiles desde que se fija el primer encuentro | Ley 804, art. 19 | sin regla |
+| Recusar al mediador | 3 días desde que se notifica la designación | Ley 804, Anexo III, art. 2 | `civ-recusar-mediador` |
+| Contestar la demanda en el ordinario | 20 días | Ley 147, art. 352.1 | `civ-contestacion-ordinario` |
+| Contestar la demanda en el sumario | 10 días | Ley 147, art. 431.1 | `civ-contestacion-sumario` |
+
+## Trampas propias de la Provincia
+
+- Sin la constancia de la mediación no se puede iniciar la demanda (Ley 804, art. 18). En los procesos de ejecución es optativa.
+- El acuerdo de mediación equivale a una sentencia y se ejecuta sin homologarlo (Ley 804, arts. 7 y 8): es una buena salida para un pago en cuotas.
+- La prescripción se suspende desde que el Centro recibe el formulario (Ley 804, art. 19). Reconocer la deuda, también con un pago parcial o un audio que se pueda probar, la interrumpe (Código Civil y Comercial, art. 2545).
+- El capital es lo facturado menos lo pagado. Si el cliente habla del total como si fuera el saldo, hay que corregirlo: reclamar de más expone a costas.
+- El tipo de proceso depende del monto comparado con la tasa de los juicios de monto indeterminado vigente ese día: ordinario, sumario si no pasa de 125 veces, sumarísimo si no pasa de 62 (Ley 147, arts. 335, 336 y 338). Una factura común no es título ejecutivo.
+- La tasa es el 3% de lo que se reclama, con los intereses ya devengados, y la mitad se paga al iniciar (Ley 162, arts. 2, 4 y 9).
+- Sin interés pactado no se pone una tasa de memoria: se pide la que corresponda por el art. 768 y se muestra de qué fallo o norma sale.
+- La queja por lo entregado es la defensa que va a venir: conviene adelantarse con la prueba de que se arregló.
+
+## Qué escritos se usan
+
+- Quien reclama: carta documento, propuesta de pago en cuotas con reconocimiento de deuda, requerimiento de mediación, demanda, pedido de embargo preventivo.
+- Quien es reclamado: respuesta a la intimación, observación de la factura, contestación de demanda.
+
+## Dónde buscar
+
+1. Juris, del Poder Judicial de Tierra del Fuego (https://juris.justierradelfuego.gov.ar/): primero el Superior Tribunal, después la Cámara del distrito del caso. Campo «Voces».
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas: no nombra fallos porque no se leyó ninguno para hacerla.
+
+## Fuentes
+
+- Ley provincial 147, edición digital de la Legislatura: https://www.legistdf.gob.ar/lp/leyes/Ediciones%20Digitales/147%20Final.pdf
+- Ley provincial 804: https://www.argentina.gob.ar/normativa/provincial/ley-804-123456789-0abc-defg-003-1000vvorpyel/actualizacion
+- Ley provincial 162: https://www.argentina.gob.ar/normativa/provincial/ley-162-123456789-0abc-defg-446-0000vvorpyel/actualizacion
+- Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
+  'borrador'
+) on conflict (materia) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (materia, titulo, alias, articulos, contenido, estado) values (
+  'danos',
+  'Daños y accidentes de tránsito en Tierra del Fuego',
+  array['danos y perjuicios', 'responsabilidad civil']::text[],
+  array['ley-tdf-804-004', 'ley-tdf-804-007', 'ley-tdf-804-018', 'ley-tdf-804-019', 'ley-tdf-804-020', 'ley-tdf-147-020', 'ley-tdf-147-335', 'ley-tdf-147-336', 'ley-tdf-147-346', 'ley-tdf-162-004', 'ley-tdf-162-009', 'ley-tdf-162-013', 'ley-nac-17418-109', 'ley-nac-17418-118', 'ley-nac-24449-040', 'ley-nac-24449-041', 'ley-nac-24449-044', 'ley-nac-24449-064', 'ley-nac-24449-068']::text[],
+  'Esta guía cubre los daños entre particulares y los choques. El accidente de trabajo, la mala praxis y los reclamos contra el Estado tienen sus propias reglas: no hay que resolverlos con esta.
+
+## Qué preguntar primero
+
+1. ¿El cliente reclama o lo reclaman?
+2. ¿Qué día, a qué hora y dónde fue? ¿Cómo fue la maniobra de cada uno?
+3. ¿Quién manejaba, quién es el dueño del vehículo y cuál es la aseguradora?
+4. ¿Qué lesiones hubo, qué tratamiento y qué quedó? ¿Tiene alta y pronóstico?
+5. ¿De qué trabaja, cuánto gana y cómo lo prueba? ¿Cuánto tiempo no pudo trabajar?
+6. ¿Qué gastó y qué presupuesto tiene? ¿A nombre de quién está el vehículo?
+7. ¿Hay acta policial, testigos, fotos o cámaras?
+8. ¿Iba con casco o cinturón? ¿Hay algo que le juegue en contra?
+9. ¿Le ofrecieron plata? ¿Firmó algo? ¿Volvía del trabajo o iba?
+
+## Qué normas mirar primero
+
+1. Código Civil y Comercial, arts. 1757, 1758 y 1769: en un choque la responsabilidad del dueño y del guardián es objetiva. Art. 1729: el hecho de la víctima la puede limitar o excluir.
+2. Código Civil y Comercial, arts. 1737 a 1746: qué daños se pagan. La incapacidad es el art. 1746 y las consecuencias no patrimoniales, el art. 1741.
+3. Ley 17.418, art. 118: citación en garantía de la aseguradora, hasta que la causa se reciba a prueba, ante el juez del lugar del hecho o del domicilio de la aseguradora.
+4. Ley 24.449, arts. 41, 44 y 64: prioridad de paso, semáforo y presunción contra quien cometió una infracción relacionada con el accidente. Con luz amarilla hay que detenerse si no se alcanza a pasar antes de la roja (art. 44). El casco es obligatorio en moto (art. 40 inc. j).
+5. Ley provincial 804, art. 18 inc. c: mediación previa y obligatoria en daños y perjuicios.
+6. Ley provincial 147, arts. 20.4, 335 y 336: juez del lugar del hecho o del domicilio del demandado, y tipo de proceso.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Prescripción de la acción de daños | 3 años | Código Civil y Comercial, art. 2561 | sin regla: la calcula el análisis |
+| Duración de la mediación | Hasta 45 días hábiles desde que se fija el primer encuentro | Ley 804, art. 19 | sin regla |
+| Recusar al mediador | 3 días desde que se notifica la designación | Ley 804, Anexo III, art. 2 | `civ-recusar-mediador` |
+| Contestar la demanda en el ordinario | 20 días | Ley 147, art. 352.1 | `civ-contestacion-ordinario` |
+| Contestar la demanda en el sumario | 10 días | Ley 147, art. 431.1 | `civ-contestacion-sumario` |
+
+## Trampas propias de la Provincia
+
+- Sin la constancia de la mediación no se puede iniciar la demanda, salvo lo cautelar, que se pide directo al juez (Ley 804, art. 18).
+- La prescripción se suspende desde que el Centro de Mediación recibe el formulario hasta que se entrega la constancia de cierre (Ley 804, art. 19). La regla nacional es distinta (Código Civil y Comercial, art. 2542): no conviene llegar justo.
+- La carta documento suspende la prescripción una sola vez, hasta seis meses (Código Civil y Comercial, art. 2541). Negociar con la aseguradora no la suspende por sí solo.
+- El tipo de proceso depende del monto comparado con la tasa de los juicios de monto indeterminado vigente ese día: ordinario, sumario si no pasa de 125 veces, sumarísimo si no pasa de 62 (Ley 147, arts. 335, 336 y 338). Hay que decirlo y dejar que el abogado lo confirme.
+- La tasa es el 3% de lo que se reclama, y la mitad se paga al iniciar (Ley 162, arts. 2, 4 y 9), salvo beneficio de litigar sin gastos (art. 13 inc. a).
+- Cada rubro va separado, con su prueba y su cuenta. El porcentaje de incapacidad sale de la pericia: no se inventa. El monto se pide «o lo que en más o en menos resulte de la prueba».
+- Un hecho en contra (el casco, el semáforo en amarillo) se avisa al abogado. En la demanda no se confiesa, ni se afirma lo contrario de lo que contó el cliente.
+- El casco importa si agravó la lesión: en una lesión que el casco no protege, no cambia el daño.
+- Aceptar el pago total de la aseguradora cierra el reclamo. Los gastos de sanatorio los tiene que pagar de inmediato, y no vale la renuncia que se firme por ese pago (Ley 24.449, art. 68).
+- Si volvía del trabajo o iba, puede haber además un reclamo por accidente de trabajo.
+
+## Qué escritos se usan
+
+- Quien reclama: carta documento al conductor, al dueño y a la aseguradora; requerimiento de mediación; demanda con citación en garantía; beneficio de litigar sin gastos.
+- Quien es reclamado: denuncia a su aseguradora, contestación con la citación en garantía.
+
+## Dónde buscar
+
+1. Juris, del Poder Judicial de Tierra del Fuego (https://juris.justierradelfuego.gov.ar/): primero el Superior Tribunal, después la Cámara del distrito del caso. Campo «Voces».
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas: no nombra fallos porque no se leyó ninguno para hacerla.
+
+## Fuentes
+
+- Ley provincial 147, edición digital de la Legislatura: https://www.legistdf.gob.ar/lp/leyes/Ediciones%20Digitales/147%20Final.pdf
+- Ley provincial 804: https://www.argentina.gob.ar/normativa/provincial/ley-804-123456789-0abc-defg-003-1000vvorpyel/actualizacion
+- Ley provincial 162: https://www.argentina.gob.ar/normativa/provincial/ley-162-123456789-0abc-defg-446-0000vvorpyel/actualizacion
+- Ley 17.418: https://www.argentina.gob.ar/normativa/nacional/ley-17418-39520/actualizacion
+- Ley 24.449: https://www.argentina.gob.ar/normativa/nacional/ley-24449-818/actualizacion
+- Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
+  'borrador'
+) on conflict (materia) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (materia, titulo, alias, articulos, contenido, estado) values (
   'familia',
   'Alimentos y mediación previa en Tierra del Fuego',
   array['familia', 'alimento', 'alimentari']::text[],
@@ -566,6 +786,75 @@ Revisar la fecha de cada fallo: uno anterior al 6 de marzo de 2026 puede aplicar
 - Fallos de otras provincias, con el texto completo en la app: «Martínez» (https://www2.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=10330054088), «Acchura» (https://wwwnoti.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=12068599757), «Giraudo» (https://drive.google.com/file/d/1kY9giUWnDIAWFQNvNwscgVt8o61v5hE-/view?usp=sharing), «Busto» (https://www2.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=11300961256), «Carvajal Ortega» (https://wwwnoti.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=12512101307), «Aguilera Moreno» (https://www2.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=5568327179), «Montaña» (https://wwwnoti.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=11678179687), «Martínez c/ Iselin» (https://wwwnoti.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=11398179545), «Fernández» (https://wwwnoti.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=11968457757), «Pacheco» (https://www2.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=3998309922) y «Azcurra» (https://wwwnoti.jus.mendoza.gov.ar/listas/proveidos/vertexto.php?ide=12181740002).
 - Prensa, solo como aviso, no para citar en un escrito: el fin de la regularización (https://www.mdzol.com/economia/2026/11/10/quedan-tres-semanas-para-blanquear-empleados-que-pasa-el-29-de-noviembre-con-los-que-no-lo-hicieron-1994243.html); el fallo de la Corte (https://metajuridico.com/fallo-corte-suprema-art-55-ley-27802/) y las cautelares (https://www.infobae.com/politica/2026/12/22/la-reforma-laboral-sumo-otro-reves-judicial-dos-articulos-fueron-suspendidos-a-pedido-de-un-colegio-publico-de-abogados/).',
   'vigente'
+) on conflict (materia) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (materia, titulo, alias, articulos, contenido, estado) values (
+  'sucesion',
+  'Sucesiones en Tierra del Fuego',
+  array['sucesi', 'sucesori']::text[],
+  array['ley-tdf-147-020', 'ley-tdf-147-663', 'ley-tdf-147-664', 'ley-tdf-147-665', 'ley-tdf-147-666', 'ley-tdf-147-667', 'ley-tdf-147-669', 'ley-tdf-147-671', 'ley-tdf-147-672', 'ley-tdf-147-673', 'ley-tdf-147-674', 'ley-tdf-147-675', 'ley-tdf-147-676', 'ley-tdf-147-683', 'ley-tdf-162-003', 'ley-tdf-162-004', 'ley-tdf-162-009']::text[],
+  'Esta guía cubre la sucesión sin testamento y el comienzo de la que lo tiene. Las peleas entre herederos (colación, reducción, indignidad) no están.
+
+## Qué preguntar primero
+
+1. ¿Cuándo y dónde murió? ¿Cuál fue su último domicilio?
+2. ¿Hay testamento, o se sabe de alguno?
+3. ¿Estaba casado o en pareja? ¿Desde cuándo?
+4. ¿Qué hijos tuvo, de todas sus parejas? ¿Alguno murió antes? ¿Dejó hijos? ¿De qué edad?
+5. ¿Qué bienes hay, a nombre de quién y cuándo se compraron?
+6. ¿Qué deudas dejó? ¿Hay algún juicio o intimación?
+7. ¿Están todos de acuerdo? ¿Quién vive en la casa?
+8. ¿Alguien empezó un trámite, vendió o sacó algo?
+
+## Qué normas mirar primero
+
+1. Código Civil y Comercial, arts. 2424 a 2433: quiénes heredan y en qué parte. Los hijos de un hijo fallecido lo representan y heredan por estirpe (arts. 2427 a 2429).
+2. Código Civil y Comercial, art. 2433: el cónyuge que concurre con descendientes no hereda sobre la mitad de los gananciales del que murió; su propia mitad ya es suya. En los bienes propios lleva la parte de un hijo.
+3. Código Civil y Comercial, arts. 2336, 2337 y 2340: juez del último domicilio, investidura de pleno derecho y declaratoria para transferir lo registrable.
+4. Código Civil y Comercial, art. 2383: derecho de habitación del cónyuge, si la casa fue el último hogar y no estaba en condominio con otros.
+5. Ley provincial 147, arts. 663 a 685: cómo se inicia y sigue el trámite.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Presentarse y acreditar el derecho, desde la citación | 30 días | Ley 147, art. 673.1 | sin regla: lo ordena el juez |
+| Comunicar el inicio al Registro de Juicios Universales | Dentro del tercer día | Ley 147, art. 664.2 | sin regla |
+| Apelar una resolución dictada fuera de audiencia | 6 días | Ley 147, art. 276.1 | `civ-apelacion-interlocutoria` |
+
+## Trampas propias de la Provincia
+
+- No es una demanda contra alguien. El escrito inicial pide la apertura, la citación de los herederos, los edictos y la declaratoria: no lleva demandado, condena ni pedido de costas contra la familia.
+- Con quien se presenta: partida de defunción, prueba de que es parte legítima, y el nombre y domicilio de todos los herederos conocidos o de sus representantes (Ley 147, art. 663). Dejar afuera a un heredero conocido es el error más grave: si el cliente dice «somos dos», hay que revisar quiénes son por ley.
+- Edictos: la Ley 147 manda tres días en el Boletín Oficial y en un diario (art. 673.2), y el Código Civil y Comercial, un día (art. 2340). Hay que avisarlo para que el abogado confirme qué ordena el juzgado.
+- Con un heredero menor de edad el trámite no puede seguir extrajudicialmente (Ley 147, art. 672.1), la partición es judicial (Código Civil y Comercial, art. 2371) e interviene el Ministerio Público (art. 103). Lo representa su madre o su padre.
+- No se vende ni se transfiere un bien registrable sin declaratoria. Si hay un menor, la venta necesita además la autorización del juez.
+- El saldo del banco y las deudas se piden por oficio dentro de la sucesión. No se inventan valores.
+- Tasa reducida a la mitad, sobre el valor de los bienes, y se paga antes de inscribir la declaratoria (Ley 162, arts. 3 inc. c, 4 inc. g y 9 inc. c).
+- La Ley 804 no nombra la sucesión entre los casos de mediación previa obligatoria (art. 18).
+- El abogado puede representar a varios herederos si no hay intereses opuestos: con una viuda o un menor que pueda perder algo, hay que avisarlo.
+
+## Qué escritos se usan
+
+- Inicio de la sucesión, que en la app es «Demanda». Es lo principal: si nadie la inició, es el escrito que conviene preparar.
+- Dentro del trámite: oficios a bancos y registros, designación de administrador, pedido de declaratoria, reconocimiento de la habitación, autorización para vender, inscripción.
+- Aparte: una nota a un heredero para que no venda ni retire bienes. Es un aviso, no reemplaza al inicio.
+
+## Dónde buscar
+
+1. Juris, del Poder Judicial de Tierra del Fuego (https://juris.justierradelfuego.gov.ar/): primero el Superior Tribunal, después la Cámara del distrito del caso. Campo «Voces».
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas: no nombra fallos porque no se leyó ninguno para hacerla.
+
+## Fuentes
+
+- Ley provincial 147, edición digital de la Legislatura: https://www.legistdf.gob.ar/lp/leyes/Ediciones%20Digitales/147%20Final.pdf
+- Ley provincial 162: https://www.argentina.gob.ar/normativa/provincial/ley-162-123456789-0abc-defg-446-0000vvorpyel/actualizacion
+- Ley provincial 804: https://www.argentina.gob.ar/normativa/provincial/ley-804-123456789-0abc-defg-003-1000vvorpyel/actualizacion
+- Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
+  'borrador'
 ) on conflict (materia) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 

@@ -1,5 +1,7 @@
-// Las normas del Código Civil y Comercial sin las que un reclamo de familia
-// queda mal fundado. El análisis elige sus fuentes cada vez, y a veces las deja
+import { tiposDeDemanda } from './tipos-de-demanda.ts';
+
+// Las normas del Código Civil y Comercial sin las que un reclamo de familia, de
+// daños, de cobro, una sucesión o un amparo queda mal fundado. El análisis elige sus fuentes cada vez, y a veces las deja
 // afuera: acá se suman a las que lee quien redacta la demanda y a las candidatas
 // del análisis, que solo miraba una docena de artículos y se llenaba con los de
 // fondo.
@@ -39,7 +41,7 @@ const DE_LA_PRUEBA = 'La prueba de familia es libre, amplia y flexible, y la car
 const MEDIDAS = 'Son las medidas provisionales, también antes de la demanda si hay urgencia: la vivienda y las personas (art. 721) y los bienes (art. 722). El art. 723 las extiende a las uniones convivenciales en lo pertinente. Si se pide el uso provisorio de la vivienda o asegurar bienes, fundalo acá.';
 
 const COMPETENCIA = 'Decí en la demanda por qué es competente el juez, con esta norma y el hecho que la cumple.';
-const DE_COMPETENCIA = [716, 717, 718, 719];
+const DE_COMPETENCIA = [716, 717, 718, 719, 2336];
 
 export type Reclamo = { tipo: string; materia: string; reclama: string; hechos: string; ccyc: number[] };
 
@@ -63,6 +65,55 @@ export function queReclama({ materia, reclama, hechos, ccyc }: Omit<Reclamo, 'ti
   return { pide, reembolso, union, matrimonio, hijo, alimentos, vivienda, compensacion, cuidado, divorcio };
 }
 
+const DEL_COBRO = 'Funda el cobro: lo que se debe, desde cuándo hay mora y los intereses. Si no se pactaron, van los del art. 768: no pongas una tasa que no esté en las fuentes.';
+const DEL_PAGO_A_CUENTA = 'Dice a qué se imputa un pago parcial. Descontalo del capital o explicá a qué se aplicó, y no reclames como saldo lo que ya se pagó.';
+
+/** Las de un choque u otro daño, un cobro, una sucesión o un amparo. */
+function normasPorTipo({ materia, reclama, hechos }: Reclamo): NormaDeBase[] {
+  const tipos = tiposDeDemanda({ materia, titulo: reclama });
+  const h = llano(hechos);
+  const todo = `${llano(reclama)}\n${h}`;
+  const menor = /\bmenor(es)?\b|\bnin[oa]s?\b|\b(hij|sobrin|niet|nen)[oa]s?\b[^.]{0,30}\b(1[0-7]|[1-9]) anos\b/.test(todo);
+  const transito = /\b(auto|moto|camion|camioneta|vehiculo|bicicleta|colectivo|transito|semaforo)\b/.test(todo);
+  const lesion = /\b(lesion|fractur|quebr|oper(o|aron|ado)|incapacidad|mano|muneca|pierna|brazo|cirugia)/.test(todo);
+  return [
+    ...(tipos.includes('danos')
+      ? [
+          ...varias('Funda el deber de reparar, qué daños se pagan y que la reparación es plena.', 1716, 1737, 1738, 1740),
+          ...(transito
+            ? varias('Funda la responsabilidad objetiva del dueño y del guardián del vehículo: no hay que probar la culpa. Demandá a los dos si no son la misma persona.', 1757, 1758, 1769)
+            : []),
+          ...varias('Es la defensa que va a oponer la otra parte por lo que hizo la víctima. Si hay un hecho en contra, avisalo en faltantes: no lo confieses ni lo escondas.', 1729),
+          ...varias('Funda las consecuencias no patrimoniales: qué satisfacciones podría pagar la suma.', 1741),
+          ...(lesion ? varias('Funda la incapacidad y los gastos médicos que se presumen. El porcentaje sale de la pericia: no lo inventes.', 1746) : []),
+          ...varias('Dice quién prueba el daño.', 1744),
+          ...varias('La acción de daños prescribe a los tres años.', 2561),
+        ]
+      : []),
+    ...(tipos.includes('cobro')
+      ? [
+          ...varias(DEL_COBRO, 730, 766, 768, 886),
+          ...varias(DEL_PAGO_A_CUENTA, 900, 901, 903),
+          ...(/\bfactura/.test(todo) ? varias('La factura que no se observa en diez días se presume aceptada. Mostrá cuándo se recibió cada una.', 1145) : []),
+          ...varias('El plazo genérico es de cinco años, salvo uno especial. Reconocer la deuda lo interrumpe; una intimación fehaciente lo suspende una sola vez, hasta seis meses.', 2541, 2545, 2560),
+        ]
+      : []),
+    ...(tipos.includes('sucesion')
+      ? [
+          ...varias(`Fija el juez del último domicilio del causante. ${COMPETENCIA}`, 2336),
+          ...varias('Es cómo se abre la sucesión sin testamento: a quién se denuncia, a quién se cita y para qué sirve la declaratoria. Sin ella no se transfieren los bienes registrables.', 2337, 2340),
+          ...varias('Dice quiénes heredan. Los hijos de un hijo fallecido entran en su lugar, por estirpe: nombralos siempre.', 2424, 2426, 2427, 2428, 2429),
+          ...(/\b(madre|mama|viud[oa]|conyuge|espos[oa]|casad[oa]s?)\b/.test(todo)
+            ? varias('Es la parte del cónyuge: la mitad de los gananciales ya es suya y, si hay descendientes, no hereda sobre la otra mitad; en los bienes propios lleva la parte de un hijo. El art. 2383 le da la habitación de la vivienda, con sus requisitos.', 2433, 2383)
+            : []),
+          ...varias('Hasta la partición los bienes son de todos y cada heredero responde por las deudas con lo que recibe.', 2280),
+          ...(menor ? varias('Con un heredero menor, la partición es judicial.', 2371) : []),
+        ]
+      : []),
+    ...(menor && (tipos.includes('sucesion') || tipos.includes('amparo') || tipos.includes('danos')) ? varias('La persona menor actúa por sus representantes, y el Ministerio Público interviene siempre: pedí la vista en el petitorio.', 26, 101, 103) : []),
+  ];
+}
+
 /**
  * Las de cada reclamo del escrito. `reclama` es lo que se pide y `hechos`, lo que
  * pasó: que haya un hijo o que hubo una unión surge de los hechos, pero no es
@@ -71,8 +122,9 @@ export function queReclama({ materia, reclama, hechos, ccyc }: Omit<Reclamo, 'ti
  */
 export function normasDeBase(caso: Reclamo): NormaDeBase[] {
   const { tipo } = caso;
-  const q = tipo === 'demanda' || tipo === 'analisis' ? queReclama(caso) : null;
-  if (!q) return [];
+  if (tipo !== 'demanda' && tipo !== 'analisis') return [];
+  const q = queReclama(caso);
+  if (!q) return normasPorTipo(caso);
   const { union, matrimonio, hijo, alimentos, vivienda, compensacion, cuidado, divorcio, reembolso } = q;
   const delHijo = (alimentos && hijo) || cuidado;
 

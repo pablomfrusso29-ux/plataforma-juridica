@@ -1,9 +1,11 @@
 // Qué tipos de demanda ya revisó un abogado de punta a punta: desde la entrevista
 // hasta el Word. Mientras un tipo no esté, la app lo avisa antes de redactar y al
 // lado del escrito. Un tipo se da por revisado agregándolo a REVISADOS.
+import { tiposDeDemanda, type TipoDeDemanda } from '../../supabase/functions/_shared/tipos-de-demanda';
+
 import type { Problema } from './tipos';
 
-export type TipoDeDemanda = 'despido' | 'danos' | 'cobro' | 'divorcio' | 'alimentos' | 'compensacion' | 'sucesion' | 'amparo';
+export { tiposDeDemanda, type TipoDeDemanda };
 
 /** Los que aprobó el abogado. Todavía ninguno. */
 export const REVISADOS: readonly TipoDeDemanda[] = [];
@@ -19,30 +21,8 @@ const NOMBRES: Record<TipoDeDemanda, string> = {
   amparo: 'amparo',
 };
 
-const SENALES: [TipoDeDemanda, RegExp][] = [
-  ['despido', /\bdespid|\bdespedid/],
-  ['danos', /\bdanos\b|\baccidente|\bchoque\b|\bsiniestro\b/],
-  ['cobro', /\bcobr(o|ar)\b|\bimpag|\bfacturas?\b/],
-  ['divorcio', /\bdivorci/],
-  ['alimentos', /\baliment/],
-  ['compensacion', /\bcompensacion economica/],
-  ['sucesion', /\bsucesi|\bsucesori|\bherenci|\bhereder/],
-  ['amparo', /\bamparo\b/],
-];
-
-const llano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-
-type DelCaso = Pick<Problema, 'titulo' | 'pretension' | 'materia'>;
-
-/** Todos los tipos que nombra el caso. Cobrar lo que se debe por un despido no es un cobro de pesos. */
-export function tiposDeDemanda(p: DelCaso): TipoDeDemanda[] {
-  const t = llano([p.materia, p.titulo, p.pretension].filter(Boolean).join('\n'));
-  const tipos = SENALES.filter(([, senal]) => senal.test(t)).map(([tipo]) => tipo);
-  return tipos.includes('despido') ? tipos.filter((x) => x !== 'cobro') : tipos;
-}
-
 /** El aviso para una demanda, o null si todo lo que lleva ya está revisado. Si no se reconoce el tipo, avisa. */
-export function avisoSinRevisar(p: DelCaso, escrito: string, revisados: readonly TipoDeDemanda[] = REVISADOS): string | null {
+export function avisoSinRevisar(p: Pick<Problema, 'titulo' | 'pretension' | 'materia'>, escrito: string, revisados: readonly TipoDeDemanda[] = REVISADOS): string | null {
   if (escrito !== 'demanda') return null;
   const tipos = tiposDeDemanda(p);
   const faltan = tipos.filter((x) => !revisados.includes(x));

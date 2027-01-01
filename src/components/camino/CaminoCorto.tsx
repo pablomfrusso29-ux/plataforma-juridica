@@ -29,7 +29,7 @@ import { pendientesDelTexto, ponerDato, propuestaPara } from '@/lib/escritos/com
 import { loGuardado } from '@/lib/escritos/datos-guardados';
 import { descargarWord } from '@/lib/escritos/exportar';
 import { textoParaBajar } from '@/lib/escritos/texto-final';
-import { avisosDeMontos, estimar, ESTIMADO_VACIO, guardarEstimado, hayElegidos, leerEstimado, montosDe, PREGUNTA_ESTIMADO, type DatosEstimado, type Monto, type QueReclama } from '@/lib/estimado';
+import { avisosDeMontos, cuotaQueYaPaga, estimar, ESTIMADO_VACIO, guardarEstimado, hayElegidos, leerEstimado, montosDe, PREGUNTA_ESTIMADO, type DatosEstimado, type Monto, type QueReclama } from '@/lib/estimado';
 import { hoyISO } from '@/lib/fechas';
 import { esPreguntaDeGastos } from '@/lib/gastos-del-hijo';
 import { pesos, SIN_REVISAR } from '@/lib/liquidacion';
@@ -110,6 +110,7 @@ export function CaminoCorto({
   actualizando,
   onActualizar,
   sinDecidir,
+  puntosDelEscrito,
   onRedactar,
   onOtroProblema,
   onPedirPapeles,
@@ -165,6 +166,8 @@ export function CaminoCorto({
   onActualizar: () => void;
   /** Puntos de la revisión sin decidir. */
   sinDecidir: number;
+  /** Los que tienen algo para elegir (lo que contestó «No lo sé» ya va marcado), para decidirlos antes de redactar: una fecha sin decidir deja en blanco la fecha y todos los montos. */
+  puntosDelEscrito: ReactNode;
   onRedactar: () => void;
   onOtroProblema: (id: string) => void;
   onPedirPapeles: () => void;
@@ -204,7 +207,7 @@ export function CaminoCorto({
   const hijos = comoDecirHijos(p);
   const respuestas = (datos.respuestas ?? []).filter((r) => r.problema_id === p?.id);
   const d: DatosEstimado = guardada ? leerEstimado(guardada.respuesta) : ESTIMADO_VACIO;
-  const contexto = { hoy, inicioJuicio, jurisdiccion: provincia };
+  const contexto = { hoy, inicioJuicio, jurisdiccion: provincia, pagaHoy: p ? cuotaQueYaPaga(p, respuestas) : null };
   const estimado = que ? estimar(d, que, contexto) : null;
   const confirmado = !!p && estaConfirmado(p) && (!!p.tablero_estado || armando);
   const escritos = p ? escritosALaVista(datos.escritos.filter((e) => e.problema_id === p.id), null) : [];
@@ -544,7 +547,7 @@ export function CaminoCorto({
               <Plata chico etiqueta={`Voy a pedir: ${x.titulo}`} valor={montoDe(x.monto)} onCambio={(t) => setBorrador({ ...borrador, [x.monto]: t })} />
               <Text style={estilos.nota}>
                 {x.rango
-                  ? `${x.propuesto !== null && montoDe(x.monto) === conPuntos(String(x.propuesto)) ? 'Es lo que te propongo. ' : ''}La cuenta va de ${pesos(x.rango[0])} a ${pesos(x.rango[1])}.`
+                  ? `${x.propuesto !== null && montoDe(x.monto) === conPuntos(String(x.propuesto)) ? (x.yaPaga ? 'Es lo que ya paga: pedir menos perjudica a tu cliente. ' : 'Es lo que te propongo. ') : ''}La cuenta va de ${pesos(x.rango[0])} a ${pesos(x.rango[1])}.`
                   : `Para proponerte un número falta ${x.falta.join(' y ')}. Podés dejarlo vacío: queda marcado en el escrito.`}
               </Text>
             </Bloque>
@@ -639,6 +642,7 @@ export function CaminoCorto({
               <DecidirDefensa defensa={x} onDecidir={onDecidirDefensa} />
             </Bloque>
           ))}
+          {redaccion ? puntosDelEscrito : null}
           {p.riesgos[0] ? (
             <View style={{ flexDirection: 'row', gap: 12, padding: 18, borderRadius: 14, backgroundColor: color.urgenteSuave }}>
               <Icono nombre="alerta" tam={22} tinta={color.urgente} />
