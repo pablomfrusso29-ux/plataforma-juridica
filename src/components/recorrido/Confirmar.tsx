@@ -139,7 +139,7 @@ export function Confirmar({
             nota={
               camino.unoSolo
                 ? 'Los alimentos no se acumulan a otra pretensión (CCyC, art. 543): el juez puede mandar a separarlos.'
-                : 'Los alimentos van aparte porque no se acumulan a otra pretensión (CCyC, art. 543). El reembolso va en la segunda: lo reclama tu cliente por derecho propio (art. 669).'
+                : `Los alimentos van aparte porque no se acumulan a otra pretensión (CCyC, art. 543).${demandas[1].van.some((n) => /reembols/i.test(n)) ? ' El reembolso va en la segunda: lo reclama tu cliente por derecho propio (art. 669).' : ''}`
             }
             alerta={camino.unoSolo}
             {...renglon('demandas')}>
