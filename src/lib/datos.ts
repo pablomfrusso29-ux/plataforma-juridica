@@ -1310,7 +1310,7 @@ export async function crearExpediente(casoId: string, datos: DatosExpediente): P
 
 export async function actualizarExpediente(
   id: string,
-  datos: Partial<DatosExpediente & CambioDePaso & Pick<Expediente, 'estado' | 'tipo_proceso' | 'instancia' | 'promovio' | 'prueba_admitida_el'>>,
+  datos: Partial<DatosExpediente & CambioDePaso & Pick<Expediente, 'estado' | 'tipo_proceso' | 'ejecucion_sentencia' | 'instancia' | 'promovio' | 'prueba_admitida_el'>>,
 ): Promise<void> {
   const r = await supabase.from('expedientes').update(datos).eq('id', id).select('id');
   if (r.error?.code === 'PGRST204') throw new Error('Esto todavía no se puede guardar: falta sumar estos campos a la base.');
@@ -1443,7 +1443,7 @@ export async function borrarPausa(id: string) {
 /** Un juicio en trámite con lo necesario para calcular su caducidad. */
 export type JuicioEnTramite = Pick<
   Expediente,
-  'id' | 'caratula' | 'numero' | 'organismo' | 'jurisdiccion' | 'tipo_proceso' | 'instancia' | 'promovio' | 'rol_cliente' | 'fecha_inicio' | 'prueba_admitida_el' | 'importacion_id'
+  'id' | 'caratula' | 'numero' | 'organismo' | 'jurisdiccion' | 'tipo_proceso' | 'ejecucion_sentencia' | 'instancia' | 'promovio' | 'rol_cliente' | 'fecha_inicio' | 'prueba_admitida_el' | 'importacion_id'
 > & {
   movimientos: Pick<Movimiento, 'id' | 'fecha' | 'titulo' | 'impulsa'>[];
   expediente_pausas: PausaExpediente[];
@@ -1475,7 +1475,7 @@ export async function caducidades(casoId?: string): Promise<JuicioConCaducidad[]
 
 /** Nulo si la app no tiene las reglas de esa jurisdicción. */
 export function estadoDeCaducidad(
-  e: Pick<Expediente, 'jurisdiccion' | 'tipo_proceso' | 'instancia' | 'promovio' | 'rol_cliente' | 'fecha_inicio' | 'prueba_admitida_el' | 'importacion_id'> & {
+  e: Pick<Expediente, 'jurisdiccion' | 'tipo_proceso' | 'ejecucion_sentencia' | 'instancia' | 'promovio' | 'rol_cliente' | 'fecha_inicio' | 'prueba_admitida_el' | 'importacion_id'> & {
     movimientos: Pick<Movimiento, 'id' | 'fecha' | 'titulo' | 'impulsa'>[];
   },
   pausas: PausaExpediente[],

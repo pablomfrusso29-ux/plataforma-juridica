@@ -53,6 +53,9 @@ const noCorre = (motivo: string, fuente: Fuente): ReglaCaducidad => ({ corre: fa
 const confirmar = (motivo: string, fuente: Fuente | null = null): ReglaCaducidad => ({ corre: 'confirmar', motivo, fuente });
 
 const EN_EJECUCION = 'En la ejecución de sentencia no hay caducidad.';
+export const EN_EJECUCION_SALVO_AJENOS =
+  'En la ejecución de sentencia no hay caducidad, salvo en los incidentes que no guarden relación estricta con la ejecución forzada.';
+const EN_EJECUCION_SALVO_INCIDENTES = 'En la ejecución de sentencia no hay caducidad, salvo en los incidentes.';
 const EN_VOLUNTARIOS = 'En los procesos sucesorios y voluntarios no hay caducidad.';
 
 const REGLAS: Record<Provincia, (tipo: TipoProceso, instancia: Instancia) => ReglaCaducidad> = {
@@ -62,7 +65,7 @@ const REGLAS: Record<Provincia, (tipo: TipoProceso, instancia: Instancia) => Reg
     if (tipo === 'amparo') return confirmar('Falta leer la caducidad en el amparo nacional (Ley 16.986).');
     if (instancia === 'incidente_caducidad') return meses(1, c('art. 310, inc. 4'));
     if (instancia === 'incidente') return meses(3, c('art. 310, inc. 2'));
-    if (tipo === 'ejecucion_sentencia') return noCorre(EN_EJECUCION, c('art. 313, inc. 1'));
+    if (tipo === 'ejecucion_sentencia') return noCorre(EN_EJECUCION_SALVO_AJENOS, c('art. 313, inc. 1'));
     if (tipo === 'voluntario') return noCorre(EN_VOLUNTARIOS, c('art. 313, inc. 2'));
     if (instancia === 'recurso') return meses(3, c('art. 310, inc. 2'));
     if (tipo === 'ordinario' || tipo === 'contencioso') return meses(6, c('art. 310, inc. 1'));
@@ -101,7 +104,7 @@ const REGLAS: Record<Provincia, (tipo: TipoProceso, instancia: Instancia) => Reg
     }
     if (instancia === 'incidente_caducidad') return meses(1, c('art. 262, inc. 1'));
     if (instancia === 'incidente') return meses(3, c('art. 262, inc. 2'));
-    if (tipo === 'ejecucion_sentencia') return noCorre(EN_EJECUCION, c('art. 265, inc. 1'));
+    if (tipo === 'ejecucion_sentencia') return noCorre(EN_EJECUCION_SALVO_AJENOS, c('art. 265, inc. 1'));
     if (tipo === 'voluntario') return confirmar('El código de la Ciudad no menciona los procesos sucesorios ni los voluntarios. Si tramita en la justicia nacional, cambiá la jurisdicción a Nación.', c('art. 265'));
     return instancia === 'recurso' ? meses(3, c('art. 262, inc. 2')) : meses(6, c('art. 262, inc. 1'));
   },
@@ -119,7 +122,7 @@ const REGLAS: Record<Provincia, (tipo: TipoProceso, instancia: Instancia) => Reg
     }
     if (instancia === 'incidente_caducidad') return meses(1, c('art. 339, inc. 4'));
     if (instancia === 'incidente') return meses(6, c('art. 339, inc. 2'));
-    if (tipo === 'ejecucion_sentencia') return noCorre(EN_EJECUCION, c('art. 342, inc. 1'));
+    if (tipo === 'ejecucion_sentencia') return noCorre(EN_EJECUCION_SALVO_INCIDENTES, c('art. 342, inc. 1'));
     if (tipo === 'voluntario') return noCorre(EN_VOLUNTARIOS, c('art. 342, inc. 2'));
     return instancia === 'recurso' ? meses(6, c('art. 339, inc. 2')) : meses(12, c('art. 339, inc. 1'));
   },
@@ -139,7 +142,7 @@ const REGLAS: Record<Provincia, (tipo: TipoProceso, instancia: Instancia) => Reg
     }
     if (incidente) return meses(6, c('art. 78.III'));
     if (instancia === 'recurso') return noCorre('En segunda instancia no hay caducidad.', c('art. 78.II'));
-    if (tipo === 'ejecucion_sentencia') return noCorre(EN_EJECUCION, c('art. 78.II'));
+    if (tipo === 'ejecucion_sentencia') return noCorre(EN_EJECUCION_SALVO_INCIDENTES, c('art. 78.II'));
     if (tipo === 'voluntario') return confirmar('El artículo no menciona los procesos sucesorios ni los voluntarios.', c('art. 78'));
     const monitorio = tipo === 'ejecutivo' || tipo === 'ejecucion_especial';
     return meses(6, c('art. 78.I'), [
