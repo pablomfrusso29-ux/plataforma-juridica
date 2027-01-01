@@ -37,7 +37,7 @@ type Lugares = typeof LUGARES_DE_FALLOS & { alternados?: boolean };
 export function topesDeFallos(reclamos: number): { cuestiones: number; leer: number; mostrar: number } {
   if (reclamos <= 1) return { cuestiones: 8, leer: 20, mostrar: 10 };
   if (reclamos === 2) return { cuestiones: 10, leer: 24, mostrar: 12 };
-  return { cuestiones: 12, leer: 30, mostrar: 15 };
+  return { cuestiones: 12, leer: 26, mostrar: 15 };
 }
 
 /** Los reclamos del problema, sin repetir el nombre, con las voces del tesauro que dicen de qué es cada uno. */
@@ -226,6 +226,26 @@ export function paginaDelTema<P extends { texto: string | null }>(paginas: P[], 
 }
 
 const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Las raíces de las palabras que dicen de qué es un reclamo o un tema: «Compensación económica» → compens, economi. */
+const raices = (t: string) => [...new Set((sinTildes(t).match(/[a-zñ]{6,}/g) ?? []).map((x) => x.slice(0, 7)))];
+
+/**
+ * Los de la provincia cuyo tema, anotado en la Biblioteca, es el del reclamo: se
+ * leen siempre, aunque la primera lectura los pase por alto. Primero los que más
+ * coinciden y los del tribunal más alto; `fallos` viene por orden de puntaje.
+ */
+export function delTemaDelReclamo(reclamo: string, fallos: { fallo_id: string; tribunal: string | null; tema: string }[], maximo = 3): string[] {
+  const suyas = raices(reclamo);
+  if (!suyas.length) return [];
+  const supremo = (t: string | null) => Number(/^(Superior Tribunal|Suprema Corte|Tribunal Superior)/.test(t ?? ''));
+  return fallos
+    .map((f) => ({ f, cuantas: suyas.filter((x) => raices(f.tema).includes(x)).length }))
+    .filter((x) => x.cuantas > 0 && x.cuantas * 2 >= suyas.length)
+    .sort((a, b) => b.cuantas - a.cuantas || supremo(b.f.tribunal) - supremo(a.f.tribunal))
+    .slice(0, maximo)
+    .map((x) => x.f.fallo_id);
+}
+
 const paraRegex = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** «contrato a plazo fijo» encuentra también «contratos a plazo fijo» y con un salto de línea en el medio. */

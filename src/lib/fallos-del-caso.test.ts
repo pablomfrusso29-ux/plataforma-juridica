@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cuestionesValidas, extractoDe, juntarSelecciones, LUGARES_DE_FALLOS, LUGARES_PARA_REVISAR, paginaDelTema, partesDelPasaje, reclamosValidos, repartirPorCuestion, repartirSeleccion, seleccionValida, sinElegir, topesDeFallos, type FalloHallado } from '../../supabase/functions/_shared/fallos';
+import { cuestionesValidas, delTemaDelReclamo, extractoDe, juntarSelecciones, LUGARES_DE_FALLOS, LUGARES_PARA_REVISAR, paginaDelTema, partesDelPasaje, reclamosValidos, repartirPorCuestion, repartirSeleccion, seleccionValida, sinElegir, topesDeFallos, type FalloHallado } from '../../supabase/functions/_shared/fallos';
 
 const f = (fallo_id: string, grupo: FalloHallado['grupo'], puntaje: number, resumen: string | null = null) => ({ fallo_id, grupo, puntaje, resumen });
 const ids = (x: { fallo: FalloHallado }[]) => x.map((y) => y.fallo.fallo_id);
@@ -152,4 +152,12 @@ test('junta lo elegido en la lista de la provincia y en la de afuera, de a uno p
   const de = (a_favor: string[], en_contra: string[] = []) => [{ a_favor, en_contra }];
   assert.deepEqual(juntarSelecciones([de(['tdf1', 'tdf2']), de(['mza1'], ['cba1'])], 1), [{ a_favor: ['tdf1', 'mza1', 'tdf2'], en_contra: ['cba1'] }]);
   assert.deepEqual(juntarSelecciones([de(['tdf1'])], 1), de(['tdf1']));
+});
+
+test('los de la provincia con el tema del reclamo se leen siempre, primero los del tribunal más alto', () => {
+  const x = (fallo_id: string, tema: string, tribunal = 'Cámara de Apelaciones') => ({ fallo_id, tema, tribunal });
+  const fallos = [x('cam', 'Compensación económica: caducidad'), x('ali', 'Alimentos: cuota provisoria'), x('stj', 'Compensación económica: fecha de cese', 'Superior Tribunal de Justicia'), x('otro', 'Honorarios')];
+  assert.deepEqual(delTemaDelReclamo('Compensación económica', fallos), ['stj', 'cam']);
+  assert.deepEqual(delTemaDelReclamo('Alimentos del hijo', fallos), ['ali']);
+  assert.deepEqual(delTemaDelReclamo('Mora', fallos), []);
 });

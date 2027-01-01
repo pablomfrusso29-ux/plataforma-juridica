@@ -92,7 +92,7 @@ import { defensasDelCaso, ordenarDefensas } from '../_shared/defensas.ts';
 import { leerReclamos, reclamosDelPaso, type ReclamosDelProblema } from '../_shared/reclamos.ts';
 import { comoTermino, comoVenia } from '../_shared/biblioteca-en-la-charla.ts';
 import { avisosDelControl, type Cubierta, type Falta, loQueFalta, mismoReclamo } from '../_shared/control-de-reclamos.ts';
-import { cuestionesValidas, extractoDe, type FalloDeReclamo, juntarSelecciones, LUGARES_DE_FALLOS, LUGARES_PARA_REVISAR, LUGARES_POR_VOZ, paginaDelTema, partesDelPasaje, reclamosValidos, repartirPorCuestion, repartirSeleccion, seleccionValida, sinElegir, topesDeFallos, type Cuestion, type ParteDeFallo, type Seleccion } from '../_shared/fallos.ts';
+import { cuestionesValidas, delTemaDelReclamo, extractoDe, type FalloDeReclamo, juntarSelecciones, LUGARES_DE_FALLOS, LUGARES_PARA_REVISAR, LUGARES_POR_VOZ, paginaDelTema, partesDelPasaje, reclamosValidos, repartirPorCuestion, repartirSeleccion, seleccionValida, sinElegir, topesDeFallos, type Cuestion, type ParteDeFallo, type Seleccion } from '../_shared/fallos.ts';
 import { fueLeida, SIN_LEER } from '../_shared/fuente-leida.ts';
 import { normasDeBase, topeDeArticulos } from '../_shared/normas-de-base.ts';
 import { type Comentario, comentarioLeido, ESQUEMA_COMENTARIO, INSTRUCCIONES_COMENTARIO, type LecturaDeComentario, paginaImpresa, pedidoDeComentarios } from '../_shared/comentarios-ccyc.ts';
@@ -3113,7 +3113,15 @@ async function candidatasDeFallos(
   const sumados = repartirPorCuestion([], porVoz, LUGARES_POR_VOZ).map((e) => ({ fallo: e.fallo, para: [] as number[], de_reclamos: e.para }));
   const porPalabras = repartirPorCuestion(yaEstaban, halladas, { ...LUGARES_PARA_REVISAR, total: LUGARES_PARA_REVISAR.total - sumados.length + yaEstaban.length });
   const paraRevisar: ParaRevisar[] = [...porPalabras, ...sumados.map((e) => ({ ...e, temas: e.de_reclamos.flatMap(deCadaReclamo) }))];
-  const elegidos = (await revisarFallos(ctx, problema, reclamos, cuestiones, paraRevisar, yaEstaban)) ?? repartirPorCuestion(yaEstaban, halladas, { ...LUGARES_DE_FALLOS, total: topesDeFallos(reclamos.length).leer }).map((e) => ({ ...e, lado: undefined }));
+  const elegidos: (ParaLeer & { lado: FalloDeReclamo['lado'] | undefined })[] = (await revisarFallos(ctx, problema, reclamos, cuestiones, paraRevisar, yaEstaban)) ?? repartirPorCuestion(yaEstaban, halladas, { ...LUGARES_DE_FALLOS, total: topesDeFallos(reclamos.length).leer }).map((e) => ({ ...e, lado: undefined }));
+  // Los de la provincia con el tema del reclamo van siempre: si sirven lo decide la lectura completa.
+  const locales = paraRevisar.filter((e) => e.fallo.grupo === 'local').sort((a, b) => (b.fallo.puntaje ?? 0) - (a.fallo.puntaje ?? 0));
+  const temas = await temasDe(admin, locales.map((e) => e.fallo.fallo_id));
+  const conTema = locales.flatMap((e) => (temas.has(e.fallo.fallo_id) ? [{ fallo_id: e.fallo.fallo_id, tribunal: e.fallo.tribunal, tema: temas.get(e.fallo.fallo_id)!.tema }] : []));
+  const fijos = new Set(reclamos.flatMap((r) => delTemaDelReclamo(r, conTema)));
+  const delTema = locales.filter((e) => fijos.has(e.fallo.fallo_id) && !elegidos.some((x) => x.fallo.fallo_id === e.fallo.fallo_id)).map((e) => ({ fallo: e.fallo, para: e.para.length ? e.para : (e.temas ?? []), lado: undefined }));
+  elegidos.push(...delTema);
+  console.log('fallos del tema', ctx.problemaId, delTema.map((e) => e.fallo.fallo_id).join(' ') || 'ninguno más');
   const citados = await fallosCitados(ctx, cuestiones, [...previos, ...elegidos.map((e) => e.fallo)]);
   const filas = [...previos, ...elegidos.map((e) => e.fallo), ...citados.map((c) => c.fallo)];
   const ids = [...new Set(filas.map((f) => f.fallo_id))];
@@ -3265,7 +3273,7 @@ async function comoCandidatas(ctx: Contexto, filas: FilaFallo[], cuestiones: Cue
         [
           f.pagina && `${f.con_paginas === false ? 'Parte' : 'Página'} ${f.pagina}.`,
           i === 0 && f.resumen && `Resumen publicado por el tribunal (para ubicarte; no copies el pasaje de acá): ${recortar(f.resumen, LARGO_RESUMEN_FALLO)}`,
-          i === 0 && temas.get(id),
+          i === 0 && temas.get(id)?.paraLeer,
           extractoDe(f.texto, f.pasaje ? [f.pasaje.slice(0, 80)] : (cuestionesDe.get(id) ?? []).flatMap((n) => cuestiones[n].expresiones), LARGO_EXTRACTO_FALLO),
         ]
           .filter(Boolean)
@@ -3279,12 +3287,12 @@ async function comoCandidatas(ctx: Contexto, filas: FilaFallo[], cuestiones: Cue
 }
 
 /** De qué trata un fallo que no trae resumen del tribunal, según lo anotado al cargarlo. */
-async function temasDe(admin: SupabaseClient, ids: string[]): Promise<Map<string, string>> {
+async function temasDe(admin: SupabaseClient, ids: string[]): Promise<Map<string, { tema: string; paraLeer: string }>> {
   if (!ids.length) return new Map();
   const { data, error } = await admin.from('fallos_prueba').select('id, tema, resultado').in('id', ids).not('tema', 'is', null);
   if (error) console.error('temas de fallos', error.message);
   return new Map(
-    ((data ?? []) as { id: string; tema: string; resultado: string | null }[]).map((f) => [f.id, `De qué trata (lo anotó la Biblioteca; no copies el pasaje de acá): ${recortar([f.tema.replace(/\.$/, ''), f.resultado].filter(Boolean).join('. '), 400)}`]),
+    ((data ?? []) as { id: string; tema: string; resultado: string | null }[]).map((f) => [f.id, { tema: f.tema, paraLeer: `De qué trata (lo anotó la Biblioteca; no copies el pasaje de acá): ${recortar([f.tema.replace(/\.$/, ''), f.resultado].filter(Boolean).join('. '), 400)}` }]),
   );
 }
 
@@ -3333,7 +3341,7 @@ async function revisarLista(ctx: Contexto, problema: string, reclamos: string[],
       [
         `[${i + 1}] ${f.tribunal}, ${f.fecha ?? 'sin fecha'}. ${f.caratula}${f.grupo === 'otra' ? ' (otra jurisdicción)' : f.grupo === 'nacion' ? ' (Nación)' : ' (jurisdicción del caso)'}. ${de_reclamos ? `Comparte voces con el reclamo: ${de_reclamos.map((n) => reclamos[n]).join('; ')}` : `Apareció en: ${para.map((n) => n + 1).join(', ')}`}.`,
         f.resumen && `Resumen: ${recortar(f.resumen, LARGO_PARA_REVISAR.resumen)}`,
-        temasAnotados.get(f.fallo_id),
+        temasAnotados.get(f.fallo_id)?.paraLeer,
         `Texto: ${extractoDe(f.texto, (temas ?? para).flatMap((n) => cuestiones[n].expresiones), LARGO_PARA_REVISAR.extracto)}`,
         desenlaces.get(f.fallo_id)?.antes && `Qué venía decidido: ${recortar(desenlaces.get(f.fallo_id)!.antes, LARGO_PARA_REVISAR.antes)}`,
         desenlaces.get(f.fallo_id)?.final && `Cómo terminó: ${recortar(desenlaces.get(f.fallo_id)!.final, LARGO_PARA_REVISAR.desenlace)}`,
