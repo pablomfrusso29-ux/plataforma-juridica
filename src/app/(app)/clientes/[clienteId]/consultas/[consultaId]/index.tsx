@@ -61,6 +61,8 @@ import { TITULO_PROVISORIO } from '@/lib/empezar-caso';
 import { formatoCorto, formatoLargo, hoyISO } from '@/lib/fechas';
 import { juntar, vanJuntos } from '@/lib/juntar-problemas';
 import { llevaEscenarios } from '@/lib/escenarios';
+import { separarPreguntas } from '@/lib/caso';
+import { esPreguntaDeGastos } from '@/lib/gastos-del-hijo';
 import { estimar, hayElegidos, leerEstimado, montosSinElegir, queSeEstima, respuestaDelEstimado, textoDeMontos, type Monto } from '@/lib/estimado';
 import { leerDeTexto, liquidar, llevaLiquidacion, respuestaDeLiquidacion, textoDeLiquidacion } from '@/lib/liquidacion';
 import { enMinuscula, parteActual, partesDeActuar, partesDeEntrevista, partesDeEvaluar, partesDeProblemas, partesDeReunir, type EstadoDelEscrito, type Parte } from '@/lib/guia-del-paso';
@@ -405,7 +407,8 @@ export default function RecorridoDelCaso() {
   }
   const estimado = (x: Problema) => {
     const { que, guardada } = estimadoDe(x);
-    return que && datos?.respuestas ? <Estimado key={`m${x.id}`} problemaId={x.id} casoId={x.caso_id} que={que} guardada={guardada} jurisdiccion={provincia} inicioJuicio={inicioJuicio} recargar={recargar} /> : null;
+    const gastos = separarPreguntas(x.preguntas).find(esPreguntaDeGastos);
+    return que && datos?.respuestas ? <Estimado gastos={gastos ? { pregunta: gastos, respuesta: datos.respuestas.find((r) => r.problema_id === x.id && r.pregunta === gastos)?.respuesta ?? '' } : null} key={`m${x.id}`} problemaId={x.id} casoId={x.caso_id} que={que} guardada={guardada} jurisdiccion={provincia} inicioJuicio={inicioJuicio} recargar={recargar} /> : null;
   };
 
   const permisoParaRedactar = (x: Problema, tipo: string, cuantos = 1) => confirmarGasto(gastoDeEscrito(tipo, buscarRedaccion(tipo)?.titulo ?? 'Escrito', x.materia, cuantos));

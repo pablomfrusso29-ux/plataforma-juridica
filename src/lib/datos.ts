@@ -15,6 +15,7 @@ import { hoyISO, sumarDias } from './fechas';
 import { juntar } from './juntar-problemas';
 import { PREGUNTA_LIQUIDACION } from './liquidacion';
 import { presentacionSugerida } from './escritos/bloques';
+import { gastosParaLaDemanda } from './estimado';
 import type { DatosDelEscrito } from './escritos/completar';
 import { conDato, type DatosGuardados } from './escritos/datos-guardados';
 import { copiasDe, juntarRepetidos, type VencimientoUnido } from './ficha-expediente';
@@ -2346,6 +2347,12 @@ export async function obtenerEscrito(id: string): Promise<Escrito | null> {
 export async function datosDeOtroEscrito(casoId: string, modelos: string[]): Promise<Escrito['valores']> {
   const r = await supabase.from('escritos').select('valores').eq('caso_id', casoId).in('modelo', modelos).order('updated_at', { ascending: false }).limit(1).maybeSingle();
   return (o(r) as Pick<Escrito, 'valores'> | null)?.valores ?? {};
+}
+
+/** Los gastos de los hijos ya cargados por rubro en los montos o en las preguntas al cliente, para la demanda por bloques. */
+export async function gastosCargadosDelCaso(casoId: string): Promise<Record<string, string>> {
+  const r = await supabase.from('problema_respuestas').select('pregunta, respuesta, problemas!inner(caso_id)').eq('problemas.caso_id', casoId);
+  return gastosParaLaDemanda(o(r) as unknown as Pick<RespuestaProblema, 'pregunta' | 'respuesta'>[]);
 }
 
 /** Con patrocinio o como apoderado, según los escritos anteriores del cliente. */

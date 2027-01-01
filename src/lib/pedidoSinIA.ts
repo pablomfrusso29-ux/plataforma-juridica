@@ -1,6 +1,8 @@
 // Qué documentos y datos pedir cuando el problema se definió sin IA: una lista
 // fija por tema de familia, la misma que después usan los escritos por bloques.
 // Lo que el relato ya cuenta no se vuelve a preguntar.
+import { RUBROS } from '../../supabase/functions/_shared/estimado';
+
 import { esDeViaje } from './escritos/autorizacion-viaje';
 import { esDeAlimentos } from './escritos/demanda-alimentos';
 import { esDeCuidado } from './escritos/demanda-cuidado';
@@ -11,6 +13,8 @@ type Pregunta = {
   texto: string;
   /** Si el relato ya lo dice, no se pregunta. */
   yaDicho?: RegExp;
+  /** Cómo se lo pregunta en el mensaje, si va con más detalle. */
+  alCliente?: string;
 };
 type Tema = { es: (c: { titulo: string; materia: string | null }) => boolean; documentos: string[]; preguntas: Pregunta[] };
 
@@ -43,7 +47,11 @@ const TEMAS: Tema[] = [
       CON_QUIEN,
       { texto: '¿Qué aporta la otra parte y desde cuándo?', yaDicho: /\baporta\b|\baport[oó]\b|\bno paga\b/i },
       { texto: '¿En qué trabaja la otra parte y cuánto gana, aproximadamente?', yaDicho: /\btrabaja (?:en|como|de)\b[^]*\bgana\b/i },
-      { texto: '¿Cuánto se gasta por mes en los hijos?', yaDicho: /\bgasta|\bgastos\b/i },
+      {
+        texto: '¿Cuánto se gasta por mes en los hijos?',
+        yaDicho: /\bgasta|\bgastos\b/i,
+        alCliente: `¿Cuánto se gasta por mes en los hijos en cada cosa: ${RUBROS.map((r) => r.nombre.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' y $1')}? Si no sabés el detalle, decime el total.`,
+      },
       { texto: '¿Ya hicieron la mediación y cómo terminó?', yaDicho: /mediaci[oó]n/i },
       { texto: '¿Hay una cuota fijada por un juez o por un convenio?', yaDicho: /cuota fijada|convenio|sentencia/i },
       DOMICILIO,
@@ -112,13 +120,13 @@ export function conPedidoSinIA<T extends Base>(p: T): T {
   const relato = `${p.hechos ?? ''}\n${p.pretension ?? ''}`;
   const documentos = [...new Set(temas.flatMap((t) => t.documentos))];
   // Una misma pregunta puede estar en dos temas.
-  const preguntas = [...new Map(temas.flatMap((t) => t.preguntas).map((q) => [q.texto, q])).values()].filter((q) => !q.yaDicho?.test(relato)).map((q) => q.texto);
+  const preguntas = [...new Map(temas.flatMap((t) => t.preguntas).map((q) => [q.texto, q])).values()].filter((q) => !q.yaDicho?.test(relato));
   const propias = !p.preguntas?.trim();
   return {
     ...p,
     documentos: p.documentos?.trim() ? p.documentos : `Hay que pedirle: ${documentos.join('; ')}.`,
-    preguntas: propias ? preguntas.join('\n') || null : p.preguntas,
+    preguntas: propias ? preguntas.map((q) => q.texto).join('\n') || null : p.preguntas,
     // Ya están escritas para el cliente: el mensaje se arma sin pasar por la IA.
-    preguntas_cliente: propias && !p.preguntas_cliente?.length ? preguntas.map((pregunta) => ({ pregunta, texto: pregunta })) : p.preguntas_cliente,
+    preguntas_cliente: propias && !p.preguntas_cliente?.length ? preguntas.map((q) => ({ pregunta: q.texto, texto: q.alCliente ?? q.texto })) : p.preguntas_cliente,
   };
 }
