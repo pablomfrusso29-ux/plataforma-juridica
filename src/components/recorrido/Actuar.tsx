@@ -17,11 +17,11 @@ import { useAuth } from '@/lib/auth';
 import { leerEscrito } from '@/lib/argumentos';
 import { nombreConFecha } from '@/lib/citas';
 import { comillasRectas } from '@/lib/comillas';
-import { acortarCitas, citadasEnElTexto, sinCitasDe } from '@/lib/citas-cortas';
+import { acortarCitas, acortarEnElEscrito, citasEnOrden, citadasEnElTexto, sinCitasDe } from '@/lib/citas-cortas';
 import { conPedidoNuevo, eleccionGuardada, LARGO_PEDIDO, type Eleccion } from '@/lib/como-se-hace';
 import { conDuracionContada, controlarEscrito } from '@/lib/control-escrito';
 import { borrarEscritoProblema, datosParaCompletar, guardarDecisionesDelDialogo, guardarEscritoProblema, obtenerEscritoProblema } from '@/lib/datos';
-import { comoLlamaAlCliente, completarDatos, DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto, ponerDato } from '@/lib/escritos/completar';
+import { comoLlamaAlCliente, completarDatos, DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto, ponerDato, propuestaPara } from '@/lib/escritos/completar';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { hoyISO } from '@/lib/fechas';
 import type { Liquidacion } from '@/lib/liquidacion';
@@ -183,7 +183,7 @@ export function Escrito({
   const enElTexto = citadas.filter((f) => !propuestas.some((x) => x.id === f.id) || propuestas.some((x) => x.id === f.id && x.si));
   const aLaLista = enElTexto.filter((f) => fueLeida(f) || f.cotejada_el || sinLeer.includes(f));
   // La app acorta citas y completa datos en todo el escrito: el cambio se busca y se guarda igual a como se va a ver.
-  const comoQueda = (c: Cambio): Cambio => ({ ...c, antes: comillasRectas(c.antes), texto: completarDatos(acortarCitas(c.texto, citadas), cargados || {}, comoLlamaAlCliente(e)).texto });
+  const comoQueda = (c: Cambio): Cambio => ({ ...c, antes: comillasRectas(c.antes), texto: completarDatos(acortarEnElEscrito(c, citadas, actual), cargados || {}, comoLlamaAlCliente(e)).texto });
   // Contra el texto de antes de aceptar lo último que propuso, y recién cuando se decidió todo.
   const quedaronViejos = (() => {
     if (texto !== null || !ultimoMensaje?.cambios.length || ultimoMensaje.cambios.some((_, i) => !ultimoMensaje.decisiones[String(i)])) return [];
@@ -253,7 +253,7 @@ export function Escrito({
   const bajar = (formato: 'word' | 'pdf') =>
     hacer(async () => {
       if (conCambios && !presentado) await guardar();
-      await (formato === 'word' ? descargarWord : descargarPdf)(e!.titulo, '', actual);
+      await (formato === 'word' ? descargarWord : descargarPdf)(e!.titulo, '', citasEnOrden(actual));
     }, 'Descargado');
 
   const hoja = (
@@ -317,7 +317,7 @@ export function Escrito({
         <View style={[estilos.fila, { alignItems: 'center' }]}>
           <Boton titulo="Descargar en Word" onPress={() => bajar('word')} />
           <Boton titulo="PDF" variante="secundario" onPress={() => bajar('pdf')} />
-          <Boton titulo="Copiar" variante="suave" chico onPress={() => hacer(() => Clipboard.setStringAsync(actual), 'Copiado')} />
+          <Boton titulo="Copiar" variante="suave" chico onPress={() => hacer(() => Clipboard.setStringAsync(citasEnOrden(actual)), 'Copiado')} />
           {aviso ? <TextoSuave>{aviso}</TextoSuave> : null}
         </View>
         <Presentar
@@ -410,7 +410,7 @@ export function Escrito({
           {!presentado && faltan.length > 0 ? (
             <Caja titulo={faltan.length === 1 ? 'Falta 1 dato' : `Faltan ${faltan.length} datos`} detalle="Escribilo acá y se completa en todo el escrito.">
               {(todosLosDatos ? faltan : faltan.slice(0, DATOS_A_LA_VISTA)).map((x) => (
-                <DatoQueFalta key={x} pendiente={x} onCompletar={(valor) => hacer(() => guardar(ponerDato(actual, x, valor)))} />
+                <DatoQueFalta key={x} pendiente={x} propuesta={propuestaPara(x, cargados || {})} onCompletar={(valor) => hacer(() => guardar(ponerDato(actual, x, valor)))} />
               ))}
               {faltan.length > DATOS_A_LA_VISTA ? <BotonSuave texto={todosLosDatos ? 'Ver menos' : `Ver los ${faltan.length}`} onPress={() => setTodosLosDatos(!todosLosDatos)} /> : null}
             </Caja>
@@ -464,12 +464,23 @@ export function Escrito({
   );
 }
 
-function DatoQueFalta({ pendiente, onCompletar }: { pendiente: string; onCompletar: (valor: string) => Promise<void> }) {
-  const [valor, setValor] = useState('');
+function DatoQueFalta({
+  pendiente,
+  propuesta,
+  onCompletar,
+}: {
+  pendiente: string;
+  /** Lo que ya está en la ficha y podría ir acá: lo confirma el abogado. */
+  propuesta: string;
+  onCompletar: (valor: string) => Promise<void>;
+}) {
+  const [escrito, setValor] = useState<string | null>(null);
+  const valor = escrito ?? propuesta;
   const [guardando, setGuardando] = useState(false);
   return (
     <View style={{ gap: 6 }}>
       <Campo etiqueta={pendiente.charAt(0).toUpperCase() + pendiente.slice(1)} value={valor} onChangeText={setValor} />
+      {propuesta && valor === propuesta ? <TextoSuave>Es el domicilio de la ficha del cliente. Si es esta casa, tocá Completar.</TextoSuave> : null}
       {valor.trim() ? (
         <View style={{ flexDirection: 'row' }}>
           <Boton

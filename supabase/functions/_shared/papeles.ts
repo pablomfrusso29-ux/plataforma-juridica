@@ -83,3 +83,11 @@ export function leerPapeles(x: unknown): Papeles {
 
 /** «Demanda.pdf, hoja 2». */
 export const lugarDe = (d: Pick<DatoDePapel, 'documento' | 'pagina'>) => `${d.documento}${d.pagina ? `, hoja ${d.pagina}` : ''}`;
+
+/** Los papeles pedidos que el abogado marcó como recibidos. La app no los leyó: se ofrecen, sin contar qué dicen. */
+export function bloqueDeRecibidos(recibidos: string[] | null | undefined): string {
+  const lista = [...new Set((recibidos ?? []).map(una).filter(Boolean))];
+  return lista.length
+    ? `<papeles_recibidos>\n${lista.map((x) => `- ${x}`).join('\n')}\nEl abogado los tiene en la mano.\n</papeles_recibidos>`
+    : '';
+}

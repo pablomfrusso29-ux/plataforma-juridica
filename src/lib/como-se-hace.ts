@@ -9,12 +9,19 @@ export type Eleccion = {
   fallos: boolean;
   /** Lo que el abogado quiere sumar o cuidar. */
   algoMas: string;
+  /** Si el caso reúne varios reclamos, cuáles van en este escrito y cuáles no. */
+  reclamos?: RepartoDeReclamos;
 };
+
+export type RepartoDeReclamos = { van: string[]; no: string[] };
 
 export const COMO_SIEMPRE: Eleccion = { breve: false, fallos: true, algoMas: '' };
 
 const PEDIDO = 'El abogado pidió: ';
 const BREVE = 'Extensión: breve, unas 1.500 palabras, sin dejar afuera rubros, defensas ni prueba.';
+const RECLAMOS = 'Reclamos de este escrito: ';
+const AFUERA = '. No pidas acá, porque va por separado: ';
+const AVISO_AFUERA = '. Lo que va por separado se nombra solo si hace falta para contar los hechos, sin renunciar a eso; en faltantes poné «Confirmá: » con lo que quedó para otro escrito.';
 const SIN_FALLOS = 'No cites ni nombres fallos; las normas sí.';
 /** Lo que entra sin sacarle lugar a las pautas del estudio (ver LARGO_INDICACIONES). */
 export const LARGO_PEDIDO = 550;
@@ -28,9 +35,27 @@ const corto = (t: string, n: number) => {
   return x.length > n ? `${x.slice(0, n).replace(/\s\S*$/, '')}…` : x;
 };
 
+/** Al contestar se responde todo lo que pide la otra parte, y un dictamen trata el caso entero: ahí no se reparte. */
+const SOBRE_TODO_EL_CASO = ['contestacion-demanda', 'dictamen-juridico', 'proyecto-resolucion', 'providencia'];
+export const llevaReclamos = (tipo: string) => !SOBRE_TODO_EL_CASO.includes(tipo);
+export const dejaReclamosAfuera = (e: Eleccion, tipo: string) => llevaReclamos(tipo) && !!e.reclamos?.van.length && e.reclamos.no.length > 0;
+
+function lineaDeReclamos({ van, no }: RepartoDeReclamos): string {
+  return `${RECLAMOS}${van.join('; ')}${no.length ? `${AFUERA}${no.join('; ')}${AVISO_AFUERA}` : '. Van todos: cada uno con su punto propio, sus hechos, su norma y su pedido.'}`;
+}
+
+function reclamosGuardados(lineas: string[]): RepartoDeReclamos | null {
+  const l = lineas.find((x) => x.startsWith(RECLAMOS))?.slice(RECLAMOS.length);
+  if (!l) return null;
+  const [van, resto] = l.split(AFUERA);
+  const nombres = (t: string) => t.split('; ').filter(Boolean);
+  return resto === undefined ? { van: nombres(van.split('. Van todos:')[0]), no: [] } : { van: nombres(van), no: nombres(resto.split(AVISO_AFUERA)[0]) };
+}
+
 export function lineasDeEleccion(e: Eleccion, tipo: string): string[] {
   return [
     ...(e.algoMas.trim() ? [`${PEDIDO}${corto(e.algoMas, LARGO_PEDIDO)}`] : []),
+    ...(e.reclamos?.van.length && llevaReclamos(tipo) ? [lineaDeReclamos(e.reclamos)] : []),
     ...(e.breve && llevaExtension(tipo) ? [BREVE] : []),
     ...(e.fallos ? [] : [SIN_FALLOS]),
   ];
@@ -39,10 +64,12 @@ export function lineasDeEleccion(e: Eleccion, tipo: string): string[] {
 /** Lo que se había elegido para un escrito, según las indicaciones que quedaron guardadas. */
 export function eleccionGuardada(indicaciones: string | null | undefined): Eleccion {
   const lineas = (indicaciones ?? '').split('\n');
+  const reclamos = reclamosGuardados(lineas);
   return {
     breve: lineas.includes(BREVE),
     fallos: !lineas.includes(SIN_FALLOS),
     algoMas: lineas.find((l) => l.startsWith(PEDIDO))?.slice(PEDIDO.length) ?? '',
+    ...(reclamos ? { reclamos } : {}),
   };
 }
 
