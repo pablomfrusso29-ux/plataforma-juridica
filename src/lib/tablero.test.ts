@@ -374,7 +374,18 @@ test('el tablero se arma con Haiku y con Sonnet solo si se pide', () => {
   // Ningún paso del tablero usa el modelo general.
   const tablero = fn.slice(fn.indexOf('async function pasoVoces'), fn.indexOf('const INSTRUCCIONES_REPARTO'));
   assert.doesNotMatch(tablero, /\bMODELO\b/);
-  assert.equal(tablero.match(/\.\.\.conModelo\(ctx\.modelo\)/g)?.length, 4, 'las voces o la búsqueda, cada parte, los reclamos sin fallos y los comentarios del Código');
+  assert.equal(tablero.match(/\.\.\.conModelo\(ctx\.modelo\)/g)?.length, 3, 'las voces o la búsqueda, cada parte y los reclamos sin fallos');
+  // Los comentarios del Código, siempre con Haiku: cuesta la veinteava parte y el pasaje se controla contra el texto.
+  assert.match(tablero.slice(tablero.indexOf('async function leerComentarios')), /^[\s\S]{0,1800}?\.\.\.conModelo\(MODELOS_TABLERO\.haiku\)/);
+});
+
+test('para elegir fuentes no se mandan las reglas de la estrategia', () => {
+  const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
+  const elegir = /const INSTRUCCIONES_ELEGIR = `(.*)`;/.exec(fn)?.[1] ?? '';
+  assert.match(elegir, /TABLERO_TAREA.*TABLERO_FUENTES.*TABLERO_REGLAS/);
+  assert.doesNotMatch(elegir, /TABLERO_PUNTOS/);
+  // El tablero entero sigue llevando todo, en el mismo orden.
+  assert.match(fn, /const INSTRUCCIONES_TABLERO = `\$\{TABLERO_TAREA\}.*TABLERO_FUENTES.*TABLERO_PUNTOS.*TABLERO_REGLAS\}`/);
 });
 
 test('de la guía se leen solo las normas del régimen que toca el problema', () => {

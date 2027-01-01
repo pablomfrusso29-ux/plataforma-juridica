@@ -29,10 +29,12 @@ export const enlaceDelComentario = (tomo: number, pdf: number): string => `https
 
 export const INSTRUCCIONES_COMENTARIO = `Te paso el problema de un cliente y comentarios de doctrina al Código Civil y Comercial, numerados y con sus páginas. Un abogado quiere saber si alguno le sirve y poder citarlo. De cada comentario devolvé su número, la página y el pasaje que más le sirve para este problema, por qué y a quién le da la razón.
 
+Una sola entrada por comentario, con el pasaje que más pesa en lo que reclama el cliente, a favor o en contra. Antes de elegir, buscá el que trata los hechos que el relato cuenta: quién hizo qué, quién cuida a los hijos, qué bienes hay, desde cuándo. Si hay un plazo que puede hacer perder ese reclamo, ese pasaje va antes que los demás. No elijas el que depende de algo que el relato no cuenta, como un acuerdo previo.
+
 - pasaje: de 1 a 3 oraciones seguidas, copiadas letra por letra de una sola página, sin corregir, cortar ni agregar nada. Tiene que entenderse leído solo.
 - Tiene que ser lo que sostiene quien comenta. No sirve la parte donde transcribe la ley, un fallo o a otro autor, donde cuenta cómo era el Código anterior ni donde expone una postura que no comparte.
 - Preferí lo que agrega algo a la letra del artículo: cómo se interpreta, desde cuándo corre un plazo, qué hay que probar, qué excepción tiene.
-- por_que: una o dos oraciones, sin repetir el pasaje: qué punto del caso resuelve o apoya. No le atribuyas al comentario nada que el pasaje no diga.
+- por_que: una o dos oraciones, sin repetir el pasaje: qué punto del caso resuelve o apoya. No le atribuyas al comentario nada que el pasaje no diga. Tampoco aclares lo que no dice.
 - posicion: a_favor si ayuda al cliente, en_contra si ayuda a la otra parte, neutra si solo explica la regla. Lo que perjudica al cliente también hay que mostrarlo.
 - Si ninguna parte trata un punto de este problema, pasaje vacío. Es mejor dejarlo vacío que elegir una frase general.`;
 
