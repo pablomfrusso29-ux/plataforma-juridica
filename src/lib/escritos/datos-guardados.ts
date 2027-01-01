@@ -28,14 +28,19 @@ export function claveDelDato(pendiente: string): string {
     .trim();
 }
 
-/** Identifican a una persona o a una cosa y no cambian de un escrito a otro. Lo demás, como un monto o un testigo, se confirma. */
+/** El primer testigo es el mismo en los escritos del caso. Sobre qué declara en cada uno, lo confirma el abogado. */
+const TESTIGO = /^(nombre|domicilio|dni) (primer|segundo|tercer|cuarto|quinto)o? testigo$/;
+export const esDeTestigo = (pendiente: string) => TESTIGO.test(claveDelDato(pendiente));
+export const AVISO_DE_TESTIGOS = 'Puse los testigos que completaste en otro escrito de este caso. Confirmá que cada uno pueda declarar lo que dice este.';
+
+/** Identifican a una persona o a una cosa y no cambian de un escrito a otro. Lo demás, como un monto, se confirma. */
 const NO_CAMBIA = /^(dni|cuit|cuil|nombre|apellido|domicilio|fecha nacimiento|fecha inicio (?:convivencia|union)|dominio|matricula|datos registrales|nomenclatura)\b(?!.*\b(testigos?|peritos?)\b)/;
 /** «nombre y domicilio del taller»: pide más de una cosa. */
 const DE_QUIEN = /^(?:dni|cuit|cuil|nombre|apellido|domicilio|dominio|matricula|fecha nacimiento|fecha inicio) \S+/;
 export const sePoneSolo = (pendiente: string) => {
   const c = claveDelDato(pendiente);
   // «domicilio», sin decir de quién, no alcanza para ponerlo sin preguntar.
-  return NO_CAMBIA.test(c) && (DE_QUIEN.test(c) || /^(datos registrales|nomenclatura)/.test(c));
+  return TESTIGO.test(c) || (NO_CAMBIA.test(c) && (DE_QUIEN.test(c) || /^(datos registrales|nomenclatura)/.test(c)));
 };
 
 /** Cada letra sigue siendo una: se puede cortar por el mismo lugar. */
