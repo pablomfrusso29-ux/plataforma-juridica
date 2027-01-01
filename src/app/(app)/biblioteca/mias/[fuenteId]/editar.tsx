@@ -16,6 +16,7 @@ export default function EditarFuente() {
       {datos ? (
         <FormularioFuente
           inicial={datos}
+          conPdf={!!datos.archivo}
           textoBoton="Guardar cambios"
           onGuardar={async (cambios) => {
             // Si cambió el enlace o la cita, hay que volver a cotejarla.
