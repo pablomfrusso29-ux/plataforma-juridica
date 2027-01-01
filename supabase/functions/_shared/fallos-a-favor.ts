@@ -44,7 +44,8 @@ export function bloqueDeFallos<F extends FalloElegido>(fuentes: F[], reclamos: s
 El análisis eligió estos fallos para este escrito. Usalos todos, cada uno en el punto que sostiene y con su marca:
 ${[renglon('De la provincia, van primero en su punto', propios), renglon('De otros tribunales', otros)].filter(Boolean).join('\n')}
 - Decí qué resolvió cada uno y por qué sirve acá, con el hecho que se parece. Alcanza con una o dos oraciones. Si dos dicen lo mismo, citalos juntos.
-- Si el caso era distinto (matrimonio en lugar de convivencia, otra provincia, otra parte), decilo en pocas palabras y explicá por qué el criterio sirve igual. No atribuyas al fallo nada que no esté en su pasaje o en lo que se explica de él.
+- Si el caso era distinto (matrimonio en lugar de convivencia, otra provincia, otra parte), decilo en pocas palabras y explicá por qué el criterio sirve igual. No atribuyas al fallo nada que no esté en su pasaje, en cómo terminó o en lo que se explica de él.
+- La página de la cita tiene que traer lo que afirmás. La marca sola lleva la página del pasaje verificado: usala cuando decís lo que dice ese pasaje. Para contar qué resolvió, usá la marca con la página que figura en «Cómo terminó», por ejemplo [[F3 p. 9]]. Si lo que contás sale solo de la explicación, como los hechos de aquel caso, usá [[F3 sin página]].
 - Dejá uno afuera solo si no toca ningún punto de este escrito, o si citarlo perjudica al cliente más de lo que lo ayuda. En ese caso nombralo en faltantes con sus partes y el motivo, en un solo punto para todos.
 </fallos_a_favor>`;
 }
@@ -69,4 +70,38 @@ export function avisoDeFallosSinUsar(fallos: FalloElegido[]): string[] {
   if (!fallos.length) return [];
   const uno = fallos.length === 1;
   return [`${uno ? 'Quedó afuera un fallo a favor' : `Quedaron afuera ${fallos.length} fallos a favor`} que encontró el análisis. ${fallos.map((f) => `«${partesDe(f.titulo)}»: ${loPrimero(f.por_que)}`).join(' ')} Pedí que ${uno ? 'lo sume' : 'los sume'} en la charla del escrito, o ${uno ? 'dejalo' : 'dejalos'} afuera si no te ${uno ? 'conviene' : 'convienen'}.`];
+}
+
+// --- En qué página está lo que resolvió ------------------------------------------------
+
+/** Así empieza lo que se decide. Sirve también para pedirle a la base solo esas páginas. */
+export const EMPIEZA_LO_RESUELTO = String.raw`R ?E ?S ?U ?E ?L ?V ?[EO]|SENTENCIA ?:|F ?A ?L ?L ?[AO] ?:`;
+const LARGO_RESUELTO = 600;
+export type Resuelto = { pagina: number; texto: string };
+
+/** `hojas`: las que traen esas palabras. Más atrás de las tres últimas puede ser la sentencia apelada, y no se toma. */
+export function loResuelto(hojas: { pagina: number; texto: string }[], total: number): Resuelto | null {
+  const hoja = [...hojas].sort((a, b) => b.pagina - a.pagina)[0];
+  if (!hoja || hoja.pagina < total - 2) return null;
+  const texto = hoja.texto.replace(/\u00AD/g, '').replace(/\s+/g, ' ').trim();
+  const desde = [...texto.matchAll(new RegExp(EMPIEZA_LO_RESUELTO, 'g'))].pop()?.index;
+  const dicho = desde === undefined ? '' : texto.slice(desde);
+  return dicho.length < 60 ? null : { pagina: hoja.pagina, texto: dicho.length > LARGO_RESUELTO ? `${dicho.slice(0, LARGO_RESUELTO).replace(/\s\S*$/, '')}…` : dicho };
+}
+
+const CUENTA_QUE_RESOLVIO = /\b(confirm|revoc|rechaz|admiti|concedi|conden|reconoci|atribuy|fij)(o|aron|eron|ando|endo)\b|\bhizo lugar\b/;
+
+/**
+ * La página que va en la cita de un fallo. `pedida`: la que puso quien redacta,
+ * 0 si pidió sin página, null si no dijo nada. Solo sale una que se haya leído.
+ * `frase`: lo que viene antes de la cita.
+ */
+export function paginaDeLaCita(f: { pagina: number | null; resuelto?: Resuelto | null }, pedida: number | null, frase: string): string {
+  const fin = f.resuelto?.pagina;
+  if (pedida !== null) return pedida && (pedida === f.pagina || pedida === fin) ? `p. ${pedida}` : '';
+  if (!f.pagina) return '';
+  // Sin comillas y contando qué resolvió: el pasaje solo no lo muestra.
+  const oracion = llano(frase.split(/(?<=[a-záéíóúñ0-9)»"]{2}\.)\s+(?=[A-ZÁÉÍÓÚ])|\n/).pop() ?? '');
+  if (fin && fin !== f.pagina && !/["«]/.test(oracion.replace(/"[^"]* [cs]\/ [^"]*"/g, '')) && CUENTA_QUE_RESOLVIO.test(oracion)) return `pp. ${[f.pagina, fin].sort((a, b) => a - b).join(' y ')}`;
+  return `p. ${f.pagina}`;
 }

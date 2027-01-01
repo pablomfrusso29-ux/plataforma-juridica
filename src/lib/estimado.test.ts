@@ -43,13 +43,21 @@ test('sin el ingreso parte de la canasta, con zona solo en Tierra del Fuego, y d
 
 test('el reembolso va del cese a la intimación, por la parte de la otra persona', () => {
   const r = de(estimar(caso, TODO, c), 'reembolso');
-  assert.deepEqual(r.rango, [2_336_364, 3_495_152]);
-  assert.equal(r.propuesto, 2_336_364);
+  assert.deepEqual(r.rango, [2_339_000, 3_498_947]);
+  assert.equal(r.propuesto, 2_339_000);
   assert.match(r.norma, /hasta el 01\/06\/2027/);
   // Más de seis meses después, la intimación no sirve: se cuenta hasta la demanda.
   const tarde = de(estimar(caso, TODO, { ...c, inicioJuicio: '2027-07-01', hoy: '2027-08-01' }), 'reembolso');
   assert.match(tarde.norma, /al 01\/07\/2027\. Desde la demanda/);
   assert.match(de(estimar({ ...caso, pagado: null }, TODO, c), 'reembolso').norma, /se tomó cero/);
+});
+
+test('el reembolso se puede rehacer a mano con el porcentaje que se muestra', () => {
+  for (const x of de(estimar(caso, TODO, c), 'reembolso').cuentas) {
+    const [total, parte, pago, saldo] = x.filas;
+    assert.equal(parte.monto, Math.round((total.monto! * Number(/(\d+)%/.exec(parte.nombre)![1])) / 100));
+    assert.equal(saldo.monto, parte.monto! + pago.monto!);
+  }
 });
 
 test('la compensación da dos referencias y no propone un monto', () => {
@@ -88,7 +96,7 @@ test('a la demanda va el porcentaje si cobra un sueldo, y pesos si trabaja por s
   assert.equal(texto(caso), null);
   const t = texto(elegir(caso, { compensacion: 18_000_000 }))!;
   assert.match(t, /Cuota alimentaria: el 20% de todos los ingresos.*hoy, \$1\.600\.000 por mes\. Mínimo.*\$306\.288/);
-  assert.match(t, /Reembolso de gastos: \$2\.336\.364\. Cuenta: Comprobantes, \$2\.900\.000/);
+  assert.match(t, /Reembolso de gastos: \$2\.339\.000\. Cuenta: Comprobantes, \$2\.900\.000/);
   assert.match(t, /Compensación económica: \$18\.000\.000\. Cuenta:.*36 meses/);
   const i = texto(elegir({ ...caso, trabaja: 'independiente' }))!;
   assert.match(i, /Cuota alimentaria: el \d+% de la canasta de crianza del INDEC.*último valor publicado.*hoy, unos \$1\.600\.000/);
@@ -116,9 +124,9 @@ test('la constancia dice cuándo, cómo y qué montos', () => {
   const m = elegir(caso).elegidos;
   assert.equal(
     constanciaDeAviso(m, 'persona', HOY, 'si'),
-    'El 01/01/2027 le avisaste en persona los montos que se van a pedir: cuota, $1.600.000; provisorios, $1.600.000; reembolso, $2.336.364. Estuvo de acuerdo.',
+    'El 01/01/2027 le avisaste en persona los montos que se van a pedir: cuota, $1.600.000; provisorios, $1.600.000; reembolso, $2.339.000. Estuvo de acuerdo.',
   );
-  assert.equal(claveDeMontos(m), 'montos-1600000-1600000-2336364-0');
+  assert.equal(claveDeMontos(m), 'montos-1600000-1600000-2339000-0');
 });
 
 test('se ofrece a quien reclama alimentos o compensación', () => {

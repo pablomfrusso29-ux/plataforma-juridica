@@ -182,7 +182,8 @@ function reembolso(d: DatosEstimado, c: Contexto): Estimacion {
     ...(d.gastos || d.comprobantes ? [] : ['cuánto gasta por mes en los hijos']),
   ];
   if (falta.length || d.cese >= hasta) return { ...base, rango: null, propuesto: null, cuentas: [], falta: falta.length ? falta : ['un período anterior a la demanda o a la intimación'] };
-  const proporcion = d.ingreso_otro! / (d.ingreso_otro! + d.ingreso_cliente!);
+  // El mismo porcentaje que se muestra: así la cuenta del escrito se puede rehacer a mano.
+  const proporcion = redondo((d.ingreso_otro! / (d.ingreso_otro! + d.ingreso_cliente!)) * 100) / 100;
   const pagado = d.pagado ?? 0;
   const meses = mesesEntre(d.cese, hasta);
   const dias = diasEntre(masMeses(d.cese, meses), hasta);
