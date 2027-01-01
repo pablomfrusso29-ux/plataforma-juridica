@@ -12,6 +12,8 @@
 //   { problema_id, accion: 'datos_liquidacion' }
 //     Lee del caso las fechas, los montos y los horarios para la liquidación
 //     laboral. No calcula ni guarda nada: la cuenta la hace la app.
+//   { problema_id, accion: 'datos_estimado' }
+//     Lo mismo en un caso de familia, para estimar cuánto se puede pedir.
 //
 // Está aparte de analizar-consulta para no cambiar la app publicada mientras se
 // prueba. Cuando el recorrido la reemplace, se borra «redactar» de allá.
@@ -31,6 +33,7 @@ import { avisoDeNormasDeBase, bloqueDeNormasDeBase, normasDeBase, type NormaDeBa
 import { bloqueDeDefensas, llevaDefensas } from '../_shared/defensas.ts';
 import { MODELO_DE_ESCRITOS } from '../_shared/modelo-de-escritos.ts';
 import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
+import { ESQUEMA_ESTIMADO, INSTRUCCIONES_ESTIMADO, PREGUNTA_ESTIMADO } from '../_shared/estimado.ts';
 import { ESQUEMA_ESCENARIOS, INSTRUCCIONES_ESCENARIOS } from '../_shared/escenarios.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, bloqueDeJuzgado, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
 import { avisoDeIncompleto, hastaDondeSirve, llegoAlFinal, partesQueFaltan } from '../_shared/completo.ts';
@@ -744,7 +747,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       bloqueDeJurisdiccion(jurisdiccion),
       bloqueDeJuzgado(jurisdiccion, e.tipo, `${p.materia ?? ''} ${p.titulo}`),
       // Al contestar, los datos para calcular el reclamo no van: sería hacerle la cuenta al actor.
-      bloqueDeRespuestas(e.tipo === 'contestacion-demanda' ? respuestas.filter((r) => r.pregunta !== 'Datos para la liquidación') : respuestas),
+      bloqueDeRespuestas(e.tipo === 'contestacion-demanda' ? respuestas.filter((r) => r.pregunta !== 'Datos para la liquidación').filter((r) => r.pregunta !== PREGUNTA_ESTIMADO) : respuestas),
       bloqueDeRevision(revision),
       bloqueDeRecibidos(p.documentos_recibidos as string[] | null),
       e.paso && `Paso de la estrategia: ${e.paso}`,
@@ -926,7 +929,17 @@ const ESQUEMA_DATOS = {
   },
 } as const;
 
-async function datosDeLiquidacion(admin: SupabaseClient, claude: Anthropic, problemaId: string, userId: string, escenarios: boolean) {
+/** Lo que se lee del caso para que la app haga una cuenta. */
+const QUE_LEE = {
+  datos_liquidacion: [INSTRUCCIONES_DATOS, ESQUEMA_DATOS],
+  datos_escenarios: [INSTRUCCIONES_ESCENARIOS, ESQUEMA_ESCENARIOS],
+  datos_estimado: [INSTRUCCIONES_ESTIMADO, ESQUEMA_ESTIMADO],
+} as const;
+type Lectura = keyof typeof QUE_LEE;
+
+async function datosDeLiquidacion(admin: SupabaseClient, claude: Anthropic, problemaId: string, userId: string, accion: Lectura) {
+  const escenarios = accion === 'datos_escenarios';
+  const [system, schema] = QUE_LEE[accion];
   const [{ data: p, error }, respuestas] = await Promise.all([
     admin.from('problemas').select('titulo, hechos, consulta_id, consultas(relato, fecha)').eq('id', problemaId).single(),
     leerRespuestas(admin, problemaId),
@@ -942,8 +955,8 @@ async function datosDeLiquidacion(admin: SupabaseClient, claude: Anthropic, prob
     {
       model: MODELO_DATOS,
       max_tokens: 6000,
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: escenarios ? ESQUEMA_ESCENARIOS : ESQUEMA_DATOS } },
-      system: escenarios ? INSTRUCCIONES_ESCENARIOS : INSTRUCCIONES_DATOS,
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema } },
+      system,
       messages: [
         {
           role: 'user',
@@ -1005,20 +1018,20 @@ Deno.serve(async (req) => {
     return enSegundoPlano(redactar(admin, claude, cuerpo.escrito_id, userId, token, true, cuerpo.completado === true), { estado: 'siguiendo' });
   }
 
-  const escenarios = cuerpo.accion === 'datos_escenarios';
-  if (cuerpo.accion !== 'redactar' && cuerpo.accion !== 'datos_liquidacion' && !escenarios) return responder(400, { error: 'Acción desconocida.' });
+  const lectura = typeof cuerpo.accion === 'string' && Object.hasOwn(QUE_LEE, cuerpo.accion) ? (cuerpo.accion as Lectura) : null;
+  if (cuerpo.accion !== 'redactar' && !lectura) return responder(400, { error: 'Acción desconocida.' });
   if (!esUuid(cuerpo.problema_id)) return responder(400, { error: 'Falta problema_id.' });
   const tope = await pedirIA(admin, userId, { accion: String(cuerpo.accion), grupo: 'analisis', problemaId: cuerpo.problema_id });
   if (tope) return responder(429, { error: tope });
   const { data: problema } = await admin.from('problemas').select('id').eq('id', cuerpo.problema_id).in('user_id', colegas).maybeSingle();
   if (!problema) return responder(404, { error: 'El problema no existe o no es tuyo.' });
 
-  if (cuerpo.accion !== 'redactar') {
+  if (lectura) {
     try {
-      return responder(200, { datos: await datosDeLiquidacion(admin, claude, cuerpo.problema_id, userId, escenarios) });
+      return responder(200, { datos: await datosDeLiquidacion(admin, claude, cuerpo.problema_id, userId, lectura) });
     } catch (err) {
       console.error(cuerpo.accion, detalleDeError(err));
-      return responder(502, { error: 'La IA no pudo leer los datos para la liquidación. Cargalos a mano o probá de nuevo.' });
+      return responder(502, { error: 'La IA no pudo leer los datos del caso. Cargalos a mano o probá de nuevo.' });
     }
   }
 

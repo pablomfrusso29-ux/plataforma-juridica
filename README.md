@@ -176,6 +176,18 @@ Hoy muestra a qué clientes conviene escribirles, con el mensaje ya armado (`src
 
 Los mensajes no incluyen la descripción interna de los movimientos ni los vencimientos, y no prometen fechas. Si el caso parece de violencia familiar, los avisos quedan apagados hasta elegir un medio seguro: en persona, una llamada en un horario u otro teléfono, al que solo va un mensaje neutro. «Preguntarle al cliente», en Falta saber, respeta lo mismo; si todavía no hay caso, no arma el mensaje. «WhatsApp» y «Llamar», en la ficha del cliente, miran todos sus casos y piden el medio antes de abrir. Lo mandado queda en la cronología del caso (`avisos_cliente`) y el medio, en `casos.medio_aviso` (migración `20270124000000_avisar_al_cliente.sql`, prueba `supabase/tests/99r-avisar-al-cliente.sql`). **La migración va antes que la app;** sin ella, estas pantallas no aparecen.
 
+## Cuánto se puede pedir
+
+En los casos que reclaman alimentos o compensación económica, los pasos 3 y 4 muestran un estimado de cada monto con la cuenta a la vista (`src/components/recorrido/Estimado.tsx`, reglas en `src/lib/estimado.ts`, pruebas en `npm run test:tablero`). La IA solo lee los datos del caso, y solo si el abogado toca «Estimar con los datos del caso» (Haiku, acción `datos_estimado` de `redactar-escrito`); también se cargan a mano.
+
+- **Cuota y provisorios:** un porcentaje del ingreso, con el 20% de arranque en los dos. Con sueldo se pide en porcentaje; si trabaja por su cuenta, en pesos con actualización, y la app avisa que los fallos son de empleados. Sin el ingreso, parte de la mitad de la canasta de crianza.
+- **Reembolso:** lo gastado desde la separación hasta la intimación o la demanda, por la parte de la otra persona, menos lo que pagó (CCyC, art. 669).
+- **Compensación:** dos referencias. La ley no da una fórmula, así que la app no propone un monto.
+
+Lo elegido va a la demanda que redacta la IA por el mismo lugar que la liquidación laboral, y a un mensaje de WhatsApp que manda el abogado. También se puede asentar que se avisó de otra forma. No lleva migración: los datos se guardan como una respuesta del problema y el aviso en `avisos_cliente`, con los montos en `hecho`. La demanda por bloques, sin IA, todavía no toma estos montos.
+
+**Hay que actualizar a mano** la canasta de crianza (INDEC, cada mes) y el salario mínimo (cargado hasta abril de 2027, tomado de la prensa); la app avisa cuando quedan viejos. **Para publicarlo:** primero `redactar-escrito` y después la app. Capturas, con un caso inventado, en `docs/capturas/cuanto-se-pide/`.
+
 ## Novedades: leyes y fallos nuevos
 
 En Cuenta → Panel de administración → «Novedades», un editor o el administrador busca con un botón lo que salió en los sitios oficiales y decide qué se agrega (`src/app/(app)/administracion/novedades.tsx`; servidor en `supabase/functions/buscar-novedades/`; pruebas con `npm run test:novedades`). No usa IA ni tiene costo por uso.

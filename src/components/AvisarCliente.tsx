@@ -517,7 +517,7 @@ function Preguntas({
 }
 
 /** El mensaje, que se puede corregir, y cómo sale según lo acordado con el cliente. */
-function Mensaje({
+export function Mensaje({
   caso,
   base,
   clase,
@@ -527,10 +527,10 @@ function Mensaje({
   antes,
   onAnotado,
 }: {
-  caso: CasoParaAvisar;
+  caso: Parameters<typeof envioPara>[0] & { id: string };
   base: string;
   clase: AvisoCliente['clase'];
-  hecho: HechoAvisable | null;
+  hecho: Pick<HechoAvisable, 'clave'> | null;
   rotulo: string;
   origen?: string;
   /** Lo que hay que guardar en el caso junto con el aviso. */

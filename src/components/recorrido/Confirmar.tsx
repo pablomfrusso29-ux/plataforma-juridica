@@ -32,6 +32,7 @@ export function Confirmar({
   fuentes,
   hoy,
   liquidacion,
+  montos,
   faltan,
   eleccion,
   onEleccion,
@@ -54,6 +55,8 @@ export function Confirmar({
   hoy: string;
   /** Solo en la demanda laboral. */
   liquidacion: 'cargada' | 'falta' | null;
+  /** Los montos del estimado, en un caso de familia. */
+  montos: 'elegidos' | 'falta' | null;
   /** Documentos y datos pendientes. */
   faltan: number;
   eleccion: Eleccion;
@@ -206,6 +209,9 @@ export function Confirmar({
         </Renglon>
         {liquidacion ? (
           <Renglon dato="Liquidación" valor={liquidacion === 'cargada' ? 'Va con la que calculó la app' : 'Sin cargar'} nota={liquidacion === 'falta' ? 'Los montos quedan para completar. Se carga en Evaluar.' : undefined} alerta={liquidacion === 'falta'} />
+        ) : null}
+        {montos ? (
+          <Renglon dato="Montos" valor={montos === 'elegidos' ? 'Van los que elegiste' : 'Sin elegir'} nota={montos === 'falta' ? 'Quedan para completar. Se eligen en Evaluar, en «Cuánto se puede pedir».' : undefined} alerta={montos === 'falta'} />
         ) : null}
         <Renglon dato="Algo más" valor={eleccion.algoMas.trim() || 'Nada'} {...renglon('algo')}>
           <Campo
