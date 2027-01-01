@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { bloqueDeFamilia } from '../../supabase/functions/_shared/demanda-de-familia';
+import { articulosDeCautelar, bloqueDeFamilia } from '../../supabase/functions/_shared/demanda-de-familia';
 import { bloqueDeFeria } from '../../supabase/functions/_shared/feria';
 import { controlarEscrito } from './control-escrito';
 
@@ -135,4 +135,33 @@ test('si el hijo vive en la casa del otro, se dice qué pasa si tiene que dejarl
 test('un ingreso no se toma como el gasto del hijo, y el monto puede ir en su propio capítulo', () => {
   const t = `PROMUEVE DEMANDA\n\nI. OBJETO\n\nReclamo una compensación económica de $36.000.000 y el reembolso de $5.000.000.\n\nII. LA COMPENSACIÓN ECONÓMICA\n\nMi punto de partida era el de una empleada: tenía un ingreso propio. Nos separamos el 10/09/2026.\n\nIII. MONTO DE LA COMPENSACIÓN\n\nLa cuenta toma la diferencia de sueldos por 36 meses.\n\nIV. BENEFICIO\n\nNo puedo pagar los gastos del proceso: mi único ingreso es de $400.000 mensuales.\n\nV. PETITORIO\n\nCondene a pagar la compensación económica de $36.000.000 y el reembolso de $5.000.000.`;
   assert.doesNotMatch(avisa(t), /supera todo el gasto|no explica de dónde sale|cómo estaba tu cliente/);
+});
+
+test('lo que va en otra demanda no se toma como un pedido de esta', () => {
+  const t = conMontos('Pido una cuota alimentaria.\n\nPor eso el uso de la vivienda, la compensación económica y el reembolso de lo gastado van por separado, sin que renuncie a ninguno.', 'Fije la cuota alimentaria.');
+  assert.doesNotMatch(avisa(t, '2027-03-05'), /falta en el petitorio|exención de tasa/);
+});
+
+test('avisa si la comida sola supera la canasta de crianza', () => {
+  const t = (comida: string) => conMontos('Pido una cuota alimentaria.', 'Fije la cuota alimentaria.', comida);
+  assert.match(avisa(t('Gasto $2.000.000 en comida.')), /supera sola la canasta/);
+  assert.match(avisa(t('Los gastos son:\nComida: $2.000.000')), /supera sola la canasta/);
+  assert.doesNotMatch(avisa(t('Gasto $300.000 en comida.')), /supera sola/);
+  assert.doesNotMatch(avisa(t('Mis hijos gastan $2.000.000 en comida.')), /supera sola/);
+});
+
+test('no alcanza con decir que el caso de un fallo es igual', () => {
+  assert.match(avisa(conMontos('x', 'x', 'Es de otra provincia, pero el supuesto es análogo.')), /en qué se diferencia/);
+  assert.doesNotMatch(avisa(conMontos('x', 'x', 'Allí la hija era mayor de edad y acá es un niño, con más razón.')), /en qué se diferencia/);
+});
+
+test('en Tierra del Fuego se propone el trámite y se pide el registro de deudores', () => {
+  const caso = (reclama: string) => ({ tipo: 'demanda', materia: 'Familia', reclama, hechos: 'Son ex convivientes y tienen un hijo de 5 años.', ccyc: [] });
+  const dinero = caso('Compensación económica');
+  assert.match(bloqueDeFamilia(dinero, { jurisdiccion: 'tdf' }), /juicio ordinario/);
+  for (const n of ['097', '335', '336']) assert.ok(articulosDeCautelar(dinero, 'tdf').includes(`ley-tdf-147-${n}`), n);
+  assert.doesNotMatch(bloqueDeFamilia(dinero, { jurisdiccion: 'cordoba' }), /juicio ordinario|Ley provincial 531/);
+  const cuota = bloqueDeFamilia(caso('Alimentos del hijo'), { jurisdiccion: 'tdf' });
+  assert.match(cuota, /Registro de Deudores Alimentarios Morosos/);
+  assert.doesNotMatch(cuota, /juicio ordinario/);
 });

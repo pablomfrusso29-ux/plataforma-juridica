@@ -44,7 +44,7 @@ export function bloqueDeFallos<F extends FalloElegido>(fuentes: F[], reclamos: s
 El análisis eligió estos fallos para este escrito. Usalos todos, cada uno en el punto que sostiene y con su marca:
 ${[renglon('De la provincia, van primero en su punto', propios), renglon('De otros tribunales', otros)].filter(Boolean).join('\n')}
 - Decí qué resolvió cada uno y por qué sirve acá, con el hecho que se parece. Alcanza con una o dos oraciones. Si dos dicen lo mismo, citalos juntos.
-- Si el caso era distinto (matrimonio en lugar de convivencia, otra provincia, otra parte), decilo en pocas palabras y explicá por qué el criterio sirve igual. No atribuyas al fallo nada que no esté en su pasaje, en cómo terminó o en lo que se explica de él.
+- Si el caso era distinto (matrimonio en lugar de convivencia, otra provincia, otra parte), decilo en pocas palabras y explicá por qué el criterio sirve igual. Mirá en especial la edad de los hijos, la norma que se aplicó y el plazo que se dio. No escribas que el supuesto es análogo, similar o igual sin nombrar la diferencia: la otra parte va a leer el fallo. No atribuyas al fallo nada que no esté en su pasaje, en cómo terminó o en lo que se explica de él.
 - La página de la cita tiene que traer lo que afirmás. La marca sola lleva la página del pasaje verificado: usala cuando decís lo que dice ese pasaje. Para contar qué resolvió, usá la marca con la página que figura en «Cómo terminó», por ejemplo [[F3 p. 9]]. Si lo que contás sale solo de la explicación, como los hechos de aquel caso, usá [[F3 sin página]].
 - Dejá uno afuera solo si no toca ningún punto de este escrito, o si citarlo perjudica al cliente más de lo que lo ayuda. En ese caso nombralo en faltantes con sus partes y el motivo, en un solo punto para todos.
 </fallos_a_favor>`;
@@ -76,7 +76,7 @@ export function avisoDeFallosSinUsar(fallos: FalloElegido[]): string[] {
 
 /** Así empieza lo que se decide. Sirve también para pedirle a la base solo esas páginas. */
 export const EMPIEZA_LO_RESUELTO = String.raw`R ?E ?S ?U ?E ?L ?V ?[EO]|SENTENCIA ?:|F ?A ?L ?L ?[AO] ?:`;
-const LARGO_RESUELTO = 600;
+const LARGO_RESUELTO = 900;
 export type Resuelto = { pagina: number; texto: string };
 
 /** `hojas`: las que traen esas palabras. Más atrás de las tres últimas puede ser la sentencia apelada, y no se toma. */

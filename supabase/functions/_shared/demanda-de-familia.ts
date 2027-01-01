@@ -22,7 +22,7 @@ ${SEGUN_LA_PRUEBA}`;
 const ALIMENTOS = `Alimentos.
 - El cuidado diario vale como aporte, pero ninguna norma le pone al otro el total del gasto en dinero: no escribas que le corresponde «la totalidad» ni el 100%. Justificá la proporción que se pide con lo que gana cada uno, lo que necesita el hijo y quién lo cuida. Si la cuota que se pide es igual al gasto entero, avisalo en faltantes. Si es menor, explicá la diferencia en una oración: es lo que queda a cargo de quien lo cuida, además de su trabajo diario. Si es mayor, decí con qué hecho se justifica.
 - El gasto mensual va por rubro. Si el caso trae solo el total, poné [completar: detalle del gasto mensual por rubro].
-- La habitación es parte de los alimentos: decí si el gasto denunciado la incluye. Si no surge, poné [completar: si el gasto mensual incluye la vivienda del hijo]. Si el hijo vive en una casa de la otra parte, anticipá que puede decir que ya aporta la vivienda: nombrá que la casa es suya, aclará que la cuota en dinero es para los demás rubros, que la casa no cubre, y quién paga los servicios y las expensas, con los hechos. Cerrá ese punto pidiendo que, si el hijo tiene que dejar esa casa, la cuota se ajuste para cubrir la vivienda, y repetilo en el petitorio: es un pedido sobre la cuota, no sobre la casa. No escribas que la casa no es un aporte ni ofrezcas un descuento; avisalo en faltantes con «Confirmá: ».
+- La habitación es parte de los alimentos: decí si el gasto denunciado la incluye. Si el detalle por rubro dice que no la incluye, contalo así, sin marca, y no ofrezcas comprobantes de «la parte de la casa»: los recibos de servicios van aparte. Si no surge, poné [completar: si el gasto mensual incluye la vivienda del hijo]. Si el hijo vive en una casa de la otra parte, anticipá que puede decir que ya aporta la vivienda: nombrá que la casa es suya, aclará que la cuota en dinero es para los demás rubros, que la casa no cubre, y quién paga los servicios y las expensas, con los hechos. Cerrá ese punto pidiendo que, si el hijo tiene que dejar esa casa, la cuota se ajuste para cubrir la vivienda, y repetilo en el petitorio: es un pedido sobre la cuota, no sobre la casa. No escribas que la casa no es un aporte ni ofrezcas un descuento; avisalo en faltantes con «Confirmá: ».
 - De los ingresos de quien trabaja por su cuenta o tiene un negocio, decí si son lo que factura o lo que le queda. Si no surge, poné [completar: si ese ingreso es facturación o ganancia] y no lo des por ganancia.
 - Pedí cómo se actualiza la cuota, también la provisoria. Si es un porcentaje del sueldo, sube con el sueldo. Si no, usá el mecanismo que trae el caso. Si no trae ninguno, y el hijo tiene hasta 12 años, pedila como porcentaje de la canasta de crianza que publica el INDEC, según el último valor publicado al vencer cada cuota: así se actualiza sola. Poné [completar: qué porcentaje de la canasta de crianza se pide] y no escribas el valor de la canasta de memoria. Si es más grande, el índice de precios al consumidor del INDEC, y [completar: cada cuánto se actualiza la cuota]. No propongas otro índice.
 - Si los provisorios superan la cuota definitiva, decí por qué con un hecho del caso; si no hay ninguno, avisalo en faltantes.
@@ -30,6 +30,8 @@ const ALIMENTOS = `Alimentos.
 - Si la cuota se pide desde la mediación o una intimación y el caso no dice que se hizo, pedila «desde la presentación del formulario de mediación o, si no la hubo, desde la demanda», con el nombre que corresponda.
 - Las costas, en una oración simple: las paga el demandado, porque si salieran de la cuota el hijo recibiría menos de lo que necesita.
 - La otra parte es quien mejor puede probar lo que gana: pedí, con el art. 710, que acompañe los papeles de su actividad y sus ingresos, además de los informes.`;
+
+const ALIMENTOS_TDF = `- Pedí también, en el objeto, en un punto y en el petitorio, que si el demandado llega a deber tres cuotas seguidas o cinco alternadas, provisorias o definitivas, el juez ordene inscribirlo en el Registro de Deudores Alimentarios Morosos (Ley provincial 531, arts. 3 y 4). Es para el caso de incumplimiento: no digas que hoy es deudor moroso. Además va el pedido de que se acompañe a la cédula el texto de esa ley (art. 5).`;
 
 const REEMBOLSO = `Reembolso de lo gastado en el hijo.
 - Lo reclama el progenitor que pagó, por derecho propio y no en representación del hijo. Pedilo solo si los hechos muestran que pagó esos gastos desde la separación; si no surge, no lo pidas y avisalo en faltantes con «Confirmá: ».
@@ -54,7 +56,9 @@ const CAUTELAR = `Medida cautelar sobre la vivienda. Si los hechos muestran un r
 - Si no le pidió que deje la casa ni hay otro hecho que muestre el riesgo, no la pidas y avisalo en faltantes con «Confirmá: ».`;
 const CAUTELAR_TDF = `- Que no la venda se funda en el art. 259, prohibición de contratar, que se inscribe en el registro, y la anotación de litis en el art. 257, porque la atribución que se pide termina inscripta.
 - Lo demás, en la Ley provincial 147: el art. 258, prohibición de innovar, con sus tres requisitos, también que no alcance otra medida; el art. 223.2, lo que tiene que decir el pedido; el art. 226.1, que se resuelve sin oír antes a la otra parte; y el art. 227, la contracautela. Ofrecé caución juratoria y aclará que el juez la gradúa. Si se pide el beneficio de litigar sin gastos, recordá que quien lo tiene no da caución (art. 228.2).
-- Los reclamos que van juntos se acumulan con el art. 97 de la misma ley. Poné en faltantes: «Confirmá: que los reclamos de esta demanda vayan por el mismo trámite (Ley 147, art. 97, inc. c)».`;
+- Los reclamos que van juntos se acumulan con el art. 97 de la misma ley.`;
+/** Ni la compensación, ni la vivienda, ni el reembolso están entre los casos del art. 336.2: queda el monto o la regla general. */
+const TRAMITE_TDF = `Trámite. La Ley provincial 147 no le da uno especial a la compensación económica, al uso de la vivienda ni al reembolso. Pedí el juicio ordinario, que es la regla general (art. 335), «o el que V.S. determine», sin marca para completar. Poné en faltantes, en un solo punto: «Confirmá: el trámite. Se pidió el ordinario; si lo reclamado no supera 125 veces la tasa de justicia de monto indeterminado, va por el sumario (Ley 147, art. 336.1). Los reclamos juntos tienen que ir por el mismo (art. 97, inc. c)».`;
 /** Los de la Ley 147 que usan esas reglas, con su id en la Biblioteca. */
 const DE_LA_CAUTELAR = ['097', '223', '226', '227', '228', '257', '258', '259'].map((n) => `ley-tdf-147-${n}`);
 
@@ -62,7 +66,14 @@ const DE_LA_CAUTELAR = ['097', '223', '226', '227', '228', '257', '258', '259'].
 export const AL_REVES = /(reducir|reduccion|disminu\w+|rebaja|bajar|cese|cesacion|extincion) (de |de la |la |su )*(cuota|alimentos|obligacion alimentaria)/;
 
 const llevaCautelar = (caso: Reclamo) => caso.tipo === 'demanda' && !!queReclama(caso)?.vivienda;
-export const articulosDeCautelar = (caso: Reclamo, jurisdiccion: string) => (jurisdiccion === 'tdf' && llevaCautelar(caso) ? DE_LA_CAUTELAR : []);
+const DEL_TRAMITE = ['097', '335', '336'].map((n) => `ley-tdf-147-${n}`);
+/** Los reclamos de dinero o de la vivienda, sin otros que tienen su propio trámite. */
+function llevaTramite(caso: Reclamo): boolean {
+  const q = caso.tipo === 'demanda' ? queReclama(caso) : null;
+  return !!q && !q.alimentos && !q.divorcio && !q.cuidado && !!(q.compensacion || q.vivienda || q.reembolso);
+}
+export const articulosDeCautelar = (caso: Reclamo, jurisdiccion: string) =>
+  jurisdiccion === 'tdf' ? [...new Set([...(llevaCautelar(caso) ? DE_LA_CAUTELAR : []), ...(llevaTramite(caso) ? DEL_TRAMITE : [])])] : [];
 
 /** `aparte`: los reclamos del caso que van en otro escrito. */
 export function bloqueDeFamilia(caso: Reclamo, { aparte = [], jurisdiccion = '' }: { aparte?: string[]; jurisdiccion?: string } = {}): string {
@@ -76,11 +87,12 @@ export function bloqueDeFamilia(caso: Reclamo, { aparte = [], jurisdiccion = '' 
     alimentos && !otros && aparte.length > 0 && SOLO_ALIMENTOS,
     !q.alimentos && /\baliment/.test(afuera) && ALIMENTOS_APARTE,
     q.compensacion && COMPENSACION,
-    alimentos && ALIMENTOS,
+    alimentos && [ALIMENTOS, jurisdiccion === 'tdf' && ALIMENTOS_TDF].filter(Boolean).join('\n'),
     alimentos && LITISEXPENSAS,
     alimentos && reembolsoAfuera && SIN_REEMBOLSO,
     (q.reembolso || (alimentos && !reembolsoAfuera)) && REEMBOLSO,
     q.vivienda && `${q.union ? VIVIENDA_DE_LA_UNION : VIVIENDA_DEL_MATRIMONIO}\n${RENTA}`,
+    jurisdiccion === 'tdf' && llevaTramite(caso) && TRAMITE_TDF,
     llevaCautelar(caso) && [CAUTELAR, jurisdiccion === 'tdf' && CAUTELAR_TDF].filter(Boolean).join('\n'),
   ].filter(Boolean);
   return partes.length ? `<como_fundar_cada_reclamo>\n${partes.join('\n\n')}\n</como_fundar_cada_reclamo>` : '';
