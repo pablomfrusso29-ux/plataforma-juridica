@@ -421,6 +421,7 @@ export default function RecorridoDelCaso() {
             <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '700', color: limite.vencida ? color.peligro : color.urgente }}>
               {limite.vencida ? 'Venció' : 'Vence'} el {formatoCorto(limite.fecha)}
             </Text>
+            <Text numberOfLines={2} style={{ fontSize: 13, maxWidth: 260, color: limite.vencida ? color.peligro : color.urgente }}>{limite.para}</Text>
             {limite.porConfirmar ? <Text style={{ fontSize: 13, color: limite.vencida ? color.peligro : color.urgente }}>Plazo por confirmar</Text> : null}
           </View>
         ) : null}

@@ -1,3 +1,4 @@
+import type { PlazoDeFondoGuardado } from '../../supabase/functions/_shared/plazos-de-fondo';
 import type { CambiosDelCuadro, Cuadro } from '../../supabase/functions/_shared/cuadro';
 import type { Alcance, Cambio } from '../../supabase/functions/_shared/dialogo';
 import type { Defensa } from '../../supabase/functions/_shared/defensas';
@@ -622,6 +623,8 @@ export type PlazoSugerido = {
   motivo: string | null;
   /** Días que indicó la propia notificación, si no son los de la norma. */
   dias_informados?: number | null;
+  /** Plazos para iniciar un reclamo (caducidad), que corren aparte del procesal. Los análisis viejos no los traen. */
+  de_fondo?: PlazoDeFondoGuardado[];
 };
 
 export type ClaseFuente = 'Normativa' | 'Precedentes' | 'Fallos' | 'Doctrina';

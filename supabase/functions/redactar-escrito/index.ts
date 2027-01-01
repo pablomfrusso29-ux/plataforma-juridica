@@ -20,6 +20,7 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@1';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
+import { fondoParaLaIA } from '../_shared/plazos-de-fondo.ts';
 import { avisosDeRevision, bloqueDeRevision, revisionDelProblema } from '../_shared/revision.ts';
 import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
@@ -651,7 +652,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const lista: Fuente[] = [...elegidas.map((f) => ({ ...f, vigencia: vigencias.get(f.fuente_id ?? '') })), ...(await articulosDeGuia(admin, guias, deConvenio, e.tipo, jurisdiccion, new Set(fuentes.map((f) => f.fuente_id))))];
     const ultima = Math.max(0, ...fuentes.map((f) => f.orden ?? 0));
 
-    const plazo = p.plazo_sugerido as { motivo: string | null } | null;
+    const plazo = p.plazo_sugerido as { motivo: string | null; de_fondo?: unknown } | null;
     const liquidacion = CON_LIQUIDACION.exec(e.indicaciones ?? '')?.[1];
     const indicaciones = (e.indicaciones ?? '').replace(CON_LIQUIDACION, '').trim();
     const contenido = [
@@ -665,6 +666,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       p.por_que_camino && `Camino: ${p.por_que_camino}`,
       p.plazos && `Plazos mencionados: ${p.plazos}`,
       plazo?.motivo && `Plazo según el tablero: ${plazo.motivo}`,
+      fondoParaLaIA(plazo?.de_fondo),
       consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`,
       `Fecha de hoy: ${String(e.created_at).slice(0, 10)}`,
       bloqueDeVencimientos(vencimientos),

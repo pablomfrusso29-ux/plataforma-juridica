@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BuscarPorVoces } from '@/components/BuscarPorVoces';
 import { PanelDocumento } from '@/components/CitaVerificable';
+import { PlazoDeFondo } from '@/components/PlazoDeFondo';
 import { PasosDeOpcion } from '@/components/PasosDeOpcion';
 import { Enlace, Item } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
@@ -15,7 +16,8 @@ import { decidirFuente } from '@/lib/datos';
 import { formatoLargo } from '@/lib/fechas';
 import { fuentesVisibles } from '@/lib/filtroFuentes';
 import { mejoresArgumentos } from '@/lib/mejores-argumentos';
-import { fechasLimite, loQueSigue, ordenarQueHacer, pasosEnOrden, type PasoAMostrar } from '@/lib/que-hacer';
+import { plazosDeFondoDe, sinReglasInternas } from '@/lib/plazo-de-fondo';
+import { fechasProcesales, loQueSigue, ordenarQueHacer, pasosEnOrden, type PasoAMostrar } from '@/lib/que-hacer';
 import { documentosPendientes } from '@/lib/recorrido';
 import { buscarRedaccion, redaccionesDelLado } from '@/lib/redaccion';
 import { huecosDelTablero, LEYENDA_IA } from '@/lib/tablero';
@@ -70,7 +72,8 @@ export function Evaluar({
     : (pasos.find((x) => x.opciones.length > 0 && !x.elegida) ?? pasos[0] ?? null);
   // El escrito sigue lo que se elija acá: van junto al camino, no al costado.
   const porDecidir = pasos.filter((x) => x !== principal && x.opciones.length > 0 && !x.elegida);
-  const limite = fechasLimite(p, hoy)[0] ?? null;
+  const limite = fechasProcesales(p, hoy)[0] ?? null;
+  const motivoDelPlazo = sinReglasInternas(p.plazo_sugerido?.motivo);
   const mejores = mejoresArgumentos(p, fuentes);
   const [riesgo, ...otrosRiesgos] = p.riesgos;
   const [contra, ...otrosContra] = p.contraargumentos;
@@ -94,12 +97,15 @@ export function Evaluar({
             </Negrita>{' '}
             {limite.origen}
           </Parrafo>
-        ) : p.plazo_sugerido?.motivo ? (
+        ) : motivoDelPlazo ? (
           <Parrafo>
             <Negrita>Plazo por confirmar: </Negrita>
-            {p.plazo_sugerido.motivo}
+            {motivoDelPlazo}
           </Parrafo>
         ) : null}
+        {plazosDeFondoDe(p).map((f) => (
+          <PlazoDeFondo key={f.regla.id} plazo={f} hoy={hoy} />
+        ))}
         {principal && principal.opciones.length > 0 ? <Opciones paso={principal} onElegir={(o) => onElegirOpcion(principal.paso, o)} /> : null}
       </Caja>
 

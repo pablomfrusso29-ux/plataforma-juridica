@@ -1702,7 +1702,18 @@ export async function agregarTareas(caso_id: string, tareas: { titulo: string; f
 }
 
 /** Agenda el plazo del problema en su caso, una sola vez; con null deja anotado que ya estaba. */
-export async function agendarPlazoDelProblema(problemaId: string, v: ParaAgendar | null, desde?: { caso_id: string; cuenta_desde: string } | null) {
+export async function agendarPlazoDelProblema(
+  problemaId: string,
+  v: ParaAgendar | null,
+  desde?: { caso_id: string; cuenta_desde: string } | null,
+  deFondo?: { casoId: string; fondo: ParaAgendar[] },
+) {
+  // Los de fondo van primero: si algo falla, el problema sigue sin marcar y se reintenta; los que ya entraron no se repiten.
+  for (const { titulo, fecha, calculado, cuenta_desde } of deFondo?.fondo ?? []) {
+    await conCuentaDesde({ caso_id: deFondo!.casoId, titulo, fecha, norma: calculado?.norma ?? null, cuenta_desde }, (x) =>
+      supabase.from('vencimientos').insert({ ...x, origen: 'calculado' }).select('id'),
+    );
+  }
   o(
     await supabase.rpc('agendar_plazo_problema', {
       p_problema_id: problemaId,

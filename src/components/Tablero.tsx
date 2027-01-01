@@ -23,6 +23,8 @@ import {
     type Apartado,
   type Seccion as IdSeccion,
 } from '@/lib/tablero';
+import { PlazoDeFondo } from '@/components/PlazoDeFondo';
+import { plazosDeFondoDe, sinReglasInternas } from '@/lib/plazo-de-fondo';
 import { verboPlazo } from '@/lib/plazos';
 import { NOMBRE_JURISDICCION } from '@/lib/portales/portales';
 import {
@@ -419,6 +421,8 @@ function SeccionPlazos({ p }: { p: Problema }) {
   const regla = plazo?.regla ?? null;
   const vencimiento = plazo?.resultado?.vencimiento ?? null;
   const avisos = plazo?.resultado?.avisos ?? [];
+  const fondo = plazosDeFondoDe(p);
+  const motivo = sinReglasInternas(s?.motivo);
   // Fuera de Tierra del Fuego hay cosas que el cálculo no resuelve solo: van siempre.
   const controles = plazo && plazo.regimen.jurisdiccion !== 'tdf' ? [`${NOMBRE_JURISDICCION[plazo.regimen.jurisdiccion]}: ${plazo.regimen.nombre}.`, ...(plazo.regla.nota ? [plazo.regla.nota] : []), ...plazo.regimen.avisos] : [];
   return (
@@ -464,8 +468,11 @@ function SeccionPlazos({ p }: { p: Problema }) {
           ))}
         </View>
       ) : null}
-      {s?.motivo ? <Parrafo>{s.motivo}</Parrafo> : p.plazos ? <Parrafo>{p.plazos}</Parrafo> : null}
-      {!regla && !s?.motivo && !p.plazos ? <TextoSuave>No surge un plazo del relato.</TextoSuave> : null}
+      {fondo.map((f) => (
+        <PlazoDeFondo key={f.regla.id} plazo={f} hoy={hoyISO()} />
+      ))}
+      {motivo ? <Parrafo>{motivo}</Parrafo> : p.plazos && !fondo.length ? <Parrafo>{p.plazos}</Parrafo> : null}
+      {!regla && !fondo.length && !motivo && !p.plazos ? <TextoSuave>No surge un plazo del relato.</TextoSuave> : null}
     </View>
   );
 }

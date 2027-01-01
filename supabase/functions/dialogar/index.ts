@@ -40,6 +40,7 @@ import {
 } from '../_shared/dialogo-pedido.ts';
 import { fueLeida } from '../_shared/fuente-leida.ts';
 import { documentosParaRedactar } from '../_shared/lectura.ts';
+import { fondoParaLaIA } from '../_shared/plazos-de-fondo.ts';
 import { bloqueDeRevision, revisionDelProblema } from '../_shared/revision.ts';
 import { entradaConCache } from '../_shared/uso-con-cache.ts';
 
@@ -341,7 +342,8 @@ async function hablar(admin: SupabaseClient, claude: Anthropic, id: string, line
         const conTexto = suyas.filter((f) => citadas.includes(f.id)).map((f) => ({ cita: citaDe(f), texto: recortar(f.pasaje || f.regla || f.texto, LARGO_NORMA) }));
         contexto = [caso, bloqueConTexto(conTexto), bloqueDelPunto(todos, punto.parrafos)].filter(Boolean).join('\n\n');
       } else {
-        const plazo = (p.plazo_sugerido as { motivo: string | null } | null)?.motivo;
+        const sugerido = p.plazo_sugerido as { motivo: string | null; de_fondo?: unknown } | null;
+        const plazo = [sugerido?.motivo, fondoParaLaIA(sugerido?.de_fondo)].filter(Boolean).join('\n');
         contexto = [
           caso,
           bloqueDeCitadas(suyas.map(citaDe)),
