@@ -62,6 +62,8 @@ export type PasoEstrategia = {
   decision: boolean;
   opciones: OpcionDePaso[];
   solo_con: string | null;
+  /** De qué reclamos es. Vacío si el problema tiene uno solo o el análisis es viejo. */
+  reclamos: string[];
 };
 
 const CUANDO: readonly unknown[] = ['ya', 'proximos', 'despues'];
@@ -103,6 +105,7 @@ export function pasosDeEstrategia(estrategia: unknown): PasoEstrategia[] {
         decision: y.decision === true || opciones.length > 0,
         opciones,
         solo_con: cadena(y.solo_con) || null,
+        reclamos: Array.isArray(y.reclamos) ? y.reclamos.map(cadena).filter(Boolean) : [],
       };
     })
     .filter((x) => !!x.paso);

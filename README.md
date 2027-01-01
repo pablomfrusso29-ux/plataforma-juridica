@@ -794,6 +794,17 @@ vencimiento, el paso que lo cumple va siempre en «Hacer ya». La opción elegid
 guarda en `problemas.decisiones` (migración `20270114000000_decisiones_del_tablero.sql`).
 Los tableros armados antes se ven como lista, sin grupos, hasta que se reanalicen.
 
+Si el problema reúne varios reclamos (alimentos, vivienda, compensación), se analizan
+juntos pero Evaluar los separa (`PorReclamo.tsx`, `src/lib/reclamos.ts`): cómo
+combinarlos, los pasos compartidos una sola vez y un recuadro por reclamo con sus pasos,
+opciones, plazo y escrito. De quién es cada paso está en `estrategia[].reclamos`; la
+lista y cómo combinarlos, en `problemas.reclamos`, null con un solo reclamo y en los
+análisis viejos, que se ven como antes. «Lo voy a hacer así» muestra qué reclamos lleva
+el escrito y deja cambiarlos; viajan en `indicaciones`. **Orden para publicar: la
+migración `20270327000000_reclamos_del_problema.sql`, después `analizar-consulta` y al
+final la app:** sin la columna, la función no puede guardar el análisis. Prueba en
+`supabase/tests/99zzk-reclamos-del-problema.sql`.
+
 ## Límite de tiempo del servidor
 
 Supabase apaga cada corrida de una función a los 150 segundos, sin avisar. Por eso

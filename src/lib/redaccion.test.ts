@@ -31,7 +31,7 @@ test('cada lado ve sus escritos y los comunes', () => {
 });
 
 test('pasos de la estrategia: nuevos con escrito y viejos como texto', () => {
-  const viejo = { escrito: null, detalle: null, cuando: null, vence: false, decision: false, opciones: [], solo_con: null };
+  const viejo = { escrito: null, detalle: null, cuando: null, vence: false, decision: false, opciones: [], solo_con: null, reclamos: [] };
   assert.deepEqual(
     pasosDeEstrategia([
       { paso: 'Intimar a la contratista', escrito: 'carta-documento' },

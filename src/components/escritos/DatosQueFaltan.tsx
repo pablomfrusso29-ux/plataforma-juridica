@@ -16,6 +16,8 @@ export type ManejoDeDatos = {
   /** Lo escrito sin completar: no se pierde al pasar a otro dato. */
   borradores: Record<string, string>;
   onBorrador: (pendiente: string, valor: string) => void;
+  /** Lo que ya está en la ficha y podría ir acá: lo confirma el abogado. */
+  propuesta: (pendiente: string) => string;
   /** El que se está guardando: mientras tanto no se completa otro, porque pisaría el texto. */
   guardando: string | null;
   onCompletar: (pendiente: string, seguir: boolean) => void;
@@ -26,8 +28,12 @@ export type ManejoDeDatos = {
 const conMayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 function CampoDelDato({ pendiente, manejo, activo, onFoco, autoFocus, refCampo }: { pendiente: string; manejo: ManejoDeDatos; activo: boolean; onFoco?: () => void; autoFocus?: boolean; refCampo?: (nodo: { focus: () => void } | null) => void }) {
-  const valor = manejo.borradores[pendiente] ?? '';
+  const propuesta = manejo.propuesta(pendiente);
+  const valor = manejo.borradores[pendiente] ?? propuesta;
   const escrito = !!valor.trim();
+  const sinConfirmar = !!propuesta && valor === propuesta;
+  // Lo propuesto no se pone al pasar al siguiente: hay que tocar «Completar».
+  const completaAlSeguir = escrito && !sinConfirmar;
   const { guardando, onSiguiente } = manejo;
   return (
     <View style={{ gap: 8 }}>
@@ -41,13 +47,14 @@ function CampoDelDato({ pendiente, manejo, activo, onFoco, autoFocus, refCampo }
         submitBehavior="submit"
         onSubmitEditing={() => escrito && !guardando && manejo.onCompletar(pendiente, false)}
       />
+      {sinConfirmar ? <TextoSuave>Es el domicilio de la ficha del cliente. Si es esta casa, tocá Completar.</TextoSuave> : null}
       {escrito || (activo && onSiguiente) ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {escrito ? (
             <Boton titulo="Completar" accesible={`Completar: ${pendiente}`} variante="secundario" chico cargando={guardando === pendiente} deshabilitado={!!guardando} onPress={() => manejo.onCompletar(pendiente, false)} />
           ) : null}
           {activo && onSiguiente ? (
-            <Boton titulo={escrito ? 'Completar y seguir' : 'Siguiente dato'} variante="texto" chico deshabilitado={!!guardando} onPress={() => (escrito ? manejo.onCompletar(pendiente, true) : onSiguiente(pendiente))} />
+            <Boton titulo={completaAlSeguir ? 'Completar y seguir' : 'Siguiente dato'} variante="texto" chico deshabilitado={!!guardando} onPress={() => (completaAlSeguir ? manejo.onCompletar(pendiente, true) : onSiguiente(pendiente))} />
           ) : null}
         </View>
       ) : null}
