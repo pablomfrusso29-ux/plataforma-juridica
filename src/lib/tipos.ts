@@ -1,6 +1,7 @@
 import type { PlazoDeFondoGuardado } from '../../supabase/functions/_shared/plazos-de-fondo';
 import type { CambiosDelCuadro, Cuadro } from '../../supabase/functions/_shared/cuadro';
 import type { Alcance, Cambio } from '../../supabase/functions/_shared/dialogo';
+import type { DecisionDePunto, PuntoCritico } from '../../supabase/functions/_shared/lectura-critica';
 import type { Defensa } from '../../supabase/functions/_shared/defensas';
 import type { ClaseGuardada } from '../../supabase/functions/_shared/preguntas';
 import type { ReclamosDelProblema } from '../../supabase/functions/_shared/reclamos';
@@ -595,6 +596,21 @@ export type MensajeDialogo = {
   respuestas_ids: string[];
   /** Los que encontró en la Biblioteca y resuelven lo que se preguntó. `id` es la fuente del caso. */
   fallos: { id: string; cita: string; url: string | null; lado: 'a_favor' | 'en_contra'; por_que: string }[];
+  modelo: string | null;
+  tokens_entrada: number | null;
+  tokens_salida: number | null;
+  created_at: string;
+};
+
+/** Una lectura crítica del escrito (ver supabase/functions/_shared/lectura-critica.ts). */
+export type LecturaDelEscrito = {
+  id: string;
+  estado: 'leyendo' | 'listo' | 'error';
+  error: string | null;
+  resumen: string | null;
+  puntos: PuntoCritico[];
+  /** Por el lugar de cada punto en la lista. Falta: todavía no decidió. */
+  decisiones: Record<string, DecisionDePunto>;
   modelo: string | null;
   tokens_entrada: number | null;
   tokens_salida: number | null;

@@ -21,7 +21,7 @@ import { comillasRectas } from '@/lib/comillas';
 import { acortarCitas, acortarEnElEscrito, citasEnOrden, citadasEnElTexto, sinCitasDe } from '@/lib/citas-cortas';
 import { conPedidoNuevo, eleccionGuardada, LARGO_PEDIDO, type Eleccion } from '@/lib/como-se-hace';
 import { conDuracionContada, controlarEscrito } from '@/lib/control-escrito';
-import { borrarEscritoProblema, datosParaCompletar, guardarDecisionesDelDialogo, guardarEscritoProblema, obtenerEscritoProblema } from '@/lib/datos';
+import { borrarEscritoProblema, datosParaCompletar, guardarDecisionesDeLectura, guardarDecisionesDelDialogo, guardarEscritoProblema, obtenerEscritoProblema } from '@/lib/datos';
 import { comoLlamaAlCliente, completarDatos, DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto, ponerDato, propuestaPara } from '@/lib/escritos/completar';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { datoSiguiente } from '@/lib/escritos/lugar-del-dato';
@@ -30,17 +30,22 @@ import type { Liquidacion } from '@/lib/liquidacion';
 import { enContraParaAvisar } from '@/lib/pedido-escrito';
 import { AVISO_PROYECTO } from '@/lib/redaccion';
 import { gastoDeEscrito } from '@/lib/saldoIA';
-import type { FuenteProblema, MensajeDialogo, Problema } from '@/lib/tipos';
+import type { FuenteProblema, LecturaDelEscrito, MensajeDialogo, Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
 import { avisoDeIncompleto, esAvisoDeIncompleto, partesQueFaltan } from '../../../supabase/functions/_shared/completo';
 import { fueLeida } from '../../../supabase/functions/_shared/fuente-leida';
 import { aplicarCambio, deshacerCambio, loQueQuedoViejo, parrafosDe, puntoDe, type Cambio } from '../../../supabase/functions/_shared/dialogo';
 
+import { pedidoDeCorreccion } from '../../../supabase/functions/_shared/lectura-critica';
+
 import { AbrirCharla, Charla, Desplazable, HojaDeCharla, useDialogo } from './Dialogo';
+import { LecturaCritica, useLecturaCritica } from './LecturaCritica';
 import { Caja, Negrita, Parrafo } from './piezas';
 
 const AVISOS_A_LA_VISTA = 5;
+/** Lo que entra en un mensaje de la charla, con lugar para que el abogado agregue algo. */
+const LARGO_CORRECCIONES = 4500;
 
 export function Escrito({
   escritoId,
@@ -88,6 +93,11 @@ export function Escrito({
   /** El renglón del punto del que se habla; null: todo el escrito. */
   const [marcado, setMarcado] = useState<number | null>(null);
   const { height } = useWindowDimensions();
+  const lectura = useLecturaCritica(escritoId);
+  /** Lo que se está por mandar a la charla, y los puntos de la lectura crítica que lleva. */
+  const [mensaje, setMensaje] = useState('');
+  const [lleva, setLleva] = useState<{ lectura: LecturaDelEscrito; indices: number[] } | null>(null);
+  const [irA, setIrA] = useState<{ parrafo: number; vez: number } | null>(null);
 
   // Mientras el servidor redacta, consultar cada 4 segundos.
   useEffect(() => {
@@ -281,6 +291,18 @@ export function Escrito({
         onPress: (pedido) => onVolverARedactar({ tipo: e.tipo, paso: e.paso, eleccion: conPedidoNuevo(eleccionGuardada(e.indicaciones), pedido) }),
       }}
       viejos={quedaronViejos}
+      borrador={{
+        texto: mensaje,
+        cambiar: (t) => {
+          setMensaje(t);
+          if (!t.trim()) setLleva(null);
+        },
+        onEnviado: async () => {
+          if (!lleva) return;
+          await guardarDecisionesDeLectura(lleva.lectura.id, { ...lleva.lectura.decisiones, ...Object.fromEntries(lleva.indices.map((i) => [String(i), 'pedido' as const])) });
+          await lectura.recargar();
+        },
+      }}
     />
   ) : null;
 
@@ -322,6 +344,7 @@ export function Escrito({
       {presentado || modo === 'leer' ? (
         <LeerEscrito texto={actual} citadas={citadas} argumentos={e.argumentos} onVer={setVista}
           marcados={marcados}
+          irA={irA}
           falta={
             porCompletar
               ? {
@@ -419,7 +442,7 @@ export function Escrito({
       ) : null}
       <View style={{ flexDirection: ancha ? 'row' : 'column', gap: 18, alignItems: 'stretch' }}>
         <View style={{ flex: ancha ? 1.9 : undefined, minWidth: 0 }}>{hoja}</View>
-        <View style={{ flex: ancha ? (costado === 'hablar' ? 1.25 : 1) : undefined, minWidth: 0, gap: 16 }}>
+        <View style={{ flex: ancha ? (costado === 'hablar' || (costado === 'revisar' && lectura.lista && !presentado) ? 1.25 : 1) : undefined, minWidth: 0, gap: 16 }}>
           {ancha && (charla || (porCompletar && conPanel)) ? (
             <Selector
               opciones={[
@@ -479,6 +502,36 @@ export function Escrito({
               ) : null}
               {revisar.length > avisosALaVista ? <BotonSuave texto={todosLosAvisos ? 'Ver menos' : `Ver los ${revisar.length}`} onPress={() => setTodosLosAvisos(!todosLosAvisos)} /> : null}
             </Caja>
+          ) : null}
+          {!presentado && actual.trim() ? (
+            <LecturaCritica
+              escritoId={escritoId}
+              lectura={lectura}
+              avisos={[...revisar, ...sinVerificar]}
+              antesDeLeer={async () => {
+                if (conCambios) await guardar();
+              }}
+              parrafoDe={(t) => {
+                const i = parrafos.findIndex((x) => x.texto.trim() === t);
+                return i < 0 ? null : i;
+              }}
+              onVer={(parrafo) => {
+                setModo('leer');
+                setIrA((antes) => ({ parrafo, vez: (antes?.vez ?? 0) + 1 }));
+              }}
+              onCorregir={
+                conCharla
+                  ? (deCual, indices) => {
+                      const { pedido, van } = pedidoDeCorreccion(deCual.puntos, indices, LARGO_CORRECCIONES);
+                      // Lo que ya había escrito no se pierde.
+                      setMensaje((antes) => (antes.trim() && !lleva ? `${pedido}\n\n${antes}` : pedido));
+                      setLleva({ lectura: deCual, indices: van });
+                      setMarcado(null);
+                      setCostado('hablar');
+                    }
+                  : undefined
+              }
+            />
           ) : null}
           {!presentado && sinLeer.length > 0 ? (
             <Caja titulo={sinLeer.length === 1 ? 'Cita 1 fuente que la IA no leyó' : `Cita ${sinLeer.length} fuentes que la IA no leyó`} detalle="La app tiene solo el enlace, así que no sabe si dicen lo que se afirma. Leelas, o sacá las citas: el resto del texto queda igual." tono="amarillo">

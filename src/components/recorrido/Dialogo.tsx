@@ -77,6 +77,7 @@ export function Charla({
   onVerFallo,
   rehacer,
   viejos,
+  borrador,
 }: {
   problemaId: string;
   escritoId: string | null;
@@ -98,9 +99,13 @@ export function Charla({
   rehacer: { boton: string; gasto: Gasto; onPress: (pedido: string) => Promise<unknown> };
   /** Los párrafos que quedaron con el dato anterior después del último mensaje. */
   viejos?: { dato: string; parrafo: string }[];
+  /** El mensaje sin mandar, si lo maneja quien la muestra. */
+  borrador?: { texto: string; cambiar: (t: string) => void; onEnviado: () => Promise<unknown> };
 }) {
   const { turnos, pensando, recargar, seMando } = dialogo;
-  const [pedido, setPedido] = useState('');
+  const [propio, setPropio] = useState('');
+  const pedido = borrador?.texto ?? propio;
+  const setPedido = borrador?.cambiar ?? setPropio;
   const [enviando, setEnviando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -147,6 +152,8 @@ export function Charla({
     await hacer(async () => {
       await antesDeHablar?.();
       await hablarConLaIA({ problemaId, escritoId, pedido: mensaje, punto });
+      // Antes de vaciarlo: quien lo maneja sabe qué puntos llevaba.
+      await borrador?.onEnviado();
       setPedido('');
       seMando();
       await recargar();
