@@ -233,6 +233,7 @@ Reglas:
 
 - Lo que la planilla no trae queda como «falta». El rol del cliente se toma de la carátula solo cuando el cliente figura de un lado, y la pantalla lo avisa.
 - En un juicio importado, la fecha de inicio no cuenta como impulso: sin «Último impulso», queda sin semáforo. Tampoco cuentan el «Último movimiento» ni los del historial, hasta que se confirmen.
+- El cliente que no estaba se crea con el nombre de la columna «Cliente», y al terminar se muestra con sus causas. «Nuevo cliente» avisa si ya hay uno con ese nombre o uno parecido.
 - Un cliente que ya existe se reutiliza y sus datos no se tocan. Un expediente o un movimiento repetido no se carga de nuevo; si solo se parece a otro del mismo día, se pregunta.
 - En una hoja de historial, el detalle, los montos y las columnas no reconocidas empiezan sin marcar. Los dictámenes y las notas internas, también. Las columnas con enlaces a sitios que no son un portal judicial quedan afuera.
 - El enlace se guarda en «Enlace en el portal» solo si es del portal de esa justicia y la causa no tenía uno. Se lee el destino del hipervínculo, no el texto de la celda.

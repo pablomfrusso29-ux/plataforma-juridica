@@ -63,8 +63,11 @@ export function mismoNombre(a: string, b: string): boolean {
   return corto.every((p) => largo.includes(p));
 }
 
+/** Un organismo no es una persona: se carga como empresa, que admite persona de contacto. */
+const ORGANISMO = /^(?:el |la )?(?:tribunal|ministerio|municipalidad|municipio|gobierno|secretaria|direccion|instituto|provincia|universidad|obra social|consorcio|sindicato|colegio|camara)\s/;
+
 export function tipoDeCliente(nombre: string): TipoCliente {
-  return /(^|\s)(s\.?\s?a\.?|s\.?\s?r\.?\s?l\.?|s\.?\s?a\.?\s?s\.?|sociedad|cooperativa|asociaci[oó]n|fundaci[oó]n)(\s|$)/i.test(nombre)
+  return ORGANISMO.test(normalizar(nombre)) || /(^|\s)(s\.?\s?a\.?|s\.?\s?r\.?\s?l\.?|s\.?\s?a\.?\s?s\.?|sociedad|cooperativa|asociaci[oó]n|fundaci[oó]n)(\s|$)/i.test(nombre)
     ? 'empresa'
     : 'persona';
 }

@@ -34,6 +34,8 @@ test('reconoce al cliente aunque cambie el orden, y no por un solo apellido', ()
   assert.ok(!mismoNombre('Parte Actora', 'Parte Demandada'));
   assert.ok(!mismoNombre('', ''));
   assert.equal(tipoDeCliente('Empresa Demandada S.R.L.'), 'empresa');
+  assert.equal(tipoDeCliente('Tribunal de Ejemplo'), 'empresa');
+  assert.equal(tipoDeCliente('Dirección General de Ejemplo'), 'empresa');
   assert.equal(tipoDeCliente('Sara Ejemplo'), 'persona');
 });
 
