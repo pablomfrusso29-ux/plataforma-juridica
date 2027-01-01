@@ -380,7 +380,9 @@ async function hablar(admin: SupabaseClient, claude: Anthropic, id: string, line
             model: MODELO,
             max_tokens: 16_000,
             output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA_DIALOGO } },
-            betas: ['server-side-fallback-2026-07-01'],
+            betas: ['server-side-fallback-2026-07-01', 'thinking-binding-controls-2026-08-01'],
+            // Si se publica un cambio de reglas en el medio de una charla, sigue sin lo que había pensado antes.
+            thinking: { type: 'adaptive', block_binding: { prefix_mismatch_behavior: 'drop_block' } },
             fallbacks: 'default',
             system: punto ? SISTEMA_PUNTO : fila.escrito_id ? SISTEMA_ESCRITO : SISTEMA_ANALISIS,
             tools: HERRAMIENTAS as unknown as Anthropic.Beta.BetaToolUnion[],
