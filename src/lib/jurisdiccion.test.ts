@@ -72,13 +72,13 @@ test('fuera de Tierra del Fuego, de las guías queda solo lo nacional', () => {
 
 /** Las guías tal como quedan en la base. */
 const cargadas = () =>
-  (['tdf', 'mendoza', 'caba', 'pba'] as const).flatMap((jurisdiccion) => {
+  (['tdf', 'mendoza', 'caba', 'pba', 'cordoba'] as const).flatMap((jurisdiccion) => {
     const dir = jurisdiccion === 'tdf' ? GUIAS : `${GUIAS}/${jurisdiccion}`;
     return readdirSync(new URL(`../../${dir}`, import.meta.url))
       .filter((f) => /^[a-z].*\.md$/.test(f))
       .map((f) => {
         const [encabezado, ...resto] = leer(`${dir}/${f}`).split('\n---\n');
-        return { jurisdiccion: jurisdiccion as string, materia: f.replace('.md', ''), titulo: /titulo: (.+)/.exec(encabezado)![1], articulos: [`ley-${{ tdf: 'tdf', mendoza: 'mza', caba: 'nac', pba: 'pba' }[jurisdiccion]}-1`], contenido: resto.join('\n---\n').trim() };
+        return { jurisdiccion: jurisdiccion as string, materia: f.replace('.md', ''), titulo: /titulo: (.+)/.exec(encabezado)![1], articulos: [`ley-${{ tdf: 'tdf', mendoza: 'mza', caba: 'nac', pba: 'pba', cordoba: 'cba' }[jurisdiccion]}-1`], contenido: resto.join('\n---\n').trim() };
       });
   });
 
@@ -117,6 +117,19 @@ test('en la provincia de Buenos Aires se lee su guía, sin normas de otra provin
   assert.match(laboral, /No hay apelación/);
 });
 
+test('en Córdoba se lee la guía de Córdoba, sin normas de otra provincia', () => {
+  const enCordoba = guiasDeLaJurisdiccion(cargadas(), 'cordoba');
+  const de = (m: string) => enCordoba.find((g) => g.materia === m)!;
+  for (const m of ['danos', 'cobro', 'sucesion', 'amparo', 'familia', 'laboral']) {
+    assert.equal(de(m).local, true, m);
+    assert.match(de(m).titulo, /Córdoba/);
+    assert.doesNotMatch(de(m).contenido, /Tierra del Fuego|fueguin|Poder Judicial de Mendoza|justierradelfuego\.gov|JUBA|\bLey (147|804|162|1496|1071|9001|9388|9120|2144|2145|2148|17\.454|26\.589|18\.345|13\.951|13\.928|15\.057)\b/, m);
+  }
+  const laboral = de('laboral').contenido;
+  assert.match(laboral, /### Si el cliente es el empleador/);
+  assert.match(laboral, /La audiencia de conciliación es el día clave/);
+});
+
 test('en la Ciudad se lee la guía de la Ciudad, sin normas de otra provincia', () => {
   const enCaba = guiasDeLaJurisdiccion(cargadas(), 'caba');
   const de = (m: string) => enCaba.find((g) => g.materia === m)!;
@@ -131,10 +144,10 @@ test('en la Ciudad se lee la guía de la Ciudad, sin normas de otra provincia', 
   assert.match(laboral, /Confirmar el día de la presentación qué tribunal/);
 });
 
-test('las demás provincias no leen la guía de Mendoza, ni Tierra del Fuego', () => {
+test('donde no hay guía local no se lee la de otra provincia', () => {
   const todas = cargadas();
   assert.deepEqual(guiasDeLaJurisdiccion(todas, 'tdf'), todas.filter((g) => g.jurisdiccion === 'tdf'));
-  for (const g of guiasDeLaJurisdiccion(todas, 'cordoba')) {
+  for (const g of guiasDeLaJurisdiccion(todas, 'nacion')) {
     assert.ok(!g.local && !/Ley 9001|Ley 2144/.test(g.contenido), g.materia);
   }
 });
