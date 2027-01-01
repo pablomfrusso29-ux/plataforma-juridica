@@ -42,7 +42,7 @@ export function textoDeFondo(f: PlazoDeFondo, hoy: string): TextoDeFondo {
         ? 'Hay más de una fecha posible. Esta es la más prudente: tomala como límite hasta confirmar cuál vale.'
         : `Contado desde ${regla.desde}: ${contado(primero)}.${primero.dudosa ? ' Esa fecha es dudosa: confirmala.' : ''}`,
     versiones: varias ? vencimientos.map((v) => `Si corre desde el ${contado(v)}, ${v.vence < hoy ? 'venció' : 'vence'} el ${fechaCorta(v.vence)}.`) : [],
-    norma: `${normaDelFondo(f)}. Se cuentan de fecha a fecha, también los días inhábiles y la feria (${COMPUTO_DE_FONDO.norma.replace(/^.*, /, '')}).`,
+    norma: `${normaDelFondo(f)}. Es un plazo en meses: se cuenta de fecha a fecha y no se descuentan fines de semana, feriados ni la feria (${COMPUTO_DE_FONDO.norma.replace(/^.*, /, '')}).`,
     avisos: [...(inhabil ? [`El ${fechaCorta(primero.vence)} es inhábil: presentá antes, no te confíes en que se corra al día siguiente.`] : []), regla.nota],
   };
 }

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { bloqueDeEstrategia, reclamosDelEscrito } from '../../supabase/functions/_shared/estrategia-del-escrito';
-import { avisoDeNormasDeBase, bloqueDeNormasDeBase, normasDeBase } from '../../supabase/functions/_shared/normas-de-base';
+import { avisoDeNormasDeBase, bloqueDeNormasDeBase, normasDeBase, topeDeArticulos } from '../../supabase/functions/_shared/normas-de-base';
 import { bloqueDeRecibidos } from '../../supabase/functions/_shared/papeles';
 import { conTestigos, PREGUNTA_TESTIGOS, separarPreguntas } from '../../supabase/functions/_shared/preguntas';
 import { faltaPrepararPreguntas } from './mensajeCliente';
@@ -66,6 +66,26 @@ test('cada reclamo trae sus normas de base', () => {
   incluye(numeros({ reclama: 'Uso de la vivienda', ccyc: [526] }), 509, 510);
 });
 
+test('suma la competencia, las medidas provisionales y la caducidad', () => {
+  const todo = { reclama: 'Cuota alimentaria para el hijo; compensación por la convivencia; permanencia en la casa a nombre del ex conviviente' };
+  incluye(numeros(todo), 716, 718, 719, 721, 722, 723, 2567);
+  // Qué no se puede pedir es para el análisis, no para la demanda.
+  assert.ok(!numeros(todo).includes(528));
+  incluye(numeros({ ...todo, tipo: 'analisis' }), 528, 721, 722, 723);
+  const matrimonio = numeros({ reclama: 'Divorcio y uso de la vivienda', hechos: 'Los cónyuges se separaron.' });
+  incluye(matrimonio, 717);
+  assert.ok(!matrimonio.includes(718) && !matrimonio.includes(2567));
+  incluye(numeros({ reclama: 'Alimentos', hechos: 'Los cónyuges se separaron.' }), 719);
+});
+
+test('el análisis lee las normas de base fuera del tope, y más artículos si hay varios reclamos', () => {
+  assert.equal(topeDeArticulos('Uso de la casa'), 12);
+  assert.equal(topeDeArticulos('Alimentos; compensación; vivienda'), 24);
+  assert.equal(topeDeArticulos('a; b; c; d; e'), 24);
+  const f = readFileSync('supabase/functions/analizar-consulta/index.ts', 'utf8');
+  for (const x of ["tipo: 'analisis'", '...paraQue.keys()', '<normas_de_base>', "!!c.de_base && clase === 'Normativa'"]) assert.ok(f.includes(x), x);
+});
+
 test('fuera de las demandas de familia no suma normas', () => {
   assert.deepEqual(numeros({ reclama: 'Compensación por alimentos', materia: 'laboral' }), []);
   assert.deepEqual(numeros({ reclama: 'Alimentos', tipo: 'contestacion-demanda' }), []);
@@ -76,10 +96,12 @@ test('la norma de base se le señala a quien redacta, y avisa si no la citó', (
   const t = bloqueDeNormasDeBase(normas, (n) => (n === 510 ? '[[F3]]' : null));
   assert.match(t, /- \[\[F3\]\] Son los requisitos/);
   assert.equal(bloqueDeNormasDeBase(normas, () => null), '');
-  const [aviso, ...otros] = avisoDeNormasDeBase(normas, [509, 544]);
+  const [aviso, ...otros] = avisoDeNormasDeBase(normas, [509, 544, 716]);
   assert.match(aviso, /art\. 510/);
   assert.ok(!aviso.includes('509') && otros.length === 0);
-  assert.deepEqual(avisoDeNormasDeBase(normas, [509, 510, 544]), []);
+  assert.deepEqual(avisoDeNormasDeBase(normas, [509, 510, 544, 719]), []);
+  // La competencia alcanza con una de las que corresponden.
+  assert.match(avisoDeNormasDeBase(normas, [509, 510, 544])[0], /es competente el juez.*art\. 716 y art\. 719/);
 });
 
 test('el servidor usa la estrategia, las normas de base y el domicilio ya cargado', () => {
