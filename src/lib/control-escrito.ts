@@ -5,6 +5,7 @@ import { pendientesDelTexto } from './escritos/completar';
 import { leerNumero, pesos, type Liquidacion } from './liquidacion';
 import type { DatosDelEscrito } from './escritos/completar';
 import type { Problema } from './tipos';
+import { esTitulo } from '../../supabase/functions/_shared/dialogo';
 
 const llano = (t: string) =>
   t
@@ -60,11 +61,18 @@ function enAnios(t: string): number {
   return Number(/\d{4}$/.exec(t)![0]) + MESES.findIndex((m) => t.includes(m)) / 12 + dia / 365;
 }
 
+const DESDE_NOMAS = new RegExp(String.raw`(.{0,30})\b(\d{1,2}|${EN_LETRAS.slice(1).map(llano).join('|')}) anos, (?:desde|a partir de) ${UNA_FECHA}(?! (?:hasta|y|al?) )`, 'g');
+const CESE = new RegExp(String.raw`\b(?:separ\w+|ces[oe])\b[^.\n]{0,50}?${UNA_FECHA}`);
+
 type Duracion = { lugar: number; dicha: string; desde: string; hasta: string; son: number };
 
 /** Las duraciones que no coinciden con las fechas que tienen al lado. */
 function duracionesQueNoCierran(texto: string): Duracion[] {
-  return [...llano(texto).matchAll(DURACION)].flatMap((m) => {
+  const todo = llano(texto);
+  // «Convivimos nueve años, desde…»: hasta cuándo lo dice la separación, en otra frase.
+  const cese = CESE.exec(todo)?.[1];
+  const sinFin = cese ? [...todo.matchAll(DESDE_NOMAS)].filter((m) => /\bconviv/.test(m[1])).map((m) => Object.assign(m, { 4: cese })) : [];
+  return [...todo.matchAll(DURACION), ...sinFin].flatMap((m) => {
     const [, antes, dicha, desde, hasta] = m;
     // «mi hijo de 7 años, desde…» es una edad.
     if (/\b(hij[oa]s?|nin[oa]s?|edad|menor|nacid[oa])\b/.test(antes)) return [];
@@ -140,12 +148,36 @@ const CUOTA = new RegExp(String.raw`cuota alimentaria(?! provisoria)[^.\n]{0,60}
 const GASTO = new RegExp(String.raw`(?:costo|gastos?) mensual(?:es)?[^.\n]{0,80}?\$ ?(\d[\d.]{3,}\d)`);
 const SIN_FORMATO = /\b(?:compensacion|cuota|suma|monto|importe|indemnizacion)\b[^.\n]{0,60}? de (\d{5,})\b/g;
 
-function importesParaRevisar(todo: string): string[] {
+const PROVISORIOS = new RegExp(String.raw`(?:alimentos|cuota)(?: alimentaria)? provisori[oa]s?[^.\n]{0,40}? (?:por|en|de) ${MONTO}`);
+const GASTO_DEL_MES = /\bgast(?:o|os|an|amos)\b[^.\n$]{0,80}?\$ ?(\d[\d.]{3,}\d)(?: por mes| mensuales| al mes)/;
+const REEMBOLSO = new RegExp(String.raw`reembols[^.\n]{0,160}?\$ ?(\d[\d.]{3,}\d)`);
+
+/** El reembolso es la parte del otro en lo gastado desde el cese: no puede pasar el gasto entero de esos meses. */
+function reembolsoDeMas(todo: string, gasto: number | null, hoy: string): string[] {
+  const reembolso = leerNumero(REEMBOLSO.exec(todo)?.[1] ?? '');
+  const cese = CESE.exec(todo)?.[1];
+  if (!reembolso || !gasto || !cese) return [];
+  const meses = Math.ceil((enAnios(hoy.split('-').reverse().map(Number).join('/')) - enAnios(cese)) * 12);
+  if (meses < 1 || reembolso <= gasto * meses) return [];
+  return [`El reembolso que pide (${pesos(reembolso)}) supera todo el gasto desde la separación: ${cuantos(meses, 'mes', 'meses')} a ${pesos(gasto)} son ${pesos(gasto * meses)}, y de ahí va solo la parte del otro, sin lo que ya pagó.`];
+}
+
+const HAY_CUENTA = /\bcalcul|\bmultiplic|a razon de|equivale|\bsurge de (?:sumar|aplicar|la diferencia)|\bresulta de (?:sumar|aplicar|la diferencia)|\bcanasta|salarios? minimo|\bpor cada\b|\bsueldos? de\b/;
+
+function compensacionSinCuenta(texto: string, compensacion: number | null): string[] {
+  const capitulo = capituloDe(texto, /compensacion economica/);
+  if (!compensacion || !capitulo || HAY_CUENTA.test(llano(capitulo))) return [];
+  return [`Pide ${pesos(compensacion)} de compensación económica y no explica de dónde sale: mostrá la cuenta o las pautas que usaste (CCyC, art. 525 entre convivientes, art. 442 entre cónyuges).`];
+}
+
+function importesParaRevisar(texto: string, todo: string, hoy: string): string[] {
   const avisos: string[] = [];
   const monto = (r: RegExp) => leerNumero(r.exec(todo)?.[1] ?? '') || null;
-  const [compensacion, cuota, gasto] = [monto(COMPENSACION), monto(CUOTA), monto(GASTO)];
+  const [compensacion, cuota, provisorios, gasto] = [monto(COMPENSACION), monto(CUOTA), monto(PROVISORIOS), monto(GASTO) ?? monto(GASTO_DEL_MES)];
   if (cuota && cuota === compensacion) avisos.push(`La compensación económica y la cuota alimentaria tienen el mismo importe (${pesos(cuota)}): confirmá que no sea un error de carga.`);
   if (cuota && gasto && cuota > gasto) avisos.push(`La cuota que pide (${pesos(cuota)}) supera el gasto mensual que denuncia (${pesos(gasto)}): explicá la diferencia o ajustá el importe.`);
+  if (cuota && provisorios && provisorios > cuota) avisos.push(`Los alimentos provisorios (${pesos(provisorios)}) superan la cuota definitiva que pide (${pesos(cuota)}): explicá por qué o ajustá el importe.`);
+  avisos.push(...reembolsoDeMas(todo, gasto, hoy), ...compensacionSinCuenta(texto, compensacion));
   const crudos = [...new Set([...todo.matchAll(SIN_FORMATO)].map((m) => m[1]))];
   if (crudos.length) avisos.push(`Hay importes sin el signo ni los puntos: ${crudos.map((x) => `${x} va como ${pesos(Number(x))}`).join('; ')}.`);
   return avisos;
@@ -159,10 +191,69 @@ const SIN_CONFIRMAR = /([^.\n[\]]*)[ \t]*\[completar: *(?:confirm|verific|acredi
 
 function afirmadoSinConfirmar(texto: string): string[] {
   const frases = [...texto.matchAll(SIN_CONFIRMAR)].map((m) => {
-    const palabras = m[1].trim().replace(/[,;:(]+$/, '').split(/\s+/).filter(Boolean);
+    // «…; b) [completar: confirmar…]»: el inciso no afirma nada.
+    const palabras = m[1].replace(/^.*?[;:]?\s*\b[a-z]\)\s*$/, '').trim().replace(/[,;:(]+$/, '').split(/\s+/).filter(Boolean);
     return palabras.length > 14 ? `…${palabras.slice(-14).join(' ')}` : palabras.join(' ');
   });
   return [...new Set(frases.filter((x) => x.length > 3))];
+}
+
+// --- Lo que se pide, igual en el objeto y en el petitorio ----------------------------
+
+const esCapitulo = (l: string) => /^\s*[IVXLC]+[.)°-]+\s/.test(l) || (esTitulo(l.trim()) && l === l.toUpperCase());
+
+/** El texto de un capítulo, sin su título. */
+function capituloDe(texto: string, nombre: RegExp): string | null {
+  const lineas = texto.split('\n');
+  // El primer renglón puede ser la suma, que nombra todo.
+  const i = lineas.findIndex((l, n) => n > 0 && esCapitulo(l) && nombre.test(llano(l)));
+  if (i < 0) return null;
+  const fin = lineas.findIndex((l, n) => n > i && esCapitulo(l));
+  return lineas.slice(i + 1, fin < 0 ? undefined : fin).join('\n');
+}
+
+const PEDIDOS: [string, RegExp][] = [
+  ['El pedido de litisexpensas', /litis ?expensas|expensas del pleito/],
+  ['El pedido de alimentos provisorios', /(alimentos|cuota)( alimentaria)? provi(sori|sional)/],
+  ['El reclamo de compensación económica', /compensacion economica/],
+  ['El uso de la vivienda', /\b(uso|atribu\w+)\b[^.;\n]{0,60}\b(vivienda|casa|hogar)\b/],
+  ['El pedido de que no se venda el inmueble', /\benajen|prohibicion de (innovar|vender)/],
+  ['El pedido de la medida cautelar', /\bcautelar/],
+  ['El reembolso de gastos', /\breembols/],
+];
+
+/** Cada pretensión tiene que estar en el objeto y en el petitorio. También mira la suma y los capítulos que la fundan. */
+function pedidosSueltos(texto: string): string[] {
+  const [objeto, petitorio] = [capituloDe(texto, /\bobjeto\b/), capituloDe(texto, /\bpetitorio\b|\bpetitum\b/)].map((x) => x && llano(x));
+  if (!objeto || !petitorio) return [];
+  const primero = texto.trimStart().split('\n')[0];
+  const suma = primero === primero.toUpperCase() ? llano(primero) : '';
+  const titulos = texto.split('\n').slice(1).filter(esCapitulo).map(llano);
+  // «Haga lugar a la demanda en todas sus partes» alcanza a todo el objeto.
+  const todoElObjeto = /en todas sus partes|todo lo pedido|(conforme|segun) (al|lo pedido en el) objeto/.test(petitorio);
+  return PEDIDOS.flatMap(([que, r]) => {
+    const enObjeto = r.test(objeto);
+    const enPetitorio = r.test(petitorio);
+    const esta = [r.test(suma) && 'en la suma', titulos.some((x) => r.test(x)) && 'en un capítulo propio', enObjeto && 'en el objeto', enPetitorio && 'en el petitorio'].filter((x) => !!x) as string[];
+    const falta = [!enObjeto && 'en el objeto', !enPetitorio && !(todoElObjeto && enObjeto) && 'en el petitorio'].filter((x) => !!x) as string[];
+    return esta.length && falta.length ? [`${que} está ${enLista(esta)}, y falta ${enLista(falta)}: sumalo ahí, o sacalo de todo el escrito.`] : [];
+  });
+}
+
+const enLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}` : xs[0]);
+
+// --- Aportes de quien trabajó en la Provincia o en un municipio fueguino ---------------
+
+const ORGANISMO = /\bpoder (ejecutivo|legislativo|judicial) (provincial|de la provincia|de tierra del fuego)|\bgobierno (provincial|de la provincia|de tierra del fuego)|\bministerio [^.;\n]{0,60}\b(provincial|de la provincia|tierra del fuego)|\blegislatura (provincial|de la provincia)|\bmunicipalidad de (ushuaia|rio grande|tolhuin)/;
+const DE_TRABAJO = /\btrabaj(e|o|aba|ando)\b|\bemplead[oa]\b|\bempleo\b|\bantiguedad\b|\bremuneracion|\baportes\b/;
+
+/** Ley provincial 561, arts. 1 y 2: el personal de los tres poderes y de las municipalidades está en la Caja provincial. */
+function aportesProvinciales(todo: string): string[] {
+  if (!/\banses\b/.test(todo) || /caja de prevision social/.test(todo) || !/\bushuaia\b|\brio grande\b|\btolhuin\b|tierra del fuego/.test(todo)) return [];
+  const suyo = todo.split(/[.;\n]/).some((x) => ORGANISMO.test(x) && DE_TRABAJO.test(x));
+  return suyo
+    ? ['Pide informes a ANSES por un empleo provincial o municipal. Ese personal aporta a la Caja de Previsión Social de la Provincia (Ley provincial 561, arts. 1 y 2): sumala al pedido. La policía y el servicio penitenciario tienen otro régimen.']
+    : [];
 }
 
 // --- Testigos en los alimentos de Tierra del Fuego ----------------------------------
@@ -200,8 +291,8 @@ export function controlarEscrito(texto: string, { problema, tipo, hoy, egreso, l
     ...dniRepetidos(texto),
     ...distintoDeLaFicha(texto, cliente),
     ...duracionesQueNoCierran(texto).map(avisoDeDuracion),
-    ...importesParaRevisar(llanoEntero),
-    ...(tipo === 'demanda' ? testigosDeMas(llanoEntero) : []),
+    ...importesParaRevisar(texto, llanoEntero, hoy),
+    ...(tipo === 'demanda' ? [...pedidosSueltos(texto), ...testigosDeMas(llanoEntero), ...aportesProvinciales(llanoEntero)] : []),
     ...(JUEZ_REPETIDO.test(llanoEntero) ? ['El encabezado nombra al juez dos veces: dejá una sola.'] : []),
   ];
   const normas = pendientesDelTexto(texto).filter((x) => ES_NORMA.test(llano(x)));

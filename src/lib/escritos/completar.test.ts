@@ -107,7 +107,7 @@ test('lo que escribe el abogado entra con la forma que va', () => {
   assert.equal(poner('', 'nombre del empleador', 'Taller Ejemplo SRL'), 'Taller Ejemplo SRL');
   assert.equal(poner('en ', 'domicilio real', 'Calle Ejemplo 1 de Ushuaia', ', de la ciudad de Ushuaia, constituyo'), 'en Calle Ejemplo 1, de la ciudad de Ushuaia, constituyo');
   assert.equal(poner('en ', 'domicilio real', 'Calle Ejemplo 1, Ushuaia', ', constituyo'), 'en Calle Ejemplo 1, Ushuaia, constituyo');
-  assert.equal(poner('desde ', 'fecha de inicio', '02 de junio de 2013'), 'desde 2 de junio de 2013');
+  assert.equal(poner('desde ', 'fecha de inicio', '02 de junio de 2013'), 'desde el 2 de junio de 2013');
   assert.equal(poner('Señor/a Juez/a de Familia de Ushuaia ', 'juzgado', 'Juez de Familia', ':'), 'Señor/a Juez/a de Familia de Ushuaia:');
   assert.equal(poner('Señor/a Juez/a de Familia ', 'número de juzgado', 'N.º 2', ':'), 'Señor/a Juez/a de Familia N.º 2:');
 });
