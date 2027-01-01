@@ -1,6 +1,8 @@
 // «Qué hacer» del tablero: qué paso va destacado arriba y en qué grupo queda
 // cada uno. El análisis dice para cuándo es cada paso; las fechas las calcula
 // el motor de plazos con su norma y, si están encima, mandan sobre el análisis.
+import { tiposDeDemanda, type DelCaso } from '../../supabase/functions/_shared/tipos-de-demanda';
+
 import { calcularPlazo, NOMBRE_TIPO_DIAS, type TipoDias } from './plazos';
 import { pasosDeEstrategia, type PasoEstrategia } from './redaccion';
 import { normaDelFondo, plazosDeFondoDe, textoDeFondo } from './plazo-de-fondo';
@@ -172,11 +174,18 @@ export function loQueSigue(x: PasoAMostrar): { paso: string; detalle: string | n
  * hacer» que termina en uno. Null si antes hay que elegir entre opciones.
  */
 export function escritoQueSigue(
-  p: Pick<Problema, 'estrategia' | 'decisiones' | 'plazo_sugerido'> & { escrito_sugerido?: string | null },
+  p: Pick<Problema, 'estrategia' | 'decisiones' | 'plazo_sugerido'> & DelCaso & { escrito_sugerido?: string | null },
   hoy: string,
 ): { escrito: string; paso: string } | null {
+  const pasos = pasosEnOrden(ordenarQueHacer(p, hoy));
+  // Un recurso administrativo no frena el daño que se quiere evitar: en un amparo, lo que va al juez se resuelve primero.
+  const alJuez = tiposDeDemanda(p).includes('amparo') ? pasos.find(({ paso: x, cuando }) => cuando !== 'despues' && (loQueSigue(x).escrito === 'demanda' || (!x.elegida && x.opciones.some((o) => o.escrito === 'demanda')))) : undefined;
+  if (alJuez) {
+    const { escrito, paso } = loQueSigue(alJuez.paso);
+    return escrito && (alJuez.paso.elegida || !alJuez.paso.opciones.length) ? { escrito, paso } : null;
+  }
   let primero: { escrito: string; paso: string } | null = null;
-  for (const { paso: x, cuando } of pasosEnOrden(ordenarQueHacer(p, hoy))) {
+  for (const { paso: x, cuando } of pasos) {
     if (x.opciones.length > 0 && !x.elegida) break;
     const { escrito, paso } = loQueSigue(x);
     if (!escrito) continue;
