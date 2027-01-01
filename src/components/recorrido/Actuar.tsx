@@ -19,7 +19,7 @@ import { useAuth } from '@/lib/auth';
 import { leerEscrito } from '@/lib/argumentos';
 import { nombreConFecha } from '@/lib/citas';
 import { comillasRectas } from '@/lib/comillas';
-import { acortarCitas, acortarEnElEscrito, citasEnOrden, citadasEnElTexto, sinCitasDe } from '@/lib/citas-cortas';
+import { acortarCitas, citasEnOrden, citadasEnElTexto, sinCitasDe } from '@/lib/citas-cortas';
 import { conPedidoNuevo, eleccionGuardada, LARGO_PEDIDO, llevaExtension, type Eleccion } from '@/lib/como-se-hace';
 import { conDuracionContada, controlarEscrito } from '@/lib/control-escrito';
 import { borrarEscritoProblema, datosGuardados, datosParaCompletar, guardarDatoDelEscrito, guardarDecisionesDeLectura, guardarDecisionesDelDialogo, guardarEscritoProblema, hablarConLaIA, obtenerEscritoProblema } from '@/lib/datos';
@@ -27,6 +27,7 @@ import { avisosDeLoCompletado, paraAjustar, pedidoDeAjuste } from '@/lib/escrito
 import { DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto, ponerDato, propuestaPara } from '@/lib/escritos/completar';
 import { avisoDeFallosSinUsar, fallosSinUsar } from '../../../supabase/functions/_shared/fallos-a-favor';
 import { AVISO_DE_TESTIGOS, esDeTestigo, loGuardado, type DatosGuardados } from '@/lib/escritos/datos-guardados';
+import { comoQuedaElCambio, resolverCambios } from '@/lib/escritos/cambios';
 import { completarEscrito } from '@/lib/escritos/texto-final';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { datoSiguiente } from '@/lib/escritos/lugar-del-dato';
@@ -42,7 +43,7 @@ import { confirmarGasto } from '@/lib/useSaldoIA';
 
 import { avisoDeIncompleto, esAvisoDeIncompleto, partesQueFaltan } from '../../../supabase/functions/_shared/completo';
 import { fueLeida } from '../../../supabase/functions/_shared/fuente-leida';
-import { aplicarCambio, deshacerCambio, loQueQuedoViejo, parrafosDe, puntoDe, type Cambio } from '../../../supabase/functions/_shared/dialogo';
+import { deshacerCambio, loQueQuedoViejo, parrafosDe, puntoDe, type Cambio } from '../../../supabase/functions/_shared/dialogo';
 
 import { pedidoDeCorreccion } from '../../../supabase/functions/_shared/lectura-critica';
 
@@ -272,8 +273,7 @@ export function Escrito({
   const propuestas = (dialogo.turnos ?? []).flatMap((m) => m.cambios.flatMap((c, i) => (c.fuentes ?? []).map((id) => ({ id, si: m.decisiones[String(i)] === 'aceptado' }))));
   const enElTexto = citadas.filter((f) => !propuestas.some((x) => x.id === f.id) || propuestas.some((x) => x.id === f.id && x.si));
   const aLaLista = enElTexto.filter((f) => fueLeida(f) || f.cotejada_el || sinLeer.includes(f));
-  // La app acorta citas y completa datos en todo el escrito: el cambio se busca y se guarda igual a como se va a ver.
-  const comoQueda = (c: Cambio): Cambio => ({ ...c, antes: comillasRectas(c.antes), texto: completar(acortarEnElEscrito(c, citadas, actual)).texto });
+  const comoQueda = (c: Cambio): Cambio => comoQuedaElCambio(c, e, citadas, actual, cargados || {}, guardados);
   // Contra el texto de antes de aceptar lo último que propuso, y recién cuando se decidió todo.
   const quedaronViejos = (() => {
     if (texto !== null || !ultimoMensaje?.cambios.length || ultimoMensaje.cambios.some((_, i) => !ultimoMensaje.decisiones[String(i)])) return [];
@@ -285,20 +285,7 @@ export function Escrito({
 
   /** Los cambios aceptados se hacen acá y se guardan juntos, con la decisión de cada uno. */
   async function aplicar(m: MensajeDialogo, indices: number[], deshacer: boolean): Promise<number[]> {
-    let nuevo = actual;
-    const sinLugar: number[] = [];
-    const decisiones = { ...m.decisiones };
-    // De abajo para arriba: insertar o borrar no corre a los que faltan.
-    for (const i of [...indices].sort((a, b) => m.cambios[b].linea - m.cambios[a].linea || Number(m.cambios[b].accion === 'insertar_despues') - Number(m.cambios[a].accion === 'insertar_despues'))) {
-      const con = (deshacer ? deshacerCambio : aplicarCambio)(nuevo, comoQueda(m.cambios[i]));
-      if (con === null) {
-        sinLugar.push(i);
-        continue;
-      }
-      nuevo = con;
-      if (deshacer) delete decisiones[String(i)];
-      else decisiones[String(i)] = 'aceptado';
-    }
+    const { texto: nuevo, decisiones, sinLugar } = resolverCambios(actual, m, indices, deshacer, comoQueda);
     if (sinLugar.length < indices.length) {
       await guardar(nuevo);
       await guardarDecisionesDelDialogo(m.id, decisiones);

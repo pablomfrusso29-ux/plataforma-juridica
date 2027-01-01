@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { comoDecirHijos, conPuntos, enFrase, hablaDePlata, lugarDeLaPregunta, pantallaActual, pantallasDelCamino, preguntaLoQueGana, preguntasDelCamino, type Situacion } from './camino-corto';
+import { comoDecirHijos, conPuntos, enFrase, hablaDePlata, lugarDeLaPregunta, pantallaActual, pantallasDelCamino, pasoDelEscrito, preguntaLoQueGana, preguntasDelCamino, type Situacion } from './camino-corto';
 
 const base: Situacion = { hayProblemas: true, confirmado: true, gana: { hecha: false }, gasta: { hecha: false }, preguntas: [], listo: false, montos: { hecha: false, sinAnalisis: true }, hayEscritos: false };
 const ids = (s: Partial<Situacion>) => pantallasDelCamino({ ...base, ...s }).map((x) => x.id);
@@ -70,4 +70,18 @@ test('nombra a los hijos como los nombra el caso', () => {
   assert.equal(comoDecirHijos(null), 'los hijos');
   assert.equal(enFrase(['Compensación económica', 'Uso de la vivienda', 'Reembolso']), 'Compensación económica, uso de la vivienda y reembolso');
   assert.equal(enFrase(['Alimentos']), 'Alimentos');
+});
+
+test('con los escritos hechos dice una sola cosa por vez, y bajar queda para el final', () => {
+  const s = { ajustando: false, porDecidir: 0, faltan: [] as string[], porAjustar: 0 };
+  const nada = { directo: false, sinDato: [] as string[], sinAjustar: false };
+  assert.equal(pasoDelEscrito({ ...s, faltan: ['DNI'], porAjustar: 2 }, nada), 'completar');
+  // Lo que dijo que no tiene no se vuelve a pedir, pero una pregunta nueva sí.
+  assert.equal(pasoDelEscrito({ ...s, faltan: ['DNI'], porAjustar: 2 }, { ...nada, sinDato: ['DNI'] }), 'ajustar');
+  assert.equal(pasoDelEscrito({ ...s, faltan: ['DNI', 'edad'] }, { ...nada, sinDato: ['DNI'] }), 'completar');
+  assert.equal(pasoDelEscrito({ ...s, ajustando: true, faltan: ['DNI'] }, nada), 'ajustando');
+  assert.equal(pasoDelEscrito({ ...s, porDecidir: 3, faltan: ['DNI'] }, nada), 'decidir');
+  assert.equal(pasoDelEscrito({ ...s, porAjustar: 1 }, { ...nada, sinAjustar: true }), 'bajar');
+  assert.equal(pasoDelEscrito(s, nada), 'bajar');
+  assert.equal(pasoDelEscrito({ ...s, porDecidir: 3, faltan: ['DNI'] }, { ...nada, directo: true }), 'bajar');
 });
