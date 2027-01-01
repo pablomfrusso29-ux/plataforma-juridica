@@ -140,6 +140,15 @@ export type Completado = {
   sinCargar: DatoDelEscrito[];
 };
 
+/**
+ * «domicilio de la vivienda familiar» puede ser el del cliente o no: si sigue ahí
+ * lo sabe el abogado. El de la ficha se le ofrece ya escrito, y lo confirma.
+ */
+export function propuestaPara(pendiente: string, datos: DatosDelEscrito): string {
+  const esLaCasa = /^(domicilio|direccion|ubicacion) (completa )?(de la (vivienda|casa)|del (hogar|inmueble))( familiar| convivencial| que (fue|es) sede de la union( convivencial)?)?$/.test(limpio(pendiente));
+  return (esLaCasa && datos.domicilio_real?.trim()) || '';
+}
+
 const contenido = (marca: string) => marca.replace(/^\[completar:\s*|\]$/gi, '').trim();
 
 export function completarDatos(texto: string, datos: DatosDelEscrito, alCliente: RegExp | null = null): Completado {
