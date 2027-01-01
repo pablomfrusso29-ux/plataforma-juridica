@@ -11,6 +11,12 @@ export const sumaDelDetalle = (d: Detalle) => RUBROS.reduce((n, r) => n + (d[r.c
 export const hayDetalle = (d: Detalle) => sumaDelDetalle(d) > 0;
 export const mismoDetalle = (a: Detalle, b: Detalle) => RUBROS.every((r) => (a[r.clave] ?? 0) === (b[r.clave] ?? 0));
 
+/** El gasto por mes, con el total que se cargó aparte o sin él: los rubros lo reparten, no se le suman. Si lo superan, vale la suma. */
+export function totalDelMes(cargado: number, d: Detalle): { total: number; falta: number; sobra: number } {
+  const suma = sumaDelDetalle(d);
+  return { total: Math.max(cargado, suma), falta: Math.max(0, cargado - suma), sobra: cargado ? Math.max(0, suma - cargado) : 0 };
+}
+
 /** Si la pregunta es cuánto se gasta por mes en los hijos. Si además pregunta quién paga, se contesta escribiendo. */
 export function esPreguntaDeGastos(pregunta: string): boolean {
   const t = pregunta.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

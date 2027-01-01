@@ -7,7 +7,7 @@ import {
   avisoDeCambios, avisosDeMontos, claveDeMontos, constanciaDeAviso, estimadoDeLaIA, estimar, ESTIMADO_VACIO, guardarEstimado, leerEdades, leerEstimado,
   mensajeDeMontos, mesesEntre, montosDe, montosSinElegir, gastosParaLaDemanda, queSeEstima, SIN_ELEGIR, sinDetallar, textoDeMontos, type DatosEstimado, type Estimado, type Monto,
 } from './estimado';
-import { esPreguntaDeGastos, partirGastos, unirGastos } from './gastos-del-hijo';
+import { esPreguntaDeGastos, partirGastos, totalDelMes, unirGastos } from './gastos-del-hijo';
 
 // Caso inventado, el de la maqueta.
 const HOY = '2027-01-01';
@@ -192,4 +192,11 @@ test('al corregir los datos avisa solo los montos elegidos cuya cuenta cambió',
   assert.match(con({ cese: '' }, { reembolso: 2_000_000 })!, /^Reembolso: la cuenta ya no se puede calcular/);
   // El reembolso con comprobantes propone lo mismo, pero cambia hasta dónde llega.
   assert.match(con({ gastos: 1_500_000 }, { reembolso: 2_000_000 })!, /^Reembolso: la cuenta cambió: va de/);
+});
+
+test('los rubros reparten el total cargado, no se le suman', () => {
+  assert.deepEqual(totalDelMes(640_000, rubros), { total: 640_000, falta: 0, sobra: 0 });
+  assert.deepEqual(totalDelMes(1_000_000, rubros), { total: 1_000_000, falta: 360_000, sobra: 0 });
+  assert.deepEqual(totalDelMes(600_000, rubros), { total: 640_000, falta: 0, sobra: 40_000 });
+  assert.deepEqual(totalDelMes(0, rubros), { total: 640_000, falta: 0, sobra: 0 });
 });
