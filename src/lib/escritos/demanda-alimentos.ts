@@ -8,6 +8,7 @@
 // provincia, se leyeron completos y no entran solos en el escrito: qué fallo se
 // cita lo decide el abogado.
 
+import { RUBROS } from '../../../supabase/functions/_shared/estimado';
 import { diasEntre, formatoCorto, hoyISO, leerFecha } from '../fechas';
 import {
   diceParaQue,
@@ -79,18 +80,10 @@ export const NORMAS: Record<string, NormaCitada> = {
 
 // --- Datos --------------------------------------------------------------------
 
-export const RUBROS = [
-  { clave: 'gasto_comida', nombre: 'Comida' },
-  { clave: 'gasto_vivienda', nombre: 'Vivienda y servicios' },
-  { clave: 'gasto_educacion', nombre: 'Educación y transporte' },
-  { clave: 'gasto_ropa', nombre: 'Ropa' },
-  { clave: 'gasto_salud', nombre: 'Salud' },
-  { clave: 'gasto_esparcimiento', nombre: 'Esparcimiento' },
-  { clave: 'gasto_asistencia', nombre: 'Cuidado y otros gastos' },
-];
+export { RUBROS };
 
 /** Con varios hijos, estos gastos son de la casa y se cargan una sola vez. */
-const COMUNES = new Set(['gasto_comida', 'gasto_vivienda']);
+const COMUNES = new Set<string>(['gasto_comida', 'gasto_vivienda']);
 const PROPIOS = RUBROS.filter((r) => !COMUNES.has(r.clave));
 
 const CUANTOS = ['Uno', 'Dos', 'Tres', 'Cuatro'];
