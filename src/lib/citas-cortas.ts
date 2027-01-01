@@ -65,16 +65,48 @@ function formasDe(f: Fuente): string[] {
   return [...new Set([larga(f), ...(articuloDe(f) ? [] : [entera, repetida, repetida.replace(/"(.+)"/, '«$1»')])].flatMap((t) => [t, comillasRectas(t)]))];
 }
 
+/** Lo que tiene sigla va entero una vez. Alcanza también a lo que sumó la charla con una fuente que la app todavía no cargó. */
+function unaSolaForma(texto: string, yaNombradas = ''): string {
+  return Object.entries(SIGLAS).reduce((t, [nombre, { corta, entera }]) => {
+    let dicha = yaNombradas.includes(`${entera}, art`);
+    return t.replace(new RegExp(`(\\(|; )(?:${literal(nombre)}|${literal(entera)})(?=, arts?\\. \\d)`, 'g'), (_m, antes: string) => {
+      const forma = dicha ? corta : entera;
+      dicha = true;
+      return antes + forma;
+    });
+  }, texto);
+}
+
+/** Para el Word y el PDF: la forma entera va en la primera cita, aunque un cambio haya quedado antes. */
+export function citasEnOrden(texto: string): string {
+  return Object.values(SIGLAS).reduce((t, { corta, entera }) => {
+    if (!t.includes(`${entera}, art`)) return t;
+    let dicha = false;
+    return t.replace(new RegExp(`(\\(|; )(?:${literal(entera)}|${literal(corta)})(?=, arts?\\. \\d)`, 'g'), (_m, antes: string) => {
+      const forma = dicha ? corta : entera;
+      dicha = true;
+      return antes + forma;
+    });
+  }, texto);
+}
+
+/** Las citas de un cambio de la charla, como van en ese escrito. Da lo mismo antes de aceptarlo que después. */
+export function acortarEnElEscrito(cambio: { antes: string; texto: string }, citadas: Fuente[], escrito: string): string {
+  const solo = acortarCitas(cambio.texto, citadas);
+  const suyos = new Set([comillasRectas(cambio.antes), ...solo.split('\n')]);
+  return unaSolaForma(solo, escrito.split('\n').filter((l) => !suyos.has(l)).join('\n'));
+}
+
 /** Acorta las citas que puso el servidor y deja las comillas rectas. Pasarla dos veces no cambia nada. */
 export function acortarCitas(original: string, conAngulares: Fuente[]): string {
   const texto = comillasRectas(original);
   const citadas = conAngulares.map((f) => ({ ...f, cita: comillasRectas(f.cita ?? ''), titulo: comillasRectas(f.titulo) }));
   const todas = citadas.map((f) => ({ texto: larga(f), articulo: articuloDe(f), fallo: falloDe(f) })).sort((a, b) => b.texto.length - a.texto.length);
-  if (todas.length === 0) return texto;
+  if (todas.length === 0) return unaSolaForma(texto);
   const una = todas.map((c) => literal(c.texto)).join('|');
   const suelta = new RegExp(una, 'g');
   const nombradas = new Set<string>();
-  return texto.replace(new RegExp(`(?:${una})(?:[ ,;]*(?:${una}))*`, 'g'), (tramo: string, lugar: number) => {
+  const corto = texto.replace(new RegExp(`(?:${una})(?:[ ,;]*(?:${una}))*`, 'g'), (tramo: string, lugar: number) => {
     const partes = (tramo.match(suelta) ?? []).map((t) => todas.find((c) => c.texto === t)!);
     const salida: string[] = [];
     let normas: { a: Articulo; numeros: string[] }[] = [];
@@ -105,6 +137,7 @@ export function acortarCitas(original: string, conAngulares: Fuente[]): string {
     cerrar();
     return salida.join(' ');
   });
+  return unaSolaForma(corto);
 }
 
 /** Las formas en que puede estar escrita la cita de cada fuente, para poder tocarla. */

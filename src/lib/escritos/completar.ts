@@ -250,6 +250,19 @@ function comoVa(etiqueta: string, valor: string, antes: string, despues: string)
   return v;
 }
 
+const MASCULINOS = /^(poder|ministerio|gobierno|municipio|banco|hospital|instituto|colegio|consejo|tribunal|juzgado|registro|sanatorio|sindicato|centro|jardin|club|ente|estado)\b/;
+const FEMENINOS = /^(municipalidad|secretaria|direccion|escuela|universidad|empresa|clinica|cooperativa|legislatura|obra social|policia|fundacion|asociacion|agencia|comuna|camara)\b/;
+const DIA = new RegExp(`^\\d{1,2}[°º]? de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\\b`);
+
+/** El artículo que pide la frase: «desde [fecha]» → «el », «en [empleador]» → «el » o «la ». */
+function articuloPara(antes: string, valor: string): '' | 'el ' | 'la ' {
+  const v = limpio(valor);
+  if (/\b(desde|hasta|a partir de|entre)\s+$/i.test(antes)) return DIA.test(v) ? 'el ' : '';
+  // «a Banco de…» sí; «su empleador era Banco…» queda como lo escribió.
+  if (!/(?<![\wáéíóúñ])(en|a|de|para|por|con|ante)\s+$/i.test(antes)) return '';
+  return MASCULINOS.test(v) ? 'el ' : FEMENINOS.test(v) ? 'la ' : '';
+}
+
 /** Completa un dato pendiente en todos los lugares donde está marcado, con la forma que pide cada uno. */
 export function ponerDato(texto: string, pendiente: string, valor: string): string {
   let salida = '';
@@ -260,6 +273,10 @@ export function ponerDato(texto: string, pendiente: string, valor: string): stri
     const v = comoVa(pendiente, valor, texto.slice(Math.max(0, m.index - 160), m.index), texto.slice(fin, fin + 80));
     salida += texto.slice(hasta, m.index);
     if (!v) salida = salida.replace(/[ \t]+$/, '');
+    const articulo = v && articuloPara(salida.slice(-30), v);
+    // «a el» y «de el» se contraen.
+    if (articulo === 'el ' && /\b(a|de)\s+$/i.test(salida)) salida = salida.replace(/\s+$/, 'l ');
+    else salida += articulo;
     salida += v;
     hasta = fin;
   }
