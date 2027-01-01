@@ -28,6 +28,7 @@ import type { CambioDePaso, EnSeguimiento, JuicioSeguido } from './seguimiento';
 import { tienePlazos } from './plazos/jurisdicciones';
 import { calcularCaducidad, valoresParaEscrito, type EstadoCaducidad, type TipoProceso } from './plazos/caducidad';
 import { conPedidoSinIA } from './pedidoSinIA';
+import { conTestigos } from '../../supabase/functions/_shared/preguntas';
 import { sesionCerrada, supabase } from './supabase';
 import { NOMBRE_ROL } from './tipos';
 import type {
@@ -546,7 +547,7 @@ export async function borrarConsulta(id: string) {
 
 export async function listarProblemas(consultaId: string): Promise<Problema[]> {
   const problemas = o(await supabase.from('problemas').select('*').eq('consulta_id', consultaId).order('orden')) as Problema[];
-  return problemas.map(conPedidoSinIA);
+  return conTestigos(problemas.map(conPedidoSinIA));
 }
 
 /** Pide al servidor que analice la consulta y proponga los problemas jurídicos. */

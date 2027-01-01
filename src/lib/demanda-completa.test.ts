@@ -4,6 +4,9 @@ import { test } from 'node:test';
 
 import { bloqueDeEstrategia, reclamosDelEscrito } from '../../supabase/functions/_shared/estrategia-del-escrito';
 import { avisoDeNormasDeBase, bloqueDeNormasDeBase, normasDeBase } from '../../supabase/functions/_shared/normas-de-base';
+import { bloqueDeRecibidos } from '../../supabase/functions/_shared/papeles';
+import { conTestigos, PREGUNTA_TESTIGOS, separarPreguntas } from '../../supabase/functions/_shared/preguntas';
+import { faltaPrepararPreguntas } from './mensajeCliente';
 import { controlarEscrito } from './control-escrito';
 import { propuestaPara } from './escritos/completar';
 
@@ -104,4 +107,33 @@ test('avisa el tope de testigos de los alimentos', () => {
   // Otra provincia, otro código.
   assert.equal(avisos(demanda(junto, 5, 'Código Procesal de Córdoba')).length, 0);
   assert.equal(avisos(demanda(junto, 5), 'contestacion-demanda').length, 0);
+});
+
+const problema = { camino: 'conciliacion', estado: 'aceptado', preguntas: '¿Cuándo se separaron?' as string | null, preguntas_cliente: [{ pregunta: '¿Cuándo se separaron?', texto: '¿Cuándo?' as string | null }] };
+
+test('los testigos se preguntan antes del escrito, una vez por consulta', () => {
+  const [viejo, a, b] = conTestigos([{ ...problema, estado: 'descartado' }, { ...problema }, { ...problema }]);
+  assert.equal(viejo.preguntas, problema.preguntas);
+  assert.equal(b.preguntas, problema.preguntas);
+  assert.deepEqual(separarPreguntas(a.preguntas), ['¿Cuándo se separaron?', PREGUNTA_TESTIGOS]);
+  assert.equal(faltaPrepararPreguntas(a, separarPreguntas(a.preguntas)), false, 'el mensaje al cliente no vuelve a pasar por la IA');
+  // Ya preguntado, o sin juicio a la vista.
+  assert.deepEqual(conTestigos([a, problema]), [a, problema]);
+  assert.deepEqual(conTestigos([{ ...problema, camino: 'tramite_administrativo' }]), [{ ...problema, camino: 'tramite_administrativo' }]);
+  assert.equal(conTestigos([{ ...problema, preguntas: null }])[0].preguntas, PREGUNTA_TESTIGOS);
+});
+
+test('la de testigos no esconde las demás preguntas', () => {
+  const con = (clave: boolean) => conTestigos([{ ...problema, clases_preguntas: [{ pregunta: '¿Cuándo se separaron?', quien: 'cliente' as const, clave }] }])[0].clases_preguntas!;
+  assert.equal(con(false)[1].clave, false);
+  assert.equal(con(true)[1].clave, true);
+});
+
+test('los papeles recibidos llegan a quien redacta', () => {
+  assert.match(bloqueDeRecibidos(['Partida de nacimiento del hijo', 'Partida de nacimiento del hijo']), /^<papeles_recibidos>\n- Partida de nacimiento del hijo\nEl abogado/);
+  assert.equal(bloqueDeRecibidos([]), '');
+  assert.equal(bloqueDeRecibidos(null), '');
+  const f = readFileSync('supabase/functions/redactar-escrito/index.ts', 'utf8');
+  assert.ok(f.includes('bloqueDeRecibidos(p.documentos_recibidos') && f.includes('decisiones, documentos_recibidos, consulta_id'));
+  assert.ok(readFileSync('supabase/functions/analizar-consulta/index.ts', 'utf8').includes('conTestigos(salida.problemas.map('));
 });

@@ -96,7 +96,7 @@ import { type Comentario, comentarioLeido, ESQUEMA_COMENTARIO, INSTRUCCIONES_COM
 import { MODELO_DE_ESCRITOS } from '../_shared/modelo-de-escritos.ts';
 import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
 import { leerPapeles, lugarDe, ordenarPapeles, QUIENES, type SalidaDePapeles } from '../_shared/papeles.ts';
-import { marcarDecisivas, opcionesDe, opcionesLimpias, separarPreguntas, type ClaseGuardada, type OpcionDeRespuesta } from '../_shared/preguntas.ts';
+import { conTestigos, marcarDecisivas, opcionesDe, opcionesLimpias, separarPreguntas, type ClaseGuardada, type OpcionDeRespuesta } from '../_shared/preguntas.ts';
 import { REGIMENES_DE, REGLAS_POR_REGIMEN } from '../_shared/plazos.ts';
 import { BLOQUE_DE_FONDO, fondoParaGuardar, fondoParaLaIA, INSTRUCCIONES_DE_FONDO, type PlazoDeFondoGuardado, REGLAS_DE_FONDO, sinReglasInternas } from '../_shared/plazos-de-fondo.ts';
 import { bloqueDeRevision, revisionDelProblema } from '../_shared/revision.ts';
@@ -988,7 +988,7 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
     if (errorLimpiar) throw errorLimpiar;
     if (salida.problemas.length > 0) {
       const { error: errorInsert } = await admin.from('problemas').insert(
-        salida.problemas.map((p, i) => {
+        conTestigos(salida.problemas.map((p, i) => {
           const preguntas = p.preguntas.map((q) => ({ pregunta: q.texto.replace(/\s+/g, ' ').trim(), quien: q.quien, clave: q.clave, ...opcionesLimpias(q) })).filter((q) => q.pregunta);
           return {
             user_id: userId,
@@ -1008,7 +1008,7 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
             materia: p.materia || null,
             contraparte: p.contraparte || null,
           };
-        }),
+        })),
       );
       if (errorInsert) throw errorInsert;
     }

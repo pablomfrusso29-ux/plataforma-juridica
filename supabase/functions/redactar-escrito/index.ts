@@ -34,6 +34,7 @@ import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
 import { ESQUEMA_ESCENARIOS, INSTRUCCIONES_ESCENARIOS } from '../_shared/escenarios.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, bloqueDeJuzgado, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
 import { avisoDeIncompleto, hastaDondeSirve, llegoAlFinal, partesQueFaltan } from '../_shared/completo.ts';
+import { bloqueDeRecibidos } from '../_shared/papeles.ts';
 import { documentosParaRedactar } from '../_shared/lectura.ts';
 import { fueLeida } from '../_shared/fuente-leida.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
@@ -398,7 +399,9 @@ Reglas que no se negocian:
 - Lo que nadie sabe no se afirma. Si una respuesta dice «no se pudo saber», o un hecho que favorece al cliente no surge del relato, de una respuesta ni de un documento, no lo escribas como ocurrido ni digas que se acompaña su prueba: poné la marca en lugar del hecho, y en faltantes explicá qué se pierde si no se prueba. Lo que el cliente sostuvo en una carta se cuenta como lo que dijo en esa carta. Vale para todo el escrito, también para las defensas, la buena fe y el cierre.
 - La marca reemplaza al hecho, nunca lo acompaña: si al borrarla queda una frase que lo da por ocurrido, está mal escrita. Mal: «El aviso fue dado en tiempo y forma [completar: confirmar la constancia]». Bien: «[completar: fecha y medio del aviso, si se dio y hay constancia]». Ninguna marca empieza con «confirmar» o «verificar»: lo que hay que confirmar va en faltantes.
 - Si el cliente dice que algo se hizo, pero de palabra o sin constancia, contá solo que se hizo, sin sumarle fecha, plazo, forma ni respaldo que nadie dijo («en tiempo y forma», «debidamente», «según surge de los recibos»), y avisá en faltantes que no hay constancia. Que se haya pagado, depositado, entregado o avisado algo no se deduce de que correspondía hacerlo.
-- En la prueba documental van solo los documentos del caso que te paso y los que una respuesta dice que el cliente tiene. Los que habría que buscar no se ofrecen como si estuvieran: cada uno va entero en su marca, por ejemplo [completar: constancia de los aportes, si existe]. Que una respuesta diga que algo se hizo no quiere decir que haya una constancia: no escribas «según la constancia que acompaño».
+- En la prueba documental van solo los documentos del caso que te paso, los de <papeles_recibidos> y los que una respuesta dice que el cliente tiene. Los que habría que buscar no se ofrecen como si estuvieran: cada uno va entero en su marca, por ejemplo [completar: constancia de los aportes, si existe]. Que una respuesta diga que algo se hizo no quiere decir que haya una constancia: no escribas «según la constancia que acompaño».
+- Los de <papeles_recibidos> se ofrecen como acompañados, nombrados por lo que son y sin marca ni «si existe»: «partida de nacimiento del hijo», «recibos de sueldo de los últimos meses de ese trabajo». Van solo los que sirven a este escrito. Si el renglón es tan general que no dice qué papel es («cualquier papel sobre…»), va una marca que pida solo cuál es. No digas en faltantes que falta conseguir alguno de ellos ni que no hay documentos: si hace falta, avisá que la app no los leyó y que hay que controlar qué dicen.
+- Los testigos que nombra una respuesta van en la prueba testimonial con su nombre, su domicilio y el hecho sobre el que declara cada uno. Lo que falte de alguno va en su marca con su nombre, que lo nombra: [completar: domicilio de y el nombre del testigo]; no agregues marcas de testigos que nadie nombró. Si nadie los nombró, poné las marcas [completar: nombre del primer testigo], con el hecho que tendría que probar, y avisalo en faltantes. Si una norma de la lista limita cuántos se admiten en un reclamo, respetá ese límite y aclará para qué reclamo va cada uno.
 - Tampoco se afirma ni se anuncia lo que dice un documento que no te paso: su fecha, su causa o su contenido van en una marca. Ofrecerlo como prueba no es saber qué dice.
 - Antes de decir que un documento de la otra parte omite, no precisa o contradice algo, buscalo en su texto completo. Si el documento lleva leido_en_parte, o no se leyó, no afirmes que algo falta en él ni supongas qué dice lo que no se leyó. De eso el abogado ya recibe un aviso: no lo repitas en faltantes.
 - Al contestar una demanda, respondé cada cláusula de convenio, norma, documento y medio de prueba que la demanda invoca. Si una norma de la lista le da la razón en un punto, no la niegues: defendé con los hechos (que se pagó, que no corresponde ese período) y avisalo en faltantes. Si una norma de la lista perjudica al cliente y la demanda no la invoca, no la nombres en el escrito: explicala en faltantes con «Confirmá: ».
@@ -679,7 +682,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const tipo = REDACCIONES[e.tipo];
     const { data: p, error: errorP } = await admin
       .from('problemas')
-      .select('titulo, hechos, pretension, por_que_camino, materia, contraparte, plazos, plazo_sugerido, estrategia, decisiones, consulta_id, consultas(relato, fecha, caso_id, clientes(tipo))')
+      .select('titulo, hechos, pretension, por_que_camino, materia, contraparte, plazos, plazo_sugerido, estrategia, decisiones, documentos_recibidos, consulta_id, consultas(relato, fecha, caso_id, clientes(tipo))')
       .eq('id', e.problema_id)
       .single();
     if (errorP || !p) throw errorP ?? new Error('problema');
@@ -742,6 +745,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       // Al contestar, los datos para calcular el reclamo no van: sería hacerle la cuenta al actor.
       bloqueDeRespuestas(e.tipo === 'contestacion-demanda' ? respuestas.filter((r) => r.pregunta !== 'Datos para la liquidación') : respuestas),
       bloqueDeRevision(revision),
+      bloqueDeRecibidos(p.documentos_recibidos as string[] | null),
       e.paso && `Paso de la estrategia: ${e.paso}`,
       bloqueDeEstrategia(p.estrategia, p.decisiones as Record<string, string> | null, e.tipo, tipo.estructura, reclamos),
       bloqueDeDecisiones(p.estrategia, p.decisiones as Record<string, string> | null),
