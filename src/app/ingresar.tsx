@@ -149,7 +149,7 @@ export default function Ingresar() {
               onPress={enviar}
               cargando={cargando}
             />
-            {modo === 'ingresar' ? <Boton titulo="Olvidé mi contraseña" variante="texto" chico onPress={() => cambiar('olvide')} /> : null}
+            {modo === 'ingresar' ? <Boton titulo="Olvidé mi contraseña" variante="suave" chico onPress={() => cambiar('olvide')} /> : null}
           </Tarjeta>
 
           <Text style={{ fontSize: 12, color: color.textoSuave, lineHeight: 18 }}>

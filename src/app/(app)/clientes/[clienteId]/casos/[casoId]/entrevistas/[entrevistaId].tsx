@@ -271,7 +271,7 @@ function Resumen({ entrevista: e, ahora, onError, onGuardado }: PropsSeccion & {
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Subtitulo>Resumen</Subtitulo>
         {e.resumen && !editando && !generando ? (
-          <Boton titulo="Corregir" variante="texto" chico onPress={() => setEditando(true)} />
+          <Boton titulo="Corregir" variante="suave" chico onPress={() => setEditando(true)} />
         ) : null}
       </View>
 
@@ -302,7 +302,7 @@ function Resumen({ entrevista: e, ahora, onError, onGuardado }: PropsSeccion & {
             />
             <Boton
               titulo="Cancelar"
-              variante="texto"
+              variante="suave"
               chico
               onPress={() => {
                 setTexto(e.resumen ?? '');
@@ -346,7 +346,7 @@ function Transcripcion({ entrevista, onError, onGuardado }: PropsSeccion) {
     <Tarjeta style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Subtitulo>Transcripción</Subtitulo>
-        {!editando ? <Boton titulo="Corregir" variante="texto" chico onPress={() => setEditando(true)} /> : null}
+        {!editando ? <Boton titulo="Corregir" variante="suave" chico onPress={() => setEditando(true)} /> : null}
       </View>
       {editando ? (
         <>
@@ -371,7 +371,7 @@ function Transcripcion({ entrevista, onError, onGuardado }: PropsSeccion) {
             />
             <Boton
               titulo="Cancelar"
-              variante="texto"
+              variante="suave"
               chico
               onPress={() => {
                 setTexto(entrevista.transcripcion ?? '');

@@ -2,7 +2,7 @@
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
-import { Enlace, Item, Seccion } from '@/components/secciones';
+import { BotonSuave, Item, Seccion } from '@/components/secciones';
 import { Bloque, BusquedaGuardada, EtiquetasProblema, FaltaSaber, hayBusquedaGuardada } from '@/components/TarjetaProblema';
 import { color } from '@/components/tema';
 import { Boton, Columnas, Etiqueta, TextoSuave } from '@/components/ui';
@@ -92,7 +92,7 @@ export function Analisis({
                       </Item>
                     );
                   })}
-                  <Enlace
+                  <BotonSuave
                     texto="Ver los argumentos"
                     onPress={() =>
                       router.push({
@@ -147,7 +147,7 @@ export function Analisis({
                 </Item>
               ) : null,
             )}
-            <Enlace texto="Ir a la biblioteca" onPress={() => router.navigate('/biblioteca')} />
+            <BotonSuave texto="Ir a la biblioteca" onPress={() => router.navigate('/biblioteca')} />
           </Seccion>
           {problema && hayBusquedaGuardada(problema) ? (
             <Seccion titulo="Normas y dictámenes ya buscados">

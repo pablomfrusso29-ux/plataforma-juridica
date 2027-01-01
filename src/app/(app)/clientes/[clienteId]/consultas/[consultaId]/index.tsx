@@ -27,7 +27,7 @@ import { Revision } from '@/components/recorrido/Revision';
 import { HablarDelAnalisis } from '@/components/recorrido/HablarDelAnalisis';
 import { Reunir } from '@/components/recorrido/Reunir';
 import { CargasPorRevisar, HojaDelCaso, useCargasDeRespuestas } from '@/components/Respuestas';
-import { Enlace } from '@/components/secciones';
+import { BotonSuave } from '@/components/secciones';
 import { Pestanas } from '@/components/Pestanas';
 import { EstadoDelArmado } from '@/components/Tablero';
 import { color, noche, radio } from '@/components/tema';
@@ -604,9 +604,9 @@ export default function RecorridoDelCaso() {
             </Caja>
           ) : null}
           <View style={estilos.fila}>
-            <Boton titulo={agregando ? 'Cancelar' : 'Agregar un problema'} variante="texto" chico onPress={() => setAgregando(!agregando)} />
+            <Boton titulo={agregando ? 'Cancelar' : 'Agregar un problema'} variante="suave" chico onPress={() => setAgregando(!agregando)} />
             {descartados.length > 0 ? (
-              <Boton titulo={verDescartados ? 'Ocultar los que sacaste' : `Ver los que sacaste (${descartados.length})`} variante="texto" chico onPress={() => setVerDescartados(!verDescartados)} />
+              <Boton titulo={verDescartados ? 'Ocultar los que sacaste' : `Ver los que sacaste (${descartados.length})`} variante="suave" chico onPress={() => setVerDescartados(!verDescartados)} />
             ) : null}
           </View>
           {verDescartados
@@ -763,7 +763,7 @@ export default function RecorridoDelCaso() {
                 );
               })}
               {anteriores > 0 || verAnteriores ? (
-                <Enlace
+                <BotonSuave
                   texto={verAnteriores ? 'Ocultar los borradores anteriores' : anteriores === 1 ? 'Ver 1 borrador anterior' : `Ver ${anteriores} borradores anteriores`}
                   onPress={() => setVerAnteriores(!verAnteriores)}
                 />
@@ -880,8 +880,8 @@ export default function RecorridoDelCaso() {
         borderTopColor: color.borde,
       }}>
       {siguiente.nota ? <TextoSuave>{siguiente.nota}</TextoSuave> : null}
-      {paso === 3 && pedible ? <Boton titulo="Seguir sin enviar" variante="texto" onPress={() => irAPaso(4)} /> : null}
-      {confirmado ? <Boton titulo="Volver a Evaluar" variante="texto" deshabilitado={avanzando} onPress={() => irAPaso(4)} /> : null}
+      {paso === 3 && pedible ? <Boton titulo="Seguir sin enviar" variante="suave" onPress={() => irAPaso(4)} /> : null}
+      {confirmado ? <Boton titulo="Volver a Evaluar" variante="suave" deshabilitado={avanzando} onPress={() => irAPaso(4)} /> : null}
       <View style={ancha ? undefined : { width: '100%' }}>
         <Boton titulo={siguiente.titulo} cargando={avanzando} deshabilitado={siguiente.deshabilitado} onPress={siguiente.onPress} />
       </View>

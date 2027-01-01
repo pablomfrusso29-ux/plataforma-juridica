@@ -96,7 +96,7 @@ function Plegado({ titulo, ayuda, ...lista }: ParaListar & { titulo: string; ayu
         <Boton
           titulo={`${abierto ? '▾' : '▸'} ${titulo}: ${lista.preguntas.length} (${faltan(pendientesDe(lista.preguntas, lista.estado))})`}
           accesible={`${abierto ? 'Cerrar' : 'Ver'} ${titulo}, ${lista.preguntas.length}`}
-          variante="texto"
+          variante="suave"
           chico
           onPress={() => setAbierto(!abierto)}
         />
@@ -247,7 +247,7 @@ function Pregunta({
         <TextoSuave>{estado}</TextoSuave>
       ) : rapido && !texto.trim() ? (
         <View style={{ flexDirection: 'row' }}>
-          <Boton titulo={rapido.titulo} accesible={`${rapido.titulo}: ${pregunta}`} variante="texto" chico onPress={rapido.f} />
+          <Boton titulo={rapido.titulo} accesible={`${rapido.titulo}: ${pregunta}`} variante="suave" chico onPress={rapido.f} />
         </View>
       ) : null}
     </View>

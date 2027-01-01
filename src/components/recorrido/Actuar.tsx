@@ -11,7 +11,7 @@ import { PanelDocumento } from '@/components/CitaVerificable';
 import { DatoEnElTexto, PanelDeDatos, type ManejoDeDatos, type Marcas } from '@/components/escritos/DatosQueFaltan';
 import { LeerEscrito } from '@/components/LeerEscrito';
 import { Presentar } from '@/components/Presentar';
-import { Enlace, Item } from '@/components/secciones';
+import { BotonSuave, Enlace, Item } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Campo, Cargando, Selector, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -380,7 +380,7 @@ export function Escrito({
         <View style={[estilos.fila, { alignItems: 'center' }]}>
           <Boton titulo="Descargar en Word" onPress={() => bajar('word')} />
           <Boton titulo="PDF" variante="secundario" onPress={() => bajar('pdf')} />
-          <Boton titulo="Copiar" variante="texto" chico onPress={() => hacer(() => Clipboard.setStringAsync(citasEnOrden(actual)), 'Copiado')} />
+          <Boton titulo="Copiar" variante="suave" chico onPress={() => hacer(() => Clipboard.setStringAsync(citasEnOrden(actual)), 'Copiado')} />
           {aviso ? <TextoSuave>{aviso}</TextoSuave> : null}
         </View>
         <Presentar
@@ -477,7 +477,7 @@ export function Escrito({
                   <Boton titulo={`Poner ${contada.anios}`} variante="secundario" chico onPress={() => hacer(() => guardar(contada.texto), 'Corregido')} />
                 </View>
               ) : null}
-              {revisar.length > avisosALaVista ? <Enlace texto={todosLosAvisos ? 'Ver menos' : `Ver los ${revisar.length}`} onPress={() => setTodosLosAvisos(!todosLosAvisos)} /> : null}
+              {revisar.length > avisosALaVista ? <BotonSuave texto={todosLosAvisos ? 'Ver menos' : `Ver los ${revisar.length}`} onPress={() => setTodosLosAvisos(!todosLosAvisos)} /> : null}
             </Caja>
           ) : null}
           {!presentado && sinLeer.length > 0 ? (

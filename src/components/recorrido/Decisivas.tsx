@@ -132,7 +132,7 @@ export function Decisivas({
             <Boton
               titulo="No se sabe"
               accesible={`No se sabe: ${d.pregunta}`}
-              variante="texto"
+              variante="suave"
               chico
               onPress={async () => {
                 if (await guardar(d, '', true)) await recargar();
@@ -170,7 +170,7 @@ export function Decisivas({
         <View style={{ flexDirection: 'row' }}>
           <Boton
             titulo={decisivas.length > 0 ? `${verOtras ? '▾ Cerrar' : '▸ Contestar también'} ${cuantas}` : `${verOtras ? '▾ Cerrar' : '▸ Contestar'} ${otras.length === 1 ? 'la pregunta' : `las ${otras.length} preguntas`}`}
-            variante="texto"
+            variante="suave"
             chico
             onPress={() => setVerOtras(!verOtras)}
           />

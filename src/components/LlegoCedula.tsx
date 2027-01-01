@@ -510,7 +510,7 @@ function Flujo({
         {(expediente || esNuevo) && activos.length > 0 ? (
           <Boton
             titulo="Elegir otro"
-            variante="texto"
+            variante="suave"
             chico
             onPress={() => {
               setElegido(null);
@@ -648,7 +648,7 @@ function Flujo({
       {enLista ? varios.formulario : null}
       {elegido && leidosDelActo.length > 0 && (enLista || aMano) ? (
         <View style={{ flexDirection: 'row' }}>
-          <Boton titulo={aMano ? 'Volver a los plazos leídos' : 'Elegir yo qué me notifican'} variante="texto" chico onPress={() => setAMano(!aMano)} />
+          <Boton titulo={aMano ? 'Volver a los plazos leídos' : 'Elegir yo qué me notifican'} variante="suave" chico onPress={() => setAMano(!aMano)} />
         </View>
       ) : null}
     </>
@@ -909,7 +909,7 @@ function Listo({ g }: { g: Guardado }) {
         variante="secundario"
         onPress={() => router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]', params: irA }, { withAnchor: true })}
       />
-      <Boton titulo="Cargar otra cédula" variante="texto" onPress={() => router.setParams({ expediente: undefined, compartida: undefined, nueva: marcaDeEntrada() })} />
+      <Boton titulo="Cargar otra cédula" variante="suave" onPress={() => router.setParams({ expediente: undefined, compartida: undefined, nueva: marcaDeEntrada() })} />
       {g.despues ? (
         <Tarjeta style={{ gap: 4 }}>
           <Subtitulo>Qué sigue</Subtitulo>

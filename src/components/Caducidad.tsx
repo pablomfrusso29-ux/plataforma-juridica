@@ -40,7 +40,7 @@ import { opciones, type Expediente, type Movimiento, type PausaExpediente } from
 
 import { Icono } from './Icono';
 import { PreguntaImpulso } from './Movimientos';
-import { Desplegable, Enlace, Item, Seccion } from './secciones';
+import { BotonSuave, Desplegable, Enlace, Item, Seccion } from './secciones';
 import { color, radio } from './tema';
 import { Aviso, Boton, BotonBorrar, Campo, Etiqueta, Fila, Lista, Selector, Subtitulo, Tarjeta, TextoSuave, useEscritorio } from './ui';
 
@@ -79,7 +79,7 @@ export function SeccionCaducidad({
       sobre="Régimen procesal"
       titulo="Caducidad por inactividad"
       urgente={alerta?.urgente}
-      accion={editando || faltaElegir ? null : <Boton titulo="Cambiar" accesible="Cambiar los datos del proceso" variante="texto" chico onPress={() => setEditando(true)} />}>
+      accion={editando || faltaElegir ? null : <Boton titulo="Cambiar" accesible="Cambiar los datos del proceso" variante="suave" chico onPress={() => setEditando(true)} />}>
       {editando || faltaElegir ? (
         <FormProceso
           exp={exp}
@@ -96,12 +96,12 @@ export function SeccionCaducidad({
             <PreguntaEjecucion {...ejecucion} onConfirmar={() => accion(() => actualizarExpediente(exp.id, { ejecucion_sentencia: true }))} />
           ) : null}
           {exp.ejecucion_sentencia ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
               <TextoSuave chico>Confirmaste que es una ejecución de sentencia.</TextoSuave>
               <Boton
                 titulo="Deshacer"
                 accesible="Deshacer: no es una ejecución de sentencia"
-                variante="texto"
+                variante="suave"
                 chico
                 onPress={() => accion(() => actualizarExpediente(exp.id, { ejecucion_sentencia: false }))}
               />
@@ -357,7 +357,7 @@ export function FormProceso({
             setGuardando(false);
           }}
         />
-        {onCancelar ? <Boton titulo="Cancelar" variante="texto" chico onPress={onCancelar} /> : null}
+        {onCancelar ? <Boton titulo="Cancelar" variante="suave" chico onPress={onCancelar} /> : null}
       </View>
     </View>
   );
@@ -372,7 +372,7 @@ function PruebaAdmitida({ exp, jurisdiccion, accion }: { exp: Expediente; jurisd
     return (
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
         <TextoSuave chico>Prueba admitida o puro derecho: {formatoCorto(exp.prueba_admitida_el)}.</TextoSuave>
-        <Boton titulo="Quitar la fecha" variante="texto" chico onPress={() => accion(() => actualizarExpediente(exp.id, { prueba_admitida_el: null }))} />
+        <Boton titulo="Quitar la fecha" variante="suave" chico onPress={() => accion(() => actualizarExpediente(exp.id, { prueba_admitida_el: null }))} />
       </View>
     );
   }
@@ -393,7 +393,7 @@ function PruebaAdmitida({ exp, jurisdiccion, accion }: { exp: Expediente; jurisd
                 accion(() => actualizarExpediente(exp.id, { prueba_admitida_el: iso }));
               }}
             />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
+            <Boton titulo="Cancelar" variante="suave" chico onPress={cerrar} />
           </View>
         </>
       )}
@@ -444,7 +444,7 @@ function Reanudar({ pausa, accion }: { pausa: PausaExpediente; accion: Accion })
                 accion(() => terminarPausa(pausa.id, iso));
               }}
             />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
+            <Boton titulo="Cancelar" variante="suave" chico onPress={cerrar} />
           </View>
         </>
       )}
@@ -490,7 +490,7 @@ function FormPausa({ jurisdiccion, onAgregar }: { jurisdiccion: JurisdiccionConP
                 cerrar();
               }}
             />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
+            <Boton titulo="Cancelar" variante="suave" chico onPress={cerrar} />
           </View>
         </>
       )}
@@ -607,7 +607,7 @@ export function AlertasDelCaso({ lista }: { lista: JuicioConCaducidad[] }) {
         <TextoSuave>{a.detalle}</TextoSuave>
         <TextoSuave chico>{referencia(j)}</TextoSuave>
       </View>
-      <Enlace texto="Ver el expediente" onPress={() => abrirJuicio(j)} />
+      <BotonSuave texto="Ver el expediente" onPress={() => abrirJuicio(j)} />
     </Seccion>
   ));
 }

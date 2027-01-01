@@ -147,11 +147,11 @@ function Formulario({
               {delExpediente && !cambiarReglas ? (
                 <>
                   <Aviso tono="primario" texto={`Se cuenta con las reglas del expediente: ${delExpediente.nombre}.`} />
-                  <Boton titulo="Usar otras reglas" variante="texto" chico onPress={() => setCambiarReglas(true)} />
+                  <Boton titulo="Usar otras reglas" variante="suave" chico onPress={() => setCambiarReglas(true)} />
                 </>
               ) : null}
               {sinReglas ? <TextoSuave>La app no tiene los plazos de esta jurisdicción: poné la fecha a mano.</TextoSuave> : null}
-              {lista.length > 1 || sinCaso ? <Boton titulo="Elegir otro" variante="texto" chico onPress={() => elegir(null)} /> : null}
+              {lista.length > 1 || sinCaso ? <Boton titulo="Elegir otro" variante="suave" chico onPress={() => elegir(null)} /> : null}
             </Tarjeta>
             <Tarjeta style={{ gap: 16 }}>
               {sinReglas || sinCaso ? null : (

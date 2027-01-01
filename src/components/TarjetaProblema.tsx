@@ -242,17 +242,13 @@ function FilaFuente({ f, onError }: { f: FuenteEncontrada; onError: (e: string) 
         </Text>
       ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => Linking.openURL(f.url).catch(() => onError('No se pudo abrir el enlace.'))}>
-          <Text style={{ fontSize: 13, color: color.primario, textDecorationLine: 'underline' }}>Abrir la fuente</Text>
-        </Pressable>
+        <Boton titulo="Abrir la fuente" variante="suave" chico onPress={() => Linking.openURL(f.url).catch(() => onError('No se pudo abrir el enlace.'))} />
         {guardada ? (
           <TextoSuave chico>En la biblioteca</TextoSuave>
         ) : (
           <Boton
             titulo="Guardar en la biblioteca"
-            variante="texto"
+            variante="suave"
             chico
             cargando={guardando}
             onPress={async () => {

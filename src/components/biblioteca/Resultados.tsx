@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Icono } from '@/components/Icono';
+import { BotonSuave } from '@/components/secciones';
 import { color, radio, rotuloChico, sombra } from '@/components/tema';
 import { TextoSuave } from '@/components/ui';
 import { formatoCorto } from '@/lib/fechas';
 import { AMBITO_TRIBUNALES_NACIONALES } from '@/lib/gruposNormas';
 import { agrupar, ID_CCYC, type Acceso, type Fuente, type GrupoDeLugar } from '@/lib/ordenBiblioteca';
 
-import { Enlace, miles } from './Filtros';
+import { miles } from './Filtros';
 import { InsigniasDeFuente } from './Insignias';
 
 /** Fuentes a la vista en cada jurisdicción: pocas si se ven todos los tipos, más si se eligió uno. */
@@ -46,8 +47,8 @@ export function Resultados({
     const faltan = l.fuentes.length - visibles;
     const suma = Math.min(TANDA, faltan);
     return (
-      <Enlace
-        titulo={faltan <= TANDA ? `Ver las ${miles(l.fuentes.length)}` : `Ver ${suma} más de ${miles(l.fuentes.length)}`}
+      <BotonSuave
+        texto={faltan <= TANDA ? `Ver las ${miles(l.fuentes.length)}` : `Ver ${suma} más de ${miles(l.fuentes.length)}`}
         onPress={() => setAbiertos({ ...abiertos, [l.clave]: visibles + suma })}
       />
     );
@@ -86,12 +87,12 @@ export function Resultados({
                     />
                   ))}
                 </View>
-                <View style={{ marginHorizontal: -8 }}>
+                <View style={{ gap: 8, paddingTop: 8 }}>
                   {l.fuentes.length > visibles ? verMas(l, visibles) : null}
                   {accesos
                     .filter((a) => a.seccion === g.id && a.lugar === l.lugar)
                     .map((a) => (
-                      <Enlace key={a.titulo} titulo={`${a.titulo} ›`} onPress={a.onPress} />
+                      <BotonSuave key={a.titulo} texto={`${a.titulo} ›`} onPress={a.onPress} />
                     ))}
                 </View>
               </View>

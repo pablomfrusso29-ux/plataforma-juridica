@@ -75,7 +75,7 @@ export function VisorDocumento({
   return (
     <View style={{ flex: 1, gap: 6 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-        <Boton titulo={textoAbrir} variante="texto" chico onPress={abrir} />
+        <Boton titulo={textoAbrir} variante="suave" chico onPress={abrir} />
       </View>
       <View
         style={{

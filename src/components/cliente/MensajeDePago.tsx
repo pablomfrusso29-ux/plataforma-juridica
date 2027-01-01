@@ -60,7 +60,7 @@ export function MensajeDePago({ cliente, inicial, onCerrar }: { cliente: { id: s
               .catch(() => setFalla('No se pudo copiar. Seleccioná el texto y copialo a mano.'))
           }
         />
-        <Boton titulo="Cerrar" variante="texto" chico onPress={onCerrar} />
+        <Boton titulo="Cerrar" variante="suave" chico onPress={onCerrar} />
       </View>
     </View>
   );

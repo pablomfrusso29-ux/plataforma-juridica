@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 
 import { AlertasDelCaso } from '@/components/Caducidad';
 import { Cronometro } from '@/components/Honorarios';
-import { Enlace, Item, Seccion } from '@/components/secciones';
+import { BotonSuave, Item, Seccion } from '@/components/secciones';
 import { FaltaSaber } from '@/components/TarjetaProblema';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Campo, Columnas, Etiqueta, Selector, TextoSuave } from '@/components/ui';
@@ -92,14 +92,14 @@ export function Resumen({
               </Text>
               <Etiqueta texto={NOMBRE_CAMINO[problema.camino]} tono="primario" />
               {problema.por_que_camino ? <Parrafo texto={problema.por_que_camino} /> : null}
-              <Enlace texto="Ver el análisis y las fuentes" onPress={() => irA('analisis')} />
+              <BotonSuave texto="Ver el análisis y las fuentes" onPress={() => irA('analisis')} />
             </Seccion>
           ) : null}
 
           {esLaboralPrivado(problema?.materia ?? caso.materia) ? (
             <Seccion titulo="Cuentas">
               <TextoSuave>Intereses y actualización de una liquidación, una condena o lo que falte pagar.</TextoSuave>
-              <Enlace
+              <BotonSuave
                 texto="Actualizar un monto a hoy"
                 onPress={() => router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]/actualizar-credito', params: { clienteId, casoId } })}
               />
@@ -113,7 +113,7 @@ export function Resumen({
               enMarcha={datos.cronometro?.cliente_id === clienteId ? datos.cronometro : null}
               onCambio={recargar}
             />
-            <Enlace
+            <BotonSuave
               texto="Ver honorarios y tiempo del cliente"
               onPress={() => router.push({ pathname: '/clientes/[clienteId]/honorarios', params: { clienteId } })}
             />
@@ -144,7 +144,7 @@ export function Resumen({
           {problema?.preguntas ? (
             <Seccion titulo="Falta saber">
               <FaltaSaber p={problema} maximo={3} onCambio={recargar} onError={onError} />
-              <Enlace texto="Ver la lista completa" onPress={() => irA('analisis')} />
+              <BotonSuave texto="Ver la lista completa" onPress={() => irA('analisis')} />
             </Seccion>
           ) : null}
         </>
@@ -171,7 +171,7 @@ function ProximoVencimiento({ datos, irA }: { datos: DatosFicha; irA: (v: VistaC
       ) : (
         <TextoSuave>No hay vencimientos pendientes.</TextoSuave>
       )}
-      <Enlace
+      <BotonSuave
         texto={pendientes.length > 1 ? `Ver los ${pendientes.length} vencimientos pendientes` : 'Ir a tareas y plazos'}
         onPress={() => irA('plazos')}
       />
@@ -190,7 +190,7 @@ function ProximosPasos({ datos, irA }: { datos: DatosFicha; irA: (v: VistaCaso) 
           <Text style={{ fontSize: 14, color: color.texto }}>{t.titulo}</Text>
         </Item>
       ))}
-      <Enlace
+      <BotonSuave
         texto={quedan > 0 ? `Ver ${quedan === 1 ? 'una tarea más' : `${quedan} tareas más`}` : 'Ver las tareas'}
         onPress={() => irA('plazos')}
       />
@@ -228,7 +228,7 @@ function EstadoDelAnalisis({ datos, irA }: { datos: DatosFicha; irA: (v: VistaCa
           {listos} de {datos.argumentos.length} {datos.argumentos.length === 1 ? 'argumento listo' : 'argumentos listos'}
         </TextoSuave>
       ) : null}
-      <Enlace texto="Ir al análisis" onPress={() => irA('analisis')} />
+      <BotonSuave texto="Ir al análisis" onPress={() => irA('analisis')} />
     </Seccion>
   );
 }
@@ -288,7 +288,7 @@ function FormCierre({
             setGuardando(false);
           }}
         />
-        <Boton titulo="Cancelar" variante="texto" chico onPress={onCancelar} />
+        <Boton titulo="Cancelar" variante="suave" chico onPress={onCancelar} />
       </View>
       <TextoSuave chico>Al cerrar el caso, sus expedientes pasan a archivados.</TextoSuave>
     </View>

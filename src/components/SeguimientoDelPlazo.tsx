@@ -82,7 +82,7 @@ export function SeguimientoDelPlazo({ v, onCambio }: { v: Vencimiento & { seguim
           {fecha.trim() && (!dia || dia > hoy) ? <TextoSuave chico>La fecha tiene que ser válida y no posterior a hoy.</TextoSuave> : null}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Boton titulo="Guardar" chico cargando={guardando} deshabilitado={!dia || dia > hoy} onPress={() => hacer(() => anotarSeguimiento({ vencimiento_id: v.id, estado: que, fecha: dia!, detalle: detalle.trim() || null }))} />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={() => setAnotando(false)} />
+            <Boton titulo="Cancelar" variante="suave" chico onPress={() => setAnotando(false)} />
           </View>
         </View>
       ) : (

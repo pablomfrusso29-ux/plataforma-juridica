@@ -2,7 +2,7 @@
 // a qué reclamo corresponde, cuándo vence con cada fecha posible y su norma.
 import { Linking, Text, View } from 'react-native';
 
-import { Enlace } from '@/components/secciones';
+import { BotonSuave } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { formatoLargo } from '@/lib/fechas';
 import { textoDeFondo, type PlazoDeFondo as Plazo } from '@/lib/plazo-de-fondo';
@@ -34,7 +34,7 @@ export function PlazoDeFondo({ plazo, hoy }: { plazo: Plazo; hoy: string }) {
           {x}
         </Text>
       ))}
-      <Enlace texto="Leer la norma" onPress={() => Linking.openURL(plazo.regla.fuente.url)} />
+      <BotonSuave texto="Leer la norma" onPress={() => Linking.openURL(plazo.regla.fuente.url)} />
     </View>
   );
 }

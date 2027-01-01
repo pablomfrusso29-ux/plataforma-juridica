@@ -29,7 +29,7 @@ export function ProvinciaDelCaso({
         <Text style={{ fontSize: 15, lineHeight: 21, color: color.texto }}>
           Provincia del caso: <Text style={{ fontWeight: '700' }}>{NOMBRE_JURISDICCION[valor]}</Text>
         </Text>
-        {delExpediente ? <TextoSuave chico>Es la del expediente.</TextoSuave> : <Boton titulo={abierto ? 'Cerrar' : 'Cambiar'} variante="texto" chico onPress={() => setAbierto(!abierto)} />}
+        {delExpediente ? <TextoSuave chico>Es la del expediente.</TextoSuave> : <Boton titulo={abierto ? 'Cerrar' : 'Cambiar'} variante="suave" chico onPress={() => setAbierto(!abierto)} />}
       </View>
       {abierto && !delExpediente ? (
         <SelectorJurisdiccion

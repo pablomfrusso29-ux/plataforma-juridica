@@ -13,7 +13,7 @@ import type { Presentacion } from '@/lib/tipos';
 
 import { Icono } from '@/components/Icono';
 import { comoAdjunto, SelectorImpulso } from './Movimientos';
-import { Enlace } from './secciones';
+import { BotonSuave } from './secciones';
 import { color, radio } from './tema';
 import { Aviso, Boton, BotonBorrar, Campo, Casilla, Rotulo, Selector, TextoSuave } from './ui';
 
@@ -76,7 +76,7 @@ export function Presentar({
           El texto queda como lo presentaste. Si quitás la marca, {escrito.presentado_en ? 'se borra ese movimiento con su constancia y ' : ''}
           podés volver a editarlo; lo que quedó cumplido se cambia en «Tareas y plazos».
         </TextoSuave>
-        {casoId ? <Enlace texto="Avisarle al cliente" onPress={() => router.push({ pathname: '/avisar', params: { caso: casoId } })} /> : null}
+        {casoId ? <BotonSuave texto="Avisarle al cliente" onPress={() => router.push({ pathname: '/avisar', params: { caso: casoId } })} /> : null}
         {error ? <Aviso texto={error} /> : null}
         <BotonBorrar
           titulo="Quitar la marca"
@@ -220,7 +220,7 @@ function Formulario({
           <TextoSuave chico>
             {expedientes.length === 0 ? 'El caso no tiene expediente cargado. ' : ''}Podés marcarlo igual, o cargar antes el expediente para que quede entre sus movimientos.
           </TextoSuave>
-          <Enlace texto="+ Agregar expediente" onPress={onNuevoExpediente} />
+          <BotonSuave texto="+ Agregar expediente" onPress={onNuevoExpediente} />
         </View>
       ) : null}
       {exp?.tipo === 'judicial' ? <SelectorImpulso valor={impulsa} onCambio={setImpulsa} /> : null}
@@ -259,7 +259,7 @@ function Formulario({
       {error ? <Aviso texto={error} /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Boton titulo="Confirmar presentación" chico cargando={guardando} onPress={confirmar} />
-        <Boton titulo="Cancelar" variante="texto" chico deshabilitado={guardando} onPress={onCancelar} />
+        <Boton titulo="Cancelar" variante="suave" chico deshabilitado={guardando} onPress={onCancelar} />
       </View>
     </View>
   );

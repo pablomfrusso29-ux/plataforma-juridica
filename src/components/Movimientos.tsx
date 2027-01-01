@@ -41,7 +41,7 @@ export function CargaManual({ judicial, onGuardar, onCerrar }: { judicial: boole
           <Boton
             titulo={archivo ? 'Cambiar adjunto' : 'Adjuntar PDF u otro archivo'}
             icono="adjunto"
-            variante="texto"
+            variante="suave"
             chico
             onPress={async () => {
               const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
@@ -266,7 +266,7 @@ export function CamposMovimiento({
       {error ? <Aviso texto={error} /> : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Boton titulo={textoGuardar} chico cargando={guardando} onPress={guardar} />
-        <Boton titulo="Cancelar" variante="texto" chico onPress={onCancelar} />
+        <Boton titulo="Cancelar" variante="suave" chico onPress={onCancelar} />
       </View>
     </>
   );
@@ -329,9 +329,9 @@ function Impulso({ valor, onCambio }: { valor: boolean | null; onCambio: (impuls
     );
   }
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
       <TextoSuave chico>{valor === null ? 'Sin confirmar si impulsa el proceso' : valor ? 'Impulsa el proceso' : 'No impulsa el proceso'}</TextoSuave>
-      <Boton titulo={valor === null ? 'Confirmar' : 'Cambiar'} variante="texto" chico onPress={() => setCambiando(true)} />
+      <Boton titulo={valor === null ? 'Confirmar' : 'Cambiar'} variante="suave" chico onPress={() => setCambiando(true)} />
     </View>
   );
 }

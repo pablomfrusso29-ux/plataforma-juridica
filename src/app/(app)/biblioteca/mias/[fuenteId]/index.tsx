@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, Switch, Text, View } from 'react-native';
 
-import { Desplegable, Enlace, Item, Seccion } from '@/components/secciones';
+import { BotonSuave, Desplegable, Item, Seccion } from '@/components/secciones';
 import { ChipVoz } from '@/components/SelectorVoces';
 import { color } from '@/components/tema';
 import { Aviso, BotonBorrar, Cargando, Etiqueta, Pantalla, TextoSuave, estilos } from '@/components/ui';
@@ -65,12 +65,8 @@ export default function FichaFuente() {
         <Text selectable style={{ fontSize: 24, lineHeight: 30, fontWeight: '700', color: color.texto }}>
           {f.titulo}
         </Text>
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => Linking.openURL(f.url).catch(() => setErrorAccion('No se pudo abrir el enlace.'))}>
-          <Text style={{ fontSize: 15, color: color.primario, textDecorationLine: 'underline' }}>Abrir la fuente</Text>
-          <TextoSuave chico>{f.url}</TextoSuave>
-        </Pressable>
+        <TextoSuave chico>{f.url}</TextoSuave>
+        <BotonSuave texto="Abrir la fuente" onPress={() => Linking.openURL(f.url).catch(() => setErrorAccion('No se pudo abrir el enlace.'))} />
       </View>
 
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
@@ -172,7 +168,7 @@ export default function FichaFuente() {
       </Seccion>
 
       <View style={[estilos.fila, { marginTop: 8 }]}>
-        <Enlace
+        <BotonSuave
           texto="Editar"
           onPress={() => router.push({ pathname: '/biblioteca/mias/[fuenteId]/editar', params: { fuenteId: f.id } })}
         />

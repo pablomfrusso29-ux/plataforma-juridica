@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
+import { BotonSuave } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Tarjeta } from '@/components/ui';
 import { fechaCorta, type ResultadoPlazo } from '@/lib/plazos';
@@ -10,11 +11,7 @@ export function Recorrido({ resultado }: { resultado: ResultadoPlazo }) {
   const [abierto, setAbierto] = useState(false);
   return (
     <>
-      <Pressable accessibilityRole="button" onPress={() => setAbierto((v) => !v)} style={{ paddingVertical: 6 }}>
-        <Text style={{ color: color.primario, fontWeight: '600', fontSize: 14 }}>
-          {abierto ? 'Ocultar el cálculo día por día' : 'Ver el cálculo día por día'}
-        </Text>
-      </Pressable>
+      <BotonSuave texto={abierto ? 'Ocultar el cálculo día por día' : 'Ver el cálculo día por día'} onPress={() => setAbierto((v) => !v)} />
       {abierto ? (
         <Tarjeta style={{ gap: 0 }}>
           {resultado.recorrido.map((d) => (

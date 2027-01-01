@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
-import { Enlace, Item } from '@/components/secciones';
+import { BotonSuave, Item } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Boton, Campo, Selector, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { leerDatosLiquidacion } from '@/lib/datos';
@@ -124,7 +124,7 @@ export function Escenarios({
           }}
           onCancelar={r ? () => setCorrigiendo(false) : undefined}
         />
-        {!guardado ? <Enlace texto="Que la IA busque los datos en el caso" onPress={leer} /> : null}
+        {!guardado ? <BotonSuave texto="Que la IA busque los datos en el caso" onPress={leer} /> : null}
       </Caja>
     );
   }
@@ -158,7 +158,7 @@ export function Escenarios({
             ) : null}
             <TextoSuave>{x.si}</TextoSuave>
             <View style={{ marginTop: 'auto' }}>
-              <Enlace texto={abierto === x.id ? 'Ocultar la cuenta' : 'Ver la cuenta'} onPress={() => setAbierto(abierto === x.id ? null : x.id)} />
+              <BotonSuave texto={abierto === x.id ? 'Ocultar la cuenta' : 'Ver la cuenta'} onPress={() => setAbierto(abierto === x.id ? null : x.id)} />
             </View>
           </View>
         ))}
@@ -203,8 +203,8 @@ export function Escenarios({
           ))}
         </View>
       ) : null}
-      <Enlace texto={verAvisos ? 'Ocultar qué incluye y qué no' : 'Ver qué incluye y qué no'} onPress={() => setVerAvisos(!verAvisos)} />
-      {d.revisado ? <Enlace texto="Corregir los datos" onPress={() => setCorrigiendo(true)} /> : null}
+      <BotonSuave texto={verAvisos ? 'Ocultar qué incluye y qué no' : 'Ver qué incluye y qué no'} onPress={() => setVerAvisos(!verAvisos)} />
+      {d.revisado ? <BotonSuave texto="Corregir los datos" onPress={() => setCorrigiendo(true)} /> : null}
     </Caja>
   );
 }
@@ -342,7 +342,7 @@ function Formulario({ inicial, onGuardar, onCancelar }: { inicial: DatosEscenari
       {error ? <Parrafo tinta={color.urgente}>{error}</Parrafo> : null}
       <View style={estilos.fila}>
         <Boton titulo="Calcular" chico cargando={guardando} onPress={guardar} />
-        {onCancelar ? <Boton titulo="Cancelar" variante="texto" chico onPress={onCancelar} /> : null}
+        {onCancelar ? <Boton titulo="Cancelar" variante="suave" chico onPress={onCancelar} /> : null}
       </View>
     </View>
   );

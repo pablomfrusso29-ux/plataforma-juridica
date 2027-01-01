@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
 import { PasosDeOpcion } from '@/components/PasosDeOpcion';
-import { Enlace, Item } from '@/components/secciones';
+import { BotonSuave, Item } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Etiqueta, TextoSuave } from '@/components/ui';
 import { loQueSigue, NOMBRE_CUANDO, type PasoAMostrar } from '@/lib/que-hacer';
@@ -78,7 +78,7 @@ export function PorReclamo({ p, separada, plazo, fondo, ...acciones }: { p: Prob
               </Parrafo>
             ) : null}
             {!r.tieneEscrito && porDefecto ? (
-              <Enlace
+              <BotonSuave
                 texto={`Preparar el escrito de este reclamo: ${buscarRedaccion(porDefecto)?.titulo}`}
                 onPress={() => acciones.onCamino({ escrito: porDefecto, paso: `${buscarRedaccion(porDefecto)?.titulo}: ${r.nombre}`, reclamos: [r.nombre] })}
               />
@@ -107,7 +107,7 @@ function UnPaso({ x: { paso: x, cuando }, primero, deQuien, camino, onCamino, op
       <PasosDeOpcion pasos={pasos} />
       {x.opciones.length > 0 ? opcionesDe(x) : null}
       {escrito && !elegido && (x.opciones.length === 0 || x.elegida) ? (
-        <Enlace texto={`Elegir este: ${buscarRedaccion(escrito)?.titulo ?? 'escrito'}`} onPress={() => onCamino({ escrito, paso, reclamos: x.reclamos })} />
+        <BotonSuave texto={`Elegir este: ${buscarRedaccion(escrito)?.titulo ?? 'escrito'}`} onPress={() => onCamino({ escrito, paso, reclamos: x.reclamos })} />
       ) : null}
     </>
   );

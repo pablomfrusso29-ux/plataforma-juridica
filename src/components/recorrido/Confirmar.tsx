@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
-import { Enlace } from '@/components/secciones';
+import { BotonSuave } from '@/components/secciones';
 import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
 import { color } from '@/components/tema';
 import { Boton, Campo, Casilla, Selector, TextoSuave } from '@/components/ui';
@@ -224,7 +224,7 @@ export function Confirmar({
           <Parrafo tinta={semaforo.amarillo.texto}>
             {faltan === 1 ? 'Todavía falta 1 dato o documento.' : `Todavía faltan ${faltan} datos o documentos.`} Podés redactar igual: lo que haga falta queda marcado para completar.
           </Parrafo>
-          <Enlace texto="Ver qué falta" onPress={onVerLoQueFalta} />
+          <BotonSuave texto="Ver qué falta" onPress={onVerLoQueFalta} />
         </Caja>
       ) : null}
     </>

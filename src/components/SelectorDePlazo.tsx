@@ -120,7 +120,7 @@ export function SelectorDePlazo({
         valor={p.reglaId}
         onCambio={p.elegir}
       />
-      {cortos ? <Boton titulo={`Ver los ${regimen.reglas.length} plazos de este proceso`} variante="texto" chico onPress={() => setTodos(true)} /> : null}
+      {cortos ? <Boton titulo={`Ver los ${regimen.reglas.length} plazos de este proceso`} variante="suave" chico onPress={() => setTodos(true)} /> : null}
       {p.esOtro ? (
         <View style={{ gap: 12 }}>
           <Campo etiqueta={`Cantidad de ${NOMBRE_TIPO_DIAS[regimen.tipoDias]}`} keyboardType="number-pad" value={p.dias} onChangeText={p.setDias} />

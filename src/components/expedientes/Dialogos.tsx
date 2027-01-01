@@ -164,7 +164,7 @@ function Reiterar({ fila: { juicio: j }, onCerrar, onListo }: Props) {
               onPress={() => abrir(enlaceDeWhatsApp(envio?.modo === 'whatsapp' ? envio.telefono : null, texto.trim()), 'WhatsApp')}
             />
             {conCorreo ? <Boton titulo="Abrir el correo" variante="secundario" deshabilitado={!texto.trim()} onPress={() => abrir(correo(alCliente ? (email ?? '') : ''), 'el correo')} /> : null}
-            <Boton titulo="Ya lo reiteré por otro medio" variante="texto" cargando={guardando} onPress={anotar} />
+            <Boton titulo="Ya lo reiteré por otro medio" variante="suave" cargando={guardando} onPress={anotar} />
           </>
         )}
       </Botones>

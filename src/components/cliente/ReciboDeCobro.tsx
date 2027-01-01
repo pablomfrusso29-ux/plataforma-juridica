@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Enlace } from '@/components/secciones';
+import { BotonSuave } from '@/components/secciones';
 import { Aviso, Boton, estilos } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { misDatos } from '@/lib/datos';
@@ -48,7 +48,7 @@ export function ReciboDeCobro({ cobro, cliente, caso }: { cobro: Cobro; cliente:
       {sinNombre ? (
         <>
           <Aviso texto="Falta tu nombre para el recibo. Cargalo una vez en Cuenta y se completa solo." />
-          <Enlace texto="Cargar mis datos" onPress={() => router.push('/cuenta')} />
+          <BotonSuave texto="Cargar mis datos" onPress={() => router.push('/cuenta')} />
         </>
       ) : null}
       {error ? <Aviso texto={error} /> : null}

@@ -54,7 +54,7 @@ function CampoDelDato({ pendiente, manejo, activo, onFoco, autoFocus, refCampo }
             <Boton titulo="Completar" accesible={`Completar: ${pendiente}`} variante="secundario" chico cargando={guardando === pendiente} deshabilitado={!!guardando} onPress={() => manejo.onCompletar(pendiente, false)} />
           ) : null}
           {activo && onSiguiente ? (
-            <Boton titulo={completaAlSeguir ? 'Completar y seguir' : 'Siguiente dato'} variante="texto" chico deshabilitado={!!guardando} onPress={() => (completaAlSeguir ? manejo.onCompletar(pendiente, true) : onSiguiente(pendiente))} />
+            <Boton titulo={completaAlSeguir ? 'Completar y seguir' : 'Siguiente dato'} variante="suave" chico deshabilitado={!!guardando} onPress={() => (completaAlSeguir ? manejo.onCompletar(pendiente, true) : onSiguiente(pendiente))} />
           ) : null}
         </View>
       ) : null}
@@ -75,7 +75,7 @@ export function DatoEnElTexto({ pendiente, manejo, onCerrar }: { pendiente: stri
     <View ref={lugar} style={{ gap: 4, padding: 12, borderRadius: radio.chico, borderWidth: 1, borderColor: color.urgenteBorde, backgroundColor: color.superficieSuave }}>
       <CampoDelDato pendiente={pendiente} manejo={manejo} activo autoFocus />
       <View style={{ flexDirection: 'row' }}>
-        <Boton titulo="Cerrar" accesible={`Cerrar sin completar: ${pendiente}`} variante="texto" chico onPress={onCerrar} />
+        <Boton titulo="Cerrar" accesible={`Cerrar sin completar: ${pendiente}`} variante="suave" chico onPress={onCerrar} />
       </View>
     </View>
   );
@@ -164,7 +164,7 @@ export function PanelDeDatos({
     let cuadro = 0;
     const mover = (e?: Event) => {
       // Recorrer la propia lista no es leer.
-      if (e && (panel.current as unknown as HTMLElement | null)?.contains(e.target as Node)) return;
+      if (e?.target instanceof Node && (panel.current as unknown as HTMLElement | null)?.contains(e.target)) return;
       cancelAnimationFrame(cuadro);
       cuadro = requestAnimationFrame(() => alMover.current());
     };

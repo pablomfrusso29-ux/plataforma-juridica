@@ -125,7 +125,7 @@ function UnAviso({ a, expedientes, alResolver }: { a: AvisoPortal; expedientes: 
       </Text>
       {a.texto.length > 300 || a.texto.split('\n').length > 6 ? (
         <View style={{ flexDirection: 'row' }}>
-          <Boton titulo={completo ? 'Ver menos' : 'Ver el aviso completo'} variante="texto" chico onPress={() => setCompleto(!completo)} />
+          <Boton titulo={completo ? 'Ver menos' : 'Ver el aviso completo'} variante="suave" chico onPress={() => setCompleto(!completo)} />
         </View>
       ) : null}
 
@@ -146,7 +146,7 @@ function UnAviso({ a, expedientes, alResolver }: { a: AvisoPortal; expedientes: 
         <Campo etiqueta="Buscar por número o carátula" value={busqueda} onChangeText={setBusqueda} />
       ) : (
         <View style={{ flexDirection: 'row' }}>
-          <Boton titulo="Buscar otro expediente" variante="texto" chico onPress={() => setBuscando(true)} />
+          <Boton titulo="Buscar otro expediente" variante="suave" chico onPress={() => setBuscando(true)} />
         </View>
       )}
 
