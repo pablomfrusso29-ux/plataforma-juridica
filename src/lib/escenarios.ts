@@ -138,7 +138,7 @@ export function calcularEscenarios(d: DatosEscenarios, hoy: string, actualizar?:
     const bruto = rubros.reduce((n, r) => n + r.monto, 0);
     const subtotal = centavos(Math.max(0, bruto - Math.max(0, d.pagado)));
     // Lo ya pagado se descuenta en proporción: no se sabe a qué rubro fue ni cuándo.
-    const impaga = bruto > 0 ? subtotal / bruto : 0;
+    const impaga = d.pagado > 0 && bruto > 0 ? subtotal / bruto : 1;
     const hoyVale = d.actualizacion > 0 ? (subtotal * (100 + d.actualizacion)) / 100 : (actualizar?.(rubros.flatMap((r) => r.sumas.map((x) => ({ ...x, monto: x.monto * impaga })))) ?? null);
     sinActualizar ||= hoyVale === null;
     const actualizacion = hoyVale === null ? 0 : centavos(hoyVale - subtotal);
@@ -191,6 +191,7 @@ export function calcularEscenarios(d: DatosEscenarios, hoy: string, actualizar?:
       ? `Se controló el tope del convenio. ${reformada ? 'La base no baja del 67% del sueldo (LCT, art. 245).' : LIMITE_VIZZOTI}`
       : 'Falta controlar el tope del convenio (LCT, art. 245): puede bajar la indemnización por antigüedad.',
   );
+  if (uno(intermedio, 'Preaviso')?.cuenta.endsWith('2 meses') || uno(peor, 'Preaviso')?.cuenta.endsWith('2 meses')) avisos.push('El preaviso está calculado en dos meses. Si la empresa tiene hasta 40 trabajadores y factura menos que el límite de su actividad, es de uno (Ley 24.467, arts. 83 y 95): preguntale.');
   if (!reformada) avisos.push('El despido es anterior al 6/3/2026: la indemnización usa el texto que regía ese día, no el de la Ley 27.802.');
   avisos.push(
     d.actualizacion > 0
