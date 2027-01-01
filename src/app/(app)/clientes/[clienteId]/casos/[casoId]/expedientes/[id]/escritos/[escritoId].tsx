@@ -6,10 +6,12 @@ import { Presentar } from '@/components/Presentar';
 import { Seccion } from '@/components/secciones';
 import { Aviso, Boton, BotonBorrar, Campo, Cargando, Casilla, Pantalla, Rotulo, Selector, TextoSuave } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { borrarEscrito, datosDeCaducidad, datosParaEscrito, detalleExpediente, guardarEscrito, obtenerEscrito, obtenerExpediente, redactarRecurso, type Escrito } from '@/lib/datos';
+import { borrarEscrito, datosDeCaducidad, datosParaEscrito, detalleExpediente, guardarEscrito, obtenerEscrito, obtenerExpediente, presentacionHabitual, redactarRecurso, type Escrito } from '@/lib/datos';
 import type { Expediente, Movimiento, Presentacion } from '@/lib/tipos';
+import { camposDelLetrado, CON_PATROCINIO } from '@/lib/escritos/bloques';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import {
+  admiteApoderado,
   CAMPOS_COMUNES,
   comoResolucion,
   CON_IA,
@@ -29,6 +31,8 @@ import { rutaPorBloques } from '@/lib/escritos/por-bloques';
 import { useCarga } from '@/lib/useCarga';
 import { GASTOS } from '@/lib/saldoIA';
 import { confirmarGasto } from '@/lib/useSaldoIA';
+
+const PRESENTACION = camposDelLetrado({ enExpediente: true }).find((c) => c.clave === 'presentacion')!;
 
 const modeloId = (guardado: string | undefined, pedido: string | undefined) => guardado ?? pedido ?? '';
 
@@ -50,13 +54,13 @@ export default function EditorEscrito() {
 
   const { datos, error, cargando } = useCarga(async () => {
     const [expediente, escrito] = await Promise.all([obtenerExpediente(id), esNuevo ? null : obtenerEscrito(escritoId)]);
-    const [delExpediente, deCaducidad] =
+    const [delExpediente, deCaducidad, presentacion] =
       sesion && esNuevo
-        ? await Promise.all([datosParaEscrito(id, sesion.user.id), modeloParam === 'pide-caducidad' ? datosDeCaducidad(id) : {}])
-        : [{}, {}];
+        ? await Promise.all([datosParaEscrito(id, sesion.user.id), modeloParam === 'pide-caducidad' ? datosDeCaducidad(id) : {}, presentacionHabitual(clienteId, id)])
+        : [{}, {}, CON_PATROCINIO];
     const modeloNuevo = esNuevo ? MODELOS.find((m) => m.id === modeloParam) : undefined;
     const deCedula = modeloNuevo && reglaParam ? valoresDesdeCedula(modeloNuevo, formatoCorto(notificado), reglaParam) : {};
-    const comunes: Record<string, string> = { ...delExpediente, ...deCaducidad, ...deCedula };
+    const comunes: Record<string, string> = { presentacion, ...delExpediente, ...deCaducidad, ...deCedula };
     // La aclaratoria y la reposición arrancan con la última resolución del expediente y el plazo de su fuero.
     let resoluciones: Movimiento[] = [];
     if (expediente && CON_IA.includes(modeloId(escrito?.modelo, modeloParam))) {
@@ -242,6 +246,17 @@ function Editor({
                 poner(campoResolucion.clave, comoResolucion(m) + notificada);
               }}
             />
+          ) : null}
+          {admiteApoderado(modelo) ? (
+            <View style={{ gap: 4 }}>
+              <Selector
+                etiqueta={PRESENTACION.etiqueta}
+                opciones={PRESENTACION.opciones!.map((x) => ({ valor: x, etiqueta: x }))}
+                valor={valores.presentacion || CON_PATROCINIO}
+                onCambio={(v) => v && poner('presentacion', v)}
+              />
+              <TextoSuave chico>{PRESENTACION.ayuda}</TextoSuave>
+            </View>
           ) : null}
           {campos.map((c) => (
             <Campo

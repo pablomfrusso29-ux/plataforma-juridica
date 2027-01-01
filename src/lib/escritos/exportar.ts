@@ -3,6 +3,7 @@
 
 import { Packer, type Document } from 'docx';
 
+import { paraImprimir } from '../imprimir';
 import { escritoHtml } from './rellenar';
 import { documentoWord, nombreArchivo } from './word';
 
@@ -20,10 +21,10 @@ export async function descargarDocumento(titulo: string, documento: Document): P
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export async function descargarPdf(_titulo: string, sumilla: string, cuerpo: string): Promise<void> {
+export async function descargarPdf(titulo: string, sumilla: string, cuerpo: string): Promise<void> {
   const ventana = window.open('', '_blank');
   if (!ventana) throw new Error('El navegador bloqueó la ventana. Permití ventanas emergentes para este sitio.');
-  ventana.document.write(escritoHtml(sumilla, cuerpo));
+  ventana.document.write(paraImprimir(escritoHtml(sumilla, cuerpo, titulo)));
   ventana.document.close();
   ventana.focus();
   setTimeout(() => ventana.print(), 300);

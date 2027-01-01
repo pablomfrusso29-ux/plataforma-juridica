@@ -14,6 +14,7 @@ import { etapaDelPaso, type Guia } from './etapas';
 import { hoyISO, sumarDias } from './fechas';
 import { juntar } from './juntar-problemas';
 import { PREGUNTA_LIQUIDACION } from './liquidacion';
+import { presentacionSugerida } from './escritos/bloques';
 import type { DatosDelEscrito } from './escritos/completar';
 import { copiasDe, juntarRepetidos, type VencimientoUnido } from './ficha-expediente';
 import type { ParaAgendar } from './que-hacer';
@@ -2281,6 +2282,18 @@ export async function obtenerEscrito(id: string): Promise<Escrito | null> {
 export async function datosDeOtroEscrito(casoId: string, modelos: string[]): Promise<Escrito['valores']> {
   const r = await supabase.from('escritos').select('valores').eq('caso_id', casoId).in('modelo', modelos).order('updated_at', { ascending: false }).limit(1).maybeSingle();
   return (o(r) as Pick<Escrito, 'valores'> | null)?.valores ?? {};
+}
+
+/** Con patrocinio o como apoderado, según los escritos anteriores del cliente. */
+export async function presentacionHabitual(clienteId: string, expedienteId: string | null): Promise<string> {
+  const r = await supabase
+    .from('escritos')
+    .select('expediente_id, presentado_el, presentacion:valores->>presentacion, casos!inner(cliente_id)')
+    .eq('casos.cliente_id', clienteId)
+    .not('valores->>presentacion', 'is', null)
+    .order('created_at', { ascending: false })
+    .limit(50);
+  return presentacionSugerida(o(r) as unknown as Parameters<typeof presentacionSugerida>[0], expedienteId);
 }
 
 export async function guardarEscrito(

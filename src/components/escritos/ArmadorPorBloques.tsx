@@ -23,9 +23,10 @@ import {
   datosParaEscrito,
   guardarEscrito,
   obtenerEscrito,
+  presentacionHabitual,
   type Escrito,
 } from '@/lib/datos';
-import { CON_PATROCINIO, guardarSeleccion, leerSeleccion, type CampoEscrito, type EscritoPorBloques, type Seleccion, type Valores } from '@/lib/escritos/bloques';
+import { APODERADO, CON_PATROCINIO, guardarSeleccion, leerSeleccion, type CampoEscrito, type EscritoPorBloques, type Seleccion, type Valores } from '@/lib/escritos/bloques';
 import { clavesDeLosHechos, conDatosDeLosHechos, datosDeLosHechos, faltantesDeLosHechos } from '@/lib/escritos/de-los-hechos';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { conCitas, guardarCitas, leerCitas, VOCES_POR_BLOQUE } from '@/lib/escritos/fallos-del-bloque';
@@ -47,13 +48,15 @@ export function ArmadorPorBloques({ definicion }: { definicion: EscritoPorBloque
       if (!escrito) throw new Error('El escrito no existe o no tenés acceso.');
       return { escrito, cargados: {} };
     }
-    const [caso, ficha, expediente, otro] = await Promise.all([
+    const [caso, ficha, expediente, otro, habitual] = await Promise.all([
       casoParaPreguntar(casoId),
       datosParaCompletar(clienteId, casoId, sesion.user.id),
       expedienteId ? datosParaEscrito(expedienteId, sesion.user.id) : ({} as Valores),
       definicion.tomaDatosDe ? datosDeOtroEscrito(casoId, definicion.tomaDatosDe) : ({} as Valores),
+      presentacionHabitual(clienteId, expedienteId ?? null),
     ]);
     const problema = caso.problemas[0];
+    const formas = definicion.campos.find((c) => c.clave === 'presentacion')?.opciones ?? [];
     const cargados: Valores = {
       ...definicion.inicial,
       cliente: expediente.cliente || ficha.cliente || '',
@@ -66,13 +69,16 @@ export function ArmadorPorBloques({ definicion }: { definicion: EscritoPorBloque
       matricula: ficha.matricula ?? '',
       domicilio: ficha.domicilio_constituido ?? '',
       domicilio_electronico: ficha.domicilio_electronico ?? '',
-      presentacion: CON_PATROCINIO,
+      // Una demanda nueva no ofrece «con el poder ya presentado»: ahí se acompaña.
+      presentacion: formas.includes(habitual) ? habitual : habitual === CON_PATROCINIO ? CON_PATROCINIO : APODERADO,
       // Los del análisis, si se hizo; si no, lo que contó el cliente al cargar el caso.
       hechos: problema?.hechos?.trim() || caso.descripcion?.trim() || '',
     };
     // Lo que ya se completó en el escrito anterior del caso no se vuelve a pedir.
     const previos = definicion.adaptar?.(otro) ?? otro;
     for (const { clave, opciones } of definicion.campos) {
+      // Cómo se presenta ya sale de los escritos anteriores.
+      if (clave === 'presentacion') continue;
       // La carátula y el número salen del expediente, si el escrito los pide.
       const valor = previos[clave] || (cargados[clave] ? '' : expediente[clave]);
       if (valor && (!opciones || opciones.includes(valor))) cargados[clave] = valor;

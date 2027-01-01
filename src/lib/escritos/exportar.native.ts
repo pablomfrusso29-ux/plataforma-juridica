@@ -30,7 +30,7 @@ export async function descargarDocumento(titulo: string, documento: Document): P
 }
 
 export async function descargarPdf(titulo: string, sumilla: string, cuerpo: string): Promise<void> {
-  const { uri } = await Print.printToFileAsync({ html: escritoHtml(sumilla, cuerpo) });
+  const { uri } = await Print.printToFileAsync({ html: escritoHtml(sumilla, cuerpo, titulo) });
   const destino = new File(Paths.cache, nombreArchivo(titulo, 'pdf'));
   if (destino.exists) destino.delete();
   await new File(uri).move(destino);

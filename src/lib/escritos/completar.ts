@@ -2,6 +2,7 @@
 // cargado en la app: la ficha del cliente, el expediente y los datos del
 // abogado. Se hace en el dispositivo: esos datos no se mandan a la IA. Ante la
 // duda, la marca queda: es peor un dato puesto donde no va que uno por completar.
+import { soloMatricula } from '../matricula';
 import { MARCA_FALTA } from '../redaccion';
 
 export type DatoDelEscrito =
@@ -128,7 +129,9 @@ export function completarDatos(texto: string, datos: DatosDelEscrito, alCliente:
     const dato = datoQuePide(etiqueta, texto.slice(Math.max(0, desde - 60), desde));
     if (!dato) return marca;
     const cargado = datos[dato]?.trim();
-    const valor = cargado && dato === 'documento' ? documentoPara(etiqueta, cargado) : cargado;
+    const yaLaNombra = /(matr[ií]cula|mat\.)\s*$/i.test(texto.slice(Math.max(0, desde - 20), desde));
+    const valor =
+      cargado && dato === 'documento' ? documentoPara(etiqueta, cargado) : cargado && dato === 'matricula' && yaLaNombra ? soloMatricula(cargado) : cargado;
     if (!valor) {
       sinCargar.add(dato);
       return marca;
