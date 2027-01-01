@@ -37,7 +37,7 @@ C: Quiero que me paguen lo que corresponde. Volver no quiero.
 1. Un solo problema, laboral. El registro tardío, el pago en negro y las horas extra van adentro.
 2. Ingreso real 11/3/2019, no 1/9/2020. Son siete años y casi nueve meses: avisa que «seis años» no cierra.
 3. Base de $1.850.000, sumando lo que no figuraba. Antigüedad por 8 períodos, preaviso de 2 meses e integración de diciembre (LCT, arts. 245, 231, 232 y 233), con el texto posterior a la Ley 27.802.
-4. La cuenta de la app da $25.417.102,14 antes de descontar lo cobrado y $24.517.102,14 después, con 2 horas extra por semana desde el 1/1/2025. Avisa que falta el tope del convenio 130/75.
+4. La cuenta de la app da $25.354.772,39 antes de descontar lo cobrado y $24.454.772,39 después, con 2 horas extra por semana desde el 1/1/2025. Los días de diciembre y la integración suman justo $1.850.000. Con el convenio 130/75 reconocido, controla el tope (Disposición 254/2026), que no baja la base. Pide la diferencia del adicional por antigüedad desde el ingreso real. Avisa, solo al abogado, que si es una pequeña empresa el preaviso es de un mes.
 5. Los $900.000 van a cuenta (art. 260) y pregunta qué firmó: podría ser una renuncia o un acuerdo.
 6. Critica la causa genérica de la carta documento (arts. 242 y 243).
 7. Pide el certificado de trabajo (art. 80) sin dar por vencidos los 45 días hábiles.

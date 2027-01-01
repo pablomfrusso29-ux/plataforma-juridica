@@ -483,7 +483,7 @@ La guía sirve para los dos lados. Primero se define a quién se representa. Si 
 2. ¿Cómo terminó la relación y qué día? ¿Lo despidieron, se consideró despedido, renunció o firmó un acuerdo? ¿Hay comunicación escrita y qué dice, palabra por palabra?
 3. ¿Qué día empezó de verdad y qué fecha figura en el recibo?
 4. ¿Cuánto cobraba por mes en el último año, qué parte figuraba en el recibo y cómo le pagaban el resto?
-5. ¿Qué tareas hacía, con qué categoría y qué convenio figura en el recibo?
+5. ¿Qué tareas hacía, con qué categoría y qué convenio figura en el recibo? ¿Cuál es el básico y cuántos años de antigüedad le pagaban? ¿Cuántas personas trabajan en la empresa?
 6. ¿Qué días y horarios cumplía? ¿Hizo horas extra? ¿Cuántas por semana y desde cuándo?
 7. ¿Qué telegramas o cartas documento se mandaron, qué día se recibió cada una y qué se contestó?
 8. ¿Qué cobró al irse y qué firmó? ¿Le entregaron el certificado de trabajo?
@@ -494,9 +494,9 @@ La guía sirve para los dos lados. Primero se define a quién se representa. Si 
 
 1. La causa del despido: LCT, arts. 242 (injuria) y 243 (la causa va por escrito, clara, y después no se puede cambiar). Si el que rompe el contrato es el trabajador, art. 246.
 2. Lo que se cobra si no hay justa causa:
-   - Antigüedad: art. 245. Un mes de la mejor remuneración mensual, normal y habitual por año de servicio o fracción mayor de tres meses. No entran el aguinaldo, las vacaciones ni los premios que no son mensuales. Tiene un tope de tres veces el promedio del convenio, pero nunca puede quedar por debajo del 67% de la remuneración, ni de un mes de sueldo.
-   - Preaviso: arts. 231 y 232. Un mes hasta cinco años de antigüedad; dos meses si es mayor.
-   - Integración del mes de despido: art. 233.
+   - Antigüedad: art. 245. Un mes de la mejor remuneración mensual, normal y habitual por año de servicio o fracción mayor de tres meses. No entran el aguinaldo, las vacaciones ni los premios que no son mensuales. Las horas extra habituales entran, por el promedio de los últimos seis meses o del último año si conviene más. Tiene un tope de tres veces el promedio del convenio, pero nunca puede quedar por debajo del 67% de la remuneración, ni de un mes de sueldo.
+   - Preaviso: arts. 231 y 232. Un mes hasta cinco años de antigüedad; dos meses si es mayor. En una pequeña empresa, de hasta 40 trabajadores y con facturación menor al límite de su actividad, es de un mes con cualquier antigüedad: lo confirma el abogado (Ley 24.467, arts. 83 y 95).
+   - Integración del mes de despido: art. 233. Son los salarios de los días que faltan: sumados a los días trabajados dan un sueldo, no más.
 3. Lo que se cobra siempre, cualquiera sea la causa: días trabajados (art. 74), aguinaldo proporcional (art. 123) y vacaciones no gozadas (art. 156).
 4. Registración: arts. 52 (registro ante ARCA), 55 (sin registro, se presume lo que dice el trabajador), 23 (presunción de contrato) y 57 (silencio del empleador ante una intimación). Ley 24.013, art. 7 ter: la irregularidad se informa a ARCA.
 5. Aportes retenidos y no depositados: art. 132 bis.
@@ -544,7 +544,7 @@ Los plazos del juicio son en días hábiles judiciales (Ley 147, art. 168.2).
 
 - Mirar primero la fecha del despido. Los textos de la LCT de esta guía son los posteriores a la Ley 27.802, publicada el 6 de marzo de 2026. Para un despido anterior hay que buscar el texto que regía ese día.
 - No reclamar las multas viejas por mala registración o por falta de pago: las de los arts. 8 a 15 de la Ley 24.013 y la Ley 25.323 fueron derogadas, igual que la indemnización por no entregar el certificado (Ley 27.742, arts. 99 y 100, desde el 9 de julio de 2024). Si los hechos son anteriores, se discute si corresponden: lo decide el abogado.
-- La mala registración igual pesa. La antigüedad y el sueldo reales son la base de todo el cálculo, y la registración tardía hace perder el período de prueba (LCT, art. 92 bis).
+- La mala registración igual pesa. La antigüedad y el sueldo reales son la base de todo el cálculo, y la registración tardía hace perder el período de prueba (LCT, art. 92 bis). Si el convenio paga un adicional por antigüedad, se reclama también la diferencia de los últimos dos años entre la fecha real y la del recibo.
 - La irregularidad hay que informarla a ARCA apenas se la conoce (Ley 24.013, art. 7 ter). Se prepara junto con el telegrama.
 - La sanción del art. 132 bis exige que se hayan retenido aportes y no se hayan depositado. No corresponde por sueldo pagado en negro, porque ahí no hubo retención. Se verifica con la constancia de aportes.
 - La presunción del art. 23 no corre si hubo facturas o recibos de honorarios, o pago por banco. En ese caso hay que probar la dependencia.
@@ -776,6 +776,7 @@ Revisar la fecha de cada fallo: uno anterior al 6 de marzo de 2026 puede aplicar
 - Leyes nacionales, en su texto actualizado:
   - LCT, 20.744: https://www.argentina.gob.ar/normativa/nacional/ley-20744-25552/actualizacion
   - Ley 24.013: https://www.argentina.gob.ar/normativa/nacional/ley-24013-412/actualizacion
+  - Ley 24.467: https://www.argentina.gob.ar/normativa/nacional/ley-24467-15932/actualizacion
   - Ley 11.544: https://www.argentina.gob.ar/normativa/nacional/ley-11544-63368/actualizacion
   - Ley 27.742: https://www.argentina.gob.ar/normativa/nacional/ley-27742-401266/texto
   - Ley 27.802: https://www.argentina.gob.ar/normativa/nacional/ley-27802-423680/texto

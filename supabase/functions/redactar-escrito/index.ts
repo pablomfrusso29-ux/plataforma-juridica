@@ -442,6 +442,7 @@ Si hay una <liquidacion>, la calculó la aplicación con los datos del caso:
 - Copiala en el escrito rubro por rubro, con esos mismos montos y ese total. No recalcules, no redondees ni agregues montos propios.
 - Un rubro que corresponde y no está en la cuenta se reclama igual, con su norma, siempre que la norma esté en la lista. Si los supuestos traen su monto («no está sumado al total»), va con ese monto, aparte del total y aclarando que no lo integra. Si no lo traen, va con [completar: monto].
 - Lo que la cuenta da por prescripto no se reclama. Lo que indica como supuesto se aclara en el escrito.
+- Lo que está bajo «Solo para el abogado» no va en el escrito, ni como aclaración: va en faltantes con «Confirmá: ».
 Si no hay <liquidacion>, calculá solo lo que surja directo de los hechos y mostrá la cuenta.
 
 Cómo se escribe:
@@ -966,6 +967,9 @@ const INSTRUCCIONES_DATOS = `Leés un caso laboral de un estudio jurídico argen
 
 - Usá solo lo que está escrito. Lo que no surge va vacío: "" en las fechas y -1 en los números. Las respuestas del abogado valen más que el relato.
 - ingreso: el día en que empezó a trabajar de verdad, aunque lo hayan registrado después. egreso: el día en que terminó la relación (si lo despidieron por carta, el día en que la recibió). Fechas en formato aaaa-mm-dd. Si una fecha no dice el año, es la última que pasó antes de hoy.
+- ingreso_registrado: la fecha de ingreso que figura en el recibo o en el registro, solo si es distinta de la real; si no, "".
+- basico: el sueldo básico de la categoría, solo si el caso lo da separado del total del recibo.
+- comercio: true solo si consta que se le aplica el convenio de empleados de Comercio (130/75). Que trabaje en un comercio no alcanza.
 - registrado: el sueldo mensual que figura en el recibo más nuevo. sin_registrar: lo que cobraba por mes fuera del recibo; 0 solo si se dice que no había.
 - pagado: lo que el empleador pagó al terminar o después, en total; 0 si se dice que no pagó nada.
 - horas_dia: horas que trabajaba cada día de lunes a viernes. horas_sabado: horas del sábado. horas_sabado_tarde: de esas, las posteriores a las 13. horas_domingo: horas del domingo. Si se dan los horarios, sumalos; un día que se dice que no trabajaba va en 0.
@@ -978,10 +982,13 @@ const numero = { type: 'number' } as const;
 const ESQUEMA_DATOS = {
   type: 'object',
   additionalProperties: false,
-  required: ['ingreso', 'egreso', 'registrado', 'sin_registrar', 'pagado', 'horas_dia', 'horas_sabado', 'horas_sabado_tarde', 'horas_domingo', 'despido', 'preaviso', 'trabajador', 'dudas'],
+  required: ['ingreso', 'ingreso_registrado', 'egreso', 'basico', 'comercio', 'registrado', 'sin_registrar', 'pagado', 'horas_dia', 'horas_sabado', 'horas_sabado_tarde', 'horas_domingo', 'despido', 'preaviso', 'trabajador', 'dudas'],
   properties: {
     ingreso: { type: 'string' },
+    ingreso_registrado: { type: 'string' },
     egreso: { type: 'string' },
+    basico: numero,
+    comercio: { type: 'boolean' },
     registrado: numero,
     sin_registrar: numero,
     pagado: numero,

@@ -44,7 +44,7 @@ test('el intermedio usa los datos de la empresa y el peor los de la demanda, a m
   const m = montos(1);
   assert.equal(m['Indemnización por antigüedad'], 2_400_000);
   assert.equal(m['Preaviso omitido'], 1_200_000);
-  assert.equal(m['Integración del mes de despido'], 720_000);
+  assert.equal(m['Integración del mes de despido'], 771_428.57);
   assert.equal(m['Sueldos hasta el mes anterior al despido'], 3_600_000);
   assert.equal(m['Aguinaldo del segundo semestre de 2025'], 600_000);
   assert.equal(m['Vacaciones de 2025, si no las tomó'], 672_000);
@@ -52,7 +52,7 @@ test('el intermedio usa los datos de la empresa y el peor los de la demanda, a m
   const x = montos(2);
   // Del 1/8/2022 al 10/2/2026: tres años y seis meses, cuatro períodos.
   assert.equal(x['Indemnización por antigüedad'], 6_000_000);
-  assert.equal(x['Aguinaldo sobre preaviso e integración'], 200_000);
+  assert.equal(x['Aguinaldo sobre preaviso e integración'], 205_357.14);
   assert.equal(x['Diferencias salariales y otros rubros'], 900_000);
 });
 
