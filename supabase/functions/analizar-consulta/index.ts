@@ -90,6 +90,7 @@ import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, guiaPara } from '../_shared/jurisdiccion.ts';
 import { defensasDelCaso, ordenarDefensas } from '../_shared/defensas.ts';
 import { cuestionesValidas, extractoDe, LUGARES_PARA_REVISAR, partesDelPasaje, repartirPorCuestion, repartirSeleccion, seleccionValida, type Cuestion, type ParteDeFallo } from '../_shared/fallos.ts';
+import { fueLeida, SIN_LEER } from '../_shared/fuente-leida.ts';
 import { MODELO_DE_ESCRITOS } from '../_shared/modelo-de-escritos.ts';
 import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
 import { leerPapeles, lugarDe, ordenarPapeles, QUIENES, type SalidaDePapeles } from '../_shared/papeles.ts';
@@ -3434,11 +3435,14 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
     agregar(c, clase, f);
     // Artículo del CCyC con comentario: también en Doctrina, con «Ver comentario».
     if (c.origen === 'ccyc' && c.ccyc_articulo) {
-      agregar(c, 'Doctrina', { ...f, fuerza: 'doctrinaria' }, {
+      // Va como enlace para leer: nadie leyó el comentario, así que no dice a quién le da la razón.
+      agregar(c, 'Doctrina', { ...f, fuerza: 'doctrinaria', posicion: 'neutra', por_que: SIN_LEER, pasaje: '' }, {
         titulo: `CCyC comentado, art. ${c.ccyc_articulo}`,
         cita: `Código Civil y Comercial de la Nación comentado (Infojus), comentario al art. ${c.ccyc_articulo}`,
         url: comentarioDe.get(c.ccyc_articulo) ?? c.url,
         texto: null,
+        regla: null,
+        aviso: undefined,
       });
     }
   }
@@ -3735,7 +3739,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     .eq('problema_id', problemaId)
     .order('orden');
   if (error) throw error;
-  const fuentes = (todas ?? []).filter((f) => (datos.solo_elegidas ? f.decision === 'aceptada' : f.decision !== 'descartada'));
+  const fuentes = (todas ?? []).filter((f) => fueLeida(f) && (datos.solo_elegidas ? f.decision === 'aceptada' : f.decision !== 'descartada'));
   // Lo que la guía pide y no entró entre las fuentes ni descartó el abogado: se puede citar.
   const vistas = new Set((todas ?? []).map((f) => f.fuente_id));
   const deGuia = datos.solo_elegidas ? [] : [...new Set(guias.flatMap((g) => g.articulos))].filter((id) => !vistas.has(id));
@@ -3928,7 +3932,7 @@ async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, pr
   const desde = new Date();
   const [{ data: p, error }, { data: todas, error: errorF }, { problema, respuestas, jurisdiccion }] = await Promise.all([
     admin.from('problemas').select('tablero_at, estrategia, decisiones, riesgos, contraargumentos, plazo_sugerido').eq('id', problemaId).single(),
-    admin.from('problema_fuentes').select('clase, fuente_tipo, fuente_id, cita, titulo, posicion, por_que, pasaje, decision').eq('problema_id', problemaId).order('orden'),
+    admin.from('problema_fuentes').select('clase, fuente_tipo, fuente_id, cita, titulo, posicion, por_que, pasaje, regla, texto, decision').eq('problema_id', problemaId).order('orden'),
     leerProblema(admin, problemaId),
   ]);
   if (error ?? errorF) throw error ?? errorF;
@@ -3939,7 +3943,7 @@ async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, pr
   const pendientes = await preguntasPendientes(admin, problemaId, respuestas);
   const reglas = reglasDelCaso(jurisdiccion);
   const elegidas = opcionesElegidas(p!.estrategia, (p!.decisiones ?? {}) as Record<string, string>);
-  const fuentes = (todas ?? []).filter((f) => f.decision !== 'descartada');
+  const fuentes = (todas ?? []).filter((f) => f.decision !== 'descartada' && fueLeida(f));
   const vigencias = await vigenciasDe(admin, fuentes);
   const esquema = esquemaTablero(reglas.ids, []);
   const pedidas = [...PARTES_QUE_CAMBIAN, 'cambios'] as const;
@@ -4714,7 +4718,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const [{ data: fuentes }, { data: docs }, respuestas, escritos] = await Promise.all([
       admin
         .from('problema_fuentes')
-        .select('id, clase, cita, titulo, organo, fecha, pagina, pasaje, por_que, posicion, regla, decision')
+        .select('id, clase, cita, titulo, organo, fecha, pagina, pasaje, por_que, posicion, regla, texto, decision')
         .eq('problema_id', e.problema_id)
         .order('orden'),
       admin.from('consulta_documentos').select('nombre, texto').eq('consulta_id', p.consulta_id).eq('estado', 'listo'),
@@ -4748,8 +4752,9 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       por_que: string;
       posicion: string;
       regla: string | null;
+      texto: string | null;
       decision: string | null;
-    }[]).filter((f) => f.decision !== 'descartada');
+    }[]).filter((f) => f.decision !== 'descartada' && fueLeida(f));
     const lista = pedido ? fuentesDelEscrito(citables, argumentos, pedido.otras_fuentes) : citables;
 
     const plazo = p.plazo_sugerido as { regla_id: string | null; notificacion: string | null; motivo: string | null } | null;
