@@ -170,14 +170,19 @@ function compensacionSinCuenta(texto: string, compensacion: number | null): stri
   return [`Pide ${pesos(compensacion)} de compensación económica y no explica de dónde sale: mostrá la cuenta o las pautas que usaste (CCyC, art. 525 entre convivientes, art. 442 entre cónyuges).`];
 }
 
-function importesParaRevisar(texto: string, todo: string, hoy: string): string[] {
+/** Lo que no cierra entre los importes que se piden. Lo usan el control del escrito y el estimado. */
+export function avisosDeImportes({ cuota, provisorios, compensacion, gasto }: Record<'cuota' | 'provisorios' | 'compensacion' | 'gasto', number | null>): string[] {
   const avisos: string[] = [];
-  const monto = (r: RegExp) => leerNumero(r.exec(todo)?.[1] ?? '') || null;
-  const [compensacion, cuota, provisorios, gasto] = [monto(COMPENSACION), monto(CUOTA), monto(PROVISORIOS), monto(GASTO) ?? monto(GASTO_DEL_MES)];
   if (cuota && cuota === compensacion) avisos.push(`La compensación económica y la cuota alimentaria tienen el mismo importe (${pesos(cuota)}): confirmá que no sea un error de carga.`);
   if (cuota && gasto && cuota > gasto) avisos.push(`La cuota que pide (${pesos(cuota)}) supera el gasto mensual que denuncia (${pesos(gasto)}): explicá la diferencia o ajustá el importe.`);
   if (cuota && provisorios && provisorios > cuota) avisos.push(`Los alimentos provisorios (${pesos(provisorios)}) superan la cuota definitiva que pide (${pesos(cuota)}): explicá por qué o ajustá el importe.`);
-  avisos.push(...reembolsoDeMas(todo, gasto, hoy), ...compensacionSinCuenta(texto, compensacion));
+  return avisos;
+}
+
+function importesParaRevisar(texto: string, todo: string, hoy: string): string[] {
+  const monto = (r: RegExp) => leerNumero(r.exec(todo)?.[1] ?? '') || null;
+  const [compensacion, cuota, provisorios, gasto] = [monto(COMPENSACION), monto(CUOTA), monto(PROVISORIOS), monto(GASTO) ?? monto(GASTO_DEL_MES)];
+  const avisos = [...avisosDeImportes({ cuota, provisorios, compensacion, gasto }), ...reembolsoDeMas(todo, gasto, hoy), ...compensacionSinCuenta(texto, compensacion)];
   const crudos = [...new Set([...todo.matchAll(SIN_FORMATO)].map((m) => m[1]))];
   if (crudos.length) avisos.push(`Hay importes sin el signo ni los puntos: ${crudos.map((x) => `${x} va como ${pesos(Number(x))}`).join('; ')}.`);
   return avisos;

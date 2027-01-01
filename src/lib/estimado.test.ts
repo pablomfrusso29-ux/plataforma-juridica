@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { PREGUNTA_ESTIMADO as CLAVE } from '../../supabase/functions/_shared/estimado';
+import { puntosDeRevision } from '../../supabase/functions/_shared/revision';
+import {
+  avisosDeMontos, claveDeMontos, constanciaDeAviso, estimadoDeLaIA, estimar, ESTIMADO_VACIO, guardarEstimado, leerEdades, leerEstimado,
+  mensajeDeMontos, mesesEntre, montosDe, queSeEstima, SIN_ELEGIR, textoDeMontos, type DatosEstimado, type Estimado, type Monto,
+} from './estimado';
+
+// Caso inventado, el de la maqueta.
+const HOY = '2027-01-01';
+const c = { hoy: HOY, jurisdiccion: 'tdf' };
+const TODO = { alimentos: true, compensacion: true };
+const caso: DatosEstimado = {
+  ...ESTIMADO_VACIO, edades: [6], trabaja: 'sueldo', ingreso_otro: 8_000_000, ingreso_cliente: 800_000, gastos: 1_240_000, comprobantes: 2_900_000, pagado: 300_000,
+  union: 'convivencia', inicio: '2018-03-01', cese: '2026-08-20', interpelacion: '2026-12-01', puesto: 1_300_000,
+};
+const de = (e: Estimado, m: Monto) => e.estimaciones.find((x) => x.monto === m)!;
+const elegir = (d: DatosEstimado, m: Partial<DatosEstimado['elegidos']> = {}) => {
+  const e = estimar(d, TODO, c);
+  return { ...d, elegidos: { ...montosDe(e, SIN_ELEGIR), ...m } };
+};
+
+test('con el sueldo, las dos cuotas arrancan en el 20%', () => {
+  const e = estimar(caso, TODO, c);
+  assert.deepEqual(de(e, 'cuota').rango, [1_600_000, 2_400_000]);
+  assert.equal(de(e, 'cuota').propuesto, 1_600_000);
+  assert.deepEqual(de(e, 'provisorios').rango, [1_200_000, 2_000_000]);
+  assert.equal(de(e, 'provisorios').propuesto, 1_600_000);
+  assert.equal(de(e, 'provisorios').cuentas[1].filas[0].monto, 306_288);
+  assert.deepEqual(de(estimar({ ...caso, edades: [6, 14] }, TODO, c), 'cuota').rango, [1_600_000, 3_200_000]);
+});
+
+test('sin el ingreso parte de la canasta, con zona solo en Tierra del Fuego, y dice qué falta', () => {
+  const d = { ...caso, ingreso_otro: null, gastos: null };
+  assert.equal(de(estimar(d, TODO, c), 'cuota').propuesto, 497_719);
+  assert.equal(de(estimar(d, TODO, { ...c, jurisdiccion: 'mza' }), 'cuota').propuesto, 382_861);
+  assert.deepEqual(de(estimar(d, TODO, c), 'cuota').falta, ['cuánto gana la otra parte']);
+  assert.deepEqual(estimar(ESTIMADO_VACIO, TODO, c).estimaciones.map((x) => [x.rango, x.propuesto]), [[null, null], [null, null], [null, null], [null, null]]);
+});
+
+test('el reembolso va del cese a la intimación, por la parte de la otra persona', () => {
+  const r = de(estimar(caso, TODO, c), 'reembolso');
+  assert.deepEqual(r.rango, [2_336_364, 3_495_152]);
+  assert.equal(r.propuesto, 2_336_364);
+  assert.match(r.norma, /hasta el 01\/06\/2027/);
+  // Más de seis meses después, la intimación no sirve: se cuenta hasta la demanda.
+  const tarde = de(estimar(caso, TODO, { ...c, inicioJuicio: '2027-07-01', hoy: '2027-08-01' }), 'reembolso');
+  assert.match(tarde.norma, /al 01\/07\/2027\. Desde la demanda/);
+  assert.match(de(estimar({ ...caso, pagado: null }, TODO, c), 'reembolso').norma, /se tomó cero/);
+});
+
+test('la compensación da dos referencias y no propone un monto', () => {
+  const x = de(estimar(caso, TODO, c), 'compensacion');
+  assert.deepEqual(x.rango, [18_000_000, 20_917_100]);
+  assert.equal(x.propuesto, null);
+  assert.equal(mesesEntre('2018-03-01', '2026-08-20'), 101);
+});
+
+test('avisa lo que no cierra', () => {
+  const avisos = (m: Partial<DatosEstimado['elegidos']>) => {
+    const d = elegir(caso, m);
+    return avisosDeMontos(d, d.elegidos, estimar(d, TODO, c)).join('\n');
+  };
+  assert.match(avisos({}), /supera el gasto mensual/);
+  assert.match(avisos({ cuota: 3_300_000 }), /supera el 40%/);
+  assert.match(avisos({ provisorios: 2_000_000 }), /superan la cuota definitiva/);
+  assert.match(avisos({ reembolso: 9_000_000, compensacion: 90_000_000 }), /El reembolso supera[\s\S]*La compensación supera/);
+  assert.match(estimar({ ...caso, trabaja: 'independiente' }, TODO, c).avisos.join(), /son de empleados/);
+});
+
+test('se guarda y se vuelve a leer igual; un cero no es un dato que falta', () => {
+  for (const d of [caso, ESTIMADO_VACIO, elegir(caso, { compensacion: 18_000_000 }), { ...caso, pagado: 0, ingreso_cliente: 0, edades: [0, 9], trabaja: 'independiente' as const }]) assert.deepEqual(leerEstimado(guardarEstimado(d)), d);
+  assert.deepEqual(leerEdades('6 y 9 años'), [6, 9]);
+  assert.equal(leerEdades('seis'), null);
+  assert.equal(leerEdades('1240000'), null);
+});
+
+test('lo que la IA no encontró queda sin dato', () => {
+  const d = estimadoDeLaIA({ edades: [6, -1], trabaja: 'taller', ingreso_otro: -1, pagado: 0, cese: '2026-02-31', inicio: '2018-03-01' });
+  assert.deepEqual(d, { ...ESTIMADO_VACIO, edades: [6], pagado: 0, inicio: '2018-03-01' });
+});
+
+test('a la demanda va el porcentaje si cobra un sueldo, y pesos si trabaja por su cuenta', () => {
+  const texto = (d: DatosEstimado) => textoDeMontos(d, estimar(d, TODO, c));
+  assert.equal(texto(caso), null);
+  const t = texto(elegir(caso, { compensacion: 18_000_000 }))!;
+  assert.match(t, /Cuota alimentaria: el 20% de todos los ingresos.*hoy, \$1\.600\.000 por mes\. Mínimo.*\$306\.288/);
+  assert.match(t, /Reembolso de gastos: \$2\.336\.364\. Cuenta: Comprobantes, \$2\.900\.000/);
+  assert.match(t, /Compensación económica: \$18\.000\.000\. Cuenta:.*36 meses/);
+  const i = texto(elegir({ ...caso, trabaja: 'independiente' }))!;
+  assert.match(i, /Cuota alimentaria: \$1\.600\.000 por mes, con actualización/);
+  assert.match(i, /es una estimación/);
+  assert.doesNotMatch(i, /20%|Compensación/);
+});
+
+test('el mensaje dice lo que se pide y no promete', () => {
+  const t = mensajeDeMontos({ nombre: 'Ana Prueba', tipo: 'persona' }, elegir(caso));
+  assert.match(t, /^Hola, Ana\. Te cuento/);
+  assert.match(t, /20% del sueldo, hoy \$1\.600\.000 por mes/);
+  assert.match(t, /no lo que vas a cobrar/);
+  assert.doesNotMatch(t, /Compensación/);
+});
+
+test('la constancia dice cuándo, cómo y qué montos', () => {
+  const m = elegir(caso).elegidos;
+  assert.equal(
+    constanciaDeAviso(m, 'persona', HOY, 'si'),
+    'El 01/01/2027 le avisaste en persona los montos que se van a pedir: cuota, $1.600.000; provisorios, $1.600.000; reembolso, $2.336.364. Estuvo de acuerdo.',
+  );
+  assert.equal(claveDeMontos(m), 'montos-1600000-1600000-2336364-0');
+});
+
+test('se ofrece a quien reclama alimentos o compensación', () => {
+  const p = { titulo: 'Alimentos para una hija', materia: 'Familia', pretension: null, reclamos: null, lado: null, camino: 'judicial' } as unknown as Parameters<typeof queSeEstima>[0];
+  assert.deepEqual(queSeEstima(p), { alimentos: true, compensacion: false });
+  assert.deepEqual(queSeEstima({ ...p, pretension: 'También pide compensación económica' }), TODO);
+  assert.equal(queSeEstima({ ...p, titulo: 'Despido' }), null);
+  assert.equal(queSeEstima({ ...p, titulo: 'Reducción de la cuota alimentaria' }), null);
+  assert.equal(queSeEstima({ ...p, camino: 'contestacion_demanda' } as typeof p), null);
+});
+
+test('los datos del estimado no aparecen como algo para revisar', () => {
+  assert.deepEqual(puntosDeRevision({ papeles: {}, clases: [], decisiones: null, respuestas: [{ pregunta: CLAVE, respuesta: 'Separación: 20/08/2026', origen: 'cliente', sin_dato: false, duda: 'x' }] }), []);
+});

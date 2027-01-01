@@ -2,11 +2,12 @@
 // los que nadie confirmó y los que perjudican al cliente. Lo usan la app, para
 // preguntarlo, y el servidor, para que el escrito siga lo que se decidió.
 
+import { PREGUNTA_ESTIMADO } from './estimado.ts';
 import { leerPapeles, lugarDe, type Papeles } from './papeles.ts';
 import { claseDe, opcionesDe, type ClaseGuardada, type OpcionDeRespuesta } from './preguntas.ts';
 
-/** La fila donde se guardan los datos de la liquidación: no es una pregunta. */
-const LIQUIDACION = 'Datos para la liquidación';
+/** Las filas donde se guardan los datos de la liquidación y del estimado: no son preguntas. */
+const SIN_PREGUNTA = ['Datos para la liquidación', PREGUNTA_ESTIMADO];
 
 export type RespuestaParaRevisar = { pregunta: string | null; respuesta: string; origen: string | null; sin_dato: boolean; duda: string | null };
 
@@ -75,7 +76,7 @@ export function puntosDeRevision(d: {
     });
   }
   for (const r of d.respuestas) {
-    if (!r.pregunta || r.pregunta === LIQUIDACION) continue;
+    if (!r.pregunta || SIN_PREGUNTA.includes(r.pregunta)) continue;
     const clase = claseDe(d.clases ?? [], r.pregunta);
     const posibles = opcionesDe(d.clases ?? [], r.pregunta);
     const { opcion } = partirRespuesta(r.respuesta, posibles);
