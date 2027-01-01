@@ -22,6 +22,7 @@ import { ProvinciaDelCaso } from '@/components/recorrido/ProvinciaDelCaso';
 import { Evaluar, type Camino } from '@/components/recorrido/Evaluar';
 import { Barra, Caja, Parrafo, TituloDelPaso } from '@/components/recorrido/piezas';
 import { Escenarios } from '@/components/recorrido/Escenarios';
+import { Estimado } from '@/components/recorrido/Estimado';
 import { LiquidacionLaboral } from '@/components/recorrido/LiquidacionLaboral';
 import { Revision } from '@/components/recorrido/Revision';
 import { HablarDelAnalisis } from '@/components/recorrido/HablarDelAnalisis';
@@ -58,6 +59,7 @@ import { TITULO_PROVISORIO } from '@/lib/empezar-caso';
 import { fechaDeInstante, formatoCorto, formatoLargo, hoyISO } from '@/lib/fechas';
 import { juntar, vanJuntos } from '@/lib/juntar-problemas';
 import { llevaEscenarios } from '@/lib/escenarios';
+import { estimar, hayElegidos, leerEstimado, queSeEstima, respuestaDelEstimado, textoDeMontos } from '@/lib/estimado';
 import { leerDeTexto, liquidar, llevaLiquidacion, respuestaDeLiquidacion, textoDeLiquidacion } from '@/lib/liquidacion';
 import { indicacionesDelEscrito } from '@/lib/pedido-escrito';
 import { conReclamos, reclamosDelEscrito } from '@/lib/reclamos';
@@ -354,6 +356,18 @@ export default function RecorridoDelCaso() {
     return { guardada: r, datos: d, cuenta: d ? liquidar(d, hoyISO()) : null };
   }
 
+  /** Los datos para estimar cuánto se puede pedir, y los montos que eligió el abogado. */
+  function estimadoDe(x: Problema) {
+    const que = queSeEstima(x);
+    const guardada = que ? respuestaDelEstimado(x.id, datos?.respuestas) : null;
+    const d = guardada ? leerEstimado(guardada.respuesta) : null;
+    return { que, guardada, elegidos: !!d && hayElegidos(d.elegidos), texto: que && d ? textoDeMontos(d, estimar(d, que, { hoy: hoyISO(), inicioJuicio, jurisdiccion: provincia })) : null };
+  }
+  const estimado = (x: Problema) => {
+    const { que, guardada } = estimadoDe(x);
+    return que && datos?.respuestas ? <Estimado key={`m${x.id}`} problemaId={x.id} casoId={x.caso_id} que={que} guardada={guardada} jurisdiccion={provincia} inicioJuicio={inicioJuicio} recargar={recargar} /> : null;
+  };
+
   const permisoParaRedactar = (x: Problema, tipo: string) => confirmarGasto(gastoDeEscrito(tipo, buscarRedaccion(tipo)?.titulo ?? 'Escrito', x.materia));
 
   async function redactar(x: Problema, pedido: { tipo: string; paso: string | null; eleccion: Eleccion }) {
@@ -364,7 +378,7 @@ export default function RecorridoDelCaso() {
       lado: x.lado ?? 'particular',
       paso: pedido.paso,
       indicaciones: indicacionesDelEscrito(x, pedido.tipo, pedido.eleccion, datos?.escritos.filter((e) => e.problema_id === x.id)),
-      liquidacion: pedido.tipo === 'demanda' && cuenta ? textoDeLiquidacion(cuenta) : null,
+      liquidacion: pedido.tipo !== 'demanda' ? null : cuenta ? textoDeLiquidacion(cuenta) : estimadoDe(x).texto,
     });
     setEscritoElegido(id);
     await recargar();
@@ -641,6 +655,7 @@ export default function RecorridoDelCaso() {
             recargar={recargar}
             onError={setErrorAccion}
           />
+          {estimado(p)}
         </>
       ) : null}
 
@@ -693,6 +708,7 @@ export default function RecorridoDelCaso() {
           {listo && !confirmado && llevaEscenarios(p, camino?.escrito) ? (
             <Escenarios key={`e${p.id}`} p={p} liquidacion={liquidacionDe(p).datos} liquidacionRevisada={!!liquidacionDe(p).guardada && !liquidacionDe(p).guardada?.duda} jurisdiccion={provincia} inicioJuicio={inicioJuicio} onGuardar={(decisiones) => guardarDecisiones(p.id, decisiones).then(recargar)} />
           ) : listo && !confirmado && llevaLiquidacion(p) ? <LiquidacionLaboral key={`l${p.id}`} problemaId={p.id} guardada={liquidacionDe(p).guardada} jurisdiccion={provincia} inicioJuicio={inicioJuicio} recargar={recargar} /> : null}
+          {listo && !confirmado ? estimado(p) : null}
           {confirmado && camino ? (
             <Confirmar
               key={`c${p.id}`}
@@ -704,6 +720,7 @@ export default function RecorridoDelCaso() {
               fuentes={datos.fuentes.filter((f) => f.problema_id === p.id)}
               hoy={hoy}
               liquidacion={llevaLiquidacion(p) && camino.escrito === 'demanda' ? (liquidacionDe(p).cuenta ? 'cargada' : 'falta') : null}
+              montos={camino.escrito === 'demanda' && estimadoDe(p).que ? (estimadoDe(p).elegidos ? 'elegidos' : 'falta') : null}
               faltan={situacion.faltan}
               eleccion={eleccion}
               onEleccion={(e) => setElecciones({ ...elecciones, [p.id]: e })}
