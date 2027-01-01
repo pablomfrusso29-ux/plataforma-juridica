@@ -2,7 +2,8 @@
 // reglas fijas sobre el texto: avisan qué mirar y no cambian nada. Que no haya
 // avisos no quiere decir que el escrito esté bien.
 import { pendientesDelTexto } from './escritos/completar';
-import { pesos, type Liquidacion } from './liquidacion';
+import { leerNumero, pesos, type Liquidacion } from './liquidacion';
+import type { DatosDelEscrito } from './escritos/completar';
 import type { Problema } from './tipos';
 
 const llano = (t: string) =>
@@ -41,7 +42,117 @@ type Caso = {
   hoy: string;
   egreso?: string;
   liquidacion?: Liquidacion | null;
+  /** Lo cargado en la ficha, para ver que el escrito diga lo mismo. */
+  cliente?: Pick<DatosDelEscrito, 'cliente' | 'documento'> | null;
 };
+
+// --- Datos que se contradicen adentro del mismo escrito ----------------------------
+
+const EN_LETRAS = ['cero', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte'];
+const UNA_FECHA = String.raw`(?:el )?(?:dia )?((?:\d{1,2}[°º]? de )?(?:${MESES.join('|')})(?: del?)? \d{4}|\d{1,2}\/\d{1,2}\/\d{4})`;
+const DURACION = new RegExp(String.raw`(.{0,30})\b(\d{1,2}|${EN_LETRAS.slice(1).map(llano).join('|')}) anos\b[^.\n]{0,40}?\b(?:desde|entre|del?) ${UNA_FECHA} (?:hasta|y|al?) ${UNA_FECHA}`, 'g');
+
+/** Una fecha escrita, en años con decimales: alcanza para comparar duraciones. */
+function enAnios(t: string): number {
+  const n = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t);
+  if (n) return Number(n[3]) + (Number(n[2]) - 1) / 12 + Number(n[1]) / 365;
+  const dia = Number(/^\d{1,2}/.exec(t)?.[0] ?? 1);
+  return Number(/\d{4}$/.exec(t)![0]) + MESES.findIndex((m) => t.includes(m)) / 12 + dia / 365;
+}
+
+type Duracion = { lugar: number; dicha: string; desde: string; hasta: string; son: number };
+
+/** Las duraciones que no coinciden con las fechas que tienen al lado. */
+function duracionesQueNoCierran(texto: string): Duracion[] {
+  return [...llano(texto).matchAll(DURACION)].flatMap((m) => {
+    const [, antes, dicha, desde, hasta] = m;
+    // «mi hijo de 7 años, desde…» es una edad.
+    if (/\b(hij[oa]s?|nin[oa]s?|edad|menor|nacid[oa])\b/.test(antes)) return [];
+    const dichos = /\d/.test(dicha) ? Number(dicha) : EN_LETRAS.map(llano).indexOf(dicha);
+    const son = enAnios(hasta) - enAnios(desde);
+    return Math.abs(son - dichos) < 1 ? [] : [{ lugar: m.index + antes.length, dicha, desde, hasta, son }];
+  });
+}
+
+const cuantos = (n: number, que: string, varios: string) => `${n} ${n === 1 ? que : varios}`;
+
+function avisoDeDuracion({ dicha, desde, hasta, son }: Duracion): string {
+  if (son < 0) return `El período del ${desde} al ${hasta} termina antes de empezar: revisá las fechas.`;
+  const meses = Math.floor((son % 1) * 12 + 0.01);
+  const hay = [Math.floor(son) > 0 && cuantos(Math.floor(son), 'año', 'años'), meses > 0 && cuantos(meses, 'mes', 'meses')].filter(Boolean).join(' y ');
+  return `Dice ${dicha} años, pero del ${desde} al ${hasta} hay ${hay || 'menos de un mes'}. Corregí la fecha o la duración, lo que esté mal.`;
+}
+
+/** El texto con los años que dan las fechas, para corregirlo de un toque. Null si no hay nada que corregir. */
+export function conDuracionContada(texto: string): { texto: string; anios: string } | null {
+  // Sin la misma cantidad de letras, el lugar encontrado no sirve para el texto original.
+  const d = llano(texto).length === texto.length ? duracionesQueNoCierran(texto).find((x) => x.son >= 2) : undefined;
+  if (!d) return null;
+  const n = Math.floor(d.son);
+  const anios = /\d/.test(d.dicha) ? String(n) : (EN_LETRAS[n] ?? String(n));
+  return { texto: texto.slice(0, d.lugar) + anios + texto.slice(d.lugar + d.dicha.length), anios: `${anios} años` };
+}
+
+const CON_DNI = /\bD\.?N\.?I\.?(?: N\.?[º°])? ?(\d{7,8}|\d{1,2}\.\d{3}\.\d{3})\b/g;
+const NOMBRE = /[A-ZÁÉÍÓÚÑÜ][A-Za-zÁÉÍÓÚÑÜáéíóúñü]+(?: (?:de |del |la )*[A-ZÁÉÍÓÚÑÜ][A-Za-zÁÉÍÓÚÑÜáéíóúñü]+)+/g;
+
+function dniRepetidos(texto: string): string[] {
+  const de = new Map<string, string>();
+  const avisos = new Set<string>();
+  for (const m of texto.matchAll(CON_DNI)) {
+    const antes = texto.slice(Math.max(0, m.index - 90), m.index).split('\n').pop()!;
+    const nombre = antes.match(NOMBRE)?.pop();
+    if (!nombre) continue;
+    const dni = m[1].replace(/\D/g, '');
+    const otro = de.get(dni);
+    if (!otro) {
+      de.set(dni, nombre);
+      continue;
+    }
+    const a = llano(otro).split(' ');
+    const b = llano(nombre).split(' ');
+    if (!a.every((x) => b.includes(x)) && !b.every((x) => a.includes(x))) avisos.add(`${otro} y ${nombre} figuran con el mismo DNI (${m[1]}): corregí el que esté mal.`);
+  }
+  return [...avisos];
+}
+
+/** El escrito usa otros datos que los de la ficha del cliente. */
+function distintoDeLaFicha(texto: string, cliente: Caso['cliente']): string[] {
+  const avisos: string[] = [];
+  const dni = cliente?.documento?.replace(/\D/g, '') ?? '';
+  const nombrados = [...texto.matchAll(CON_DNI)].map((m) => m[1].replace(/\D/g, ''));
+  if (/^\d{7,8}$/.test(dni) && nombrados.length > 0 && !nombrados.includes(dni) && !pendientesDelTexto(texto).some((x) => /\bDNI\b/i.test(x))) {
+    avisos.push(`El DNI que tenés en la ficha del cliente (${cliente!.documento!.trim()}) no está en el escrito: fijate cuál es el correcto.`);
+  }
+  const nombre = cliente?.cliente?.trim() ?? '';
+  const palabras = new Set(llano(texto).split(/[^a-z0-9]+/));
+  const suyas = llano(nombre).split(/[^a-z0-9]+/).filter((x) => x.length > 2);
+  // Si no aparece nada, el escrito lo nombra por su rol.
+  if (suyas.some((x) => palabras.has(x)) && !suyas.every((x) => palabras.has(x))) {
+    avisos.push(`En la ficha el cliente figura como «${nombre}» y el escrito no lo nombra igual: unificá el nombre.`);
+  }
+  return avisos;
+}
+
+const MONTO = String.raw`\$? ?(\d[\d.]{3,}\d(?:,\d{1,2})?)`;
+const COMPENSACION = new RegExp(String.raw`compensacion economica de ${MONTO}`);
+const CUOTA = new RegExp(String.raw`cuota alimentaria(?! provisoria)[^.\n]{0,60}? de ${MONTO}`);
+const GASTO = new RegExp(String.raw`(?:costo|gastos?) mensual(?:es)?[^.\n]{0,80}?\$ ?(\d[\d.]{3,}\d)`);
+const SIN_FORMATO = /\b(?:compensacion|cuota|suma|monto|importe|indemnizacion)\b[^.\n]{0,60}? de (\d{5,})\b/g;
+
+function importesParaRevisar(todo: string): string[] {
+  const avisos: string[] = [];
+  const monto = (r: RegExp) => leerNumero(r.exec(todo)?.[1] ?? '') || null;
+  const [compensacion, cuota, gasto] = [monto(COMPENSACION), monto(CUOTA), monto(GASTO)];
+  if (cuota && cuota === compensacion) avisos.push(`La compensación económica y la cuota alimentaria tienen el mismo importe (${pesos(cuota)}): confirmá que no sea un error de carga.`);
+  if (cuota && gasto && cuota > gasto) avisos.push(`La cuota que pide (${pesos(cuota)}) supera el gasto mensual que denuncia (${pesos(gasto)}): explicá la diferencia o ajustá el importe.`);
+  const crudos = [...new Set([...todo.matchAll(SIN_FORMATO)].map((m) => m[1]))];
+  if (crudos.length) avisos.push(`Hay importes sin el signo ni los puntos: ${crudos.map((x) => `${x} va como ${pesos(Number(x))}`).join('; ')}.`);
+  return avisos;
+}
+
+/** «Señor/a Juez/a de Familia de … Juez de Familia:» */
+const JUEZ_REPETIDO = /^sr?[^\n]*\bjuez\S* de (\w+)[^\n]*\bjuez\S* de \1\b/m;
 
 /** «[completar: confirmar…]» queda al lado de algo ya afirmado: si se borra la marca, el hecho queda sin respaldo. */
 const SIN_CONFIRMAR = /([^.\n[\]]*)[ \t]*\[completar: *(?:confirm|verific|acredit|comprob|chequear|si es cierto)[^\]]*\]/gi;
@@ -54,8 +165,15 @@ function afirmadoSinConfirmar(texto: string): string[] {
   return [...new Set(frases.filter((x) => x.length > 3))];
 }
 
-export function controlarEscrito(texto: string, { problema, tipo, hoy, egreso, liquidacion }: Caso): string[] {
-  const avisos: string[] = [];
+export function controlarEscrito(texto: string, { problema, tipo, hoy, egreso, liquidacion, cliente }: Caso): string[] {
+  const llanoEntero = llano(texto);
+  const avisos: string[] = [
+    ...dniRepetidos(texto),
+    ...distintoDeLaFicha(texto, cliente),
+    ...duracionesQueNoCierran(texto).map(avisoDeDuracion),
+    ...importesParaRevisar(llanoEntero),
+    ...(JUEZ_REPETIDO.test(llanoEntero) ? ['El encabezado nombra al juez dos veces: dejá una sola.'] : []),
+  ];
   const normas = pendientesDelTexto(texto).filter((x) => ES_NORMA.test(llano(x)));
   if (normas.length > 0) {
     const cuantas = normas.length === 1 ? 'Quedó 1 norma' : `Quedaron ${normas.length} normas`;
@@ -71,7 +189,7 @@ export function controlarEscrito(texto: string, { problema, tipo, hoy, egreso, l
 
   const materia = llano(problema.materia ?? '');
   if (!/laboral|contrato de trabajo|derecho del trabajo/.test(materia) || /public/.test(materia)) return avisos;
-  const todo = llano(texto);
+  const todo = llanoEntero;
   const parrafos = todo.split('\n');
 
   const multas = parrafos.some((x) => !EXPLICA_QUE_NO_VA.test(x) && (LEYES_DEROGADAS.test(x) || (LEY_DE_EMPLEO.test(x) && ARTICULOS_DEROGADOS.test(x))));

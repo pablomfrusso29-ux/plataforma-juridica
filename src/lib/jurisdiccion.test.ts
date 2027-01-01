@@ -82,3 +82,9 @@ test('el plazo de un problema de otra provincia se calcula con su código y su c
   // Los de Tierra del Fuego siguen igual.
   assert.equal(plazoDelProblema({ plazo_sugerido: { regla_id: 'adm-reconsideracion', notificacion: null, motivo: null } })!.regimen.jurisdiccion, 'tdf');
 });
+
+test('en Tierra del Fuego la demanda de familia va al Juzgado de Familia y Minoridad', async () => {
+  const { bloqueDeJuzgado } = await import('../../supabase/functions/_shared/jurisdiccion');
+  assert.match(bloqueDeJuzgado('tdf', 'demanda', 'Derecho de familia'), /Señor\/a Juez\/a de Familia y Minoridad:/);
+  for (const x of [bloqueDeJuzgado('mendoza', 'demanda', 'Familia'), bloqueDeJuzgado('tdf', 'demanda', 'Laboral'), bloqueDeJuzgado('tdf', 'nota', 'Familia')]) assert.equal(x, '');
+});

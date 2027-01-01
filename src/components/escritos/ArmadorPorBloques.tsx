@@ -28,6 +28,7 @@ import {
 } from '@/lib/datos';
 import { APODERADO, CON_PATROCINIO, guardarSeleccion, leerSeleccion, type CampoEscrito, type EscritoPorBloques, type Seleccion, type Valores } from '@/lib/escritos/bloques';
 import { clavesDeLosHechos, conDatosDeLosHechos, datosDeLosHechos, faltantesDeLosHechos } from '@/lib/escritos/de-los-hechos';
+import { comillasRectas } from '@/lib/comillas';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { conCitas, guardarCitas, leerCitas, VOCES_POR_BLOQUE } from '@/lib/escritos/fallos-del-bloque';
 import { hoyISO } from '@/lib/fechas';
@@ -106,7 +107,9 @@ export function ArmadorPorBloques({ definicion }: { definicion: EscritoPorBloque
 /** El texto guardado que no se vuelve a armar: presentado, corregido a mano, o hecho con otra versión de los bloques. */
 function textoFijo(e: Escrito | null, version: string): Fijo | null {
   if (!e) return null;
-  return e.presentado_el || e.valores.a_mano === 'si' || e.valores.version_textos !== version ? { sumilla: e.sumilla, cuerpo: e.cuerpo } : null;
+  // Lo presentado se muestra tal como salió.
+  const recto = e.presentado_el ? String : comillasRectas;
+  return e.presentado_el || e.valores.a_mano === 'si' || e.valores.version_textos !== version ? { sumilla: recto(e.sumilla), cuerpo: recto(e.cuerpo) } : null;
 }
 
 function Armador({

@@ -29,7 +29,7 @@ import { bloqueDeDefensas, llevaDefensas } from '../_shared/defensas.ts';
 import { MODELO_DE_ESCRITOS } from '../_shared/modelo-de-escritos.ts';
 import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
 import { ESQUEMA_ESCENARIOS, INSTRUCCIONES_ESCENARIOS } from '../_shared/escenarios.ts';
-import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
+import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, bloqueDeJuzgado, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
 import { avisoDeIncompleto, hastaDondeSirve, llegoAlFinal, partesQueFaltan } from '../_shared/completo.ts';
 import { documentosParaRedactar } from '../_shared/lectura.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
@@ -398,6 +398,12 @@ Reglas que no se negocian:
 - Tampoco se afirma ni se anuncia lo que dice un documento que no te paso: su fecha, su causa o su contenido van en una marca. Ofrecerlo como prueba no es saber qué dice.
 - Antes de decir que un documento de la otra parte omite, no precisa o contradice algo, buscalo en su texto completo. Si el documento lleva leido_en_parte, o no se leyó, no afirmes que algo falta en él ni supongas qué dice lo que no se leyó. De eso el abogado ya recibe un aviso: no lo repitas en faltantes.
 - Al contestar una demanda, respondé cada cláusula de convenio, norma, documento y medio de prueba que la demanda invoca. Si una norma de la lista le da la razón en un punto, no la niegues: defendé con los hechos (que se pagó, que no corresponde ese período) y avisalo en faltantes. Si una norma de la lista perjudica al cliente y la demanda no la invoca, no la nombres en el escrito: explicala en faltantes con «Confirmá: ».
+- Cada marca pide un solo dato. «[completar: nombre y DNI del hijo]» va como «[completar: nombre del hijo], DNI [completar: DNI del hijo]».
+- Un dato que va en varios lugares lleva en todos la misma marca, con las mismas palabras: el abogado lo completa una vez y se pone en todos. El monto que se pide en el objeto es el mismo del derecho y del petitorio; la base de cálculo va en otra marca.
+- Estos datos los completa la aplicación si la marca dice exactamente esto: [completar: nombre del cliente], [completar: DNI del cliente], [completar: domicilio real del cliente], [completar: nombre del letrado], [completar: matrícula], [completar: domicilio constituido], [completar: domicilio electrónico]. Después de una marca de domicilio no agregues la ciudad.
+- El encabezado de una demanda nombra al juez una sola vez y sin marcas: si no sabés el número de juzgado, no lo pongas ni lo pidas.
+- Antes de escribir una duración, comparala con las fechas. Si el caso da la duración pero no la fecha de inicio, escribí la duración y poné la fecha en su marca.
+- Los importes van con signo y puntos: $2.500.000. Las comillas del escrito son las rectas ("), no las angulares.
 - Las personas humanas van por su rol entre corchetes cuando el dato no está (por ejemplo [completar: nombre del cliente]). No pongas nombres que no estén en los hechos.
 - Citá normas, artículos, fallos, dictámenes y doctrina solo de la lista de fuentes, y solo con la marca de su número entre dobles corchetes, por ejemplo [[F2]], en el lugar donde va la cita. El servidor reemplaza la marca por la cita entre paréntesis: no repitas en la frase el número de la norma o del artículo, y si van varias juntas ponelas seguidas, [[F2]] [[F5]]. Citá cada fuente donde sostiene lo que decís, no en cada renglón. Nunca escribas una cita, un número de artículo, de ley o de fallo que no salga de una fuente de la lista. Si un argumento depende de una norma que no está en la lista, no lo pongas en el escrito: contalo en faltantes. No dejes normas para completar en el texto.
 - Si transcribís un pasaje, usá solo el pasaje verificado de esa fuente, entre comillas, seguido de su marca.
@@ -662,6 +668,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       `Fecha de hoy: ${String(e.created_at).slice(0, 10)}`,
       bloqueDeVencimientos(vencimientos),
       bloqueDeJurisdiccion(jurisdiccion),
+      bloqueDeJuzgado(jurisdiccion, e.tipo, `${p.materia ?? ''} ${p.titulo}`),
       // Al contestar, los datos para calcular el reclamo no van: sería hacerle la cuenta al actor.
       bloqueDeRespuestas(e.tipo === 'contestacion-demanda' ? respuestas.filter((r) => r.pregunta !== 'Datos para la liquidación') : respuestas),
       bloqueDeRevision(revision),
