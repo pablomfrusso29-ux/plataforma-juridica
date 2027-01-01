@@ -925,6 +925,7 @@ export default function RecorridoDelCaso() {
           <Borradores escritos={escritos} elegido={escritoId} onElegir={elegirEscrito} />
           {escritoId ? (
             <Escrito
+              provincia={provincia}
               key={escritoId}
               escritoId={escritoId}
               parte={tocada}

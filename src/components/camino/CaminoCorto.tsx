@@ -142,7 +142,7 @@ export function CaminoCorto({
   onDescartar: (id: string) => Promise<unknown>;
   /** Valida los problemas y pide el análisis. */
   onConfirmar: () => void;
-  provincia: string;
+  provincia: Jurisdiccion;
   onProvincia: (j: Jurisdiccion) => Promise<unknown>;
   inicioJuicio: string;
   saber: EstadoFaltaSaber | null;
@@ -620,7 +620,7 @@ export function CaminoCorto({
     const sinElegir = pasosEnOrden(ordenarQueHacer(p, hoy)).map((x) => x.paso).filter((x) => x.opciones.length > 0 && !x.elegida);
     const gasto = camino && redaccion ? gastoDeEscrito(camino.escrito, redaccion.titulo, p.materia, salen?.length) : null;
     const puedeUna = !!salen && !!camino;
-    const sinRevisar = camino ? avisoSinRevisar(p, camino.escrito) : null;
+    const sinRevisar = camino ? avisoSinRevisar(p, camino.escrito, provincia) : null;
     return {
       cuerpo: (
         <>
@@ -818,7 +818,7 @@ export function CaminoCorto({
     }
 
     const porPedir = p ? documentosPendientes(p).length : 0;
-    const sinRevisar = p && !presentados && escritos.some((e) => e.tipo === 'demanda') ? avisoSinRevisar(p, 'demanda') : null;
+    const sinRevisar = p && !presentados && escritos.some((e) => e.tipo === 'demanda') ? avisoSinRevisar(p, 'demanda', provincia) : null;
     const otros = activos.filter((x) => x.id !== p?.id && !datos.escritos.some((e) => e.problema_id === x.id));
     const porAclarar = [...new Set(deLaCharla.flatMap((x) => x.charla![x.charla!.length - 1]?.contradicciones ?? []))];
     return {
