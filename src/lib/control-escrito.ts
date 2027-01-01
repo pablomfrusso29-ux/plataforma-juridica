@@ -223,7 +223,8 @@ const PEDIDOS: [string, RegExp][] = [
   ['El reclamo de compensación económica', /compensacion economica/],
   ['El uso de la vivienda', /\b(uso|atribu\w+)\b[^.;\n]{0,60}\b(vivienda|casa|hogar)\b/],
   ['El pedido de que no se venda el inmueble', /\benajen|prohibicion de (innovar|vender)/],
-  ['El pedido de la medida cautelar', /\bcautelar/],
+  // Se la puede llamar por su nombre propio: un embargo o una prohibición de innovar también son cautelares.
+  ['El pedido de la medida cautelar', /\bcautelar|embargo preventivo|prohibicion de (innovar|contratar)|anotacion de(l)? litis/],
   ['El reembolso de gastos', /\breembols/],
 ];
 
@@ -338,6 +339,10 @@ function puntosFlojosDeFamilia(texto: string): string[] {
     }
   }
   if (vivienda) {
+    const soloSuya = frases.some((x) => /\b(casa|vivienda|inmueble)\b/.test(x) && /a nombre (exclusivo |solo )?del? (demandad|otro)|(solo|solamente|unicamente|exclusivamente) a (su )?nombre/.test(x));
+    const laPide = /desaloj|cerradura|(dejar|dejemos|dejaramos|desocup\w+|abandon\w+) (la casa|la vivienda|el inmueble)/.test(todo);
+    const enElJuicio = /anotacion de(l)? litis|prohibicion de contratar/.test(todo) || frases.some((x) => /enajen|vend(a|er)\b|dispon(ga|er) de|grav(e|ar)\b/.test(x) && /hasta (la|que se dicte) sentencia|mientras (dure|tramite)|durante (el|la tramitacion del) (juicio|proceso)/.test(x));
+    if (soloSuya && laPide && !enElJuicio) avisos.push('La casa está a nombre de la otra parte y no se pide que no la venda mientras dura el juicio. Lo que se pida para el plazo de la atribución recién vale desde la sentencia: evaluá sumar la prohibición de contratar y la anotación de litis.');
     if (!/renta (compensatoria|por el uso)|canon/.test(todo)) avisos.push('La otra parte puede pedir una renta por el uso de la vivienda (CCyC, art. 526 entre convivientes, art. 444 entre cónyuges): anticipá por qué no corresponde.');
     const capitulo = llano(capituloDe(texto, /\b(vivienda|hogar)\b/) ?? '');
     const delPlazo = capitulo.split('\n').filter((x) => /\bplazo\b|\banos\b/.test(x));

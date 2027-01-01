@@ -412,7 +412,7 @@ function enCanasta(monto: number, edades: number[]): string | null {
 export const montosSinElegir = (d: DatosEstimado, e: Estimado, solo: Monto[] | null = null): string[] =>
   e.estimaciones
     .filter((x) => d.elegidos[x.monto] === null && (!solo || solo.includes(x.monto)))
-    .map((x) => `${NOMBRE[x.monto]}${!x.rango && x.falta.length ? ` (falta ${x.falta.join(' y ')})` : ''}`);
+    .map((x) => `${NOMBRE[x.monto]}${!x.rango && x.falta.length ? ` (falta ${x.falta.length > 1 ? `${x.falta.slice(0, -1).join(', ')} y ${x.falta.at(-1)}` : x.falta[0]})` : ''}`);
 
 /** Los montos que eligió el abogado, como los recibe quien redacta la demanda. */
 export function textoDeMontos(d: DatosEstimado, e: Estimado, solo: Monto[] | null = null): string | null {

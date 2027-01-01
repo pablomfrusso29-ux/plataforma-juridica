@@ -76,7 +76,8 @@ test('cada demanda recibe solo lo suyo', () => {
   assert.doesNotMatch(b.texto, /^Alimentos\.|^Litisexpensas\./m);
   for (const n of [103, 524, 526, 669]) assert.ok(b.normas.includes(n), String(n));
   assert.ok(!b.normas.includes(544));
-  assert.ok(articulosDeCautelar(b.caso, 'tdf').includes('ley-tdf-147-258'));
+  for (const n of ['257', '258', '259']) assert.ok(articulosDeCautelar(b.caso, 'tdf').includes(`ley-tdf-147-${n}`), n);
+  assert.match(b.texto, /mientras dure el juicio no la venda/);
   // En otra provincia, la cautelar va sin las normas fueguinas.
   assert.match(bloque(1, 'mendoza').texto, /Medida cautelar/);
   assert.doesNotMatch(bloque(1, 'mendoza').texto, /Ley provincial 147/);

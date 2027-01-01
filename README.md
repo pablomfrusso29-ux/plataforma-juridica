@@ -654,6 +654,12 @@ En «Actuar», el abogado puede pedir que la IA lea el escrito terminado como si
 - Son datos personales: se ponen en el dispositivo y no se mandan a la IA.
 - **Orden para publicar: la migración `20270401000000_datos_de_los_escritos.sql`, después `redactar-escrito` y al final la app.** Sin la migración, se vuelve a pedir el dato, como antes. Pruebas: `npm run test:escritos` y `supabase/tests/99zzo-datos-de-los-escritos.sql`.
 
+### Fallos a favor en cada escrito
+
+- Los fallos a favor que eligió el análisis llegan a quien redacta en una lista aparte, con los de la provincia primero y solo los del reclamo de ese escrito (`supabase/functions/_shared/fallos-a-favor.ts`). Tiene que usarlos todos o explicar en los avisos por qué dejó alguno.
+- «Antes de firmar» nombra los que no se citaron ni se explicaron. Si se eligió no citar fallos, no avisa.
+- **Para publicar: `redactar-escrito` y después la app.** Pruebas: `npm run test:tablero`.
+
 ## Probar la seguridad de la base
 
 Con un Postgres 15 o superior local:

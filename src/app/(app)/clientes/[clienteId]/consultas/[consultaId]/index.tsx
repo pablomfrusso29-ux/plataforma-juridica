@@ -753,6 +753,7 @@ export default function RecorridoDelCaso() {
                 analizar([p]);
               }}
               onVerLoQueFalta={() => irAPaso(3)}
+              onVerMontos={() => setPorConfirmar(null)}
               cuadro={cuadro}
             />
           ) : listo ? (
