@@ -147,3 +147,10 @@ test('si el cliente no quiere discutir los alimentos, no se arma esa demanda', (
   assert.match(bloque, /propuesta reguladora igual tiene que decir/);
   assert.doesNotMatch(bloque, /se reclaman por separado\.$/m);
 });
+
+test('por un despido se demanda todo junto, aunque el paso nombre un solo reclamo', () => {
+  const pasos = [{ paso: 'Demandar', detalle: null, escrito: 'demanda', cuando: 'proximos', vence: false, decision: false, opciones: [], solo_con: null, reclamos: ['Despido'] }];
+  const de = (titulo: string) => repartoDelEscrito(p({ titulo, materia: 'Laboral', hechos: 'Lo echaron.', estrategia: pasos as unknown as Problema['estrategia'], reclamos: lista('Despido', 'Horas extras') }), camino, HOY);
+  assert.deepEqual(de('Despido sin causa'), { van: ['Despido', 'Horas extras'], no: [] });
+  assert.deepEqual(de('Sueldos')?.van, ['Despido']);
+});
