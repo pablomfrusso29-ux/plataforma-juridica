@@ -55,6 +55,12 @@ function falloDe(f: Fuente): { entera: string; repetida: string; obra?: string }
 const literal = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const enLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}` : xs[0]);
 
+/** Todas las formas en que un escrito puede traer la cita entera de una fuente, con comillas angulares o rectas. */
+function formasDe(f: Fuente): string[] {
+  const { entera, repetida } = falloDe(f);
+  return [...new Set([larga(f), ...(articuloDe(f) ? [] : [entera, repetida, repetida.replace(/"(.+)"/, '«$1»')])].flatMap((t) => [t, comillasRectas(t)]))];
+}
+
 /** Acorta las citas que puso el servidor y deja las comillas rectas. Pasarla dos veces no cambia nada. */
 export function acortarCitas(original: string, conAngulares: Fuente[]): string {
   const texto = comillasRectas(original);
@@ -100,10 +106,7 @@ export function acortarCitas(original: string, conAngulares: Fuente[]): string {
 /** Las formas en que puede estar escrita la cita de cada fuente, para poder tocarla. */
 export function buscadorDeCitas<F extends Fuente>(citadas: F[]): { patron: RegExp; fuenteDe: (t: string) => F | undefined } {
   // Lo presentado antes puede tener las angulares.
-  const enteras = citadas.flatMap((f) => {
-    const { entera, repetida } = falloDe(f);
-    return [larga(f), ...(articuloDe(f) ? [] : [entera, repetida, repetida.replace(/"(.+)"/, '«$1»')])].flatMap((t) => [t, comillasRectas(t)]).map((texto) => ({ texto, f }));
-  });
+  const enteras = citadas.flatMap((f) => formasDe(f).map((texto) => ({ texto, f })));
   const articulos = citadas.flatMap((f) => {
     const a = articuloDe(f);
     return a ? [{ a, f }] : [];
@@ -117,4 +120,15 @@ export function buscadorDeCitas<F extends Fuente>(citadas: F[]): { patron: RegEx
     return m ? articulos.find(({ a }) => (a.corta === m[1] || a.entera === m[1]) && a.numero === m[2])?.f : undefined;
   };
   return { patron, fuenteDe };
+}
+
+/** Las fuentes que el escrito cita, sin contar lo que dice la lista guardada. */
+export function citadasEnElTexto<F extends Fuente>(texto: string, fuentes: F[]): F[] {
+  return fuentes.filter((f) => formasDe(f).some((t) => texto.includes(t)));
+}
+
+/** El texto sin las citas de esas fuentes. La frase queda igual. */
+export function sinCitasDe(texto: string, fuentes: Fuente[]): string {
+  const formas = [...new Set(fuentes.flatMap(formasDe))].sort((a, b) => b.length - a.length);
+  return formas.length ? texto.replace(new RegExp(`[ \\t]*(?:${formas.map(literal).join('|')})`, 'g'), '') : texto;
 }

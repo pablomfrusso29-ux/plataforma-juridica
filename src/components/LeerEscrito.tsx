@@ -7,6 +7,7 @@ import { leerEscrito } from '@/lib/argumentos';
 import type { ArgumentosDelEscrito, FuenteProblema } from '@/lib/tipos';
 
 import { comienzos } from '../../supabase/functions/_shared/dialogo';
+import { fueLeida, SIN_LEER } from '../../supabase/functions/_shared/fuente-leida';
 
 import { Icono } from './Icono';
 import { color, radio } from './tema';
@@ -102,7 +103,7 @@ function Pasaje({ f, onVer, onCerrar }: { f: FuenteProblema; onVer: (f: FuentePr
       {f.pasaje ? (
         <Text selectable style={{ fontSize: 15, lineHeight: 22, color: color.texto }}>{`«${f.pasaje}»`}</Text>
       ) : (
-        <TextoSuave>No hay un pasaje guardado de esta fuente.</TextoSuave>
+        <TextoSuave>{fueLeida(f) ? 'No hay un pasaje guardado de esta fuente.' : SIN_LEER}</TextoSuave>
       )}
       <Etiqueta tono={f.cotejada_el ? 'ok' : 'urgente'} texto={f.cotejada_el ? 'Cotejada' : 'Sin cotejar'} />
       <View style={{ flexDirection: 'row', gap: 6 }}>

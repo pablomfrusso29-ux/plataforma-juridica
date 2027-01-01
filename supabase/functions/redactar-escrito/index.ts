@@ -32,6 +32,7 @@ import { ESQUEMA_ESCENARIOS, INSTRUCCIONES_ESCENARIOS } from '../_shared/escenar
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, bloqueDeJuzgado, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
 import { avisoDeIncompleto, hastaDondeSirve, llegoAlFinal, partesQueFaltan } from '../_shared/completo.ts';
 import { documentosParaRedactar } from '../_shared/lectura.ts';
+import { fueLeida } from '../_shared/fuente-leida.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
 
 const MODELO_DATOS = 'claude-haiku-5-5';
@@ -645,7 +646,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const guias = e.tipo === 'demanda' && consulta?.clientes?.tipo !== 'empresa' ? deLaMateria.map(sinParteDelEmpleador) : deLaMateria;
     const fuentes = (todas ?? []) as (Fuente & { decision: string | null; fuente_id: string | null; orden: number | null })[];
     const deConvenio = await articulosDeConvenios(admin, [p.titulo, p.materia, p.hechos, p.pretension, ...respuestas.map((r) => `${r.pregunta ?? ''} ${r.respuesta}`)].filter(Boolean).join('\n'));
-    const elegidas = fuentes.filter((f) => f.decision !== 'descartada');
+    const elegidas = fuentes.filter((f) => f.decision !== 'descartada' && fueLeida(f));
     const vigencias = await vigenciasDe(admin, elegidas.flatMap((f) => (f.clase === 'Normativa' && f.fuente_id ? [f.fuente_id] : [])));
     const lista: Fuente[] = [...elegidas.map((f) => ({ ...f, vigencia: vigencias.get(f.fuente_id ?? '') })), ...(await articulosDeGuia(admin, guias, deConvenio, e.tipo, jurisdiccion, new Set(fuentes.map((f) => f.fuente_id))))];
     const ultima = Math.max(0, ...fuentes.map((f) => f.orden ?? 0));

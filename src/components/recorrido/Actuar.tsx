@@ -17,7 +17,7 @@ import { useAuth } from '@/lib/auth';
 import { leerEscrito } from '@/lib/argumentos';
 import { nombreConFecha } from '@/lib/citas';
 import { comillasRectas } from '@/lib/comillas';
-import { acortarCitas } from '@/lib/citas-cortas';
+import { acortarCitas, citadasEnElTexto, sinCitasDe } from '@/lib/citas-cortas';
 import { conPedidoNuevo, eleccionGuardada, LARGO_PEDIDO, type Eleccion } from '@/lib/como-se-hace';
 import { conDuracionContada, controlarEscrito } from '@/lib/control-escrito';
 import { borrarEscritoProblema, datosParaCompletar, guardarDecisionesDelDialogo, guardarEscritoProblema, obtenerEscritoProblema } from '@/lib/datos';
@@ -32,6 +32,7 @@ import type { FuenteProblema, MensajeDialogo, Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
 import { avisoDeIncompleto, esAvisoDeIncompleto, partesQueFaltan } from '../../../supabase/functions/_shared/completo';
+import { fueLeida } from '../../../supabase/functions/_shared/fuente-leida';
 import { aplicarCambio, deshacerCambio, loQueQuedoViejo, parrafosDe, puntoDe, type Cambio } from '../../../supabase/functions/_shared/dialogo';
 
 import { AbrirCharla, Charla, Desplazable, HojaDeCharla, useDialogo } from './Dialogo';
@@ -135,7 +136,7 @@ export function Escrito({
   }
 
   const citadas = fuentes.filter((f) => e.fuentes_ids.includes(f.id));
-  const enContra = enContraParaAvisar(fuentes, e.tipo);
+  const enContra = enContraParaAvisar(fuentes.filter(fueLeida), e.tipo);
   // Lo presentado se muestra tal como salió.
   const redactado = presentado ? (e.texto ?? '') : acortarCitas(e.texto ?? '', citadas);
   const completado = completarDatos(texto ?? redactado, (!presentado && cargados) || {}, comoLlamaAlCliente(e));
@@ -145,6 +146,8 @@ export function Escrito({
   const faltan = pendientesDelTexto(actual);
   // El servidor avisa aparte las citas que no pudo verificar.
   const sinVerificar = e.faltantes.filter((x) => x.startsWith('La IA marcó una cita') || x.startsWith('Revisá los argumentos'));
+  // Los escritos de antes pueden citar lo que la IA no leyó.
+  const sinLeer = citadasEnElTexto(actual, citadas.filter((f) => !fueLeida(f) && !f.cotejada_el));
   const contada = presentado ? null : conDuracionContada(actual);
   const incompleto = avisoDeIncompleto(partesQueFaltan(actual, e.tipo));
   const delTexto = controlarEscrito(actual, { problema: p, tipo: e.tipo, hoy: hoyISO(), egreso, liquidacion, cliente: cargados });
@@ -178,6 +181,7 @@ export function Escrito({
   // Lo que citan los cambios de la charla está en el escrito si alguno se aceptó.
   const propuestas = (dialogo.turnos ?? []).flatMap((m) => m.cambios.flatMap((c, i) => (c.fuentes ?? []).map((id) => ({ id, si: m.decisiones[String(i)] === 'aceptado' }))));
   const enElTexto = citadas.filter((f) => !propuestas.some((x) => x.id === f.id) || propuestas.some((x) => x.id === f.id && x.si));
+  const aLaLista = enElTexto.filter((f) => fueLeida(f) || f.cotejada_el || sinLeer.includes(f));
   // La app acorta citas y completa datos en todo el escrito: el cambio se busca y se guarda igual a como se va a ver.
   const comoQueda = (c: Cambio): Cambio => ({ ...c, antes: comillasRectas(c.antes), texto: completarDatos(acortarCitas(c.texto, citadas), cargados || {}, comoLlamaAlCliente(e)).texto });
   // Contra el texto de antes de aceptar lo último que propuso, y recién cuando se decidió todo.
@@ -341,7 +345,7 @@ export function Escrito({
           {charla && ancha ? (
             <Selector
               opciones={[
-                { valor: 'revisar', etiqueta: revisar.length + faltan.length ? `Para revisar (${revisar.length + faltan.length})` : 'Para revisar' },
+                { valor: 'revisar', etiqueta: revisar.length + sinLeer.length + faltan.length ? `Para revisar (${revisar.length + sinLeer.length + faltan.length})` : 'Para revisar' },
                 { valor: 'hablar', etiqueta: 'Hablar con la IA' },
               ]}
               valor={costado}
@@ -378,10 +382,22 @@ export function Escrito({
               ))}
               {contada ? (
                 <View style={{ flexDirection: 'row' }}>
-                  <Boton titulo={`Poner ${contada.anios}, según las fechas`} variante="secundario" chico onPress={() => hacer(() => guardar(contada.texto), 'Corregido')} />
+                  <Boton titulo={`Poner ${contada.anios}`} variante="secundario" chico onPress={() => hacer(() => guardar(contada.texto), 'Corregido')} />
                 </View>
               ) : null}
               {revisar.length > avisosALaVista ? <Enlace texto={todosLosAvisos ? 'Ver menos' : `Ver los ${revisar.length}`} onPress={() => setTodosLosAvisos(!todosLosAvisos)} /> : null}
+            </Caja>
+          ) : null}
+          {!presentado && sinLeer.length > 0 ? (
+            <Caja titulo={sinLeer.length === 1 ? 'Cita 1 fuente que la IA no leyó' : `Cita ${sinLeer.length} fuentes que la IA no leyó`} detalle="La app tiene solo el enlace, así que no sabe si dicen lo que se afirma. Leelas, o sacá las citas: el resto del texto queda igual." tono="amarillo">
+              {sinLeer.map((f) => (
+                <Item key={f.id}>
+                  <Enlace texto={nombreConFecha(f)} onPress={() => setVista(f)} />
+                </Item>
+              ))}
+              <View style={{ flexDirection: 'row' }}>
+                <Boton titulo={sinLeer.length === 1 ? 'Sacar esta cita' : 'Sacar estas citas'} variante="secundario" chico onPress={() => hacer(() => guardar(sinCitasDe(actual, sinLeer)), 'Citas quitadas')} />
+              </View>
             </Caja>
           ) : null}
           {!presentado && sinVerificar.length > 0 ? (
@@ -420,9 +436,9 @@ export function Escrito({
               ))}
             </Caja>
           ) : null}
-          <Caja titulo={`Normas y fallos citados (${enElTexto.length})`}>
-            {enElTexto.length === 0 ? <TextoSuave>El escrito no cita ninguna fuente del análisis. Revisalo antes de usarlo.</TextoSuave> : null}
-            {enElTexto.map((f) => (
+          <Caja titulo={`Normas y fallos citados (${aLaLista.length})`}>
+            {aLaLista.length === 0 ? <TextoSuave>El escrito no cita ninguna fuente del análisis. Revisalo antes de usarlo.</TextoSuave> : null}
+            {aLaLista.map((f) => (
               <Item key={f.id}>
                 <Enlace texto={nombreConFecha(f)} onPress={() => setVista(f)} />
               </Item>

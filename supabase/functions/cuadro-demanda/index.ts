@@ -18,6 +18,7 @@ import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { armarCuadro, demandaNumerada, documentosDeLaDemanda, partirDemanda, type SalidaDelCuadro } from '../_shared/cuadro.ts';
 import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
 import { bloqueDeDefensas } from '../_shared/defensas.ts';
+import { fueLeida } from '../_shared/fuente-leida.ts';
 import { bloqueDeJurisdiccion, codigoDeJurisdiccion } from '../_shared/jurisdiccion.ts';
 import { bloqueDeRevision, revisionDelProblema } from '../_shared/revision.ts';
 import { avisoDeLectura, documentosParaRedactar, paginasIlegibles } from '../_shared/lectura.ts';
@@ -287,7 +288,7 @@ async function armar(admin: SupabaseClient, claude: Anthropic, problemaId: strin
     }
     const tramos = leida.flatMap((d) => partirDemanda(d.texto!));
     const avisos = demanda.flatMap((d) => avisoDeLectura({ ...d, ilegibles: paginasIlegibles(d.texto) }) ?? []);
-    const lista = (fuentes ?? []).filter((f) => f.decision !== 'descartada');
+    const lista = (fuentes ?? []).filter((f) => f.decision !== 'descartada' && fueLeida(f));
     const otros = documentosParaRedactar(todos.filter((d) => !elegidos.includes(d.id)), LARGO_OTROS);
     const relato = consulta?.relato?.trim();
 

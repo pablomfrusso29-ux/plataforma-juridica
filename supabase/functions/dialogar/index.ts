@@ -38,6 +38,7 @@ import {
   sigueLaCharla,
   type SalidaDialogo,
 } from '../_shared/dialogo-pedido.ts';
+import { fueLeida } from '../_shared/fuente-leida.ts';
 import { documentosParaRedactar } from '../_shared/lectura.ts';
 import { bloqueDeRevision, revisionDelProblema } from '../_shared/revision.ts';
 import { entradaConCache } from '../_shared/uso-con-cache.ts';
@@ -225,7 +226,8 @@ async function leerCaso(admin: SupabaseClient, problemaId: string) {
     p,
     armarCaso,
     respuestas: todas,
-    fuentes: (fuentes ?? []) as Fuente[],
+    fuentes: ((fuentes ?? []) as Fuente[]).filter((f) => f.decision !== 'descartada' && fueLeida(f)),
+    fallosSacados: ((fuentes ?? []) as Fuente[]).filter((f) => f.decision === 'descartada' && f.fuente_tipo === 'fallo').map((f) => f.fuente_id!),
     decididas: bloqueDeDecisiones(p.estrategia, decisiones),
     partes: { estrategia: p.estrategia, riesgos: p.riesgos, contraargumentos: p.contraargumentos } as PartesDelAnalisis,
   };
@@ -271,12 +273,18 @@ async function guardarFuentes(admin: SupabaseClient, fila: Fila, halladas: Await
   const { data: ultima } = await admin.from('problema_fuentes').select('orden').eq('problema_id', fila.problema_id).order('orden', { ascending: false }).limit(1).maybeSingle();
   const base = (ultima?.orden as number | undefined) ?? 0;
   const filas = [...halladas.values()].map((f, i) => ({ ...f, user_id: fila.user_id, problema_id: fila.problema_id, orden: base + i + 1 }));
+  // En los casos viejos, el comentario de un artículo ocupa su clave y la app tiene solo el enlace.
+  const { data: previas, error: errorP } = await admin.from('problema_fuentes').select('clave, texto, regla, pasaje').eq('problema_id', fila.problema_id).in('clave', filas.map((f) => f.clave));
+  if (errorP) throw errorP;
+  const sinLeer = new Set(previas.filter((x) => !fueLeida(x)).map((x) => x.clave as string));
+  const claveDe = (clave: string) => (sinLeer.has(clave) ? `${clave}:texto` : clave);
+  for (const f of filas) f.clave = claveDe(f.clave);
   const { error } = await admin.from('problema_fuentes').upsert(filas, { onConflict: 'problema_id,clave', ignoreDuplicates: true });
   if (error) throw error;
   const { data, error: errorF } = await admin.from('problema_fuentes').select('id, clave, cita, titulo, pagina').eq('problema_id', fila.problema_id).in('clave', filas.map((f) => f.clave));
   if (errorF) throw errorF;
   return new Map([...halladas].flatMap(([marca, f]): [string, FuenteGuardada][] => {
-    const g = data.find((x) => x.clave === f.clave);
+    const g = data.find((x) => x.clave === claveDe(f.clave));
     return g ? [[marca, { id: g.id, cita: (g.cita || g.titulo).trim(), pagina: g.pagina }]] : [];
   }));
 }
@@ -292,7 +300,7 @@ async function hablar(admin: SupabaseClient, claude: Anthropic, id: string, line
     const mismaLectura = ultimo ? turnos.filter((t) => t.charla === ultimo.charla) : [];
     // Lo que se habló en el medio sobre un punto marcado, que no entró en esa lectura.
     const aparte = ultimo ? turnos.slice(turnos.indexOf(ultimo) + 1) : [];
-    const { p, armarCaso, respuestas, fuentes, decididas, partes } = await leerCaso(admin, fila.problema_id);
+    const { p, armarCaso, respuestas, fuentes, fallosSacados, decididas, partes } = await leerCaso(admin, fila.problema_id);
 
     let texto = textoDelAnalisis(partes);
     let usadas: string[] = [];
@@ -326,7 +334,7 @@ async function hablar(admin: SupabaseClient, claude: Anthropic, id: string, line
     } else {
       const caso = await armarCaso();
       pedido = [resumenDeLaCharla(turnos), fila.pedido].filter(Boolean).join('\n\n');
-      const suyas = fuentes.filter((f) => f.decision !== 'descartada' && (fila.escrito_id ? usadas.includes(f.id) : true));
+      const suyas = fuentes.filter((f) => (fila.escrito_id ? usadas.includes(f.id) : true));
       if (punto) {
         parrafos = punto.parrafos;
         const todos = numerarSegun(texto, texto).parrafos;
@@ -363,7 +371,6 @@ async function hablar(admin: SupabaseClient, claude: Anthropic, id: string, line
     ];
     const propios = mensajes.length;
     const signal = AbortSignal.timeout(MS_DEL_PEDIDO);
-    const sacados = fuentes.filter((f) => f.decision === 'descartada' && f.fuente_tipo === 'fallo').map((f) => f.fuente_id!);
     let r: Anthropic.Beta.BetaMessage;
     const uso = { modelo: MODELO as string, tokens_entrada: 0, tokens_salida: 0 };
     for (let ida = 0; ; ida++) {
@@ -397,7 +404,7 @@ async function hablar(admin: SupabaseClient, claude: Anthropic, id: string, line
           content:
             ida === IDAS_A_LA_BIBLIOTECA
               ? 'No se puede buscar más en este mensaje. Contestá con lo que ya tenés y decí qué faltó.'
-              : await usarHerramienta(admin, { usuario: fila.user_id, problemaId: fila.problema_id, jurisdiccion, sacados }, p.name, p.input),
+              : await usarHerramienta(admin, { usuario: fila.user_id, problemaId: fila.problema_id, jurisdiccion, sacados: fallosSacados }, p.name, p.input),
         });
       mensajes.push({ role: 'assistant', content: r.content as Anthropic.Beta.BetaContentBlockParam[] }, { role: 'user', content: resultados });
     }
