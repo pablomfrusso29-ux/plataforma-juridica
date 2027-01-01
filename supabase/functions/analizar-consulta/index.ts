@@ -3095,6 +3095,7 @@ async function candidatasDeFallos(
   const ids = [...new Set(filas.map((f) => f.fallo_id))];
   // Para saber después si un fallo no llegó o si la IA no lo eligió. Son solo números de la Biblioteca.
   console.log('fallos candidatos', ctx.problemaId, halladas.map((x) => x.length).join('+'), `de ${paraRevisar.length}:`, ids.join(' '));
+  console.log('fallos para revisar', ctx.problemaId, paraRevisar.map((e) => e.fallo.fallo_id).join(' '));
   console.log('fallos por voz', ctx.problemaId, porVoz.map((x) => x.length).join('+'), 'elegidos para leer:', sumados.map((e) => e.fallo.fallo_id).filter((id) => ids.includes(id)).join(' ') || 'ninguno');
   const fichas = await fichasDe(admin, ids);
   const desenlaces = await desenlacesDe(admin, ids.filter((id) => !fichas.has(id)));
