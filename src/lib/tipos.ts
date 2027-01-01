@@ -589,6 +589,8 @@ export type MensajeDialogo = {
   /** Por el lugar de cada cambio en la lista. Falta: todavía no decidió. */
   decisiones: Record<string, 'aceptado' | 'descartado'>;
   respuestas_ids: string[];
+  /** Los que encontró en la Biblioteca y resuelven lo que se preguntó. `id` es la fuente del caso. */
+  fallos: { id: string; cita: string; url: string | null; lado: 'a_favor' | 'en_contra'; por_que: string }[];
   modelo: string | null;
   tokens_entrada: number | null;
   tokens_salida: number | null;
