@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { acompanaDemanda, leerCaratula, mismoExpediente, mismoNombre, mismoNumero, movimientoDeCedula, procesoDeLectura, tipoDeCliente, tituloDeCaso, yaAgendado } from './expediente';
+import { acompanaDemanda, leerCaratula, mismoExpediente, mismoNombre, mismoNumero, movimientoDeCedula, partesDeLaCaratula, procesoDeLectura, tipoDeCliente, tituloDeCaso, yaAgendado } from './expediente';
 import { buscarRegla } from '../plazos/reglas';
 import type { LecturaCedula } from './lectura';
 
@@ -82,4 +82,16 @@ test('reconoce que la cédula acompaña una demanda', () => {
   assert.ok(acompanaDemanda(l('Se notifica el primer despacho. Acompaña copia del escrito que promueve demanda contencioso administrativa.')));
   assert.ok(acompanaDemanda(l('Traslado de la demanda y documental.')));
   assert.ok(!acompanaDemanda(l('Se notifica la sentencia que rechaza la demanda.')));
+});
+
+test('las partes salen de la carátula, sin repetir las agregadas a mano', () => {
+  const e = { caratula: 'Organismo Alfa c/ Demandado Beta s/ cobro', rol_cliente: 'actora' as const };
+  const partes = partesDeLaCaratula(e, 'Organismo Alfa', []);
+  assert.deepEqual(partes, [
+    { nombre: 'Organismo Alfa', rol: 'actora', es_cliente: true },
+    { nombre: 'Demandado Beta', rol: 'demandada', es_cliente: false },
+  ]);
+  assert.deepEqual(partesDeLaCaratula({ ...e, rol_cliente: null }, 'BETA, Demandado', []).map((p) => p.es_cliente), [false, true]);
+  assert.deepEqual(partesDeLaCaratula(e, null, [{ nombre: 'Beta Demandado' }]).map((p) => p.nombre), ['Organismo Alfa']);
+  assert.deepEqual(partesDeLaCaratula({ caratula: 'Persona Gamma s/ sumario', rol_cliente: null }, null, []), []);
 });
