@@ -471,7 +471,19 @@ async function hablar(admin: SupabaseClient, claude: Anthropic, id: string, line
     const lectura = punto ? { charla: null } : { charla: sigue ? primero.charla : id, contexto: sigue ? null : contexto, texto_inicial: sigue ? null : texto, pedido_ia: pedido, salida: [...mensajes.slice(propios), { role: 'assistant', content: r.content }] };
     const { error: errorGuardar } = await admin
       .from('problema_dialogo')
-      .update({ estado: 'listo', error: null, respuesta: ponerCitas(s.respuesta, guardadas).trim() || 'Listo.', contradicciones: s.contradicciones.map((x) => x.trim()).filter(Boolean), alcance: s.alcance, cambios, fallos, respuestas_ids, hecho_at: new Date().toISOString(), ...lectura })
+      .update({
+        estado: 'listo',
+        error: null,
+        // La app muestra texto común: los asteriscos quedarían a la vista.
+        respuesta: ponerCitas(s.respuesta, guardadas).replaceAll('**', '').trim() || 'Listo.',
+        contradicciones: s.contradicciones.map((x) => x.trim()).filter(Boolean),
+        alcance: s.alcance,
+        cambios,
+        fallos,
+        respuestas_ids,
+        hecho_at: new Date().toISOString(),
+        ...lectura,
+      })
       .eq('id', id);
     if (errorGuardar) throw errorGuardar;
     // Lo que ya no sirve para seguir ninguna charla no se guarda.
