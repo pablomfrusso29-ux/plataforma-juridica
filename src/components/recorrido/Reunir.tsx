@@ -13,6 +13,7 @@ import { documentosDelProblema, loConsigueElAbogado } from '@/lib/recorrido';
 import type { EstadoFaltaSaber } from '@/lib/respuestas';
 import type { Problema } from '@/lib/tipos';
 
+import { Seccion } from './Guia';
 import { Caja, Negrita, Parrafo } from './piezas';
 import { ControlDelAbogado, PreguntasDePapeles } from './Preguntas';
 
@@ -56,6 +57,7 @@ export function Reunir({
 
   return (
     <>
+      <Seccion de="marcar">
       {listas.length === 0 ? (
         <Caja titulo="Documentos">
           <TextoSuave>{nota ?? 'No surgió ningún documento para pedir.'}</TextoSuave>
@@ -84,6 +86,7 @@ export function Reunir({
           ))}
         </Caja>
       ))}
+      </Seccion>
       {tiene || (nota && listas.length > 0) ? (
         <Caja>
           {tiene ? (
@@ -97,6 +100,7 @@ export function Reunir({
       ) : null}
       {saber ? <PreguntasDePapeles p={p} estado={saber} onSubir={onSubirPapel} recargar={recargar} onError={onError} /> : null}
       {saber ? <ControlDelAbogado p={p} estado={saber} recargar={recargar} onError={onError} /> : null}
+      <Seccion de="pedir">
       <Caja
         titulo="Mensaje para el cliente"
         detalle={
@@ -110,6 +114,7 @@ export function Reunir({
           {preguntas ? <Boton titulo="Ver las preguntas" variante="suave" chico onPress={onVerPreguntas} /> : null}
         </View>
       </Caja>
+      </Seccion>
     </>
   );
 }

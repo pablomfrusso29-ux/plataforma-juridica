@@ -817,6 +817,16 @@ botón destacado con lo que sigue. Las reglas están en `src/lib/recorrido.ts`
 - `consultas.relato_at` permite avisar que el relato cambió después del análisis.
 - «Estrategia» suma escritos o tareas que el análisis no propuso.
 
+La guía del paso (`src/components/recorrido/Guia.tsx`, reglas en
+`src/lib/guia-del-paso.ts`) lista las partes de cada paso, cuál sigue y cuál es
+optativa: en la computadora va arriba de la columna del caso y en el celular en un
+renglón que se abre. Cada parte de la pantalla va dentro de una `Seccion`, y la guía
+la lleva a la vista. La barra de abajo dice qué toca ahora. Si el caso lleva
+alimentos y algo más, «Evaluar» abre con las dos demandas elegidas
+(`caminoConLasDos`). En «Actuar», los escritos vigentes van separados de los
+reemplazados (`Borradores.tsx`). No lleva migración ni cambios en el servidor.
+Capturas, con un caso inventado, en `docs/capturas/guia-del-paso/`.
+
 En el Análisis, los apartados van en una tira y el documento de la fuente se ve al
 lado desde 1000 px; en celular se abre encima.
 

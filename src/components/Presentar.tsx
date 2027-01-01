@@ -29,6 +29,7 @@ export function Presentar({
   paso = null,
   faltan,
   boton = 'Marcar como presentado',
+  variante = 'secundario',
   antes,
   onCambio,
 }: {
@@ -45,6 +46,7 @@ export function Presentar({
   /** Cuántas marcas «[completar: …]» quedan en el texto. */
   faltan: number;
   boton?: string;
+  variante?: 'secundario' | 'exito';
   /** Guarda lo que falte del texto antes de marcarlo. */
   antes: () => Promise<void>;
   onCambio: () => Promise<void>;
@@ -97,7 +99,7 @@ export function Presentar({
   if (!datos) {
     return (
       <View style={{ gap: 6, alignItems: 'flex-start' }}>
-        <Boton titulo={boton} variante="secundario" chico cargando={abriendo} onPress={abrir} />
+        <Boton titulo={boton} variante={variante} chico cargando={abriendo} onPress={abrir} />
         {error ? <Aviso texto={error} /> : null}
       </View>
     );

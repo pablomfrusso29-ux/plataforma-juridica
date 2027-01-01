@@ -9,7 +9,7 @@ import { normasDeBase } from '../../supabase/functions/_shared/normas-de-base';
 import { COMO_SIEMPRE } from './como-se-hace';
 import { controlarEscrito } from './control-escrito';
 import { indicacionesDelEscrito } from './pedido-escrito';
-import { conReclamos, demandasDelCaso, escritosALaVista, montosDelEscrito, REEMBOLSO, repartoDelEscrito } from './reclamos';
+import { caminoConLasDos, conReclamos, demandasDelCaso, escritosALaVista, montosDelEscrito, REEMBOLSO, repartoDelEscrito } from './reclamos';
 import { gastoDeEscrito } from './saldoIA';
 import type { Problema } from './tipos';
 
@@ -51,6 +51,21 @@ test('si el paso pide solo los alimentos, el reembolso queda con los otros recla
   assert.deepEqual(uno(['Alimentos', 'Compensación económica', 'Uso de la vivienda'])!.no, []);
   assert.deepEqual(uno(['Alimentos'], { hechos: 'Los cónyuges se separaron.' })!.no, ['Compensación económica', 'Uso de la vivienda']);
   assert.deepEqual(uno(['Alimentos'], { reclamos: lista('Alimentos', 'Reembolso de gastos') })!.no, ['Reembolso de gastos']);
+});
+
+test('las dos demandas vienen elegidas aunque el primer paso sea solo de alimentos', () => {
+  const paso = (titulo: string, escrito: string | null, ...reclamos: string[]) => ({ paso: titulo, escrito, reclamos });
+  const primero = { escrito: 'demanda', paso: 'Pedir alimentos' };
+  const con = (...estrategia: ReturnType<typeof paso>[]) => caminoConLasDos(p({ estrategia }), primero, HOY) as { reclamos?: string[] };
+  const alimentos = paso('Pedir alimentos', 'demanda', 'Alimentos');
+  const todos = ['Alimentos', 'Compensación económica', 'Uso de la vivienda'];
+  assert.deepEqual(con(alimentos, paso('Demandar', 'demanda', 'Compensación económica', 'Uso de la vivienda')).reclamos, todos);
+  // Sin escrito dicho, va en la demanda; si el análisis propuso intimar antes, no.
+  assert.deepEqual(con(alimentos).reclamos, todos);
+  assert.deepEqual(con(alimentos, paso('Intimar', 'carta-documento', 'Compensación económica')).reclamos, ['Alimentos', 'Uso de la vivienda']);
+  // Sin nada que separar, el camino queda como estaba.
+  assert.equal(con(alimentos, paso('Intimar', 'carta-documento', 'Compensación económica', 'Uso de la vivienda')), primero);
+  assert.deepEqual(caminoConLasDos(p(), { escrito: 'carta-documento', paso: 'Intimar' }, HOY), { escrito: 'carta-documento', paso: 'Intimar' });
 });
 
 const indicaciones = (i: 0 | 1) => indicacionesDelEscrito({ titulo: 'Ruptura', materia: 'Familia', contraargumentos: [] }, 'demanda', conReclamos(COMO_SIEMPRE, salen()![i]));
