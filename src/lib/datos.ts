@@ -1256,7 +1256,12 @@ export async function actualizarFuente(id: string, datos: Partial<DatosFuente> &
   o(await supabase.from('fuentes').update(datos).eq('id', id).select('id'));
 }
 
-export async function borrarFuente(id: string) {
+export async function borrarFuente(id: string, archivo?: string | null) {
+  // Primero el PDF: si eso falla, la fuente sigue y se puede volver a intentar.
+  if (archivo) {
+    const r = await supabase.storage.from('mis-fuentes').remove([archivo]);
+    if (r.error) throw new Error(r.error.message);
+  }
   o(await supabase.from('fuentes').delete().eq('id', id).select('id'));
 }
 
@@ -1759,7 +1764,7 @@ export async function borrarVencimiento(id: string) {
 
 export type ArchivoAdjunto = { uri: string; name: string; mimeType: string | null; size: number | null };
 
-function nombreSeguro(nombre: string) {
+export function nombreSeguro(nombre: string) {
   return nombre.normalize('NFD').replace(/[^\w.-]+/g, '_').slice(-120);
 }
 

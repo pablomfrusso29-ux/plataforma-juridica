@@ -9,6 +9,7 @@ import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 
 import { dondeLeer, modoVisor, nombreCorto, paginaDe, partirPorPasaje, urlParaVisor } from '@/lib/citas';
 import { useCopiaDelFallo } from '@/lib/copiaFallo';
+import { usePdfPropio } from '@/lib/faltantes';
 import { citaParaCopiar, porQueAplica, rutaFicha } from '@/lib/tablero';
 import { NOMBRE_POSICION, type FuenteProblema } from '@/lib/tipos';
 
@@ -88,6 +89,7 @@ export function PanelDocumento({
   const pagina = f.pagina ?? paginaDe(f.url);
   // Solo en la web, donde se lee al lado de la cita.
   const copia = useCopiaDelFallo(web && f.fuente_tipo === 'fallo' ? `${f.fuente_id}.pdf` : null);
+  const propio = usePdfPropio(f);
   const ficha = rutaFicha(f);
   const donde = dondeLeer(f);
   const urlOriginal = modo.tipo === 'embebido' || modo.tipo === 'externo' ? modo.url : f.url;
@@ -139,6 +141,7 @@ export function PanelDocumento({
             }}
           />
         </View>
+        {propio.url && !web ? <Boton titulo="Abrir el PDF que subiste" chico onPress={() => abrir(propio.url!)} /> : null}
         {acciones}
         {aviso ? <TextoSuave chico>{aviso}</TextoSuave> : null}
       </View>
@@ -163,9 +166,9 @@ export function PanelDocumento({
       </View>
 
       {/* El documento */}
-      {copia.cargando ? (
+      {copia.cargando || propio.cargando ? (
         <View style={{ padding: 14 }}>
-          <TextoSuave>Abriendo el fallo…</TextoSuave>
+          <TextoSuave>Abriendo el documento…</TextoSuave>
         </View>
       ) : copia.url ? (
         <View style={{ flex: 1, padding: 14, gap: 8, minHeight: 560 }}>
@@ -175,11 +178,16 @@ export function PanelDocumento({
             cotejar con la fuente oficial, tocá «Abrir el original».
           </TextoSuave>
         </View>
+      ) : propio.url && web ? (
+        <View style={{ flex: 1, padding: 14, gap: 8, minHeight: 560 }}>
+          <VisorDocumento key={propio.url} url={`${propio.url}#${pagina ? `page=${pagina}&` : ''}navpanes=0&view=FitH`} />
+          <TextoSuave chico>El PDF que subiste{pagina ? `, abierto en la p. ${pagina}` : ''}. Lo ve solo tu cuenta.</TextoSuave>
+        </View>
       ) : modo.tipo === 'texto' ? (
         <View style={{ padding: 14, gap: 8 }}>
           <TextoConMarca texto={modo.texto} pasaje={f.pasaje} />
           <TextoSuave chico>
-            {f.origen === 'ccyc' ? 'Texto oficial del artículo.' : f.fuente_tipo === 'fallo' ? 'La parte del fallo donde está el pasaje. El fallo entero está en «Ver ficha».' : 'Texto de la Biblioteca.'}
+            {f.origen === 'ccyc' ? 'Texto oficial del artículo.' : f.origen === 'propia' ? 'Lo que anotaste de esta fuente.' : f.fuente_tipo === 'fallo' ? 'La parte del fallo donde está el pasaje. El fallo entero está en «Ver ficha».' : 'Texto de la Biblioteca.'}
             {f.pasaje ? ' El resaltado amarillo es agregado.' : ''}
           </TextoSuave>
         </View>
