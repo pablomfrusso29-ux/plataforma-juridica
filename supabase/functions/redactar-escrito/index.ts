@@ -32,7 +32,7 @@ import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
 import { bloqueDeEstrategia, reclamosAparte, reclamosDelEscrito } from '../_shared/estrategia-del-escrito.ts';
 import { avisoDeNormasDeBase, bloqueDeNormasDeBase, normasDeBase, type NormaDeBase } from '../_shared/normas-de-base.ts';
 import { articulosDeCautelar, bloqueDeFamilia } from '../_shared/demanda-de-familia.ts';
-import { bloqueDeFallos, EMPIEZA_LO_RESUELTO, loResuelto, paginaDeLaCita, type Resuelto } from '../_shared/fallos-a-favor.ts';
+import { avisoDeHijoMayor, bloqueDeFallos, EMPIEZA_LO_RESUELTO, loResuelto, paginaDeLaCita, type Resuelto } from '../_shared/fallos-a-favor.ts';
 import { ARTICULO_DE_HABILITACION, bloqueDeFeria } from '../_shared/feria.ts';
 import { bloqueDeDefensas, llevaDefensas } from '../_shared/defensas.ts';
 import { MODELO_DE_ESCRITOS } from '../_shared/modelo-de-escritos.ts';
@@ -934,7 +934,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
         titulo: (previo ? e.titulo : s.titulo.trim()) || tipo.titulo,
         texto: definitivo,
         // Lo que no se leyó va primero: puede cambiar todo lo demás.
-        faltantes: [...[avisoDeIncompleto(incompleto) ?? []].flat(), ...documentos.avisos, ...avisosDeRevision(revision), ...(cuadro ? avisosDelCuadro(cuadro.cuadro, cuadro.cambios, contestados) : []), ...s.faltantes.map((x) => sacarMarcas(resolverCitas(x.trim(), lista).texto).texto).filter((x) => x.length > 5), ...avisoDeNormasDeBase(deBase, articulosCitados), ...avisosAntes, ...resto.desconocidas.map(avisoDeCita)],
+        faltantes: [...[avisoDeIncompleto(incompleto) ?? []].flat(), ...documentos.avisos, ...avisosDeRevision(revision), ...(cuadro ? avisosDelCuadro(cuadro.cuadro, cuadro.cambios, contestados) : []), ...s.faltantes.map((x) => sacarMarcas(resolverCitas(x.trim(), lista).texto).texto).filter((x) => x.length > 5), ...avisoDeNormasDeBase(deBase, articulosCitados), ...avisoDeHijoMayor(lista.filter((f) => f.clase === 'Fallos' && citadas.has(f.id)), definitivo), ...avisosAntes, ...resto.desconocidas.map(avisoDeCita)],
         fuentes_ids: usadas,
         estado: 'listo',
         error: null,

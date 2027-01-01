@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { avisoDeFallosSinUsar, bloqueDeFallos, fallosAFavor, fallosSinUsar, loResuelto, paginaDeLaCita } from '../../supabase/functions/_shared/fallos-a-favor';
+import { avisoDeFallosSinUsar, avisoDeHijoMayor, bloqueDeFallos, fallosAFavor, fallosSinUsar, loResuelto, paginaDeLaCita } from '../../supabase/functions/_shared/fallos-a-favor';
 
 // Fallos inventados.
 const f = (id: string, titulo: string, por_que: string, extra = {}) => ({ id, fuente_id: id, clase: 'Fallos', posicion: 'a_favor', titulo, por_que, pasaje: 'pasaje', decision: null, ...extra });
@@ -57,4 +57,12 @@ test('la cita lleva la página donde está lo que se afirma', () => {
   assert.equal(paginaDeLaCita(x, null, 'Sostuvo que "se fijó una cuota para el hijo" '), 'p. 5');
   assert.equal(paginaDeLaCita(x, null, 'La Cámara confirmó la cuota. El desequilibrio se prueba '), 'p. 5');
   assert.equal(paginaDeLaCita({ pagina: 5 }, null, 'La Cámara confirmó '), 'p. 5');
+});
+
+test('si el fallo es de hijos mayores y el caso es de un niño, lo dice', () => {
+  const f = { clase: 'Fallos', posicion: 'a_favor', titulo: 'A. B. c/ C. D. s/ Vivienda', cita: 'Juzgado de prueba, «A. B. c/ C. D.», 1/2/2023', por_que: 'Rechazó el canon.', resuelto: { pagina: 9, texto: 'Atribuir la vivienda hasta los 25 años (art. 663)' } };
+  const texto = (extra: string) => `Vivo con un niño de 7 años.\nUn juzgado rechazó el canon (Juzgado de prueba, "A. B. c/ C. D.", 1/2/2023, p. 9).${extra}`;
+  assert.match(avisoDeHijoMayor([f], texto(''))[0], /art\. 663/);
+  assert.deepEqual(avisoDeHijoMayor([f], texto(' Allí las hijas eran mayores de edad.')), []);
+  assert.deepEqual(avisoDeHijoMayor([{ ...f, resuelto: { pagina: 9, texto: 'Tras 25 años de matrimonio' } }], texto('')), []);
 });

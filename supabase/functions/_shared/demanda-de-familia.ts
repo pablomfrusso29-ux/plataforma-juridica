@@ -36,6 +36,7 @@ const ALIMENTOS_TDF = `- Pedí también, en el objeto, en un punto y en el petit
 const REEMBOLSO = `Reembolso de lo gastado en el hijo.
 - Lo reclama el progenitor que pagó, por derecho propio y no en representación del hijo. Pedilo solo si los hechos muestran que pagó esos gastos desde la separación; si no surge, no lo pidas y avisalo en faltantes con «Confirmá: ».
 - Es solo la parte del otro, desde la separación hasta la demanda de alimentos o la intimación fehaciente, menos lo que pagó. Mostrá la cuenta que trae el caso, o poné [completar: cuenta del reembolso]. Los importes se copian como vienen; si se pide una suma redondeada, decilo al lado: «que se redondea en».
+- Ofrecé comprobantes solo de los rubros cargados: si no incluyen la vivienda, no nombres «la parte de la casa», aunque figure así en los papeles recibidos.
 - ${SEGUN_LA_PRUEBA}`;
 
 const SOLO_ALIMENTOS = `Los alimentos van solos en este escrito, porque no se acumulan a otra pretensión (art. 543). Decilo en una oración, junto con el trámite que corresponde, y que lo demás se reclama por separado sin renunciar a nada. No pidas el uso de la vivienda, la compensación ni ningún otro reclamo, tampoco provisorios. En los hechos contá solo lo que sirve a los alimentos.`;

@@ -666,6 +666,11 @@ En «Actuar», el abogado puede pedir que la IA lea el escrito terminado como si
 - «Antes de firmar» nombra los que no se citaron ni se explicaron. Si se eligió no citar fallos, no avisa.
 - **Para publicar: `redactar-escrito` y después la app.** Pruebas: `npm run test:tablero`.
 
+## Cuota, reembolso y fallos de hijos mayores
+
+- `partesDistintas` y `pagoMasDeLoQueGana` (`src/lib/estimado.ts`) avisan si la cuota y el reembolso cargan partes distintas del gasto, y si el cliente dice haber pagado más de lo que gana. En la demanda queda un `[completar: …]` con qué lo pagó.
+- `avisoDeHijoMayor` (`_shared/fallos-a-favor.ts`) avisa si se cita un fallo del art. 663 (hijo mayor que estudia) en el caso de un niño sin decirlo.
+
 ## La página de cada cita de un fallo
 
 La página que se guarda de un fallo es la del pasaje que se copió. Lo que el fallo resolvió casi siempre está en otra, así que `redactar-escrito` lee también las últimas páginas y le pasa a la IA «Cómo terminó», con su número (`_shared/fallos-a-favor.ts`, `loResuelto`). La IA cita con `[[F3]]` (la del pasaje), `[[F3 p. 9]]` (la de lo resuelto) o `[[F3 sin página]]` (lo que sale solo de la explicación). El servidor no deja salir una página que no se haya leído. Si la oración cuenta qué resolvió y la marca vino sola, la cita lleva las dos páginas. `src/lib/citas-cortas.ts` reconoce la cita de un fallo con cualquiera de esas formas.
