@@ -33,6 +33,7 @@ import { bloqueDeEstrategia, reclamosAparte, reclamosDelEscrito } from '../_shar
 import { guiasDelTipo } from '../_shared/tipos-de-demanda.ts';
 import { avisoDeNormasDeBase, bloqueDeNormasDeBase, normasDeBase, type NormaDeBase } from '../_shared/normas-de-base.ts';
 import { articulosDeCautelar, bloqueDeFamilia } from '../_shared/demanda-de-familia.ts';
+import { bloqueDeEntrevistas } from '../_shared/entrevistas.ts';
 import { avisoDeHijoMayor, bloqueDeFallos, EMPIEZA_LO_RESUELTO, loResuelto, paginaDeLaCita, type Resuelto } from '../_shared/fallos-a-favor.ts';
 import { ARTICULO_DE_HABILITACION, bloqueDeFeria } from '../_shared/feria.ts';
 import { bloqueDeDefensas, llevaDefensas } from '../_shared/defensas.ts';
@@ -402,7 +403,7 @@ Reglas que no se negocian:
 - Usá solo los hechos que te paso. Si falta un dato necesario (nombres, domicilios, número de expediente, fechas, montos, órgano), escribí [completar: qué falta] en su lugar. Nunca inventes datos.
 - Si hay <respuestas_del_abogado>, son hechos averiguados después de la consulta: valen más que el relato si se contradicen. Lo que dijo el cliente se afirma como su versión; lo que contó otra persona no va como un hecho probado.
 - Si hay <revision_del_abogado>, es lo último que resolvió y manda sobre todo lo demás, también sobre el cuadro de la demanda. Lo que figura SIN DECIDIR no se afirma, no se niega y no se usa como argumento: va una marca, por ejemplo [completar: si la empresa recibió los telegramas, y cuándo].
-- Antes de poner una marca, buscá el dato en los hechos, en el relato y en las respuestas: si está, usalo. La ciudad donde alguien vive, vivió o trabaja, en qué trabaja cada uno y qué tareas hacía suelen estar dichos al pasar. De la ciudad sale el distrito judicial. Si solo falta una parte, la marca pide esa parte: «trabaja en una fábrica, [completar: nombre del empleador del demandado]». Si una respuesta dice que algo no se hizo o no existe, no va una marca para pedirlo: contá que no se hizo si sirve al planteo, o no lo nombres y avisalo en faltantes si perjudica.
+- Antes de poner una marca, buscá el dato en los hechos, en el relato, en <entrevista> y en las respuestas: si está, usalo. La entrevista es una transcripción automática: puede equivocar una palabra o juntar lo que dijeron dos personas. Si un dato se entiende mal o se contradice, va la marca y se avisa en faltantes. Las respuestas del abogado valen más. Lo que el cliente dijo en su contra no va en el escrito: va en faltantes. La ciudad donde alguien vive, vivió o trabaja, en qué trabaja cada uno y qué tareas hacía suelen estar dichos al pasar. De la ciudad sale el distrito judicial. Si solo falta una parte, la marca pide esa parte: «trabaja en una fábrica, [completar: nombre del empleador del demandado]». Si una respuesta dice que algo no se hizo o no existe, no va una marca para pedirlo: contá que no se hizo si sirve al planteo, o no lo nombres y avisalo en faltantes si perjudica.
 - Lo que nadie sabe no se afirma. Si una respuesta dice «no se pudo saber», o un hecho que favorece al cliente no surge del relato, de una respuesta ni de un documento, no lo escribas como ocurrido ni digas que se acompaña su prueba: poné la marca en lugar del hecho, y en faltantes explicá qué se pierde si no se prueba. Lo que el cliente sostuvo en una carta se cuenta como lo que dijo en esa carta. Vale para todo el escrito, también para las defensas, la buena fe y el cierre.
 - La marca reemplaza al hecho, nunca lo acompaña: si al borrarla queda una frase que lo da por ocurrido, está mal escrita. Mal: «El aviso fue dado en tiempo y forma [completar: confirmar la constancia]». Bien: «[completar: fecha y medio del aviso, si se dio y hay constancia]». Vale igual para los pasos previos al juicio, como la mediación, una intimación o un reclamo administrativo: si el caso no dice que se hizo, no digas que se presentó, que terminó ni que se acompaña su constancia. Mal: «El formulario fue presentado el [completar: fecha]». Bien: «[completar: si se hizo la mediación, cuándo se presentó el formulario y cómo terminó]». Ninguna marca empieza con «confirmar» o «verificar»: lo que hay que confirmar va en faltantes.
 - Si el cliente dice que algo se hizo, pero de palabra o sin constancia, contá solo que se hizo, sin sumarle fecha, plazo, forma ni respaldo que nadie dijo («en tiempo y forma», «debidamente», «según surge de los recibos»), y avisá en faltantes que no hay constancia. Que se haya pagado, depositado, entregado o avisado algo no se deduce de que correspondía hacerlo.
@@ -509,6 +510,12 @@ const LARGO_ARTICULO = 1300;
 /** Los del Código van enteros: el 526 dice al final que la decisión se inscribe. */
 const LARGO_CCYC = 2600;
 const LARGO_RELATO = 6000;
+
+async function entrevistasDe(admin: SupabaseClient, consultaId: string) {
+  const { data, error } = await admin.from('entrevistas').select('tipo_audio, fecha_entrevista, transcripcion').eq('consulta_id', consultaId).eq('estado', 'lista').order('fecha_entrevista');
+  if (error) throw error;
+  return data ?? [];
+}
 
 /** La liquidación viaja al final de las indicaciones, así la tiene también la corrida que sigue. */
 const CON_LIQUIDACION = /\n*<liquidacion>\n([\s\S]*?)\n<\/liquidacion>$/;
@@ -730,7 +737,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       .single();
     if (errorP || !p) throw errorP ?? new Error('problema');
     const consulta = p.consultas as unknown as { relato: string | null; fecha: string; caso_id: string | null; clientes: { tipo: string } | null } | null;
-    const [{ data: todas, error: errorF }, { data: docs, error: errorD }, respuestas, vigentes, jurisdiccion, vencimientos, cuadro] = await Promise.all([
+    const [{ data: todas, error: errorF }, { data: docs, error: errorD }, respuestas, vigentes, jurisdiccion, vencimientos, cuadro, audios] = await Promise.all([
       admin
         .from('problema_fuentes')
         .select('id, clave, clase, cita, titulo, pagina, pasaje, por_que, posicion, regla, texto, decision, fuente_id, orden')
@@ -742,12 +749,15 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       jurisdiccionDelProblema(admin, e.problema_id),
       vencimientosDelCaso(admin, consulta?.caso_id),
       cuadroDelProblema(admin, e.problema_id, e.tipo),
+      entrevistasDe(admin, p.consulta_id),
     ]);
     if (errorF ?? errorD) throw errorF ?? errorD;
     const revision = await revisionDelProblema(admin, e.problema_id, respuestas);
     const documentos = documentosParaRedactar(docs ?? []);
     const relato = consulta?.relato?.trim() ?? '';
     if (relato.length > LARGO_RELATO) documentos.avisos.push(`Para redactar se leyó solo el comienzo de tu relato, unos ${LARGO_RELATO.toLocaleString('es-AR')} caracteres de ${relato.length.toLocaleString('es-AR')}. Controlá que el escrito cuente lo que sigue.`);
+    const entrevistas = bloqueDeEntrevistas(audios);
+    if (entrevistas.aviso) documentos.avisos.push(entrevistas.aviso);
     const deLaMateria = guiasDelTipo(vigentes, p).map((g) => guiaPara(g, jurisdiccion));
     const guias = e.tipo === 'demanda' && consulta?.clientes?.tipo !== 'empresa' ? deLaMateria.map(sinParteDelEmpleador) : deLaMateria;
     const fuentes = (todas ?? []) as (Fuente & { decision: string | null; fuente_id: string | null; orden: number | null })[];
@@ -824,6 +834,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       propio(indicaciones && `<indicaciones_del_abogado>\n${indicaciones}\n</indicaciones_del_abogado>`),
       propio(liquidacion && `<liquidacion>\n${liquidacion}\n</liquidacion>`),
       comun(relato && `<relato>\n${recortar(relato, LARGO_RELATO)}\n</relato>`),
+      comun(entrevistas.bloque),
       ...documentos.bloques.map((texto) => comun(texto)),
       comun(jurisdiccion !== 'tdf' && guias.length > 0 && AVISO_GUIA_NACIONAL),
       comun(bloqueDeGuias(guias)),

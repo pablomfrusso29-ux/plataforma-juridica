@@ -1074,6 +1074,7 @@ export default function RecorridoDelCaso() {
             ahora={ahora}
             papeles={papeles}
             texto={textoRelato}
+            contado={contado}
             onTexto={setRelato}
             onGuardarTexto={() => intentar(guardarRelato)}
             hayMaterial={hayMaterial}
