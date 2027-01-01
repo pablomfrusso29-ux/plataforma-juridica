@@ -151,6 +151,8 @@ export type Expediente = {
   fecha_inicio: string | null;
   /** Para la caducidad de instancia (solo judiciales). */
   tipo_proceso: TipoProceso | null;
+  /** El abogado confirmó que se ejecuta una sentencia, diga lo que diga la carátula. No viene si la base todavía no tiene la migración. */
+  ejecucion_sentencia?: boolean;
   instancia: Instancia;
   /** Quién inició lo que se tramita; nulo si surge del rol del cliente. */
   promovio: Promotor | null;

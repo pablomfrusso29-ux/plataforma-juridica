@@ -5,7 +5,7 @@ import { PreguntaImpulso } from '@/components/Movimientos';
 import { color, radio, rotuloChico, sombra } from '@/components/tema';
 import { Boton, Etiqueta, TextoSuave, useEscritorio } from '@/components/ui';
 import { formatoCorto } from '@/lib/fechas';
-import { NOMBRE_TIPO_PROCESO } from '@/lib/plazos/caducidad';
+import { NOMBRE_TIPO_PROCESO, procesoParaCaducidad } from '@/lib/plazos/caducidad';
 import { NOMBRE_JURISDICCION } from '@/lib/portales/portales';
 import { NOMBRE_LUZ, type FilaDeSeguimiento } from '@/lib/seguimiento';
 import { NOMBRE_ROL } from '@/lib/tipos';
@@ -108,6 +108,7 @@ function Semaforo({ fila: { juicio: j, estado: e, s }, onDialogo }: { fila: Fila
 function Juicio({ fila: { juicio: j, estado: e, ultimo }, onImpulso }: { fila: FilaDeSeguimiento; onImpulso: (movimientoId: string, impulsa: boolean) => Promise<void> }) {
   const dudas = e?.clase === 'corre' || e?.clase === 'falta' ? e.sinConfirmar : [];
   const duda = dudas[0];
+  const proceso = procesoParaCaducidad(j);
   return (
     <>
       <Pressable accessibilityRole="link" accessibilityHint="Abre la ficha del expediente" onPress={() => irALaFicha(j)}>
@@ -116,7 +117,7 @@ function Juicio({ fila: { juicio: j, estado: e, ultimo }, onImpulso }: { fila: F
       <TextoSuave chico>{[j.numero && `Exp. ${j.numero}`, j.organismo].filter(Boolean).join(' · ') || 'Sin número ni juzgado cargados'}</TextoSuave>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         <Etiqueta texto={NOMBRE_JURISDICCION[j.jurisdiccion]} />
-        {j.tipo_proceso ? <Etiqueta texto={NOMBRE_TIPO_PROCESO[j.tipo_proceso].replace(/ \(.*\)$/, '')} /> : null}
+        {proceso ? <Etiqueta texto={NOMBRE_TIPO_PROCESO[proceso].replace(/ \(.*\)$/, '')} /> : null}
         {j.rol_cliente ? <Etiqueta texto={`Cliente: ${NOMBRE_ROL[j.rol_cliente]}`} /> : null}
       </View>
       {j.casos.clientes ? <TextoSuave chico>{[j.casos.clientes.nombre, j.casos.titulo].filter(Boolean).join(' · ')}</TextoSuave> : null}

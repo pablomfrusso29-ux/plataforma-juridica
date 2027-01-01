@@ -7,6 +7,7 @@ import {
   NOMBRE_INSTANCIA,
   NOMBRE_TIPO_PROCESO,
   reglaDeCaducidad,
+  siFueraEjecucion,
   sumarMeses,
   valoresParaEscrito,
   type Corre,
@@ -48,6 +49,48 @@ describe('plazo según el proceso', () => {
     assert.deepEqual(plazo('ejecucion_fiscal', 'primera'), ['no corre', 'Ley 1075 (TDF), art. 134']);
     assert.deepEqual(plazo('amparo', 'primera'), ['30 días', 'Ley 1496 (TDF), art. 19']);
     assert.match(plazo('contencioso', 'primera')[1], /326\.1, aplicable por art\. 66 Ley 133/);
+  });
+});
+
+describe('confirmar que es ejecución de sentencia', () => {
+  const pregunta = (d: Partial<DatosCaducidad>, hoy = '2027-09-01') => {
+    const datos = { ...base, ...d };
+    return siFueraEjecucion(datos, calcularCaducidad(datos, hoy))?.fuente.norma ?? null;
+  };
+
+  it('mientras no se confirma la alerta sigue; al confirmar se apaga y al deshacer vuelve', () => {
+    const d: DatosCaducidad = { ...base, tipo_proceso: 'ejecutivo' };
+    const alerta = (x: DatosCaducidad) => alertaDeCaducidad(calcularCaducidad(x, '2027-09-01'), '2027-09-01')?.titulo ?? null;
+    assert.equal(alerta(d), 'Mové el expediente');
+    const e = calcularCaducidad({ ...d, ejecucion_sentencia: true }, '2027-09-01');
+    assert.equal(e.clase === 'no_corre' && e.fuente.norma, 'Ley 147 (TDF), art. 329.1');
+    assert.equal(alerta({ ...d, ejecucion_sentencia: true }), null);
+    assert.equal(alerta({ ...d, ejecucion_sentencia: false }), 'Mové el expediente');
+  });
+
+  it('pregunta en todos los procesos, con la norma de cada jurisdicción', () => {
+    for (const tipo_proceso of ['ordinario', 'sumario', 'sumarisimo', 'ejecutivo', 'ejecucion_especial', 'contencioso', 'amparo'] as const) {
+      assert.equal(pregunta({ tipo_proceso }), 'Ley 147 (TDF), art. 329.1', tipo_proceso);
+    }
+    const norma = (jurisdiccion: DatosCaducidad['jurisdiccion']) => pregunta({ tipo_proceso: 'ejecutivo', jurisdiccion });
+    assert.equal(norma('nacion'), 'CPCCN, art. 313, inc. 1');
+    assert.equal(norma('pba'), 'CPCC (PBA), Decreto-Ley 7425/68, art. 313, inc. 1');
+    assert.equal(norma('caba'), 'Ley 189 (CABA), art. 265, inc. 1');
+    assert.equal(norma('cordoba'), 'Ley 8465 (Córdoba), art. 342, inc. 1');
+    assert.equal(norma('mendoza'), 'Ley 9001 (Mendoza), art. 78.II');
+  });
+
+  it('no pregunta donde la norma ya excluye la caducidad, ni si ya se sabe o falta el tipo', () => {
+    for (const tipo_proceso of ['laboral', 'ejecucion_fiscal', 'voluntario', 'ejecucion_sentencia', null] as const) assert.equal(pregunta({ tipo_proceso }), null);
+    assert.equal(pregunta({ tipo_proceso: 'ejecutivo', ejecucion_sentencia: true }), null);
+    // Donde la exclusión está sin confirmar, sí.
+    assert.ok(pregunta({ tipo_proceso: 'laboral', jurisdiccion: 'pba' }));
+  });
+
+  it('en un incidente la ejecución no apaga la caducidad: no pregunta y el plazo sigue', () => {
+    const d = { tipo_proceso: 'ejecutivo', instancia: 'incidente', promovio: 'cliente', movimientos: [mov('2027-02-10', true)] } as const;
+    assert.equal(pregunta({ ...d, movimientos: [...d.movimientos] }), null);
+    assert.equal(corre({ ...d, movimientos: [...d.movimientos], ejecucion_sentencia: true }).plazo, 'tres meses');
   });
 });
 
