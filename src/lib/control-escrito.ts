@@ -1,6 +1,7 @@
 // Lo que la app controla de un escrito antes de que el abogado lo firme. Son
 // reglas fijas sobre el texto: avisan qué mirar y no cambian nada. Que no haya
 // avisos no quiere decir que el escrito esté bien.
+import { CANASTA_MAS_ALTA, comidaDeMas } from './canasta';
 import { feriaJudicial } from './plazos/calendario';
 import { pendientesDelTexto } from './escritos/completar';
 import { leerNumero, pesos, type Liquidacion } from './liquidacion';
@@ -244,7 +245,8 @@ const PEDIDOS: [string, RegExp][] = [
 
 /** Cada pretensión tiene que estar en el objeto y en el petitorio. También mira la suma y los capítulos que la fundan. */
 function pedidosSueltos(texto: string): string[] {
-  const [objeto, petitorio] = [capituloDe(texto, /\bobjeto\b/), capituloDe(texto, /\bpetitorio\b|\bpetitum\b/)].map((x) => x && llano(x));
+  // Lo que se nombra solo para decir que va en otra demanda no se pide acá.
+  const [objeto, petitorio] = [loQuePide(texto), llano(capituloDe(texto, /\bpetitorio\b|\bpetitum\b/) ?? '')];
   if (!objeto || !petitorio) return [];
   const primero = texto.trimStart().split('\n')[0];
   const suma = primero === primero.toUpperCase() ? llano(primero) : '';
@@ -282,7 +284,7 @@ function aportesProvinciales(todo: string): string[] {
 
 /** Ley provincial 162: el art. 13, inc. i, exime lo de familia que no es patrimonial, y la compensación lo es. */
 function tasaDeLaCompensacion(texto: string, todo: string): string[] {
-  if (!EN_TIERRA_DEL_FUEGO.test(todo) || !/compensacion economica/.test(llano(capituloDe(texto, /\bobjeto\b/) ?? ''))) return [];
+  if (!EN_TIERRA_DEL_FUEGO.test(todo) || !/compensacion economica/.test(loQuePide(texto))) return [];
   if (/beneficio de litigar sin gastos/.test(todo)) return [];
   const frases = todo.split(/[.;\n](?=\s|$)/).filter((x) => /\btasa\b/.test(x));
   // Ya separa lo que paga de lo que no.
@@ -413,6 +415,20 @@ function sinHabilitarFeria(texto: string, todo: string, hoy: string): string[] {
   return ['Hoy es feria judicial y el escrito pide medidas urgentes sin pedir que se habilite la feria. Si lo vas a presentar ahora, sumalo al objeto y al petitorio, con lo que se pierde si se espera.'];
 }
 
+/** La comida sola pasa la canasta de crianza más alta. Con varios hijos no se sabe cuánto va a cada uno. */
+function comidaQueNoCierra(todo: string): string[] {
+  if (!/\baliment/.test(todo) || /\b(mis|nuestros|sus|los|dos|tres) hij[oa]s\b/.test(todo)) return [];
+  const n = /\bcomida:? (?:de )?\$ ?(\d[\d.]{3,}\d)/.exec(todo)?.[1] ?? /\$ ?(\d[\d.]{3,}\d) (?:en|de|para) comida\b/.exec(todo)?.[1];
+  return [comidaDeMas(leerNumero(n ?? '') || 0, CANASTA_MAS_ALTA) ?? []].flat();
+}
+
+const ES_IGUAL = /\b(supuesto|caso|situacion|hechos)\b[^.\n]{0,40}\b(es|son|resulta|resultan) (analog|similar|identic|igual|equivalente)\w*/;
+
+/** Dice que el caso de un fallo es igual y no en qué se diferencia. */
+function fallosIguales(todo: string): string[] {
+  return ES_IGUAL.test(todo) ? ['Dice que el caso de un fallo es análogo o igual al tuyo. Abrilo y fijate en qué se diferencia (edad de los hijos, vínculo, norma, plazo): si no lo decís vos, lo dice la otra parte.'] : [];
+}
+
 const SEGUN_LA_PRUEBA = /\ben mas o( en)? menos\b|\blo que (en definitiva )?resulte de la prueba/;
 
 /** Con la fórmula en un solo lugar, el importe del petitorio puede leerse como un tope. */
@@ -437,7 +453,7 @@ export function controlarEscrito(texto: string, { problema, tipo, hoy, egreso, l
     ...distintoDeLaFicha(texto, cliente),
     ...duracionesQueNoCierran(texto).map(avisoDeDuracion),
     ...importesParaRevisar(texto, llanoEntero, hoy),
-    ...(tipo === 'demanda' ? [...pedidosSueltos(texto), ...testigosDeMas(texto, llanoEntero), ...aportesProvinciales(llanoEntero), ...tasaDeLaCompensacion(texto, llanoEntero), ...sinHabilitarFeria(texto, llanoEntero, hoy), ...montoSinAbrir(texto), ...pasoPrevioSinDato(llanoEntero), ...puntosFlojosDeFamilia(texto)] : []),
+    ...(tipo === 'demanda' ? [...pedidosSueltos(texto), ...testigosDeMas(texto, llanoEntero), ...aportesProvinciales(llanoEntero), ...tasaDeLaCompensacion(texto, llanoEntero), ...sinHabilitarFeria(texto, llanoEntero, hoy), ...montoSinAbrir(texto), ...pasoPrevioSinDato(llanoEntero), ...comidaQueNoCierra(llanoEntero), ...fallosIguales(llanoEntero), ...puntosFlojosDeFamilia(texto)] : []),
     ...(JUEZ_REPETIDO.test(llanoEntero) ? ['El encabezado nombra al juez dos veces: dejá una sola.'] : []),
   ];
   const normas = pendientesDelTexto(texto).filter((x) => ES_NORMA.test(llano(x)));
