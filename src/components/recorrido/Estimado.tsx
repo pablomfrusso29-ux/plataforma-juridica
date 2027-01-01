@@ -13,6 +13,7 @@ import { Aviso, Boton, Campo, Cargando, Selector, TextoSuave, estilos, useEscrit
 import { medioDelCaso } from '@/lib/avisosCliente';
 import { anotarAviso, avisosDelCaso, casoParaPreguntar, guardarRespuestas, leerDatosLiquidacion } from '@/lib/datos';
 import {
+  avisoDeCambios,
   avisosDeMontos,
   claveDeMontos,
   constanciaDeAviso,
@@ -109,12 +110,15 @@ export function Estimado({
           inicial={nuevos ? { ...d, rubros: contestado.detalle, gastos: Math.max(d.gastos ?? 0, sumaDelDetalle(contestado.detalle)) } : d}
           que={que}
           onGuardar={async (x) => {
-            // Si cambian los datos, los montos se vuelven a elegir.
             // El detalle contesta la pregunta al cliente: no se vuelve a pedir.
             if (gastos && hayDetalle(x.rubros) && !mismoDetalle(x.rubros, contestado.detalle)) {
               await guardarRespuestas(problemaId, [{ pregunta: gastos.pregunta, respuesta: unirGastos(x.rubros, contestado.resto), origen: 'cliente' }]);
             }
-            await guardar({ ...x, elegidos: ESTIMADO_VACIO.elegidos }, null);
+            // Lo elegido se conserva; si cambió la cuenta de alguno, queda avisado hasta que el abogado lo mire.
+            const con = { hoy: hoyISO(), inicioJuicio, jurisdiccion };
+            const aviso = avisoDeCambios(estimar(d, que, con), estimar(x, que, con), x.elegidos);
+            const sinMirar = guardada?.duda && !guardada.duda.startsWith(SIN_REVISAR) ? guardada.duda : null;
+            await guardar(x, aviso?.slice(0, 500) ?? sinMirar);
             setTextos({});
             setError(null);
             setCorrigiendo(false);
@@ -149,11 +153,14 @@ export function Estimado({
   const sinUsar = !listos || MONTOS.some((m) => montos[m] !== d.elegidos[m]);
   const ver = abierto || !listos;
 
-  async function usar() {
+  /** Cambió la cuenta de un monto ya elegido. */
+  const cambio = guardada.duda && !guardada.duda.startsWith(SIN_REVISAR) ? guardada.duda : null;
+
+  async function usar(elegidos = montos) {
     setGuardando(true);
     setError(null);
     try {
-      await guardar({ ...d, elegidos: montos }, null);
+      await guardar({ ...d, elegidos }, null);
       setTextos({});
       setAbierto(false);
     } catch (x) {
@@ -165,7 +172,16 @@ export function Estimado({
   return (
     <Caja titulo={TITULO} detalle="Es una orientación. Lo que elijas va a la demanda y al mensaje para tu cliente.">
       {error ? <Parrafo tinta={color.urgente}>{error}</Parrafo> : null}
-      {guardada.duda ? (
+      {cambio ? (
+        <View style={{ gap: 8 }}>
+          <Aviso texto={`Cambiaste los datos y conservé los montos que habías elegido. ${cambio}`} />
+          {ver ? null : (
+            <View style={{ flexDirection: 'row' }}>
+              <Boton titulo="Dejar los que elegí" variante="secundario" chico deshabilitado={guardando} onPress={() => usar(d.elegidos)} />
+            </View>
+          )}
+        </View>
+      ) : guardada.duda ? (
         <View style={{ gap: 10, padding: 12, borderRadius: radio.chico, borderWidth: 1, borderColor: semaforo.amarillo.borde, backgroundColor: semaforo.amarillo.fondo }}>
           <Parrafo tinta={semaforo.amarillo.texto}>Los datos los leyó la IA del caso: revisalos antes de usar la cuenta.{guardada.duda.replace(SIN_REVISAR, '')}</Parrafo>
         </View>
@@ -187,7 +203,7 @@ export function Estimado({
       {ver ? e.avisos.map((a) => <TextoSuave key={a}>{a}</TextoSuave>) : null}
       {malEscrito ? <Parrafo tinta={color.urgente}>Revisá «{malEscrito.titulo}»: poné solo el número.</Parrafo> : null}
       <View style={estilos.fila}>
-        {ver ? <Boton titulo="Usar estos montos" chico cargando={guardando} deshabilitado={!!malEscrito || !hayElegidos(montos) || (listos && !sinUsar)} onPress={usar} /> : null}
+        {ver ? <Boton titulo="Usar estos montos" chico cargando={guardando} deshabilitado={!!malEscrito || !hayElegidos(montos) || (listos && !sinUsar && !cambio)} onPress={() => usar()} /> : null}
         {listos ? (
           <Boton
             titulo={abierto ? 'Dejar los que estaban' : 'Ver la cuenta o cambiar'}
