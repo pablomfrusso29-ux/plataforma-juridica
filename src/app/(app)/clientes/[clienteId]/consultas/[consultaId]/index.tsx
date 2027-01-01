@@ -370,7 +370,7 @@ export default function RecorridoDelCaso() {
 
   const permisoParaRedactar = (x: Problema, tipo: string, cuantos = 1) => confirmarGasto(gastoDeEscrito(tipo, buscarRedaccion(tipo)?.titulo ?? 'Escrito', x.materia, cuantos));
 
-  async function redactar(x: Problema, pedido: { tipo: string; paso: string | null; eleccion: Eleccion }) {
+  async function redactar(x: Problema, pedido: { tipo: string; paso: string | null; eleccion: Eleccion; tanda?: 'primera' | 'segunda' }) {
     const { cuenta } = liquidacionDe(x);
     const id = await pedirRedaccion({
       problemaId: x.id,
@@ -379,6 +379,7 @@ export default function RecorridoDelCaso() {
       paso: pedido.paso,
       indicaciones: indicacionesDelEscrito(x, pedido.tipo, pedido.eleccion, datos?.escritos.filter((e) => e.problema_id === x.id)),
       liquidacion: pedido.tipo !== 'demanda' ? null : cuenta ? textoDeLiquidacion(cuenta) : estimadoDe(x, montosDelEscrito(pedido.eleccion.reclamos)).texto,
+      tanda: pedido.tanda,
     });
     setEscritoElegido(id);
     await recargar();
@@ -389,13 +390,13 @@ export default function RecorridoDelCaso() {
   const salen = camino?.unoSolo ? null : demandas;
 
   async function redactarElCamino(x: Problema, c: Camino) {
-    const pedido = (reclamos: RepartoDeReclamos | null) => redactar(x, { tipo: c.escrito, paso: c.paso, eleccion: conReclamos(eleccion, reclamos) });
+    const pedido = (reclamos: RepartoDeReclamos | null, tanda?: 'primera' | 'segunda') => redactar(x, { tipo: c.escrito, paso: c.paso, eleccion: conReclamos(eleccion, reclamos), tanda });
     if (!salen) return pedido(repartoDelEscrito(x, c, hoy));
     // La de alimentos se pide última: es la que queda abierta.
     const [alimentos, otros] = salen;
-    await pedido(otros);
+    await pedido(otros, 'primera');
     try {
-      await pedido(alimentos);
+      await pedido(alimentos, 'segunda');
     } catch (e) {
       throw new Error(`Ya se está redactando la demanda de ${otros.van.join(', ')}, pero la de alimentos no salió: pedila dejando solo ese reclamo. ${e instanceof Error ? e.message : ''}`.trim());
     }

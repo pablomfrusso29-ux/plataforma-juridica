@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { faltanSusPlazos, leerJusticias, leerReglas, listaDeReglas, NOMBRE_JUSTICIA, reglasDeJusticias } from '../../../supabase/functions/_shared/plazos-leidos';
+
 import { buscarPlazo, REGIMENES } from '../plazos';
 import { MODELOS } from '../escritos/modelos';
 import { proponer, type Propuesta } from './flujo';
@@ -195,6 +197,25 @@ test('las reglas que se mandan a leer: las de sus provincias siempre entran en e
     }
   }
   assert.ok(reglasParaLeer(['mendoza']).slice(0, 80).some((r) => r.id === 'mza-fam-contestacion' && r.fuero === 'familia, Mendoza'));
+});
+
+test('a la IA van los plazos de las provincias del abogado y los nacionales, y si la cédula es de otra se sabe', () => {
+  const todas = leerReglas(reglasParaLeer(['tdf']));
+  const suyas = reglasDeJusticias(todas, ['tdf']);
+  const jurisdiccion = (id: string) => buscarPlazo(id)!.regimen.jurisdiccion;
+  assert.deepEqual([...new Set(suyas.map((r) => jurisdiccion(r.id)))].sort(), ['nacion', 'tdf']);
+  // No se pierde ninguno de los suyos, y entre todas las justicias están todos.
+  assert.equal(suyas.length, todas.filter((r) => ['nacion', 'tdf'].includes(jurisdiccion(r.id))).length);
+  assert.equal(reglasDeJusticias(todas, Object.keys(NOMBRE_JUSTICIA)).length, todas.length);
+  assert.ok(listaDeReglas(suyas).length < listaDeReglas(todas).length / 3);
+
+  assert.equal(faltanSusPlazos('mendoza', ['tdf']), true);
+  for (const j of ['tdf', 'nacion', 'otra', 'no_se_sabe', undefined]) assert.equal(faltanSusPlazos(j, ['tdf']), false, String(j));
+  // Una versión de la app que no dice las provincias manda todo, y no hay segunda lectura.
+  assert.equal(leerJusticias(undefined), null);
+  assert.equal(leerJusticias([]), null);
+  assert.equal(faltanSusPlazos('mendoza', null), false);
+  assert.deepEqual(leerJusticias(['tdf', 'cualquiera']), ['tdf']);
 });
 
 test('Córdoba, juicio laboral común: la demanda se contesta en la audiencia y la app pide el día', () => {

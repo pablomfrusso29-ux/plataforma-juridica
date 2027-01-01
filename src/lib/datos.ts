@@ -880,6 +880,8 @@ export async function pedirRedaccion(datos: {
   argumentos?: PedidoArgumentos | null;
   /** La cuenta que hizo la app, para que el escrito la copie. */
   liquidacion?: string | null;
+  /** Si se piden dos demandas juntas: la segunda aprovecha lo que ya leyó la primera. */
+  tanda?: 'primera' | 'segunda';
 }): Promise<string> {
   // Con argumentos elegidos a mano, el pedido va a la función anterior.
   const { data, error } = await supabase.functions.invoke(datos.argumentos ? 'analizar-consulta' : 'redactar-escrito', {
@@ -892,6 +894,7 @@ export async function pedirRedaccion(datos: {
       indicaciones: datos.indicaciones ?? null,
       argumentos: datos.argumentos ?? null,
       liquidacion: datos.liquidacion ?? null,
+      tanda: datos.tanda,
     },
   });
   if (error) {
@@ -2116,11 +2119,11 @@ export async function guardarMinutosEstimados(userId: string, datos: { minutos_p
 /**
  * Manda una cédula (PDF o fotos) al servidor para que la IA lea los datos. El
  * primer archivo es la cédula; los demás, sus otras hojas o lo que acompaña. No se guardan. Devuelve la lectura ya validada contra las reglas.
- * `provincias`: donde trabaja el abogado, para que sus plazos vayan primero.
+ * `provincias`: donde trabaja el abogado, para que se lean sus plazos y no los de todas.
  */
 export async function leerCedula(archivos: ArchivoAdjunto[], provincias: string[], senal?: AbortSignal) {
   const abiertos = await abrirParaLeer(archivos);
-  const { lectura } = await pedirLectura<{ lectura: LecturaIA }>(abiertos, { reglas: reglasParaLeer(provincias) }, senal);
+  const { lectura } = await pedirLectura<{ lectura: LecturaIA }>(abiertos, { reglas: reglasParaLeer(provincias), provincias }, senal);
   return { ...interpretarLectura(lectura, hoyISO()), archivos: archivosDeLaCedula(abiertos[0].buffer) };
 }
 
