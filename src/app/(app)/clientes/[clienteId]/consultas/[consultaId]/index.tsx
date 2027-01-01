@@ -59,10 +59,10 @@ import { TITULO_PROVISORIO } from '@/lib/empezar-caso';
 import { fechaDeInstante, formatoCorto, formatoLargo, hoyISO } from '@/lib/fechas';
 import { juntar, vanJuntos } from '@/lib/juntar-problemas';
 import { llevaEscenarios } from '@/lib/escenarios';
-import { estimar, hayElegidos, leerEstimado, queSeEstima, respuestaDelEstimado, textoDeMontos, type Monto } from '@/lib/estimado';
+import { estimar, hayElegidos, leerEstimado, montosSinElegir, queSeEstima, respuestaDelEstimado, textoDeMontos, type Monto } from '@/lib/estimado';
 import { leerDeTexto, liquidar, llevaLiquidacion, respuestaDeLiquidacion, textoDeLiquidacion } from '@/lib/liquidacion';
 import { indicacionesDelEscrito } from '@/lib/pedido-escrito';
-import { conReclamos, demandasDelCaso, escritosALaVista, montosDelEscrito, reclamosDe, reclamosDelEscrito } from '@/lib/reclamos';
+import { conReclamos, demandasDelCaso, escritosALaVista, montosDelEscrito, reclamosDe, repartoDelEscrito } from '@/lib/reclamos';
 import { escritoQueSigue, fechaDelEncabezado } from '@/lib/que-hacer';
 import {
   documentosPendientes,
@@ -361,7 +361,7 @@ export default function RecorridoDelCaso() {
     const que = queSeEstima(x);
     const guardada = que ? respuestaDelEstimado(x.id, datos?.respuestas) : null;
     const d = guardada ? leerEstimado(guardada.respuesta) : null;
-    return { que, guardada, elegidos: !!d && hayElegidos(d.elegidos), texto: que && d ? textoDeMontos(d, estimar(d, que, { hoy: hoyISO(), inicioJuicio, jurisdiccion: provincia }), solo) : null, reembolso: !!d?.elegidos.reembolso };
+    return { que, guardada, elegidos: !!d && hayElegidos(d.elegidos), texto: que && d ? textoDeMontos(d, estimar(d, que, { hoy: hoyISO(), inicioJuicio, jurisdiccion: provincia }), solo) : null, reembolso: !!d?.elegidos.reembolso, sinElegir: que && d && hayElegidos(d.elegidos) ? montosSinElegir(d, estimar(d, que, { hoy: hoyISO(), inicioJuicio, jurisdiccion: provincia }), solo) : [] };
   }
   const estimado = (x: Problema) => {
     const { que, guardada } = estimadoDe(x);
@@ -390,7 +390,7 @@ export default function RecorridoDelCaso() {
 
   async function redactarElCamino(x: Problema, c: Camino) {
     const pedido = (reclamos: RepartoDeReclamos | null) => redactar(x, { tipo: c.escrito, paso: c.paso, eleccion: conReclamos(eleccion, reclamos) });
-    if (!salen) return pedido(reclamosDelEscrito(x, c, hoy));
+    if (!salen) return pedido(repartoDelEscrito(x, c, hoy));
     // La de alimentos se pide última: es la que queda abierta.
     const [alimentos, otros] = salen;
     await pedido(otros);
@@ -739,6 +739,7 @@ export default function RecorridoDelCaso() {
               hoy={hoy}
               liquidacion={llevaLiquidacion(p) && camino.escrito === 'demanda' ? (liquidacionDe(p).cuenta ? 'cargada' : 'falta') : null}
               montos={camino.escrito === 'demanda' && estimadoDe(p).que ? (estimadoDe(p).elegidos ? 'elegidos' : 'falta') : null}
+              montosSinElegir={camino.escrito === 'demanda' ? estimadoDe(p, salen ? null : montosDelEscrito(repartoDelEscrito(p, camino, hoy) ?? undefined)).sinElegir : []}
               faltan={situacion.faltan}
               eleccion={eleccion}
               onEleccion={(e) => setElecciones({ ...elecciones, [p.id]: e })}

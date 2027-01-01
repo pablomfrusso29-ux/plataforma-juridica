@@ -648,6 +648,12 @@ En «Actuar», el abogado puede pedir que la IA lea el escrito terminado como si
 - Costo medido el 1/1/2027 con IA real y escritos inventados, en créditos: 1,4 una demanda de familia que fue a buscar leyes y fallos, 0,5 una demanda corta y 0,3 una carta documento. Con muchos documentos en el caso gasta más. Corregir los puntos en la charla se paga aparte.
 - **Orden para publicar: la migración `20270331000000_lectura_critica.sql`, después `npx supabase functions deploy lectura-critica --no-verify-jwt` (controla la sesión adentro) y al final la app.** Sin la migración, la lectura no aparece y todo sigue como antes. Pruebas: `npm run test:tablero` y `supabase/tests/99zzn-lectura-critica.sql`. Capturas en `docs/capturas/lectura-critica/`.
 
+### Datos que sirven para el siguiente escrito
+
+- Lo que el abogado completa en un escrito se guarda en `problemas.datos_escritos` y se pone solo en los demás del mismo problema (`src/lib/escritos/datos-guardados.ts`). Solo se pone sin preguntar lo que identifica a una persona o una cosa: DNI, nombre, domicilio. Un monto o un testigo se ofrece escrito y se confirma.
+- Son datos personales: se ponen en el dispositivo y no se mandan a la IA.
+- **Orden para publicar: la migración `20270401000000_datos_de_los_escritos.sql`, después `redactar-escrito` y al final la app.** Sin la migración, se vuelve a pedir el dato, como antes. Pruebas: `npm run test:escritos` y `supabase/tests/99zzo-datos-de-los-escritos.sql`.
+
 ## Probar la seguridad de la base
 
 Con un Postgres 15 o superior local:

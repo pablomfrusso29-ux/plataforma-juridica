@@ -9,7 +9,7 @@ import { normasDeBase } from '../../supabase/functions/_shared/normas-de-base';
 import { COMO_SIEMPRE } from './como-se-hace';
 import { controlarEscrito } from './control-escrito';
 import { indicacionesDelEscrito } from './pedido-escrito';
-import { conReclamos, demandasDelCaso, escritosALaVista, montosDelEscrito, REEMBOLSO } from './reclamos';
+import { conReclamos, demandasDelCaso, escritosALaVista, montosDelEscrito, REEMBOLSO, repartoDelEscrito } from './reclamos';
 import { gastoDeEscrito } from './saldoIA';
 import type { Problema } from './tipos';
 
@@ -32,12 +32,25 @@ test('los alimentos van en una demanda y lo demás, con el reembolso, en otra', 
 
 test('sale una sola si no hay qué separar', () => {
   assert.equal(salen({}, { ...camino, reclamos: ['Alimentos'] }), null);
-  assert.deepEqual(salen({}, { ...camino, reclamos: ['Alimentos'] }, true)?.[1].van, [REEMBOLSO]);
+  assert.deepEqual(salen({ reclamos: null, pretension: 'Cuota alimentaria' }, camino, true)?.[1].van, [REEMBOLSO]);
   assert.equal(salen({}, { ...camino, reclamos: ['Compensación económica', 'Uso de la vivienda'] }), null);
   assert.equal(salen({}, { escrito: 'carta-documento', paso: 'Intimar' }), null);
   assert.equal(salen({ camino: 'contestacion_demanda' }), null);
   assert.equal(salen({ materia: 'Laboral', reclamos: null, pretension: 'Compensación por alimentos' }), null);
   assert.equal(salen({ reclamos: null, pretension: 'Reducir la cuota alimentaria y el uso de la vivienda' }), null);
+});
+
+test('si el paso pide solo los alimentos, el reembolso queda con los otros reclamos', () => {
+  const uno = (reclamos: string[], extra: Partial<Problema> = {}) => repartoDelEscrito(p(extra), { ...camino, reclamos }, HOY);
+  assert.deepEqual(uno(['Alimentos']), { van: ['Alimentos'], no: ['Compensación económica', 'Uso de la vivienda', REEMBOLSO] });
+  assert.equal(salen({}, { ...camino, reclamos: ['Alimentos'] }, true), null);
+  assert.deepEqual(montosDelEscrito(uno(['Alimentos'])!), ['cuota', 'provisorios']);
+  assert.ok(uno(['Compensación económica', 'Uso de la vivienda'])!.van.includes(REEMBOLSO));
+  assert.ok(uno(['Uso de la vivienda'])!.no.includes(REEMBOLSO));
+  // Todo junto, sin hijos o ya separado en el análisis: no se toca.
+  assert.deepEqual(uno(['Alimentos', 'Compensación económica', 'Uso de la vivienda'])!.no, []);
+  assert.deepEqual(uno(['Alimentos'], { hechos: 'Los cónyuges se separaron.' })!.no, ['Compensación económica', 'Uso de la vivienda']);
+  assert.deepEqual(uno(['Alimentos'], { reclamos: lista('Alimentos', 'Reembolso de gastos') })!.no, ['Reembolso de gastos']);
 });
 
 const indicaciones = (i: 0 | 1) => indicacionesDelEscrito({ titulo: 'Ruptura', materia: 'Familia', contraargumentos: [] }, 'demanda', conReclamos(COMO_SIEMPRE, salen()![i]));
