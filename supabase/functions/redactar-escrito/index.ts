@@ -41,7 +41,7 @@ import { MODELO_DE_ESCRITOS } from '../_shared/modelo-de-escritos.ts';
 import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
 import { ESQUEMA_ESTIMADO, INSTRUCCIONES_ESTIMADO, PREGUNTA_ESTIMADO } from '../_shared/estimado.ts';
 import { ESQUEMA_ESCENARIOS, INSTRUCCIONES_ESCENARIOS } from '../_shared/escenarios.ts';
-import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, bloqueDeJuzgado, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
+import { avisoDeGuias, bloqueDeJurisdiccion, bloqueDeJuzgado, codigoDeJurisdiccion, COSTAS, guiasDeLaJurisdiccion } from '../_shared/jurisdiccion.ts';
 import { avisoDeIncompleto, hastaDondeSirve, llegoAlFinal, partesQueFaltan } from '../_shared/completo.ts';
 import { ARTICULOS_DE_TASA, BLOQUE_DE_TASA, llevaTasa } from '../_shared/tasa.ts';
 import { bloqueDeRecibidos } from '../_shared/papeles.ts';
@@ -150,12 +150,12 @@ function detalleDeError(err: unknown): string {
   return texto.length > 400 ? texto.slice(0, 400) + '…' : texto;
 }
 
-type Guia = { materia: string; titulo: string; alias: string[]; articulos: string[]; contenido: string };
+type Guia = { jurisdiccion: string; materia: string; titulo: string; alias: string[]; articulos: string[]; contenido: string; local?: boolean };
 
 async function guiasVigentes(admin: SupabaseClient): Promise<Guia[]> {
   const { data, error } = await admin
     .from('guias_materia')
-    .select('materia, titulo, alias, articulos, contenido')
+    .select('jurisdiccion, materia, titulo, alias, articulos, contenido')
     .eq('estado', 'vigente')
     .order('materia');
   if (error) console.error('guias_materia', error.message);
@@ -759,7 +759,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     if (relato.length > LARGO_RELATO) documentos.avisos.push(`Para redactar se leyó solo el comienzo de tu relato, unos ${LARGO_RELATO.toLocaleString('es-AR')} caracteres de ${relato.length.toLocaleString('es-AR')}. Controlá que el escrito cuente lo que sigue.`);
     const entrevistas = bloqueDeEntrevistas(audios);
     if (entrevistas.aviso) documentos.avisos.push(entrevistas.aviso);
-    const deLaMateria = guiasDelTipo(vigentes, p).map((g) => guiaPara(g, jurisdiccion));
+    const deLaMateria = guiasDelTipo(guiasDeLaJurisdiccion(vigentes, jurisdiccion), p);
     const guias = e.tipo === 'demanda' && consulta?.clientes?.tipo !== 'empresa' ? deLaMateria.map(sinParteDelEmpleador) : deLaMateria;
     const fuentes = (todas ?? []) as (Fuente & { decision: string | null; fuente_id: string | null; orden: number | null })[];
     const deConvenio = await articulosDeConvenios(admin, [p.titulo, p.materia, p.hechos, p.pretension, ...respuestas.map((r) => `${r.pregunta ?? ''} ${r.respuesta}`)].filter(Boolean).join('\n'));
@@ -837,7 +837,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       comun(relato && `<relato>\n${recortar(relato, LARGO_RELATO)}\n</relato>`),
       comun(entrevistas.bloque),
       ...documentos.bloques.map((texto) => comun(texto)),
-      comun(jurisdiccion !== 'tdf' && guias.length > 0 && AVISO_GUIA_NACIONAL),
+      comun(avisoDeGuias(guias, jurisdiccion)),
       comun(bloqueDeGuias(guias)),
       comun(enFuentes(renglones.length ? renglones.slice(0, comunes) : ['(no hay fuentes en el tablero)'])),
       propio(enFuentes(renglones.slice(comunes))),
