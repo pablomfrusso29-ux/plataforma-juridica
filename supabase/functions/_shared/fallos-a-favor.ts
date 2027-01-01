@@ -2,7 +2,7 @@
 // redacta los recibe numerados, con los de la provincia primero, y «Antes de
 // firmar» nombra los que quedaron afuera sin explicación.
 
-export type FalloElegido = { clase: string; posicion: string; titulo: string; cita?: string | null; por_que: string; pasaje?: string | null; decision?: string | null; fuente_id?: string | null };
+export type FalloElegido = { clase: string; posicion: string; titulo: string; cita?: string | null; por_que: string; pasaje?: string | null; decision?: string | null; fuente_id?: string | null; resuelto?: Resuelto | null };
 
 const llano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -39,7 +39,7 @@ export function bloqueDeFallos<F extends FalloElegido>(fuentes: F[], reclamos: s
   if (!van.length) return '';
   const propios = van.filter((f) => esDeLaProvincia(f, jurisdiccion));
   const otros = van.filter((f) => !propios.includes(f));
-  const renglon = (titulo: string, xs: F[]) => xs.length > 0 && `${titulo}:\n${xs.map((f) => `- ${marca(f)} ${f.titulo}: ${f.por_que}`).join('\n')}`;
+  const renglon = (titulo: string, xs: F[]) => xs.length > 0 && `${titulo}:\n${xs.map((f) => `- ${marca(f)} ${f.titulo}: ${f.por_que}${esDeHijoMayor(f) ? ' Aplica la regla del hijo mayor que estudia, hasta los 25 años (art. 663): si el del caso es menor, decilo así al citarlo.' : ''}`).join('\n')}`;
   return `<fallos_a_favor>
 El análisis eligió estos fallos para este escrito. Usalos todos, cada uno en el punto que sostiene y con su marca:
 ${[renglon('De la provincia, van primero en su punto', propios), renglon('De otros tribunales', otros)].filter(Boolean).join('\n')}
@@ -53,6 +53,19 @@ ${[renglon('De la provincia, van primero en su punto', propios), renglon('De otr
 /** «S. M. S. c/ V. J. O. s/ Compensación» → las partes, como se las nombra en un texto. */
 const partesDe = (titulo: string) => titulo.split(/\s+s\/|\s+p\/|\s+[-–—]\s+/i)[0].trim();
 const junto = (t: string) => llano(t).replace(/[^a-z0-9ñ]+/g, '');
+
+/** El fallo aplica la regla del hijo mayor que estudia: no es el caso de un chico. */
+const HIJO_MAYOR = /\bart[a-z]*\.? ?663\b|hasta (que cumplan? )?los (veinticinco|25) anos/;
+const esDeHijoMayor = (f: FalloElegido) => HIJO_MAYOR.test(llano(`${f.pasaje ?? ''}\n${f.resuelto?.texto ?? ''}`).replace(/\s+/g, ' '));
+
+/** El escrito habla de un niño y cita un fallo de hijos mayores sin decirlo en ese párrafo. */
+export function avisoDeHijoMayor(citados: FalloElegido[], texto: string): string[] {
+  if (!/\bnin[oa]s?\b/.test(llano(texto))) return [];
+  const parrafos = texto.split('\n');
+  return citados
+    .filter((f) => esDeHijoMayor(f) && parrafos.some((p) => junto(p).includes(junto(f.cita || f.titulo)) && !/mayor(es)? de edad|\b(21|25) anos|veinti(un|cinco) anos|\b663\b/.test(llano(p))))
+    .map((f) => `Confirmá: el fallo «${partesDe(f.titulo)}» aplica la regla del hijo mayor que estudia, hasta los 25 años (CCyC, art. 663), y el escrito no lo aclara. Decilo donde se cita, o sacalo.`);
+}
 
 /** Los que no se citan en el texto ni se explican en los avisos. */
 export function fallosSinUsar<F extends FalloElegido & { id: string }>(fuentes: F[], reclamos: string[] | null, citados: string[], texto: string, avisos: string[]): F[] {

@@ -183,7 +183,9 @@ export function avisosDeImportes({ cuota, provisorios, compensacion, gasto }: Re
 
 function importesParaRevisar(texto: string, todo: string, hoy: string): string[] {
   const monto = (r: RegExp) => leerNumero(r.exec(todo)?.[1] ?? '') || null;
-  const [compensacion, cuota, provisorios, gasto] = [monto(COMPENSACION), monto(CUOTA), monto(PROVISORIOS), monto(GASTO) ?? monto(GASTO_DEL_MES)];
+  const [compensacion, cuota, provisorios] = [monto(COMPENSACION), monto(CUOTA), monto(PROVISORIOS)];
+  // El más alto: si el gasto va por rubro, el primer importe es solo la comida.
+  const gasto = Math.max(0, ...[GASTO, GASTO_DEL_MES].flatMap((r) => [...todo.matchAll(new RegExp(r, 'g'))].map((m) => leerNumero(m[1]) ?? 0))) || null;
   const avisos = [...avisosDeImportes({ cuota, provisorios, compensacion, gasto }), ...reembolsoDeMas(todo, gasto, hoy), ...compensacionSinCuenta(texto, compensacion)];
   const crudos = [...new Set([...todo.matchAll(SIN_FORMATO)].map((m) => m[1]))];
   if (crudos.length) avisos.push(`Hay importes sin el signo ni los puntos: ${crudos.map((x) => `${x} va como ${pesos(Number(x))}`).join('; ')}.`);

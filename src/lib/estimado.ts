@@ -281,6 +281,31 @@ export function estimar(d: DatosEstimado, que: QueReclama, c: Contexto): Estimad
   return { estimaciones, avisos };
 }
 
+/** La cuenta del reembolso elegido: qué parte del gasto carga a la otra persona y cuánto adelantó el cliente. */
+function delReembolso(m: Elegidos, e: Estimado) {
+  const filas = e.estimaciones.find((x) => x.monto === 'reembolso')?.cuentas.find((x) => x.filas[x.filas.length - 1].monto === m.reembolso)?.filas;
+  const parte = Number(/(\d+)%/.exec(filas?.[1]?.nombre ?? '')?.[1]);
+  return filas && parte ? { parte, adelantado: filas[0].monto + filas[2].monto } : null;
+}
+
+/** La cuota y el reembolso salen del mismo gasto: si cargan partes distintas, la otra parte lo va a señalar. */
+export function partesDistintas(d: DatosEstimado, m: Elegidos, e: Estimado): string | null {
+  const r = delReembolso(m, e);
+  if (!r || !m.cuota || !d.gastos) return null;
+  const deLaCuota = redondo((m.cuota / d.gastos) * 100);
+  if (Math.abs(deLaCuota - r.parte) < 3) return null;
+  return `La cuota es el ${deLaCuota}% del gasto de los hijos y el reembolso le carga a la otra parte el ${r.parte}%. Conviene usar la misma proporción o tener una razón para la diferencia. Con el ${r.parte}%, la cuota sería de ${pesos(redondo((d.gastos * r.parte) / 100))}.`;
+}
+
+/** Lo que dice haber pagado no sale de sus ingresos: falta contar de dónde salió. */
+export function pagoMasDeLoQueGana(d: DatosEstimado, m: Elegidos, e: Estimado): string | null {
+  const r = delReembolso(m, e);
+  if (!r || d.ingreso_cliente === null || !d.gastos) return null;
+  const meses = (r.adelantado + (d.pagado ?? 0)) / d.gastos;
+  const gano = redondo(d.ingreso_cliente * meses);
+  return r.adelantado > gano ? `Para el reembolso, tu cliente habría puesto ${pesos(r.adelantado)}, y en ese tiempo ganó cerca de ${pesos(gano)}. Preguntale con qué lo pagó: ahorros, préstamos o ayuda de la familia.` : null;
+}
+
 /** Lo que conviene mirar de los montos elegidos. */
 export function avisosDeMontos(d: DatosEstimado, m: Elegidos, e: Estimado): string[] {
   const avisos = avisosDeImportes({ cuota: m.cuota, provisorios: m.provisorios, compensacion: m.compensacion, gasto: d.gastos });
@@ -289,6 +314,7 @@ export function avisosDeMontos(d: DatosEstimado, m: Elegidos, e: Estimado): stri
   if (m.cuota && canasta && d.trabaja !== 'sueldo' && m.cuota > canasta) avisos.push(`La cuota supera la canasta de crianza entera (${pesos(canasta)}, ${CANASTA.mes}): vas a tener que probar los gastos rubro por rubro.`);
   const comida = d.edades.length ? comidaDeMas(d.rubros.gasto_comida ?? 0, canasta) : null;
   if (comida) avisos.push(comida);
+  avisos.push(...[partesDistintas(d, m, e), pagoMasDeLoQueGana(d, m, e)].filter((x) => x !== null));
   for (const x of e.estimaciones) {
     if (x.monto !== 'reembolso' && x.monto !== 'compensacion') continue;
     if (x.rango && (m[x.monto] ?? 0) > x.rango[1]) avisos.push(x.monto === 'reembolso' ? 'El reembolso supera lo que le toca a la otra parte por todo el período.' : 'La compensación supera las dos referencias: vas a tener que explicar la cuenta en la demanda.');
@@ -479,8 +505,10 @@ export function textoDeMontos(d: DatosEstimado, e: Estimado, solo: Monto[] | nul
     'Montos que eligió el abogado. Cada uno es un pedido aparte: no se suman y no hay un total.',
     m.cuota && mensual('Cuota alimentaria', m.cuota),
     m.provisorios && mensual('Alimentos provisorios', m.provisorios),
-    (m.cuota || m.provisorios) && hayDetalle(d.rubros) && detalleParaLaDemanda(d),
+    (m.cuota || m.provisorios || m.reembolso) && hayDetalle(d.rubros) && detalleParaLaDemanda(d),
     m.reembolso && `Reembolso de gastos: ${pesos(m.reembolso)}.${cuentaDe('reembolso')}`,
+    m.reembolso && pagoMasDeLoQueGana(d, m, e) && 'El cliente gana menos que lo que dice haber pagado. Contalo en el punto del reembolso con esta marca: [completar: con qué pagó el cliente los gastos del hijo]. No inventes de dónde salió.',
+    (m.reembolso || m.cuota) && partesDistintas(d, d.elegidos, e) && `Poné en faltantes: «Confirmá: ${partesDistintas(d, d.elegidos, e)}». En el escrito no compares las dos proporciones.`,
     m.compensacion && `Compensación económica: ${pesos(m.compensacion)}.${cuentaDe('compensacion')}`,
     (m.cuota || m.provisorios) && d.trabaja !== 'sueldo' && d.ingreso_otro && `El ingreso de la otra parte (${pesos(d.ingreso_otro)}) es una estimación: presentalo así y pedí la prueba para acreditarlo.`,
   ]

@@ -208,3 +208,18 @@ test('con todos los rubros cargados se sabe si el gasto incluye la vivienda', ()
   // Falta detallar una parte: puede ser la vivienda.
   assert.doesNotMatch(t({ gasto_comida: 300_000 }, 400_000), /No incluye la vivienda/);
 });
+
+test('avisa si cuota y reembolso cargan partes distintas y si pagó más de lo que gana', () => {
+  const d = elegir({ ...caso, gastos: 2_000_000, ingreso_cliente: 500_000, comprobantes: null, rubros: { ...caso.rubros, gasto_comida: 2_000_000 } }, { cuota: 1_500_000 });
+  const e = estimar(d, TODO, c);
+  const r = de(e, 'reembolso').cuentas[0].filas;
+  const con = { ...d, elegidos: { ...d.elegidos, reembolso: r[r.length - 1].monto } };
+  const avisos = avisosDeMontos(con, con.elegidos, e).join('\n');
+  assert.match(avisos, /La cuota es el 75% .* el 94%.*\$1\.880\.000/);
+  assert.match(avisos, /Preguntale con qué lo pagó/);
+  const texto = textoDeMontos(con, e, ['reembolso'])!;
+  assert.match(texto, /\[completar: con qué pagó el cliente/);
+  assert.match(texto, /No incluye la vivienda/);
+  const parejo = { ...con, ingreso_cliente: 3_000_000, elegidos: { ...con.elegidos, reembolso: null } };
+  assert.doesNotMatch(avisosDeMontos(parejo, parejo.elegidos, estimar(parejo, TODO, c)).join('\n'), /misma proporción|con qué lo pagó/);
+});
