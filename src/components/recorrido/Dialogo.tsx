@@ -6,7 +6,7 @@ import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, Text, View, t
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icono } from '@/components/Icono';
-import { BotonSuave } from '@/components/secciones';
+import { BotonSuave, Enlace } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, Campo, TextoSuave, estilos } from '@/components/ui';
 import { borrarRespuesta, guardarDecisionesDelDialogo, hablarConLaIA, listarDialogo } from '@/lib/datos';
