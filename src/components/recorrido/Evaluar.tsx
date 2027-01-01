@@ -16,6 +16,7 @@ import { formatoLargo } from '@/lib/fechas';
 import { fuentesVisibles } from '@/lib/filtroFuentes';
 import { mejoresArgumentos } from '@/lib/mejores-argumentos';
 import { fechasLimite, loQueSigue, ordenarQueHacer, pasosEnOrden, type PasoAMostrar } from '@/lib/que-hacer';
+import { estrategiaPorReclamo } from '@/lib/reclamos';
 import { documentosPendientes } from '@/lib/recorrido';
 import { buscarRedaccion, redaccionesDelLado } from '@/lib/redaccion';
 import { huecosDelTablero, LEYENDA_IA } from '@/lib/tablero';
@@ -25,9 +26,10 @@ import { defensasDelCaso } from '../../../supabase/functions/_shared/defensas';
 
 import { Defensas } from './Defensas';
 import { Caja, Negrita, Parrafo, semaforo } from './piezas';
+import { PorReclamo } from './PorReclamo';
 
 /** Lo que se va a redactar: el tipo de escrito y el paso que lo pide. */
-export type Camino = { escrito: string; paso: string };
+export type Camino = { escrito: string; paso: string; /** Si el caso reúne varios, cuáles lleva. Sin esto, los del paso. */ reclamos?: string[] };
 
 export function Evaluar({
   p,
@@ -78,30 +80,36 @@ export function Evaluar({
   const defensas = defensasDelCaso(p.estrategia, p.decisiones);
   const [vista, setVista] = useState<FuenteProblema | null>(null);
 
+  const separada = estrategiaPorReclamo(p, hoy);
+  const plazo = limite ? (
+    <Parrafo tinta={color.urgente}>
+      <Negrita>
+        {limite.vencida ? 'Venció' : 'Vence'} el {formatoLargo(limite.fecha).toLowerCase()}.
+      </Negrita>{' '}
+      {limite.origen}
+    </Parrafo>
+  ) : p.plazo_sugerido?.motivo ? (
+    <Parrafo>
+      <Negrita>Plazo por confirmar: </Negrita>
+      {p.plazo_sugerido.motivo}
+    </Parrafo>
+  ) : null;
+
   const izquierda = (
     <>
-      <Caja tono="elegido">
-        <Text style={{ fontSize: 15, lineHeight: 21, color: color.textoSuave }}>Lo que conviene hacer ahora</Text>
-        <Text accessibilityRole="header" selectable style={{ fontSize: 22, lineHeight: 29, fontWeight: '700', color: color.texto }}>
-          {principal ? loQueSigue(principal).paso : (camino?.paso ?? 'El análisis no propuso ningún paso')}
-        </Text>
-        {principal && loQueSigue(principal).detalle ? <Parrafo>{loQueSigue(principal).detalle}</Parrafo> : null}
-        {principal ? <PasosDeOpcion pasos={loQueSigue(principal).pasos} /> : null}
-        {limite ? (
-          <Parrafo tinta={color.urgente}>
-            <Negrita>
-              {limite.vencida ? 'Venció' : 'Vence'} el {formatoLargo(limite.fecha).toLowerCase()}.
-            </Negrita>{' '}
-            {limite.origen}
-          </Parrafo>
-        ) : p.plazo_sugerido?.motivo ? (
-          <Parrafo>
-            <Negrita>Plazo por confirmar: </Negrita>
-            {p.plazo_sugerido.motivo}
-          </Parrafo>
-        ) : null}
-        {principal && principal.opciones.length > 0 ? <Opciones paso={principal} onElegir={(o) => onElegirOpcion(principal.paso, o)} /> : null}
-      </Caja>
+      {separada ? <PorReclamo p={p} separada={separada} plazo={plazo} camino={camino} onCamino={onCamino} onElegirOpcion={onElegirOpcion} /> : null}
+      {separada ? null : (
+        <Caja tono="elegido">
+          <Text style={{ fontSize: 15, lineHeight: 21, color: color.textoSuave }}>Lo que conviene hacer ahora</Text>
+          <Text accessibilityRole="header" selectable style={{ fontSize: 22, lineHeight: 29, fontWeight: '700', color: color.texto }}>
+            {principal ? loQueSigue(principal).paso : (camino?.paso ?? 'El análisis no propuso ningún paso')}
+          </Text>
+          {principal && loQueSigue(principal).detalle ? <Parrafo>{loQueSigue(principal).detalle}</Parrafo> : null}
+          {principal ? <PasosDeOpcion pasos={loQueSigue(principal).pasos} /> : null}
+          {plazo}
+          {principal && principal.opciones.length > 0 ? <Opciones paso={principal} onElegir={(o) => onElegirOpcion(principal.paso, o)} /> : null}
+        </Caja>
+      )}
 
       {defensas.length > 0 ? (
         <Caja titulo="Las defensas, en orden" detalle="Van todas en el mismo escrito: si una no prospera, se discute la que sigue. Sacá las que no quieras.">
@@ -111,7 +119,7 @@ export function Evaluar({
 
       {cuadro}
 
-      {porDecidir.map((x) => (
+      {(separada ? [] : porDecidir).map((x) => (
         <Caja key={x.paso} titulo={`Antes de redactar: ${x.paso}`} detalle="El escrito sigue lo que elijas. Si no elegís, la IA lo deja abierto y te lo avisa.">
           {x.detalle ? <Parrafo>{x.detalle}</Parrafo> : null}
           <Opciones paso={x} onElegir={(o) => onElegirOpcion(x.paso, o)} />
@@ -195,7 +203,7 @@ export function Evaluar({
         </View>
         <View style={{ flex: ancha ? 1 : undefined, minWidth: 0, gap: 16 }}>
           {ancha ? charla : null}
-          <OtrosCaminos p={p} pasos={pasos.filter((x) => x !== principal && !porDecidir.includes(x))} camino={camino} onCamino={onCamino} onElegirOpcion={onElegirOpcion} />
+          <OtrosCaminos p={p} pasos={separada ? [] : pasos.filter((x) => x !== principal && !porDecidir.includes(x))} camino={camino} onCamino={onCamino} onElegirOpcion={onElegirOpcion} />
         </View>
       </View>
       <Modal visible={!!vista} animationType="slide" onRequestClose={() => setVista(null)}>

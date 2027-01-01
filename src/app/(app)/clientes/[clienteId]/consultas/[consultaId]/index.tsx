@@ -60,6 +60,7 @@ import { juntar, vanJuntos } from '@/lib/juntar-problemas';
 import { llevaEscenarios } from '@/lib/escenarios';
 import { leerDeTexto, liquidar, llevaLiquidacion, respuestaDeLiquidacion, textoDeLiquidacion } from '@/lib/liquidacion';
 import { indicacionesDelEscrito } from '@/lib/pedido-escrito';
+import { conReclamos, reclamosDelEscrito } from '@/lib/reclamos';
 import { escritoQueSigue, fechaDelEncabezado } from '@/lib/que-hacer';
 import {
   documentosPendientes,
@@ -846,7 +847,7 @@ export default function RecorridoDelCaso() {
                       nota: faltaDecidir ? 'Decidí arriba si planteás la defensa que admite deber algo.' : `${sinDecidir ? `${sinDecidir === 1 ? 'Queda 1 punto' : `Quedan ${sinDecidir} puntos`} sin decidir: ${sinDecidir === 1 ? 'va marcado' : 'van marcados'} en el escrito. ` : ''}Tarda de uno a cuatro minutos.`,
                       deshabilitado: !redaccion || actualizando || faltaDecidir,
                       onPress: async () => {
-                        if (await permisoParaRedactar(p, camino.escrito)) await avanzar(() => redactar(p, { tipo: camino.escrito, paso: camino.paso, eleccion }), () => irAPaso(5));
+                        if (await permisoParaRedactar(p, camino.escrito)) await avanzar(() => redactar(p, { tipo: camino.escrito, paso: camino.paso, eleccion: conReclamos(eleccion, reclamosDelEscrito(p, camino, hoy)) }), () => irAPaso(5));
                       },
                     }
                   : redaccion && camino

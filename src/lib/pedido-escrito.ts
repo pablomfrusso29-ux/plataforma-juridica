@@ -5,7 +5,7 @@
 import { BLOQUES as ALIMENTOS, esDeAlimentos } from './escritos/demanda-alimentos';
 import { BLOQUES as CUIDADO, esDeCuidado } from './escritos/demanda-cuidado';
 import { BLOQUES as DIVORCIO, esDeDivorcio } from './escritos/demanda-divorcio';
-import { COMO_SIEMPRE, lineasDeEleccion, type Eleccion } from './como-se-hace';
+import { COMO_SIEMPRE, dejaReclamosAfuera, lineasDeEleccion, type Eleccion } from './como-se-hace';
 import { formatoCorto } from './fechas';
 import type { EscritoProblema, FuenteProblema, Problema } from './tipos';
 
@@ -26,8 +26,12 @@ const CUIDADOS = [
   'No des por domicilio electrónico un correo personal. Usá el género que surge de los hechos.',
 ];
 
+const TODO = 'Reclamá todo en este único escrito, sin dejar afuera ningún rubro que surja de los hechos (en lo laboral, también las horas que exceden la jornada legal si los horarios lo muestran).';
+/** Cuando el escrito lleva solo algunos de los reclamos del caso. */
+const TODO_LO_SUYO = 'De los reclamos que van, no dejes afuera ningún rubro que surja de los hechos.';
+
 const PAUTAS = [
-  'Reclamá todo en este único escrito, sin dejar afuera ningún rubro que surja de los hechos (en lo laboral, también las horas que exceden la jornada legal si los horarios lo muestran).',
+  TODO,
   EN_PUNTOS,
   'Si corresponde al caso, sumá falta de motivación y desproporción de la decisión.',
   CONTRARIAS,
@@ -87,10 +91,13 @@ export function indicacionesDelEscrito(
   const yaSalieron = escritos.filter((e) => e.presentado_el).slice(0, 2);
   if (yaSalieron.length)
     partes.push(`Ya se presentó o envió, contalo como un hecho con su fecha: ${yaSalieron.map((e) => `«${corto(e.titulo, 180)}», el ${formatoCorto(e.presentado_el)}`).join('; ')}. No afirmes que se recibió ni qué contestaron si no surge de los hechos.`);
-  partes.push(...hasta(pautasPara(tipo), lugar()));
+  const parcial = dejaReclamosAfuera(eleccion, tipo);
+  partes.push(...hasta(pautasPara(tipo).map((x) => (parcial && x === TODO ? TODO_LO_SUYO : x)), lugar()));
   const contra = p.contraargumentos.slice(0, 2).map((c) => `Anticipá y contestá, sin exagerarlo: ${corto(c.argumento, 160)} Respuesta: ${corto(c.respuesta ?? '', 260)}`);
   partes.push(...hasta(contra, lugar()));
-  const tema = tipo === 'demanda' ? TEMAS.find((t) => t.corresponde(p)) : undefined;
+  // Los puntos del tema salen de lo que va en este escrito, no de todo el caso.
+  const deQue = parcial ? { titulo: eleccion.reclamos!.van.join(', '), materia: null } : p;
+  const tema = tipo === 'demanda' ? TEMAS.find((t) => t.corresponde(deQue)) : undefined;
   if (tema && lugar() > 200) {
     const inicio = 'Puntos habituales de este tema (solo los que surjan de los hechos): ';
     const van = hasta(tema.bloques.map((b) => `${b.titulo};`), lugar() - inicio.length);

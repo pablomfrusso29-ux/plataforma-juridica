@@ -3,10 +3,12 @@
 
 import { defensasDelCaso } from '../../supabase/functions/_shared/defensas';
 import { fueLeida, SIN_LEER } from '../../supabase/functions/_shared/fuente-leida';
+import { leerReclamos } from '../../supabase/functions/_shared/reclamos';
 import { argumentosParaInforme, contraargumentosPorTraer } from './argumentos';
 import { buscarEscrito, escritoPorCamino, type Escrito } from './escritos/catalogo';
 import { plazoCortoPorConfirmar, plazoDelProblema } from './plazo-problema';
 import { NOMBRE_TIPO_DIAS, verboPlazo, type ReglaRegimen } from './plazos';
+import { COMO_SE_COMBINAN } from './reclamos';
 import { estadoDeFaltaSaber } from './respuestas';
 import { fechaDelEncabezado, fechasLimite, loQueSigue, NOMBRE_CUANDO, ordenarQueHacer, pasosEnOrden } from './que-hacer';
 import {
@@ -536,12 +538,15 @@ export function armarInforme(args: {
       if (pasos.length || p.por_que_camino) {
         l.push('### Estrategia');
         if (p.por_que_camino) l.push(p.por_que_camino.trim());
+        const reclamos = leerReclamos(p.reclamos);
+        reclamos?.lista.forEach((r) => l.push(`- ${[`${r.nombre}.`, r.conviene, r.plazo].filter(Boolean).join(' ')}`));
+        if (reclamos) COMO_SE_COMBINAN.forEach(([k, nombre]) => reclamos[k] && l.push(`- ${nombre}: ${reclamos[k]}`));
         pasos.forEach(({ paso: x, cuando }, j) => {
           const sigue = loQueSigue(x);
           const opciones = x.elegida ? [] : x.opciones.map((o) => `«${o.titulo}»${o.requiere ? ` (${o.requiere})` : ''}`);
           l.push(
             `- ${j + 1}. ${[
-              `${cuando ? `${NOMBRE_CUANDO[cuando]}: ` : ''}${sigue.paso}${sigue.detalle || opciones.length ? '.' : ''}`.replace(/\.\.$/, '.'),
+              `${cuando ? `${NOMBRE_CUANDO[cuando]}: ` : ''}${x.reclamos.length ? `(${x.reclamos.join(', ')}) ` : ''}${sigue.paso}${sigue.detalle || opciones.length ? '.' : ''}`.replace(/\.\.$/, '.'),
               sigue.detalle,
               opciones.length ? `Opciones: ${opciones.join('; ')}.` : '',
             ]

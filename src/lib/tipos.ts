@@ -2,6 +2,7 @@ import type { CambiosDelCuadro, Cuadro } from '../../supabase/functions/_shared/
 import type { Alcance, Cambio } from '../../supabase/functions/_shared/dialogo';
 import type { Defensa } from '../../supabase/functions/_shared/defensas';
 import type { ClaseGuardada } from '../../supabase/functions/_shared/preguntas';
+import type { ReclamosDelProblema } from '../../supabase/functions/_shared/reclamos';
 import type { Jurisdiccion } from './portales/portales';
 import type { Instancia, MotivoPausa, Promotor, TipoProceso } from './plazos/caducidad';
 
@@ -482,6 +483,8 @@ export type Problema = {
   contraargumentos: { argumento: string; respuesta: string }[];
   /** Pasos con el escrito que llevan; los tableros viejos guardaban solo texto (ver pasosDeEstrategia). */
   estrategia: (string | PasoGuardado)[];
+  /** Los reclamos que reúne y cómo se combinan. Null con uno solo o en los análisis viejos; falta si la base no tiene la migración. */
+  reclamos?: ReclamosDelProblema | null;
   /** Qué opción eligió el abogado en cada paso que era una decisión (paso → opción). Falta si la base no tiene la migración. */
   decisiones?: Record<string, string>;
   /** Lado del cliente: el particular o la administración. */
@@ -612,6 +615,8 @@ export type PasoGuardado = {
   defensas?: Defensa[];
   /** Título de la opción de otro paso de la que depende este. */
   solo_con?: string | null;
+  /** De qué reclamos es, si el problema reúne varios. */
+  reclamos?: string[];
 };
 
 export type PlazoSugerido = {
