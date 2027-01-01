@@ -2002,11 +2002,11 @@ Te paso un problema jurídico y la lista cerrada de voces del tesauro del estudi
 - rama: de 3 a 6 expresiones que aparecen en casi todos los fallos de esta materia y no en los de otras, para no traer fallos ajenos. En un despido: «contrato de trabajo», «ley de contrato de trabajo», «indemnización por despido». En una sanción a un agente público: «empleo público», «agente público», «sumario administrativo». En alimentos: «cuota alimentaria», «alimentos», «progenitor».
 - regimenes: qué regímenes especiales toca el problema, todos los que correspondan. empleo_publico: el vínculo de un agente con el Estado (cesantía, sanción, licencias, sueldo). contrataciones: licitaciones, compras y contratos del Estado. consumo: Defensa del Consumidor, incluidas sus multas a comercios. Si no toca ninguno de los tres, solo «otro». Ante la duda, incluilo: el tablero lee solo las normas de los que marques.`;
 
-const INSTRUCCIONES_TABLERO = `Sos asistente de un estudio jurídico argentino. Escribís en español rioplatense, claro, corto y concreto: el abogado lee esto en un tablero, no en un informe.
+const TABLERO_TAREA = `Sos asistente de un estudio jurídico argentino. Escribís en español rioplatense, claro, corto y concreto: el abogado lee esto en un tablero, no en un informe.
 
-Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la Biblioteca del estudio (B…), artículos del Código Civil y Comercial con su texto oficial (C…), páginas de fallos de la base propia (J…), la biblioteca personal del abogado (P…) y fragmentos de búsqueda web en sitios oficiales (W…). Los fallos salen solo de la Biblioteca, de la base propia o de la biblioteca del abogado: un fragmento W nunca es un fallo. Tu tarea:
+Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la Biblioteca del estudio (B…), artículos del Código Civil y Comercial con su texto oficial (C…), páginas de fallos de la base propia (J…), la biblioteca personal del abogado (P…) y fragmentos de búsqueda web en sitios oficiales (W…). Los fallos salen solo de la Biblioteca, de la base propia o de la biblioteca del abogado: un fragmento W nunca es un fallo. Tu tarea:`;
 
-1. fuentes: elegí solo las que de verdad aplican al problema, después de leer su contenido. Para cada una:
+const TABLERO_FUENTES = `1. fuentes: elegí solo las que de verdad aplican al problema, después de leer su contenido. Para cada una:
    - ref: el número de la lista (por ejemplo "C2" o "W5"). Solo números de la lista.
    - clase: Normativa (constitución, tratados, leyes, decretos, resoluciones, artículos de códigos), Precedentes (resoluciones plenarias y dictámenes de la PTN, Fiscalía de Estado u ONC), Fallos (jurisprudencia) o Doctrina.
    - reclamos: los números de <reclamos> a los que les sirve esa fuente, para fundarlos o para discutirlos. Lista vacía si no te paso <reclamos>.
@@ -2027,8 +2027,9 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - Mirá de qué tribunal es. Primero los del máximo tribunal y las cámaras de la jurisdicción del caso y los de la Corte Suprema. Los que dicen «otra jurisdicción» y los de cámaras nacionales no obligan: sumalos cuando los hechos se parecen a los del cliente o aportan algo que los otros no dicen, aunque ya haya uno de la jurisdicción del caso, y decí en por_que de dónde son y en qué se parecen los hechos. No los presentes como criterio de los tribunales de esa jurisdicción. Entre varios de otra jurisdicción pesa más el parecido de los hechos que la jerarquía: uno de primera instancia o de cámara donde ganó alguien en la situación del cliente va antes que uno de un superior tribunal con hechos distintos. Solo si los hechos se parecen lo mismo, quedate con el del tribunal más alto y el más nuevo. No dejes afuera el que habla de un paso que el cliente todavía tiene que dar (por ejemplo, pedir el descargo antes de despedir): es el que más le sirve.
    por_que puede tener dos oraciones en estos fallos, y dice a qué defensa o punto del reclamo sirve.
    No elijas una norma de otra materia para apoyar una idea que ya está en la norma propia del caso. Un contenido que termina en «…» está cortado: no afirmes nada de lo que falta.
-   Ordenalas por importancia: hasta ${MAXIMO_POR_CLASE.Normativa} de Normativa, los Fallos que diga <fallos_por_reclamo> (si no está, hasta ${topesDeFallos(1).mostrar}) y hasta ${MAXIMO_POR_CLASE.Doctrina} de cada una de las otras dos; las que pasen de ahí se pierden. No gastes lugar en artículos que digan lo mismo. Si están en la lista y aplican, no pueden faltar las normas que fijan el plazo para actuar, lo que lo suspende o interrumpe, la vía y el tribunal competente, y las medidas urgentes, además de las de fondo.
-2. contraargumentos: lo que probablemente diga la otra parte y cómo responderlo (de 2 a 5), con hasta tres oraciones en cada respuesta.
+   Ordenalas por importancia: hasta ${MAXIMO_POR_CLASE.Normativa} de Normativa, los Fallos que diga <fallos_por_reclamo> (si no está, hasta ${topesDeFallos(1).mostrar}) y hasta ${MAXIMO_POR_CLASE.Doctrina} de cada una de las otras dos; las que pasen de ahí se pierden. No gastes lugar en artículos que digan lo mismo. Si están en la lista y aplican, no pueden faltar las normas que fijan el plazo para actuar, lo que lo suspende o interrumpe, la vía y el tribunal competente, y las medidas urgentes, además de las de fondo.`;
+
+const TABLERO_PUNTOS = `2. contraargumentos: lo que probablemente diga la otra parte y cómo responderlo (de 2 a 5), con hasta tres oraciones en cada respuesta.
 3. estrategia: de 3 a 6 pasos concretos, primero el más urgente: el abogado ve arriba y destacado lo que hay que hacer ya. Si en el punto 12 hay varios reclamos, hasta 4 pasos propios de cada uno, más los comunes, y no más de 12 en total. Para cada uno:
    - reclamos: los nombres, tal como están en el punto 12, de los reclamos a los que sirve el paso: uno si es propio de ese reclamo, dos o más si es compartido. Un paso que sirve para varios (una mediación, una sola carta) va una sola vez, con todos sus reclamos. Si dos reclamos necesitan pedir cosas distintas, aunque sea ante el mismo juez, son pasos distintos. Lista vacía si hay un solo reclamo.
    - paso: qué hacer, empezando con un verbo y en menos de doce palabras. Si hay que hacer varias cosas, son varios pasos.
@@ -2068,9 +2069,9 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    Cada reclamo de la lista tiene por lo menos un paso propio en el punto 3, aunque otro sea más urgente.
    - junto: una o dos oraciones con qué conviene llevar en un mismo escrito o trámite, y por qué. Si no se pueden acumular porque van por procesos distintos, no lo propongas. Los alimentos no se acumulan a otra pretensión (Código Civil y Comercial, art. 543): van siempre en aparte. El reembolso de lo ya gastado en el hijo es un crédito de quien pagó (art. 669): va con los otros reclamos, no con los alimentos.
    - aparte: una o dos oraciones con qué conviene presentar por separado, y por qué; cadena vacía si nada.
-   - orden: una o dos oraciones con qué va primero y qué espera, y en qué puede perjudicar lo que se dice en uno a los otros (por ejemplo, una fecha o un hecho que tiene que contarse igual en todos).
+   - orden: una o dos oraciones con qué va primero y qué espera, y en qué puede perjudicar lo que se dice en uno a los otros (por ejemplo, una fecha o un hecho que tiene que contarse igual en todos).`;
 
-Si te paso <respuestas_del_abogado>, son datos que se averiguaron después de la consulta: usalos en todos los puntos.
+const TABLERO_REGLAS = `Si te paso <respuestas_del_abogado>, son datos que se averiguaron después de la consulta: usalos en todos los puntos.
 - Si contradicen los hechos del relato, valen las respuestas.
 - No propongas averiguar algo que ya está respondido. Si dice que no se pudo saber, tratalo como un dato que falta y decí cómo seguir sin él.
 - Lo que dijo el cliente u otra persona es su versión: si hay que probarlo, decí con qué. Lo que surge de un documento o informó un organismo tiene más peso.
@@ -2090,6 +2091,10 @@ Reglas que no se negocian:
 - ${REGLA_DE_VIGENCIA} Decí que hay que confirmar el texto que regía a esa fecha.
 - Las personas, siempre por su rol, nunca por su nombre.
 - No escribas URLs ni los números de las listas (F3, N12, R2, Q1): nombrá la norma, el fallo o el dato.`;
+
+const INSTRUCCIONES_TABLERO = `${TABLERO_TAREA}\n\n${TABLERO_FUENTES}\n${TABLERO_PUNTOS}\n\n${TABLERO_REGLAS}`;
+/** Para elegir fuentes no hacen falta las reglas de la estrategia, que son más de la mitad y se pagan en cada pedido. */
+const INSTRUCCIONES_ELEGIR = `${TABLERO_TAREA}\n\n${TABLERO_FUENTES}\n\n${TABLERO_REGLAS}`;
 
 function esquemaTablero(reglas: string[], escritos: string[]) {
   return {
@@ -3577,7 +3582,7 @@ async function pedirParte<T>(
     ...conModelo(ctx.modelo),
     max_tokens: 24000,
     output_config: { effort, format: { type: 'json_schema', schema } },
-    system: `${INSTRUCCIONES_TABLERO}\n\nEn este paso devolvé solo estos puntos: ${partes.join(', ')}.`,
+    system: `${partes.every((x) => x === 'fuentes') ? INSTRUCCIONES_ELEGIR : INSTRUCCIONES_TABLERO}\n\nEn este paso devolvé solo estos puntos: ${partes.join(', ')}.`,
     messages: [{ role: 'user', content: bloques.filter(Boolean).join('\n\n') }],
   });
   if (respuesta.stop_reason === 'refusal') {
@@ -3830,7 +3835,7 @@ async function completarReclamos(
           effort: 'low',
           format: { type: 'json_schema', schema: { type: 'object', additionalProperties: false, required: ['fuentes'], properties: { fuentes: esquemaTablero([], Object.keys(ESCRITOS_IDS)).properties.fuentes } } },
         },
-        system: `${INSTRUCCIONES_TABLERO}\n\nEn este paso devolvé solo este punto: fuentes.`,
+        system: `${INSTRUCCIONES_ELEGIR}\n\nEn este paso devolvé solo este punto: fuentes.`,
         messages: [
           {
             role: 'user',
@@ -4031,13 +4036,14 @@ async function leerComentarios(ctx: Contexto, problema: string, filas: Record<st
     if (comentarios.length === 0) return [];
     const r = await ctx.claude.beta.messages.create(
       {
-        ...conModelo(ctx.modelo),
-        max_tokens: 6000,
-        output_config: { effort: 'low', format: { type: 'json_schema', schema: ESQUEMA_COMENTARIO } },
+        // Con cualquier modelo del tablero: el programa controla que el pasaje sea literal.
+        ...conModelo(MODELOS_TABLERO.haiku),
+        max_tokens: 12_000,
+        output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA_COMENTARIO } },
         system: INSTRUCCIONES_COMENTARIO,
         messages: [{ role: 'user', content: pedidoDeComentarios(problema, comentarios) }],
       },
-      { signal: AbortSignal.timeout(MS_PARA_REVISAR), maxRetries: 0 },
+      { signal: AbortSignal.timeout(MS_PARA_REVISAR_FALLOS), maxRetries: 0 },
     );
     await consumo(ctx, r);
     const leidos: Record<string, unknown>[] = [];
