@@ -35,12 +35,13 @@ export const HERRAMIENTAS = [
     input_schema: {
       type: 'object',
       additionalProperties: false,
-      required: ['punto', 'expresiones', 'palabras', 'solo_la_provincia', 'expediente'],
+      required: ['punto', 'instituto', 'expresiones', 'palabras', 'de_donde', 'expediente'],
       properties: {
         punto: { ...texto, description: 'Lo que tendría que resolver el fallo, en una oración.' },
-        expresiones: { ...lista, description: 'De dos a cinco expresiones como las escribiría el tribunal, de dos a cuatro palabras cada una. Por ejemplo: «compensación económica», «desequilibrio manifiesto».' },
+        instituto: { ...texto, description: 'Cómo nombra al tema cualquier fallo que lo trate, en dos a cuatro palabras. Solo se buscan fallos que lo nombren. Por ejemplo: «compensación económica».' },
+        expresiones: { ...lista, description: 'De una a cuatro expresiones más, como las escribiría el tribunal, propias del punto y no de cualquier juicio. Por ejemplo: «desequilibrio manifiesto», «unión convivencial».' },
         palabras: { ...texto, description: 'Otras palabras que ayudan a distinguirlos.' },
-        solo_la_provincia: { type: 'boolean', description: 'true si pidió solo los de la provincia del caso.' },
+        de_donde: { type: 'string', enum: ['provincia', 'otras', 'todos'], description: 'provincia: pidió solo los de la provincia del caso. otras: pidió de otras provincias o de la Nación. todos: no aclaró.' },
         expediente: { ...texto, description: 'Si nombró un fallo: su número de expediente o su carátula. Si no, vacío.' },
       },
     },
@@ -141,8 +142,12 @@ const corto = (t: string, n: number) => {
 
 type Fallo = FalloHallado & { tribunal: string; caratula: string; cita: string | null; url: string | null; pagina: number | null; texto: string | null; jurisdiccion: string | null; con_paginas: boolean | null };
 
-/** Los de la provincia primero; de afuera, pocos. Con menos de cinco se pierden fallos que resuelven el punto. */
-const LUGARES = { total: 8, porCuestion: 8, locales: 6, nacion: 1, minimo: 0.6 };
+/** Cuántos lee. Con menos de ocho de la provincia se perdían fallos que resolvían el punto. */
+const LUGARES = {
+  provincia: { total: 8, porCuestion: 8, locales: 8, nacion: 0, minimo: 0.6 },
+  otras: { total: 6, porCuestion: 6, locales: 0, nacion: 1, minimo: 0.6 },
+  todos: { total: 9, porCuestion: 9, locales: 7, nacion: 1, minimo: 0.6 },
+};
 const LARGO_RESUMEN = 700;
 const LARGO_EXTRACTO = 1900;
 const LARGO_FINAL = 900;
@@ -179,17 +184,28 @@ async function porNombre(admin: SupabaseClient, usuario: string, nombre: string)
 async function buscarFallos(
   admin: SupabaseClient,
   d: { usuario: string; problemaId: string; sacados: string[] },
-  entrada: { expresiones?: unknown; palabras?: unknown; solo_la_provincia?: unknown; expediente?: unknown },
+  entrada: { instituto?: unknown; expresiones?: unknown; palabras?: unknown; de_donde?: unknown; expediente?: unknown },
 ): Promise<string> {
-  const expresiones = (Array.isArray(entrada.expresiones) ? entrada.expresiones : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 5);
+  const instituto = String(entrada.instituto ?? '').trim();
+  const expresiones = [...new Set([instituto, ...(Array.isArray(entrada.expresiones) ? entrada.expresiones : []).map((x) => String(x).trim())])].filter(Boolean).slice(0, 5);
+  const donde = entrada.de_donde === 'provincia' || entrada.de_donde === 'otras' ? entrada.de_donde : 'todos';
   const nombre = String(entrada.expediente ?? '').trim().slice(0, 150);
   let fallos = nombre ? await porNombre(admin, d.usuario, nombre) : [];
   const nombrado = fallos.length > 0;
   if (!nombrado && expresiones.length) {
-    const { data, error } = await admin.rpc('buscar_fallos_por_cuestion', { p_usuario: d.usuario, p_problema_id: d.problemaId, expresiones, palabras: String(entrada.palabras ?? ''), rama: null, voces: null, por_grupo: 12 });
+    const { data, error } = await admin.rpc('buscar_fallos_por_cuestion', {
+      p_usuario: d.usuario,
+      p_problema_id: d.problemaId,
+      expresiones,
+      palabras: String(entrada.palabras ?? ''),
+      // Sin esto, una expresión común («hacer lugar») trae miles y la base corta la búsqueda a los 8 segundos.
+      rama: instituto ? [instituto] : null,
+      voces: null,
+      por_grupo: 12,
+    });
     if (error) throw error;
-    const filas = (data as Fallo[]).filter((f) => entrada.solo_la_provincia !== true || f.grupo === 'local');
-    fallos = repartirPorCuestion([], [filas], LUGARES).map((x) => x.fallo);
+    const filas = (data as Fallo[]).filter((f) => (donde === 'provincia' ? f.grupo === 'local' : donde === 'otras' ? f.grupo !== 'local' : true));
+    fallos = repartirPorCuestion([], [filas], LUGARES[donde]).map((x) => x.fallo);
   }
   // El abogado ya los descartó del caso, o no se ofrecen.
   fallos = fallos.filter((f) => f.url && !AFUERA.test(f.url) && (nombrado || !d.sacados.includes(f.fallo_id)));
