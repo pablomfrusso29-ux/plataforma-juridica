@@ -1,7 +1,7 @@
 ---
 materia: sucesion
 titulo: Sucesiones en la provincia de Buenos Aires
-estado: borrador
+estado: vigente
 alias: sucesi, sucesori
 articulos: ley-pba-7425 724, 725, 732, 733, 734, 735, 761; ley-pba-13951 4; ley-pba-5827 50, 61; ley-pba-10397 337, 338
 ---

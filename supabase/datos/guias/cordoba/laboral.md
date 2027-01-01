@@ -1,7 +1,7 @@
 ---
 materia: laboral
 titulo: Despido y registración en el empleo privado en Córdoba
-estado: borrador
+estado: vigente
 alias: laboral, despido, contrato de trabajo, derecho del trabajo
 articulos: ley-cba-7987 1, 3, 4, 9, 15, 25, 29, 39, 46, 47, 48, 49, 50, 51, 52, 68, 69, 083-ter, 083-quater, 083-quinquies, 94, 95, 99, 100; ley-cba-6006 354; ley-cba-10543 6
 ---

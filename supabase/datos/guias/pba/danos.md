@@ -1,7 +1,7 @@
 ---
 materia: danos
 titulo: Daños y accidentes de tránsito en la provincia de Buenos Aires
-estado: borrador
+estado: vigente
 alias: danos y perjuicios, responsabilidad civil
 articulos: ley-pba-7425 5, 83, 320, 330, 332, 484; ley-pba-13951 2, 4, 7, 9, 12, 14, 15, 16, 18, 19, 20, 23, 40; ley-pba-13927 1, 028-bis, 028-ter, 028-quater, 48; ley-pba-10397 337, 338; ley-nac-24449 64; ley-nac-17418 109, 118
 ---

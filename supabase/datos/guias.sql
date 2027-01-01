@@ -1456,7 +1456,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Código Tributario (Ley 6006): en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
 - Leyes 16.986, 23.661, 24.901, 26.061 y 26.682: los artículos nombrados, en el texto cargado en la app.
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -1546,7 +1546,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Código Tributario (Ley 6006): en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
 - Sentencia 140 del Juzgado Civil y Comercial de 49.ª Nominación (27 de junio de 2025), sobre la tasa de interés: https://www.justiciacordoba.gob.ar/cargawebweb/_News/file.aspx?id=23147
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -1644,7 +1644,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Sentencia 140 del Juzgado Civil y Comercial de 49.ª Nominación (27 de junio de 2025), sobre la tasa de interés: https://www.justiciacordoba.gob.ar/cargawebweb/_News/file.aspx?id=23147
 - Ley 17.418: https://www.argentina.gob.ar/normativa/nacional/ley-17418-39520/actualizacion
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -1745,7 +1745,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Tasa de interés de los juzgados de familia (22 de mayo de 2023): https://www.justiciacordoba.gob.ar/justiciacordoba/Inicio/indexDetalle.aspx?codNovedad=33157
 - Ley nacional 13.944: https://www.argentina.gob.ar/normativa/nacional/ley-13944-129755/actualizacion
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -1814,7 +1814,7 @@ Del juicio en Córdoba, en días hábiles judiciales:
 - Código Tributario (Ley 6006): en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
 - Sumario de «Manzanelli»: https://www.eldial.com/nuevo/nuevo_diseno/v2/fallo4.asp?base=14&id=66611&t=j&h=u
 - Fallo «Seren»: https://ninolegal.com/fallo/seren',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -1893,7 +1893,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Ley 10.543, mediación previa: en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
 - Código Tributario (Ley 6006): en el texto actualizado cargado en la app (cotejar con el Boletín Oficial de la Provincia).
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -2473,7 +2473,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Ley 13.951, mediación previa: en el texto actualizado cargado en la app (cotejar en https://normas.gba.gob.ar/).
 - Leyes 16.986, 23.661, 24.901, 26.061 y 26.682: los artículos nombrados, en el texto cargado en la app.
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -2561,7 +2561,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Código Fiscal (Ley 10.397) y Ley 5827, orgánica del Poder Judicial: los artículos nombrados, en el texto cargado en la app.
 - Nota de la Suprema Corte sobre el fallo «Barrios» (17 de abril de 2024): https://www.scba.gov.ar/institucional/nota.asp?id=54323
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -2652,7 +2652,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Ley 17.418: https://www.argentina.gob.ar/normativa/nacional/ley-17418-39520/actualizacion
 - Nota de la Suprema Corte sobre el fallo «Barrios» (17 de abril de 2024): https://www.scba.gov.ar/institucional/nota.asp?id=54323
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -2747,7 +2747,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Código Fiscal (Ley 10.397) y Ley 5827, orgánica del Poder Judicial: los artículos nombrados, en el texto cargado en la app.
 - Ley nacional 13.944: https://www.argentina.gob.ar/normativa/nacional/ley-13944-129755/actualizacion
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -2814,7 +2814,7 @@ Del juicio en la Provincia, en días hábiles judiciales:
 - Ley 15.057, procedimiento laboral: https://www.argentina.gob.ar/normativa/provincial/ley-15057-123456789-0abc-defg-750-5100bvorpyel/actualizacion
 - Estado de las Cámaras del Trabajo, Colegio de Abogados de la Provincia (14 de diciembre de 2026): https://colproba.org.ar/l/2026/12/21/opinion-institucional-consejo-superior-14-de-diciembre-de-2026/
 - Nota sobre el fallo «Fernández»: https://estudiovilaplana.com.ar/2026/10/21/actualizacion-creditos-laborales-scba-articulo-55-ley-27802/',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -2890,7 +2890,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Ley 13.951, mediación previa: en el texto actualizado cargado en la app (cotejar en https://normas.gba.gob.ar/).
 - Código Fiscal (Ley 10.397) y Ley 5827, orgánica del Poder Judicial: los artículos nombrados, en el texto cargado en la app.
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 

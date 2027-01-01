@@ -1,7 +1,7 @@
 ---
 materia: sucesion
 titulo: Sucesiones en Córdoba
-estado: borrador
+estado: vigente
 alias: sucesi, sucesori
 articulos: ley-cba-8465 649, 654, 655, 656, 658, 659, 660, 661, 669, 670, 671; ley-cba-7869 2, 3, 4; ley-cba-10543 6; ley-cba-6006 347, 354
 ---

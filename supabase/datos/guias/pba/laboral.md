@@ -1,7 +1,7 @@
 ---
 materia: laboral
 titulo: Despido y registración en el empleo privado en la provincia de Buenos Aires
-estado: borrador
+estado: vigente
 alias: laboral, despido, contrato de trabajo, derecho del trabajo
 articulos: ley-pba-15057 3, 11, 18, 25, 28, 31, 32, 33, 34, 36, 38, 44, 52, 59, 60, 66, 67, 70, 82, 89; ley-pba-7425 279
 ---

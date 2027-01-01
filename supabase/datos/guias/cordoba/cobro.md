@@ -1,7 +1,7 @@
 ---
 materia: cobro
 titulo: Cobro de pesos y facturas impagas en Córdoba
-estado: borrador
+estado: vigente
 alias: cobro de pesos, cobro de facturas
 articulos: ley-cba-8465 6, 101, 103, 107, 163, 175, 182, 192, 197, 418, 465, 466, 493, 507, 508, 510, 517, 518, 519, 526, 545, 547; ley-cba-10543 5, 6, 7, 17, 19, 22, 29, 30, 80; ley-cba-10555 1, 2, 3; ley-cba-6006 347, 354
 ---

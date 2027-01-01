@@ -1,7 +1,7 @@
 ---
 materia: amparo
 titulo: Amparo y cobertura de salud en la provincia de Buenos Aires
-estado: borrador
+estado: vigente
 alias: amparo, cobertura de salud, obra social, prepaga
 articulos: cp-pba 20, 36; ley-pba-13928 2, 3, 5, 6, 9, 10, 11, 13, 16, 17, 20, 22, 23, 25; ley-pba-6982 1, 7, 10, 15, 22; ley-pba-13951 4; ley-nac-23661 38; ley-nac-26682 7; ley-nac-24901 1, 2, 9, 10, 11, 15, 16, 19, 34, 39; ley-nac-26061 3, 14
 ---

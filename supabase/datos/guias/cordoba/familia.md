@@ -1,7 +1,7 @@
 ---
 materia: familia
 titulo: Divorcio y alimentos en Córdoba
-estado: borrador
+estado: vigente
 alias: familia, alimento, alimentari, divorci
 articulos: ley-cba-10305 16, 21, 54, 56, 60, 64, 65, 73, 74, 76, 77, 89, 90, 91, 92, 93, 94, 95, 96, 97, 99, 110, 121, 122, 123, 144; ley-cba-8892 2, 3, 4; ley-cba-10543 6; ley-cba-6006 354; ley-nac-13944 1, 2, 002-bis, 3
 ---

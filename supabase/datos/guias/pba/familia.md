@@ -1,7 +1,7 @@
 ---
 materia: familia
 titulo: Divorcio y alimentos en la provincia de Buenos Aires
-estado: borrador
+estado: vigente
 alias: familia, alimento, alimentari, divorci
 articulos: ley-pba-7425 635, 636, 637, 640, 641, 642, 644, 645, 647, 827, 828, 837, 838, 842; ley-pba-13951 4; ley-pba-5827 61; ley-pba-10397 337, 338, 343; ley-nac-13944 1, 2, 002-bis, 3
 ---

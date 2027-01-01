@@ -1,7 +1,7 @@
 ---
 materia: danos
 titulo: Daños y accidentes de tránsito en Córdoba
-estado: borrador
+estado: vigente
 alias: danos y perjuicios, responsabilidad civil
 articulos: ley-cba-8465 6, 101, 103, 107, 163, 175, 182, 192, 197, 418, 493, 507, 508, 510; ley-cba-10543 5, 6, 17, 19, 22, 29, 30, 80; ley-cba-10555 1, 2, 3; ley-cba-8560 50, 52, 54, 55, 80, 104; ley-cba-6006 347, 354; ley-nac-17418 109, 118
 ---

@@ -1,7 +1,7 @@
 ---
 materia: cobro
 titulo: Cobro de pesos y facturas impagas en la provincia de Buenos Aires
-estado: borrador
+estado: vigente
 alias: cobro de pesos, cobro de facturas
 articulos: ley-pba-7425 5, 83, 207, 320, 330, 332, 484, 518, 521, 523, 529, 540; ley-pba-13951 2, 4, 5, 7, 9, 12, 14, 15, 16, 18, 19, 20, 23, 40; ley-pba-5827 50, 61; ley-pba-10397 337, 338
 ---

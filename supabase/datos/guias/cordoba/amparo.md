@@ -1,7 +1,7 @@
 ---
 materia: amparo
 titulo: Amparo y cobertura de salud en Córdoba
-estado: borrador
+estado: vigente
 alias: amparo, cobertura de salud, obra social, prepaga
 articulos: cp-cba 27, 48, 59; ley-cba-4915 1, 2, 3, 4, 004-bis, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17; ley-cba-9277 3, 10, 12, 13, 14, 15, 39; ley-cba-8465 459, 483, 484; ley-cba-10543 6; ley-cba-6006 354; ley-nac-23661 38; ley-nac-26682 7; ley-nac-24901 1, 2, 9, 10, 11, 15, 16, 19, 34, 39; ley-nac-26061 3, 14
 ---
