@@ -27,15 +27,16 @@ const ALIMENTOS = `Alimentos.
 - Pedí cómo se actualiza la cuota, también la provisoria. Si es un porcentaje del sueldo, sube con el sueldo. Si no, usá el mecanismo que trae el caso. Si no trae ninguno, y el hijo tiene hasta 12 años, pedila como porcentaje de la canasta de crianza que publica el INDEC, según el último valor publicado al vencer cada cuota: así se actualiza sola. Poné [completar: qué porcentaje de la canasta de crianza se pide] y no escribas el valor de la canasta de memoria. Si es más grande, el índice de precios al consumidor del INDEC, y [completar: cada cuánto se actualiza la cuota]. No propongas otro índice.
 - Si los provisorios superan la cuota definitiva, decí por qué con un hecho del caso; si no hay ninguno, avisalo en faltantes.
 - La demanda la hace el progenitor en representación del hijo (art. 661, inc. a): decilo en la presentación.
-- Si la cuota se pide desde la mediación o una intimación y el caso no dice que se hizo, pedila «desde la presentación del formulario de mediación o, si no la hubo, desde la demanda», con el nombre que corresponda.
+- Desde cuándo se pide la cuota va en el objeto, en un punto y en el petitorio, con la misma fecha en los tres. El Código la hace correr desde la demanda, o desde la intimación por medio fehaciente si la demanda se presenta dentro de los seis meses (arts. 548 y 669). Un reclamo de palabra no es fehaciente: no la pidas desde ahí. Si hubo intimación fehaciente, pedila desde esa fecha.
 - Las costas, en una oración simple: las paga el demandado, porque si salieran de la cuota el hijo recibiría menos de lo que necesita.
 - La otra parte es quien mejor puede probar lo que gana: pedí, con el art. 710, que acompañe los papeles de su actividad y sus ingresos, además de los informes.`;
 
-const ALIMENTOS_TDF = `- Pedí también, en el objeto, en un punto y en el petitorio, que si el demandado llega a deber tres cuotas seguidas o cinco alternadas, provisorias o definitivas, el juez ordene inscribirlo en el Registro de Deudores Alimentarios Morosos (Ley provincial 531, arts. 3 y 4). Es para el caso de incumplimiento: no digas que hoy es deudor moroso. Además va el pedido de que se acompañe a la cédula el texto de esa ley (art. 5).`;
+const ALIMENTOS_TDF = `- La ley provincial manda pagar la cuota «desde la fecha de presentado el formulario para mediación» (Ley provincial 147, art. 592.1): fundalo ahí, además del Código. Si el formulario ya se presentó, pedila desde esa fecha. Si todavía no se presentó o no surge, pedila «desde la presentación del formulario de mediación o desde la demanda, lo que ocurra primero», sin decir que se presentó. Si hubo una intimación fehaciente anterior, dejá a salvo esa fecha con el art. 669 del Código.
+- Pedí también, en el objeto, en un punto y en el petitorio, que si el demandado llega a deber tres cuotas seguidas o cinco alternadas, provisorias o definitivas, el juez ordene inscribirlo en el Registro de Deudores Alimentarios Morosos (Ley provincial 531, arts. 3 y 4). Es para el caso de incumplimiento: no digas que hoy es deudor moroso. Además va el pedido de que se acompañe a la cédula el texto de esa ley (art. 5).`;
 
 const REEMBOLSO = `Reembolso de lo gastado en el hijo.
 - Lo reclama el progenitor que pagó, por derecho propio y no en representación del hijo. Pedilo solo si los hechos muestran que pagó esos gastos desde la separación; si no surge, no lo pidas y avisalo en faltantes con «Confirmá: ».
-- Es solo la parte del otro, desde la separación hasta la demanda de alimentos o la intimación fehaciente, menos lo que pagó. Mostrá la cuenta que trae el caso, o poné [completar: cuenta del reembolso]. Los importes se copian como vienen; si se pide una suma redondeada, decilo al lado: «que se redondea en».
+- Es solo la parte del otro, desde la separación hasta la fecha desde la que se pide la cuota (la intimación fehaciente, la demanda de alimentos u otra que fije la ley de la provincia), menos lo que pagó. Mostrá la cuenta que trae el caso, o poné [completar: cuenta del reembolso]. Los importes se copian como vienen; si se pide una suma redondeada, decilo al lado: «que se redondea en».
 - Ofrecé comprobantes solo de los rubros cargados: si no incluyen la vivienda, no nombres «la parte de la casa», aunque figure así en los papeles recibidos.
 - ${SEGUN_LA_PRUEBA}`;
 
@@ -76,14 +77,20 @@ function llevaTramite(caso: Reclamo): boolean {
   const q = caso.tipo === 'demanda' ? queReclama(caso) : null;
   return !!q && !q.alimentos && !q.divorcio && !q.cuidado && !!(q.compensacion || q.vivienda || q.reembolso);
 }
+/** Desde cuándo manda pagar la cuota la ley provincial. */
+const DE_LA_CUOTA = 'ley-tdf-147-592';
+function pideCuota(caso: Reclamo): boolean {
+  const q = caso.tipo === 'demanda' ? queReclama(caso) : null;
+  return !!q && !!q.alimentos && !!q.hijo && !AL_REVES.test(q.pide);
+}
 export const articulosDeCautelar = (caso: Reclamo, jurisdiccion: string) =>
-  jurisdiccion === 'tdf' ? [...new Set([...(llevaCautelar(caso) ? DE_LA_CAUTELAR : []), ...(llevaTramite(caso) ? DEL_TRAMITE : [])])] : [];
+  jurisdiccion === 'tdf' ? [...new Set([...(llevaCautelar(caso) ? DE_LA_CAUTELAR : []), ...(llevaTramite(caso) ? DEL_TRAMITE : []), ...(pideCuota(caso) ? [DE_LA_CUOTA] : [])])] : [];
 
 /** `aparte`: los reclamos del caso que van en otro escrito. */
 export function bloqueDeFamilia(caso: Reclamo, { aparte = [], jurisdiccion = '' }: { aparte?: string[]; jurisdiccion?: string } = {}): string {
   const q = caso.tipo === 'demanda' ? queReclama(caso) : null;
   if (!q) return '';
-  const alimentos = q.alimentos && q.hijo && !AL_REVES.test(q.pide);
+  const alimentos = pideCuota(caso);
   const afuera = aparte.join('; ').toLowerCase();
   const reembolsoAfuera = /reembols/.test(afuera);
   const otros = q.compensacion || q.vivienda || q.cuidado || q.divorcio || q.reembolso;

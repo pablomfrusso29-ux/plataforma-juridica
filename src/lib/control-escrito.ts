@@ -448,6 +448,13 @@ function pasoPrevioSinDato(todo: string): string[] {
   return PASO_POR_HECHO.test(todo) ? ['Da por hecha la mediación o la intimación, pero le falta la fecha o el resultado. Si todavía no se hizo, cambiá la frase entera, no solo la marca.'] : [];
 }
 
+/** La ley 147 es de Tierra del Fuego: si el escrito no la cita, es de otra provincia. */
+function cuotaSoloDesdeLaDemanda(todo: string): string[] {
+  const pide = /\b(cuota|alimentos)\b[^.\n]{0,80}\bdesde la (interposicion de la |presentacion de la )?demanda\b/.test(todo);
+  if (!pide || !/\bley (provincial )?(n\.?\s?[º°o]?\s?)?147\b/.test(todo) || /\bdesde (que se present|la presentacion|la fecha)[^.\n]{0,60}\bformulario\b/.test(todo)) return [];
+  return ['Pide la cuota solo desde la demanda. En Tierra del Fuego el juez la manda pagar desde que se presenta el formulario para mediación (Ley 147, art. 592.1). Conviene pedirla «desde la presentación del formulario de mediación o desde la demanda, lo que ocurra primero». Podés pedírselo a la IA en «Hablar con la IA».'];
+}
+
 export function controlarEscrito(texto: string, { problema, tipo, hoy, egreso, liquidacion, cliente }: Caso): string[] {
   const llanoEntero = llano(texto);
   const avisos: string[] = [
@@ -455,7 +462,7 @@ export function controlarEscrito(texto: string, { problema, tipo, hoy, egreso, l
     ...distintoDeLaFicha(texto, cliente),
     ...duracionesQueNoCierran(texto).map(avisoDeDuracion),
     ...importesParaRevisar(texto, llanoEntero, hoy),
-    ...(tipo === 'demanda' ? [...pedidosSueltos(texto), ...testigosDeMas(texto, llanoEntero), ...aportesProvinciales(llanoEntero), ...tasaDeLaCompensacion(texto, llanoEntero), ...sinHabilitarFeria(texto, llanoEntero, hoy), ...montoSinAbrir(texto), ...pasoPrevioSinDato(llanoEntero), ...comidaQueNoCierra(llanoEntero), ...fallosIguales(llanoEntero), ...puntosFlojosDeFamilia(texto)] : []),
+    ...(tipo === 'demanda' ? [...pedidosSueltos(texto), ...testigosDeMas(texto, llanoEntero), ...aportesProvinciales(llanoEntero), ...tasaDeLaCompensacion(texto, llanoEntero), ...sinHabilitarFeria(texto, llanoEntero, hoy), ...montoSinAbrir(texto), ...pasoPrevioSinDato(llanoEntero), ...cuotaSoloDesdeLaDemanda(llanoEntero), ...comidaQueNoCierra(llanoEntero), ...fallosIguales(llanoEntero), ...puntosFlojosDeFamilia(texto)] : []),
     ...(JUEZ_REPETIDO.test(llanoEntero) ? ['El encabezado nombra al juez dos veces: dejá una sola.'] : []),
   ];
   const normas = pendientesDelTexto(texto).filter((x) => ES_NORMA.test(llano(x)));

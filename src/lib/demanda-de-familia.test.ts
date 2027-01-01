@@ -125,6 +125,14 @@ test('la mediación no se da por hecha con la fecha en blanco', () => {
   assert.doesNotMatch(avisa(conMontos('x', 'x', '[completar: si se hizo la mediación, cuándo se presentó el formulario y cómo terminó].')), /Da por hecha/);
 });
 
+test('en Tierra del Fuego avisa si la cuota se pide solo desde la demanda', () => {
+  const ley = 'Pido la cautelar (Ley provincial N.º 147, art. 259).';
+  const solo = 'Por ello pido que la cuota rija desde la demanda.';
+  assert.match(avisa(conMontos('x', 'x', `${solo} ${ley}`)), /art\. 592\.1/);
+  assert.doesNotMatch(avisa(conMontos('x', 'x', solo)), /592/);
+  assert.doesNotMatch(avisa(conMontos('x', 'x', `Pido la cuota desde la presentación del formulario de mediación o desde la demanda, lo que ocurra primero. ${ley}`)), /592/);
+});
+
 test('si el hijo vive en la casa del otro, se dice qué pasa si tiene que dejarla', () => {
   const casa = 'Mi hijo y yo vivimos en la casa familiar, que está a nombre del demandado.';
   const t = (m: string) => conMontos('Pido una cuota alimentaria.', 'Fije la cuota alimentaria.', m);

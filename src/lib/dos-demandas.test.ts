@@ -84,7 +84,12 @@ test('cada demanda recibe solo lo suyo', () => {
   assert.doesNotMatch(a.texto, /Compensación económica\.|Uso de la vivienda\.|Medida cautelar|por derecho propio y no/);
   for (const n of [103, 543, 661, 710]) assert.ok(a.normas.includes(n), String(n));
   assert.ok(!a.normas.includes(524) && !a.normas.includes(526));
-  assert.deepEqual(articulosDeCautelar(a.caso, 'tdf'), []);
+  // Desde cuándo se debe la cuota: en Tierra del Fuego, desde el formulario de mediación.
+  assert.deepEqual(articulosDeCautelar(a.caso, 'tdf'), ['ley-tdf-147-592']);
+  assert.match(a.texto, /art\. 592\.1.*lo que ocurra primero/);
+  assert.doesNotMatch(bloque(0, 'mendoza').texto, /592|formulario/);
+  assert.match(bloque(0, 'mendoza').texto, /arts\. 548 y 669/);
+  assert.deepEqual(articulosDeCautelar(a.caso, 'mendoza'), []);
 
   const b = bloque(1);
   for (const r of [/van en otra demanda/, /trayectoria laboral/, /por derecho propio y no en representación/, /Ley provincial 147: el art\. 258/, /226\.1/]) assert.match(b.texto, r);
