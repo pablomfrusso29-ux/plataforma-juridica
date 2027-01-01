@@ -14,6 +14,7 @@ import {
   enlaceComentario,
   esNumeroValido,
   obtenerArticulo,
+  paginaDelLibro,
   PRIMER_ARTICULO,
   ULTIMO_ARTICULO,
   URL_INFOLEG,
@@ -245,7 +246,7 @@ function ColumnaArticulo({ v, conBotonComentario }: { v: VistaArticulo; conBoton
       <View style={{ borderTopWidth: 1, borderTopColor: color.borde, paddingTop: 10 }}>
         <TextoSuave chico>
           {v.comentario
-            ? `Comentario: Código Civil y Comercial de la Nación Comentado, Infojus, ed. 2022, tomo ${v.comentario.tomo}, p. ${v.comentario.pagina}.`
+            ? `Comentario: Código Civil y Comercial de la Nación Comentado, Infojus, ed. 2022, tomo ${v.comentario.tomo}, p. ${paginaDelLibro(v.comentario)}.`
             : 'Sin comentario en esta edición.'}
         </TextoSuave>
       </View>

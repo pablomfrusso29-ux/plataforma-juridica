@@ -368,7 +368,7 @@ test('el tablero se arma con Haiku y con Sonnet solo si se pide', () => {
   // Ningún paso del tablero usa el modelo general.
   const tablero = fn.slice(fn.indexOf('async function pasoVoces'), fn.indexOf('const INSTRUCCIONES_REPARTO'));
   assert.doesNotMatch(tablero, /\bMODELO\b/);
-  assert.equal(tablero.match(/\.\.\.conModelo\(ctx\.modelo\)/g)?.length, 2);
+  assert.equal(tablero.match(/\.\.\.conModelo\(ctx\.modelo\)/g)?.length, 3, 'las voces o la búsqueda, cada parte y los comentarios del Código');
 });
 
 test('de la guía se leen solo las normas del régimen que toca el problema', () => {

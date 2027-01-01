@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 
 import { enlacePublico, tipoDeCategoria, type ItemBiblioteca } from './biblioteca';
 import { WEB } from './clave';
+import { paginaImpresa } from '../../supabase/functions/_shared/comentarios-ccyc';
 import { supabase } from './supabase';
 import { vocesDeFuente, vocesDeFuentes, type VozDeFuente } from './voces';
 
@@ -29,7 +30,10 @@ export type ArticuloCcyc = {
   fuente_url: string;
 };
 
+/** La página es la del PDF; la impresa es otra (paginaDelLibro). */
 export type Comentario = { tomo: number; pagina: number };
+
+export const paginaDelLibro = (c: Comentario) => paginaImpresa(c.tomo, c.pagina);
 
 export type VistaArticulo = {
   numero: number;
