@@ -3,7 +3,7 @@
 // La app la llama con la sesión del abogado y uno de estos cuerpos:
 //
 //   { consulta_id, accion: 'leer' }
-//     Espera a que los audios estén en texto, lee los PDF y las fotos, y propone
+//     Espera a que los audios estén en texto, lee los PDF, los Word y las fotos, y propone
 //     qué pide el cliente, cuál de los papeles es el contrato, de qué tipo es, a
 //     quién representa el abogado y qué le preocupa. Queda en contratos.lectura.
 //
@@ -20,9 +20,11 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@1';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { PDFDocument } from 'npm:pdf-lib@1.17.1';
+import { unzipSync } from 'npm:fflate@0.8.4';
 import { getDocumentProxy } from 'npm:unpdf@3.1.0';
 import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import type { DatosDelContrato, Lectura } from '../_shared/contrato.ts';
+import { MIME_WORD, separarAviso, textoDeWord, WordIlegible } from '../_shared/word.ts';
 import { Aviso, clasificar, MODELO, revisarTexto, tiempoRestante, transcribirPaginas, una, type CtxIA } from './ia.ts';
 
 const MINUTOS_REINTENTO = 7;
@@ -57,7 +59,7 @@ function claveServicio(): string {
 
 const esUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 function mensajeDe(err: unknown): string {
-  if (err instanceof Aviso) return err.message;
+  if (err instanceof Aviso || err instanceof WordIlegible) return err.message;
   if (tiempoRestante() <= 15_000) return 'Tardó más de lo que permite el servidor. Probá de nuevo.';
   if (err instanceof Anthropic.APIError && /credit|balance|billing/i.test(err.message)) return 'La cuenta de Anthropic no tiene saldo.';
   if (err instanceof Anthropic.RateLimitError) return 'La IA está recibiendo demasiados pedidos. Probá en unos minutos.';
@@ -93,7 +95,8 @@ async function leerPapel(ctx: Ctx, d: Documento): Promise<Documento> {
   };
   try {
     const esPdf = d.mime === 'application/pdf';
-    if (!esPdf && !IMAGENES.includes(d.mime)) throw new Aviso('Formato no admitido. Subí un PDF o una foto en JPG o PNG.');
+    const esWord = d.mime === MIME_WORD;
+    if (!esPdf && !esWord && !IMAGENES.includes(d.mime)) throw new Aviso('Formato no admitido. Subí un PDF, un Word o una foto en JPG o PNG.');
     const { data: archivo, error } = await ctx.admin.storage.from('documentos').download(d.storage_path);
     if (error || !archivo) throw error ?? new Error('descarga');
     const bytes = new Uint8Array(await archivo.arrayBuffer());
@@ -113,7 +116,7 @@ async function leerPapel(ctx: Ctx, d: Documento): Promise<Documento> {
           .trim();
         paginas.push(seLee(t) ? t : '');
       }
-    } else paginas.push('');
+    } else paginas.push(esWord ? textoDeWord(bytes, unzipSync) : '');
     const faltan = paginas.flatMap((t, i) => (t ? [] : [i + 1]));
     if (faltan.length > MAX_ESCANEADAS) throw new Aviso(`Tiene más de ${MAX_ESCANEADAS} páginas escaneadas. Subí solo el contrato.`);
     const sinLeer: number[] = [];
@@ -178,6 +181,13 @@ async function audiosEnTexto(ctx: Ctx): Promise<{ textos: string[]; avisos: stri
   }
 }
 
+/** Lo que quedó afuera de cada Word. */
+const avisosDeWord = (ds: Documento[]) =>
+  ds.flatMap((d) => {
+    const { aviso } = d.mime === MIME_WORD ? separarAviso(d.texto!) : { aviso: null };
+    return aviso ? [`«${d.nombre}» ${aviso}`] : [];
+  });
+
 // --- Qué pide el cliente ----------------------------------------------------------------------
 
 async function papelesDe(ctx: Ctx): Promise<Documento[]> {
@@ -196,6 +206,7 @@ async function leer(ctx: Ctx) {
     ...audios.avisos,
     ...papeles.filter((d) => d.estado === 'error').map((d) => `«${d.nombre}» no se pudo leer: ${d.error}`),
     ...papeles.filter((d) => d.estado === 'listo' && d.sin_leer?.length).map((d) => `En «${d.nombre}» no se pudieron leer estas hojas: ${d.sin_leer!.join(', ')}.`),
+    ...avisosDeWord(leidos),
   ];
   const relato = q.relato?.trim();
   if (!leidos.length && !audios.textos.length && !relato) throw new Aviso(avisos.join(' ') || 'No hay nada para leer.');
@@ -216,8 +227,8 @@ async function revisar(ctx: Ctx, datos: DatosDelContrato, usual: boolean) {
   const elegidos = await Promise.all(datos.documentos.flatMap((id) => papeles.find((d) => d.id === id) ?? []).map((d) => leerPapel(ctx, d)));
   const fallado = elegidos.find((d) => d.estado !== 'listo');
   if (fallado || !elegidos.length) throw new Aviso(fallado ? `«${fallado.nombre}» no se pudo leer: ${fallado.error}` : 'Ese archivo ya no está. Elegí el contrato de nuevo.');
-  const avisos = elegidos.filter((d) => d.sin_leer?.length).map((d) => `En «${d.nombre}» no se pudieron leer estas hojas: ${d.sin_leer!.join(', ')}. No están revisadas.`);
-  const revision = await revisarTexto(ctx, elegidos.map((d) => d.texto).join('\n\n'), datos, usual, avisos);
+  const avisos = [...elegidos.filter((d) => d.sin_leer?.length).map((d) => `En «${d.nombre}» no se pudieron leer estas hojas: ${d.sin_leer!.join(', ')}. No están revisadas.`), ...avisosDeWord(elegidos)];
+  const revision = await revisarTexto(ctx, elegidos.map((d) => (d.mime === MIME_WORD ? separarAviso(d.texto!).texto : d.texto)).join('\n\n'), datos, usual, avisos);
   await guardar(ctx, { estado: 'listo', revision, cambios: {}, modelo: MODELO });
 }
 

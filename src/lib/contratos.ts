@@ -1,6 +1,7 @@
 // Lo que mandó el cliente y la revisión de su contrato: la tabla `contratos` y
 // la función revisar-contrato. Los tipos y las reglas están en _shared/contrato.ts.
 import type { CambiosDelContrato, DatosDelContrato, Lectura, Revision } from '../../supabase/functions/_shared/contrato';
+import { MIME_WORD } from '../../supabase/functions/_shared/word';
 
 import { actualizarConsulta, llamarServidor, listarDocumentos, listarEntrevistas, MAX_BYTES_AUDIO, MAX_BYTES_DOCUMENTO, mimeDeAudio, subirDocumento, subirEntrevista } from './datos';
 import { consultaVacia } from './empezar-caso';
@@ -61,7 +62,10 @@ export async function seguirComoCaso(consultaId: string) {
 
 export type ArchivoDelCliente = { uri: string; nombre: string; mime: string; clase: 'audio' | 'papel' };
 
-const MIME_DE_PAPEL: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
+const MIME_DE_PAPEL: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', docx: MIME_WORD };
+
+/** Lo que se puede elegir. Los .doc también, para explicar qué hacer con ellos. */
+export const TIPOS_DE_PAPEL = ['application/pdf', 'image/jpeg', 'image/png', MIME_WORD, 'application/msword'];
 
 /** El archivo listo para subir, o por qué no se puede. */
 export function clasificarArchivo(a: { uri: string; name: string; mimeType?: string | null; size?: number | null }): ArchivoDelCliente | string {
@@ -69,10 +73,10 @@ export function clasificarArchivo(a: { uri: string; name: string; mimeType?: str
   const extension = a.name.toLowerCase().split('.').pop() ?? '';
   const papel = Object.values(MIME_DE_PAPEL).includes(mime) ? mime : MIME_DE_PAPEL[extension];
   if (papel) return (a.size ?? 0) > MAX_BYTES_DOCUMENTO ? `«${a.name}» pesa más de 20 MB.` : { uri: a.uri, nombre: a.name, mime: papel, clase: 'papel' };
-  if (/^docx?$/.test(extension) || mime.includes('word')) return `«${a.name}» es un Word y todavía no se puede leer. Guardalo como PDF y subilo.`;
+  if (extension === 'doc' || mime === 'application/msword') return `«${a.name}» es un Word de una versión vieja. Abrilo, guardalo como .docx y subilo.`;
   const audio = mimeDeAudio(a.name, mime || null);
   if (audio) return (a.size ?? 0) > MAX_BYTES_AUDIO ? `«${a.name}» pesa más de 50 MB.` : { uri: a.uri, nombre: a.name, mime: audio, clase: 'audio' };
-  return `«${a.name}»: se pueden cargar audios, PDF y fotos en JPG o PNG.`;
+  return `«${a.name}»: se pueden cargar audios, PDF, Word y fotos en JPG o PNG.`;
 }
 
 /**
