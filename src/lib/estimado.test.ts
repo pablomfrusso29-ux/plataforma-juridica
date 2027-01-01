@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { PREGUNTA_ESTIMADO as CLAVE } from '../../supabase/functions/_shared/estimado';
 import { puntosDeRevision } from '../../supabase/functions/_shared/revision';
 import {
-  avisosDeMontos, claveDeMontos, constanciaDeAviso, estimadoDeLaIA, estimar, ESTIMADO_VACIO, guardarEstimado, leerEdades, leerEstimado,
+  avisoDeCambios, avisosDeMontos, claveDeMontos, constanciaDeAviso, estimadoDeLaIA, estimar, ESTIMADO_VACIO, guardarEstimado, leerEdades, leerEstimado,
   mensajeDeMontos, mesesEntre, montosDe, montosSinElegir, gastosParaLaDemanda, queSeEstima, SIN_ELEGIR, sinDetallar, textoDeMontos, type DatosEstimado, type Estimado, type Monto,
 } from './estimado';
 import { esPreguntaDeGastos, partirGastos, unirGastos } from './gastos-del-hijo';
@@ -181,4 +181,15 @@ test('la demanda por bloques toma los gastos ya cargados', () => {
   assert.deepEqual(gastosParaLaDemanda([{ pregunta, respuesta: unirGastos(rubros, '') }]), esperado);
   assert.deepEqual(gastosParaLaDemanda([{ pregunta, respuesta: unirGastos({ gasto_comida: 1 }, '') }, { pregunta: CLAVE, respuesta: guardarEstimado({ ...caso, rubros }) }]), esperado);
   assert.deepEqual(gastosParaLaDemanda([{ pregunta, respuesta: '1.800.000' }, { pregunta: null, respuesta: 'x' }]), {});
+});
+
+test('al corregir los datos avisa solo los montos elegidos cuya cuenta cambió', () => {
+  const con = (x: Partial<DatosEstimado>, m: Partial<DatosEstimado['elegidos']>) => avisoDeCambios(estimar(caso, TODO, c), estimar({ ...caso, ...x }, TODO, c), { ...SIN_ELEGIR, ...m });
+  // Repartir el mismo total en rubros no cambia ninguna cuenta.
+  assert.equal(con({ rubros }, { cuota: 1_500_000, reembolso: 2_000_000 }), null);
+  const t = con({ ingreso_otro: 6_000_000 }, { cuota: 1_500_000 })!;
+  assert.match(t, /^Cuota: la cuenta ahora da \$ ?1\.200\.000 y antes, \$ ?1\.600\.000; elegiste \$ ?1\.500\.000\.$/);
+  assert.match(con({ cese: '' }, { reembolso: 2_000_000 })!, /^Reembolso: la cuenta ya no se puede calcular/);
+  // El reembolso con comprobantes propone lo mismo, pero cambia hasta dónde llega.
+  assert.match(con({ gastos: 1_500_000 }, { reembolso: 2_000_000 })!, /^Reembolso: la cuenta cambió: va de/);
 });

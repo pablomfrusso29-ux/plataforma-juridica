@@ -295,6 +295,18 @@ export function avisosDeMontos(d: DatosEstimado, m: Elegidos, e: Estimado): stri
   return avisos;
 }
 
+/** Los montos elegidos cuya cuenta cambió al corregir los datos: no se tocan, pero se avisa. Null si no cambió ninguna. */
+export function avisoDeCambios(antes: Estimado, ahora: Estimado, elegidos: Elegidos): string | null {
+  const cuenta = (x: Estimacion | undefined) => (!x?.rango ? null : x.propuesto !== null ? pesos(x.propuesto) : x.rango[0] === x.rango[1] ? pesos(x.rango[0]) : `${pesos(x.rango[0])} a ${pesos(x.rango[1])}`);
+  const cambios = MONTOS.flatMap((m) => {
+    const [a, b] = [antes, ahora].map((e) => e.estimaciones.find((x) => x.monto === m));
+    if (!elegidos[m] || (cuenta(a) === cuenta(b) && String(a?.rango) === String(b?.rango))) return [];
+    const da = !cuenta(b) ? 'ya no se puede calcular' : cuenta(a) === cuenta(b) ? `cambió: va de ${pesos(b!.rango![0])} a ${pesos(b!.rango![1])}` : `ahora da ${cuenta(b)}${cuenta(a) ? ` y antes, ${cuenta(a)}` : ''}`;
+    return `${NOMBRE[m].charAt(0).toUpperCase()}${NOMBRE[m].slice(1)}: la cuenta ${da}; elegiste ${pesos(elegidos[m]!)}.`;
+  });
+  return cambios.length ? cambios.join(' ') : null;
+}
+
 // --- Cuándo se ofrece ------------------------------------------------------------------
 
 const llano = (t: string | null | undefined) => (t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
