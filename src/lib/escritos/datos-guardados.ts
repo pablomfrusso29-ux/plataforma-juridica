@@ -51,11 +51,18 @@ function igualarNombres(texto: string, datos: DatosGuardados): string {
   });
 }
 
+/** Un DNI escrito donde va una fecha no se repite en los demás escritos: se vuelve a pedir, y lo nuevo reemplaza a lo guardado. */
+function pareceLoQuePide(clave: string, valor: string): boolean {
+  if (clave.startsWith('fecha ')) return /\b(1[89]|20)\d{2}\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{2}\b/.test(valor);
+  if (/^(dni|cuit|cuil) /.test(clave)) return valor.replace(/\D/g, '').length >= 6;
+  return true;
+}
+
 /** Lo guardado para esa marca. `antes`: el texto que la precede, para no repetir el nombre de pila si solo falta el apellido. */
 export function loGuardado(pendiente: string, datos: DatosGuardados, antes = ''): string {
   const clave = claveDelDato(pendiente);
   const igual = datos[clave]?.trim();
-  if (igual) return igual;
+  if (igual) return pareceLoQuePide(clave, igual) ? igual : '';
   const entero = clave.startsWith('apellido ') ? datos[clave.replace('apellido', 'nombre')]?.trim() : '';
   const pila = /(\S+)\s+$/.exec(antes)?.[1];
   return entero && pila && sinTilde(entero).startsWith(`${sinTilde(pila)} `) ? entero.slice(pila.length).trim() : '';
