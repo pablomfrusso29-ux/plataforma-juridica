@@ -192,7 +192,7 @@ export function Escrito({
   const incompleto = avisoDeIncompleto(partesQueFaltan(actual, e.tipo));
   const delTexto = controlarEscrito(actual, { problema: p, tipo: e.tipo, hoy: hoyISO(), egreso, liquidacion, cliente: cargados });
   if (!presentado) {
-    delTexto.push(...avisosDeLoCompletado(guardados));
+    delTexto.push(...avisosDeLoCompletado(guardados, actual));
     if (pendientesDelTexto(texto ?? redactado).some((x) => esDeTestigo(x) && !faltan.includes(x))) delTexto.push(AVISO_DE_TESTIGOS);
   }
   // Un fallo a favor que no se usó se nombra: lo suma o lo deja el abogado.

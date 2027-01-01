@@ -678,6 +678,8 @@ Lo que el abogado completa se pega donde estaba la marca. Para que además cambi
 - «Ajustar el escrito» (`src/lib/escritos/ajustar.ts`) manda por la charla las respuestas que cambian algo: bienes, ingresos, mediación, búsqueda de trabajo, para quién trabajaba. No manda nombres, documentos, domicilios ni testigos. Van también las que contestó en otro escrito del mismo caso.
 - Las reglas las agrega el servidor (`_shared/ajuste.ts`): rehacer las oraciones pegadas, usar cada dato en los argumentos, la prueba y los pedidos, preguntar lo que no cierra y no tocar los montos. Devuelve cambios que el abogado acepta o descarta, y los datos quedan en el caso.
 - Gasta cerca de 1,5 créditos por escrito: con la IA real, dos demandas de familia gastaron 1,4 y 1,5.
+- Al bajar o copiar, `puntuarListas` (`src/lib/citas-cortas.ts`) cierra la lista de incisos en punto, aunque se haya aceptado un cambio y descartado el que seguía.
+- Si se contesta que la mediación no se hizo, avisa que la cuota se pide desde la demanda y cuándo volver a la fecha del formulario.
 - Lo que no se decidió no va en el Word. Mientras haya cambios sin decidir, la guía de «Actuar» empieza por ahí, el escrito se abre en esos cambios y al bajarlo se avisa.
 - Sin IA: la app pone los testigos ya nombrados en otro escrito, aclara al preguntar si el dato es de entonces y avisa si el ingreso de la otra parte es facturación.
 - **Para publicar: `dialogar`, `redactar-escrito` y después la app.** Pruebas: `npm run test:escritos`.

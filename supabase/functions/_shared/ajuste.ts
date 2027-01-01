@@ -14,7 +14,7 @@ Cada renglón es un dato que pedía el escrito y lo que contestó el abogado. Lo
 2. Después fijate qué cambia cada dato en los argumentos, la prueba y los pedidos, y usalo. Por ejemplo:
 - Lo que cada uno tenía al empezar la unión contra lo que tiene hoy: lo que uno sumó y el otro no es un argumento para la compensación económica. Antes de decir que un bien se sumó durante la unión, buscalo en el relato y en el escrito: si dicen que alguien lo «hacía crecer», lo «amplió» o que «ya lo tenía», o no dicen desde cuándo está, no afirmes que se sumó.
 - Si lo que se informó de la otra parte es facturación, no la llames ingreso ni ganancia, tampoco donde se la compara con lo que gana el cliente.
-- Si un paso previo no se hizo, sacá lo que estaba escrito para el caso de que se hubiera hecho y el papel que no existe, y dejá solo el pedido que corresponde.
+- Si un paso previo no se hizo, sacá lo que estaba escrito para el caso de que se hubiera hecho y el papel que no existe, y dejá solo el pedido que corresponde. Si al sacarlo se pierde un derecho que volvería al hacerse ese paso, como la cuota desde el formulario de mediación, decilo en respuesta.
 - La búsqueda de trabajo sin resultado, la formación y la edad sostienen el tiempo que hace falta para recomponer el ingreso.
 - Si el empleador es un organismo público, a qué área va el oficio y con qué se prueba la baja.
 3. Un dato que no cierra con el relato o con otra respuesta, o que puede ser de hoy o de entonces, no lo uses para argumentar: en su lugar dejá [completar: la pregunta concreta, con el momento del que se habla] y poné la pregunta en contradicciones. Hacé la cuenta: una edad «al empezar la unión» se compara con la edad de hoy y los años que duró; si no tenés con qué compararla y la respuesta es un número suelto, preguntá de cuándo es. Usá igual la parte que no depende de la duda.
@@ -27,6 +27,8 @@ Cada renglón es un dato que pedía el escrito y lo que contestó el abogado. Lo
 - Si el cliente dice que pagó más de lo que gana y no cuenta con qué, dejá [completar: con qué pagó esos gastos (ahorros, préstamos, ayuda de la familia)].
 - Las normas del mismo código van en un solo paréntesis y con la forma corta: (CCyC, arts. 548 y 669).
 - Un cambio por párrafo: no propongas dos cambios sobre el mismo.
+- El abogado puede aceptar uno y descartar otro: cada cambio tiene que quedar bien solo. No propongas uno nada más que por la puntuación de una lista: la app la corrige. Si dos párrafos tienen que cambiar juntos, decilo en el motivo de los dos.
+- Lo que complete en una marca nueva se pega tal cual: la oración tiene que quedar bien con una respuesta corta. Mal: «a su área de recursos humanos [completar: ministerio], para que informe». Bien: «al área de recursos humanos de [completar: nombre del ministerio donde trabajaba], para que informe».
 7. No agregues hechos ni citas, tampoco lo que el cliente quiere, siente o piensa si no lo dijo. Las marcas [completar: …] que quedan y no contestó siguen como están.
 8. alcance nunca es "rehacer": proponé los cambios aunque sean muchos. En datos juntá en una oración lo que trate de lo mismo, sin lo dudoso ni lo que ya esté en las respuestas del abogado. En respuesta, hasta seis oraciones: qué cambia en el fondo y qué tiene que decidir.
 </reglas_del_ajuste>`;
