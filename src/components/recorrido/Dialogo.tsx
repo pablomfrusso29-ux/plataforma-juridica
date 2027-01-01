@@ -10,11 +10,13 @@ import { BotonSuave, Enlace } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, Campo, TextoSuave, estilos } from '@/components/ui';
 import { borrarRespuesta, guardarDecisionesDelDialogo, hablarConLaIA, listarDialogo } from '@/lib/datos';
+import { pedidoALaVista } from '@/lib/escritos/ajustar';
 import { creditosDe, GASTOS, type Gasto } from '@/lib/saldoIA';
 import type { MensajeDialogo } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 import { confirmarGasto, refrescarSaldo } from '@/lib/useSaldoIA';
 
+import { esAjuste } from '../../../supabase/functions/_shared/ajuste';
 import { diferencia, parteQueCambia, porQueRehacer, type Cambio } from '../../../supabase/functions/_shared/dialogo';
 
 import { Caja, Negrita, Parrafo, semaforo } from './piezas';
@@ -316,7 +318,7 @@ function Turno({
     <View style={{ gap: 10 }}>
       <View style={{ alignSelf: 'flex-end', maxWidth: '92%', padding: 12, borderRadius: radio.medio, borderBottomRightRadius: 4, backgroundColor: color.primarioSuave, gap: 2 }}>
         {m.punto ? <Text style={{ fontSize: 13, lineHeight: 18, color: color.primario }}>Sobre: {m.punto}</Text> : null}
-        <Parrafo>{m.pedido}</Parrafo>
+        <Parrafo>{pedidoALaVista(m.pedido)}</Parrafo>
       </View>
 
       {m.estado === 'pensando' && !cortado ? (
@@ -335,7 +337,7 @@ function Turno({
       {m.contradicciones.length > 0 ? (
         <View style={{ gap: 4, padding: 12, borderRadius: radio.chico, borderWidth: 1, borderColor: semaforo.amarillo.borde, backgroundColor: semaforo.amarillo.fondo }}>
           <Parrafo tinta={semaforo.amarillo.texto}>
-            <Negrita>No coincide con el caso</Negrita>
+            <Negrita>{esAjuste(m.pedido) ? 'Para aclarar antes de firmar' : 'No coincide con el caso'}</Negrita>
           </Parrafo>
           {m.contradicciones.map((x) => (
             <Parrafo key={x} tinta={semaforo.amarillo.texto}>

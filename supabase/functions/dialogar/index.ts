@@ -19,6 +19,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
+import { conReglasDelAjuste } from '../_shared/ajuste.ts';
 import { analisisNumerado, cambiarAnalisis, soloLosPosibles, textoDelAnalisis, type PartesDelAnalisis } from '../_shared/analisis-en-renglones.ts';
 import { fuentesDe, HERRAMIENTAS, loLeido, marcasDe, ponerCitas, usarHerramienta } from '../_shared/biblioteca-en-la-charla.ts';
 import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
@@ -331,10 +332,10 @@ async function hablar(admin: SupabaseClient, claude: Anthropic, id: string, line
     if (sigue) {
       contexto = primero.contexto!;
       parrafos = segun.parrafos;
-      pedido = mensajeQueSigue({ pedido: fila.pedido, anterior: ultimo!, aparte, cambiados: segun.cambiados, sacados: segun.sacados });
+      pedido = mensajeQueSigue({ pedido: conReglasDelAjuste(fila.pedido), anterior: ultimo!, aparte, cambiados: segun.cambiados, sacados: segun.sacados });
     } else {
       const caso = await armarCaso();
-      pedido = [resumenDeLaCharla(turnos), fila.pedido].filter(Boolean).join('\n\n');
+      pedido = [resumenDeLaCharla(turnos), conReglasDelAjuste(fila.pedido)].filter(Boolean).join('\n\n');
       const suyas = fuentes.filter((f) => (fila.escrito_id ? usadas.includes(f.id) : true));
       if (punto) {
         parrafos = punto.parrafos;

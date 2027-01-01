@@ -6,6 +6,7 @@ import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { color, radio, sombra } from '@/components/tema';
 import { Boton, Campo, TextoSuave, useDeslizarHasta } from '@/components/ui';
+import { ayudaDelDato } from '@/lib/escritos/ajustar';
 import { preguntasDeLoQueSeLee } from '@/lib/escritos/lugar-del-dato';
 
 /** Las marcas que se ven en la hoja, para encontrarlas desde la lista. Solo en la web. */
@@ -42,6 +43,7 @@ function CampoDelDato({ pendiente, manejo, activo, onFoco, autoFocus, refCampo }
       <Campo
         ref={refCampo}
         etiqueta={conMayuscula(pendiente)}
+        ayuda={ayudaDelDato(pendiente) ?? undefined}
         value={valor}
         onChangeText={(v) => manejo.onBorrador(pendiente, v)}
         onFocus={onFoco}
