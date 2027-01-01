@@ -3,7 +3,7 @@
 // recorrido quedó y a dónde lleva al tocarlo.
 import { casosPorUrgencia, compararProximos, normalizar, sucesosDelCaso, type CasoDeLista, type ClienteDeLista, type ConsultaDeLista, type Proximo } from './clientes';
 import { nombreDeEtapa } from './etapas';
-import { diasEntre, formatoCorto } from './fechas';
+import { diasEntre, fechaDeInstante, formatoCorto } from './fechas';
 import { NOMBRE_MODALIDAD, mesDe, resumenDelMes, vigenteEnMes, type AcuerdoHonorarios, type Cobro, type Mes, type RegistroTiempo } from './honorarios';
 import { documentosPendientes, estaConfirmado, pasoParaRetomar, PASOS_RECORRIDO } from './recorrido';
 import type { CaminoJuridico } from './tipos';
@@ -58,6 +58,8 @@ export type Asunto = {
   /** Documentos que todavía hay que conseguir. */
   documentos: number;
   proximo: Proximo;
+  /** Cuándo se empezó y qué tiene, si el cliente tiene otro asunto con un título parecido. */
+  seDistingue?: string;
   /** El día del último movimiento, o el de la consulta. */
   ultimo: string;
 };
@@ -76,7 +78,25 @@ export function asuntosDelCliente(c: Pick<ClienteDeLista, 'casos' | 'consultas'>
   const deConsultas = c.consultas
     .filter((q) => !q.caso_id && !q.problemas.some((p) => p.caso_id))
     .map((q) => armar(null, q, sinDescartar(q), proximoDeConsulta(q)));
-  return [...deCasos, ...deConsultas].sort((a, b) => compararProximos(a.proximo, b.proximo));
+  const todos = [...deCasos, ...deConsultas].sort((a, b) => compararProximos(a.proximo, b.proximo));
+  return todos.map((a) => (todos.some((b) => b !== a && seParecen(a.titulo, b.titulo)) ? { ...a, seDistingue: comoSeDistingue(a, c.consultas) } : a));
+}
+
+const palabras = (t: string) => new Set(normalizar(t).match(/[a-z0-9]{4,}/g) ?? []);
+
+/** Si dos títulos comparten la mayoría de las palabras, de lejos son el mismo caso. */
+export function seParecen(a: string, b: string): boolean {
+  const [x, y] = [palabras(a), palabras(b)];
+  const comunes = [...x].filter((p) => y.has(p)).length;
+  return normalizar(a) === normalizar(b) || (comunes >= 2 && comunes / Math.min(x.size, y.size) >= 0.6);
+}
+
+function comoSeDistingue(a: Asunto, consultas: ConsultaDeLista[]): string {
+  const q = consultas.find((x) => x.id === (a.recorrido?.consultaId ?? a.contrato?.consultaId));
+  const hora = q?.created_at ? new Date(q.created_at).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) : null;
+  const dia = q?.created_at ? fechaDeInstante(q.created_at) : (a.caso?.fecha_inicio ?? q?.fecha);
+  const n = q ? sinDescartar(q).reduce((t, p) => t + p.problema_escritos.length, 0) : 0;
+  return [`Empezado el ${formatoCorto(dia)}${hora ? ` a las ${hora}` : ''}`, a.contrato || !q ? null : n ? `${n} ${n === 1 ? 'escrito' : 'escritos'}` : 'sin escritos'].filter(Boolean).join(' · ');
 }
 
 const PASO_DEL_CONTRATO: Record<NonNullable<ConsultaDeLista['contratos']>['estado'], string> = {

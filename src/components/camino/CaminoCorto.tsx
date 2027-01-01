@@ -8,6 +8,7 @@ import { TarjetaConfirmar } from '@/components/consulta/PasoProblema';
 import { Icono, type NombreIcono } from '@/components/Icono';
 import { DecidirDefensa } from '@/components/recorrido/Defensas';
 import { CargarRelato } from '@/components/recorrido/Entrevista';
+import { Diferencia, TITULO_DE } from '@/components/recorrido/Dialogo';
 import { Opciones, type Camino } from '@/components/recorrido/Evaluar';
 import { LosPapeles } from '@/components/recorrido/LosPapeles';
 import { ProvinciaDelCaso } from '@/components/recorrido/ProvinciaDelCaso';
@@ -16,13 +17,14 @@ import { EstadoDelArmado } from '@/components/Tablero';
 import { color, noche } from '@/components/tema';
 import { Aviso, Boton, Selector, useEscritorio } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { comoDecirHijos, conPuntos, enFrase, ETAPAS, etapaDe, lugarDeLaPregunta, pantallaActual, pantallasDelCamino, preguntaLoQueGana, preguntasDelCamino } from '@/lib/camino-corto';
+import { comoDecirHijos, conPuntos, enFrase, ETAPAS, etapaDe, lugarDeLaPregunta, pantallaActual, pantallasDelCamino, pasoDelEscrito, preguntaLoQueGana, preguntasDelCamino } from '@/lib/camino-corto';
 import { avanceDelTablero, errorDelTablero } from '@/lib/tablero';
 import { separarPreguntas } from '@/lib/caso';
 import { citasEnOrden } from '@/lib/citas-cortas';
 import type { RepartoDeReclamos } from '@/lib/como-se-hace';
-import { datosGuardados, datosParaCompletar, guardarDatoDelEscrito, guardarEscritoProblema, guardarRespuestas, hablarConLaIA, listarDialogo, obtenerEscritoProblema, type DatosTablero } from '@/lib/datos';
+import { datosGuardados, datosParaCompletar, guardarDatoDelEscrito, guardarDecisionesDelDialogo, guardarEscritoProblema, guardarRespuestas, hablarConLaIA, listarDialogo, obtenerEscritoProblema, type DatosTablero } from '@/lib/datos';
 import { avisosDeLoCompletado, ayudaDelDato, paraAjustar, pedidoDeAjuste } from '@/lib/escritos/ajustar';
+import { comoQuedaElCambio, resolverCambios } from '@/lib/escritos/cambios';
 import { pendientesDelTexto, ponerDato, propuestaPara } from '@/lib/escritos/completar';
 import { loGuardado } from '@/lib/escritos/datos-guardados';
 import { descargarWord } from '@/lib/escritos/exportar';
@@ -39,7 +41,7 @@ import type { EstadoFaltaSaber } from '@/lib/respuestas';
 import { escritosALaVista } from '@/lib/reclamos';
 import { GASTOS, gastoDeAnalisis, gastoDeDatos, gastoDeEscrito } from '@/lib/saldoIA';
 import { avisoSinRevisar } from '@/lib/tipos-revisados';
-import type { DocumentoConsulta, Entrevista, EscritoProblema, Problema, RespuestaProblema } from '@/lib/tipos';
+import type { DocumentoConsulta, Entrevista, EscritoProblema, MensajeDialogo, Problema, RespuestaProblema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 import { confirmarGasto } from '@/lib/useSaldoIA';
 
@@ -51,7 +53,7 @@ import { leerReclamos } from '../../../supabase/functions/_shared/reclamos';
 import { partirRespuesta, unirRespuesta } from '../../../supabase/functions/_shared/revision';
 
 import { HojaEnVivo, type ParteDeLaHoja } from './HojaEnVivo';
-import { Bloque, DeFondo, Girando, Plata, Plegado, Pregunta, Renglon, Subtitulo, estilos, useLetra } from './piezas';
+import { Bloque, DeFondo, Girando, Plata, Plegado, Pregunta, Renglon, estilos, useLetra } from './piezas';
 
 const creditos = (n: number) => `Usa ${n} ${n === 1 ? 'crédito' : 'créditos'}.`;
 const numeroDe = (t: string) => Number(t.replace(/\D/g, '')) || null;
@@ -185,7 +187,12 @@ export function CaminoCorto({
   const [borrador, setBorrador] = useState<Record<string, string>>({});
   const [forma, setForma] = useState<'escribir' | 'audio' | 'papeles'>('escribir');
   const [corrigiendo, setCorrigiendo] = useState(false);
-  const [dato, setDato] = useState<number | null>(null);
+  /** Está contestando los datos que faltan, de a uno. */
+  const [completando, setCompletando] = useState(false);
+  /** Lo que se dejó para después con los escritos ya hechos. */
+  const [sinDato, setSinDato] = useState<string[]>([]);
+  const [sinAjustar, setSinAjustar] = useState(false);
+  const [directo, setDirecto] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [fallo, setFallo] = useState<string | null>(null);
   const [bajado, setBajado] = useState(false);
@@ -240,11 +247,12 @@ export function CaminoCorto({
 
   // Lo que completó y cada escrito todavía no usa, y los cambios que ya propuso la IA.
   const deLaCharla = (bajables?.lista ?? []).filter((x) => x.charla && !x.escrito.presentado_el);
+  const enMarcha = (t: MensajeDialogo) => t.estado === 'pensando' && ahora - Date.parse(t.created_at) < 5 * 60_000;
   const porAjustar = deLaCharla.flatMap((x) => {
-    const renglones = x.escrito.editado_at ? paraAjustar(bajables!.guardados, x.charla!.filter((t) => t.estado !== 'error').map((t) => t.pedido)) : [];
+    const renglones = x.escrito.editado_at ? paraAjustar(bajables!.guardados, x.charla!.filter((t) => t.estado === 'listo' || enMarcha(t)).map((t) => t.pedido)) : [];
     return renglones.length ? [{ ...x, renglones }] : [];
   });
-  const ajustando = deLaCharla.some((x) => x.charla!.some((t) => t.estado === 'pensando' && ahora - Date.parse(t.created_at) < 5 * 60_000));
+  const ajustando = deLaCharla.some((x) => x.charla!.some(enMarcha));
   useEffect(() => {
     if (!ajustando) return;
     const t = setInterval(recargarEscritos, 4000);
@@ -252,12 +260,17 @@ export function CaminoCorto({
   }, [ajustando, recargarEscritos]);
   const conPropuestas = deLaCharla.flatMap((x) => {
     const ultimo = x.charla![x.charla!.length - 1];
-    const cuantos = ultimo?.cambios.filter((_, i) => !ultimo.decisiones[String(i)]).length ?? 0;
-    return cuantos ? [{ escrito: x.escrito, cuantos }] : [];
+    const indices = ultimo?.estado === 'listo' ? ultimo.cambios.flatMap((_, i) => (ultimo.decisiones[String(i)] ? [] : [i])) : [];
+    return indices.length ? [{ ...x, mensaje: ultimo, indices }] : [];
   });
+  const porElegir = conPropuestas.reduce((n, x) => n + x.indices.length, 0);
+  const sinPedir = faltan.filter((x) => !sinDato.includes(x));
+  const paso = pasoDelEscrito({ ajustando, porDecidir: porElegir, faltan, porAjustar: porAjustar.length }, { directo, sinDato, sinAjustar });
+  /** El dato que se está preguntando. */
+  const dato = completando && paso === 'completar' ? sinPedir[0] : null;
 
   // Cada pantalla arranca desde arriba.
-  const clave = `${actual.id}-${dato}-${redactando}`;
+  const clave = `${actual.id}-${dato}-${paso}-${porElegir}-${redactando}`;
   useEffect(() => {
     desplazable.current?.scrollTo({ y: 0, animated: false });
   }, [clave]);
@@ -282,7 +295,8 @@ export function CaminoCorto({
   };
   const volver = () => {
     setFallo(null);
-    if (dato !== null) return setDato(dato > 0 ? dato - 1 : null);
+    if (actual.tipo === 'listo' && dato) return setCompletando(false);
+    if (actual.tipo === 'listo' && directo) return setDirecto(false);
     const antes = pantallas.slice(0, lugar).reverse().find((x) => x.tipo !== 'analizando');
     if (antes) setElegida(antes.id);
     else onSalir();
@@ -346,7 +360,24 @@ export function CaminoCorto({
         if (x.texto !== x.escrito.texto) await guardarEscritoProblema(x.escrito.id, { texto: x.texto });
         await hablarConLaIA({ problemaId: p.id, escritoId: x.escrito.id, pedido: pedidoDeAjuste(x.renglones) });
       }
-      onTodo(5, porAjustar[0].escrito.id);
+      await recargarEscritos();
+    });
+
+  /** Acepta o descarta los cambios de un escrito y guarda la decisión de cada uno. */
+  const decidir = (x: (typeof conPropuestas)[number], indices: number[], aceptar: boolean) =>
+    hacer(async () => {
+      if (!aceptar) {
+        await guardarDecisionesDelDialogo(x.mensaje.id, { ...x.mensaje.decisiones, ...Object.fromEntries(indices.map((i) => [String(i), 'descartado' as const])) });
+        return recargarEscritos();
+      }
+      const citadas = fuentes.filter((f) => x.escrito.fuentes_ids.includes(f.id));
+      const r = resolverCambios(x.texto, x.mensaje, indices, false, (c) => comoQuedaElCambio(c, x.escrito, citadas, x.texto, bajables!.cargados, bajables!.guardados));
+      if (r.sinLugar.length < indices.length) {
+        await guardarEscritoProblema(x.escrito.id, { texto: r.texto });
+        await guardarDecisionesDelDialogo(x.mensaje.id, r.decisiones);
+        await recargarEscritos();
+      }
+      if (r.sinLugar.length) throw new Error(r.sinLugar.length === 1 ? 'Esa parte del escrito ya cambió y no se pudo reemplazar. Dejala como está, o cambiala al leer el escrito.' : `${r.sinLugar.length} no se pudieron hacer: esas partes del escrito ya cambiaron.`);
     });
 
   // --- Las pantallas ---
@@ -657,73 +688,145 @@ export function CaminoCorto({
     const varios = escritos.length > 1;
     const conError = escritos.find((e) => e.estado === 'error');
     if (redactando) return { cuerpo: <><Pregunta ayuda="Tarda de uno a cuatro minutos. Podés salir: sigue sola.">{varios ? 'Estoy redactando tus escritos' : 'Estoy redactando'}</Pregunta><Girando texto="Esta pantalla sigue sola." /></>, principal: null };
-    if (dato !== null && faltan.length) {
-      const q = faltan[Math.min(dato, faltan.length - 1)];
-      const propuesta = bajables ? propuestaPara(q, bajables.cargados) || loGuardado(q, bajables.guardados) : '';
-      const valor = borrador[q] ?? propuesta;
-      const ultimo = dato >= faltan.length - 1;
+    const presentados = escritos.length > 0 && escritos.every((e) => !!e.presentado_el);
+    const cargandoEscritos = !bajables && !errorDeEscritos && escritos.some((e) => e.estado === 'listo');
+    if (cargandoEscritos) return { cuerpo: <Girando texto="Abriendo los escritos." />, principal: null };
+    const leer = (
+      <View style={{ gap: 10 }}>
+        {escritos.map((e) => (
+          <Renglon key={e.id} icono="documento" titulo={e.titulo} hecho={!!e.presentado_el} accion={e.estado === 'error' ? 'Abrir' : 'Leer'} onPress={() => onTodo(5, e.id)} />
+        ))}
+      </View>
+    );
+    const avisoDeError = conError ? <Aviso texto={`No se pudo redactar «${conError.titulo}». Abrilo para probar de nuevo.`} /> : null;
+    const losEscritos = varios ? 'los escritos' : 'el escrito';
+    const asiComoEsta = { titulo: 'Bajar así', onPress: () => void bajar().then((bien) => bien && setDirecto(true)) };
+
+    if (!presentados && dato) {
+      const propuesta = bajables ? propuestaPara(dato, bajables.cargados) || loGuardado(dato, bajables.guardados) : '';
+      const valor = borrador[dato] ?? propuesta;
       return {
         cuerpo: (
           <>
-            <Pregunta ayuda={ayudaDelDato(q) ?? 'Lo escribís una vez y se pone en todos los escritos del caso.'}>{`${q.charAt(0).toUpperCase()}${q.slice(1)}`}</Pregunta>
-            <TextInput key={q} accessibilityLabel={q} value={valor} onChangeText={(t) => setBorrador({ [q]: t })} autoFocus={ancha} style={[estilos.campo, { fontSize: 20 }]} />
+            <Pregunta ayuda={ayudaDelDato(dato) ?? 'Lo escribís una vez y se pone en todos los escritos del caso.'}>{`${dato.charAt(0).toUpperCase()}${dato.slice(1)}`}</Pregunta>
+            <TextInput key={dato} accessibilityLabel={dato} value={valor} onChangeText={(t) => setBorrador({ [dato]: t })} autoFocus={ancha} style={[estilos.campo, { fontSize: 20 }]} />
           </>
         ),
-        principal: {
-          titulo: 'Seguir',
-          cargando: guardando,
-          deshabilitado: !valor.trim(),
-          // Al completarlo sale de la lista: el que sigue queda en el mismo lugar.
-          onPress: () => void completar(q, valor.trim()).then((bien) => bien && ultimo && setDato(null)),
-        },
-        otro: { titulo: 'No lo tengo', onPress: () => { setBorrador({}); setDato(ultimo ? null : dato + 1); } },
-        nota: faltan.length === 1 ? 'Es el último' : `Faltan ${faltan.length} datos`,
+        // Al completarlo sale de la lista y queda el que sigue.
+        principal: { titulo: 'Seguir', cargando: guardando, deshabilitado: !valor.trim(), onPress: () => void completar(dato, valor.trim()) },
+        otro: { titulo: 'No lo tengo', onPress: () => { setBorrador({}); setSinDato([...sinDato, dato]); } },
+        nota: sinPedir.length === 1 ? 'Es el último' : `Faltan ${sinPedir.length} datos`,
       };
     }
-    const presentados = escritos.length > 0 && escritos.every((e) => !!e.presentado_el);
+
+    if (!presentados && paso === 'completar') {
+      const uno = sinPedir.length === 1;
+      return {
+        cuerpo: (
+          <>
+            <Pregunta ayuda={`${uno ? 'Lo contestás' : 'Te los pregunto de a uno'} y después bajás ${losEscritos}.`}>{uno ? 'Falta 1 dato' : `Faltan ${sinPedir.length} datos`}</Pregunta>
+            <Bloque>
+              {sinPedir.slice(0, 6).map((x) => (
+                <Text key={x} style={estilos.texto}>{`${x.charAt(0).toUpperCase()}${x.slice(1)}`}</Text>
+              ))}
+              {sinPedir.length > 6 ? <Text style={estilos.nota}>{`Y ${sinPedir.length - 6} más.`}</Text> : null}
+            </Bloque>
+            {avisoDeError}
+            <Plegado titulo={varios ? 'Leer los escritos' : 'Leer el escrito'}>{leer}</Plegado>
+          </>
+        ),
+        principal: { titulo: uno ? 'Completarlo' : `Completar los ${sinPedir.length}`, onPress: () => setCompletando(true) },
+        otro: asiComoEsta,
+        nota: 'No usa créditos.',
+      };
+    }
+
+    if (!presentados && paso === 'ajustando') {
+      return {
+        cuerpo: (
+          <>
+            <Pregunta ayuda="Corrijo las oraciones y uso tus respuestas en los argumentos. Después me decís qué cambios van.">{`Estoy ajustando ${losEscritos}`}</Pregunta>
+            <Girando texto="Tarda cerca de un minuto. Esta pantalla sigue sola." />
+          </>
+        ),
+        principal: null,
+      };
+    }
+
+    if (!presentados && paso === 'ajustar') {
+      const fallido = porAjustar.map((x) => x.charla![x.charla!.length - 1]).find((m) => m && m.estado !== 'listo' && !enMarcha(m));
+      return {
+        cuerpo: (
+          <>
+            <Pregunta ayuda="Ahora tus respuestas están pegadas tal como las escribiste. La IA corrige esas oraciones y las usa en los argumentos. Vos decidís cada cambio.">{`¿Ajusto ${losEscritos} a lo que contestaste?`}</Pregunta>
+            {fallido ? <Aviso texto={fallido.error ?? 'El ajuste se cortó. Podés pedirlo de nuevo.'} /> : null}
+            {avisoDeError}
+            <Plegado titulo={varios ? 'Leer los escritos' : 'Leer el escrito'}>{leer}</Plegado>
+          </>
+        ),
+        principal: { titulo: 'Sí, ajustar', cargando: guardando, onPress: () => void ajustar() },
+        otro: { titulo: 'Seguir sin ajustar', onPress: () => setSinAjustar(true) },
+        nota: creditos(GASTOS.ajuste.creditos * porAjustar.length),
+      };
+    }
+
+    if (!presentados && paso === 'decidir') {
+      const x = conPropuestas[0];
+      const i = x.indices[0];
+      const c = comoQuedaElCambio(x.mensaje.cambios[i], x.escrito, fuentes.filter((f) => x.escrito.fuentes_ids.includes(f.id)), x.texto, bajables!.cargados, bajables!.guardados);
+      const empieza = Object.keys(x.mensaje.decisiones).length === 0;
+      return {
+        cuerpo: (
+          <>
+            <Pregunta ayuda={varios ? x.escrito.titulo : undefined}>¿Hago este cambio?</Pregunta>
+            {empieza && (x.mensaje.respuesta || x.mensaje.contradicciones.length) ? <LoQueDijo m={x.mensaje} /> : null}
+            <Bloque titulo={TITULO_DE[c.accion]}>
+              <Text style={estilos.nota}>{c.motivo}</Text>
+              <Diferencia c={c} />
+            </Bloque>
+            {x.indices.length > 1 ? (
+              <Plegado titulo={`Quedan ${x.indices.length} en este escrito`}>
+                <View style={{ gap: 10 }}>
+                  <Renglon titulo="Hacerlos todos" detalle="Los leés en el escrito, antes de firmar" ocupado={guardando} onPress={() => void decidir(x, x.indices, true)} />
+                  <Renglon titulo="No hacer ninguno" ocupado={guardando} onPress={() => void decidir(x, x.indices, false)} />
+                  <Renglon titulo="Verlos en el escrito" accion="Abrir" onPress={() => onTodo(5, x.escrito.id)} />
+                </View>
+              </Plegado>
+            ) : null}
+          </>
+        ),
+        principal: { titulo: 'Sí, hacelo', cargando: guardando, onPress: () => void decidir(x, [i], true) },
+        otro: { titulo: 'Dejarlo como está', onPress: () => void decidir(x, [i], false) },
+        nota: porElegir === 1 ? 'Es el último. No usa créditos.' : `Faltan ${porElegir}. No usa créditos.`,
+      };
+    }
+
     const porPedir = p ? documentosPendientes(p).length : 0;
     const sinRevisar = p && !presentados && escritos.some((e) => e.tipo === 'demanda') ? avisoSinRevisar(p, 'demanda') : null;
     const otros = activos.filter((x) => x.id !== p?.id && !datos.escritos.some((e) => e.problema_id === x.id));
+    const porAclarar = [...new Set(deLaCharla.flatMap((x) => x.charla![x.charla!.length - 1]?.contradicciones ?? []))];
     return {
       cuerpo: (
         <>
-          <Pregunta ayuda={presentados ? 'Cuando haya una novedad, contala y te digo cómo sigue.' : faltan.length ? 'Lo que falta va marcado en amarillo: lo completás acá o directamente en Word.' : 'Leelo entero antes de firmar.'}>
-            {presentados ? 'Ya está presentado' : bajado ? (varios ? 'Bajaste los dos Word' : 'Bajaste el Word') : varios ? (escritos.length === 2 ? 'Tus dos escritos están listos' : 'Tus escritos están listos') : 'Tu escrito está listo'}
+          <Pregunta ayuda={presentados ? 'Cuando haya una novedad, contala y te digo cómo sigue.' : faltan.length ? `${faltan.length === 1 ? 'Queda 1 dato' : `Quedan ${faltan.length} datos`} sin completar: ${faltan.length === 1 ? 'va marcado' : 'van marcados'} en amarillo.` : 'Leelo entero antes de firmar.'}>
+            {presentados ? 'Ya está presentado' : bajado ? (varios ? (escritos.length === 2 ? 'Bajaste los dos Word' : 'Bajaste los Word') : 'Bajaste el Word') : varios ? (escritos.length === 2 ? 'Tus dos escritos están para bajar' : 'Tus escritos están para bajar') : 'Tu escrito está para bajar'}
           </Pregunta>
           {errorDeEscritos ? <Aviso texto={errorDeEscritos} /> : null}
           {sinRevisar ? <Aviso tono="primario" texto={sinRevisar} /> : null}
-          {conError ? <Aviso texto={`No se pudo redactar «${conError.titulo}». Abrilo para probar de nuevo.`} /> : null}
-          <View style={{ gap: 10 }}>
-            {escritos.map((e) => (
-              <Renglon key={e.id} icono="documento" titulo={e.titulo} hecho={!!e.presentado_el} accion={e.estado === 'error' ? 'Abrir' : 'Leer'} onPress={() => onTodo(5, e.id)} />
-            ))}
-          </View>
+          {avisoDeError}
+          {leer}
           {presentados ? null : avisosDeLoCompletado(bajables?.guardados ?? {}).map((a) => <Aviso key={a} texto={a} />)}
+          {presentados ? null : porAclarar.length ? <LoQueDijo m={{ contradicciones: porAclarar, respuesta: null }} /> : null}
           {presentados ? (
             <Renglon icono="novedades" titulo="Contar qué pasó" accion="Abrir" onPress={() => onTodo(5, escritos[0].id)} />
           ) : (
-            <>
-              {ajustando ? <Girando texto="La IA está ajustando el escrito a lo que completaste. Tarda cerca de un minuto." /> : null}
-              {conPropuestas.map((x) => (
-                <Renglon key={x.escrito.id} icono="ia" titulo={x.cuantos === 1 ? 'Decidir 1 cambio que propuso la IA' : `Decidir ${x.cuantos} cambios que propuso la IA`} detalle={x.escrito.titulo} accion="Ver" onPress={() => onTodo(5, x.escrito.id)} />
-              ))}
-              {porAjustar.length ? (
-                <Renglon
-                  icono="ia"
-                  titulo={porAjustar.length === 1 ? 'Que el escrito use lo que completaste' : 'Que los escritos usen lo que completaste'}
-                  detalle={`Ahora tus respuestas están solo pegadas. La IA corrige esas oraciones y las usa en los argumentos. ${creditos(GASTOS.ajuste.creditos * porAjustar.length)}`}
-                  accion="Ajustar"
-                  ocupado={guardando}
-                  onPress={() => void ajustar()}
-                />
-              ) : null}
-              <Subtitulo>Para mejorarlo, si querés</Subtitulo>
+            <Plegado titulo="Otras cosas que podés hacer">
               <View style={{ gap: 10 }}>
-                <Renglon icono="editar" hecho={!faltan.length} titulo={faltan.length ? `Completar ${faltan.length} ${faltan.length === 1 ? 'dato' : 'datos'}` : 'Datos completos'} detalle={faltan.length ? 'Se preguntan de a uno' : null} accion={faltan.length ? 'Completar' : undefined} ocupado={!bajables && !errorDeEscritos && !conError} onPress={() => faltan.length && setDato(0)} />
+                {faltan.length || porElegir || porAjustar.length ? <Renglon icono="editar" titulo="Terminar lo que quedó sin hacer" detalle="Datos, ajustes o cambios sin decidir" onPress={() => { setDirecto(false); setSinDato([]); setSinAjustar(false); setBajado(false); }} /> : null}
                 {porPedir || p?.mensaje_cliente_at ? <Renglon icono="mensaje" hecho={!!p?.mensaje_cliente_at} titulo={p?.mensaje_cliente_at ? 'Ya le pediste los papeles' : `Pedirle ${porPedir} ${porPedir === 1 ? 'papel' : 'papeles'} a ${nombreCliente}`} detalle={p?.mensaje_cliente_at ? 'Cuando conteste, cargalo acá' : 'En un solo mensaje, ya escrito'} accion="Abrir" onPress={() => (p?.mensaje_cliente_at ? onTodo(3) : onPedirPapeles())} /> : null}
                 <Renglon icono="ia" titulo="Buscar por dónde lo atacarían" detalle="Avisos y lectura crítica, dentro del escrito" accion="Abrir" onPress={() => onTodo(5, escritos[0]?.id)} />
               </View>
-            </>
+            </Plegado>
           )}
           {otros.map((x) => (
             <Renglon key={x.id} icono="judicial" titulo={`Seguir con: ${x.titulo}`} accion="Seguir" onPress={() => onOtroProblema(x.id)} />
@@ -732,7 +835,7 @@ export function CaminoCorto({
       ),
       principal: { titulo: varios ? (escritos.length === 2 ? 'Bajar los dos Word' : 'Bajar los Word') : 'Bajar el Word', icono: 'bajar', cargando: guardando, deshabilitado: !bajables?.lista.length, onPress: () => void bajar() },
       otro: presentados || !bajado ? null : { titulo: 'Marcar como presentado', onPress: () => onTodo(5, escritos[0].id) },
-      nota: conPropuestas.length ? 'Los cambios que no decidiste no van en el Word.' : 'No usa créditos.',
+      nota: porElegir ? 'Los cambios que no decidiste no van en el Word.' : 'No usa créditos.',
     };
   }
 
@@ -749,7 +852,8 @@ export function CaminoCorto({
   // --- La hoja del costado ---
   const conHoja = width >= 1100;
   const nuevo = (ids: string[]) => ids.includes(pantallas[lugar - 1]?.id ?? '');
-  const primero = bajables?.lista[0];
+  // El escrito del que se está hablando.
+  const primero = (paso === 'decidir' && conPropuestas[0]) || bajables?.lista[0];
   const partesDeLaHoja: ParteDeLaHoja[] = [
     { trozos: p ? [{ texto: `${nombreCliente}, por derecho propio, me presento y digo:`, nuevo: actual.tipo === 'entendi' }] : null, barras: [100, 72] },
     {
@@ -824,6 +928,18 @@ export function CaminoCorto({
         ) : null}
       </View>
     </View>
+  );
+}
+
+/** Lo que la IA avisó al ajustar: qué cambia en el fondo y qué no le cierra. */
+function LoQueDijo({ m }: { m: Pick<MensajeDialogo, 'contradicciones' | 'respuesta'> }) {
+  return (
+    <Bloque titulo={m.contradicciones.length ? 'Para aclarar antes de firmar' : 'Lo que cambia'}>
+      {m.contradicciones.map((x) => (
+        <Text key={x} selectable style={estilos.texto}>{x}</Text>
+      ))}
+      {m.respuesta ? <Text selectable style={m.contradicciones.length ? estilos.nota : estilos.texto}>{m.respuesta}</Text> : null}
+    </Bloque>
   );
 }
 
