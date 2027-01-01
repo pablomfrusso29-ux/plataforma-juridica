@@ -189,7 +189,12 @@ describe('guías por materia', () => {
     assert.ok(guias.length > 0);
     for (const g of guias) {
       const filas = [...leer(`guias/${g}`).matchAll(/^\| (.+?) \| (.+?) \| (.+?) \| `([a-z0-9-]+)` \|$/gm)];
-      assert.ok(filas.length > 0, g);
+      // Cada plazo nombra su regla o dice que no la hay: el amparo bonaerense no tiene ninguna.
+      const seccion = leer(`guias/${g}`).split('## Qué plazos corren')[1].split('\n## ')[0];
+      const sinRegla = [...seccion.matchAll(/^\| .+ \| (?:sin regla.*) \|$/gm)];
+      const todas = [...seccion.matchAll(/^\| (?!Situación|---).+\|$/gm)];
+      assert.ok(todas.length > 0, g);
+      assert.ok(filas.length > 0 || sinRegla.length === todas.length, g);
       for (const [, , plazo, norma, id] of filas) {
         const r = buscarRegla(id) ?? buscarPlazo(id)?.regla;
         assert.ok(r, `${g}: no existe la regla ${id}`);
