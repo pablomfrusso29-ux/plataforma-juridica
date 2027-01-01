@@ -175,6 +175,9 @@ export function Escrito({
   const punto = marcado === null ? null : puntoDe(actual, marcado);
   const marcados = new Set(punto?.parrafos.map((x) => Number(x.numero) - 1));
   const ultimoMensaje = dialogo.turnos?.[dialogo.turnos.length - 1];
+  // Lo que citan los cambios de la charla está en el escrito si alguno se aceptó.
+  const propuestas = (dialogo.turnos ?? []).flatMap((m) => m.cambios.flatMap((c, i) => (c.fuentes ?? []).map((id) => ({ id, si: m.decisiones[String(i)] === 'aceptado' }))));
+  const enElTexto = citadas.filter((f) => !propuestas.some((x) => x.id === f.id) || propuestas.some((x) => x.id === f.id && x.si));
   // La app acorta citas y completa datos en todo el escrito: el cambio se busca y se guarda igual a como se va a ver.
   const comoQueda = (c: Cambio): Cambio => ({ ...c, texto: completarDatos(acortarCitas(c.texto, citadas), cargados || {}, comoLlamaAlCliente(e)).texto });
   // Contra el texto de antes de aceptar lo último que propuso, y recién cuando se decidió todo.
@@ -225,7 +228,15 @@ export function Escrito({
         if (conCambios) await guardar();
       }}
       onAplicar={aplicar}
-      onDatos={recargarCaso}
+      onDatos={async () => {
+        await recargarCaso();
+        await recargar();
+      }}
+      onVerFallo={(id) => {
+        const f = fuentes.find((x) => x.id === id);
+        if (f) setVista(f);
+        return !!f;
+      }}
       rehacer={{
         boton: 'Escribirlo de nuevo',
         gasto: gastoDeEscrito(e.tipo, e.titulo, p.materia),
@@ -399,14 +410,14 @@ export function Escrito({
                 <Item key={f.id}>
                   <Enlace texto={nombreConFecha(f)} onPress={() => setVista(f)} />
                   <TextoSuave>{f.por_que}</TextoSuave>
-                  {!presentado && e.fuentes_ids.includes(f.id) ? <TextoSuave>Este escrito todavía lo cita. Para sacarlo, volvé a redactarlo o borralo con «Corregir».</TextoSuave> : null}
+                  {!presentado && enElTexto.includes(f) ? <TextoSuave>Este escrito todavía lo cita. Para sacarlo, volvé a redactarlo o borralo con «Corregir».</TextoSuave> : null}
                 </Item>
               ))}
             </Caja>
           ) : null}
-          <Caja titulo={`Normas y fallos citados (${citadas.length})`}>
-            {citadas.length === 0 ? <TextoSuave>El escrito no cita ninguna fuente del análisis. Revisalo antes de usarlo.</TextoSuave> : null}
-            {citadas.map((f) => (
+          <Caja titulo={`Normas y fallos citados (${enElTexto.length})`}>
+            {enElTexto.length === 0 ? <TextoSuave>El escrito no cita ninguna fuente del análisis. Revisalo antes de usarlo.</TextoSuave> : null}
+            {enElTexto.map((f) => (
               <Item key={f.id}>
                 <Enlace texto={nombreConFecha(f)} onPress={() => setVista(f)} />
               </Item>

@@ -705,7 +705,7 @@ export async function guardarCambiosDelCuadro(problemaId: string, cambios: Cambi
 export async function listarDialogo(problemaId: string, escritoId: string | null): Promise<MensajeDialogo[] | null> {
   let q = supabase
     .from('problema_dialogo')
-    .select('id, pedido, punto, estado, error, respuesta, contradicciones, alcance, cambios, decisiones, respuestas_ids, modelo, tokens_entrada, tokens_salida, created_at')
+    .select('id, pedido, punto, estado, error, respuesta, contradicciones, alcance, cambios, decisiones, respuestas_ids, fallos, modelo, tokens_entrada, tokens_salida, created_at')
     .eq('problema_id', problemaId);
   q = escritoId ? q.eq('escrito_id', escritoId) : q.is('escrito_id', null);
   const r = await q.order('created_at').order('id');
