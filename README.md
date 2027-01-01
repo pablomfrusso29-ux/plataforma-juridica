@@ -812,7 +812,7 @@ npm run test:plazos
   esté aprobado y corré `python3 scripts/guias-a-sql.py`. Los tests de plazos
   controlan que cada plazo de la guía exista en el motor con la misma norma.
   Las de la raíz son de Tierra del Fuego; las de otra provincia van en una
-  carpeta con su código (`guias/mendoza/`). Donde falta la local se usa solo la
+  carpeta con su código (`guias/mendoza/`, `guias/caba/`). Donde falta la local se usa solo la
   parte nacional, y la laboral local se suma a la nacional. Orden de
   publicación: migración `20270402000000_guias_por_provincia.sql`, funciones
   `analizar-consulta` y `redactar-escrito`, y al final `guias.sql`.
