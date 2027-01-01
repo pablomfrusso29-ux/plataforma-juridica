@@ -3,6 +3,7 @@
 import { agruparPorClase } from './tablero';
 import { nombreConFecha } from './citas';
 import { buscadorDeCitas } from './citas-cortas';
+import { comillasRectas } from './comillas';
 import { MARCA_FALTA } from './redaccion';
 import {
   CLASES_FUENTE,
@@ -199,7 +200,7 @@ export function leerEscrito(texto: string, citadas: FuenteProblema[], argumentos
       argumento: i,
       papel: x.papel,
       // Un dato completado después no cambia de dónde sale el párrafo.
-      patron: new RegExp(`^${x.texto.split(new RegExp(MARCA_FALTA.source, 'i')).map(literal).join('.+?')}$`),
+      patron: new RegExp(`^${comillasRectas(x.texto).split(new RegExp(MARCA_FALTA.source, 'i')).map(literal).join('.+?')}$`),
     })),
   );
   let anterior: ParrafoDeEscrito['origen'] = null;
@@ -208,7 +209,7 @@ export function leerEscrito(texto: string, citadas: FuenteProblema[], argumentos
     .map((l) => l.trim())
     .filter(Boolean)
     .map((linea) => {
-      const parte = partes.find((x) => x.patron.test(linea));
+      const parte = partes.find((x) => x.patron.test(comillasRectas(linea)));
       const origen = parte ? { argumento: parte.argumento, papel: parte.papel } : null;
       const empieza = !!origen && (anterior?.argumento !== origen.argumento || anterior.papel !== origen.papel);
       anterior = origen;

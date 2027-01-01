@@ -76,7 +76,7 @@ test('la plantilla sin IA cita la norma de la provincia', () => {
 test('el encabezado y la firma los pone la app, con los datos ya cargados', () => {
   const r = rellenar(conEncabezado(reposicion, { sumilla: 'INTERPONE REPOSICIÓN.', cuerpo: 'I. OBJETO\nTexto.' }), { caratula: 'Actor A c/ Demandado B' }, { numero: 'Número de expediente' });
   assert.equal(r.sumilla, 'INTERPONE REPOSICIÓN.');
-  assert.match(r.cuerpo, /«Actor A c\/ Demandado B» \(expediente \[completar: Número de expediente\]\)/);
+  assert.match(r.cuerpo, /"Actor A c\/ Demandado B" \(expediente \[completar: Número de expediente\]\)/);
   assert.match(r.cuerpo, /me presento y digo:\n\nI\. OBJETO\nTexto\.\n\nProveer de conformidad, que SERÁ JUSTICIA\.$/);
   assert.equal(comoResolucion({ fecha: '2026-11-27', titulo: 'Tiene por desistida', descripcion: null }), 'del 27/11/2026: Tiene por desistida');
 });

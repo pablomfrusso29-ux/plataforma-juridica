@@ -88,3 +88,13 @@ export const COSTAS: Record<string, string> = {
   cordoba: 'ley-cba-8465-130',
   mendoza: 'ley-mza-9001-036',
 };
+
+// --- A quién se dirige -------------------------------------------------------------
+
+const DE_FAMILIA = /familia|alimento|divorcio|convivenc|convivient|cuidado personal|filiacion|adopcion/i;
+
+/** Cómo se llama el juzgado de familia. En Tierra del Fuego, Ley 110, arts. 54 y 60 bis. Sin la norma cargada, no se dice nada. */
+export function bloqueDeJuzgado(j: string, tipo: string, materia: string | null): string {
+  if (j !== 'tdf' || tipo !== 'demanda' || !DE_FAMILIA.test((materia ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return '';
+  return 'Juzgado: en Tierra del Fuego las causas de familia van al Juzgado de Familia y Minoridad. El encabezado es «Señor/a Juez/a de Familia y Minoridad:». Si el caso es de Tolhuin, poné en faltantes: «Confirmá: qué juzgado interviene, porque la Ley 110 (art. 60 bis) prevé uno de competencia integral».';
+}

@@ -22,7 +22,7 @@ const DE_LA_ADMINISTRACION = ['dictamen-juridico', 'proyecto-resolucion', 'provi
 const EN_PUNTOS = 'Desarrollá cada argumento en su propio punto, en prosa corrida y sin rótulos: la regla, el hecho que la activa y la consecuencia.';
 const CUIDADOS = [
   'Cuidá la competencia, el plazo y la vía. Sumá la prueba de cada hecho, las costas y la reserva del caso federal si es judicial.',
-  'Un dato que falta se marca una sola vez, la primera.',
+  'Un dato que falta lleva la misma marca en todos lados.',
   'No des por domicilio electrónico un correo personal. Usá el género que surge de los hechos.',
 ];
 

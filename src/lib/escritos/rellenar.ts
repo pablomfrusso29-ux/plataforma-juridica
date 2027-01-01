@@ -1,5 +1,6 @@
 // Completar un modelo con los datos y armar el texto del escrito.
 
+import { comillasRectas } from '../comillas';
 import { soloMatricula } from '../matricula';
 import { esApoderado, personeria } from './bloques';
 import { conPresentacion, NORMA_SIN_REGLA, reglaDelModelo, type Modelo } from './modelos';
@@ -33,7 +34,7 @@ export function rellenar(m: Modelo, valores: Valores, etiquetas: Record<string, 
       faltan.add(clave);
       return `[completar: ${etiquetas[clave] ?? clave}]`;
     });
-  return { sumilla: poner(m.sumilla), cuerpo: poner(conPresentacion(m.cuerpo, valores)), faltan: [...faltan] };
+  return { sumilla: comillasRectas(poner(m.sumilla)), cuerpo: comillasRectas(poner(conPresentacion(m.cuerpo, valores))), faltan: [...faltan] };
 }
 
 /** Párrafos del escrito, para Word y PDF. */
