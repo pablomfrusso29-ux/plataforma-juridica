@@ -842,6 +842,12 @@ contestan mientras el análisis corre. Si el relato trae montos, al confirmar el
 IA los lee y quedan para revisar. No lleva migración ni cambios en el servidor.
 Capturas, con un caso inventado, en `docs/capturas/camino-corto/`.
 
+Con los escritos ya redactados también va de a una cosa (`pasoDelEscrito`): completar lo
+que falta, ajustar a lo contestado, decidir cada cambio de la IA y, al final, bajar.
+Cada paso se puede saltear; «Bajar así» baja los Word como están. En la ficha del
+cliente, dos casos con títulos parecidos dicen cuándo se empezaron y cuántos escritos
+tienen (`seDistingue`, en `src/lib/asuntos.ts`).
+
 «Todo el caso» abre los cinco pasos, con todo lo demás; «Ir paso a paso» vuelve. Los
 enlaces que apuntan a un paso, a un apartado o a un escrito abren ahí directamente.
 

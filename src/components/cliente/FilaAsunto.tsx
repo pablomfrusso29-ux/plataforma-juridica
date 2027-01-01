@@ -66,6 +66,7 @@ export function FilaAsunto({ a, clienteId, cliente }: { a: Asunto; clienteId: st
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
         {ancha || viaAbajo ? null : via}
         <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '700', color: color.texto }}>{a.titulo}</Text>
+        {a.seDistingue ? <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '600', color: color.texto }}>{a.seDistingue}</Text> : null}
         {cliente ? <Text style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>{cliente}</Text> : null}
         <Text style={{ fontSize: 14, lineHeight: 20, color: proximo.urgente ? color.urgente : color.neutroTexto }}>
           {proximo.titulo}

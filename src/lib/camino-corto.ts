@@ -119,3 +119,18 @@ export function enFrase(nombres: string[]): string {
   const xs = nombres.map((n, i) => (i && /^.[a-záéíóú]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n));
   return xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`;
 }
+
+export type PasoDelEscrito = 'completar' | 'ajustando' | 'ajustar' | 'decidir' | 'bajar';
+
+/**
+ * Qué toca con los escritos ya redactados, de a una cosa. Primero lo que la IA ya
+ * propuso, porque es sobre el texto de ahora; después lo que falta, y al final bajar.
+ */
+export function pasoDelEscrito(s: { ajustando: boolean; porDecidir: number; faltan: string[]; porAjustar: number }, dejado: { directo: boolean; sinDato: string[]; sinAjustar: boolean }): PasoDelEscrito {
+  if (dejado.directo) return 'bajar';
+  if (s.ajustando) return 'ajustando';
+  if (s.porDecidir > 0) return 'decidir';
+  if (s.faltan.some((x) => !dejado.sinDato.includes(x))) return 'completar';
+  if (s.porAjustar > 0 && !dejado.sinAjustar) return 'ajustar';
+  return 'bajar';
+}

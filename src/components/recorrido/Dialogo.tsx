@@ -408,7 +408,7 @@ function Turno({
   );
 }
 
-const TITULO_DE: Record<Cambio['accion'], string> = { reemplazar: 'Cambia', insertar_despues: 'Agrega', borrar: 'Saca' };
+export const TITULO_DE: Record<Cambio['accion'], string> = { reemplazar: 'Cambia', insertar_despues: 'Agrega', borrar: 'Saca' };
 
 function CambioPropuesto({
   c,
@@ -461,7 +461,7 @@ function CambioPropuesto({
 const IGUALES_A_LA_VISTA = 12;
 
 /** Lo que sale tachado y lo que entra marcado; lo que sigue igual, recortado si es largo. */
-function Diferencia({ c }: { c: Cambio }) {
+export function Diferencia({ c }: { c: Cambio }) {
   const tramos = c.accion === 'reemplazar' ? diferencia(c.antes, c.texto) : [c.accion === 'borrar' ? ({ que: 'sale', texto: c.antes } as const) : ({ que: 'entra', texto: c.texto } as const)];
   return (
     <Text selectable style={{ fontSize: 15, lineHeight: 23, color: color.texto }}>
