@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
+  Dimensions,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,6 +24,12 @@ import { anchoCentrado, anchoEscritorio, anchoMaximo, anchoMaximoDoble, color, r
 export function useEscritorio() {
   return useWindowDimensions().width >= anchoEscritorio;
 }
+
+type Vista = ComponentRef<typeof View>;
+const DeslizarHasta = createContext<(vista: Vista | null) => void>(() => {});
+
+/** Lleva la pantalla hasta una de sus partes y la deja a la vista, con lo que tiene arriba. */
+export const useDeslizarHasta = () => useContext(DeslizarHasta);
 
 /**
  * Base de cada pantalla. Con `titulo`, las principales llevan la barra oscura
@@ -70,6 +78,12 @@ export function Pantalla({
   useEffect(() => {
     rollo.current?.scrollTo({ y: 0, animated: false });
   }, [vista]);
+  const desplazado = useRef(0);
+  const [deslizarHasta] = useState(() => (vista: Vista | null) => {
+    if (Platform.OS === 'web') return (vista as unknown as HTMLElement | null)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // A un tercio de la ventana: arriba queda el párrafo y abajo, el teclado.
+    vista?.measureInWindow((_x, y) => rollo.current?.scrollTo({ y: Math.max(0, desplazado.current + y - Dimensions.get('window').height / 3), animated: true }));
+  });
   const margen = { paddingHorizontal: escritorio ? 24 : 16 };
   const medida = { width: '100%', maxWidth: doble ? (deArriba || centrada ? anchoCentrado : anchoMaximoDoble) : anchoMaximo, alignSelf: deArriba || centrada || (!titulo && arriba) ? 'center' : 'flex-start' } as const;
   const cabeza =
@@ -83,7 +97,15 @@ export function Pantalla({
     ) : null;
 
   const contenido = (
-    <ScrollView ref={rollo} style={estilos.pantalla} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      ref={rollo}
+      style={estilos.pantalla}
+      contentContainerStyle={{ paddingBottom: 40 }}
+      keyboardShouldPersistTaps="handled"
+      scrollEventThrottle={100}
+      onScroll={(e) => {
+        desplazado.current = e.nativeEvent.contentOffset.y;
+      }}>
       {cabeza || detalle || acciones ? (
         <View style={[estilos.franja, margen, { paddingTop: 14 }, !!pestanas && { borderBottomWidth: 0, paddingBottom: 6 }]}>
           <View style={[estilos.dentroDeLaFranja, medida]}>
@@ -99,7 +121,9 @@ export function Pantalla({
       ) : null}
       {pestanas}
       <View style={margen}>
-        <View style={[estilos.contenido, medida, { paddingTop: deArriba || titulo || !arriba ? 16 : insets.top + 20 }]}>{children}</View>
+        <View style={[estilos.contenido, medida, { paddingTop: deArriba || titulo || !arriba ? 16 : insets.top + 20 }]}>
+          <DeslizarHasta.Provider value={deslizarHasta}>{children}</DeslizarHasta.Provider>
+        </View>
       </View>
     </ScrollView>
   );
@@ -277,7 +301,7 @@ export function Campo({
   etiqueta,
   ayuda,
   ...props
-}: TextInputProps & { etiqueta: string; ayuda?: string }) {
+}: TextInputProps & { etiqueta: string; ayuda?: string; ref?: Ref<ComponentRef<typeof TextInput>> }) {
   return (
     <View style={{ gap: 6 }}>
       <Text style={estilos.etiqueta}>{etiqueta}</Text>

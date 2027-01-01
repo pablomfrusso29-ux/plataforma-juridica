@@ -3,11 +3,12 @@
 // lo que pase, y con eso se vuelve a evaluar.
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Platform, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PanelDocumento } from '@/components/CitaVerificable';
+import { DatoEnElTexto, PanelDeDatos, type ManejoDeDatos, type Marcas } from '@/components/escritos/DatosQueFaltan';
 import { LeerEscrito } from '@/components/LeerEscrito';
 import { Presentar } from '@/components/Presentar';
 import { Enlace, Item } from '@/components/secciones';
@@ -23,6 +24,7 @@ import { conDuracionContada, controlarEscrito } from '@/lib/control-escrito';
 import { borrarEscritoProblema, datosParaCompletar, guardarDecisionesDelDialogo, guardarEscritoProblema, obtenerEscritoProblema } from '@/lib/datos';
 import { comoLlamaAlCliente, completarDatos, DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto, ponerDato } from '@/lib/escritos/completar';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
+import { datoSiguiente } from '@/lib/escritos/lugar-del-dato';
 import { hoyISO } from '@/lib/fechas';
 import type { Liquidacion } from '@/lib/liquidacion';
 import { enContraParaAvisar } from '@/lib/pedido-escrito';
@@ -38,7 +40,6 @@ import { aplicarCambio, deshacerCambio, loQueQuedoViejo, parrafosDe, puntoDe, ty
 import { AbrirCharla, Charla, Desplazable, HojaDeCharla, useDialogo } from './Dialogo';
 import { Caja, Negrita, Parrafo } from './piezas';
 
-const DATOS_A_LA_VISTA = 6;
 const AVISOS_A_LA_VISTA = 5;
 
 export function Escrito({
@@ -73,12 +74,17 @@ export function Escrito({
   const [texto, setTexto] = useState<string | null>(null);
   const [modo, setModo] = useState<'leer' | 'editar'>('leer');
   const [vista, setVista] = useState<FuenteProblema | null>(null);
-  const [todosLosDatos, setTodosLosDatos] = useState(false);
   const [todosLosAvisos, setTodosLosAvisos] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const dialogo = useDialogo(p.id, escritoId);
-  const [costado, setCostado] = useState<'revisar' | 'hablar'>('revisar');
+  /** Lo que se eligió ver al costado; sin elegir, primero los datos que faltan. */
+  const [costadoElegido, setCostado] = useState<'completar' | 'revisar' | 'hablar' | null>(null);
+  /** El dato que se está completando. `vez` cambia al elegirlo desde el texto, para llevar la lista hasta él. */
+  const [dato, setDato] = useState<{ pendiente: string; parrafo: number | null; vez: number } | null>(null);
+  const [borradores, setBorradores] = useState<Record<string, string>>({});
+  const [guardandoDato, setGuardandoDato] = useState<string | null>(null);
+  const marcas = useRef<Marcas>(new Map());
   /** El renglón del punto del que se habla; null: todo el escrito. */
   const [marcado, setMarcado] = useState<number | null>(null);
   const { height } = useWindowDimensions();
@@ -172,6 +178,33 @@ export function Escrito({
     setTexto(null);
   }
 
+  // --- Los datos que faltan ---
+  const porCompletar = !presentado && faltan.length > 0;
+  // La lista que acompaña la lectura necesita las dos columnas; si no, cada dato se completa debajo de su párrafo.
+  const conPanel = ancha && Platform.OS === 'web';
+  const costado = costadoElegido === 'completar' || !costadoElegido ? (porCompletar && conPanel ? 'completar' : 'revisar') : costadoElegido;
+  const irAlDato = (pendiente: string | null, parrafo: number | null = null) => setDato((antes) => (pendiente ? { pendiente, parrafo, vez: (antes?.vez ?? 0) + 1 } : null));
+  const manejo: ManejoDeDatos = {
+    borradores,
+    onBorrador: (pendiente, valor) => setBorradores((b) => ({ ...b, [pendiente]: valor })),
+    guardando: guardandoDato,
+    onCompletar: async (pendiente, seguir) => {
+      const valor = borradores[pendiente]?.trim();
+      if (!valor || guardandoDato) return;
+      setGuardandoDato(pendiente);
+      let bien = false;
+      await hacer(async () => {
+        await guardar(ponerDato(actual, pendiente, valor));
+        bien = true;
+      });
+      setGuardandoDato(null);
+      if (!bien) return;
+      setBorradores(({ [pendiente]: _, ...otros }) => otros);
+      irAlDato(seguir ? datoSiguiente(faltan, pendiente) : null);
+    },
+    onSiguiente: faltan.length > 1 ? (pendiente) => irAlDato(datoSiguiente(faltan, pendiente)) : undefined,
+  };
+
   // --- La charla ---
   const conCharla = !presentado && !!dialogo.turnos && !!actual.trim();
   const parrafos = parrafosDe(actual);
@@ -250,6 +283,17 @@ export function Escrito({
     />
   ) : null;
 
+  const cargarUnaVez = !presentado && deUnaVez.length > 0 ? (
+            <Caja titulo="Cargalos una sola vez" detalle={`Te falta cargar: ${deUnaVez.map((d) => NOMBRE_DATO[d]).join(', ')}. Después se completan solos en todos los escritos.`}>
+              <View style={estilos.fila}>
+                {deUnaVez.some((d) => DONDE_SE_CARGA[d] === 'cuenta') ? <Boton titulo="Mis datos" variante="secundario" chico onPress={() => router.push('/cuenta')} /> : null}
+                {deUnaVez.some((d) => DONDE_SE_CARGA[d] === 'cliente') ? (
+                  <Boton titulo="Datos del cliente" variante="secundario" chico onPress={() => router.push({ pathname: '/clientes/[clienteId]/editar', params: { clienteId } })} />
+                ) : null}
+              </View>
+            </Caja>
+          ) : null;
+
   const bajar = (formato: 'word' | 'pdf') =>
     hacer(async () => {
       if (conCambios && !presentado) await guardar();
@@ -277,6 +321,24 @@ export function Escrito({
       {presentado || modo === 'leer' ? (
         <LeerEscrito texto={actual} citadas={citadas} argumentos={e.argumentos} onVer={setVista}
           marcados={marcados}
+          falta={
+            porCompletar
+              ? {
+                  activo: dato,
+                  onTocar: (pendiente, parrafo) => {
+                    if (conPanel) setCostado('completar');
+                    irAlDato(pendiente, parrafo);
+                  },
+                  onMarca: conPanel
+                    ? (clave, pendiente, nodo) => {
+                        if (nodo) marcas.current.set(clave, { pendiente, nodo: nodo as HTMLElement });
+                        else marcas.current.delete(clave);
+                      }
+                    : undefined,
+                  campo: dato && !conPanel ? <DatoEnElTexto key={`${dato.pendiente}-${dato.vez}`} pendiente={dato.pendiente} manejo={manejo} onCerrar={() => irAlDato(null)} /> : undefined,
+                }
+              : undefined
+          }
           onHablar={
             conCharla
               ? (i) => {
@@ -339,20 +401,49 @@ export function Escrito({
         />
       </Caja>
       {charla && !ancha ? <AbrirCharla dialogo={dialogo} onPress={() => setCostado('hablar')} /> : null}
+      {porCompletar && !conPanel ? (
+        <Caja titulo={faltan.length === 1 ? 'Falta 1 dato' : `Faltan ${faltan.length} datos`} detalle="Están en amarillo en el texto. Tocá uno y lo completás ahí mismo, con el párrafo a la vista.">
+          <View style={{ flexDirection: 'row' }}>
+            <Boton
+              titulo={faltan.length === 1 ? 'Completarlo' : 'Completar de a uno'}
+              variante="secundario"
+              chico
+              onPress={() => {
+                setModo('leer');
+                irAlDato(faltan[0]);
+              }}
+            />
+          </View>
+        </Caja>
+      ) : null}
       <View style={{ flexDirection: ancha ? 'row' : 'column', gap: 18, alignItems: 'stretch' }}>
         <View style={{ flex: ancha ? 1.9 : undefined, minWidth: 0 }}>{hoja}</View>
         <View style={{ flex: ancha ? (costado === 'hablar' ? 1.25 : 1) : undefined, minWidth: 0, gap: 16 }}>
-          {charla && ancha ? (
+          {ancha && (charla || (porCompletar && conPanel)) ? (
             <Selector
               opciones={[
-                { valor: 'revisar', etiqueta: revisar.length + sinLeer.length + faltan.length ? `Para revisar (${revisar.length + sinLeer.length + faltan.length})` : 'Para revisar' },
-                { valor: 'hablar', etiqueta: 'Hablar con la IA' },
+                ...(porCompletar && conPanel ? [{ valor: 'completar' as const, etiqueta: `Completar (${faltan.length})` }] : []),
+                { valor: 'revisar' as const, etiqueta: revisar.length + sinLeer.length ? `Para revisar (${revisar.length + sinLeer.length})` : 'Para revisar' },
+                ...(charla ? [{ valor: 'hablar' as const, etiqueta: 'Hablar con la IA' }] : []),
               ]}
               valor={costado}
               onCambio={(v) => v && setCostado(v)}
             />
           ) : null}
-          {charla && ancha && costado === 'hablar' ? (
+          {costado === 'completar' ? cargarUnaVez : null}
+          {costado === 'completar' ? (
+            <View style={{ position: 'sticky', top: 0 } as object}>
+              <PanelDeDatos
+                faltan={faltan}
+                marcas={() => marcas.current}
+                activo={dato}
+                onActivo={(pendiente) => setDato((antes) => (antes?.pendiente === pendiente ? antes : { pendiente, parrafo: null, vez: antes?.vez ?? 0 }))}
+                manejo={manejo}
+                alto={Math.max(420, height - 190)}
+                leyendo={modo === 'leer'}
+              />
+            </View>
+          ) : charla && ancha && costado === 'hablar' ? (
             // En la web acompaña al escrito mientras se lo recorre.
             <View style={Platform.OS === 'web' ? ({ position: 'sticky', top: 0 } as object) : undefined}>
               <Desplazable estilo={{ maxHeight: Math.max(420, height - 190), backgroundColor: color.superficie, borderRadius: radio.medio, borderWidth: 1, borderColor: color.borde }}>
@@ -407,24 +498,7 @@ export function Escrito({
               ))}
             </Caja>
           ) : null}
-          {!presentado && faltan.length > 0 ? (
-            <Caja titulo={faltan.length === 1 ? 'Falta 1 dato' : `Faltan ${faltan.length} datos`} detalle="Escribilo acá y se completa en todo el escrito.">
-              {(todosLosDatos ? faltan : faltan.slice(0, DATOS_A_LA_VISTA)).map((x) => (
-                <DatoQueFalta key={x} pendiente={x} onCompletar={(valor) => hacer(() => guardar(ponerDato(actual, x, valor)))} />
-              ))}
-              {faltan.length > DATOS_A_LA_VISTA ? <Enlace texto={todosLosDatos ? 'Ver menos' : `Ver los ${faltan.length}`} onPress={() => setTodosLosDatos(!todosLosDatos)} /> : null}
-            </Caja>
-          ) : null}
-          {!presentado && deUnaVez.length > 0 ? (
-            <Caja titulo="Cargalos una sola vez" detalle={`Te falta cargar: ${deUnaVez.map((d) => NOMBRE_DATO[d]).join(', ')}. Después se completan solos en todos los escritos.`}>
-              <View style={estilos.fila}>
-                {deUnaVez.some((d) => DONDE_SE_CARGA[d] === 'cuenta') ? <Boton titulo="Mis datos" variante="secundario" chico onPress={() => router.push('/cuenta')} /> : null}
-                {deUnaVez.some((d) => DONDE_SE_CARGA[d] === 'cliente') ? (
-                  <Boton titulo="Datos del cliente" variante="secundario" chico onPress={() => router.push({ pathname: '/clientes/[clienteId]/editar', params: { clienteId } })} />
-                ) : null}
-              </View>
-            </Caja>
-          ) : null}
+          {cargarUnaVez}
           {enContra.length > 0 ? (
             <Caja titulo={`En contra, solo para vos (${enContra.length})`} detalle="La otra parte puede citarlos. No van en lo que se redacta desde ahora." tono="amarillo">
               {enContra.map((f) => (
@@ -461,32 +535,6 @@ export function Escrito({
         </SafeAreaView>
       </Modal>
     </>
-  );
-}
-
-function DatoQueFalta({ pendiente, onCompletar }: { pendiente: string; onCompletar: (valor: string) => Promise<void> }) {
-  const [valor, setValor] = useState('');
-  const [guardando, setGuardando] = useState(false);
-  return (
-    <View style={{ gap: 6 }}>
-      <Campo etiqueta={pendiente.charAt(0).toUpperCase() + pendiente.slice(1)} value={valor} onChangeText={setValor} />
-      {valor.trim() ? (
-        <View style={{ flexDirection: 'row' }}>
-          <Boton
-            titulo="Completar"
-            accesible={`Completar: ${pendiente}`}
-            variante="secundario"
-            chico
-            cargando={guardando}
-            onPress={async () => {
-              setGuardando(true);
-              await onCompletar(valor.trim());
-              setGuardando(false);
-            }}
-          />
-        </View>
-      ) : null}
-    </View>
   );
 }
 

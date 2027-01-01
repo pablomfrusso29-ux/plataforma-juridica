@@ -140,7 +140,8 @@ export type Completado = {
   sinCargar: DatoDelEscrito[];
 };
 
-const contenido = (marca: string) => marca.replace(/^\[completar:\s*|\]$/gi, '').trim();
+/** «[completar: fecha]» → «fecha». */
+export const contenido = (marca: string) => marca.replace(/^\[completar:\s*|\]$/gi, '').trim();
 
 export function completarDatos(texto: string, datos: DatosDelEscrito, alCliente: RegExp | null = null): Completado {
   let completadas = 0;
