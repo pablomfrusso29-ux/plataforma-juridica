@@ -40,6 +40,14 @@ test('un acento no separa a la misma persona', () => {
   assert.equal(r.puestos, 2);
 });
 
+test('lo que no parece una fecha o un DNI se vuelve a pedir', () => {
+  const con = (k: string, v: string) => loGuardado(k, conDato({}, k, v));
+  assert.equal(con('fecha de nacimiento del hijo', '11.111.111'), '');
+  assert.equal(con('DNI del hijo', 'Roque'), '');
+  for (const v of ['3 de mayo de 2019', '03/05/2019', '3/5/19']) assert.equal(con('fecha de nacimiento del hijo', v), v);
+  assert.equal(con('DNI del hijo', '11.111.111'), '11.111.111');
+});
+
 test('ante la duda no lo pone', () => {
   for (const x of ['domicilio', 'nombre', 'nombre del segundo testigo', 'monto del reembolso', 'fecha del pedido']) assert.equal(sePoneSolo(x), false, x);
   // Sin el nombre de pila adelante no se sabe qué parte es el apellido.
