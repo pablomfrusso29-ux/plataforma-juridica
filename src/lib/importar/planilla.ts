@@ -200,6 +200,26 @@ function hipervinculos(xml: string, relaciones: string): Map<string, string> {
   return lista;
 }
 
+/** Una celda combinada hacia abajo vale para todas sus filas; Excel la guarda solo en la primera. */
+function bajarCombinadas(xml: string, filas: Fila[]) {
+  const porN = new Map(filas.map((f) => [f.n, f]));
+  for (const m of etiquetas(xml, 'mergeCell')) {
+    const [desde, hasta = desde] = (atributo(m.attrs, 'ref') ?? '').split(':');
+    const [f1, f2] = [desde, hasta].map((x) => Number(x.replace(/\D/g, '')));
+    const k = columna(desde);
+    const arriba = porN.get(f1);
+    if (k !== columna(hasta) || !arriba?.celdas[k] || f2 - f1 > 20_000) continue;
+    for (let n = f1 + 1; n <= f2; n++) {
+      const f = porN.get(n);
+      // Una fila sin nada más es un hueco, no un dato.
+      if (!f || f.celdas[k] || !f.celdas.some(Boolean)) continue;
+      while (f.celdas.length < k) f.celdas.push('');
+      f.celdas[k] = arriba.celdas[k];
+      if (arriba.enlaces?.[k]) f.enlaces = { ...f.enlaces, [k]: arriba.enlaces[k] };
+    }
+  }
+}
+
 export function leerXlsx(datos: Uint8Array): Hoja[] {
   let total = 0;
   let zip: Record<string, Uint8Array>;
@@ -270,6 +290,7 @@ export function leerXlsx(datos: Uint8Array): Hoja[] {
       const suyos = celdas.flatMap((_, i) => (enlaces.has(`${n}:${i}`) ? [[i, enlaces.get(`${n}:${i}`)!] as const] : []));
       filas.push({ n, celdas, ...(suyos.length ? { enlaces: Object.fromEntries(suyos) } : {}), ...conSaltos(crudas) });
     }
+    bajarCombinadas(xml, filas);
     return [{ nombre: atributo(attrs, 'name') ?? 'Hoja', filas }];
   });
 }

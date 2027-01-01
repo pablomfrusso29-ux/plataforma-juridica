@@ -4,7 +4,7 @@
 // dudoso no entra hasta que el abogado lo resuelve y lo que ya está no se repite.
 // Funciones puras; la base está en importar_planilla.
 import { formatoCorto } from '../fechas';
-import { nombradosEn } from '../portales/avisos';
+import { nombradosEn, numerosDe } from '../portales/avisos';
 import { leerEnlacePortal, type Jurisdiccion } from '../portales/portales';
 import { normalizar } from '../tesauro';
 import type { Expediente, Movimiento, TipoMovimiento, Vencimiento } from '../tipos';
@@ -140,6 +140,8 @@ export type FilaHistorial = {
   /** Lo que dice la planilla, para reconocerla. */
   dice: string;
   tipo: string;
+  /** No entra porque su tipo está desmarcado. */
+  porTipo: boolean;
   problemas: ProblemaHistorial[];
   avisos: string[];
   repite: string | null;
@@ -152,6 +154,10 @@ export type RevisionHistorial = {
   causas: CausaCargada[];
   filas: FilaHistorial[];
   enlaces: { expediente: string; enlace: string }[];
+  /** Lo que no se sabe de qué causa es, una vez por cada número, carátula u hoja. */
+  sinCausa: { problema: ProblemaHistorial; filas: FilaHistorial[] }[];
+  /** Hojas con filas sin número debajo de otras que sí lo tienen: puede ser el mismo. */
+  vacias: { hoja: string; cuantas: number }[];
   /** Los enlaces que no se guardan y por qué. */
   avisosDeEnlaces: string[];
   /** Vacío si la columna es texto libre y no una clasificación. */
@@ -203,14 +209,88 @@ export type Leida = {
   causa?: string;
   /** La pregunta «¿de qué causa es?» se responde una vez para toda la hoja. */
   deLaHoja?: boolean;
+  /** No dice la causa: la última que dijo la hoja, más arriba. */
+  previa?: { numero: string; caratula: string };
   avisos: string[];
   corrida?: number;
 };
+
+const nombreDe = (c: CausaCargada) => [c.numero, recortar(c.caratula, 60)].filter(Boolean).join(' · ');
+
+type Encontrada = { unica?: CausaCargada; aviso?: string; /** Las que podrían ser. */ cerca: CausaCargada[] };
+
+/**
+ * Busca una causa por lo que dice la planilla. Primero el número tal cual; después,
+ * el número escrito de otra forma o junto con la carátula. Lo que solo se parece no
+ * se da por bueno: se propone.
+ */
+function buscadorDeCausas(todas: CausaCargada[]) {
+  const sumar = (m: Map<string, CausaCargada[]>, k: string, c: CausaCargada) => k && m.set(k, [...(m.get(k) ?? []), c]);
+  const porClave = new Map<string, CausaCargada[]>();
+  const porBase = new Map<string, CausaCargada[]>();
+  const porCara = new Map<string, CausaCargada[]>();
+  const base = (n: { numero: string; anio: string; resto: string }) => `${n.numero}/${n.anio}${n.resto}`;
+  const nombres = todas.map((c) => ({ c, palabras: new Set(claveDeNombre(c.caratula).split(' ')) }));
+  for (const c of todas) {
+    sumar(porClave, claveDeNumero(c.numero ?? ''), c);
+    const [n] = numerosDe(c.numero ?? '');
+    if (n) sumar(porBase, base(n), c);
+    sumar(porCara, claveDeNombre(c.caratula), c);
+  }
+  const vistas = new Map<string, Encontrada>();
+  const buscar = (numero: string, caratula: string, j: Jurisdiccion | null): Encontrada => {
+    const cara = claveDeNombre(caratula);
+    // El mismo número puede existir en dos provincias o dos fueros: decide la carátula, y si no, el portal.
+    const fino = (xs: CausaCargada[]) => [xs, xs.filter((c) => cara && claveDeNombre(c.caratula) === cara), xs.filter((c) => j && c.jurisdiccion === j)].find((x) => x.length === 1)?.[0];
+    const clave = claveDeNumero(numero);
+    const iguales = porClave.get(clave) ?? [];
+    if (iguales.length) return { unica: fino(iguales), cerca: iguales };
+    // «3/2026» que Excel convirtió en 01/03/2026.
+    const f = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec((numero || caratula).trim());
+    const deFecha = f ? (porClave.get(`${Number(f[2])}/${f[3]}`) ?? []) : [];
+    if (deFecha.length === 1) return { unica: deFecha[0], aviso: `Excel convirtió el número en la fecha ${numero || caratula}: es ${deFecha[0].numero}.`, cerca: [] };
+    // El número adentro de un texto: «Expte. 123/2025, Uno c/ Dos».
+    const texto = `${numero} ${caratula}`;
+    const nombrados = [...new Set(numerosDe(texto).flatMap((n) => porClave.get(base(n)) ?? []))];
+    const uno = fino(nombrados);
+    const conMas = /\(|\b(?:inc|incidente|cuerpo|legajo)\b/i.test(numero) || /\d\s*\(/.test(caratula);
+    if (uno && !conMas) return { unica: uno, aviso: `Encontrada por el número ${uno.numero}.`, cerca: [] };
+    const porCaratula = cara ? (porCara.get(cara) ?? []) : clave ? (porCara.get(claveDeNombre(numero)) ?? []) : [];
+    if (porCaratula.length === 1 && (!/\d/.test(numero) || !porCaratula[0].numero)) return { unica: porCaratula[0], aviso: 'Encontrada por la carátula.', cerca: [] };
+    // Hasta acá, seguro. Lo que sigue se pregunta.
+    const parecidas = [...new Set([...nombrados, ...numerosDe(texto).flatMap((n) => porBase.get(base(n)) ?? []), ...porCaratula])];
+    if (parecidas.length || /\d/.test(numero)) return { cerca: parecidas };
+    const suyas = claveDeNombre(caratula || numero).split(' ').filter((p) => p.length > 2);
+    return { cerca: suyas.join('').length < 5 ? [] : nombres.filter((x) => suyas.every((p) => x.palabras.has(p))).map((x) => x.c) };
+  };
+  return (numero: string, caratula: string, enlace: string | null): Encontrada => {
+    const j = enlace ? portalDeLaDireccion(enlace) : null;
+    const k = `${numero}|${caratula}|${j}`;
+    if (!vistas.has(k)) vistas.set(k, buscar(numero, caratula, j));
+    return vistas.get(k)!;
+  };
+}
+
+/**
+ * La columna que une el historial con las causas es la que más causas encuentra,
+ * diga lo que diga su título: un registro puede tener dos números.
+ */
+export function unirConCausas(r: ReconocidoHistorial, causas: CausaCargada[]): ReconocidoHistorial {
+  if (!causas.length) return r;
+  const buscar = buscadorDeCausas(causas);
+  const filas = r.filas.filter((f) => !f.corrida).slice(0, 200);
+  const aciertos = r.columnas.map((c, k) => (c.ajena || !['numero', 'caratula', 'sumar'].includes(c.es) ? 0 : filas.filter((f) => f.celdas[k] && buscar(f.celdas[k], '', null).unica).length));
+  const mejor = aciertos.indexOf(Math.max(...aciertos));
+  const actual = Math.max(0, ...r.columnas.map((c, k) => (c.es === 'numero' || c.es === 'caratula' ? aciertos[k] : 0)));
+  if (aciertos[mejor] <= actual) return r;
+  return { ...r, columnas: elegirDestino(r.columnas, mejor, 'numero').map((c) => (c.es === 'caratula' && aciertos[mejor] > 0 ? { ...c, entra: false } : c)) };
+}
 
 /** Una hoja con un movimiento por fila. */
 export function leerHojaHistorial(nombre: string, { encabezados, filas, columnas }: ReconocidoHistorial): Leida[] {
   const k = Object.fromEntries(CAMPOS_HISTORIAL.map((c) => [c, columnas.findIndex((x) => x.es === c && x.entra)])) as Record<CampoHistorial, number>;
   const kDetalle = columnas.findIndex((x) => x.es === 'detalle');
+  let previa: Leida['previa'];
   return filas.flatMap((f): Leida[] => {
     const celda = (c: CampoHistorial) => (k[c] >= 0 ? (f.celdas[k[c]] ?? '') : '');
     const url = k.enlace >= 0 ? direccionDe(f, k.enlace) : null;
@@ -236,6 +316,8 @@ export function leerHojaHistorial(nombre: string, { encabezados, filas, columnas
       avisos: f.aviso ? [f.aviso] : [],
       ...(f.corrida ? { corrida: f.celdas.length } : {}),
     };
+    if (base.numero || base.caratula) previa = { numero: base.numero, caratula: base.caratula };
+    else if (previa) base.previa = previa;
     // Sin columna de fecha, la fecha puede estar adentro del texto.
     const con = k.fecha < 0 ? [k.tipo, kDetalle].find((i) => i >= 0 && columnas[i].entra && pareceSer([f], i) === 'historial') : undefined;
     return con === undefined ? [base] : enTramos(f, con, base);
@@ -299,9 +381,9 @@ export function revisarHistorial(
   const porId = new Map(ya.causas.map((c) => [c.id, c]));
 
   // --- De qué causa es cada fila
-  const causas = ya.causas.map((c) => ({ c, clave: claveDeNumero(c.numero ?? ''), cara: claveDeNombre(c.caratula) }));
+  const buscador = buscadorDeCausas(ya.causas);
   type Hallada = { causa: CausaCargada | null; aviso?: string; problema?: ProblemaHistorial; ninguna?: boolean };
-  const buscar = (l: Leida): Hallada | null => {
+  const buscar = (l: Pick<Leida, 'causa' | 'numero' | 'caratula' | 'enlace'>): Hallada | null => {
     if (l.causa) return { causa: porId.get(l.causa) ?? null };
     const numero = claveDeNumero(l.numero);
     const cara = claveDeNombre(l.caratula);
@@ -311,21 +393,15 @@ export function revisarHistorial(
     if (respondio === 'ninguna') return { causa: null, ninguna: true };
     const elegida = respondio && porId.get(respondio);
     if (elegida) return { causa: elegida };
-    const j = l.enlace ? portalDeLaDireccion(l.enlace) : null;
-    const porNumero = numero ? causas.filter((x) => x.clave === numero) : [];
-    // El mismo número puede existir en dos provincias o dos fueros: decide la carátula, y si no, el portal.
-    const finos = [porNumero, porNumero.filter((x) => cara && x.cara === cara), porNumero.filter((x) => j && x.c.jurisdiccion === j)].find((x) => x.length === 1);
-    if (finos) return { causa: finos[0].c };
-    const porCaratula = cara && !porNumero.length ? causas.filter((x) => x.cara === cara && (!numero || !x.clave)) : [];
-    if (porCaratula.length === 1) return { causa: porCaratula[0].c, aviso: 'Encontrada por la carátula.' };
-    const cerca = porNumero.length ? porNumero : cara ? causas.filter((x) => x.cara === cara) : [];
-    const que = [l.numero && `el número ${l.numero}`, l.caratula && `la carátula «${recortar(l.caratula, 90)}»`].filter(Boolean).join(' y ');
+    const { unica, aviso, cerca } = buscador(l.numero, l.caratula, l.enlace);
+    if (unica) return { causa: unica, aviso };
+    const que = [l.numero && `«${recortar(l.numero, 90)}»`, l.caratula && `«${recortar(l.caratula, 90)}»`].filter(Boolean).join(', ');
     return {
       causa: null,
       problema: {
         causa: clave,
-        texto: cerca.length ? `Hay más de una causa posible para ${que}. ¿Cuál es?` : `No encontré ninguna causa cargada con ${que}.`,
-        salidas: cerca.slice(0, 4).map(({ c }) => ({ etiqueta: [c.numero, recortar(c.caratula, 60)].filter(Boolean).join(' · '), responder: [clave, c.id] })),
+        texto: cerca.length === 1 ? `${que}: no está igual en tus causas, pero se parece a esta. ¿Es?` : cerca.length ? `${que}: puede ser más de una de tus causas. ¿Cuál es?` : `${que}: no encontré esa causa entre las tuyas.`,
+        salidas: cerca.slice(0, 4).map((c) => ({ etiqueta: nombreDe(c), responder: [clave, c.id] })),
       },
     };
   };
@@ -350,7 +426,19 @@ export function revisarHistorial(
     if (elegida) return { causa: elegida };
     const hoja = l.deLaHoja ? deLaHoja(l.hoja) : null;
     if (hoja) return { causa: hoja };
+    if (l.previa && r.respuestas[`arriba:${l.hoja}`] === 'si') {
+      const arriba = buscar({ ...l.previa, enlace: null });
+      if (arriba) return arriba;
+    }
     const suyas = l.enlace ? porEnlace.get(l.enlace) : undefined;
+    if (suyas && suyas.size > 1) {
+      // El mismo enlace en un principal y su incidente: se pregunta fila por fila.
+      const propia = `causa:fila ${l.id}`;
+      const dicha = r.respuestas[propia];
+      if (dicha === 'ninguna') return { causa: null, ninguna: true };
+      if (dicha && porId.has(dicha)) return { causa: porId.get(dicha)! };
+      return { causa: null, problema: { causa: propia, texto: 'No trae el número, y su enlace es el de más de una causa. ¿Cuál es?', salidas: [...suyas].slice(0, 4).map((x) => ({ etiqueta: nombreDe(porId.get(x)!), responder: [propia, x] })) } };
+    }
     if (suyas?.size === 1) return { causa: porId.get([...suyas][0])!, aviso: 'Sin número: es la causa que tiene ese mismo enlace.' };
     return { causa: null, problema: { causa: clave, texto: l.deLaHoja ? `No sé de qué causa es la hoja «${l.hoja}».` : 'No dice de qué causa es.' } };
   });
@@ -365,6 +453,7 @@ export function revisarHistorial(
     else cuenta.set(t, { clave: t, tipo, cuantos: 1, entra: r.tipos[t] ?? !esInterno(tipo) });
   }
   // Con casi un texto distinto por fila, no es una clasificación.
+  // (Los tipos se ofrecen para elegir; lo que no tiene tipo entra siempre.)
   const clasifica = cuenta.size > 0 && cuenta.size <= 30 && (cuenta.size <= 5 || cuenta.size * 2 <= leidas.length);
   const saleElTipo = (t: string) => clasifica && cuenta.get(igual(t))?.entra === false;
 
@@ -441,7 +530,8 @@ export function revisarHistorial(
       } else agendados.add(c);
     }
 
-    const sale = r.afuera.includes(l.id) || ninguna || (!!cargar && saleElTipo(l.tipo));
+    const porTipo = !!cargar && saleElTipo(l.tipo);
+    const sale = r.afuera.includes(l.id) || ninguna || porTipo;
     return {
       id: l.id,
       donde: l.donde,
@@ -449,6 +539,7 @@ export function revisarHistorial(
       causa,
       dice: [l.numero, l.caratula].filter(Boolean).join(' · '),
       tipo: l.tipo,
+      porTipo,
       problemas,
       avisos,
       repite,
@@ -476,7 +567,17 @@ export function revisarHistorial(
     else if (!limpios[0]) avisosDeEnlaces.push(`${nombre}: el enlace es del portal de otra justicia.`);
     else enlaces.push({ expediente: id, enlace: limpios[0] });
   }
-  return { causas: ya.causas, filas, enlaces, avisosDeEnlaces, tipos: clasifica ? [...cuenta.values()].sort((a, b) => b.cuantos - a.cuantos) : [] };
+  const sinCausa = new Map<string, RevisionHistorial['sinCausa'][number]>();
+  const vacias = new Map<string, number>();
+  filas.forEach((f, i) => {
+    const p = f.estado === 'revisar' ? f.problemas.find((x) => x.causa) : undefined;
+    if (!p) return;
+    const g = sinCausa.get(p.causa!);
+    if (g) g.filas.push(f);
+    else sinCausa.set(p.causa!, { problema: p, filas: [f] });
+    if (leidas[i].previa) vacias.set(leidas[i].hoja, (vacias.get(leidas[i].hoja) ?? 0) + 1);
+  });
+  return { causas: ya.causas, sinCausa: [...sinCausa.values()].sort((a, b) => b.filas.length - a.filas.length), vacias: [...vacias].map(([hoja, cuantas]) => ({ hoja, cuantas })), filas, enlaces, avisosDeEnlaces, tipos: clasifica ? [...cuenta.values()].sort((a, b) => b.cuantos - a.cuantos) : [] };
 }
 
 type Armada = { cargar: MovimientoParaCargar | null; problemas: ProblemaHistorial[]; avisos: string[] };

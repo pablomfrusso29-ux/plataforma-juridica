@@ -227,6 +227,8 @@ Expedientes → «Importar planilla» (o Clientes → «Traer mis causas desde u
 
 El historial puede venir en una hoja aparte, en una hoja por causa (se reconoce por el nombre de la hoja o por lo que tiene arriba), en una fila por movimiento con los datos de la causa repetidos, o escrito en una celda o en varias columnas de la fila de la causa: en ese caso se separa por las fechas (`partirHistorial`).
 
+La causa de cada movimiento se busca en la columna que más causas encuentra, se llame como se llame (`unirConCausas`), por número, carátula, enlace o nombre de la hoja. También entiende el número junto con la carátula, el que Excel convirtió en fecha y las celdas combinadas. Lo que solo se parece (un incidente, otro sufijo, un solo apellido) no se da por bueno: se pregunta una vez por cada número en «¿De qué causa son?», donde además se puede elegir otra columna o decir que la fila sin número es la de arriba. Antes de cargar y al terminar, la pantalla dice cuántas filas quedan afuera y por qué (`afueraDe`).
+
 Reglas:
 
 - Lo que la planilla no trae queda como «falta». El rol del cliente se toma de la carátula solo cuando el cliente figura de un lado, y la pantalla lo avisa.
