@@ -124,6 +124,12 @@ export function hacerCuenta(d: DatosLiquidacion, hoy: string): Liquidacion {
   const [a, m, dia] = partes(d.egreso);
   const ultimo = diasDelMes(a, m);
   const rubros: Rubro[] = [];
+  /** Lo que se suele sumar y decide el abogado: va con su monto, fuera del total. */
+  const aparte: string[] = [];
+  const doceava = (sobre: string, nombre: string, norma: string) => {
+    const r = rubros.find((x) => x.nombre === nombre);
+    if (r) aparte.push(`Aguinaldo sobre ${sobre}: ${pesos(r.monto)} ÷ 12 = ${pesos(centavos(r.monto / 12))} (${norma})`);
+  };
   const avisos: string[] = [];
   const sumar = (nombre: string, cuenta: string, norma: string, monto: number) => monto > 0 && rubros.push({ nombre, cuenta, norma, monto: centavos(monto) });
   const reformada = d.egreso >= REFORMA;
@@ -178,12 +184,18 @@ export function hacerCuenta(d: DatosLiquidacion, hoy: string): Liquidacion {
     const hora = sueldo / 200;
     const detalle = [al50 > 0 && `${numero(al50)} h al 50%`, al100 > 0 && `${numero(al100)} h al 100%`].filter(Boolean).join(' y ');
     sumar('Horas extra', `${detalle} por semana × ${semanas} semanas, desde el ${formatoCorto(desde)}, a ${pesos(hora)} la hora simple`, 'LCT, art. 201, y Ley 11.544, art. 1', semanas * hora * (al50 * 1.5 + al100 * 2));
+    const alDoble = Math.min(al50, Math.max(0, d.horas_sabado_tarde - al100));
+    if (alDoble > 0) aparte.push(`Diferencia por pagar al 100% ${numero(alDoble)} h por semana del sábado después de las 13, que la cuenta toma al 50%: ${numero(alDoble)} × ${semanas} semanas × ${pesos(hora)} × 50% = ${pesos(centavos(alDoble * semanas * hora * 0.5))} (LCT, art. 201)`);
     avisos.push('Las horas extra están calculadas sobre el último sueldo dividido 200 horas. Ese divisor es de uso habitual y no surge de una norma cargada: controlalo con el convenio y ajustá los meses con los recibos. No descuenta vacaciones ni licencias.');
   }
   if (d.ingreso < corte) avisos.push(`No se reclaman sueldos, diferencias ni horas extra anteriores al ${formatoCorto(corte)}: pasaron más de dos años (LCT, art. 256). Se cuenta desde hoy, sin sumar suspensiones ni interrupciones.`);
   if (!reformada && d.despido) avisos.push('El despido es anterior al 6/3/2026: la indemnización usa el texto del art. 245 que regía ese día, no el de la Ley 27.802.');
   if (d.sin_registrar > 0) avisos.push(`La base suma lo que figura en el recibo (${pesos(d.registrado)}) y lo pagado sin registrar (${pesos(d.sin_registrar)}).`);
-  avisos.push('No incluye diferencias con el sueldo del convenio, aguinaldo sobre preaviso, integración y horas extra, vacaciones de años anteriores ni actualización e intereses (LCT, art. 276, o Ley 27.802, art. 55, si el juicio ya estaba en trámite el 6/3/2026).');
+  doceava('el preaviso', 'Preaviso omitido', 'LCT, arts. 121 y 232');
+  doceava('la integración del mes de despido', 'Integración del mes de despido', 'LCT, arts. 121 y 233');
+  doceava('las horas extra', 'Horas extra', 'LCT, art. 121');
+  avisos.push(...aparte.map((x) => `${x}. No está sumado al total: decidí si lo reclamás.`));
+  avisos.push('No incluye diferencias con el sueldo del convenio, vacaciones de años anteriores ni actualización e intereses (LCT, art. 276, o Ley 27.802, art. 55, si el juicio ya estaba en trámite el 6/3/2026).');
 
   const subtotal = centavos(rubros.reduce((n, r) => n + r.monto, 0));
   const pagado = Math.max(0, d.pagado);

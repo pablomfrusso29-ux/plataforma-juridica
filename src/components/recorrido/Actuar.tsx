@@ -424,7 +424,7 @@ export function Escrito({
   const bajar = (formato: 'word' | 'pdf') =>
     hacer(async () => {
       if (conCambios && !presentado) await guardar();
-      await (formato === 'word' ? descargarWord : descargarPdf)(e!.titulo, '', citasEnOrden(actual));
+      await (formato === 'word' ? descargarWord(e!.titulo, '', citasEnOrden(actual), !e!.presentado_el) : descargarPdf(e!.titulo, '', citasEnOrden(actual)));
     }, 'Descargado');
 
   const paraBajar = (

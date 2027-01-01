@@ -339,7 +339,7 @@ export function CaminoCorto({
 
   const bajar = () =>
     hacer(async () => {
-      for (const x of bajables?.lista ?? []) await descargarWord(x.escrito.titulo, '', citasEnOrden(x.texto));
+      for (const x of bajables?.lista ?? []) await descargarWord(x.escrito.titulo, '', citasEnOrden(x.texto), !x.escrito.presentado_el);
       setBajado(true);
     });
 
