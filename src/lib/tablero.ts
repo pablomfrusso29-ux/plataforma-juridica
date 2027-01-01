@@ -6,11 +6,12 @@ import { fueLeida, SIN_LEER } from '../../supabase/functions/_shared/fuente-leid
 import { leerReclamos } from '../../supabase/functions/_shared/reclamos';
 import { argumentosParaInforme, contraargumentosPorTraer } from './argumentos';
 import { buscarEscrito, escritoPorCamino, type Escrito } from './escritos/catalogo';
+import { lineaDeFondo, plazosDeFondoDe, sinReglasInternas } from './plazo-de-fondo';
 import { plazoCortoPorConfirmar, plazoDelProblema } from './plazo-problema';
 import { NOMBRE_TIPO_DIAS, verboPlazo, type ReglaRegimen } from './plazos';
 import { COMO_SE_COMBINAN } from './reclamos';
 import { estadoDeFaltaSaber } from './respuestas';
-import { fechaDelEncabezado, fechasLimite, loQueSigue, NOMBRE_CUANDO, ordenarQueHacer, pasosEnOrden } from './que-hacer';
+import { fechaDelEncabezado, fechasProcesales, loQueSigue, NOMBRE_CUANDO, ordenarQueHacer, pasosEnOrden } from './que-hacer';
 import {
   CLASES_FUENTE,
   NOMBRE_CAMINO,
@@ -352,13 +353,17 @@ export function descripcionRegla(r: ReglaRegimen): string {
   return r.alCumplirse ? `${base} Al cumplirse: ${r.alCumplirse}` : base;
 }
 
-export type Vencimiento = { problemaId: string; titulo: string; fecha: string; regla: ReglaRegimen };
+export type Vencimiento = { problemaId: string; titulo: string; fecha: string; regla: Pick<ReglaRegimen, 'fuente'> };
 
 /** El vencimiento calculado más próximo de los problemas que siguen en juego. */
 export function proximoVencimiento(problemas: Problema[], hoy: string): Vencimiento | null {
   let mejor: Vencimiento | null = null;
   for (const p of problemas) {
     if (p.estado === 'descartado') continue;
+    for (const f of plazosDeFondoDe(p)) {
+      const proximo = f.corre_para === 'cliente' ? f.vencimientos.find((v) => v.vence >= hoy)?.vence : undefined;
+      if (proximo && (!mejor || proximo < mejor.fecha)) mejor = { problemaId: p.id, titulo: p.titulo, fecha: proximo, regla: f.regla };
+    }
     const pl = plazoDelProblema(p);
     const fecha = pl?.resultado?.vencimiento;
     // Lo que tiene que resolver la Administración no es un vencimiento del abogado.
@@ -378,7 +383,8 @@ function diasCorridos(desde: string, hasta: string): number {
  * Rojo: algún problema urgente o un vencimiento en 5 días o menos.
  * Amarillo: urgencia media, vencimiento en 15 días o menos, o un plazo más corto
  * por confirmar con la cédula. Verde: el resto. Si el plazo de la norma ya venció,
- * cuenta el que indicó la notificación, y si también venció, es rojo.
+ * cuenta el que indicó la notificación, y si también venció, es rojo. También si un
+ * plazo de fondo venció contado desde la fecha más prudente.
  */
 export function semaforo(problemas: Problema[], hoy: string): Semaforo {
   const activos = problemas.filter((p) => p.estado !== 'descartado');
@@ -386,7 +392,8 @@ export function semaforo(problemas: Problema[], hoy: string): Semaforo {
   const otra = v ? null : fechaDelEncabezado(activos, hoy);
   const fecha = v?.fecha ?? otra?.fecha;
   const dias = fecha ? diasCorridos(hoy, fecha) : null;
-  if (activos.some((p) => p.urgencia === 'alta') || (dias !== null && dias <= 5)) return 'rojo';
+  const fondoVencido = activos.some((p) => plazosDeFondoDe(p).some((f) => f.corre_para === 'cliente' && f.vencimientos.some((x) => x.vence < hoy)));
+  if (fondoVencido || activos.some((p) => p.urgencia === 'alta') || (dias !== null && dias <= 5)) return 'rojo';
   if (activos.some((p) => p.urgencia === 'media' || plazoCortoPorConfirmar(p)) || (dias !== null && dias <= 15)) return 'amarillo';
   return 'verde';
 }
@@ -570,13 +577,16 @@ export function armarInforme(args: {
         l.push(`- ${verboPlazo(pl.regla)} el ${fechaDDMMAAAA(pl.resultado.vencimiento)}: ${descripcionRegla(pl.regla)}`);
         const corto = plazoCortoPorConfirmar(p);
         if (corto) l.push(`- ${avisoPlazoCorto(corto, hoy)}`);
-        const informada = fechasLimite(p, hoy).find((f) => !f.regla);
+        const informada = fechasProcesales(p, hoy).find((f) => !f.regla);
         if (informada) l.push(`- ${informada.vencida ? 'Venció' : 'Vence'} el ${fechaDDMMAAAA(informada.fecha)}: ${informada.origen}`);
       } else if (pl) {
         l.push(`- ${descripcionRegla(pl.regla)} Falta la fecha de notificación para calcular el vencimiento.`);
       }
-      if (p.plazo_sugerido?.motivo) l.push(`- ${p.plazo_sugerido.motivo}`);
-      else if (p.plazos) l.push(`- ${p.plazos.trim()}`);
+      const fondo = plazosDeFondoDe(p);
+      fondo.forEach((f) => l.push(`- ${lineaDeFondo(f, hoy)}`));
+      const motivo = sinReglasInternas(p.plazo_sugerido?.motivo);
+      if (motivo) l.push(`- ${motivo}`);
+      else if (p.plazos && !fondo.length) l.push(`- ${p.plazos.trim()}`);
       enItems(p.documentos).forEach((d) => l.push(`- Pedir: ${d}`));
       if (p.tablero_huecos) {
         l.push('### Lo que falta');

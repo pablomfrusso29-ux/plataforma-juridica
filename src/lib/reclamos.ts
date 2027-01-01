@@ -77,3 +77,10 @@ export function reclamosDelEscrito(p: ConEstrategia, camino: { escrito: string; 
 
 /** Lo elegido para el escrito, con los reclamos que lleva. */
 export const conReclamos = (e: Eleccion, reclamos: RepartoDeReclamos | null): Eleccion => (reclamos ? { ...e, reclamos } : e);
+
+/** Los plazos de fondo de un reclamo. Con null, los que no son de ninguno de la lista: van en el recuadro general para que no se pierdan. */
+export function plazosDelReclamo<T extends { reclamo: string }>(plazos: T[], nombre: string | null, todos: string[]): T[] {
+  const min = (t: string) => t.toLocaleLowerCase('es');
+  const de = (x: T) => todos.find((n) => min(n).includes(min(x.reclamo))) ?? null;
+  return plazos.filter((x) => de(x) === nombre);
+}

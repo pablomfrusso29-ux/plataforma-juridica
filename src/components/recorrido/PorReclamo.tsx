@@ -7,18 +7,19 @@ import { PasosDeOpcion } from '@/components/PasosDeOpcion';
 import { Enlace, Item } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Etiqueta, TextoSuave } from '@/components/ui';
-import { loQueSigue, NOMBRE_CUANDO } from '@/lib/que-hacer';
-import { COMO_SE_COMBINAN, escritoDelReclamo, type EstrategiaPorReclamo, type PasoConCuando } from '@/lib/reclamos';
+import { loQueSigue, NOMBRE_CUANDO, type PasoAMostrar } from '@/lib/que-hacer';
+import { COMO_SE_COMBINAN, escritoDelReclamo, plazosDelReclamo, type EstrategiaPorReclamo, type PasoConCuando } from '@/lib/reclamos';
 import { buscarRedaccion } from '@/lib/redaccion';
 import type { Problema } from '@/lib/tipos';
 
-import { Opciones, type Camino } from './Evaluar';
+import type { Camino } from './Evaluar';
 import { Caja, Negrita, Parrafo } from './piezas';
 
-type Acciones = { camino: Camino | null; onCamino: (c: Camino) => void; onElegirOpcion: (paso: string, opcion: string | null) => void };
+type Acciones = { camino: Camino | null; onCamino: (c: Camino) => void; /** Para elegir entre los caminos de un paso. */ opcionesDe: (x: PasoAMostrar) => ReactNode };
 
-export function PorReclamo({ p, separada, plazo, ...acciones }: { p: Problema; separada: EstrategiaPorReclamo; /** El plazo del análisis, ya dibujado. */ plazo: ReactNode } & Acciones) {
+export function PorReclamo({ p, separada, plazo, fondo, ...acciones }: { p: Problema; separada: EstrategiaPorReclamo; /** El plazo del análisis, ya dibujado. */ plazo: ReactNode; /** Los plazos para iniciar cada reclamo. */ fondo: { reclamo: string; nodo: ReactNode }[] } & Acciones) {
   const { combinar, compartidos, reclamos, delPlazo } = separada;
+  const nombres = reclamos.map((r) => r.nombre);
   const porDefecto = escritoDelReclamo(p);
   return (
     <>
@@ -32,6 +33,7 @@ export function PorReclamo({ p, separada, plazo, ...acciones }: { p: Problema; s
           ) : null,
         )}
         {delPlazo ? null : plazo}
+        {plazosDelReclamo(fondo, null, nombres).map((f) => f.nodo)}
       </Caja>
 
       {compartidos.length > 0 ? (
@@ -44,47 +46,51 @@ export function PorReclamo({ p, separada, plazo, ...acciones }: { p: Problema; s
         </Caja>
       ) : null}
 
-      {reclamos.map((r) => (
-        <Caja key={r.nombre} titulo={r.nombre}>
-          {r.conviene ? <Parrafo>{r.conviene}</Parrafo> : null}
-          {delPlazo === r.nombre ? plazo : null}
-          {r.plazo ? (
-            <Parrafo>
-              <Negrita>Su plazo: </Negrita>
-              {r.plazo}
-            </Parrafo>
-          ) : null}
-          {r.pasos.length > 0 ? <TextoSuave>Lo que conviene hacer ahora</TextoSuave> : null}
-          {r.pasos.map((x, i) =>
-            i === 0 ? (
-              <View key={x.paso.paso} style={{ gap: 4 }}>
-                <UnPaso x={x} primero {...acciones} />
-              </View>
-            ) : (
-              <Item key={x.paso.paso}>
-                <UnPaso x={x} {...acciones} />
-              </Item>
-            ),
-          )}
-          {r.compartidos.length > 0 ? (
-            <Parrafo>
-              <Negrita>{r.compartidos.length === 1 ? 'También lleva un paso compartido: ' : 'También lleva pasos compartidos: '}</Negrita>
-              {r.compartidos.map((x) => loQueSigue(x.paso).paso).join('; ')}.
-            </Parrafo>
-          ) : null}
-          {!r.tieneEscrito && porDefecto ? (
-            <Enlace
-              texto={`Preparar el escrito de este reclamo: ${buscarRedaccion(porDefecto)?.titulo}`}
-              onPress={() => acciones.onCamino({ escrito: porDefecto, paso: `${buscarRedaccion(porDefecto)?.titulo}: ${r.nombre}`, reclamos: [r.nombre] })}
-            />
-          ) : null}
-        </Caja>
-      ))}
+      {reclamos.map((r) => {
+        const suyos = plazosDelReclamo(fondo, r.nombre, nombres);
+        return (
+          <Caja key={r.nombre} titulo={r.nombre}>
+            {r.conviene ? <Parrafo>{r.conviene}</Parrafo> : null}
+            {delPlazo === r.nombre ? plazo : null}
+            {suyos.map((f) => f.nodo)}
+            {r.plazo && suyos.length === 0 ? (
+              <Parrafo>
+                <Negrita>Su plazo: </Negrita>
+                {r.plazo}
+              </Parrafo>
+            ) : null}
+            {r.pasos.length > 0 ? <TextoSuave>Lo que conviene hacer ahora</TextoSuave> : null}
+            {r.pasos.map((x, i) =>
+              i === 0 ? (
+                <View key={x.paso.paso} style={{ gap: 4 }}>
+                  <UnPaso x={x} primero {...acciones} />
+                </View>
+              ) : (
+                <Item key={x.paso.paso}>
+                  <UnPaso x={x} {...acciones} />
+                </Item>
+              ),
+            )}
+            {r.compartidos.length > 0 ? (
+              <Parrafo>
+                <Negrita>{r.compartidos.length === 1 ? 'También lleva un paso compartido: ' : 'También lleva pasos compartidos: '}</Negrita>
+                {r.compartidos.map((x) => loQueSigue(x.paso).paso).join('; ')}.
+              </Parrafo>
+            ) : null}
+            {!r.tieneEscrito && porDefecto ? (
+              <Enlace
+                texto={`Preparar el escrito de este reclamo: ${buscarRedaccion(porDefecto)?.titulo}`}
+                onPress={() => acciones.onCamino({ escrito: porDefecto, paso: `${buscarRedaccion(porDefecto)?.titulo}: ${r.nombre}`, reclamos: [r.nombre] })}
+              />
+            ) : null}
+          </Caja>
+        );
+      })}
     </>
   );
 }
 
-function UnPaso({ x: { paso: x, cuando }, primero, deQuien, camino, onCamino, onElegirOpcion }: { x: PasoConCuando; primero?: boolean; deQuien?: string[] } & Acciones) {
+function UnPaso({ x: { paso: x, cuando }, primero, deQuien, camino, onCamino, opcionesDe }: { x: PasoConCuando; primero?: boolean; deQuien?: string[] } & Acciones) {
   const { paso, detalle, pasos, escrito } = loQueSigue(x);
   const elegido = camino?.paso === paso;
   return (
@@ -99,7 +105,7 @@ function UnPaso({ x: { paso: x, cuando }, primero, deQuien, camino, onCamino, on
       </Text>
       {detalle ? primero ? <Parrafo>{detalle}</Parrafo> : <Text selectable style={{ fontSize: 15, lineHeight: 22, color: color.textoSuave }}>{detalle}</Text> : null}
       <PasosDeOpcion pasos={pasos} />
-      {x.opciones.length > 0 ? <Opciones paso={x} onElegir={(o) => onElegirOpcion(x.paso, o)} /> : null}
+      {x.opciones.length > 0 ? opcionesDe(x) : null}
       {escrito && !elegido && (x.opciones.length === 0 || x.elegida) ? (
         <Enlace texto={`Elegir este: ${buscarRedaccion(escrito)?.titulo ?? 'escrito'}`} onPress={() => onCamino({ escrito, paso, reclamos: x.reclamos })} />
       ) : null}

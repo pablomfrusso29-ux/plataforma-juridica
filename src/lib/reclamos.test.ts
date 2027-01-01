@@ -6,7 +6,7 @@ import { leerReclamos, reclamosDelPaso } from '../../supabase/functions/_shared/
 
 import { COMO_SIEMPRE, eleccionGuardada } from './como-se-hace';
 import { indicacionesDelEscrito, LARGO_INDICACIONES } from './pedido-escrito';
-import { conReclamos, escritoDelReclamo, estrategiaPorReclamo, reclamosDelEscrito } from './reclamos';
+import { conReclamos, escritoDelReclamo, estrategiaPorReclamo, plazosDelReclamo, reclamosDelEscrito } from './reclamos';
 import type { PasoGuardado, Problema } from './tipos';
 
 // Ejemplo inventado: un comerciante le reclama al locador y son tres cosas distintas.
@@ -52,6 +52,14 @@ test('un solo reclamo o un análisis viejo se ven como siempre', () => {
 test('ningún paso queda oculto: sin reclamo conocido va con los compartidos', () => {
   const e = estrategiaPorReclamo(p({ estrategia: [...estrategia, paso('Suelto', []), paso('Ajeno', ['Otro']), 'Viejo'] }), HOY)!;
   assert.deepEqual(e.compartidos.map((x) => x.paso.paso).sort(), ['Ajeno', 'Intimar por carta', 'Suelto', 'Viejo']);
+});
+
+test('cada plazo de fondo va con su reclamo, y el que no es de ninguno no se pierde', () => {
+  const xs = [{ reclamo: 'Compensación económica' }, { reclamo: 'Otro plazo' }];
+  const todos = ['Alimentos', 'La compensación económica'];
+  assert.deepEqual(plazosDelReclamo(xs, todos[1], todos), [xs[0]]);
+  assert.deepEqual(plazosDelReclamo(xs, 'Alimentos', todos), []);
+  assert.deepEqual(plazosDelReclamo(xs, null, todos), [xs[1]]);
 });
 
 test('limpia lo que devuelve la IA', () => {
