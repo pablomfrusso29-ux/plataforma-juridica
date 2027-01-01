@@ -17,7 +17,7 @@ import { Caja, Negrita, Parrafo } from './piezas';
 
 type Acciones = { camino: Camino | null; onCamino: (c: Camino) => void; /** Para elegir entre los caminos de un paso. */ opcionesDe: (x: PasoAMostrar) => ReactNode };
 
-export function PorReclamo({ p, separada, plazo, fondo, ...acciones }: { p: Problema; separada: EstrategiaPorReclamo; /** El plazo del análisis, ya dibujado. */ plazo: ReactNode; /** Los plazos para iniciar cada reclamo. */ fondo: { reclamo: string; nodo: ReactNode }[] } & Acciones) {
+export function PorReclamo({ p, separada, plazo, fondo, faltaEste, ...acciones }: { /** El botón «Falta este», al pie de cada reclamo. */ faltaEste: (reclamo: string) => ReactNode; p: Problema; separada: EstrategiaPorReclamo; /** El plazo del análisis, ya dibujado. */ plazo: ReactNode; /** Los plazos para iniciar cada reclamo. */ fondo: { reclamo: string; nodo: ReactNode }[] } & Acciones) {
   const { combinar, compartidos, reclamos, delPlazo } = separada;
   const nombres = reclamos.map((r) => r.nombre);
   const porDefecto = escritoDelReclamo(p);
@@ -83,6 +83,7 @@ export function PorReclamo({ p, separada, plazo, fondo, ...acciones }: { p: Prob
                 onPress={() => acciones.onCamino({ escrito: porDefecto, paso: `${buscarRedaccion(porDefecto)?.titulo}: ${r.nombre}`, reclamos: [r.nombre] })}
               />
             ) : null}
+            {faltaEste(r.nombre)}
           </Caja>
         );
       })}

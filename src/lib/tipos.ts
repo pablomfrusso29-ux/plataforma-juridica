@@ -414,7 +414,10 @@ export type Fuente = {
   jurisdiccion: string | null;
   fecha: string | null;
   identificador: string | null;
-  url: string;
+  /** Null si lo que tiene es un PDF propio. */
+  url: string | null;
+  /** Ruta del PDF que subió el abogado. Falta si la base no tiene la migración. */
+  archivo?: string | null;
   sumario: string | null;
   texto: string | null;
   voces: string[];

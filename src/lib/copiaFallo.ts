@@ -12,13 +12,13 @@ const VENCE_SEGUNDOS = 3600;
 export type CopiaDelFallo = { cargando: boolean; url: string | null };
 
 /** En la web, el PDF ya bajado; en el celular, un enlace temporal. */
-export function useCopiaDelFallo(ruta: string | null): CopiaDelFallo {
+export function useCopiaDelFallo(ruta: string | null, donde: 'fallos' | 'mis-fuentes' = 'fallos'): CopiaDelFallo {
   const [copia, setCopia] = useState<{ ruta: string; url: string | null } | null>(null);
   useEffect(() => {
     if (!ruta) return;
     let vigente = true;
     let local: string | null = null;
-    const deposito = supabase.storage.from('fallos');
+    const deposito = supabase.storage.from(donde);
     const traer = async () => {
       if (Platform.OS !== 'web') return (await deposito.createSignedUrl(ruta, VENCE_SEGUNDOS)).data?.signedUrl ?? null;
       const { data } = await deposito.download(ruta);
@@ -35,7 +35,7 @@ export function useCopiaDelFallo(ruta: string | null): CopiaDelFallo {
       vigente = false;
       if (local) URL.revokeObjectURL(local);
     };
-  }, [ruta]);
+  }, [ruta, donde]);
   const lista = copia && copia.ruta === ruta ? copia : null;
   return { cargando: !!ruta && !lista, url: lista?.url ?? null };
 }

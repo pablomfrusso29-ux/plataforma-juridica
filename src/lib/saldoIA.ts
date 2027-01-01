@@ -185,6 +185,8 @@ export const GASTOS = {
   cedula: { nombre: 'Leer la cédula', creditos: 1 },
   movimiento: { nombre: 'Leer el PDF del expediente', creditos: 1 },
   proveido: { nombre: 'Leer el proveído', creditos: 1, sinMedir: true },
+  // Lo lee Haiku: el número es una suposición.
+  fuente: { nombre: 'Leer el PDF del fallo o de la norma', creditos: 1, sinMedir: true },
   audio: { nombre: 'Pasar el audio a texto', creditos: 1 },
   audioConResumen: { nombre: 'Pasar el audio a texto y resumirlo', creditos: 2 },
   resumen: { nombre: 'Resumir la entrevista', creditos: 1 },
