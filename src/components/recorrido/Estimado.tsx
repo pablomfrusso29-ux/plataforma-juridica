@@ -131,7 +131,7 @@ export function Estimado({
     return (
       <Caja titulo={TITULO} detalle="Un estimado de cada reclamo, con la cuenta a la vista. El monto lo elegís vos, y va a la demanda y al mensaje para tu cliente.">
         <View style={estilos.fila}>
-          <Boton titulo="Estimar con los datos del caso" chico cargando={leyendo} onPress={leer} />
+          <Boton titulo="Estimar con los datos del caso" variante="secundario" chico cargando={leyendo} onPress={leer} />
           <Boton titulo="Cargar los datos" variante="secundario" chico deshabilitado={leyendo} onPress={() => setCorrigiendo(true)} />
         </View>
       </Caja>

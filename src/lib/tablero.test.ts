@@ -515,7 +515,7 @@ test('los problemas de la consulta se separan con Haiku, y con el otro modelo so
 test('hay un solo camino: un botón para analizar, uno para preparar y ninguna entrada aparte', () => {
   const pantalla = leer('src/app/(app)/clientes/[clienteId]/consultas/[consultaId]/index.tsx');
   assert.equal(pantalla.match(/titulo: 'Analizar el caso'/g)?.length, 1);
-  assert.equal(pantalla.match(/titulo: `Preparar: /g)?.length, 1);
+  assert.equal(pantalla.match(/`Preparar: /g)?.length, 1);
   assert.doesNotMatch(pantalla, /[Pp]rofundo|Sonnet'|con Haiku/);
   for (const vieja of ['redactar', 'tablero']) {
     assert.match(leer(`src/app/(app)/clientes/[clienteId]/consultas/[consultaId]/${vieja}.tsx`), /<Redirect /);

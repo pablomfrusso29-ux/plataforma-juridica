@@ -1,62 +1,74 @@
 // El caso a la vista en todos los pasos: lo que contó, los problemas y qué se
-// tiene y qué falta. No se carga nada desde acá.
-import { useState } from 'react';
-import { Text, View } from 'react-native';
+// tiene y qué falta. No se carga nada desde acá. Va corto para que las tres cosas
+// entren debajo de la guía: el relato y los documentos se despliegan.
+import { useState, type ReactNode } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
-import { BotonSuave } from '@/components/secciones';
-import { color, radio } from '@/components/tema';
+import { color, radio, rotuloChico, sombra } from '@/components/tema';
 import { TextoSuave } from '@/components/ui';
 import { documentosDelProblema, estaConfirmado } from '@/lib/recorrido';
 import type { Problema } from '@/lib/tipos';
 
-import { Caja, Renglon } from './piezas';
+import { Renglon } from './piezas';
 
-const CORTE = 260;
-const A_LA_VISTA = 6;
+/** Hasta acá, más o menos, entra en tres renglones. */
+const CORTO = 120;
 
 export function CasoAlCostado({ cliente, relato, problemas, problema }: { cliente: string | null; relato: string; problemas: Problema[]; problema: Problema | null }) {
   const [todo, setTodo] = useState(false);
-  const [todos, setTodos] = useState(false);
-  const largo = relato.length > CORTE;
+  const [verDocs, setVerDocs] = useState(false);
+  const largo = relato.length > CORTO || relato.includes('\n');
   const ya = new Set(problema?.documentos_recibidos ?? []);
   const docs = estaConfirmado(problema) ? documentosDelProblema(problema!.documentos).aPedir : [];
   // Lo que falta, primero.
-  const orden = [...docs.filter((d) => !ya.has(d)), ...docs.filter((d) => ya.has(d))];
+  const faltan = docs.filter((d) => !ya.has(d));
+  const orden = [...faltan, ...docs.filter((d) => ya.has(d))];
   return (
-    <View style={{ gap: 14 }}>
-      <Caja rotulo="Relato del cliente">
-        {cliente ? <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '700', color: color.texto }}>{cliente}</Text> : null}
-        <View style={{ gap: 6, padding: 14, borderRadius: radio.chico, borderWidth: 1, borderColor: color.borde, backgroundColor: color.superficieSuave }}>
-          {relato ? (
-            <Text selectable style={{ fontSize: 14, lineHeight: 21, color: color.neutroTexto }}>
-              {todo || !largo ? relato : `${relato.slice(0, CORTE).replace(/\s\S*$/, '')}…`}
-            </Text>
-          ) : (
-            <TextoSuave>Todavía no hay nada cargado.</TextoSuave>
-          )}
-          {largo ? <BotonSuave texto={todo ? 'Ver menos' : 'Ver toda la entrevista'} onPress={() => setTodo(!todo)} /> : null}
-        </View>
-      </Caja>
+    <View style={{ gap: 12 }}>
+      <Tarjeta rotulo="Relato del cliente" accion={largo ? { texto: todo ? 'Ocultar' : 'Ver relato completo', onPress: () => setTodo(!todo) } : undefined}>
+        {cliente ? <Text style={{ fontSize: 15, lineHeight: 20, fontWeight: '700', color: color.texto }}>{cliente}</Text> : null}
+        {relato ? (
+          <Text selectable numberOfLines={todo ? undefined : 3} style={{ fontSize: 14, lineHeight: 20, color: color.neutroTexto }}>
+            {relato}
+          </Text>
+        ) : (
+          <TextoSuave>Todavía no hay nada cargado.</TextoSuave>
+        )}
+      </Tarjeta>
       {problemas.length > 0 ? (
-        <Caja rotulo="Problemas">
-          <View style={{ gap: 8 }}>
-            {problemas.map((p) => (
-              <Renglon key={p.id} texto={p.titulo} tono={estaConfirmado(p) ? 'verde' : 'amarillo'} />
-            ))}
-          </View>
-          <TextoSuave>{problemas.every(estaConfirmado) ? 'Validados por vos.' : 'Falta validarlos.'}</TextoSuave>
-        </Caja>
+        <Tarjeta rotulo={problemas.every(estaConfirmado) ? 'Problemas validados' : 'Problemas sin validar'}>
+          {problemas.map((p) => (
+            <Renglon key={p.id} texto={p.titulo} tono={estaConfirmado(p) ? 'verde' : 'amarillo'} />
+          ))}
+        </Tarjeta>
       ) : null}
-      {orden.length > 0 ? (
-        <Caja rotulo="Qué tenés y qué falta">
-          <View style={{ gap: 8 }}>
-            {(todos ? orden : orden.slice(0, A_LA_VISTA)).map((d) => (
-              <Renglon key={d} texto={d} estado={ya.has(d) ? 'Está' : 'Falta'} tono={ya.has(d) ? 'verde' : 'amarillo'} />
-            ))}
-          </View>
-          {orden.length > A_LA_VISTA ? <BotonSuave texto={todos ? 'Ver menos' : `Ver los ${orden.length}`} onPress={() => setTodos(!todos)} /> : null}
-        </Caja>
+      {docs.length > 0 ? (
+        <Tarjeta rotulo="Documentos" accion={{ texto: verDocs ? 'Ocultar' : 'Ver cuáles', onPress: () => setVerDocs(!verDocs) }}>
+          {verDocs ? (
+            orden.map((d) => <Renglon key={d} texto={d} estado={ya.has(d) ? 'Está' : 'Falta'} tono={ya.has(d) ? 'verde' : 'amarillo'} />)
+          ) : (
+            <Renglon texto={faltan.length ? `${faltan.length === 1 ? 'Falta 1' : `Faltan ${faltan.length}`} de ${docs.length}` : 'Están todos'} tono={faltan.length ? 'amarillo' : 'verde'} />
+          )}
+        </Tarjeta>
       ) : null}
+    </View>
+  );
+}
+
+function Tarjeta({ rotulo, accion, children }: { rotulo: string; accion?: { texto: string; onPress: () => void }; children: ReactNode }) {
+  return (
+    <View style={{ gap: 6, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radio.medio, borderWidth: 1, borderColor: color.borde, backgroundColor: color.superficie, ...sombra }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 24 }}>
+        <Text accessibilityRole="header" style={rotuloChico}>
+          {rotulo}
+        </Text>
+        {accion ? (
+          <Pressable accessibilityRole="button" onPress={accion.onPress} hitSlop={12} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+            <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '700', color: color.primario }}>{accion.texto}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {children}
     </View>
   );
 }

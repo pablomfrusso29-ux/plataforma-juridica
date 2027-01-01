@@ -3,7 +3,7 @@
 // el abogado valida en cada paso. Abajo hay siempre un solo botón destacado con
 // lo que sigue. Se completa a medida que el servidor avanza, sin bloquear.
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -19,7 +19,9 @@ import { Decisivas, QueCambio } from '@/components/recorrido/Decisivas';
 import { LosPapeles } from '@/components/recorrido/LosPapeles';
 import { LoQueFaltaPreguntar } from '@/components/recorrido/Preguntas';
 import { ProvinciaDelCaso } from '@/components/recorrido/ProvinciaDelCaso';
+import { Borradores } from '@/components/recorrido/Borradores';
 import { Evaluar, type Camino } from '@/components/recorrido/Evaluar';
+import { Guia, PieDelPaso, ProveedorDeSecciones, Seccion, type NodoDeSeccion } from '@/components/recorrido/Guia';
 import { Barra, Caja, Parrafo, TituloDelPaso } from '@/components/recorrido/piezas';
 import { Escenarios } from '@/components/recorrido/Escenarios';
 import { Estimado } from '@/components/recorrido/Estimado';
@@ -56,15 +58,16 @@ import { preguntasPorContestar } from '@/lib/clases-preguntas';
 import { COMO_SIEMPRE, type Eleccion, type RepartoDeReclamos } from '@/lib/como-se-hace';
 import { cuadroEnCurso } from '@/lib/cuadro';
 import { TITULO_PROVISORIO } from '@/lib/empezar-caso';
-import { fechaDeInstante, formatoCorto, formatoLargo, hoyISO } from '@/lib/fechas';
+import { formatoCorto, formatoLargo, hoyISO } from '@/lib/fechas';
 import { juntar, vanJuntos } from '@/lib/juntar-problemas';
 import { llevaEscenarios } from '@/lib/escenarios';
 import { separarPreguntas } from '@/lib/caso';
 import { esPreguntaDeGastos } from '@/lib/gastos-del-hijo';
 import { estimar, hayElegidos, leerEstimado, montosSinElegir, queSeEstima, respuestaDelEstimado, textoDeMontos, type Monto } from '@/lib/estimado';
 import { leerDeTexto, liquidar, llevaLiquidacion, respuestaDeLiquidacion, textoDeLiquidacion } from '@/lib/liquidacion';
+import { enMinuscula, parteActual, partesDeActuar, partesDeEntrevista, partesDeEvaluar, partesDeProblemas, partesDeReunir, type EstadoDelEscrito, type Parte } from '@/lib/guia-del-paso';
 import { indicacionesDelEscrito } from '@/lib/pedido-escrito';
-import { conReclamos, demandasDelCaso, escritosALaVista, montosDelEscrito, reclamosDe, repartoDelEscrito } from '@/lib/reclamos';
+import { caminoConLasDos, conReclamos, demandasDelCaso, montosDelEscrito, repartoDelEscrito } from '@/lib/reclamos';
 import { escritoQueSigue, fechaDelEncabezado } from '@/lib/que-hacer';
 import {
   documentosPendientes,
@@ -72,6 +75,7 @@ import {
   loConsigueElAbogado,
   pasoParaRetomar,
   pasoPedido,
+  PASOS_RECORRIDO,
   relatoMasNuevo,
   sePuedeAbrir,
   type PasoRecorrido,
@@ -138,7 +142,6 @@ export default function RecorridoDelCaso() {
   const [porConfirmar, setPorConfirmar] = useState<{ problemaId: string; camino: Camino } | null>(null);
   const [elecciones, setElecciones] = useState<Record<string, Eleccion>>({});
   const [actualizando, setActualizando] = useState(false);
-  const [verAnteriores, setVerAnteriores] = useState(false);
   const [escritoElegido, setEscritoElegido] = useState<string | null>(params.escritoId || null);
   /** Problemas con un pedido de análisis en camino. */
   const [pidiendo, setPidiendo] = useState<string[]>([]);
@@ -146,6 +149,18 @@ export default function RecorridoDelCaso() {
   /** Cambia cada vez que hay que volver arriba sin cambiar de paso. */
   const [subidas, setSubidas] = useState(0);
   const subir = () => setSubidas((n) => n + 1);
+  /** La parte de la guía que tocó el abogado en este paso. `vez` cambia para volver a llevar la pantalla. */
+  const [parteElegida, setParteElegida] = useState<{ id: string; vez: number } | null>(null);
+  const [resaltada, setResaltada] = useState<string | null>(null);
+  const [delEscrito, setDelEscrito] = useState<EstadoDelEscrito | null>(null);
+  const secciones = useRef(new Map<string, NodoDeSeccion>());
+  const marco = useRef<NodoDeSeccion>(null);
+  const corrido = useRef(0);
+  const registrar = useCallback((id: string, nodo: NodoDeSeccion | null) => {
+    if (nodo) secciones.current.set(id, nodo);
+    else secciones.current.delete(id);
+  }, []);
+  const contexto = useMemo(() => ({ registrar, resaltada }), [registrar, resaltada]);
 
   const consulta = datos?.consulta;
   const problemas = useMemo(() => datos?.problemas ?? [], [datos]);
@@ -177,6 +192,27 @@ export default function RecorridoDelCaso() {
   useEffect(() => {
     desplazable.current?.scrollTo({ y: 0, animated: false });
   }, [pasoElegido, subidas]);
+
+  // Al tocar una parte en la guía, la pantalla va hasta ahí y la marca un momento.
+  useEffect(() => {
+    if (!parteElegida?.vez) return;
+    const { id } = parteElegida;
+    // Espera a que la pestaña o la pantalla de esa parte esté dibujada.
+    const ir = setTimeout(() => {
+      const nodo = secciones.current.get(id);
+      if (!nodo || !marco.current) return;
+      setResaltada(id);
+      marco.current.measureInWindow((_x, arriba) =>
+        nodo.measureInWindow((_x2, y) => desplazable.current?.scrollTo({ y: Math.max(0, corrido.current + y - arriba - 16), animated: true })),
+      );
+    }, 80);
+    const apagar = setTimeout(() => setResaltada(null), 2600);
+    return () => {
+      clearTimeout(ir);
+      clearTimeout(apagar);
+      setResaltada(null);
+    };
+  }, [parteElegida]);
 
   /** Devuelve si salió bien; el error queda a la vista. */
   async function intentar(f: () => Promise<unknown>): Promise<boolean> {
@@ -245,7 +281,9 @@ export default function RecorridoDelCaso() {
   // Un enlace viejo o un problema recién sacado no abren un paso que todavía no corresponde.
   const paso: PasoRecorrido = pasoElegido && sePuedeAbrir(pasoElegido, situacion) ? pasoElegido : pasoParaRetomar(situacion);
   const listo = p?.tablero_estado === 'listo' && !armando;
-  const sigue = p && listo ? escritoQueSigue(p, hoy) : null;
+  const propuesto = p && listo ? escritoQueSigue(p, hoy) : null;
+  // Si el caso lleva alimentos y algo más, las dos demandas ya vienen elegidas.
+  const sigue = p && propuesto ? caminoConLasDos(p, propuesto, hoy) : propuesto;
   const confirmado = p && listo && paso === 4 && porConfirmar?.problemaId === p.id ? porConfirmar : null;
   // Mientras se confirma siempre hay un camino, aunque falte elegir algo.
   const camino = p ? (caminos[p.id] ?? sigue ?? confirmado?.camino ?? null) : null;
@@ -258,9 +296,10 @@ export default function RecorridoDelCaso() {
   const redaccion = buscarRedaccion(camino?.escrito);
   const faltaDecidir = porDecidir.length > 0 && !!camino && llevaDefensas(p?.estrategia, camino.escrito);
   const escritoId = escritos.find((e) => e.id === escritoElegido)?.id ?? escritos[0]?.id ?? null;
-  // A la vista queda lo presentado y el último de cada tipo; los borradores anteriores se despliegan.
-  const aLaVista = escritosALaVista(escritos, escritoId);
-  const anteriores = escritos.length - aLaVista.length;
+  const elegirEscrito = (id: string | null) => {
+    setEscritoElegido(id);
+    setParteElegida(null);
+  };
   const papeles = leerPapeles(consulta.datos_papeles);
   const analizadoAt = consulta.analizado_at ? Date.parse(consulta.analizado_at) : null;
   const papelesDespues = analizadoAt !== null && datos.documentos.some((d) => Date.parse(d.created_at) > analizadoAt);
@@ -277,6 +316,7 @@ export default function RecorridoDelCaso() {
   function irAPaso(n: PasoRecorrido) {
     setPaso(n);
     setPorConfirmar(null);
+    setParteElegida(null);
     setErrorAccion(null);
     setCasoAbierto(false);
   }
@@ -383,7 +423,7 @@ export default function RecorridoDelCaso() {
       indicaciones: indicacionesDelEscrito(x, pedido.tipo, pedido.eleccion, datos?.escritos.filter((e) => e.problema_id === x.id)),
       liquidacion: pedido.tipo !== 'demanda' ? null : cuenta ? textoDeLiquidacion(cuenta) : estimadoDe(x, montosDelEscrito(pedido.eleccion.reclamos)).texto,
     });
-    setEscritoElegido(id);
+    elegirEscrito(id);
     await recargar();
   }
 
@@ -496,6 +536,58 @@ export default function RecorridoDelCaso() {
     <CargasPorRevisar key={`cargas-${x.id}`} cargas={cargas.lista.filter((c) => c.carga.problema_id === x.id)} onVer={(id) => setHoja({ tipo: 'carga', id, problemaId: x.id })} />
   );
 
+  // --- La guía del paso ---
+  const queMontos = p ? queSeEstima(p) : null;
+  const montosEnEvaluar = !p ? null : llevaEscenarios(p, camino?.escrito) ? 'Ver cuánto se arriesga' : llevaLiquidacion(p) ? 'Cargar la liquidación' : queMontos ? 'Elegir cuánto pedir' : null;
+  const conMontos = !!p && (estimadoDe(p).elegidos || !!liquidacionDe(p).cuenta);
+  const estadoDelEscrito = delEscrito?.escritoId === escritoId ? delEscrito : null;
+  const escritoAbierto = escritos.find((e) => e.id === escritoId) ?? null;
+  const partes: Parte[] =
+    paso === 1
+      ? partesDeEntrevista({ conProblemas: activos.length > 0, conPapeles: conPestanas, verPreguntas, preguntas: preguntasSinContestar, hayMaterial: hayMaterial && !audiosPendientes, leyendo: analizando })
+      : paso === 2
+        ? partesDeProblemas({ cuantos: activos.length, porValidar: activos.filter((x) => !estaConfirmado(x)).length })
+        : paso === 3
+          ? partesDeReunir({ documentos: p ? documentosPendientes(p).length : 0, mandado: !!p?.mensaje_cliente_at, montos: queMontos ? 'Elegir cuánto pedir' : null, conMontos })
+          : paso === 4
+            ? partesDeEvaluar({
+                analizado: listo,
+                armando,
+                preguntas: [...porContestar.decisivas, ...porContestar.otras].filter((d) => saber?.pendientes.includes(d.pregunta)).length,
+                quedaContestar,
+                montos: montosEnEvaluar,
+                conMontos,
+                hayEscrito: escritos.length > 0,
+                sePuedeRedactar: !!redaccion && !!camino,
+                dosDemandas: !!salen,
+              })
+            : partesDeActuar(estadoDelEscrito);
+  // Completado el último dato, en la computadora esa pestaña ya no está.
+  const tocada = paso === 5 && ancha && parteElegida?.id === 'completar' && estadoDelEscrito?.faltan === 0 ? null : (parteElegida?.id ?? null);
+  const parteDeAhora = parteActual(partes, paso === 1 && conPestanas ? parte : confirmado ? 'redactar' : tocada);
+  const proxima = partes[partes.findIndex((x) => x === parteDeAhora) + 1] ?? null;
+
+  function irAParte(id: string) {
+    const llevar = () => setParteElegida((antes) => ({ id, vez: (antes?.vez ?? 0) + 1 }));
+    if (paso === 1 && conPestanas) {
+      setParte(id as typeof parte);
+      subir();
+      return;
+    }
+    if (paso === 4 && id === 'redactar') {
+      if (p && camino) confirmarCamino(p, camino);
+      return;
+    }
+    setPorConfirmar(null);
+    llevar();
+  }
+  function confirmarCamino(x: Problema, c: Camino) {
+    setParteElegida(null);
+    setPorConfirmar({ problemaId: x.id, camino: c });
+    subir();
+  }
+  const guia = <Guia key={paso} paso={PASOS_RECORRIDO[paso - 1].titulo} partes={partes} actual={parteDeAhora?.id ?? null} onIr={irAParte} />;
+
   const contenido = (
     <View style={{ gap: 16, paddingBottom: 24 }}>
       <TituloDelPaso
@@ -509,7 +601,7 @@ export default function RecorridoDelCaso() {
               ? 'Este es el problema que surge'
               : confirmado
                 ? 'Lo voy a hacer así'
-                : paso === 4 && listo && camino
+                : paso === 4 && listo && camino && !salen
                   ? camino.paso
                   : undefined
         }
@@ -525,6 +617,7 @@ export default function RecorridoDelCaso() {
                 : undefined
         }
       />
+      {ancha ? null : guia}
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
       {selector}
 
@@ -556,13 +649,13 @@ export default function RecorridoDelCaso() {
             />
           ) : null}
           {verPreguntas ? (
-            <LoQueFaltaPreguntar
+            <Seccion de="preguntas"><LoQueFaltaPreguntar
               problemas={activos}
               estadoDe={saberDe}
               onContarTodo={(x) => setHoja({ tipo: 'contar', problemaId: x.id })}
               recargar={recargar}
               onError={setErrorAccion}
-            />
+            /></Seccion>
           ) : null}
           {verPapeles && !analizando ? <LosPapeles consultaId={consultaId} documentos={datos.documentos} papeles={papeles} leido={activos.length > 0} recargar={recargar} /> : null}
           {analizando || !verPapeles ? null : (
@@ -598,7 +691,7 @@ export default function RecorridoDelCaso() {
       {paso === 2 ? (
         <>
           {activos.length > 1 ? (
-            <Caja>
+            <Seccion de="juntar"><Caja>
               <Selector
                 etiqueta="¿Cómo los trabajamos?"
                 opciones={[
@@ -613,9 +706,9 @@ export default function RecorridoDelCaso() {
                   ? 'Se hace un solo análisis y un solo escrito con todos los reclamos. Conviene cuando son contra la misma parte.'
                   : 'Cada uno tiene su análisis y su escrito. Conviene cuando son contra partes distintas o van por caminos distintos.'}
               </Parrafo>
-            </Caja>
+            </Caja></Seccion>
           ) : null}
-          {activos.map((x) => (
+          <Seccion de={['leer', 'validar']}>{activos.map((x) => (
             <TarjetaConfirmar
               key={x.id}
               p={x}
@@ -625,7 +718,7 @@ export default function RecorridoDelCaso() {
               onRestaurar={async () => {}}
               recargar={recargar}
             />
-          ))}
+          ))}</Seccion>
           {agregando ? (
             <Caja titulo="Agregar un problema">
               <ProblemaSinIA
@@ -675,7 +768,7 @@ export default function RecorridoDelCaso() {
             recargar={recargar}
             onError={setErrorAccion}
           />
-          {estimado(p)}
+          {queMontos ? <Seccion de="montos">{estimado(p)}</Seccion> : null}
         </>
       ) : null}
 
@@ -684,17 +777,17 @@ export default function RecorridoDelCaso() {
           {pidiendo.includes(p.id) && !tableroEnCurso(p, ahora) ? <Aviso tono="primario" texto="Empezando el análisis…" /> : null}
           {armando || errorDelTablero(p, ahora) ? <EstadoDelArmado p={p} ahora={ahora} pidiendo={pidiendo.includes(p.id)} onReintentar={() => analizar([p], true)} /> : null}
           {!p.tablero_estado && !armando ? (
-            <Caja titulo="Todo listo para analizar">
+            <Seccion de="analizar"><Caja titulo="Todo listo para analizar">
               <Parrafo>
                 La IA elige las voces, busca normas y fallos en la Biblioteca y te dice qué conviene hacer, con los mejores argumentos, el mayor riesgo y cómo cubrirlo. Tarda unos minutos.
               </Parrafo>
               {situacion.faltan > 0 ? <TextoSuave>{situacion.faltan === 1 ? 'Queda 1 dato o documento' : `Quedan ${situacion.faltan} datos o documentos`} sin reunir. Podés analizar igual y volver a hacerlo cuando lleguen.</TextoSuave> : null}
-            </Caja>
+            </Caja></Seccion>
           ) : null}
           {listo && !confirmado ? <QueCambio cambios={p.cambios} /> : null}
           {armando ? null : <Revision key={`r${p.id}`} puntos={revision} onDecidir={(punto, valor) => intentar(() => guardarDecisiones(p.id, conRevision(p.decisiones, punto, valor)))} />}
           {listo && !confirmado && quedaContestar ? (
-            <Decisivas
+            <Seccion de="saber"><Decisivas
               key={`d${p.id}`}
               p={p}
               {...porContestar}
@@ -707,7 +800,7 @@ export default function RecorridoDelCaso() {
               onContarTodo={() => setHoja({ tipo: 'contar', problemaId: p.id })}
               recargar={recargar}
               onError={setErrorAccion}
-            />
+            /></Seccion>
           ) : null}
           {listo && ((confirmado && sinUsar > 0) || relatoMasNuevo(consulta, p.tablero_at)) ? (
             <Caja tono="amarillo">
@@ -725,10 +818,14 @@ export default function RecorridoDelCaso() {
               ))}
             </Caja>
           ) : null}
-          {listo && !confirmado && llevaEscenarios(p, camino?.escrito) ? (
+          {listo && !confirmado && montosEnEvaluar ? (
+            <Seccion de="montos">
+          {llevaEscenarios(p, camino?.escrito) ? (
             <Escenarios key={`e${p.id}`} p={p} liquidacion={liquidacionDe(p).datos} liquidacionRevisada={!!liquidacionDe(p).guardada && !liquidacionDe(p).guardada?.duda} jurisdiccion={provincia} inicioJuicio={inicioJuicio} onGuardar={(decisiones) => guardarDecisiones(p.id, decisiones).then(recargar)} />
-          ) : listo && !confirmado && llevaLiquidacion(p) ? <LiquidacionLaboral key={`l${p.id}`} problemaId={p.id} guardada={liquidacionDe(p).guardada} jurisdiccion={provincia} inicioJuicio={inicioJuicio} recargar={recargar} /> : null}
-          {listo && !confirmado ? estimado(p) : null}
+          ) : llevaLiquidacion(p) ? <LiquidacionLaboral key={`l${p.id}`} problemaId={p.id} guardada={liquidacionDe(p).guardada} jurisdiccion={provincia} inicioJuicio={inicioJuicio} recargar={recargar} /> : null}
+          {estimado(p)}
+            </Seccion>
+          ) : null}
           {confirmado && camino ? (
             <Confirmar
               key={`c${p.id}`}
@@ -756,10 +853,12 @@ export default function RecorridoDelCaso() {
                 analizar([p]);
               }}
               onVerLoQueFalta={() => irAPaso(3)}
-              onVerMontos={() => setPorConfirmar(null)}
+              onVerMontos={() => irAParte('montos')}
               cuadro={cuadro}
             />
           ) : listo ? (
+            <Seccion de="elegir">
+            {salen && camino ? <QueVasAPresentar demandas={salen} onCambiar={() => confirmarCamino(p, camino)} /> : null}
             <Evaluar
               cuadro={cuadro}
               charla={<HablarDelAnalisis key={`h${p.id}`} p={p} recargar={recargar} onReanalizar={() => analizar([p])} />}
@@ -784,37 +883,21 @@ export default function RecorridoDelCaso() {
               accion={intentar}
               recargar={recargar}
             />
+            </Seccion>
           ) : null}
         </>
       ) : null}
 
       {p && paso === 5 ? (
         <>
-          {escritos.length > 1 ? (
-            <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-              {(verAnteriores ? escritos : aLaVista).map((e) => {
-                const activo = e.id === escritoId;
-                return (
-                  <Pressable key={e.id} accessibilityRole="tab" aria-selected={activo} onPress={() => setEscritoElegido(e.id)} style={[estilos.opcion, activo && estilos.opcionActiva, { maxWidth: ancha ? 420 : '100%' }]}>
-                    <Text numberOfLines={2} style={[estilos.opcionTexto, activo && { color: color.primario, fontWeight: '700' }]}>
-                      {e.presentado_el ? `Presentado ${formatoCorto(e.presentado_el)}` : `Borrador ${formatoCorto(fechaDeInstante(e.created_at))}`} · {e.titulo}
-                      {e.titulo === buscarRedaccion(e.tipo)?.titulo && reclamosDe(e).length ? `: ${reclamosDe(e).join(', ')}` : ''}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-              {anteriores > 0 || verAnteriores ? (
-                <BotonSuave
-                  texto={verAnteriores ? 'Ocultar los borradores anteriores' : anteriores === 1 ? 'Ver 1 borrador anterior' : `Ver ${anteriores} borradores anteriores`}
-                  onPress={() => setVerAnteriores(!verAnteriores)}
-                />
-              ) : null}
-            </View>
-          ) : null}
+          <Borradores escritos={escritos} elegido={escritoId} onElegir={elegirEscrito} />
           {escritoId ? (
             <Escrito
               key={escritoId}
               escritoId={escritoId}
+              parte={tocada}
+              onParte={(id) => setParteElegida({ id, vez: 0 })}
+              onEstado={setDelEscrito}
               p={p}
               fuentes={datos.fuentes.filter((f) => f.problema_id === p.id)}
               clienteId={clienteId}
@@ -824,7 +907,7 @@ export default function RecorridoDelCaso() {
                 if (await permisoParaRedactar(p, pedido.tipo)) await redactar(p, pedido);
               }}
               onBorrado={() => {
-                setEscritoElegido(null);
+                elegirEscrito(null);
                 recargar();
                 if (escritos.length === 1) irAPaso(4);
               }}
@@ -894,40 +977,37 @@ export default function RecorridoDelCaso() {
                     }
                   : redaccion && camino
                     ? {
-                        titulo: `Preparar: ${redaccion.titulo.charAt(0).toLowerCase()}${redaccion.titulo.slice(1)}`,
+                        titulo: salen ? 'Preparar las dos demandas' : `Preparar: ${enMinuscula(redaccion.titulo)}`,
                         nota: escritos.length > 0 ? 'Los que ya hiciste quedan en «Actuar».' : undefined,
                         deshabilitado: actualizando,
-                        onPress: () => {
-                          setPorConfirmar({ problemaId: p.id, camino });
-                          subir();
-                        },
+                        onPress: () => confirmarCamino(p, camino),
                       }
                     : { titulo: 'Preparar el escrito', deshabilitado: true, nota: 'Elegí primero cómo seguir.', onPress: () => {} }
                 : null
-            : null;
-  const pie = siguiente ? (
-    <View
-      style={{
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-        gap: 8,
-        columnGap: 18,
-        paddingHorizontal: margen,
-        paddingVertical: 12,
-        backgroundColor: color.superficie,
-        borderTopWidth: 1,
-        borderTopColor: color.borde,
-      }}>
-      {siguiente.nota ? <TextoSuave>{siguiente.nota}</TextoSuave> : null}
-      {paso === 3 && pedible ? <Boton titulo="Seguir sin enviar" variante="suave" onPress={() => irAPaso(4)} /> : null}
-      {confirmado ? <Boton titulo="Volver a Evaluar" variante="suave" deshabilitado={avanzando} onPress={() => irAPaso(4)} /> : null}
-      <View style={ancha ? undefined : { width: '100%' }}>
-        <Boton titulo={siguiente.titulo} cargando={avanzando} deshabilitado={siguiente.deshabilitado} onPress={siguiente.onPress} />
-      </View>
-    </View>
-  ) : null;
+            : !estadoDelEscrito || estadoDelEscrito.presentado
+              ? null
+              : proxima
+                ? { titulo: `Seguir: ${enMinuscula(proxima.titulo)}`, onPress: () => irAParte(proxima.id) }
+                : estadoDelEscrito.faltan
+                  ? { titulo: enMinuscula(partes[0].titulo).replace(/^c/, 'C'), onPress: () => irAParte('completar') }
+                  : null;
+  const ahoraDice = paso === 5 && escritoAbierto?.estado === 'generando' ? 'esperá: la IA está redactando. Podés salir, sigue sola.' : parteDeAhora?.ahora || null;
+  const pie =
+    siguiente || ahoraDice ? (
+      <PieDelPaso
+        ahora={ahoraDice}
+        nota={siguiente?.nota}
+        margen={margen}
+        otro={
+          paso === 3 && pedible ? (
+            <Boton titulo="Seguir sin enviar" variante="suave" chico={!ancha} onPress={() => irAPaso(4)} />
+          ) : confirmado ? (
+            <Boton titulo="Volver a Evaluar" variante="suave" chico={!ancha} deshabilitado={avanzando} onPress={() => irAPaso(4)} />
+          ) : null
+        }>
+        {siguiente ? <Boton titulo={siguiente.titulo} cargando={avanzando} deshabilitado={siguiente.deshabilitado} onPress={siguiente.onPress} /> : null}
+      </PieDelPaso>
+    ) : null;
 
   const costado = <CasoAlCostado cliente={datos.cliente?.nombre ?? null} relato={contado} problemas={activos} problema={p} />;
   const deLaHoja = hoja ? activos.find((x) => x.id === hoja.problemaId) : undefined;
@@ -941,12 +1021,29 @@ export default function RecorridoDelCaso() {
         <View style={{ flex: 1, flexDirection: 'row' }}>
           {ancha ? (
             <ScrollView accessibilityLabel="El caso" style={{ width: 350, flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ padding: margen, paddingRight: 0 }}>
-              {costado}
+              <View style={{ gap: 14 }}>
+                {guia}
+                {costado}
+              </View>
             </ScrollView>
           ) : null}
-          <ScrollView ref={desplazable} style={{ flex: 1 }} contentContainerStyle={{ padding: margen, maxWidth: 1180 }} keyboardShouldPersistTaps="handled">
-            {contenido}
-          </ScrollView>
+          <View
+            ref={(nodo) => {
+              marco.current = nodo;
+            }}
+            collapsable={false} style={{ flex: 1, minWidth: 0 }}>
+            <ScrollView
+              ref={desplazable}
+              style={{ flex: 1 }}
+              contentContainerStyle={{ padding: margen, maxWidth: 1180 }}
+              keyboardShouldPersistTaps="handled"
+              scrollEventThrottle={50}
+              onScroll={(e) => {
+                corrido.current = e.nativeEvent.contentOffset.y;
+              }}>
+              <ProveedorDeSecciones value={contexto}>{contenido}</ProveedorDeSecciones>
+            </ScrollView>
+          </View>
         </View>
         {pie}
       </View>
@@ -974,5 +1071,21 @@ export default function RecorridoDelCaso() {
         </SafeAreaView>
       </Modal>
     </>
+  );
+}
+
+/** En un caso con alimentos y algo más: qué va en cada demanda, antes de tocar nada. */
+function QueVasAPresentar({ demandas, onCambiar }: { demandas: RepartoDeReclamos[]; onCambiar: () => void }) {
+  return (
+    <Caja titulo="Vas a presentar dos demandas" detalle="Los alimentos van aparte porque no se acumulan a otra pretensión (CCyC, art. 543).">
+      {demandas.map((d, i) => (
+        <Parrafo key={d.van.join()}>
+          {i + 1}. {d.van.join(', ')}
+        </Parrafo>
+      ))}
+      <View style={{ flexDirection: 'row' }}>
+        <BotonSuave texto="Cambiar qué lleva cada una" onPress={onCambiar} />
+      </View>
+    </Caja>
   );
 }
