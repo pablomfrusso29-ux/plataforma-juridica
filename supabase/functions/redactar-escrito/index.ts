@@ -26,6 +26,8 @@ import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
 import { avisosDelCuadro, bloqueDelCuadro, fuenteDelCuadro, sacarMarcas, type CambiosDelCuadro, type Cuadro } from '../_shared/cuadro.ts';
 import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
+import { bloqueDeEstrategia, reclamosDelEscrito } from '../_shared/estrategia-del-escrito.ts';
+import { avisoDeNormasDeBase, bloqueDeNormasDeBase, normasDeBase, type NormaDeBase } from '../_shared/normas-de-base.ts';
 import { bloqueDeDefensas, llevaDefensas } from '../_shared/defensas.ts';
 import { MODELO_DE_ESCRITOS } from '../_shared/modelo-de-escritos.ts';
 import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
@@ -403,6 +405,8 @@ Reglas que no se negocian:
 - Cada marca pide un solo dato. «[completar: nombre y DNI del hijo]» va como «[completar: nombre del hijo], DNI [completar: DNI del hijo]».
 - Un dato que va en varios lugares lleva en todos la misma marca, con las mismas palabras: el abogado lo completa una vez y se pone en todos. El monto que se pide en el objeto es el mismo del derecho y del petitorio; la base de cálculo va en otra marca.
 - Estos datos los completa la aplicación si la marca dice exactamente esto: [completar: nombre del cliente], [completar: DNI del cliente], [completar: domicilio real del cliente], [completar: nombre del letrado], [completar: matrícula], [completar: domicilio constituido], [completar: domicilio electrónico]. Después de una marca de domicilio no agregues la ciudad.
+- Lo que ya está cargado no se vuelve a pedir. Si de los hechos surge que el cliente vive hoy en la vivienda o el inmueble del que habla el escrito, su dirección es el domicilio del cliente: poné [completar: domicilio real del cliente] también ahí, y no una marca aparte. Si se fue de esa casa, o no se sabe, va otra marca.
+- Lo que se pide es lo mismo en todo el escrito: cada pedido del objeto tiene el punto que lo funda y vuelve en el petitorio, y el petitorio no pide nada que no esté en el objeto, salvo lo de trámite.
 - El encabezado de una demanda nombra al juez una sola vez y sin marcas: si no sabés el número de juzgado, no lo pongas ni lo pidas.
 - Antes de escribir una duración, comparala con las fechas. Si el caso da la duración pero no la fecha de inicio, escribí la duración y poné la fecha en su marca.
 - Los importes van con signo y puntos: $2.500.000. Las comillas del escrito son las rectas ("), no las angulares.
@@ -486,6 +490,8 @@ function escritoParcial(json: string): { titulo: string; texto: string } {
 
 /** Largo de cada artículo de la guía que lee quien redacta. */
 const LARGO_ARTICULO = 1300;
+/** Los del Código van enteros: el 526 dice al final que la decisión se inscribe. */
+const LARGO_CCYC = 2600;
 const LARGO_RELATO = 6000;
 
 /** La liquidación viaja al final de las indicaciones, así la tiene también la corrida que sigue. */
@@ -507,7 +513,11 @@ type Fuente = {
   vigencia?: string;
   /** Artículo de la guía que todavía no es fuente del problema. */
   articulo?: ArticuloBiblioteca;
+  /** Lo mismo, si es del Código Civil y Comercial. */
+  ccyc?: ArticuloCcyc;
 };
+
+type ArticuloCcyc = { articulo: number; epigrafe: string | null; texto: string; fuente_url: string | null };
 
 /** Costas (código procesal de la jurisdicción) y caso federal (Ley 48, art. 14): van en toda demanda y en toda contestación. */
 const deTodoJuicio = (tipo: string, jurisdiccion: string): string[] =>
@@ -553,6 +563,30 @@ async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], deConvenio:
     });
 }
 
+/** Las normas de base de cada reclamo que no están entre las fuentes ni las descartó el abogado. */
+async function articulosDeBase(admin: SupabaseClient, normas: NormaDeBase[], yaEstan: Set<string | null | undefined>): Promise<Fuente[]> {
+  const faltan = normas.filter((n) => !yaEstan.has(`ccyc:${n.articulo}`));
+  if (!faltan.length) return [];
+  const { data, error } = await admin.from('ccyc_articulos').select('articulo, epigrafe, texto, fuente_url').in('articulo', faltan.map((n) => n.articulo)).order('articulo');
+  if (error) throw error;
+  return (data as ArticuloCcyc[])
+    .filter((a) => a.texto)
+    .map((a) => ({
+      id: `guia:ccyc:${a.articulo}`,
+      clave: `ccyc:${a.articulo}`,
+      clase: 'Normativa',
+      cita: `Código Civil y Comercial de la Nación (Ley 26.994), art. ${a.articulo}`,
+      titulo: `CCyC, art. ${a.articulo}${a.epigrafe ? `. ${a.epigrafe}` : ''}`,
+      pagina: null,
+      pasaje: null,
+      por_que: faltan.find((n) => n.articulo === a.articulo)!.para,
+      posicion: 'neutra',
+      regla: null,
+      texto: a.texto,
+      ccyc: a,
+    }));
+}
+
 /** Desde cuándo rige cada artículo que ya es fuente del problema. Sin este dato el escrito sale igual. */
 async function vigenciasDe(admin: SupabaseClient, ids: string[]): Promise<Map<string, string>> {
   if (!ids.length) return new Map();
@@ -563,10 +597,34 @@ async function vigenciasDe(admin: SupabaseClient, ids: string[]): Promise<Map<st
 
 /** Las normas de la guía que citó el escrito pasan a ser fuentes del problema. Devuelve los ids definitivos. */
 async function guardarCitadas(admin: SupabaseClient, problemaId: string, userId: string, lista: Fuente[], usadas: string[], orden: number): Promise<string[]> {
-  const nuevas = lista.filter((f) => f.articulo && usadas.includes(f.id));
+  const nuevas = lista.filter((f) => (f.articulo || f.ccyc) && usadas.includes(f.id));
   if (!nuevas.length) return usadas;
+  const claveDe = (f: Fuente) => (f.ccyc ? `ccyc:${f.ccyc.articulo}` : `articulo:${f.articulo!.id}`);
   const { error } = await admin.from('problema_fuentes').upsert(
     nuevas.map((f, i) => {
+      if (f.ccyc) {
+        return {
+          user_id: userId,
+          problema_id: problemaId,
+          clase: 'Normativa',
+          origen: 'ccyc',
+          fuente_tipo: 'ccyc',
+          fuente_id: String(f.ccyc.articulo),
+          norma_id: null,
+          clave: claveDe(f),
+          titulo: f.titulo,
+          cita: f.cita,
+          organo: null,
+          url: f.ccyc.fuente_url,
+          enlace_publico: !!f.ccyc.fuente_url,
+          texto: f.ccyc.texto,
+          jerarquia: null,
+          por_que: 'La citó el escrito: es una norma de base del reclamo.',
+          posicion: 'neutra',
+          fuerza: 'vinculante',
+          orden: orden + i + 1,
+        };
+      }
       const a = f.articulo!;
       const url = a.url ?? a.biblioteca_normas?.url ?? null;
       return {
@@ -577,7 +635,7 @@ async function guardarCitadas(admin: SupabaseClient, problemaId: string, userId:
         fuente_tipo: 'articulo',
         fuente_id: a.id,
         norma_id: a.norma_id,
-        clave: `articulo:${a.id}`,
+        clave: claveDe(f),
         titulo: f.titulo,
         cita: f.cita,
         organo: a.biblioteca_normas?.ambito ?? null,
@@ -594,9 +652,10 @@ async function guardarCitadas(admin: SupabaseClient, problemaId: string, userId:
     { onConflict: 'problema_id,clave', ignoreDuplicates: true },
   );
   if (error) throw error;
-  const { data, error: e } = await admin.from('problema_fuentes').select('id, fuente_id').eq('problema_id', problemaId).in('fuente_id', nuevas.map((f) => f.articulo!.id));
+  const { data, error: e } = await admin.from('problema_fuentes').select('id, clave').eq('problema_id', problemaId).in('clave', nuevas.map(claveDe));
   if (e) throw e;
-  const definitivo = new Map((data as { id: string; fuente_id: string }[]).map((x) => [`guia:${x.fuente_id}`, x.id]));
+  const porClave = new Map((data as { id: string; clave: string }[]).map((x) => [x.clave, x.id]));
+  const definitivo = new Map(nuevas.map((f) => [f.id, porClave.get(claveDe(f))]));
   return usadas.flatMap((id) => (id.startsWith('guia:') ? (definitivo.get(id) ?? []) : id));
 }
 
@@ -648,8 +707,16 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const fuentes = (todas ?? []) as (Fuente & { decision: string | null; fuente_id: string | null; orden: number | null })[];
     const deConvenio = await articulosDeConvenios(admin, [p.titulo, p.materia, p.hechos, p.pretension, ...respuestas.map((r) => `${r.pregunta ?? ''} ${r.respuesta}`)].filter(Boolean).join('\n'));
     const elegidas = fuentes.filter((f) => f.decision !== 'descartada' && fueLeida(f));
+    const reclamos = reclamosDelEscrito(e.indicaciones);
+    const deBase = normasDeBase({
+      tipo: e.tipo,
+      materia: p.materia ?? '',
+      reclama: reclamos?.join('\n') ?? [p.titulo, p.pretension, e.paso].filter(Boolean).join('\n'),
+      hechos: p.hechos ?? '',
+      ccyc: elegidas.flatMap((f) => (/^ccyc:\d+$/.test(f.clave ?? '') ? [Number(f.fuente_id)] : [])),
+    });
     const vigencias = await vigenciasDe(admin, elegidas.flatMap((f) => (f.clase === 'Normativa' && f.fuente_id ? [f.fuente_id] : [])));
-    const lista: Fuente[] = [...elegidas.map((f) => ({ ...f, vigencia: vigencias.get(f.fuente_id ?? '') })), ...(await articulosDeGuia(admin, guias, deConvenio, e.tipo, jurisdiccion, new Set(fuentes.map((f) => f.fuente_id))))];
+    const lista: Fuente[] = [...elegidas.map((f) => ({ ...f, vigencia: vigencias.get(f.fuente_id ?? '') })), ...(await articulosDeGuia(admin, guias, deConvenio, e.tipo, jurisdiccion, new Set(fuentes.map((f) => f.fuente_id)))), ...(await articulosDeBase(admin, deBase, new Set(fuentes.map((f) => f.clave))))];
     const ultima = Math.max(0, ...fuentes.map((f) => f.orden ?? 0));
 
     const plazo = p.plazo_sugerido as { motivo: string | null; de_fondo?: unknown } | null;
@@ -676,6 +743,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       bloqueDeRespuestas(e.tipo === 'contestacion-demanda' ? respuestas.filter((r) => r.pregunta !== 'Datos para la liquidación') : respuestas),
       bloqueDeRevision(revision),
       e.paso && `Paso de la estrategia: ${e.paso}`,
+      bloqueDeEstrategia(p.estrategia, p.decisiones as Record<string, string> | null, e.tipo, tipo.estructura, reclamos),
       bloqueDeDecisiones(p.estrategia, p.decisiones as Record<string, string> | null),
       llevaDefensas(p.estrategia, e.tipo) && bloqueDeDefensas(p.estrategia, p.decisiones as Record<string, string> | null),
       cuadro &&
@@ -683,6 +751,10 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
           const f = fuenteDelCuadro(cuadro.cuadro, id, lista);
           return f && `[[F${lista.indexOf(f) + 1}]]`;
         }),
+      bloqueDeNormasDeBase(deBase, (n) => {
+        const i = lista.findIndex((f) => f.clave === `ccyc:${n}`);
+        return i < 0 ? null : `[[F${i + 1}]]`;
+      }),
       tipo.reglas && `<reglas_de_este_escrito>\n${tipo.reglas}\n</reglas_de_este_escrito>`,
       indicaciones && `<indicaciones_del_abogado>\n${indicaciones}\n</indicaciones_del_abogado>`,
       liquidacion && `<liquidacion>\n${liquidacion}\n</liquidacion>`,
@@ -694,7 +766,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
         lista
           .map(
             (f, i) =>
-              `[F${i + 1}] (${f.clase}, ${f.posicion}) ${citaEnEscrito(f)}${f.vigencia ? `\n${f.vigencia}` : ''}\nPor qué aplica: ${f.por_que}${f.pasaje ? `\nPasaje verificado: «${f.pasaje}»` : ''}${(f.regla || f.texto) && !f.pasaje ? `\nQué dice: ${recortar(f.regla || f.texto, f.regla && !f.articulo ? 600 : LARGO_ARTICULO)}` : ''}`,
+              `[F${i + 1}] (${f.clase}, ${f.posicion}) ${citaEnEscrito(f)}${f.vigencia ? `\n${f.vigencia}` : ''}\nPor qué aplica: ${f.por_que}${f.pasaje ? `\nPasaje verificado: «${f.pasaje}»` : ''}${(f.regla || f.texto) && !f.pasaje ? `\nQué dice: ${recortar(f.regla || f.texto, f.regla && !f.articulo ? 600 : f.clave?.startsWith('ccyc:') ? LARGO_CCYC : LARGO_ARTICULO)}` : ''}`,
           )
           .join('\n\n') || '(no hay fuentes en el tablero)'
       }\n</fuentes>`,
@@ -788,13 +860,16 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       // Queda lo que hay, con el aviso arriba de todo, y no descuenta del cupo.
       cortada = true;
     }
+    const citadas = new Set(usadas);
+    const { data: conClave } = deBase.length ? await admin.from('problema_fuentes').select('id, clave').eq('problema_id', e.problema_id).like('clave', 'ccyc:%') : { data: [] };
+    const articulosCitados = (conClave ?? []).flatMap((f) => (citadas.has(f.id) && /^ccyc:\d+$/.test(f.clave) ? [Number(f.clave.slice(5))] : []));
     const { error: errorGuardar } = await admin
       .from('problema_escritos')
       .update({
         titulo: (previo ? e.titulo : s.titulo.trim()) || tipo.titulo,
         texto: definitivo,
         // Lo que no se leyó va primero: puede cambiar todo lo demás.
-        faltantes: [...[avisoDeIncompleto(incompleto) ?? []].flat(), ...documentos.avisos, ...avisosDeRevision(revision), ...(cuadro ? avisosDelCuadro(cuadro.cuadro, cuadro.cambios, contestados) : []), ...s.faltantes.map((x) => sacarMarcas(resolverCitas(x.trim(), lista).texto).texto).filter((x) => x.length > 5), ...avisosAntes, ...resto.desconocidas.map(avisoDeCita)],
+        faltantes: [...[avisoDeIncompleto(incompleto) ?? []].flat(), ...documentos.avisos, ...avisosDeRevision(revision), ...(cuadro ? avisosDelCuadro(cuadro.cuadro, cuadro.cambios, contestados) : []), ...s.faltantes.map((x) => sacarMarcas(resolverCitas(x.trim(), lista).texto).texto).filter((x) => x.length > 5), ...avisoDeNormasDeBase(deBase, articulosCitados), ...avisosAntes, ...resto.desconocidas.map(avisoDeCita)],
         fuentes_ids: usadas,
         estado: 'listo',
         error: null,

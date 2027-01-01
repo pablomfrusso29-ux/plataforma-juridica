@@ -165,6 +165,35 @@ function afirmadoSinConfirmar(texto: string): string[] {
   return [...new Set(frases.filter((x) => x.length > 3))];
 }
 
+// --- Testigos en los alimentos de Tierra del Fuego ----------------------------------
+
+const LEY_147 = /\bley( provincial)?( n\S{0,3})? ?147\b/;
+const CON_ALIMENTOS = /\bcuota alimentaria\b|\balimentos (provisorios|provisionales|para|a favor|del? hij)/;
+const OTRO_RECLAMO = /\bcompensacion economica\b|\b(atribu\w+|uso)( del uso)? (de la|del) (vivienda|hogar|casa|inmueble)|\bcuidado personal\b|\bregimen de comunicacion\b|\bdivorcio\b/;
+
+/** La parte de la prueba que ofrece los testigos, hasta el medio de prueba que sigue. */
+function losTestigos(todo: string): string | null {
+  const desde = /(?:^|\n)[^\n]{0,12}(?:prueba )?testimonial\b|(?:^|\n)[^\n]{0,12}testigos\b/.exec(todo);
+  if (!desde) return null;
+  const resto = todo.slice(desde.index + 1);
+  const fin = /\n(?:\d{1,2}[.)]|[a-z][.)]|[ivx]+[.)-])? ?(?:confesional|informativa|pericial|documental|instrumental|reconocimiento|inspeccion|derecho|petitorio|reserva|costas|autoriza)/.exec(resto);
+  return resto.slice(0, fin?.index ?? 1500);
+}
+
+function testigosDeMas(todo: string): string[] {
+  if (!LEY_147.test(todo) || !CON_ALIMENTOS.test(todo)) return [];
+  const testigos = losTestigos(todo);
+  if (testigos === null) return [];
+  // Con el nombre y el DNI en marcas aparte, el testigo se cuenta una vez.
+  const marcas = new Set([...testigos.matchAll(/\[completar: (nombre[^\]]*testigo[^\]]*)\]/g)].map((m) => m[1]));
+  const cuantosSon = Math.max(marcas.size, [...testigos.matchAll(/\bd\.?n\.?i\.? ?(?:n\.?[º°] ?)?\d/g)].length);
+  const suma = OTRO_RECLAMO.test(todo);
+  if (!suma && cuantosSon <= 3) return [];
+  const ofrece = cuantosSon > 3 ? ` y el escrito ofrece ${cuantosSon}` : '';
+  const que = suma ? 'Como acá se suman otros reclamos, aclará en la prueba para cuál va cada testigo, y fijate si los otros necesitan más.' : 'Elegí los tres que más sirven.';
+  return [`El juicio de alimentos admite hasta tres testigos (Ley 147, art. 587.1)${ofrece}. ${que}`];
+}
+
 export function controlarEscrito(texto: string, { problema, tipo, hoy, egreso, liquidacion, cliente }: Caso): string[] {
   const llanoEntero = llano(texto);
   const avisos: string[] = [
@@ -172,6 +201,7 @@ export function controlarEscrito(texto: string, { problema, tipo, hoy, egreso, l
     ...distintoDeLaFicha(texto, cliente),
     ...duracionesQueNoCierran(texto).map(avisoDeDuracion),
     ...importesParaRevisar(llanoEntero),
+    ...(tipo === 'demanda' ? testigosDeMas(llanoEntero) : []),
     ...(JUEZ_REPETIDO.test(llanoEntero) ? ['El encabezado nombra al juez dos veces: dejá una sola.'] : []),
   ];
   const normas = pendientesDelTexto(texto).filter((x) => ES_NORMA.test(llano(x)));
