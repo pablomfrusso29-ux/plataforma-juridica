@@ -1,6 +1,7 @@
 // Los fallos que se pueden citar en cada bloque. Se ofrecen por las voces del
 // tesauro que le tocan al bloque; que compartan la voz no dice que sirvan, así
 // que al escrito entra solo el que marca el abogado, con la cita de la base.
+import { comillasRectas } from '../comillas';
 import { textoPlano, type Armado, type Renglon, type Valores } from './bloques';
 
 const CUIDADO = ['Cuidado personal', 'Plan de parentalidad', 'Responsabilidad parental'];
@@ -111,14 +112,14 @@ export function textoDeLaCita({ cita, dice }: Pick<Cita, 'cita' | 'dice'>): stri
   return d ? `${d.charAt(0).toUpperCase()}${d.slice(1)} (${sinPunto(cita)}).` : `Sobre este punto se cita: ${sinPunto(cita)}.`;
 }
 
-/** Pone cada cita al final de su bloque; si el bloque no va en el escrito, tampoco va la cita. */
+/** Pone cada cita al final de su bloque (si el bloque no va, tampoco la cita) y deja las comillas rectas. */
 export function conCitas(armado: Armado, citas: Cita[]): Armado {
-  if (citas.length === 0) return armado;
   const renglones: Renglon[] = [];
   armado.renglones.forEach((r, i) => {
     renglones.push(r);
     if (!r.bloque || armado.renglones.slice(i + 1).some((x) => x.bloque === r.bloque)) return;
     for (const c of citas) if (c.bloque === r.bloque) renglones.push({ clase: 'parrafo', bloque: r.bloque, partes: [{ tipo: 'dato', texto: textoDeLaCita(c) }] });
   });
-  return { ...armado, renglones, cuerpo: textoPlano(renglones) };
+  const rectos = renglones.map((r) => ({ ...r, partes: r.partes.map((p) => ({ ...p, texto: comillasRectas(p.texto) })) }));
+  return { ...armado, sumilla: comillasRectas(armado.sumilla), renglones: rectos, cuerpo: textoPlano(rectos) };
 }

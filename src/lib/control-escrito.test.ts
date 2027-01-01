@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { controlarEscrito } from './control-escrito';
+import { conDuracionContada, controlarEscrito } from './control-escrito';
 import { liquidar, LIQUIDACION_VACIA, pesos } from './liquidacion';
 
 const base = { problema: { materia: 'laboral' }, tipo: 'demanda', hoy: '2026-12-29', egreso: '2026-11-27' };
@@ -47,4 +47,44 @@ test('el total tiene que ser el de la app', () => {
 
 test('fuera de lo laboral solo mira las normas en blanco', () => {
   assert.equal(cuantos('Multa del proceso ordinario.', { problema: { materia: 'Administrativo' } }), 0);
+});
+
+const familia = { problema: { materia: 'familia' }, tipo: 'demanda', hoy: '2027-01-01' };
+const avisos = (t: string, x = {}) => controlarEscrito(t, { ...familia, ...x });
+
+test('avisa si la duración no coincide con las fechas', () => {
+  assert.match(avisos('Convivimos durante nueve años, desde 02 de junio de 2013 hasta el 10 de septiembre de 2026, sin inscribir la unión.')[0], /Dice nueve años, .* hay 13 años y 3 meses/);
+  assert.match(avisos('Trabajó 3 años, del 1/2/2020 al 1/2/2026.')[0], /hay 6/);
+  for (const t of ['Convivimos nueve años, desde el 2 de junio de 2017 hasta el 10 de septiembre de 2026.', 'Convivimos nueve años, desde octubre de 2016 hasta septiembre de 2026.', 'Mi hijo de 7 años vivió allí desde el 1/2/2025 hasta el 1/2/2026.']) assert.deepEqual(avisos(t), [], t);
+});
+
+test('cuenta los años con las fechas para corregir la duración', () => {
+  const t = (n: string) => `Cesó la unión. Convivimos durante ${n} años, desde el 2 de junio de 2013 hasta el 10 de septiembre de 2026.`;
+  assert.deepEqual(conDuracionContada(t('nueve')), { texto: t('trece'), anios: 'trece años' });
+  assert.equal(conDuracionContada(t('9'))?.texto, t('13'));
+  assert.equal(conDuracionContada(t('trece')), null);
+});
+
+test('avisa si dos personas tienen el mismo DNI', () => {
+  assert.match(avisos('ACTORA INVENTADA, de 41 años, DNI 20000000, dice.\nEl demandado es OTRO EJEMPLO, DNI 20.000.000.')[0], /ACTORA INVENTADA y OTRO EJEMPLO figuran con el mismo DNI/);
+  assert.deepEqual(avisos('ACTORA INVENTADA, DNI 20000000.\nLa actora, Actora Inventada, DNI 20000000, y Otro Ejemplo, DNI 30000000.'), []);
+});
+
+test('avisa si el escrito no dice lo mismo que la ficha del cliente', () => {
+  const cliente = { cliente: 'Actriz Inventada', documento: '20000000' };
+  assert.equal(avisos('ACTORA INVENTADA, DNI 30000000, dice.', { cliente }).length, 2);
+  assert.deepEqual(avisos('ACTRIZ INVENTADA, DNI 20.000.000, dice.', { cliente }), []);
+  assert.deepEqual(avisos('La actora, DNI [completar: DNI del actor], demanda a Otro Ejemplo, DNI 30000000.', { cliente }), []);
+});
+
+test('avisa importes iguales, mayores al gasto o sin formato, y el juez repetido', () => {
+  const t = (c: string, a: string) => `1) Se fije una compensación económica de ${c}, en un pago.\n2) Se fije una cuota alimentaria mensual a favor del hijo de ${a}.\nEl costo mensual del hijo es, según estimo, de $1.800.000.`;
+  const todos = avisos(t('2500000', '2500000'));
+  assert.equal(todos.length, 3);
+  assert.match(todos[0], /mismo importe/);
+  assert.match(todos[1], /supera el gasto/);
+  assert.match(todos[2], /2500000 va como/);
+  assert.deepEqual(avisos(t('$9.000.000', '$1.500.000')), []);
+  assert.equal(avisos('Señor/a Juez/a de Familia de Ushuaia Juez de Familia:').length, 1);
+  assert.deepEqual(avisos('Señor juez o señora jueza de Familia:'), []);
 });

@@ -33,7 +33,7 @@ test('la norma va entera la primera vez y después abreviada', () => {
 test('las citas seguidas se juntan y el fallo repetido va corto', () => {
   const corto = acortarCitas(`Va ${c('a243')}. Junto ${c('a121')} ${c('a123')} ${c('c638')}. Fallo ${c('fallo')}. Otra vez ${c('fallo')}.`, fs);
   assert.match(corto, /Junto \(LCT, arts\. 121 y 123; Ley provincial N\.º 147, .* art\. 638\)\./);
-  assert.match(corto, /Fallo \(Cámara Inventada, 1\/4\/2022, «ROLES C\/ OTROS», expte\. 1, p\. 3\)\. Otra vez \(«ROLES C\/ OTROS», ya citado, p\. 3\)\.$/);
+  assert.match(corto, /Fallo \(Cámara Inventada, 1\/4\/2022, "ROLES C\/ OTROS", expte\. 1, p\. 3\)\. Otra vez \("ROLES C\/ OTROS", ya citado, p\. 3\)\.$/);
   assert.equal(acortarCitas(corto, fs), corto);
   // Las citas cortas se siguen pudiendo tocar.
   assert.deepEqual(leerEscrito(corto, fs).flatMap((p) => p.trozos).flatMap((t) => t.fuente?.id ?? []), ['a243', 'a121', 'fallo', 'fallo']);
@@ -49,4 +49,21 @@ test('lo que no es una cita de una fuente no se toca', () => {
 test('el convenio colectivo se abrevia igual que una ley', () => {
   const cct = [f('v5', 'Nacional, Convenio colectivo 507/07 — Vigiladores, art. 5 — Ámbito'), f('v9', 'Nacional, Convenio colectivo 507/07 — Vigiladores, art. 9')];
   assert.equal(acortarCitas(`Uno (${cct[0].cita}). Dos (${cct[1].cita}).`, cct), 'Uno (Convenio colectivo 507/07, Vigiladores, art. 5). Dos (Convenio colectivo 507/07, art. 9).');
+});
+
+test('el Código Civil y Comercial y su comentario se abrevian después de la primera vez', () => {
+  const C = 'Código Civil y Comercial de la Nación';
+  const cc = [f('n1', `${C} (Ley 26.994), art. 658`), f('n2', `${C} (Ley 26.994), art. 659`), f('d1', `${C} comentado (Infojus), comentario al art. 658`, 10), f('d2', `${C} comentado (Infojus), comentario al art. 659`, 12)];
+  const [n1, n2, d1, d2] = cc.map((x) => `(${x.cita}${x.pagina ? `, p. ${x.pagina}` : ''})`);
+  const corto = acortarCitas(`Uno ${n1} ${d1}. Dos ${n2} ${d2}. Tres ${n1} ${n2}.`, cc);
+  assert.equal(corto, `Uno (${C}, CCyC, art. 658) (${C} comentado (Infojus), comentario al art. 658, p. 10). Dos (CCyC, art. 659) (CCyC comentado, art. 659, p. 12). Tres (CCyC, arts. 658 y 659).`);
+  assert.equal(acortarCitas(corto, cc), corto);
+  assert.deepEqual(leerEscrito(corto, cc).flatMap((p) => p.trozos).flatMap((t) => t.fuente?.id ?? []), ['n1', 'd1', 'n2', 'd2', 'n1']);
+});
+
+test('las comillas salen rectas y la cita se puede tocar con las dos formas', () => {
+  const t = `Dijo que «corresponde» ${c('fallo')}.`;
+  const corto = acortarCitas(t, fs);
+  assert.ok(!/[«»]/.test(corto) && corto.startsWith('Dijo que "corresponde" (Cámara'));
+  for (const x of [t, corto]) assert.ok(leerEscrito(x, fs)[0].trozos.some((y) => y.fuente?.id === 'fallo'), x);
 });

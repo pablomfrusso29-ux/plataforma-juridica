@@ -21,7 +21,7 @@ const primero = (id: string, v: Record<string, string>) => rellenar(modelo(id), 
 test('con patrocinio se presenta el cliente y la matrícula no se repite', () => {
   assert.equal(
     primero('impulsa-proceso', {}),
-    'Organismo A, en su carácter de parte actora, con el patrocinio letrado de Letrada C (matrícula N 000, Colegio), con domicilio constituido en Calle Tres 300, en los autos caratulados «Organismo A c/ Demandado B s/ cobro» (expediente 00/2026), ante Juzgado 0 me presento y digo:',
+    'Organismo A, en su carácter de parte actora, con el patrocinio letrado de Letrada C (matrícula N 000, Colegio), con domicilio constituido en Calle Tres 300, en los autos caratulados "Organismo A c/ Demandado B s/ cobro" (expediente 00/2026), ante Juzgado 0 me presento y digo:',
   );
   assert.equal(primero('impulsa-proceso', { presentacion: CON_PATROCINIO }), primero('impulsa-proceso', {}));
 });
@@ -29,7 +29,7 @@ test('con patrocinio se presenta el cliente y la matrícula no se repite', () =>
 test('como apoderado se presenta el abogado, en representación del cliente', () => {
   assert.equal(
     primero('impulsa-proceso', { presentacion: PODER_PRESENTADO }),
-    'Letrada C (matrícula N 000, Colegio), con domicilio constituido en Calle Tres 300, en representación de Organismo A, parte actora, según el poder ya presentado, en los autos caratulados «Organismo A c/ Demandado B s/ cobro» (expediente 00/2026), ante Juzgado 0 me presento y digo:',
+    'Letrada C (matrícula N 000, Colegio), con domicilio constituido en Calle Tres 300, en representación de Organismo A, parte actora, según el poder ya presentado, en los autos caratulados "Organismo A c/ Demandado B s/ cobro" (expediente 00/2026), ante Juzgado 0 me presento y digo:',
   );
   const r = rellenar(modelo('presentacion'), { ...DATOS, presentacion: APODERADO });
   assert.match(r.cuerpo, /Acredito la personería invocada con el poder que se acompaña\./);

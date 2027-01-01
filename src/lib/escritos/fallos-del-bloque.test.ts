@@ -29,7 +29,7 @@ test('la cita marcada va al final de su bloque, y se va con él', () => {
   const d = ESCRITOS_POR_BLOQUES.find((e) => e.modelo === 'cuidado-demanda-bloques')!;
   const v = guardarCitas({}, [{ bloque: 'reg', id: 'x-1', cita: 'Tribunal de Ejemplo, «A. c/ B.», expte. 1, 01/02/2025.', dice: 'el contacto se debe sostener.' }]);
   const con = conCitas(d.armar(v, { reg: true }), leerCitas(v));
-  assert.match(con.cuerpo, /El contacto se debe sostener \(Tribunal de Ejemplo, «A\. c\/ B\.», expte\. 1, 01\/02\/2025\)\./);
+  assert.match(con.cuerpo, /El contacto se debe sostener \(Tribunal de Ejemplo, "A\. c\/ B\.", expte\. 1, 01\/02\/2025\)\./);
   const i = con.renglones.findIndex((r) => r.partes[0]?.texto.startsWith('El contacto se debe'));
   assert.equal(con.renglones[i - 1].bloque, 'reg');
   assert.notEqual(con.renglones[i + 1].bloque, 'reg');

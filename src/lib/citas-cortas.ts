@@ -1,6 +1,7 @@
 // Las citas de un escrito, como las escribe un abogado: la norma va entera la
 // primera vez y después abreviada («LCT, art. 245»), y las seguidas se juntan
 // en un solo paréntesis. El servidor las pone siempre completas.
+import { comillasRectas } from './comillas';
 import type { FuenteProblema } from './tipos';
 
 type Fuente = Pick<FuenteProblema, 'id' | 'clase' | 'cita' | 'titulo' | 'pagina'>;
@@ -12,7 +13,11 @@ const ES_NORMA = /^(Ley|Convenio colectivo|Decreto|Resolución|Constitución|Có
 /** Las que tienen una sigla que usa todo el mundo. */
 const SIGLAS: Record<string, { corta: string; entera: string }> = {
   'Ley 20.744': { corta: 'LCT', entera: 'Ley 20.744 de Contrato de Trabajo, LCT' },
+  'Código Civil y Comercial de la Nación (Ley 26.994)': { corta: 'CCyC', entera: 'Código Civil y Comercial de la Nación, CCyC' },
+  'Código Procesal Civil y Comercial de la Nación': { corta: 'CPCCN', entera: 'Código Procesal Civil y Comercial de la Nación, CPCCN' },
 };
+/** El Código comentado se cita seguido: después de la primera vez va abreviado. */
+const COMENTADO = /^(Código Civil y Comercial de la Nación comentado \(Infojus\)), comentario al (art\. .+)$/;
 
 /** «Nacional, Ley 20.744 — Contrato de Trabajo (t.o. 1976), art. 245 — Indemnización…» → LCT, 245. Null si no es un artículo. */
 function articuloDe(f: Fuente): Articulo | null {
@@ -35,21 +40,25 @@ const larga = (f: Fuente) => {
   return `(${f.pagina ? `${base}, p. ${f.pagina}` : base})`;
 };
 
-/** La cita de un fallo sin el punto que queda suelto, y la que va cuando ya se lo citó. */
-function falloDe(f: Fuente): { entera: string; repetida: string } {
+/** La cita de un fallo o de doctrina sin el punto que queda suelto, y la que va cuando ya se citó «obra». */
+function falloDe(f: Fuente): { entera: string; repetida: string; obra?: string } {
   const base = (f.cita || f.titulo).trim().replace(/\.$/, '');
   const pagina = f.pagina ? `, p. ${f.pagina}` : '';
-  const caratula = /«(.+)»/.exec(base)?.[1];
+  const comentado = COMENTADO.exec(base);
+  if (comentado) return { entera: `(${base}${pagina})`, repetida: `(CCyC comentado, ${comentado[2]}${pagina})`, obra: `(${comentado[1]}` };
+  const caratula = /[«"](.+)[»"]/.exec(base)?.[1];
   if (!caratula) return { entera: `(${base}${pagina})`, repetida: `(${base}${pagina})` };
   const corta = caratula.length > 60 ? `${caratula.slice(0, 60).replace(/\s\S*$/, '')}…` : caratula;
-  return { entera: `(${base}${pagina})`, repetida: `(«${corta}», ya citado${pagina})` };
+  return { entera: `(${base}${pagina})`, repetida: `("${corta}", ya citado${pagina})` };
 }
 
 const literal = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const enLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}` : xs[0]);
 
-/** Acorta las citas que puso el servidor. Lo que escribió el abogado no se toca, y pasarla dos veces no cambia nada. */
-export function acortarCitas(texto: string, citadas: Fuente[]): string {
+/** Acorta las citas que puso el servidor y deja las comillas rectas. Pasarla dos veces no cambia nada. */
+export function acortarCitas(original: string, conAngulares: Fuente[]): string {
+  const texto = comillasRectas(original);
+  const citadas = conAngulares.map((f) => ({ ...f, cita: comillasRectas(f.cita ?? ''), titulo: comillasRectas(f.titulo) }));
   const todas = citadas.map((f) => ({ texto: larga(f), articulo: articuloDe(f), fallo: falloDe(f) })).sort((a, b) => b.texto.length - a.texto.length);
   if (todas.length === 0) return texto;
   const una = todas.map((c) => literal(c.texto)).join('|');
@@ -78,8 +87,9 @@ export function acortarCitas(texto: string, citadas: Fuente[]): string {
         continue;
       }
       cerrar();
-      const repetido = nombradas.has(p.fallo.entera) || texto.slice(0, lugar).includes(p.fallo.entera);
-      nombradas.add(p.fallo.entera);
+      const clave = p.fallo.obra ?? p.fallo.entera;
+      const repetido = nombradas.has(clave) || texto.slice(0, lugar).includes(clave);
+      nombradas.add(clave);
       salida.push(repetido ? p.fallo.repetida : p.fallo.entera);
     }
     cerrar();
@@ -89,9 +99,10 @@ export function acortarCitas(texto: string, citadas: Fuente[]): string {
 
 /** Las formas en que puede estar escrita la cita de cada fuente, para poder tocarla. */
 export function buscadorDeCitas<F extends Fuente>(citadas: F[]): { patron: RegExp; fuenteDe: (t: string) => F | undefined } {
+  // Lo presentado antes puede tener las angulares.
   const enteras = citadas.flatMap((f) => {
     const { entera, repetida } = falloDe(f);
-    return [larga(f), ...(articuloDe(f) ? [] : [entera, repetida])].map((texto) => ({ texto, f }));
+    return [larga(f), ...(articuloDe(f) ? [] : [entera, repetida, repetida.replace(/"(.+)"/, '«$1»')])].flatMap((t) => [t, comillasRectas(t)]).map((texto) => ({ texto, f }));
   });
   const articulos = citadas.flatMap((f) => {
     const a = articuloDe(f);

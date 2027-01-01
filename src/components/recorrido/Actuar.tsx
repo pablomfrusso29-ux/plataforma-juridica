@@ -16,16 +16,17 @@ import { Aviso, Boton, BotonBorrar, Campo, Cargando, Selector, TextoSuave, estil
 import { useAuth } from '@/lib/auth';
 import { leerEscrito } from '@/lib/argumentos';
 import { nombreConFecha } from '@/lib/citas';
+import { comillasRectas } from '@/lib/comillas';
 import { acortarCitas } from '@/lib/citas-cortas';
 import { conPedidoNuevo, eleccionGuardada, LARGO_PEDIDO, type Eleccion } from '@/lib/como-se-hace';
-import { controlarEscrito } from '@/lib/control-escrito';
+import { conDuracionContada, controlarEscrito } from '@/lib/control-escrito';
 import { borrarEscritoProblema, datosParaCompletar, guardarDecisionesDelDialogo, guardarEscritoProblema, obtenerEscritoProblema } from '@/lib/datos';
-import { comoLlamaAlCliente, completarDatos, DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto } from '@/lib/escritos/completar';
+import { comoLlamaAlCliente, completarDatos, DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto, ponerDato } from '@/lib/escritos/completar';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { hoyISO } from '@/lib/fechas';
 import type { Liquidacion } from '@/lib/liquidacion';
 import { enContraParaAvisar } from '@/lib/pedido-escrito';
-import { AVISO_PROYECTO, MARCA_FALTA } from '@/lib/redaccion';
+import { AVISO_PROYECTO } from '@/lib/redaccion';
 import { gastoDeEscrito } from '@/lib/saldoIA';
 import type { FuenteProblema, MensajeDialogo, Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
@@ -38,11 +39,6 @@ import { Caja, Negrita, Parrafo } from './piezas';
 
 const DATOS_A_LA_VISTA = 6;
 const AVISOS_A_LA_VISTA = 5;
-
-/** Reemplaza un dato pendiente en todos los lugares donde está marcado. */
-function completar(texto: string, pendiente: string, valor: string): string {
-  return texto.replace(MARCA_FALTA, (m) => (pendientesDelTexto(m)[0] === pendiente ? valor : m));
-}
 
 export function Escrito({
   escritoId,
@@ -149,10 +145,14 @@ export function Escrito({
   const faltan = pendientesDelTexto(actual);
   // El servidor avisa aparte las citas que no pudo verificar.
   const sinVerificar = e.faltantes.filter((x) => x.startsWith('La IA marcó una cita') || x.startsWith('Revisá los argumentos'));
+  const contada = presentado ? null : conDuracionContada(actual);
   const incompleto = avisoDeIncompleto(partesQueFaltan(actual, e.tipo));
+  const delTexto = controlarEscrito(actual, { problema: p, tipo: e.tipo, hoy: hoyISO(), egreso, liquidacion, cliente: cargados });
+  // Lo que se contradice se ve siempre, sin tapar lo más grave que avisó la IA.
+  const avisosALaVista = delTexto.length + AVISOS_A_LA_VISTA;
   const revisar = [
     ...(incompleto ? [incompleto] : []),
-    ...controlarEscrito(actual, { problema: p, tipo: e.tipo, hoy: hoyISO(), egreso, liquidacion }),
+    ...delTexto,
     // Vienen del más grave al menos grave.
     // El de incompleto se rehace arriba, sobre el texto de ahora.
     ...e.faltantes.filter((x) => !sinVerificar.includes(x) && !esAvisoDeIncompleto(x)),
@@ -176,13 +176,13 @@ export function Escrito({
   const marcados = new Set(punto?.parrafos.map((x) => Number(x.numero) - 1));
   const ultimoMensaje = dialogo.turnos?.[dialogo.turnos.length - 1];
   // La app acorta citas y completa datos en todo el escrito: el cambio se busca y se guarda igual a como se va a ver.
-  const comoQueda = (c: Cambio): Cambio => ({ ...c, texto: completarDatos(acortarCitas(c.texto, citadas), cargados || {}, comoLlamaAlCliente(e)).texto });
+  const comoQueda = (c: Cambio): Cambio => ({ ...c, antes: comillasRectas(c.antes), texto: completarDatos(acortarCitas(c.texto, citadas), cargados || {}, comoLlamaAlCliente(e)).texto });
   // Contra el texto de antes de aceptar lo último que propuso, y recién cuando se decidió todo.
   const quedaronViejos = (() => {
     if (texto !== null || !ultimoMensaje?.cambios.length || ultimoMensaje.cambios.some((_, i) => !ultimoMensaje.decisiones[String(i)])) return [];
     const aceptados = ultimoMensaje.cambios.filter((_, i) => ultimoMensaje.decisiones[String(i)] === 'aceptado');
     const antes = [...aceptados].reverse().reduce<string | null>((t, c) => (t === null ? null : deshacerCambio(t, comoQueda(c))), actual);
-    const descartados = new Set(ultimoMensaje.cambios.filter((c) => !aceptados.includes(c)).map((c) => c.antes));
+    const descartados = new Set(ultimoMensaje.cambios.filter((c) => !aceptados.includes(c)).map((c) => comillasRectas(c.antes)));
     return antes === null || !aceptados.length ? [] : loQueQuedoViejo(antes, actual, { sumado: true }).filter((v) => !descartados.has(v.parrafo));
   })();
 
@@ -218,7 +218,7 @@ export function Escrito({
       punto={punto && { titulo: punto.titulo, linea: marcado!, citadas: [...new Set(leerEscrito(punto.parrafos.map((x) => x.texto).join('\n'), citadas).flatMap((x) => x.trozos.flatMap((t) => (t.fuente ? [t.fuente.id] : []))))] }}
       onQuitarPunto={() => setMarcado(null)}
       lugar={(c) => {
-        const renglon = actual.split('\n').indexOf(c.antes);
+        const renglon = actual.split('\n').indexOf(comillasRectas(c.antes));
         return renglon < 0 ? null : (puntoDe(actual, renglon)?.titulo ?? null);
       }}
       antesDeHablar={async () => {
@@ -362,10 +362,15 @@ export function Escrito({
           ) : null}
           {!presentado && revisar.length > 0 ? (
             <Caja titulo="Antes de firmar" detalle="Primero lo más grave. Lo controla la app. Que no avise algo no quiere decir que esté bien." tono="amarillo">
-              {(todosLosAvisos ? revisar : revisar.slice(0, AVISOS_A_LA_VISTA)).map((x) => (
+              {(todosLosAvisos ? revisar : revisar.slice(0, avisosALaVista)).map((x) => (
                 <Parrafo key={x}>{x}</Parrafo>
               ))}
-              {revisar.length > AVISOS_A_LA_VISTA ? <Enlace texto={todosLosAvisos ? 'Ver menos' : `Ver los ${revisar.length}`} onPress={() => setTodosLosAvisos(!todosLosAvisos)} /> : null}
+              {contada ? (
+                <View style={{ flexDirection: 'row' }}>
+                  <Boton titulo={`Poner ${contada.anios}, según las fechas`} variante="secundario" chico onPress={() => hacer(() => guardar(contada.texto), 'Corregido')} />
+                </View>
+              ) : null}
+              {revisar.length > avisosALaVista ? <Enlace texto={todosLosAvisos ? 'Ver menos' : `Ver los ${revisar.length}`} onPress={() => setTodosLosAvisos(!todosLosAvisos)} /> : null}
             </Caja>
           ) : null}
           {!presentado && sinVerificar.length > 0 ? (
@@ -378,7 +383,7 @@ export function Escrito({
           {!presentado && faltan.length > 0 ? (
             <Caja titulo={faltan.length === 1 ? 'Falta 1 dato' : `Faltan ${faltan.length} datos`} detalle="Escribilo acá y se completa en todo el escrito.">
               {(todosLosDatos ? faltan : faltan.slice(0, DATOS_A_LA_VISTA)).map((x) => (
-                <DatoQueFalta key={x} pendiente={x} onCompletar={(valor) => hacer(() => guardar(completar(actual, x, valor)))} />
+                <DatoQueFalta key={x} pendiente={x} onCompletar={(valor) => hacer(() => guardar(ponerDato(actual, x, valor)))} />
               ))}
               {faltan.length > DATOS_A_LA_VISTA ? <Enlace texto={todosLosDatos ? 'Ver menos' : `Ver los ${faltan.length}`} onPress={() => setTodosLosDatos(!todosLosDatos)} /> : null}
             </Caja>
