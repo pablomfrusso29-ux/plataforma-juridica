@@ -26,6 +26,7 @@ const SECCIONES: SeccionLegal[] = [
       'Del trabajo del abogado: clientes, consultas, casos, expedientes, partes, movimientos, vencimientos, notas, escritos, honorarios y archivos que el propio abogado carga. Pueden incluir datos sensibles, como los de salud, si el caso los tiene.',
       'De las entrevistas: el audio que sube el abogado, con la constancia del consentimiento del cliente, su transcripción y el resumen. El audio puede borrarse después de transcribirlo.',
       'Las cédulas que se suben para calcular un plazo no se guardan: se leen y se descartan. Los PDF que se suben al historial de un expediente también se leen, y quedan guardados como adjuntos si el abogado confirma el movimiento.',
+      'De las fallas de la app: qué pantalla o servicio falló, cuándo, en qué tipo de dispositivo y en qué cuenta pasó, para poder arreglarlo. Antes de guardarlo se quitan nombres entre comillas, correos, enlaces y números.',
     ],
   },
   {

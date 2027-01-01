@@ -22,8 +22,8 @@ export type UsoIA = {
 };
 
 /** Dólares por millón de tokens de entrada y de salida. Los mismos precios que la cuenta del README. */
-function precioDe(modelo: string, entrada: number): [number, number] {
-  if (modelo.includes('haiku')) return entrada > 100_000 ? [0.5, 2.5] : [0.1, 0.5];
+function precioDe(modelo: string, largo: boolean): [number, number] {
+  if (modelo.includes('haiku')) return largo ? [0.5, 2.5] : [0.1, 0.5];
   if (modelo.includes('sonnet')) return [2, 10];
   return [4, 20];
 }
@@ -31,12 +31,17 @@ function precioDe(modelo: string, entrada: number): [number, number] {
 /** Deepgram Nova-3, audio grabado en un idioma: dólares por minuto. */
 const USD_POR_MINUTO = 0.0043;
 
-export function creditosDe(u: UsoIA): number {
-  if (u.tipo === 'audio') return (Number(u.cantidad) * USD_POR_MINUTO) / USD_POR_CREDITO;
-  const entrada = u.tokens_entrada ?? 0;
-  const [pe, ps] = precioDe(u.modelo ?? '', entrada);
-  return ((entrada * pe + (u.tokens_salida ?? 0) * ps) / 1e6 + (u.busquedas_web ?? 0) * 0.01) / USD_POR_CREDITO;
+/**
+ * Lo que costó, en dólares. Para un grupo de pedidos hay que decir si cada uno
+ * pasó los 100.000 tokens de entrada: el total no lo dice.
+ */
+export function dolaresDe(u: Omit<UsoIA, 'created_at'>, largo = (u.tokens_entrada ?? 0) > 100_000): number {
+  if (u.tipo === 'audio') return Number(u.cantidad) * USD_POR_MINUTO;
+  const [pe, ps] = precioDe(u.modelo ?? '', largo);
+  return ((u.tokens_entrada ?? 0) * pe + (u.tokens_salida ?? 0) * ps) / 1e6 + (u.busquedas_web ?? 0) * 0.01;
 }
+
+export const creditosDe = (u: UsoIA): number => dolaresDe(u) / USD_POR_CREDITO;
 
 // --- Planes y paquetes (propuesta) ---------------------------------------------------
 

@@ -216,6 +216,21 @@ Las reglas de Nación, Buenos Aires, CABA, Córdoba y Mendoza están en `src/lib
 
 El paso se guarda en `expedientes.paso*` (migración `20270316000000_proximo_paso_del_expediente.sql`, prueba `supabase/tests/99zzb-proximo-paso.sql`) y también se ve en la ficha del expediente. Pruebas: `npm run test:clientes` y `npm run test:plazos`.
 
+## Tablero de administración
+
+Cuenta → Panel de administración (`src/app/(app)/administracion/index.tsx`, piezas en `src/components/administracion/`). Lo ve solo el administrador; quien edita la biblioteca ve nada más que las novedades. El control está en la base: `resumen_administracion()` y la tabla `fallas` rechazan a cualquier otra cuenta. No muestra clientes, casos ni expedientes.
+
+- **Hoy**: lo pendiente, primero lo urgente, y si responden los servicios.
+- **Errores**: una fila por falla distinta, con cuántas veces pasó y en cuántas cuentas, y un pedido listo para pegarle a Claude. Si vuelve a pasar después de marcarla resuelta, se reabre sola.
+- **Facturación**: el lugar para cuando haya cobros. No muestra montos.
+- **Costo de IA**: lo que está en `uso_ia`, con los precios de `src/lib/saldoIA.ts`, por trabajo, modelo, mes y cuenta (`src/lib/costoIA.ts`).
+- **Contenido**: normas, fallos, voces sin confirmar, novedades, ferias sin cargar e índices.
+- **Sistema**: si responde cada función (un pedido `OPTIONS`, sin gastar IA), respaldo y espacio.
+
+Qué se anota como falla: una pantalla que no abre o un error suelto (`src/lib/fallas.ts`), una respuesta mala del servidor (`fetchQueAnota`, el `fetch` de Supabase) y un trabajo de la IA que termina en error (disparadores en la base). No se anotan la sesión vencida, los topes del plan, los avisos escritos para el abogado ni los cortes de conexión (`esFalla`, `esAjeno`). Antes de guardar se sacan textos entre comillas, correos, enlaces y números, en la app y otra vez en la base (`limpiar_falla`); de la base de datos se guarda solo el código. Hay un tope de 100 por cuenta y por día. Una función nueva del servidor se suma a `FUNCIONES`, en `src/lib/fallasTextos.ts`.
+
+**Orden para publicar: la migración `20270323000000_tablero_de_administracion.sql` y después la app.** Sin ella, el panel lo avisa y siguen las novedades y el respaldo. Pruebas: `npm run test:administracion` y `supabase/tests/99zzi-tablero-de-administracion.sql`. Capturas, con errores inventados, en `docs/capturas/tablero-administracion/`.
+
 ## Importar causas
 
 Expedientes → «Importar planilla» (o Clientes → «Traer mis causas desde una planilla»). Trae en una sola carga las causas de un estudio, su historial y los enlaces al portal, desde Excel (.xlsx) o CSV: el que ya usa el abogado o el que exporta otro sistema. Se lee en el dispositivo, sin IA y sin guardar el archivo. Hasta 10 MB, 1000 causas y 5000 movimientos por vez; el .xls viejo se rechaza con la indicación de guardarlo como .xlsx.
