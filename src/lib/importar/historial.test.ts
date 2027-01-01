@@ -6,8 +6,8 @@ import { strToU8, unzipSync, zipSync, strFromU8 } from 'fflate';
 import { planillaModelo } from './columnas';
 import { NADA_RESUELTO } from './causas';
 import { partirHistorial } from './contenido';
-import { elegirDestino, NADA_RESUELTO_HISTORIAL, reconocerHistorial, tipoDeMovimiento, type ResueltoHistorial } from './historial';
-import { clasesDe, reconocerCausas, revisarLibro, type Clase, type Libro, type YaTodo } from './libro';
+import { elegirDestino, NADA_RESUELTO_HISTORIAL, reconocerHistorial, tipoDeMovimiento, unirConCausas, type ResueltoHistorial } from './historial';
+import { afueraDe, clasesDe, reconocerCausas, revisarLibro, type Clase, type Libro, type YaTodo } from './libro';
 import { escribirXlsx, leerPlanilla, type Hoja } from './planilla';
 
 const HOY = '2026-12-31';
@@ -200,4 +200,67 @@ test('lee el destino de los enlaces de Excel, y el modelo entra con sus dos hoja
 
 test('el tipo de movimiento sale del texto solo si lo dice', () => {
   assert.deepEqual(['Cédula electrónica', 'SENTENCIA', 'Escrito', 'Proveído', 'Pago'].map(tipoDeMovimiento), ['cedula', 'resolucion', 'otro', 'providencia', 'otro']);
+});
+
+// --- De qué causa es cada fila
+
+const NUMEROS = ['10/2024', '11/2024 (Inc. 1)', '3/2026', '1234/2025', '77/2023'];
+const PARTES = ['Alfa', 'Beta', 'Gama', 'Delta', 'Omega'];
+const YA = conCausas(...NUMEROS.map((n, i) => causa(`c${i}`, n, `Parte ${PARTES[i]} c/ Otra s/ daños`)));
+const conHistorial = (filas: string[][], ya = YA, historial: Partial<ResueltoHistorial> = {}) =>
+  correr({ causas: null, historial: [{ nombre: 'Historial', r: unirConCausas(reconocerHistorial(hoja('Historial', filas).filas), ya.causas) }] }, ya, historial);
+const HECHOS = ['Demanda', 'Cédula', 'Audiencia', 'Proveído', 'Sentencia'];
+
+test('la causa se busca en la columna que más causas encuentra, no en la que se llama «Expediente»', () => {
+  const { historial, paraCargar } = conHistorial([['Expediente', 'N.º judicial', 'Fecha', 'Novedad'], ...NUMEROS.map((n, i) => [`INT ${500 + i}/2022`, n, '01/02/2026', HECHOS[i]])]);
+  assert.deepEqual(historial!.filas.map((f) => f.estado), Array(5).fill('lista'));
+  assert.deepEqual(paraCargar.movimientos.map((m) => m.expediente), ['c0', 'c1', 'c2', 'c3', 'c4']);
+});
+
+test('encuentra el número junto con la carátula y el que Excel convirtió en fecha', () => {
+  const { historial, paraCargar } = conHistorial([['Causa', 'Fecha', 'Novedad'], ['Expte. 10/2024 - Parte Alfa c/ Otra', '01/02/2026', 'Demanda'], ['77/2023, Parte Omega c/ Otra', '01/02/2026', 'Cédula'], ['01/03/2026', '01/02/2026', 'Prueba']]);
+  assert.deepEqual(paraCargar.movimientos.map((m) => m.expediente), ['c0', 'c4', 'c2']);
+  assert.match(historial!.filas[2].avisos.join(), /Excel convirtió el número/);
+});
+
+test('lo que solo se parece se propone una vez, y la respuesta vale para todas sus filas', () => {
+  const filas = [['Expediente', 'Fecha', 'Novedad'], ['11/2024', '01/02/2026', 'Demanda'], ['11/2024', '02/02/2026', 'Cédula'], ['Parte Delta', '03/02/2026', 'Prueba'], ['999/2020', '03/02/2026', 'Prueba'], ['10/2024 (Inc. 4)', '03/02/2026', 'Prueba']];
+  const r = conHistorial(filas);
+  assert.equal(r.paraCargar.movimientos.length, 0);
+  const grupos = r.historial!.sinCausa;
+  assert.deepEqual(grupos.map((g) => [g.filas.length, (g.problema.salidas ?? []).map((x) => x.responder![1])]), [[2, ['c1']], [1, ['c3']], [1, []], [1, ['c0']]]);
+  assert.deepEqual(afueraDe(r), ['5 movimientos sin causa']);
+  const [k, v] = grupos[0].problema.salidas![0].responder!;
+  assert.deepEqual(conHistorial(filas, YA, { respuestas: { [k]: v } }).paraCargar.movimientos.map((m) => m.expediente), ['c1', 'c1']);
+});
+
+test('el número escrito solo en la primera fila del grupo vale si se confirma', () => {
+  const filas = [['Expediente', 'Fecha', 'Novedad'], ['10/2024', '01/02/2026', 'Demanda'], ['', '02/02/2026', 'Cédula'], ['', '03/02/2026', 'Prueba'], ['77/2023', '01/02/2026', 'Demanda'], ['', '02/02/2026', 'Cédula']];
+  const r = conHistorial(filas);
+  assert.equal(r.paraCargar.movimientos.length, 2);
+  assert.deepEqual(r.historial!.vacias, [{ hoja: 'Historial', cuantas: 3 }]);
+  assert.deepEqual(conHistorial(filas, YA, { respuestas: { 'arriba:Historial': 'si' } }).paraCargar.movimientos.map((m) => m.expediente), ['c0', 'c0', 'c0', 'c4', 'c4']);
+});
+
+test('un enlace que comparten dos causas se pregunta fila por fila', () => {
+  const ya = conCausas(causa('a', '1/2026', 'Uno c/ Dos', { enlace: `${KAYEN}aaa` }), causa('b', '1/2026 (Inc. 1)', 'Uno c/ Dos s/ incidente', { enlace: `${KAYEN}aaa` }));
+  const h = hoja('Actuaciones', [['Número de expediente', 'Fecha', 'Descripción', 'Enlace'], ['', '01/02/2026', 'Cédula', 'Abrir'], ['', '02/02/2026', 'Prueba', 'Abrir']], { '2:3': `${KAYEN}aaa`, '3:3': `${KAYEN}aaa` });
+  const l: Libro = { causas: null, historial: [{ nombre: h.nombre, r: reconocerHistorial(h.filas) }] };
+  const grupos = correr(l, ya).historial!.sinCausa;
+  assert.deepEqual(grupos.map((g) => g.problema.salidas?.length), [2, 2]);
+  const [k] = grupos[0].problema.salidas![0].responder!;
+  assert.deepEqual(correr(l, ya, { respuestas: { [k]: 'b' } }).paraCargar.movimientos.map((m) => m.expediente), ['b']);
+});
+
+test('los tipos sin marcar se cuentan entre lo que queda afuera', () => {
+  const r = conHistorial([['Expediente', 'Fecha', 'Tipo de novedad'], ['10/2024', '01/02/2026', 'Demanda'], ['10/2024', '02/02/2026', 'Dictamen'], ['10/2024', '03/02/2026', '']]);
+  assert.equal(r.paraCargar.movimientos.length, 2);
+  assert.deepEqual(afueraDe(r), ['1 movimiento de un tipo sin marcar']);
+});
+
+test('una celda combinada vale para todas sus filas', () => {
+  const zip = unzipSync(escribirXlsx([{ nombre: 'Historial', filas: [['Expte', 'Fecha'], ['10/2024', '01/02/2026'], ['', '02/02/2026'], ['', '03/02/2026']] }]));
+  const ruta = 'xl/worksheets/sheet1.xml';
+  zip[ruta] = strToU8(strFromU8(zip[ruta]).replace('</sheetData>', '</sheetData><mergeCells count="1"><mergeCell ref="A2:A3"/></mergeCells>'));
+  assert.deepEqual(leerPlanilla(zipSync(zip), 'x.xlsx')[0].filas.map((f) => f.celdas[0]), ['Expte', '10/2024', '10/2024', '']);
 });
