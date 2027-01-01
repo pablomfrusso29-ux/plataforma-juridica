@@ -34,6 +34,7 @@ import {
   sigueLaCharla,
   type SalidaDialogo,
 } from '../_shared/dialogo-pedido.ts';
+import { fueLeida } from '../_shared/fuente-leida.ts';
 import { documentosParaRedactar } from '../_shared/lectura.ts';
 import { bloqueDeRevision, revisionDelProblema } from '../_shared/revision.ts';
 import { entradaConCache } from '../_shared/uso-con-cache.ts';
@@ -218,7 +219,7 @@ async function leerCaso(admin: SupabaseClient, problemaId: string) {
     p,
     armarCaso,
     respuestas: todas,
-    fuentes: ((fuentes ?? []) as Fuente[]).filter((f) => f.decision !== 'descartada'),
+    fuentes: ((fuentes ?? []) as Fuente[]).filter((f) => f.decision !== 'descartada' && fueLeida(f)),
     decididas: bloqueDeDecisiones(p.estrategia, decisiones),
     partes: { estrategia: p.estrategia, riesgos: p.riesgos, contraargumentos: p.contraargumentos } as PartesDelAnalisis,
   };

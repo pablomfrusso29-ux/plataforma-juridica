@@ -17,6 +17,7 @@ import {
   huecosDelTablero,
   estadoSeccion,
   organoYFecha,
+  porQueAplica,
   rutaVoz,
   SIN_FUENTE,
     type Apartado,
@@ -51,6 +52,8 @@ import { ElegirArgumento } from './Argumentos';
 import { ElegirCaso } from './ElegirCaso';
 import { BotonesFiltroFuentes } from './FiltroFuentes';
 import { PasosQueHacer, type AccionesPasos, type AccionesRedaccion } from './QueHacer';
+import { fueLeida } from '../../supabase/functions/_shared/fuente-leida';
+
 import { color, noche, radio } from './tema';
 import { Aviso, Boton, Campo, Etiqueta, TextoSuave, estilos } from './ui';
 
@@ -266,10 +269,10 @@ function FilaFuente({ f, acciones }: { f: FuenteProblema; acciones: AccionesFuen
       })}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
         <Text style={{ flex: 1, fontSize: 16, lineHeight: 22, fontWeight: '600', color: color.primario }}>{corto}</Text>
-        <Text style={{ fontSize: 14, lineHeight: 22, fontWeight: '600', color: COLOR_POSICION[f.posicion] }}>{NOMBRE_POSICION[f.posicion]}</Text>
+        <Text style={{ fontSize: 14, lineHeight: 22, fontWeight: '600', color: fueLeida(f) ? COLOR_POSICION[f.posicion] : color.textoSuave }}>{fueLeida(f) ? NOMBRE_POSICION[f.posicion] : 'Para leer'}</Text>
       </View>
       {resto ? <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.texto }}>{resto}</Text> : null}
-      <Text style={{ fontSize: 15, lineHeight: 21, color: color.texto }}>{f.por_que}</Text>
+      <Text style={{ fontSize: 15, lineHeight: 21, color: color.texto }}>{porQueAplica(f)}</Text>
       <Text style={{ fontSize: 13, lineHeight: 18, color: color.textoSuave }}>
         {f.cotejada_el !== undefined && f.decision !== 'descartada' ? (
           <Text style={{ fontWeight: '700', color: f.cotejada_el ? color.ok : color.urgente }}>{f.cotejada_el ? 'Cotejada' : 'Sin cotejar'} · </Text>

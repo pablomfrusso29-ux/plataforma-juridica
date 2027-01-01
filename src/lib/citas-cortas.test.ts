@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { leerEscrito } from './argumentos';
-import { acortarCitas } from './citas-cortas';
+import { acortarCitas, citadasEnElTexto, sinCitasDe } from './citas-cortas';
 import type { FuenteProblema } from './tipos';
+
+import { fueLeida } from '../../supabase/functions/_shared/fuente-leida';
 
 const f = (id: string, cita: string, pagina: number | null = null) => ({ id, clase: 'Normativa', cita, titulo: cita, pagina }) as FuenteProblema;
 const LCT = 'Nacional, Ley 20.744 — Contrato de Trabajo (t.o. 1976), art.';
@@ -66,4 +69,22 @@ test('las comillas salen rectas y la cita se puede tocar con las dos formas', ()
   const corto = acortarCitas(t, fs);
   assert.ok(!/[«»]/.test(corto) && corto.startsWith('Dijo que "corresponde" (Cámara'));
   for (const x of [t, corto]) assert.ok(leerEscrito(x, fs)[0].trozos.some((y) => y.fuente?.id === 'fallo'), x);
+});
+
+test('saca del escrito las citas de lo que no se leyó y deja la frase', () => {
+  const C = 'Código Civil y Comercial de la Nación';
+  const cc = [f('n1', `${C} (Ley 26.994), art. 525`), f('d1', `${C} comentado (Infojus), comentario al art. 525`, 244), f('d2', `${C} comentado (Infojus), comentario al art. 526`, 246)];
+  const servidor = `Caduca (${cc[0].cita}) (${cc[1].cita}, p. 244). Otra (${cc[2].cita}, p. 246).`;
+  for (const t of [servidor, acortarCitas(servidor, cc)]) {
+    assert.deepEqual(citadasEnElTexto(t, cc.slice(1)).map((x) => x.id), ['d1', 'd2']);
+    const limpio = sinCitasDe(t, cc.slice(1));
+    assert.match(limpio, /^Caduca \(Código .*art\. 525\)\. Otra\.$/);
+    assert.deepEqual(citadasEnElTexto(limpio, cc.slice(1)), []);
+  }
+});
+
+test('ninguna función le pasa a la IA una fuente sin texto como si la hubiera leído', () => {
+  assert.equal(fueLeida({ texto: null, regla: ' ', pasaje: null }), false);
+  assert.equal(fueLeida({ texto: null, regla: 'Resumen', pasaje: null }), true);
+  for (const x of ['analizar-consulta', 'redactar-escrito', 'dialogar', 'cuadro-demanda']) assert.match(readFileSync(`supabase/functions/${x}/index.ts`, 'utf8'), /!== 'descartada' && fueLeida\(f\)/, x);
 });

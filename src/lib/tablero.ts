@@ -2,6 +2,7 @@
 // de lo que guardó el servidor. Sin React ni Supabase, para poder probarla.
 
 import { defensasDelCaso } from '../../supabase/functions/_shared/defensas';
+import { fueLeida, SIN_LEER } from '../../supabase/functions/_shared/fuente-leida';
 import { argumentosParaInforme, contraargumentosPorTraer } from './argumentos';
 import { buscarEscrito, escritoPorCamino, type Escrito } from './escritos/catalogo';
 import { plazoCortoPorConfirmar, plazoDelProblema } from './plazo-problema';
@@ -226,6 +227,9 @@ export function huecosDelTablero(p: Pick<Problema, 'tablero_huecos'>): string[] 
 
 // --- Fuentes -------------------------------------------------------------------
 
+/** Por qué aplica. De una que la IA no leyó no se puede decir, aunque el análisis viejo lo diga. */
+export const porQueAplica = (f: Pick<FuenteProblema, 'por_que' | 'texto' | 'regla' | 'pasaje'>): string => (fueLeida(f) ? f.por_que : SIN_LEER);
+
 /** Ninguna cita sin enlace real o sin registro en la Biblioteca. */
 export function tieneRespaldo(f: Pick<FuenteProblema, 'url' | 'fuente_id'>): boolean {
   return !!f.url || !!f.fuente_id;
@@ -422,7 +426,7 @@ export function escritoDelProblema(p: Pick<Problema, 'escrito_sugerido' | 'camin
 
 /** Fuentes que se vuelcan al escrito: las aceptadas, o si no hay, las que no se descartaron. */
 export function fuentesParaEscrito(fuentes: FuenteProblema[]): FuenteProblema[] {
-  const conRespaldo = fuentes.filter(tieneRespaldo);
+  const conRespaldo = fuentes.filter((f) => tieneRespaldo(f) && fueLeida(f));
   const aceptadas = conRespaldo.filter((f) => f.decision === 'aceptada');
   const base = aceptadas.length ? aceptadas : conRespaldo.filter((f) => f.decision !== 'descartada' && f.posicion !== 'en_contra');
   return CLASES_FUENTE.flatMap((c) => ordenarFuentes(base.filter((f) => f.clase === c), c));
@@ -513,7 +517,7 @@ export function armarInforme(args: {
         }
         for (const f of g) {
           l.push(
-            `- ${f.titulo} [${NOMBRE_POSICION[f.posicion]} · ${NOMBRE_FUERZA[f.fuerza]}]. ${f.por_que} Cita: ${citaParaCopiar(f)}`,
+            `- ${f.titulo} [${NOMBRE_POSICION[f.posicion]} · ${NOMBRE_FUERZA[f.fuerza]}]. ${porQueAplica(f)} Cita: ${citaParaCopiar(f)}`,
           );
         }
       }

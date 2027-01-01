@@ -9,8 +9,10 @@ import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 
 import { dondeLeer, modoVisor, nombreCorto, paginaDe, partirPorPasaje, urlParaVisor } from '@/lib/citas';
 import { useCopiaDelFallo } from '@/lib/copiaFallo';
-import { citaParaCopiar, rutaFicha } from '@/lib/tablero';
+import { citaParaCopiar, porQueAplica, rutaFicha } from '@/lib/tablero';
 import { NOMBRE_POSICION, type FuenteProblema } from '@/lib/tipos';
+
+import { fueLeida } from '../../supabase/functions/_shared/fuente-leida';
 
 import { color, radio } from './tema';
 import { Boton, TextoSuave } from './ui';
@@ -144,10 +146,10 @@ export function PanelDocumento({
       {/* Pasaje citado y por qué aplica */}
       <View style={{ backgroundColor: MARCA_SUAVE, borderBottomWidth: 1, borderColor: '#EADB8A', padding: 14, gap: 6 }}>
         <Text style={{ fontSize: 13, fontWeight: '700', letterSpacing: 0.6, color: color.texto, textTransform: 'uppercase' }}>
-          {NOMBRE_POSICION[f.posicion]} · Por qué aplica
+          {fueLeida(f) ? `${NOMBRE_POSICION[f.posicion]} · Por qué aplica` : 'Para leer'}
         </Text>
         <Text selectable style={{ fontSize: 15, lineHeight: 22, color: color.texto }}>
-          {f.por_que}
+          {porQueAplica(f)}
         </Text>
         {f.pasaje && modo.tipo !== 'texto' ? (
           <>
@@ -157,7 +159,7 @@ export function PanelDocumento({
             <PasajeMarcado pasaje={f.pasaje} />
           </>
         ) : null}
-        {!f.pasaje ? <TextoSuave chico>Sin pasaje marcado: leé el documento para confirmar que dice lo que se cita.</TextoSuave> : null}
+        {!f.pasaje && fueLeida(f) ? <TextoSuave chico>Sin pasaje marcado: leé el documento para confirmar que dice lo que se cita.</TextoSuave> : null}
       </View>
 
       {/* El documento */}
