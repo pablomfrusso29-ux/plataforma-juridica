@@ -7,8 +7,10 @@ import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { FilaDeFiltros, Opcion, Opciones } from '@/components/cliente/Opciones';
+import { Enlace } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Cargando, Columnas, Fila, Lista, Pantalla, Subtitulo, Tarjeta, TextoSuave } from '@/components/ui';
+import { listarClientes } from '@/lib/datos';
 import { formatoCorto, fechaDeInstante, hoyISO } from '@/lib/fechas';
 import { MAX_CAUSAS, NADA_RESUELTO, type Resuelto } from '@/lib/importar/causas';
 import { deshacerImportacion, importarPlanilla, listarImportaciones, yaCargado, type Importacion } from '@/lib/importar/datos';
@@ -39,7 +41,7 @@ function idNuevo() {
 }
 
 type Abierta = { id: string; archivo: string; hojas: Hoja[]; clases: Clase[]; libro: Libro };
-type Hecha = { id: string; partes: string[]; afuera: string[] };
+type Hecha = { id: string; partes: string[]; afuera: string[]; /** Los clientes que no estaban y se crearon; sin id si no se pudo volver a leer. */ creados: { id?: string; nombre: string; causas: number }[] };
 type Paso = 'hojas' | 'columnas' | 'revisar';
 
 const contar = (n: number, uno: string, varios: string) => (n ? `${n.toLocaleString('es-AR')} ${n === 1 ? uno : varios}` : null);
@@ -145,10 +147,14 @@ export function ImportarCausas() {
         throw new Error('Mientras revisabas cambió lo que hay cargado en la app. Fijate de nuevo cuáles quedaron para revisar.');
       }
       await importarPlanilla(abierta.id, abierta.archivo, datos);
-      const nuevos = datos.clientes.filter((c) => !c.id).length;
+      const nuevos = datos.clientes.filter((c) => !c.id);
+      const antes = new Set(actual.clientes.map((c) => c.id));
+      // La carga ya está hecha: si esta lectura falla, se muestran sin enlace.
+      const despues = nuevos.length ? await listarClientes().catch(() => []) : [];
       setHecha({
         id: abierta.id,
-        partes: [...partesDe(datos), ...(nuevos ? [clientes(nuevos)] : [])],
+        partes: [...partesDe(datos), ...(nuevos.length ? [clientes(nuevos.length)] : [])],
+        creados: nuevos.map((c) => ({ id: despues.find((x) => x.nombre === c.nombre && !antes.has(x.id))?.id, nombre: c.nombre, causas: datos.causas.filter((k) => k.cliente === c.clave).length })),
         afuera: afueraDe(ahora),
       });
       setAbierta(null);
@@ -173,7 +179,17 @@ export function ImportarCausas() {
           <TextoSuave>
             En Expedientes, los juicios sin la fecha del último impulso aparecen sin semáforo hasta que la completes.
           </TextoSuave>
-{hecha.afuera.length ? <Aviso texto={`No entraron: ${enTexto(hecha.afuera)}. Podés volver a subir la misma planilla: lo que ya está no se repite.`} /> : null}
+          {hecha.afuera.length ? <Aviso texto={`No entraron: ${enTexto(hecha.afuera)}. Podés volver a subir la misma planilla: lo que ya está no se repite.`} /> : null}
+          {hecha.creados.length ? (
+            <View>
+              <TextoSuave>{hecha.creados.length === 1 ? 'Este cliente no estaba y se creó con sus causas:' : 'Estos clientes no estaban y se crearon con sus causas:'}</TextoSuave>
+              {hecha.creados.slice(0, 8).map((c, i) => {
+                const texto = `${c.nombre}: ${contar(c.causas, 'causa', 'causas')}`;
+                return c.id ? <Enlace key={i} texto={texto} onPress={() => router.navigate({ pathname: '/clientes/[clienteId]', params: { clienteId: c.id! } })} /> : <TextoSuave key={i}>{texto}</TextoSuave>;
+              })}
+              {hecha.creados.length > 8 ? <TextoSuave chico>Y {(hecha.creados.length - 8).toLocaleString('es-AR')} más. Están todos en Clientes, pestaña «Clientes».</TextoSuave> : null}
+            </View>
+          ) : null}
           <Boton titulo="Ver Expedientes" icono="judicial" onPress={() => router.navigate('/expedientes')} />
           <Boton titulo="Ver Clientes" variante="secundario" onPress={() => router.navigate('/clientes')} />
           <BotonBorrar titulo="Deshacer la importación" onConfirmar={() => deshacer(hecha.id)} />
