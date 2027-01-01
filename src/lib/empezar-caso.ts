@@ -32,6 +32,6 @@ export async function analizarElCaso(clienteId: string, casoId: string, hechos: 
   } else if (hechos && !ya.relato?.includes(hechos)) {
     await actualizarConsulta(ya.id, { relato: [ya.relato?.trim(), hechos].filter(Boolean).join('\n\n') });
   }
-  // Va siempre a la entrevista: ahí se ve lo que se cargó y se suma lo que falta.
-  router.push({ pathname: '/clientes/[clienteId]/consultas/[consultaId]', params: { clienteId, consultaId: id!, ...(hechos ? { paso: '1' } : {}) } }, { withAnchor: true });
+  // Si ya estaba empezado va a la entrevista: ahí se ve lo que se sumó.
+  router.push({ pathname: '/clientes/[clienteId]/consultas/[consultaId]', params: { clienteId, consultaId: id!, ...(hechos && ya ? { paso: '1' } : {}) } }, { withAnchor: true });
 }

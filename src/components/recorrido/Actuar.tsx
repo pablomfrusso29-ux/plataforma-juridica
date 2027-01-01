@@ -23,9 +23,10 @@ import { acortarCitas, acortarEnElEscrito, citasEnOrden, citadasEnElTexto, sinCi
 import { conPedidoNuevo, eleccionGuardada, LARGO_PEDIDO, llevaExtension, type Eleccion } from '@/lib/como-se-hace';
 import { conDuracionContada, controlarEscrito } from '@/lib/control-escrito';
 import { borrarEscritoProblema, datosGuardados, datosParaCompletar, guardarDatoDelEscrito, guardarDecisionesDeLectura, guardarDecisionesDelDialogo, guardarEscritoProblema, obtenerEscritoProblema } from '@/lib/datos';
-import { comoLlamaAlCliente, completarDatos, DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto, ponerDato, propuestaPara } from '@/lib/escritos/completar';
+import { DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto, ponerDato, propuestaPara } from '@/lib/escritos/completar';
 import { avisoDeFallosSinUsar, fallosSinUsar } from '../../../supabase/functions/_shared/fallos-a-favor';
-import { loGuardado, ponerLoGuardado, type DatosGuardados } from '@/lib/escritos/datos-guardados';
+import { loGuardado, type DatosGuardados } from '@/lib/escritos/datos-guardados';
+import { completarEscrito } from '@/lib/escritos/texto-final';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { datoSiguiente } from '@/lib/escritos/lugar-del-dato';
 import { hoyISO } from '@/lib/fechas';
@@ -174,10 +175,7 @@ export function Escrito({
   // Lo presentado se muestra tal como salió.
   const redactado = presentado ? (e.texto ?? '') : acortarCitas(e.texto ?? '', citadas);
   /** Con lo de la ficha y lo que ya se completó en otro escrito. */
-  const completar = (t: string) => {
-    const deLaFicha = completarDatos(t, cargados || {}, comoLlamaAlCliente(e));
-    return { ...deLaFicha, ...ponerLoGuardado(deLaFicha.texto, guardados) };
-  };
+  const completar = (t: string) => completarEscrito(e, t, cargados || {}, guardados);
   const completado = presentado ? { texto: redactado, completadas: 0, puestos: 0, sinCargar: [] } : completar(texto ?? redactado);
   // Mientras se escribe no se toca el texto: cambiaría debajo del cursor.
   const actual = texto ?? completado.texto;

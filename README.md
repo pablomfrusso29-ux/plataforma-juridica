@@ -815,7 +815,21 @@ franja del título con sus acciones, `Columnas` parte el contenido en dos desde
 
 ## Recorrido de la consulta
 
-La consulta es una sola pantalla con cinco pasos: Entrevista, Problema, Lo que
+Un caso se abre en el **camino corto**: una sola tarea por pantalla, en tres etapas
+(Contar, Decidir, Bajar), con un solo botón destacado. En la computadora, al lado se
+va completando la hoja del escrito. Qué pantalla toca se decide en
+`src/lib/camino-corto.ts` (pruebas en `npm run test:tablero`) y las pantallas están en
+`src/components/camino/`. Se preguntan hasta tres cosas, primero las decisivas, y se
+contestan mientras el análisis corre. Si el relato trae montos, al confirmar el caso la
+IA los lee y quedan para revisar. No lleva migración ni cambios en el servidor.
+Capturas, con un caso inventado, en `docs/capturas/camino-corto/`.
+
+«Todo el caso» abre los cinco pasos, con todo lo demás; «Ir paso a paso» vuelve. Los
+enlaces que apuntan a un paso, a un apartado o a un escrito abren ahí directamente.
+
+### Los cinco pasos
+
+Es una sola pantalla con cinco pasos: Entrevista, Problema, Lo que
 falta, Análisis y Estrategia. Cada paso tiene un título grande y, abajo, un solo
 botón destacado con lo que sigue. Las reglas están en `src/lib/recorrido.ts`
 (pruebas en `npm run test:tablero`) y las piezas en `src/components/consulta/`.
