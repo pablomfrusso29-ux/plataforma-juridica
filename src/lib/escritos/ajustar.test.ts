@@ -57,16 +57,8 @@ test('las reglas van solo con el ajuste', () => {
 test('aclara de qué momento es el dato y avisa si es facturación', () => {
   assert.match(ayudaDelDato('edad del demandado al iniciar la unión')!, /no lo de hoy/);
   assert.equal(ayudaDelDato('escuela a la que asiste el hijo'), null);
-  assert.equal(avisosDeLoCompletado(datos, '').length, 1);
+  assert.equal(avisosDeLoCompletado(datos).length, 1);
   for (const v of ['ganancia', 'es ganancia, no facturación']) assert.deepEqual(avisosDeLoCompletado(conDato({}, 'si ese ingreso es facturación o ganancia', v)), []);
-});
-
-test('sin mediación, avisa desde cuándo se pide la cuota', () => {
-  const sin = conDato({}, 'si se hizo la mediación, cuándo se presentó el formulario y cómo terminó', 'no se hizo');
-  assert.match(avisosDeLoCompletado(sin, 'Pido que la cuota rija desde la demanda.')[0], /art\. 592/);
-  assert.deepEqual(avisosDeLoCompletado(sin, 'Pido una compensación.'), []);
-  assert.deepEqual(avisosDeLoCompletado(sin, 'La cuota rija desde la demanda o el formulario (Ley 147, art. 592).'), []);
-  assert.deepEqual(avisosDeLoCompletado(conDato({}, 'si se hizo la mediación, cuándo se presentó el formulario y cómo terminó', 'se hizo el 3 de mayo, sin acuerdo'), 'La cuota desde la demanda.'), []);
 });
 
 test('la lista de incisos termina en punto', () => {

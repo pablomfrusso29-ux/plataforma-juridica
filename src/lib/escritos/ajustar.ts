@@ -47,13 +47,7 @@ export function ayudaDelDato(pendiente: string): string | null {
 }
 
 /** Lo que una respuesta cambia en los números, aunque no se use la IA. */
-export function avisosDeLoCompletado(datos: DatosGuardados, escrito?: string): string[] {
+export function avisosDeLoCompletado(datos: DatosGuardados): string[] {
   const facturado = Object.entries(datos).some(([k, v]) => /\bfacturacion\b.*\bganancia\b|\bganancia\b.*\bfacturacion\b/.test(k) && /^\W*(es |son )?factur/i.test(v.trim()));
-  const sinMediar = Object.entries(datos).some(([k, v]) => /\bmediacion\b.*\bformulario\b|\bformulario\b.*\bmediacion\b/.test(k) && /^\W*(no\b|todav[ií]a no\b|a[uú]n no\b)/i.test(v.trim()));
-  // En el escrito que no pide la cuota, o que ya la pide desde el formulario, no hace falta.
-  const desdeLaDemanda = escrito === undefined || (/\bcuota\b[^.\n]{0,40}\bdesde la demanda\b/i.test(escrito) && !/Ley 147, art\. 592/.test(escrito));
-  return [
-    ...(facturado ? ['Pusiste que lo que se sabe de la otra parte es lo que factura, no lo que gana. La cuota y la parte del reembolso salieron de ese número: revisá los montos, o pedí la prueba para saber cuánto le queda.'] : []),
-    ...(sinMediar && desdeLaDemanda ? ['Pusiste que la mediación no se hizo, así que la cuota se pide desde la demanda. En Tierra del Fuego se debe desde que se presenta el formulario de mediación (Ley 147, art. 592): si lo presentás antes que la demanda, corregilo y pedila desde ese día.'] : []),
-  ];
+  return facturado ? ['Pusiste que lo que se sabe de la otra parte es lo que factura, no lo que gana. La cuota y la parte del reembolso salieron de ese número: revisá los montos, o pedí la prueba para saber cuánto le queda.'] : [];
 }
