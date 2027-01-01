@@ -1,7 +1,7 @@
 ---
 materia: sucesion
 titulo: Sucesiones en Tierra del Fuego
-estado: borrador
+estado: vigente
 alias: sucesi, sucesori
 articulos: ley-tdf-147 20, 663, 664, 665, 666, 667, 669, 671, 672, 673, 674, 675, 676, 683; ley-tdf-162 3, 4, 9
 ---

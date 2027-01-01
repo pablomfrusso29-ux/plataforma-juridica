@@ -1,7 +1,7 @@
 ---
 materia: amparo
 titulo: Amparo y cobertura de salud en Tierra del Fuego
-estado: borrador
+estado: vigente
 alias: amparo, cobertura de salud, obra social, prepaga
 articulos: cp-tdf 20, 43, 53; ley-tdf-1496 1, 3, 4, 5, 6, 7, 9, 10, 11, 14, 16, 17, 19, 20, 22; ley-tdf-133 17, 18, 19; ley-tdf-147 165, 224; ley-tdf-162 13; ley-tdf-1071 1, 2, 3; ley-nac-24901 1, 2, 9, 10, 11, 15, 16, 19, 34, 39; ley-nac-26061 3, 14
 ---

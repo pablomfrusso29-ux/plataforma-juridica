@@ -1,7 +1,7 @@
 ---
 materia: cobro
 titulo: Cobro de pesos y facturas impagas en Tierra del Fuego
-estado: borrador
+estado: vigente
 alias: cobro de pesos, cobro de facturas
 articulos: ley-tdf-804 4, 7, 18, 19, 20; ley-tdf-147 20, 335, 336, 338, 340, 346; ley-tdf-162 2, 4, 9, 13
 ---

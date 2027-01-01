@@ -207,7 +207,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Leyes provinciales 133 y 141 y Constitución provincial: textos cargados en la app.
 - Ley 24.901: https://www.argentina.gob.ar/normativa/nacional/ley-24901-47677/actualizacion
 - Ley 26.061: https://www.argentina.gob.ar/normativa/nacional/ley-26061-110778/actualizacion',
-  'borrador'
+  'vigente'
 ) on conflict (materia) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -276,7 +276,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Ley provincial 804: https://www.argentina.gob.ar/normativa/provincial/ley-804-123456789-0abc-defg-003-1000vvorpyel/actualizacion
 - Ley provincial 162: https://www.argentina.gob.ar/normativa/provincial/ley-162-123456789-0abc-defg-446-0000vvorpyel/actualizacion
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -351,7 +351,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Ley 17.418: https://www.argentina.gob.ar/normativa/nacional/ley-17418-39520/actualizacion
 - Ley 24.449: https://www.argentina.gob.ar/normativa/nacional/ley-24449-818/actualizacion
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -854,7 +854,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Ley provincial 162: https://www.argentina.gob.ar/normativa/provincial/ley-162-123456789-0abc-defg-446-0000vvorpyel/actualizacion
 - Ley provincial 804: https://www.argentina.gob.ar/normativa/provincial/ley-804-123456789-0abc-defg-003-1000vvorpyel/actualizacion
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 

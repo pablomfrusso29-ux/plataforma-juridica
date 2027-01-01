@@ -1,7 +1,7 @@
 ---
 materia: danos
 titulo: Daños y accidentes de tránsito en Tierra del Fuego
-estado: borrador
+estado: vigente
 alias: danos y perjuicios, responsabilidad civil
 articulos: ley-tdf-804 4, 7, 18, 19, 20; ley-tdf-147 20, 335, 336, 346; ley-tdf-162 4, 9, 13; ley-nac-17418 109, 118; ley-nac-24449 40, 41, 44, 64, 68
 ---
