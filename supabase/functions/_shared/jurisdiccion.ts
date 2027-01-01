@@ -50,32 +50,66 @@ const DE_TIERRA_DEL_FUEGO =
 /** De aplicación supletoria solo en el empleo público fueguino: en otra provincia no rigen. */
 const SOLO_AHI = /^(?:ley-nac-22140|dto-nac-1797-80)-/;
 
+const PREGUNTAS = 'Qué preguntar primero';
+
+/** Las partes de una guía: lo que va antes del primer «## » lleva nombre vacío. */
+const partesDe = (contenido: string) =>
+  contenido.split(/^(?=## )/m).map((p) => {
+    const m = /^## (.+)\n?/.exec(p);
+    return { nombre: m?.[1] ?? '', texto: (m ? p.slice(m[0].length) : p).trim() };
+  });
+
+const soloNacional = (texto: string) =>
+  texto
+    .split('\n')
+    .filter((l) => !DE_TIERRA_DEL_FUEGO.test(l))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
 /**
- * Las guías cargadas se escribieron para Tierra del Fuego. En otra jurisdicción
- * queda solo lo nacional: de la laboral, lo que no es del juicio local; de las
- * demás, que son casi todas provinciales, las preguntas del comienzo.
+ * La guía de una materia en la jurisdicción del caso. Con una escrita para esa
+ * provincia, va esa; en lo laboral, que es casi todo nacional, se suma a la parte
+ * nacional. Sin ella queda solo lo nacional de la fueguina: de la laboral, lo que
+ * no es del juicio local; de las demás, las preguntas del comienzo.
  */
-export function guiaPara<G extends GuiaLocal>(guia: G, j: string): G {
+export function guiaPara<G extends GuiaLocal>(guia: G, j: string, local?: G): G & { local?: boolean } {
   if (j === 'tdf') return guia;
-  const base =
-    guia.materia === 'laboral'
-      ? guia.contenido
-      : (/^## Qué preguntar primero\n[\s\S]*?(?=\n## |$(?![\s\S]))/m.exec(guia.contenido)?.[0] ?? '');
+  if (local && guia.materia !== 'laboral') return { ...local, local: true };
+  const suyas = local ? partesDe(local.contenido) : [];
+  const partes = partesDe(guia.contenido)
+    .filter((p) => guia.materia === 'laboral' || p.nombre === PREGUNTAS)
+    .map((p) => {
+      const suma = suyas.find((x) => x.nombre === p.nombre)?.texto;
+      const texto = [soloNacional(p.texto), suma].filter(Boolean).join('\n\n');
+      // Sin guía local, el título que habla de la Provincia no dice nada.
+      const titulo = p.nombre && (suma || !DE_TIERRA_DEL_FUEGO.test(p.nombre)) ? `## ${p.nombre}\n\n` : '';
+      return texto && titulo + texto;
+    });
   return {
     ...guia,
-    titulo: guia.titulo.replace(/ en (?:la provincia de )?Tierra del Fuego/i, ''),
-    articulos: guia.articulos.filter((id) => !/-tdf-/.test(id) && !SOLO_AHI.test(id)),
-    contenido: base
-      .split('\n')
-      .filter((l) => !DE_TIERRA_DEL_FUEGO.test(l))
-      .join('\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim(),
+    titulo: local?.titulo ?? guia.titulo.replace(/ en (?:la provincia de )?Tierra del Fuego/i, ''),
+    articulos: [...guia.articulos.filter((id) => !/-tdf-/.test(id) && !SOLO_AHI.test(id)), ...(local?.articulos ?? [])],
+    contenido: partes.filter(Boolean).join('\n\n'),
+    ...(local && { local: true }),
   };
 }
 
-export const AVISO_GUIA_NACIONAL =
-  'La guía trae solo la parte nacional: lo que cambia en cada provincia (plazos del juicio, tribunales, mediación previa, tasas) no está y hay que buscarlo entre las fuentes o avisarlo en los huecos.';
+/** De todas las guías vigentes, las que se leen en un caso de esa jurisdicción. */
+export function guiasDeLaJurisdiccion<G extends GuiaLocal & { jurisdiccion: string }>(todas: G[], j: string): (G & { local?: boolean })[] {
+  return todas
+    .filter((g) => g.jurisdiccion === 'tdf')
+    .map((g) => guiaPara(g, j, todas.find((x) => x.jurisdiccion === j && x.materia === g.materia)))
+    .filter((g) => g.contenido || g.articulos.length);
+}
+
+/** El aviso de las guías que no están escritas para la provincia del caso, si hay alguna. */
+export function avisoDeGuias(guias: (GuiaLocal & { local?: boolean })[], j: string): string {
+  const faltan = j === 'tdf' ? [] : guias.filter((g) => !g.local);
+  if (!faltan.length) return '';
+  const cuales = faltan.length === guias.length ? 'La guía trae' : `De estas materias, la guía trae (${faltan.map((g) => g.materia).join(', ')})`;
+  return `${cuales} solo la parte nacional: lo que cambia en cada provincia (plazos del juicio, tribunales, mediación previa, tasas) no está y hay que buscarlo entre las fuentes o avisarlo en los huecos.`;
+}
 
 // --- Costas ----------------------------------------------------------------------
 

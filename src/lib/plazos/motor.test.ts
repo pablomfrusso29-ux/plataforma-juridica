@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { calendarioAnual, calcularPlazo, contarHabiles, domingoDePascua, esDiaHabil, REGIMENES, regimenesDe, tienePlazos } from './index';
+import { buscarPlazo, calendarioAnual, calcularPlazo, contarHabiles, domingoDePascua, esDiaHabil, REGIMENES, regimenesDe, tienePlazos } from './index';
 import { buscarRegla, REGLAS, verboPlazo } from './reglas';
 
 const DATOS = new URL('../../../supabase/datos/', import.meta.url);
@@ -183,7 +183,7 @@ describe('reglas', () => {
 });
 
 describe('guías por materia', () => {
-  const guias = readdirSync(new URL('guias/', DATOS)).filter((f) => /^[a-z].*\.md$/.test(f));
+  const guias = (readdirSync(new URL('guias/', DATOS), { recursive: true }) as string[]).filter((f) => /^(?:[a-z]+\/)?[a-z]+\.md$/.test(f));
 
   it('cada regla que nombra una guía existe en el motor, con los mismos días y la misma norma', () => {
     assert.ok(guias.length > 0);
@@ -191,7 +191,7 @@ describe('guías por materia', () => {
       const filas = [...leer(`guias/${g}`).matchAll(/^\| (.+?) \| (.+?) \| (.+?) \| `([a-z0-9-]+)` \|$/gm)];
       assert.ok(filas.length > 0, g);
       for (const [, , plazo, norma, id] of filas) {
-        const r = buscarRegla(id);
+        const r = buscarRegla(id) ?? buscarPlazo(id)?.regla;
         assert.ok(r, `${g}: no existe la regla ${id}`);
         assert.ok(plazo.startsWith(`${r.dias} días`), `${g}: ${id} dice «${plazo}»`);
         assert.equal(r.fuente.norma.replace(' (TDF)', ''), norma, id);

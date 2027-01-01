@@ -87,7 +87,7 @@ import { getDocumentProxy } from 'npm:unpdf@3.1.0';
 
 import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
-import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, guiaPara, LUGARES } from '../_shared/jurisdiccion.ts';
+import { avisoDeGuias, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, guiasDeLaJurisdiccion, LUGARES } from '../_shared/jurisdiccion.ts';
 import { defensasDelCaso, ordenarDefensas } from '../_shared/defensas.ts';
 import { leerReclamos, reclamosDelPaso, type ReclamosDelProblema } from '../_shared/reclamos.ts';
 import { comoTermino, comoVenia } from '../_shared/biblioteca-en-la-charla.ts';
@@ -663,29 +663,28 @@ function detalleDeError(err: unknown): string {
 
 // --- Guías por materia (ver 20270104000000_guias_y_enlace_por_articulo.sql) --
 
-type Guia = { materia: string; titulo: string; alias: string[]; articulos: string[]; contenido: string };
+type Guia = { jurisdiccion: string; materia: string; titulo: string; alias: string[]; articulos: string[]; contenido: string; local?: boolean };
 
 /** Guías vigentes. Sin la migración o sin guías cargadas, sigue sin ellas. */
 async function guiasVigentes(admin: SupabaseClient): Promise<Guia[]> {
   const { data, error } = await admin
     .from('guias_materia')
-    .select('materia, titulo, alias, articulos, contenido')
+    .select('jurisdiccion, materia, titulo, alias, articulos, contenido')
     .eq('estado', 'vigente')
     .order('materia');
   if (error) console.error('guias_materia', error.message);
   return (data ?? []) as Guia[];
 }
 
-/** Las guías que se leen en un caso de esa jurisdicción: fuera de Tierra del Fuego, solo su parte nacional. */
+/** Las guías que se leen en un caso de esa jurisdicción: las suyas o, si no tiene, la parte nacional. */
 async function guiasDelCaso(admin: SupabaseClient, jurisdiccion: string): Promise<Guia[]> {
-  return (await guiasVigentes(admin)).map((g) => guiaPara(g, jurisdiccion)).filter((g) => g.contenido || g.articulos.length);
+  return guiasDeLaJurisdiccion(await guiasVigentes(admin), jurisdiccion);
 }
 
 function bloqueDeGuias(guias: Guia[], jurisdiccion: string): string {
   const conTexto = guias.filter((g) => g.contenido);
   if (!conTexto.length) return '';
-  const aviso = jurisdiccion === 'tdf' ? '' : `${AVISO_GUIA_NACIONAL}\n\n`;
-  return aviso + conTexto.map((g) => `<guia materia="${g.materia}" titulo="${g.titulo}">\n${g.contenido}\n</guia>`).join('\n\n');
+  return [avisoDeGuias(conTexto, jurisdiccion), ...conTexto.map((g) => `<guia materia="${g.materia}" titulo="${g.titulo}">\n${g.contenido}\n</guia>`)].filter(Boolean).join('\n\n');
 }
 
 /** La provincia del caso: la de su expediente, la de la consulta o la del perfil (ver 20270228000000_provincia_de_cada_caso.sql). */

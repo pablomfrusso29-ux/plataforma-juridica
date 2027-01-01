@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, COSTAS, guiaPara, LUGARES } from '../../supabase/functions/_shared/jurisdiccion';
+import { avisoDeGuias, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, COSTAS, guiaPara, guiasDeLaJurisdiccion, LUGARES } from '../../supabase/functions/_shared/jurisdiccion';
 import { REGIMENES_DE, REGLAS_POR_REGIMEN } from '../../supabase/functions/_shared/plazos';
 import { plazoCortoPorConfirmar, plazoDelProblema } from './plazo-problema';
 import { REGIMENES, regimenesDe, type JurisdiccionConPlazos } from './plazos';
@@ -67,6 +67,48 @@ test('fuera de Tierra del Fuego, de las guías queda solo lo nacional', () => {
     assert.doesNotMatch(otra.contenido, /Tierra del Fuego|Superior Tribunal|Cámara Norte|\bLey (147|141|133|804|1015|962)\b|(?<!in)justierra|legistdf|Provincia\b/, materia);
     if (materia === 'laboral') assert.match(otra.contenido, /LCT, art\. 245/);
     else assert.doesNotMatch(otra.contenido, /## Qué normas/, materia);
+  }
+});
+
+/** Las guías tal como quedan en la base. */
+const cargadas = () =>
+  (['tdf', 'mendoza'] as const).flatMap((jurisdiccion) => {
+    const dir = jurisdiccion === 'tdf' ? GUIAS : `${GUIAS}/${jurisdiccion}`;
+    return readdirSync(new URL(`../../${dir}`, import.meta.url))
+      .filter((f) => /^[a-z].*\.md$/.test(f))
+      .map((f) => {
+        const [encabezado, ...resto] = leer(`${dir}/${f}`).split('\n---\n');
+        return { jurisdiccion: jurisdiccion as string, materia: f.replace('.md', ''), titulo: /titulo: (.+)/.exec(encabezado)![1], articulos: [`ley-${jurisdiccion === 'tdf' ? 'tdf' : 'mza'}-1`], contenido: resto.join('\n---\n').trim() };
+      });
+  });
+
+test('en Mendoza se lee la guía de Mendoza, y lo laboral suma lo nacional', () => {
+  const todas = cargadas();
+  const enMendoza = guiasDeLaJurisdiccion(todas, 'mendoza');
+  const de = (m: string) => enMendoza.find((g) => g.materia === m)!;
+  for (const m of ['danos', 'cobro', 'sucesion', 'amparo', 'familia', 'laboral']) {
+    assert.equal(de(m).local, true, m);
+    assert.match(de(m).titulo, /Mendoza/);
+    assert.deepEqual(de(m).articulos, ['ley-mza-1']);
+    assert.match(de(m).contenido, /## Trampas propias de la Provincia\n/, m);
+    assert.doesNotMatch(de(m).contenido, /Tierra del Fuego|fueguin|Superior Tribunal|justierradelfuego\.gov|\bLey (147|804|162|1496|1071)\b/, m);
+  }
+  const laboral = de('laboral').contenido;
+  assert.match(laboral, /LCT, art\. 245|art\. 245/);
+  assert.match(laboral, /### Si el cliente es el empleador/);
+  assert.match(laboral, /8 días \| Código Procesal Laboral Mendoza/);
+  for (const p of ['Qué preguntar primero', 'Qué plazos corren', 'Trampas propias de la Provincia', 'Fuentes']) assert.equal(laboral.split(`\n## ${p}\n`).length, 2, p);
+  // Lo que no tiene guía propia avisa; lo que la tiene, no.
+  assert.equal(avisoDeGuias([de('danos')], 'mendoza'), '');
+  assert.match(avisoDeGuias([de('administrativo')], 'mendoza'), /^La guía trae solo la parte nacional/);
+  assert.match(avisoDeGuias([de('danos'), de('administrativo')], 'mendoza'), /\(administrativo\) solo la parte nacional/);
+});
+
+test('las demás provincias no leen la guía de Mendoza, ni Tierra del Fuego', () => {
+  const todas = cargadas();
+  assert.deepEqual(guiasDeLaJurisdiccion(todas, 'tdf'), todas.filter((g) => g.jurisdiccion === 'tdf'));
+  for (const g of guiasDeLaJurisdiccion(todas, 'cordoba')) {
+    assert.ok(!g.local && !/Ley 9001|Ley 2144/.test(g.contenido), g.materia);
   }
 });
 
