@@ -1,7 +1,7 @@
 // El proyecto de escrito para leer: las citas se tocan para ver el pasaje y,
 // si se redactó con argumentos, se ve de cuál sale cada parte.
-import { useState, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, Text, View } from 'react-native';
 
 import { leerEscrito } from '@/lib/argumentos';
 import { contenido } from '@/lib/escritos/completar';
@@ -22,6 +22,7 @@ export function LeerEscrito({
   onHablar,
   marcados,
   falta,
+  irA,
 }: {
   texto: string;
   citadas: FuenteProblema[];
@@ -42,7 +43,13 @@ export function LeerEscrito({
     /** Lo que se muestra debajo del párrafo del activo. */
     campo?: ReactNode;
   };
+  /** En la web, lleva la lectura hasta un párrafo y lo resalta. `vez` cambia en cada pedido. */
+  irA?: { parrafo: number; vez: number } | null;
 }) {
+  const destino = useRef<unknown>(null);
+  useEffect(() => {
+    if (irA && Platform.OS === 'web') (destino.current as HTMLElement | null)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [irA]);
   const [conOrigen, setConOrigen] = useState(true);
   const [abierta, setAbierta] = useState<{ parrafo: number; fuente: FuenteProblema } | null>(null);
   const parrafos = leerEscrito(texto, citadas, argumentos);
@@ -58,7 +65,7 @@ export function LeerEscrito({
       ) : null}
       <View style={{ borderWidth: 1, borderColor: color.borde, borderRadius: radio.chico, padding: 16, gap: 12 }}>
         {parrafos.map((p, i) => (
-          <View key={i} style={[{ gap: 6 }, marcados?.has(i) && { backgroundColor: color.primarioSuave, borderRadius: radio.chico, marginHorizontal: -8, paddingHorizontal: 8 }]}>
+          <View key={i} ref={irA?.parrafo === i ? (nodo) => void (destino.current = nodo) : undefined} style={[{ gap: 6 }, (marcados?.has(i) || irA?.parrafo === i) && { backgroundColor: color.primarioSuave, borderRadius: radio.chico, marginHorizontal: -8, paddingHorizontal: 8 }]}>
             {conOrigen && p.empieza && p.origen ? (
               <Etiqueta
                 tono={p.origen.papel === 'objecion' ? 'urgente' : 'primario'}

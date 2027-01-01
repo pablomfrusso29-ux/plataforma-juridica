@@ -485,6 +485,9 @@
     },
     "leer-fuente": {
       "verify_jwt": false
+    },
+    "lectura-critica": {
+      "verify_jwt": false
     }
   },
 
