@@ -660,6 +660,10 @@ En «Actuar», el abogado puede pedir que la IA lea el escrito terminado como si
 - «Antes de firmar» nombra los que no se citaron ni se explicaron. Si se eligió no citar fallos, no avisa.
 - **Para publicar: `redactar-escrito` y después la app.** Pruebas: `npm run test:tablero`.
 
+## La página de cada cita de un fallo
+
+La página que se guarda de un fallo es la del pasaje que se copió. Lo que el fallo resolvió casi siempre está en otra, así que `redactar-escrito` lee también las últimas páginas y le pasa a la IA «Cómo terminó», con su número (`_shared/fallos-a-favor.ts`, `loResuelto`). La IA cita con `[[F3]]` (la del pasaje), `[[F3 p. 9]]` (la de lo resuelto) o `[[F3 sin página]]` (lo que sale solo de la explicación). El servidor no deja salir una página que no se haya leído. Si la oración cuenta qué resolvió y la marca vino sola, la cita lleva las dos páginas. `src/lib/citas-cortas.ts` reconoce la cita de un fallo con cualquiera de esas formas.
+
 ## Probar la seguridad de la base
 
 Con un Postgres 15 o superior local:

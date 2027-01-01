@@ -7,29 +7,36 @@
 // Familia de Mendoza (30/06/2023, fallo mza-cf20000010929, p. 7).
 import { queReclama, type Reclamo } from './normas-de-base.ts';
 
+/** Si queda en un solo lugar, la otra parte puede decir que el reclamo tiene tope. */
+const SEGUN_LA_PRUEBA = 'El monto se pide «o lo que en más o en menos resulte de la prueba»: la fórmula va las tres veces que aparece el importe, en el objeto, en el punto que lo calcula y en el petitorio.';
+
 const COMPENSACION = `Compensación económica. El centro es quien la reclama, no lo que tiene la otra parte: que el otro tenga más no alcanza. Contalo en este orden, con los hechos del caso:
 1. su trayectoria laboral al empezar la unión: qué trabajo tenía, con qué tareas, desde cuándo, cuánto ganaba, su formación y sus bienes;
 2. qué cambió por la vida en común y por qué: cuándo dejó o redujo ese trabajo, con el acuerdo entre los dos si lo hubo, y qué tareas asumió;
 3. cómo quedó al terminar: su edad, el tiempo fuera del trabajo, lo que gana hoy y qué posibilidades reales tiene de volver a emplearse, con el cuidado del hijo a su cargo si es así;
 4. por qué ese empeoramiento viene de la unión y de su ruptura;
 5. recién entonces, lo de la otra parte: para comparar, y por lo que el cliente colaboró con su actividad.
-Lo que no surja va en su marca, por ejemplo [completar: ingreso del cliente al empezar la unión]. Pedí la prueba de esa trayectoria: recibos de sueldo, informe del empleador anterior y aportes. Separá en párrafos distintos por qué corresponde y cuánto se pide. Para el monto, mostrá la cuenta que trae el caso; si no hay ninguna, poné [completar: cómo se calculó la compensación].`;
+Lo que no surja va en su marca, por ejemplo [completar: ingreso del cliente al empezar la unión]. Pedí la prueba de esa trayectoria: recibos de sueldo, informe del empleador anterior y aportes. Separá en párrafos distintos por qué corresponde y cuánto se pide. Para el monto, mostrá la cuenta que trae el caso; si no hay ninguna, poné [completar: cómo se calculó la compensación].
+${SEGUN_LA_PRUEBA}`;
 
 const ALIMENTOS = `Alimentos.
 - El cuidado diario vale como aporte, pero ninguna norma le pone al otro el total del gasto en dinero: no escribas que le corresponde «la totalidad» ni el 100%. Justificá la proporción que se pide con lo que gana cada uno, lo que necesita el hijo y quién lo cuida. Si la cuota que se pide es igual al gasto entero, avisalo en faltantes. Si es menor, explicá la diferencia en una oración: es lo que queda a cargo de quien lo cuida, además de su trabajo diario. Si es mayor, decí con qué hecho se justifica.
 - El gasto mensual va por rubro. Si el caso trae solo el total, poné [completar: detalle del gasto mensual por rubro].
-- La habitación es parte de los alimentos: decí si el gasto denunciado la incluye. Si no surge, poné [completar: si el gasto mensual incluye la vivienda del hijo]. Si el hijo vive en una casa de la otra parte, anticipá que puede decir que ya aporta la vivienda: aclará que la cuota en dinero es para los demás rubros y quién paga los servicios y las expensas, con los hechos. No escribas que la casa no es un aporte ni ofrezcas un descuento; avisalo en faltantes con «Confirmá: ».
+- La habitación es parte de los alimentos: decí si el gasto denunciado la incluye. Si no surge, poné [completar: si el gasto mensual incluye la vivienda del hijo]. Si el hijo vive en una casa de la otra parte, anticipá que puede decir que ya aporta la vivienda: nombrá que la casa es suya, aclará que la cuota en dinero es para los demás rubros, que la casa no cubre, y quién paga los servicios y las expensas, con los hechos. Cerrá ese punto pidiendo que, si el hijo tiene que dejar esa casa, la cuota se ajuste para cubrir la vivienda, y repetilo en el petitorio: es un pedido sobre la cuota, no sobre la casa. No escribas que la casa no es un aporte ni ofrezcas un descuento; avisalo en faltantes con «Confirmá: ».
 - De los ingresos de quien trabaja por su cuenta o tiene un negocio, decí si son lo que factura o lo que le queda. Si no surge, poné [completar: si ese ingreso es facturación o ganancia] y no lo des por ganancia.
 - Pedí cómo se actualiza la cuota, también la provisoria. Si es un porcentaje del sueldo, sube con el sueldo. Si no, usá el mecanismo que trae el caso. Si no trae ninguno, y el hijo tiene hasta 12 años, pedila como porcentaje de la canasta de crianza que publica el INDEC, según el último valor publicado al vencer cada cuota: así se actualiza sola. Poné [completar: qué porcentaje de la canasta de crianza se pide] y no escribas el valor de la canasta de memoria. Si es más grande, el índice de precios al consumidor del INDEC, y [completar: cada cuánto se actualiza la cuota]. No propongas otro índice.
 - Si los provisorios superan la cuota definitiva, decí por qué con un hecho del caso; si no hay ninguno, avisalo en faltantes.
 - La demanda la hace el progenitor en representación del hijo (art. 661, inc. a): decilo en la presentación.
+- Si la cuota se pide desde la mediación o una intimación y el caso no dice que se hizo, pedila «desde la presentación del formulario de mediación o, si no la hubo, desde la demanda», con el nombre que corresponda.
+- Las costas, en una oración simple: las paga el demandado, porque si salieran de la cuota el hijo recibiría menos de lo que necesita.
 - La otra parte es quien mejor puede probar lo que gana: pedí, con el art. 710, que acompañe los papeles de su actividad y sus ingresos, además de los informes.`;
 
 const REEMBOLSO = `Reembolso de lo gastado en el hijo.
 - Lo reclama el progenitor que pagó, por derecho propio y no en representación del hijo. Pedilo solo si los hechos muestran que pagó esos gastos desde la separación; si no surge, no lo pidas y avisalo en faltantes con «Confirmá: ».
-- Es solo la parte del otro, desde la separación hasta la demanda de alimentos o la intimación fehaciente, menos lo que pagó. Mostrá la cuenta que trae el caso, o poné [completar: cuenta del reembolso].`;
+- Es solo la parte del otro, desde la separación hasta la demanda de alimentos o la intimación fehaciente, menos lo que pagó. Mostrá la cuenta que trae el caso, o poné [completar: cuenta del reembolso]. Los importes se copian como vienen; si se pide una suma redondeada, decilo al lado: «que se redondea en».
+- ${SEGUN_LA_PRUEBA}`;
 
-const SOLO_ALIMENTOS = `Los alimentos van solos en este escrito, porque no se acumulan a otra pretensión (art. 543). Decilo en una oración, junto con el trámite que corresponde, y que lo demás se reclama por separado sin renunciar a nada. No hagas pedidos sobre la vivienda, la compensación ni ningún otro reclamo, tampoco provisorios. En los hechos contá solo lo que sirve a los alimentos.`;
+const SOLO_ALIMENTOS = `Los alimentos van solos en este escrito, porque no se acumulan a otra pretensión (art. 543). Decilo en una oración, junto con el trámite que corresponde, y que lo demás se reclama por separado sin renunciar a nada. No pidas el uso de la vivienda, la compensación ni ningún otro reclamo, tampoco provisorios. En los hechos contá solo lo que sirve a los alimentos.`;
 const SIN_REEMBOLSO = `El reembolso de lo gastado antes de la cuota no se pide acá: es un crédito del progenitor por derecho propio (art. 669) y va en el otro escrito. Acá pedí la cuota desde la fecha que corresponda.`;
 const ALIMENTOS_APARTE = `Los alimentos del hijo van en otra demanda, porque no se acumulan a otra pretensión (art. 543). Acá no pidas la cuota, los provisorios ni las litisexpensas, y no ofrezcas prueba que sirva solo para eso. Alcanza con una oración que diga que se reclaman por separado.`;
 

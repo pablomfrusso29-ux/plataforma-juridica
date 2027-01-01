@@ -31,7 +31,8 @@ import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
 import { bloqueDeEstrategia, reclamosAparte, reclamosDelEscrito } from '../_shared/estrategia-del-escrito.ts';
 import { avisoDeNormasDeBase, bloqueDeNormasDeBase, normasDeBase, type NormaDeBase } from '../_shared/normas-de-base.ts';
 import { articulosDeCautelar, bloqueDeFamilia } from '../_shared/demanda-de-familia.ts';
-import { bloqueDeFallos } from '../_shared/fallos-a-favor.ts';
+import { bloqueDeFallos, EMPIEZA_LO_RESUELTO, loResuelto, paginaDeLaCita, type Resuelto } from '../_shared/fallos-a-favor.ts';
+import { ARTICULO_DE_HABILITACION, bloqueDeFeria } from '../_shared/feria.ts';
 import { bloqueDeDefensas, llevaDefensas } from '../_shared/defensas.ts';
 import { MODELO_DE_ESCRITOS } from '../_shared/modelo-de-escritos.ts';
 import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
@@ -403,7 +404,7 @@ Reglas que no se negocian:
 - Si hay <respuestas_del_abogado>, son hechos averiguados después de la consulta: valen más que el relato si se contradicen. Lo que dijo el cliente se afirma como su versión; lo que contó otra persona no va como un hecho probado.
 - Si hay <revision_del_abogado>, es lo último que resolvió y manda sobre todo lo demás, también sobre el cuadro de la demanda. Lo que figura SIN DECIDIR no se afirma, no se niega y no se usa como argumento: va una marca, por ejemplo [completar: si la empresa recibió los telegramas, y cuándo].
 - Lo que nadie sabe no se afirma. Si una respuesta dice «no se pudo saber», o un hecho que favorece al cliente no surge del relato, de una respuesta ni de un documento, no lo escribas como ocurrido ni digas que se acompaña su prueba: poné la marca en lugar del hecho, y en faltantes explicá qué se pierde si no se prueba. Lo que el cliente sostuvo en una carta se cuenta como lo que dijo en esa carta. Vale para todo el escrito, también para las defensas, la buena fe y el cierre.
-- La marca reemplaza al hecho, nunca lo acompaña: si al borrarla queda una frase que lo da por ocurrido, está mal escrita. Mal: «El aviso fue dado en tiempo y forma [completar: confirmar la constancia]». Bien: «[completar: fecha y medio del aviso, si se dio y hay constancia]». Ninguna marca empieza con «confirmar» o «verificar»: lo que hay que confirmar va en faltantes.
+- La marca reemplaza al hecho, nunca lo acompaña: si al borrarla queda una frase que lo da por ocurrido, está mal escrita. Mal: «El aviso fue dado en tiempo y forma [completar: confirmar la constancia]». Bien: «[completar: fecha y medio del aviso, si se dio y hay constancia]». Vale igual para los pasos previos al juicio, como la mediación, una intimación o un reclamo administrativo: si el caso no dice que se hizo, no digas que se presentó, que terminó ni que se acompaña su constancia. Mal: «El formulario fue presentado el [completar: fecha]». Bien: «[completar: si se hizo la mediación, cuándo se presentó el formulario y cómo terminó]». Ninguna marca empieza con «confirmar» o «verificar»: lo que hay que confirmar va en faltantes.
 - Si el cliente dice que algo se hizo, pero de palabra o sin constancia, contá solo que se hizo, sin sumarle fecha, plazo, forma ni respaldo que nadie dijo («en tiempo y forma», «debidamente», «según surge de los recibos»), y avisá en faltantes que no hay constancia. Que se haya pagado, depositado, entregado o avisado algo no se deduce de que correspondía hacerlo.
 - En la prueba documental van solo los documentos del caso que te paso, los de <papeles_recibidos> y los que una respuesta dice que el cliente tiene. Los que habría que buscar no se ofrecen como si estuvieran: cada uno va entero en su marca, por ejemplo [completar: constancia de los aportes, si existe]. Que una respuesta diga que algo se hizo no quiere decir que haya una constancia: no escribas «según la constancia que acompaño».
 - Los de <papeles_recibidos> se ofrecen como acompañados, nombrados por lo que son y sin marca ni «si existe»: «partida de nacimiento del hijo», «recibos de sueldo de los últimos meses de ese trabajo». Van solo los que sirven a este escrito. Si el renglón es tan general que no dice qué papel es («cualquier papel sobre…»), va una marca que pida solo cuál es. No digas en faltantes que falta conseguir alguno de ellos ni que no hay documentos: si hace falta, avisá que la app no los leyó y que hay que controlar qué dicen.
@@ -464,19 +465,21 @@ function citaEnEscrito(f: { cita: string; titulo: string; pagina: number | null 
 
 function resolverCitas(
   texto: string,
-  fuentes: { id: string; cita: string; titulo: string; pagina: number | null }[],
+  fuentes: { id: string; clase: string; cita: string; titulo: string; pagina: number | null; resuelto?: Resuelto | null }[],
 ): { texto: string; usadas: string[]; desconocidas: string[] } {
   const usadas = new Set<string>();
   const desconocidas: string[] = [];
   const salida = texto
-    .replace(/\[\[\s*F(\d+)\s*\]\]/gi, (_m, n: string) => {
+    .replace(/\[\[\s*F(\d+)(?:[\s,:]*(?:p(?:[áa]g)?\.?\s*(\d+)|(sin p[áa]gina)))?\s*\]\]/gi, (_m, n: string, pagina: string | undefined, sin: string | undefined, lugar: number) => {
       const f = fuentes[Number(n) - 1];
       if (!f) {
         desconocidas.push(`F${n}`);
         return '[completar: cita]';
       }
       usadas.add(f.id);
-      return `(${citaEnEscrito(f)})`;
+      if (f.clase !== 'Fallos') return `(${citaEnEscrito(f)})`;
+      const donde = paginaDeLaCita(f, sin ? 0 : pagina ? Number(pagina) : null, texto.slice(Math.max(0, lugar - 900), lugar));
+      return `(${[(f.cita || f.titulo).trim(), donde].filter(Boolean).join(', ')})`;
     })
     .replace(/https?:\/\/\S+/gi, '');
   return { texto: salida, usadas: [...usadas], desconocidas };
@@ -523,6 +526,8 @@ type Fuente = {
   texto?: string | null;
   /** Desde cuándo rige el texto, si cambió. */
   vigencia?: string;
+  /** De un fallo: qué resolvió y en qué página. */
+  resuelto?: Resuelto | null;
   /** Artículo de la guía que todavía no es fuente del problema. */
   articulo?: ArticuloBiblioteca;
   /** Lo mismo, si es del Código Civil y Comercial. */
@@ -573,6 +578,26 @@ async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], deConvenio:
         articulo: a,
       };
     });
+}
+
+/** En qué página resuelve cada fallo y qué dice ahí. Si no se puede leer, el escrito sale igual. */
+async function resueltosDe(admin: SupabaseClient, ids: string[]): Promise<Map<string, Resuelto>> {
+  if (!ids.length) return new Map();
+  const de = () => admin.from('fallos_todos_paginas');
+  const [hojas, todas] = await Promise.all([
+    de().select('fallo_id, pagina, texto').in('fallo_id', ids).filter('texto', 'match', EMPIEZA_LO_RESUELTO).order('pagina', { ascending: false }).limit(200),
+    de().select('fallo_id, pagina').in('fallo_id', ids).order('pagina', { ascending: false }).limit(1000),
+  ]);
+  if (hojas.error ?? todas.error) {
+    console.error('resueltosDe', (hojas.error ?? todas.error)!.message);
+    return new Map();
+  }
+  return new Map(
+    ids.flatMap((id): [string, Resuelto][] => {
+      const r = loResuelto(hojas.data!.filter((h) => h.fallo_id === id), todas.data!.find((h) => h.fallo_id === id)?.pagina ?? 0);
+      return r ? [[id, r]] : [];
+    }),
+  );
 }
 
 /** Las normas de base de cada reclamo que no están entre las fuentes ni las descartó el abogado. */
@@ -730,8 +755,10 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       ccyc: elegidas.flatMap((f) => (/^ccyc:\d+$/.test(f.clave ?? '') ? [Number(f.fuente_id)] : [])),
     };
     const deBase = normasDeBase(reclamo);
+    const feria = e.tipo === 'demanda' ? bloqueDeFeria(String(e.created_at).slice(0, 10)) : '';
+    const resueltos = await resueltosDe(admin, elegidas.flatMap((f) => (f.clase === 'Fallos' && f.fuente_id ? [f.fuente_id] : [])));
     const vigencias = await vigenciasDe(admin, elegidas.flatMap((f) => (f.clase === 'Normativa' && f.fuente_id ? [f.fuente_id] : [])));
-    const lista: Fuente[] = [...elegidas.map((f) => ({ ...f, vigencia: vigencias.get(f.fuente_id ?? '') })), ...(await articulosDeGuia(admin, guias, deConvenio, e.tipo, jurisdiccion, conTasa ? ARTICULOS_DE_TASA : [], articulosDeCautelar(reclamo, jurisdiccion), new Set(fuentes.map((f) => f.fuente_id)))), ...(await articulosDeBase(admin, deBase, new Set(fuentes.map((f) => f.clave))))];
+    const lista: Fuente[] = [...elegidas.map((f) => ({ ...f, vigencia: vigencias.get(f.fuente_id ?? ''), resuelto: resueltos.get(f.fuente_id ?? '') })), ...(await articulosDeGuia(admin, guias, deConvenio, e.tipo, jurisdiccion, conTasa ? ARTICULOS_DE_TASA : [], [...articulosDeCautelar(reclamo, jurisdiccion), ...(feria && jurisdiccion === 'tdf' ? [ARTICULO_DE_HABILITACION] : [])], new Set(fuentes.map((f) => f.fuente_id)))), ...(await articulosDeBase(admin, deBase, new Set(fuentes.map((f) => f.clave))))];
     const ultima = Math.max(0, ...fuentes.map((f) => f.orden ?? 0));
 
     const plazo = p.plazo_sugerido as { motivo: string | null; de_fondo?: unknown } | null;
@@ -774,6 +801,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       bloqueDeFamilia(reclamo, { aparte: reclamosAparte(e.indicaciones), jurisdiccion }),
       // Los cortos no llevan fallos, y si el abogado eligió no citarlos, tampoco.
       /petitorio/i.test(tipo.estructura) && !/^No cites ni nombres fallos/m.test(e.indicaciones ?? '') && bloqueDeFallos(lista, reclamos, jurisdiccion, (f) => `[[F${lista.indexOf(f) + 1}]]`),
+      feria,
       conTasa && BLOQUE_DE_TASA,
       tipo.reglas && `<reglas_de_este_escrito>\n${tipo.reglas}\n</reglas_de_este_escrito>`,
       indicaciones && `<indicaciones_del_abogado>\n${indicaciones}\n</indicaciones_del_abogado>`,
@@ -786,7 +814,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
         lista
           .map(
             (f, i) =>
-              `[F${i + 1}] (${f.clase}, ${f.posicion}) ${citaEnEscrito(f)}${f.vigencia ? `\n${f.vigencia}` : ''}\nPor qué aplica: ${f.por_que}${f.pasaje ? `\nPasaje verificado: «${f.pasaje}»` : ''}${(f.regla || f.texto) && !f.pasaje ? `\nQué dice: ${recortar(f.regla || f.texto, f.regla && !f.articulo ? 600 : f.clave?.startsWith('ccyc:') ? LARGO_CCYC : LARGO_ARTICULO)}` : ''}`,
+              `[F${i + 1}] (${f.clase}, ${f.posicion}) ${citaEnEscrito(f)}${f.vigencia ? `\n${f.vigencia}` : ''}\nPor qué aplica: ${f.por_que}${f.pasaje ? `\nPasaje verificado: «${f.pasaje}»` : ''}${f.resuelto ? `\nCómo terminó (p. ${f.resuelto.pagina}): «${f.resuelto.texto}»` : ''}${(f.regla || f.texto) && !f.pasaje ? `\nQué dice: ${recortar(f.regla || f.texto, f.regla && !f.articulo ? 600 : f.clave?.startsWith('ccyc:') ? LARGO_CCYC : LARGO_ARTICULO)}` : ''}`,
           )
           .join('\n\n') || '(no hay fuentes en el tablero)'
       }\n</fuentes>`,

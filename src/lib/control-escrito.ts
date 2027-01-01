@@ -1,6 +1,7 @@
 // Lo que la app controla de un escrito antes de que el abogado lo firme. Son
 // reglas fijas sobre el texto: avisan qué mirar y no cambian nada. Que no haya
 // avisos no quiere decir que el escrito esté bien.
+import { feriaJudicial } from './plazos/calendario';
 import { pendientesDelTexto } from './escritos/completar';
 import { leerNumero, pesos, type Liquidacion } from './liquidacion';
 import type { DatosDelEscrito } from './escritos/completar';
@@ -145,11 +146,11 @@ function distintoDeLaFicha(texto: string, cliente: Caso['cliente']): string[] {
 const MONTO = String.raw`\$? ?(\d[\d.]{3,}\d(?:,\d{1,2})?)`;
 const COMPENSACION = new RegExp(String.raw`compensacion economica de ${MONTO}`);
 const CUOTA = new RegExp(String.raw`cuota alimentaria(?! provisoria)[^.\n]{0,60}? de ${MONTO}`);
-const GASTO = new RegExp(String.raw`(?:costo|gastos?) mensual(?:es)?[^.\n]{0,80}?\$ ?(\d[\d.]{3,}\d)`);
+const GASTO = new RegExp(String.raw`(?:costo|gastos?) mensual(?:es)?(?:(?!ingreso)[^.\n]){0,80}?\$ ?(\d[\d.]{3,}\d)`);
 const SIN_FORMATO = /\b(?:compensacion|cuota|suma|monto|importe|indemnizacion)\b[^.\n]{0,60}? de (\d{5,})\b/g;
 
 const PROVISORIOS = new RegExp(String.raw`(?:alimentos|cuota)(?: alimentaria)? provisori[oa]s?[^.\n]{0,40}? (?:por|en|de) ${MONTO}`);
-const GASTO_DEL_MES = /\bgast(?:o|os|an|amos)\b[^.\n$]{0,80}?\$ ?(\d[\d.]{3,}\d)(?: por mes| mensuales| al mes)/;
+const GASTO_DEL_MES = /\bgast(?:o|os|an|amos)\b(?:(?!ingreso)[^.\n$]){0,80}?\$ ?(\d[\d.]{3,}\d)(?: por mes| mensuales| al mes)/;
 const REEMBOLSO = new RegExp(String.raw`reembols[^.\n]{0,160}?\$ ?(\d[\d.]{3,}\d)`);
 
 /** El reembolso es la parte del otro en lo gastado desde el cese: no puede pasar el gasto entero de esos meses. */
@@ -162,10 +163,10 @@ function reembolsoDeMas(todo: string, gasto: number | null, hoy: string): string
   return [`El reembolso que pide (${pesos(reembolso)}) supera todo el gasto desde la separación: ${cuantos(meses, 'mes', 'meses')} a ${pesos(gasto)} son ${pesos(gasto * meses)}, y de ahí va solo la parte del otro, sin lo que ya pagó.`];
 }
 
-const HAY_CUENTA = /\bcalcul|\bmultiplic|a razon de|equivale|\bsurge de (?:sumar|aplicar|la diferencia)|\bresulta de (?:sumar|aplicar|la diferencia)|\bcanasta|salarios? minimo|\bpor cada\b|\bsueldos? de\b/;
+const HAY_CUENTA = /\bcalcul|\bla cuenta\b|\bmultiplic|a razon de|equivale|\bsurge de (?:sumar|aplicar|la diferencia)|\bresulta de (?:sumar|aplicar|la diferencia)|\bcanasta|salarios? minimo|\bpor cada\b|\bsueldos? de\b/;
 
 function compensacionSinCuenta(texto: string, compensacion: number | null): string[] {
-  const capitulo = capituloDe(texto, /compensacion economica/);
+  const capitulo = capitulosDe(texto, /\bcompensacion\b/);
   if (!compensacion || !capitulo || HAY_CUENTA.test(llano(capitulo))) return [];
   return [`Pide ${pesos(compensacion)} de compensación económica y no explica de dónde sale: mostrá la cuenta o las pautas que usaste (CCyC, art. 525 entre convivientes, art. 442 entre cónyuges).`];
 }
@@ -217,6 +218,18 @@ function capituloDe(texto: string, nombre: RegExp): string | null {
   return lineas.slice(i + 1, fin < 0 ? undefined : fin).join('\n');
 }
 
+/** Lo mismo, si hay más de uno: el monto de la compensación suele ir en su propio capítulo. */
+function capitulosDe(texto: string, nombre: RegExp): string | null {
+  const lineas = texto.split('\n');
+  const van: string[] = [];
+  let adentro = false;
+  lineas.forEach((l, n) => {
+    if (n > 0 && esCapitulo(l)) adentro = nombre.test(llano(l));
+    else if (adentro) van.push(l);
+  });
+  return van.length ? van.join('\n') : null;
+}
+
 const PEDIDOS: [string, RegExp][] = [
   ['El pedido de litisexpensas', /litis ?expensas|expensas del pleito/],
   ['El pedido de alimentos provisorios', /(alimentos|cuota)( alimentaria)? provi(sori|sional)/],
@@ -224,7 +237,8 @@ const PEDIDOS: [string, RegExp][] = [
   ['El uso de la vivienda', /\b(uso|atribu\w+)\b[^.;\n]{0,60}\b(vivienda|casa|hogar)\b/],
   ['El pedido de que no se venda el inmueble', /\benajen|prohibicion de (innovar|vender)/],
   // Se la puede llamar por su nombre propio: un embargo o una prohibición de innovar también son cautelares.
-  ['El pedido de la medida cautelar', /\bcautelar|embargo preventivo|prohibicion de (innovar|contratar)|anotacion de(l)? litis/],
+  ['El pedido de la medida cautelar', /\bcautelar|embargo preventivo|prohibicion de (innovar|contratar)|anot\w+ (de )?(la )?litis/],
+  ['La habilitación de la feria', /habilit\w+[^.;\n]{0,40}\bferia/],
   ['El reembolso de gastos', /\breembols/],
 ];
 
@@ -286,7 +300,7 @@ const POR_SU_CUENTA = /\b(taller|comercio|negocio|empresa|local|estudio|consulto
 const FACTURA_O_GANA = /facturacion o ganancia|\b(ganancia|ingresos?|utilidad|resultado|importe|suma)s? (net[oa]s?|brut[oa]s?|limpi[oa]s?)|descontados los (gastos|costos)|de ganancia|le quedan?|de facturacion|factura (unos|alrededor|cerca|mas|\$)/;
 const CON_INDICE = /\bindice\b|\bipc\b|\bripte\b|salario minimo|canasta de crianza/;
 const EN_PORCENTAJE = /\d ?%\)? de (todos )?(los |sus |el |su )?(ingresos|haberes|sueldo|remuneracion)/;
-const COMO_EMPEZO = /(al (inicio|comienzo|empezar|iniciar)|cuando (empez|comenz|inici)|antes de (la union|la convivencia|convivir|casar|mudar))/;
+const COMO_EMPEZO = /(punto de partida|al (inicio|comienzo|empezar|iniciar)|cuando (empez|comenz|inici)|antes de (la union|la convivencia|convivir|casar|mudar))/;
 const SITUACION_PROPIA = /\b(mi|mis|me|yo|tenia|trabajaba|ganaba|cobraba|contaba con)\b/;
 
 /** Lo que pide el objeto, sin lo que dice que va por separado. */
@@ -306,7 +320,7 @@ function puntosFlojosDeFamilia(texto: string): string[] {
 
   if (alimentos && (compensacion || vivienda)) avisos.push('Junta los alimentos con otros reclamos, y el art. 543 del CCyC dice que no se acumulan a otra pretensión. Conviene presentarlos en una demanda aparte: al redactar de nuevo desde «Evaluar», la app arma las dos.');
   if (compensacion) {
-    const capitulo = llano(capituloDe(texto, /compensacion economica/) ?? '');
+    const capitulo = llano(capitulosDe(texto, /\bcompensacion\b/) ?? '');
     const propia = capitulo.split(/[.;](?=\s|$)|\n/).some((x) => COMO_EMPEZO.test(x) && SITUACION_PROPIA.test(x) && !/demandad|del otro|\bsu situacion/.test(x));
     if (capitulo && !propia) avisos.push('En la compensación económica, contá primero cómo estaba tu cliente al empezar la unión (trabajo, ingreso, bienes) y cómo quedó. Que la otra parte tenga más no alcanza: hay que mostrar el empeoramiento propio.');
   }
@@ -321,10 +335,11 @@ function puntosFlojosDeFamilia(texto: string): string[] {
     if (cuota && gasto && cuota < gasto && !/diferencia entre|la diferencia (la|lo|queda|es|corresponde)|el resto (del gasto|lo|queda)|lo restante|queda a mi cargo|(cubro|afronto|aporto) (yo )?(el resto|lo demas|la diferencia)/.test(todo)) {
       avisos.push(`Pide ${pesos(cuota)} de cuota y denuncia un gasto de ${pesos(gasto)}: explicá quién cubre la diferencia.`);
     }
-    const casaDelOtro = frases.some((x) => /\b(casa|vivienda|inmueble)\b/.test(x) && /(a su (exclusivo )?nombre|a nombre (exclusivo |solo )?del? (demandad|otro|padre|progenitor)|su titular es|es titular|titularidad (exclusiva )?del)/.test(x) && /viv(o|imos|e|en)\b|habit|hogar|familiar/.test(x));
+    const casaDelOtro = frases.some((x) => /\b(casa|vivienda|inmueble)\b/.test(x) && /(a su (exclusivo )?nombre|a nombre (exclusivo |solo )?del? (demandad|otro|padre|progenitor)|su titular es|es titular|titularidad (exclusiva )?del)/.test(x) && /viv(o|imos|e|en)\b|permanec|habit|hogar|familiar/.test(x));
     if (casaDelOtro && gasto && !frases.some((x) => /\b(vivienda|habitacion|casa|alquiler)\b/.test(x) && /(inclu(ye|yen|ido|ida)|sin contar|aparte|no comprende|comprende|en especie)/.test(x))) {
       avisos.push('El hijo vive en una casa de la otra parte, que puede decir que ya aporta la vivienda. Aclará si el gasto que denunciás la incluye, y que la cuota en dinero es para lo demás.');
     }
+    if (casaDelOtro && !/\bsi\b[^.\n]{0,60}\b(dej|mud|desocup|abandon|perd|irse|irnos)/.test(todo)) avisos.push('El hijo vive en una casa de la otra parte y no dice qué pasa con la cuota si tiene que dejarla: pedí que en ese caso se ajuste para cubrir la vivienda.');
     const denuncia = frases.some((x) => /\bingresos?\b/.test(x) && /\$ ?\d[\d.]{5,}/.test(x) && !/\bmis? ingresos\b/.test(x));
     if (denuncia && POR_SU_CUENTA.test(todo) && !FACTURA_O_GANA.test(todo)) avisos.push('Aclará si los ingresos que le atribuís a la otra parte son lo que factura o lo que le queda. Si trabaja por su cuenta, es lo primero que va a discutir.');
     const deLaCuota = frases.filter((x) => /cuota|alimentos|actuali[zc]/.test(x));
@@ -385,6 +400,36 @@ function testigosDeMas(texto: string, todo: string): string[] {
   return [`El juicio de alimentos admite hasta tres testigos (Ley 147, art. 587.1)${ofrece}. ${que}`];
 }
 
+// --- Medidas urgentes en feria, montos abiertos y pasos previos ------------------------
+
+const URGENTE = /\bcautelar|medidas? (provisional|urgente)|prohibicion de (innovar|contratar)|(alimentos|cuota)( alimentaria)? provi(sori|sional)|uso provisorio/;
+const HABILITA_FERIA = /habilit\w+[^.;\n]{0,40}\bferia|\bferia\b[^.;\n]{0,40}habilit/;
+
+/** Pide algo que no puede esperar, hoy es feria y no pide que se habilite. */
+function sinHabilitarFeria(texto: string, todo: string, hoy: string): string[] {
+  const esFeria = EN_TIERRA_DEL_FUEGO.test(todo) ? !!feriaJudicial(hoy) : hoy.slice(5, 7) === '01';
+  const objeto = llano(capituloDe(texto, /\bobjeto\b/) ?? '');
+  if (!esFeria || !URGENTE.test(objeto) || HABILITA_FERIA.test(todo)) return [];
+  return ['Hoy es feria judicial y el escrito pide medidas urgentes sin pedir que se habilite la feria. Si lo vas a presentar ahora, sumalo al objeto y al petitorio, con lo que se pierde si se espera.'];
+}
+
+const SEGUN_LA_PRUEBA = /\ben mas o( en)? menos\b|\blo que (en definitiva )?resulte de la prueba/;
+
+/** Con la fórmula en un solo lugar, el importe del petitorio puede leerse como un tope. */
+function montoSinAbrir(texto: string): string[] {
+  const lugares: [string, string | null][] = [['en el objeto', capituloDe(texto, /\bobjeto\b/)], ['en el petitorio', capituloDe(texto, /\bpetitorio\b|\bpetitum\b/)]];
+  if (!SEGUN_LA_PRUEBA.test(llano(texto))) return [];
+  const faltan = lugares.flatMap(([donde, t]) => (t && /\$ ?\d/.test(t) && !SEGUN_LA_PRUEBA.test(llano(t)) ? [donde] : []));
+  return faltan.length ? [`Pide el monto «o lo que en más o en menos resulte de la prueba», pero no lo dice ${faltan.join(' ni ')}: sumalo donde está el importe, para que no se lea como un tope.`] : [];
+}
+
+const PASO_POR_HECHO = /\b(fue presentad|se presento|presente|concluyo|se cerro|finalizo|fracaso|fue intimad|se intimo|intime)\w*[^.\n[\]]{0,60}\[completar: [^\]]*\b(mediacion|formulario|intimacion|carta documento|reclamo administrativo)\b/;
+
+/** Da por hecha la mediación, o una intimación, con la fecha en blanco. */
+function pasoPrevioSinDato(todo: string): string[] {
+  return PASO_POR_HECHO.test(todo) ? ['Da por hecha la mediación o la intimación, pero le falta la fecha o el resultado. Si todavía no se hizo, cambiá la frase entera, no solo la marca.'] : [];
+}
+
 export function controlarEscrito(texto: string, { problema, tipo, hoy, egreso, liquidacion, cliente }: Caso): string[] {
   const llanoEntero = llano(texto);
   const avisos: string[] = [
@@ -392,7 +437,7 @@ export function controlarEscrito(texto: string, { problema, tipo, hoy, egreso, l
     ...distintoDeLaFicha(texto, cliente),
     ...duracionesQueNoCierran(texto).map(avisoDeDuracion),
     ...importesParaRevisar(texto, llanoEntero, hoy),
-    ...(tipo === 'demanda' ? [...pedidosSueltos(texto), ...testigosDeMas(texto, llanoEntero), ...aportesProvinciales(llanoEntero), ...tasaDeLaCompensacion(texto, llanoEntero), ...puntosFlojosDeFamilia(texto)] : []),
+    ...(tipo === 'demanda' ? [...pedidosSueltos(texto), ...testigosDeMas(texto, llanoEntero), ...aportesProvinciales(llanoEntero), ...tasaDeLaCompensacion(texto, llanoEntero), ...sinHabilitarFeria(texto, llanoEntero, hoy), ...montoSinAbrir(texto), ...pasoPrevioSinDato(llanoEntero), ...puntosFlojosDeFamilia(texto)] : []),
     ...(JUEZ_REPETIDO.test(llanoEntero) ? ['El encabezado nombra al juez dos veces: dejá una sola.'] : []),
   ];
   const normas = pendientesDelTexto(texto).filter((x) => ES_NORMA.test(llano(x)));
