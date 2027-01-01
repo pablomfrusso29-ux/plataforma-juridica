@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { bloqueDeFamilia } from '../../supabase/functions/_shared/demanda-de-familia';
+import { bloqueDeFeria } from '../../supabase/functions/_shared/feria';
 import { controlarEscrito } from './control-escrito';
 
 const caso = {
@@ -91,4 +92,47 @@ test('avisa si la casa es de la otra parte y no se pide que no la venda durante 
 
 test('un reclamo que no está en el objeto no se controla', () => {
   assert.deepEqual(marcados(demanda({ objeto: 'una cuota alimentaria', compensacion: 'Nada.', vivienda: 'Nada.' })), []);
+});
+
+// --- Feria, monto abierto, mediación y vivienda. Caso inventado. ---
+
+const conMontos = (objeto: string, petitorio: string, medio = '') =>
+  `PROMUEVE DEMANDA\n\nI. OBJETO\n\n${objeto}\n\nII. HECHOS\n\nVivo en Ushuaia. ${medio}\n\nIII. PETITORIO\n\n${petitorio}`;
+const avisa = (t: string, hoy = '2027-01-05') => controlarEscrito(t, { problema: { materia: 'Familia' }, tipo: 'demanda', hoy }).join('\n');
+
+test('en feria, lo urgente lleva el pedido de habilitación', () => {
+  const t = conMontos('Pido una medida cautelar.', 'Dicte la medida cautelar.');
+  assert.match(avisa(t), /Hoy es feria judicial/);
+  assert.doesNotMatch(avisa(t, '2027-03-05'), /feria/);
+  const pide = 'Pido una medida cautelar y que se habilite la feria judicial.';
+  assert.doesNotMatch(avisa(conMontos(pide, pide)), /feria/);
+  assert.match(avisa(conMontos(pide, 'Dicte la medida cautelar.')), /habilitación de la feria.*falta en el petitorio/);
+  assert.match(bloqueDeFeria('2027-01-05'), /feria judicial de enero/);
+  assert.match(bloqueDeFeria('2027-07-15'), /coincidieran con ella/);
+  assert.equal(bloqueDeFeria('2027-04-10'), '');
+});
+
+test('«en más o en menos» va también en el objeto y en el petitorio', () => {
+  const formula = 'Pido $5.000.000, o lo que en más o en menos resulte de la prueba.';
+  assert.match(avisa(conMontos('Pido $5.000.000.', 'Condene a pagar $5.000.000.', formula)), /no lo dice en el objeto ni en el petitorio/);
+  assert.match(avisa(conMontos(formula, 'Condene a pagar $5.000.000.', formula)), /no lo dice en el petitorio/);
+  assert.doesNotMatch(avisa(conMontos(formula, formula, formula)), /tope/);
+});
+
+test('la mediación no se da por hecha con la fecha en blanco', () => {
+  const mal = 'El formulario fue presentado el [completar: fecha de presentación del formulario de mediación].';
+  assert.match(avisa(conMontos('x', 'x', mal)), /Da por hecha la mediación/);
+  assert.doesNotMatch(avisa(conMontos('x', 'x', '[completar: si se hizo la mediación, cuándo se presentó el formulario y cómo terminó].')), /Da por hecha/);
+});
+
+test('si el hijo vive en la casa del otro, se dice qué pasa si tiene que dejarla', () => {
+  const casa = 'Mi hijo y yo vivimos en la casa familiar, que está a nombre del demandado.';
+  const t = (m: string) => conMontos('Pido una cuota alimentaria.', 'Fije la cuota alimentaria.', m);
+  assert.match(avisa(t(casa)), /qué pasa con la cuota si tiene que dejarla/);
+  assert.doesNotMatch(avisa(t(`${casa} Si mi hijo tuviera que dejar esa casa, pido que la cuota se ajuste.`)), /tiene que dejarla/);
+});
+
+test('un ingreso no se toma como el gasto del hijo, y el monto puede ir en su propio capítulo', () => {
+  const t = `PROMUEVE DEMANDA\n\nI. OBJETO\n\nReclamo una compensación económica de $36.000.000 y el reembolso de $5.000.000.\n\nII. LA COMPENSACIÓN ECONÓMICA\n\nMi punto de partida era el de una empleada: tenía un ingreso propio. Nos separamos el 10/09/2026.\n\nIII. MONTO DE LA COMPENSACIÓN\n\nLa cuenta toma la diferencia de sueldos por 36 meses.\n\nIV. BENEFICIO\n\nNo puedo pagar los gastos del proceso: mi único ingreso es de $400.000 mensuales.\n\nV. PETITORIO\n\nCondene a pagar la compensación económica de $36.000.000 y el reembolso de $5.000.000.`;
+  assert.doesNotMatch(avisa(t), /supera todo el gasto|no explica de dónde sale|cómo estaba tu cliente/);
 });
