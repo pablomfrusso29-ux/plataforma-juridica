@@ -245,16 +245,20 @@ function compararFecha(a: string | null, b: string | null): number {
   return a < b ? 1 : -1;
 }
 
+/** El aviso lo escribe el servidor al final de «por qué aplica» (ver candidatasDeFallos). */
+const deOtraProvincia = (f: FuenteProblema) => f.clase === 'Fallos' && /Es un fallo de [^.:]+: orienta, no obliga\./.test(f.por_que ?? '');
+
 /**
  * Orden de cada clase: Normativa por jerarquía; Precedentes y Fallos por
- * fecha, lo más reciente arriba; Doctrina por obra.
+ * fecha, lo más reciente arriba; Doctrina por obra. En los Fallos van primero
+ * los que no son de otra provincia, que solo orientan.
  */
 export function ordenarFuentes(fuentes: FuenteProblema[], clase: ClaseFuente): FuenteProblema[] {
   const lista = [...fuentes];
   if (clase === 'Normativa') {
     lista.sort((a, b) => (a.jerarquia ?? 99) - (b.jerarquia ?? 99) || a.orden - b.orden);
   } else if (clase === 'Precedentes' || clase === 'Fallos') {
-    lista.sort((a, b) => compararFecha(a.fecha, b.fecha) || a.orden - b.orden);
+    lista.sort((a, b) => Number(deOtraProvincia(a)) - Number(deOtraProvincia(b)) || compararFecha(a.fecha, b.fecha) || a.orden - b.orden);
   } else {
     lista.sort((a, b) => a.titulo.localeCompare(b.titulo, 'es') || a.orden - b.orden);
   }
@@ -269,7 +273,7 @@ function trabajada(f: FuenteProblema): boolean {
 export type GrupoFuentes = { visibles: FuenteProblema[]; descartadas: FuenteProblema[] };
 
 /** Cuántas se muestran por clase: las que elige el servidor (12 normas) más las 8 que puede sumar la estrategia. */
-export const MAXIMO_POR_CLASE: Record<ClaseFuente, number> = { Normativa: 20, Precedentes: 5, Fallos: 10, Doctrina: 5 };
+export const MAXIMO_POR_CLASE: Record<ClaseFuente, number> = { Normativa: 20, Precedentes: 5, Fallos: 15, Doctrina: 5 };
 
 /** Agrupa las fuentes de un problema por clase, sin las que no tienen respaldo. */
 export function agruparPorClase(fuentes: FuenteProblema[], maximos = MAXIMO_POR_CLASE): Record<ClaseFuente, GrupoFuentes> {
