@@ -1,7 +1,7 @@
 ---
 materia: danos
 titulo: Daños y accidentes de tránsito en la Ciudad de Buenos Aires
-estado: borrador
+estado: vigente
 alias: danos y perjuicios, responsabilidad civil
 articulos: ley-nac-17454 5, 84, 330, 333, 338; ley-nac-26589 1, 2, 4, 5, 18, 20, 23, 28, 51; ley-nac-23898 2, 9, 13; ley-caba-2148 05-05-01, 06-01-10, 06-01-15, 06-02-02, 06-02-03, 06-07-02, 06-10-03, 06-10-07, 06-10-09; ley-nac-24449 41, 64; ley-nac-17418 109, 118
 ---

@@ -1,7 +1,7 @@
 ---
 materia: sucesion
 titulo: Sucesiones en la Ciudad de Buenos Aires
-estado: borrador
+estado: vigente
 alias: sucesi, sucesori
 articulos: ley-nac-17454 689, 690, 697, 698, 699, 700, 726; ley-nac-26589 5; ley-nac-23898 2, 3, 9
 ---

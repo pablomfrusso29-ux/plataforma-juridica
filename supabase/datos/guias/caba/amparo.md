@@ -1,7 +1,7 @@
 ---
 materia: amparo
 titulo: Amparo y cobertura de salud en la Ciudad de Buenos Aires
-estado: borrador
+estado: vigente
 alias: amparo, cobertura de salud, obra social, prepaga
 articulos: cp-caba 14; ley-caba-2145 2, 3, 4, 6, 7, 8, 9, 10, 14, 16, 19, 20, 21, 22, 23, 25; ley-caba-472 2, 3, 19, 28; ley-nac-16986 1, 2, 4, 8, 15; ley-nac-17454 321, 498; ley-nac-23661 38; ley-nac-26682 7; ley-nac-26589 5, 6; ley-nac-24901 1, 2, 9, 10, 11, 15, 16, 19, 34, 39; ley-nac-26061 3, 14
 ---

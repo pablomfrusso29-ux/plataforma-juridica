@@ -1,7 +1,7 @@
 ---
 materia: cobro
 titulo: Cobro de pesos y facturas impagas en la Ciudad de Buenos Aires
-estado: borrador
+estado: vigente
 alias: cobro de pesos, cobro de facturas
 articulos: ley-nac-17454 5, 84, 207, 330, 333, 338, 520, 523, 525, 531, 542; ley-nac-26589 1, 2, 4, 5, 6, 18, 20, 23, 28, 30, 51; ley-nac-23898 2, 9, 13
 ---

@@ -1,7 +1,7 @@
 ---
 materia: danos
 titulo: Daños y accidentes de tránsito en Mendoza
-estado: borrador
+estado: vigente
 alias: danos y perjuicios, responsabilidad civil
 articulos: ley-mza-9001 5, 6, 7, 95, 97, 156, 160; ley-mza-9388 2, 6, 25, 35, 37, 38; ley-mza-9024 36, 44, 45, 48, 60, 107; ley-mza-9041 1, 2; ley-mza-4362 305, 306, 312; ley-nac-17418 109, 118
 ---

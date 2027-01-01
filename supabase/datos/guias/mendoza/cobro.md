@@ -1,7 +1,7 @@
 ---
 materia: cobro
 titulo: Cobro de pesos y facturas impagas en Mendoza
-estado: borrador
+estado: vigente
 alias: cobro de pesos, cobro de facturas
 articulos: ley-mza-9001 5, 6, 112, 156, 160, 232, 233, 234, 235; ley-mza-9388 2, 6, 7, 25, 35, 37, 38; ley-mza-9041 1, 2; ley-mza-4362 305, 306, 312
 ---

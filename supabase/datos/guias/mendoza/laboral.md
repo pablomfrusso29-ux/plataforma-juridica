@@ -1,7 +1,7 @@
 ---
 materia: laboral
 titulo: Despido y registración en el empleo privado en Mendoza
-estado: borrador
+estado: vigente
 alias: laboral, despido, contrato de trabajo, derecho del trabajo
 articulos: ley-mza-2144 1, 2, 4, 21, 23, 32, 43, 45, 46, 47, 48, 51, 55, 82, 85, 88, 91, 108; ley-mza-8990 2, 4, 10, 15, 16, 17, 20; ley-mza-9041 1, 2; ley-mza-4362 305, 312
 ---

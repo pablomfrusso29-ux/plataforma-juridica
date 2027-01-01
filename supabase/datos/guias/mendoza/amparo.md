@@ -1,7 +1,7 @@
 ---
 materia: amparo
 titulo: Amparo y cobertura de salud en Mendoza
-estado: borrador
+estado: vigente
 alias: amparo, cobertura de salud, obra social, prepaga
 articulos: ley-mza-9001 5, 60, 112, 219, 220, 221, 222; ley-mza-8373 1, 2; ley-mza-4373 2, 4, 16, 40; ley-mza-9388 6; ley-nac-24901 1, 2, 9, 10, 11, 15, 16, 19, 34, 39; ley-nac-26061 3, 14
 ---

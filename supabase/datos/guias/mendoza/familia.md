@@ -1,7 +1,7 @@
 ---
 materia: familia
 titulo: Divorcio y alimentos en Mendoza
-estado: borrador
+estado: vigente
 alias: familia, alimento, alimentari, divorci
 articulos: ley-mza-9120 4, 13, 14, 15, 16, 23, 25, 35, 38, 49, 63, 144, 145, 148, 151, 152, 158, 159, 160, 161, 162, 163, 164, 165, 166, 169, 171, 172, 173, 174, 175, 176; ley-mza-9388 6; ley-mza-4362 305, 312; ley-nac-13944 1, 2, 002-bis, 3
 ---

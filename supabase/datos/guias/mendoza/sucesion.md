@@ -1,7 +1,7 @@
 ---
 materia: sucesion
 titulo: Sucesiones en Mendoza
-estado: borrador
+estado: vigente
 alias: sucesi, sucesori
 articulos: ley-mza-9001 5, 72, 323, 324, 325, 326, 327, 328, 330, 331, 332, 350; ley-mza-9388 6; ley-mza-4362 305, 306
 ---

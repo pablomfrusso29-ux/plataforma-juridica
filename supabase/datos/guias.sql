@@ -942,7 +942,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Ley 26.589, mediación: https://www.argentina.gob.ar/normativa/nacional/ley-26589-166999/actualizacion
 - Ley 23.898, tasa de justicia: https://www.argentina.gob.ar/normativa/nacional/ley-23898-298/actualizacion
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -1027,7 +1027,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Ley 23.637, competencia de los juzgados civiles y comerciales: https://www.argentina.gob.ar/normativa/nacional/ley-23637-36/texto
 - Efectos del fallo «Levinas», elDial: https://novedades.eldial.com/2026/06/fallo-levinas-efectos-posteriores.html
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -1121,7 +1121,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Ley 17.418: https://www.argentina.gob.ar/normativa/nacional/ley-17418-39520/actualizacion
 - Efectos del fallo «Levinas», elDial: https://novedades.eldial.com/2026/06/fallo-levinas-efectos-posteriores.html
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -1220,7 +1220,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Efectos del fallo «Levinas», elDial: https://novedades.eldial.com/2026/06/fallo-levinas-efectos-posteriores.html
 - Ley nacional 13.944: https://www.argentina.gob.ar/normativa/nacional/ley-13944-129755/actualizacion
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -1295,7 +1295,7 @@ Del juicio en la Justicia Nacional del Trabajo, en días hábiles judiciales:
 - Conciliación laboral de la Ciudad: https://www.iprofesional.com/legales/472700-nuevo-seclo-porteno-la-ciudad-no-cede-y-conciliadores-irian-a-la-justicia.amp y https://www.ambito.com/novedades-fiscales/caba-instrumento-el-nuevo-servicio-conciliacion-laboral-obligatorio-n6358357
 - Organización de los juzgados del trabajo de la Ciudad (Ley 7042, publicada el 23 de diciembre de 2026): https://blogdelcontador.com.ar/caba-ley-7042-justicia-del-trabajo-ministerio-publico/
 - Efectos del fallo «Levinas», elDial: https://novedades.eldial.com/2026/06/fallo-levinas-efectos-posteriores.html',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -1373,7 +1373,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Ley 23.898, tasa de justicia: https://www.argentina.gob.ar/normativa/nacional/ley-23898-298/actualizacion
 - Ley 23.637, competencia de los juzgados civiles y comerciales: https://www.argentina.gob.ar/normativa/nacional/ley-23637-36/texto
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -1449,7 +1449,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
   - Ley 9388, Oficina de Conciliación Civil y Comercial: https://www.argentina.gob.ar/normativa/provincial/ley-9388-123456789-0abc-defg-883-9000mvorpyel/actualizacion
 - Ley 24.901: https://www.argentina.gob.ar/normativa/nacional/ley-24901-47677/actualizacion
 - Ley 26.061: https://www.argentina.gob.ar/normativa/nacional/ley-26061-110778/actualizacion',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -1536,7 +1536,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Tabla orientativa de tasa de justicia 2026 del Poder Judicial de Mendoza: https://jusmendoza.gob.ar/wp-content/uploads/2026/02/TASA-DE-JUSTICIA-2026.pdf
 - Comienzo de la Oficina de Conciliación Civil y Comercial, Gobierno de Mendoza: https://www.mendoza.gov.ar/prensa/entra-en-funcionamiento-la-nueva-oficina-de-conciliacion-civil-y-comercial/
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -1626,7 +1626,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Comienzo de la Oficina de Conciliación Civil y Comercial, Gobierno de Mendoza: https://www.mendoza.gov.ar/prensa/entra-en-funcionamiento-la-nueva-oficina-de-conciliacion-civil-y-comercial/
 - Ley 17.418: https://www.argentina.gob.ar/normativa/nacional/ley-17418-39520/actualizacion
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -1724,7 +1724,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Código Fiscal de Mendoza (texto ordenado 2026): https://atm.mendoza.gov.ar/wp-content/uploads/2026/03/CODIGO-FISCAL-2026-TO-14-1.pdf
 - Ley nacional 13.944: https://www.argentina.gob.ar/normativa/nacional/ley-13944-129755/actualizacion
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -1799,7 +1799,7 @@ Del juicio en Mendoza, en días hábiles judiciales:
   - Ley 9001, Código Procesal Civil, Comercial y Tributario: https://www.argentina.gob.ar/normativa/provincial/ley-9001-123456789-0abc-defg-100-9000mvorpyel/actualizacion
   - Ley 9041, intereses: https://www.argentina.gob.ar/normativa/provincial/ley-9041-123456789-0abc-defg-140-9000mvorpyel/actualizacion
 - Código Fiscal de Mendoza (texto ordenado 2026): https://atm.mendoza.gov.ar/wp-content/uploads/2026/03/CODIGO-FISCAL-2026-TO-14-1.pdf',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -1876,7 +1876,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
   - Ley 9388, Oficina de Conciliación Civil y Comercial: https://www.argentina.gob.ar/normativa/provincial/ley-9388-123456789-0abc-defg-883-9000mvorpyel/actualizacion
 - Código Fiscal de Mendoza (texto ordenado 2026): https://atm.mendoza.gov.ar/wp-content/uploads/2026/03/CODIGO-FISCAL-2026-TO-14-1.pdf
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
