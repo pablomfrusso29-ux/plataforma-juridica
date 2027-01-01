@@ -35,6 +35,7 @@ import { datoSiguiente } from '@/lib/escritos/lugar-del-dato';
 import { hoyISO } from '@/lib/fechas';
 import type { EstadoDelEscrito } from '@/lib/guia-del-paso';
 import type { Liquidacion } from '@/lib/liquidacion';
+import type { Jurisdiccion } from '@/lib/portales/portales';
 import { enContraParaAvisar } from '@/lib/pedido-escrito';
 import { AVISO_PROYECTO } from '@/lib/redaccion';
 import { GASTOS, gastoDeEscrito } from '@/lib/saldoIA';
@@ -70,6 +71,7 @@ export function Escrito({
   clienteId,
   egreso,
   liquidacion,
+  provincia,
   onVolverARedactar,
   onBorrado,
   onQuePaso,
@@ -87,6 +89,7 @@ export function Escrito({
   /** En lo laboral, para controlar lo que pide el escrito. */
   egreso?: string;
   liquidacion?: Liquidacion | null;
+  provincia: Jurisdiccion;
   onVolverARedactar: (pedido: { tipo: string; paso: string | null; eleccion: Eleccion }) => Promise<void>;
   onBorrado: () => void;
   onQuePaso: (texto: string) => Promise<void>;
@@ -191,7 +194,7 @@ export function Escrito({
   // Los escritos de antes pueden citar lo que la IA no leyó.
   const sinLeer = citadasEnElTexto(actual, citadas.filter((f) => !fueLeida(f) && !f.cotejada_el));
   const contada = presentado ? null : conDuracionContada(actual);
-  const sinRevisar = presentado ? null : avisoSinRevisar(p, e.tipo);
+  const sinRevisar = presentado ? null : avisoSinRevisar(p, e.tipo, provincia);
   const incompleto = avisoDeIncompleto(partesQueFaltan(actual, e.tipo));
   const delTexto = controlarEscrito(actual, { problema: p, tipo: e.tipo, hoy: hoyISO(), egreso, liquidacion, cliente: cargados });
   if (!presentado) {

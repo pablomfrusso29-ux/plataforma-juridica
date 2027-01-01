@@ -17,19 +17,27 @@ test('reconoce cada tipo por lo que se pide', () => {
 });
 
 test('mientras un tipo no esté revisado, avisa y lo nombra', () => {
-  assert.match(avisoSinRevisar(caso('Despido sin causa'), 'demanda')!, /demandas de despido/);
-  assert.match(avisoSinRevisar(caso('Desalojo'), 'demanda', ['despido'])!, /de este tipo/);
+  assert.match(avisoSinRevisar(caso('Despido sin causa'), 'demanda', 'tdf', [])!, /demandas de despido/);
+  assert.match(avisoSinRevisar(caso('Desalojo'), 'demanda', 'tdf', ['despido'])!, /de este tipo/);
 });
 
 test('deja de avisar solo si todo lo que lleva está revisado', () => {
   const dos = caso('Divorcio y alimentos');
-  assert.equal(avisoSinRevisar(caso('Divorcio'), 'demanda', ['divorcio']), null);
-  assert.match(avisoSinRevisar(dos, 'demanda', ['divorcio'])!, /demandas de alimentos/);
-  assert.equal(avisoSinRevisar(dos, 'demanda', ['divorcio', 'alimentos']), null);
+  assert.equal(avisoSinRevisar(caso('Divorcio'), 'demanda', 'tdf', ['divorcio']), null);
+  assert.match(avisoSinRevisar(dos, 'demanda', 'tdf', ['divorcio'])!, /demandas de alimentos/);
+  assert.equal(avisoSinRevisar(dos, 'demanda', 'tdf', ['divorcio', 'alimentos']), null);
+});
+
+test('los seis que aprobó el abogado no avisan en Tierra del Fuego, y afuera sí', () => {
+  for (const x of ['Despido sin causa', 'Divorcio', 'Amparo por una prestación de salud']) {
+    assert.equal(avisoSinRevisar(caso(x), 'demanda', 'tdf'), null, x);
+    assert.match(avisoSinRevisar(caso(x), 'demanda', 'mendoza')!, /no de Mendoza/, x);
+  }
+  assert.match(avisoSinRevisar(caso('Cuota alimentaria'), 'demanda', 'tdf')!, /alimentos|este tipo/);
 });
 
 test('no avisa en los escritos que no son una demanda', () => {
-  assert.equal(avisoSinRevisar(caso('Despido sin causa'), 'carta-documento'), null);
+  assert.equal(avisoSinRevisar(caso('Despido sin causa'), 'carta-documento', 'tdf'), null);
 });
 
 test('la cobertura de salud es un amparo, aunque nadie lo diga, y lo laboral tiene su régimen', () => {
