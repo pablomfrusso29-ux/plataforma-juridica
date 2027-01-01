@@ -37,7 +37,7 @@ type Lugares = typeof LUGARES_DE_FALLOS & { alternados?: boolean };
 export function topesDeFallos(reclamos: number): { cuestiones: number; leer: number; mostrar: number } {
   if (reclamos <= 1) return { cuestiones: 8, leer: 20, mostrar: 10 };
   if (reclamos === 2) return { cuestiones: 10, leer: 24, mostrar: 12 };
-  return { cuestiones: 12, leer: 30, mostrar: 15 };
+  return { cuestiones: 12, leer: 26, mostrar: 15 };
 }
 
 /** Los reclamos del problema, sin repetir el nombre, con las voces del tesauro que dicen de qué es cada uno. */
@@ -173,6 +173,12 @@ export function seleccionValida(x: unknown, ids: string[], cuestiones: number): 
   return salida;
 }
 
+/** Junta lo elegido en varias listas: uno de cada una por vez, empezando por la primera. */
+export function juntarSelecciones(listas: Seleccion[][], cuestiones: number): Seleccion[] {
+  const alternar = (xs: string[][]) => Array.from({ length: Math.max(0, ...xs.map((x) => x.length)) }, (_, i) => xs.flatMap((x) => x[i] ?? [])).flat();
+  return Array.from({ length: cuestiones }, (_, i) => ({ a_favor: alternar(listas.map((l) => l[i].a_favor)), en_contra: alternar(listas.map((l) => l[i].en_contra)) }));
+}
+
 /**
  * Reparte los lugares entre los que eligió la IA: el mejor a favor de cada
  * cuestión, después el que más complica en cada una, y así. No completa con
@@ -201,28 +207,45 @@ export function repartirSeleccion<F extends FalloHallado>(previos: string[], fal
 
 export type FalloDeReclamo = { ref: string; id: string; reclamos: string[]; lado: 'a_favor' | 'en_contra' };
 
-/**
- * Los reclamos que quedaron sin un fallo a favor, o sin uno en contra, habiendo
- * alguno que la primera lectura marcó para ese lado y que nadie eligió. `elegidos`
- * son los del tablero, con la posición que les dio la IA.
- */
-export function reclamosSinFallos(
-  reclamos: string[],
-  leidos: FalloDeReclamo[],
-  elegidos: { id: string; posicion: string }[],
-): { reclamo: string; lado: FalloDeReclamo['lado']; refs: string[] }[] {
-  const yaVan = new Set(elegidos.map((e) => e.id));
-  return reclamos.flatMap((reclamo) =>
-    (['a_favor', 'en_contra'] as const).flatMap((lado) => {
-      const suyos = leidos.filter((f) => f.reclamos.includes(reclamo));
-      const cubierto = elegidos.some((e) => e.posicion === lado && suyos.some((f) => f.id === e.id));
-      const refs = suyos.filter((f) => f.lado === lado && !yaVan.has(f.id)).map((f) => f.ref);
-      return cubierto || !refs.length ? [] : [{ reclamo, lado, refs }];
-    }),
-  );
+/** Los que la primera lectura marcó para ese lado de ese reclamo y nadie eligió. */
+export function sinElegir(reclamo: string, lado: FalloDeReclamo['lado'], leidos: FalloDeReclamo[], elegidos: Set<string>): string[] {
+  return leidos.filter((f) => f.reclamos.includes(reclamo) && f.lado === lado && !elegidos.has(f.id)).map((f) => f.ref);
+}
+
+/** La página que trata el tema: la que tiene más de las expresiones. Null si ninguna las nombra. */
+export function paginaDelTema<P extends { texto: string | null }>(paginas: P[], expresiones: string[]): P | null {
+  const patrones = expresiones.flatMap((e) => patron(e) ?? []);
+  let mejor: { p: P; nota: number } | null = null;
+  for (const p of paginas) {
+    const t = sinTildes(p.texto ?? '');
+    const veces = patrones.map((r) => [...t.matchAll(r)].length);
+    const nota = veces.filter(Boolean).length * 10 + Math.min(9, veces.reduce((a, b) => a + b, 0));
+    if (nota > (mejor?.nota ?? 0)) mejor = { p, nota };
+  }
+  return mejor?.p ?? null;
 }
 
 const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Las raíces de las palabras que dicen de qué es un reclamo o un tema: «Compensación económica» → compens, economi. */
+const raices = (t: string) => [...new Set((sinTildes(t).match(/[a-zñ]{6,}/g) ?? []).map((x) => x.slice(0, 7)))];
+
+/**
+ * Los de la provincia cuyo tema, anotado en la Biblioteca, es el del reclamo: se
+ * leen siempre, aunque la primera lectura los pase por alto. Primero los que más
+ * coinciden y los del tribunal más alto; `fallos` viene por orden de puntaje.
+ */
+export function delTemaDelReclamo(reclamo: string, fallos: { fallo_id: string; tribunal: string | null; tema: string }[], maximo = 3): string[] {
+  const suyas = raices(reclamo);
+  if (!suyas.length) return [];
+  const supremo = (t: string | null) => Number(/^(Superior Tribunal|Suprema Corte|Tribunal Superior)/.test(t ?? ''));
+  return fallos
+    .map((f) => ({ f, cuantas: suyas.filter((x) => raices(f.tema).includes(x)).length }))
+    .filter((x) => x.cuantas > 0 && x.cuantas * 2 >= suyas.length)
+    .sort((a, b) => b.cuantas - a.cuantas || supremo(b.f.tribunal) - supremo(a.f.tribunal))
+    .slice(0, maximo)
+    .map((x) => x.f.fallo_id);
+}
+
 const paraRegex = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** «contrato a plazo fijo» encuentra también «contratos a plazo fijo» y con un salto de línea en el medio. */

@@ -27,7 +27,9 @@ import { huecosDelTablero, LEYENDA_IA } from '@/lib/tablero';
 import { NOMBRE_POSICION, type FuenteProblema, type Problema, type VozDeProblema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
+import { esAvisoDelControl } from '../../../supabase/functions/_shared/control-de-reclamos';
 import { defensasDelCaso } from '../../../supabase/functions/_shared/defensas';
+import { leerReclamos } from '../../../supabase/functions/_shared/reclamos';
 
 import { Defensas } from './Defensas';
 import { FaltaEste } from './FaltaEste';
@@ -364,6 +366,7 @@ function EnQueSeBasa({
           ? 'Ningún fallo de la biblioteca.'
           : `${fallos.length === 1 ? 'Un fallo' : `${fallos.length} fallos`} de la biblioteca: ${cuantas('a_favor', fallos)} a favor y ${cuantas('en_contra', fallos)} en contra.`}
       </TextoSuave>
+      {leerReclamos(p.reclamos) ? null : huecos.filter(esAvisoDelControl).map((h) => <TextoSuave key={h}>{h}</TextoSuave>)}
       <BotonSuave texto={abierto ? 'Ocultar en qué se basa' : 'Ver en qué se basa'} onPress={() => setAbierto(!abierto)} />
       <View style={{ flexDirection: 'row' }}>
         <Boton titulo="Analizar de nuevo" variante="secundario" chico onPress={onReanalizar} />

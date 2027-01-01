@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cuestionesValidas, extractoDe, LUGARES_DE_FALLOS, LUGARES_PARA_REVISAR, partesDelPasaje, reclamosSinFallos, reclamosValidos, repartirPorCuestion, repartirSeleccion, seleccionValida, topesDeFallos, type FalloHallado } from '../../supabase/functions/_shared/fallos';
+import { cuestionesValidas, delTemaDelReclamo, extractoDe, juntarSelecciones, LUGARES_DE_FALLOS, LUGARES_PARA_REVISAR, paginaDelTema, partesDelPasaje, reclamosValidos, repartirPorCuestion, repartirSeleccion, seleccionValida, sinElegir, topesDeFallos, type FalloHallado } from '../../supabase/functions/_shared/fallos';
 
 const f = (fallo_id: string, grupo: FalloHallado['grupo'], puntaje: number, resumen: string | null = null) => ({ fallo_id, grupo, puntaje, resumen });
 const ids = (x: { fallo: FalloHallado }[]) => x.map((y) => y.fallo.fallo_id);
@@ -131,15 +131,33 @@ test('para revisar: muchos de la provincia no dejan sin lugar a los de otras, ni
   assert.equal(ids(repartirPorCuestion([], [[...muchos('local', 12), ...muchos('otra', 12)]], LUGARES_PARA_REVISAR)).filter((x) => x.startsWith('local')).length, 5);
 });
 
-test('avisa qué reclamo quedó sin un fallo de un lado, solo si había alguno para leer', () => {
+test('ofrece los que la primera lectura marcó para ese lado del reclamo y nadie eligió', () => {
   const leidos = [
     { ref: 'J1', id: 'a', reclamos: ['Preaviso'], lado: 'a_favor' as const },
     { ref: 'J2', id: 'b', reclamos: ['Horas extras'], lado: 'a_favor' as const },
     { ref: 'J3', id: 'c', reclamos: ['Horas extras'], lado: 'en_contra' as const },
   ];
+  assert.deepEqual(sinElegir('Horas extras', 'a_favor', leidos, new Set(['a', 'c'])), ['J2']);
   // El de preaviso se eligió, pero la IA lo leyó y quedó en contra: no hay otro para ofrecer.
-  assert.deepEqual(reclamosSinFallos(['Preaviso', 'Horas extras', 'Daño moral'], leidos, [{ id: 'a', posicion: 'en_contra' }, { id: 'c', posicion: 'en_contra' }]), [
-    { reclamo: 'Horas extras', lado: 'a_favor', refs: ['J2'] },
-  ]);
-  assert.deepEqual(reclamosSinFallos(['Horas extras'], leidos, [{ id: 'b', posicion: 'a_favor' }, { id: 'c', posicion: 'en_contra' }]), []);
+  assert.deepEqual(sinElegir('Preaviso', 'a_favor', leidos, new Set(['a'])), []);
+});
+
+test('abre el fallo en la página que trata el tema, y en ninguna si no lo nombra', () => {
+  const hojas = [{ texto: 'Autos y vistos.' }, { texto: 'La unión convivencial cesó.' }, { texto: 'El cese de la unión\nconvivencial y la compensación económica.' }];
+  assert.equal(paginaDelTema(hojas, ['compensación económica', 'unión convivencial']), hojas[2]);
+  assert.equal(paginaDelTema(hojas, ['horas extras']), null);
+});
+
+test('junta lo elegido en la lista de la provincia y en la de afuera, de a uno por vez', () => {
+  const de = (a_favor: string[], en_contra: string[] = []) => [{ a_favor, en_contra }];
+  assert.deepEqual(juntarSelecciones([de(['tdf1', 'tdf2']), de(['mza1'], ['cba1'])], 1), [{ a_favor: ['tdf1', 'mza1', 'tdf2'], en_contra: ['cba1'] }]);
+  assert.deepEqual(juntarSelecciones([de(['tdf1'])], 1), de(['tdf1']));
+});
+
+test('los de la provincia con el tema del reclamo se leen siempre, primero los del tribunal más alto', () => {
+  const x = (fallo_id: string, tema: string, tribunal = 'Cámara de Apelaciones') => ({ fallo_id, tema, tribunal });
+  const fallos = [x('cam', 'Compensación económica: caducidad'), x('ali', 'Alimentos: cuota provisoria'), x('stj', 'Compensación económica: fecha de cese', 'Superior Tribunal de Justicia'), x('otro', 'Honorarios')];
+  assert.deepEqual(delTemaDelReclamo('Compensación económica', fallos), ['stj', 'cam']);
+  assert.deepEqual(delTemaDelReclamo('Alimentos del hijo', fallos), ['ali']);
+  assert.deepEqual(delTemaDelReclamo('Mora', fallos), []);
 });
