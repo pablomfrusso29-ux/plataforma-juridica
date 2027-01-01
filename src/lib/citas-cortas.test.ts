@@ -88,3 +88,14 @@ test('ninguna función le pasa a la IA una fuente sin texto como si la hubiera l
   assert.equal(fueLeida({ texto: null, regla: 'Resumen', pasaje: null }), true);
   for (const x of ['analizar-consulta', 'redactar-escrito', 'dialogar', 'cuadro-demanda']) assert.match(readFileSync(`supabase/functions/${x}/index.ts`, 'utf8'), /!== 'descartada' && fueLeida\(f\)/, x);
 });
+
+test('un fallo citado con otra página, con dos o sin ninguna se sigue reconociendo', () => {
+  const x = { ...f('fx', 'Cámara Inventada, 1/4/2022, «ROLES C/ OTROS», expte. 1.', 3), clase: 'Fallos' } as FuenteProblema;
+  const t = `Uno (${x.cita}, p. 3). Dos (${x.cita}, pp. 3 y 9). Tres (${x.cita}).`;
+  const corto = acortarCitas(t, [x]);
+  assert.match(corto, /Uno \(Cámara Inventada.*expte\. 1, p\. 3\)\. Dos \("ROLES C\/ OTROS", ya citado, pp\. 3 y 9\)\. Tres \("ROLES C\/ OTROS", ya citado\)\.$/);
+  assert.equal(acortarCitas(corto, [x]), corto);
+  for (const y of [t, corto]) assert.equal(leerEscrito(y, [x])[0].trozos.filter((z) => z.fuente?.id === 'fx').length, 3);
+  assert.deepEqual(citadasEnElTexto('Va ("ROLES C/ OTROS", ya citado, p. 9).', [x]).length, 1);
+  assert.equal(sinCitasDe(corto, [x]), 'Uno. Dos. Tres.');
+});

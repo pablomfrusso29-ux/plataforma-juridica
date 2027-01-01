@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { avisoDeFallosSinUsar, bloqueDeFallos, fallosAFavor, fallosSinUsar } from '../../supabase/functions/_shared/fallos-a-favor';
+import { avisoDeFallosSinUsar, bloqueDeFallos, fallosAFavor, fallosSinUsar, loResuelto, paginaDeLaCita } from '../../supabase/functions/_shared/fallos-a-favor';
 
 // Fallos inventados.
 const f = (id: string, titulo: string, por_que: string, extra = {}) => ({ id, fuente_id: id, clase: 'Fallos', posicion: 'a_favor', titulo, por_que, pasaje: 'pasaje', decision: null, ...extra });
@@ -38,4 +38,23 @@ test('avisa los que quedaron afuera sin explicación', () => {
   const [aviso] = avisoDeFallosSinUsar(fallosSinUsar(fuentes, segunda, ['juris-3'], '', []));
   assert.match(aviso, /Quedaron afuera 2 fallos a favor.*«F\. G\. H\. c\/ I\. J\.»: La Cámara confirmó/);
   assert.deepEqual(avisoDeFallosSinUsar([]), []);
+});
+
+test('lo que resolvió sale de las últimas páginas, no de la sentencia apelada', () => {
+  const fin = { pagina: 9, texto: 'Por ello, la Sala RESUELVE:\n1) Rechazar el recurso de la parte demandada y confirmar la sentencia apelada.' };
+  assert.deepEqual(loResuelto([{ pagina: 2, texto: 'El juez había dicho: RESUELVO: I) Rechazar la demanda en todas sus partes, con costas.' }, fin], 10), { pagina: 9, texto: 'RESUELVE: 1) Rechazar el recurso de la parte demandada y confirmar la sentencia apelada.' });
+  assert.equal(loResuelto([{ ...fin, pagina: 2 }], 10), null);
+  assert.equal(loResuelto([], 0), null);
+});
+
+test('la cita lleva la página donde está lo que se afirma', () => {
+  const x = { pagina: 5, resuelto: { pagina: 9, texto: '' } };
+  assert.equal(paginaDeLaCita(x, 9, ''), 'p. 9');
+  assert.equal(paginaDeLaCita(x, 0, ''), '');
+  // Una página que nadie leyó no sale.
+  assert.equal(paginaDeLaCita(x, 7, ''), '');
+  assert.equal(paginaDeLaCita(x, null, 'La Cámara confirmó la compensación en "A. c/ B." '), 'pp. 5 y 9');
+  assert.equal(paginaDeLaCita(x, null, 'Sostuvo que "se fijó una cuota para el hijo" '), 'p. 5');
+  assert.equal(paginaDeLaCita(x, null, 'La Cámara confirmó la cuota. El desequilibrio se prueba '), 'p. 5');
+  assert.equal(paginaDeLaCita({ pagina: 5 }, null, 'La Cámara confirmó '), 'p. 5');
 });
