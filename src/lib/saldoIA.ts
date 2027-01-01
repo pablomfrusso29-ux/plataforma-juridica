@@ -162,7 +162,12 @@ const ESCRITOS: Record<string, { creditos: number; sinMedir?: boolean }> = {
   impugnacion: { creditos: 8, sinMedir: true },
 };
 
-export function gastoDeEscrito(tipo: string, titulo: string, materia: string | null | undefined): Gasto {
+export function gastoDeEscrito(tipo: string, titulo: string, materia: string | null | undefined, cuantos = 1): Gasto {
+  const uno = gastoDeUnEscrito(tipo, titulo, materia);
+  return cuantos > 1 ? { ...uno, nombre: `${uno.nombre} (son ${cuantos})`, creditos: uno.creditos * cuantos } : uno;
+}
+
+function gastoDeUnEscrito(tipo: string, titulo: string, materia: string | null | undefined): Gasto {
   const nombre = `Redactar: ${titulo.charAt(0).toLowerCase()}${titulo.slice(1)}`;
   // La de alimentos gastó 1; el telegrama laboral, 2.
   if (tipo === 'carta-documento') return { nombre, creditos: esFamilia(materia) ? 1 : 2 };

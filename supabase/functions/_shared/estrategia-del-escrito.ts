@@ -22,6 +22,12 @@ export function reclamosDelEscrito(indicaciones: string | null | undefined): str
   return lista.length ? lista : null;
 }
 
+/** Los que van en otro escrito, según las mismas indicaciones. */
+export function reclamosAparte(indicaciones: string | null | undefined): string[] {
+  const lista = /^Reclamos de este escrito: .+?\. No pidas acá, porque va por separado: (.+?)(?:\. |\.?$)/m.exec(indicaciones ?? '')?.[1] ?? '';
+  return lista.split(';').map(una).filter(Boolean);
+}
+
 /** Los pasos que dicen algo sobre este escrito. Los que tienen opciones van con las decisiones. */
 function pasosDelEscrito(estrategia: unknown, decisiones: Record<string, string> | null | undefined, tipo: string, reclamos: string[] | null): Paso[] {
   const van = new Set(reclamos?.map(llano));

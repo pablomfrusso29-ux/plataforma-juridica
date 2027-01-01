@@ -276,6 +276,8 @@ export function estimar(d: DatosEstimado, que: QueReclama, c: Contexto): Estimad
 export function avisosDeMontos(d: DatosEstimado, m: Elegidos, e: Estimado): string[] {
   const avisos = avisosDeImportes({ cuota: m.cuota, provisorios: m.provisorios, compensacion: m.compensacion, gasto: d.gastos });
   if (m.cuota && d.ingreso_otro && m.cuota > d.ingreso_otro * 0.4) avisos.push('La cuota supera el 40% de lo que gana la otra parte: no se encontró un fallo que llegue a tanto.');
+  const canasta = suma(d.edades.map(canastaDe));
+  if (m.cuota && canasta && d.trabaja !== 'sueldo' && m.cuota > canasta) avisos.push(`La cuota supera la canasta de crianza entera (${pesos(canasta)}, ${CANASTA.mes}): vas a tener que probar los gastos rubro por rubro.`);
   for (const x of e.estimaciones) {
     if (x.monto !== 'reembolso' && x.monto !== 'compensacion') continue;
     if (x.rango && (m[x.monto] ?? 0) > x.rango[1]) avisos.push(x.monto === 'reembolso' ? 'El reembolso supera lo que le toca a la otra parte por todo el período.' : 'La compensación supera las dos referencias: vas a tener que explicar la cuenta en la demanda.');
@@ -393,21 +395,31 @@ function porcentajeDe(monto: number, ingreso: number | null): string | null {
   return ingreso && p > 0 && p <= 100 && Math.abs((ingreso * p) / 100 - monto) < 1 ? `${numero(p)}%` : null;
 }
 
-/** Con sueldo va en porcentaje, que se actualiza solo; si trabaja por su cuenta, en pesos. */
+/** Con sueldo va en porcentaje, que se actualiza solo; si trabaja por su cuenta, en pesos. En la demanda, esos pesos van como parte de la canasta. */
 function comoSePide(monto: number, d: DatosEstimado): { porcentaje: string | null; enPesos: string } {
   return { porcentaje: d.trabaja === 'sueldo' ? porcentajeDe(monto, d.ingreso_otro) : null, enPesos: pesos(monto) };
 }
 
+/** La cuota como parte de la canasta de crianza, que se actualiza sola. Null si no se sabe la edad o la canasta no llega. */
+function enCanasta(monto: number, edades: number[]): string | null {
+  if (!edades.length || edades.some((x) => x > 12)) return null;
+  const canasta = suma(edades.map(canastaDe));
+  const varios = edades.length > 1;
+  return `el ${Math.round((monto / canasta) * 100)}% de ${varios ? 'la suma de las canastas de crianza del INDEC' : 'la canasta de crianza del INDEC'}, según el tramo de la edad ${varios ? 'de cada hijo' : 'del hijo'} y el último valor publicado al vencer cada cuota; hoy, unos ${pesos(monto)} por mes (${varios ? 'las canastas suman' : 'la canasta es de'} ${pesos(canasta)}, ${CANASTA.mes}). La canasta llega hasta los 12 años: pedí que después la cuota se actualice por el índice de precios al consumidor del INDEC`;
+}
+
 /** Los montos que eligió el abogado, como los recibe quien redacta la demanda. */
-export function textoDeMontos(d: DatosEstimado, e: Estimado): string | null {
-  const m = d.elegidos;
-  if (!hayElegidos(m)) return null;
+export function textoDeMontos(d: DatosEstimado, e: Estimado, solo: Monto[] | null = null): string | null {
+  const m: Elegidos = solo ? { ...SIN_ELEGIR, ...Object.fromEntries(solo.map((k) => [k, d.elegidos[k]])) } : d.elegidos;
   const minimo = redondo(suma(d.edades.map(canastaDe)) * 0.4);
+  if (!hayElegidos(m)) return null;
   const mensual = (nombre: string, x: number) => {
     const { porcentaje, enPesos } = comoSePide(x, d);
     const piso = minimo && minimo < x ? ` Mínimo a pedir junto: el 40% de la canasta de crianza del INDEC, hoy ${pesos(minimo)} por mes (${CANASTA.mes}).` : '';
     return porcentaje
       ? `${nombre}: el ${porcentaje} de todos los ingresos de la otra parte, menos los descuentos obligatorios; hoy, ${enPesos} por mes.${piso}`
+      : enCanasta(x, d.edades)
+        ? `${nombre}: ${enCanasta(x, d.edades)}.`
       : `${nombre}: ${enPesos} por mes, con actualización mensual por el índice de precios al consumidor del INDEC.${piso}`;
   };
   const cuentaDe = (x: Monto) => {

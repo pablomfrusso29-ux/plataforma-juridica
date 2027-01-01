@@ -90,7 +90,12 @@ test('a la demanda va el porcentaje si cobra un sueldo, y pesos si trabaja por s
   assert.match(t, /Reembolso de gastos: \$2\.336\.364\. Cuenta: Comprobantes, \$2\.900\.000/);
   assert.match(t, /Compensación económica: \$18\.000\.000\. Cuenta:.*36 meses/);
   const i = texto(elegir({ ...caso, trabaja: 'independiente' }))!;
-  assert.match(i, /Cuota alimentaria: \$1\.600\.000 por mes, con actualización/);
+  assert.match(i, /Cuota alimentaria: el \d+% de la canasta de crianza del INDEC.*último valor publicado.*hoy, unos \$1\.600\.000/);
+  // La canasta llega hasta los 12 años: con más edad, o sin saberla, va por el índice.
+  for (const edades of [[14], [6, 14], []]) assert.match(texto(elegir({ ...caso, trabaja: 'independiente', edades }))!, /Cuota alimentaria: \$1\.600\.000 por mes, con actualización/);
+  const separada = textoDeMontos(elegir(caso, { compensacion: 18_000_000 }), estimar(caso, TODO, c), ['compensacion'])!;
+  assert.ok(separada.includes('Compensación económica') && !separada.includes('Cuota'));
+  assert.equal(textoDeMontos(elegir(caso), estimar(caso, TODO, c), ['compensacion']), null);
   assert.match(i, /es una estimación/);
   assert.doesNotMatch(i, /20%|Compensación/);
 });

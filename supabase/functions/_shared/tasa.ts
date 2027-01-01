@@ -13,7 +13,7 @@ export const llevaTasa = ({ tipo, jurisdiccion, materia, reclama }: { tipo: stri
 
 export const BLOQUE_DE_TASA = `<tasa_de_justicia>
 La exención de la Ley provincial 162, art. 13, inc. i, alcanza a los alimentos, las litisexpensas y las actuaciones de familia sin carácter patrimonial. La compensación económica reclama un valor en dinero: no digas que está exenta, ni que lo está toda la demanda. En el punto de la tasa, o en el petitorio si no hay uno, separá:
-- lo exento, con el inc. i: los alimentos y, si se piden, las litisexpensas. Del uso de la vivienda decí que no tiene carácter patrimonial.
+- lo exento, con el inc. i: los alimentos y las litisexpensas, solo si se piden en este escrito. Del uso de la vivienda decí que no tiene carácter patrimonial.
 - la compensación: el 3% de lo que se reclama (arts. 2 y 4), la mitad al iniciar (art. 9). No hagas la cuenta: la hace la aplicación.
 Si de los hechos surge que al cliente le faltan medios, decí que se pide el beneficio de litigar sin gastos (Ley 147, art. 88), que también exime de la tasa (Ley 162, art. 13, inc. a). Si no surge, poné en faltantes: «Confirmá: si el cliente va a pagar la tasa de la compensación o a pedir el beneficio de litigar sin gastos».
 </tasa_de_justicia>`;

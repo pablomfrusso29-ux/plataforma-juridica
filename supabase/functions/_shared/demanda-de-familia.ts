@@ -1,26 +1,38 @@
 // Cómo se funda cada reclamo de una demanda de familia. Son los puntos por los
 // que suele atacarla la otra parte: se los señala a quien redacta, y solo los de
 // los reclamos que van en el escrito. Los textos del Código (arts. 442 a 445,
-// 524 a 526, 544, 658 a 660 y 669) son los de la base.
+// 524 a 526, 543, 544, 658 a 661, 669 y 710) son los de la base. Los de la Ley
+// 147 de Tierra del Fuego se leyeron en la Biblioteca el 1/1/2027. Que el
+// reembolso sea un derecho propio del progenitor lo dice también la Cámara de
+// Familia de Mendoza (30/06/2023, fallo mza-cf20000010929, p. 7).
 import { queReclama, type Reclamo } from './normas-de-base.ts';
 
 const COMPENSACION = `Compensación económica. El centro es quien la reclama, no lo que tiene la otra parte: que el otro tenga más no alcanza. Contalo en este orden, con los hechos del caso:
-1. cómo estaba al empezar la unión: trabajo, antigüedad, ingreso, formación y bienes;
-2. qué cambió por la vida en común y por qué, con el acuerdo entre los dos si lo hubo;
-3. cómo quedó al terminar;
+1. su trayectoria laboral al empezar la unión: qué trabajo tenía, con qué tareas, desde cuándo, cuánto ganaba, su formación y sus bienes;
+2. qué cambió por la vida en común y por qué: cuándo dejó o redujo ese trabajo, con el acuerdo entre los dos si lo hubo, y qué tareas asumió;
+3. cómo quedó al terminar: su edad, el tiempo fuera del trabajo, lo que gana hoy y qué posibilidades reales tiene de volver a emplearse, con el cuidado del hijo a su cargo si es así;
 4. por qué ese empeoramiento viene de la unión y de su ruptura;
 5. recién entonces, lo de la otra parte: para comparar, y por lo que el cliente colaboró con su actividad.
-Lo que no surja va en su marca, por ejemplo [completar: ingreso del cliente al empezar la unión]. Separá en párrafos distintos por qué corresponde y cuánto se pide. Para el monto, mostrá la cuenta que trae el caso; si no hay ninguna, poné [completar: cómo se calculó la compensación].`;
+Lo que no surja va en su marca, por ejemplo [completar: ingreso del cliente al empezar la unión]. Pedí la prueba de esa trayectoria: recibos de sueldo, informe del empleador anterior y aportes. Separá en párrafos distintos por qué corresponde y cuánto se pide. Para el monto, mostrá la cuenta que trae el caso; si no hay ninguna, poné [completar: cómo se calculó la compensación].`;
 
 const ALIMENTOS = `Alimentos.
 - El cuidado diario vale como aporte, pero ninguna norma le pone al otro el total del gasto en dinero: no escribas que le corresponde «la totalidad» ni el 100%. Justificá la proporción que se pide con lo que gana cada uno, lo que necesita el hijo y quién lo cuida. Si la cuota que se pide es igual al gasto entero, avisalo en faltantes.
 - El gasto mensual va por rubro. Si el caso trae solo el total, poné [completar: detalle del gasto mensual por rubro].
 - De los ingresos de quien trabaja por su cuenta o tiene un negocio, decí si son lo que factura o lo que le queda. Si no surge, poné [completar: si ese ingreso es facturación o ganancia] y no lo des por ganancia.
-- Pedí cómo se actualiza la cuota, también la provisoria. Si es un porcentaje del sueldo, sube con el sueldo. Si es una suma fija, usá el mecanismo que trae el caso; si no trae ninguno, el índice de precios al consumidor del INDEC, y [completar: cada cuánto se actualiza la cuota]. No propongas otro índice.
+- Pedí cómo se actualiza la cuota, también la provisoria. Si es un porcentaje del sueldo, sube con el sueldo. Si no, usá el mecanismo que trae el caso. Si no trae ninguno, y el hijo tiene hasta 12 años, pedila como porcentaje de la canasta de crianza que publica el INDEC, según el último valor publicado al vencer cada cuota: así se actualiza sola. Poné [completar: qué porcentaje de la canasta de crianza se pide] y no escribas el valor de la canasta de memoria. Si es más grande, el índice de precios al consumidor del INDEC, y [completar: cada cuánto se actualiza la cuota]. No propongas otro índice.
 - Si los provisorios superan la cuota definitiva, decí por qué con un hecho del caso; si no hay ninguno, avisalo en faltantes.
-- El reembolso de lo ya gastado es solo la parte del otro, desde la separación hasta la demanda o la intimación fehaciente, menos lo que pagó. Mostrá la cuenta que trae el caso, o poné [completar: cuenta del reembolso].`;
+- La demanda la hace el progenitor en representación del hijo (art. 661, inc. a): decilo en la presentación.
+- La otra parte es quien mejor puede probar lo que gana: pedí, con el art. 710, que acompañe los papeles de su actividad y sus ingresos, además de los informes.`;
 
-const LITISEXPENSAS = (otros: string) => `Litisexpensas. Si se piden, son solo para los gastos del reclamo de alimentos. No incluyas los de ${otros}, tampoco sus pericias: para esos está el beneficio de litigar sin gastos. Si una prueba sirve a los dos reclamos, decí qué parte se pide por los alimentos.`;
+const REEMBOLSO = `Reembolso de lo gastado en el hijo.
+- Lo reclama el progenitor que pagó, por derecho propio y no en representación del hijo. Pedilo solo si los hechos muestran que pagó esos gastos desde la separación; si no surge, no lo pidas y avisalo en faltantes con «Confirmá: ».
+- Es solo la parte del otro, desde la separación hasta la demanda de alimentos o la intimación fehaciente, menos lo que pagó. Mostrá la cuenta que trae el caso, o poné [completar: cuenta del reembolso].`;
+
+const SOLO_ALIMENTOS = `Los alimentos van solos en este escrito, porque no se acumulan a otra pretensión (art. 543). Decilo en una oración, junto con el trámite que corresponde, y que lo demás se reclama por separado sin renunciar a nada. No hagas pedidos sobre la vivienda, la compensación ni ningún otro reclamo, tampoco provisorios. En los hechos contá solo lo que sirve a los alimentos.`;
+const SIN_REEMBOLSO = `El reembolso de lo gastado antes de la cuota no se pide acá: es un crédito del progenitor por derecho propio (art. 669) y va en el otro escrito. Acá pedí la cuota desde la fecha que corresponda.`;
+const ALIMENTOS_APARTE = `Los alimentos del hijo van en otra demanda, porque no se acumulan a otra pretensión (art. 543). Acá no pidas la cuota, los provisorios ni las litisexpensas, y no ofrezcas prueba que sirva solo para eso. Alcanza con una oración que diga que se reclaman por separado.`;
+
+const LITISEXPENSAS = `Litisexpensas. Si se piden, son solo para los gastos del reclamo de alimentos. No incluyas los de otros reclamos, como la compensación económica o la vivienda, tampoco sus pericias: para esos está el beneficio de litigar sin gastos. Si una prueba sirve a los dos reclamos, decí qué parte se pide por los alimentos.`;
 
 const VIVIENDA_DE_LA_UNION = `Uso de la vivienda.
 - El plazo no puede pasar de dos años contados desde el cese de la convivencia, no desde la sentencia. Decí cuánto se pide, hasta qué fecha llega y por qué hace falta ese tiempo, con hechos: la edad y la escuela del hijo, los ingresos del cliente, lo que tardaría en conseguir otra vivienda. Pedir el máximo sin explicarlo no alcanza.`;
@@ -28,19 +40,38 @@ const VIVIENDA_DEL_MATRIMONIO = `Uso de la vivienda.
 - Decí cuánto tiempo se pide y por qué hace falta, con hechos: la edad y la escuela de los hijos, los ingresos del cliente, lo que tardaría en conseguir otra vivienda.`;
 const RENTA = `- La otra parte puede pedir una renta por el uso. Anticipá en una o dos oraciones por qué no corresponde en este caso, con hechos (quién usa la casa, los ingresos de cada uno, que la habitación del hijo es parte de los alimentos). No la ofrezcas ni propongas un monto.`;
 
-/** Bajar o terminar una cuota la pide quien paga: ahí estas reglas irían al revés. */
-const AL_REVES = /(reducir|reduccion|disminu\w+|rebaja|bajar|cese|cesacion|extincion) (de |de la |la |su )*(cuota|alimentos|obligacion alimentaria)/;
+const CAUTELAR = `Medida cautelar sobre la vivienda. Si los hechos muestran un riesgo actual (le piden que deje la casa, la ponen en venta), pedí que hasta la sentencia la otra parte no cambie la situación: que no impida el acceso, no cambie la cerradura y no saque a quienes viven ahí. Si el riesgo es que la venda, sumá que no disponga de ella.
+- Mostrá con un hecho cada requisito: el derecho verosímil y el peligro de esperar. No digas que la otra parte ya hizo algo que los hechos no cuentan.
+- Si ningún hecho muestra el riesgo, no la pidas y avisalo en faltantes con «Confirmá: ».`;
+const CAUTELAR_TDF = `- Fundala en la Ley provincial 147: el art. 258, prohibición de innovar, con sus tres requisitos, también que no alcance otra medida; el art. 223.2, lo que tiene que decir el pedido; el art. 226.1, que se resuelve sin oír antes a la otra parte; y el art. 227, la contracautela. Ofrecé caución juratoria y aclará que el juez la gradúa. Si se pide el beneficio de litigar sin gastos, recordá que quien lo tiene no da caución (art. 228.2).
+- Los reclamos que van juntos se acumulan con el art. 97 de la misma ley. Poné en faltantes: «Confirmá: que los reclamos de esta demanda vayan por el mismo trámite (Ley 147, art. 97, inc. c)».`;
+/** Los de la Ley 147 que usan esas reglas, con su id en la Biblioteca. */
+const DE_LA_CAUTELAR = ['097', '223', '226', '227', '228', '258'].map((n) => `ley-tdf-147-${n}`);
 
-export function bloqueDeFamilia(caso: Reclamo): string {
+/** Bajar o terminar una cuota la pide quien paga: ahí estas reglas irían al revés. */
+export const AL_REVES = /(reducir|reduccion|disminu\w+|rebaja|bajar|cese|cesacion|extincion) (de |de la |la |su )*(cuota|alimentos|obligacion alimentaria)/;
+
+const llevaCautelar = (caso: Reclamo) => caso.tipo === 'demanda' && !!queReclama(caso)?.vivienda;
+export const articulosDeCautelar = (caso: Reclamo, jurisdiccion: string) => (jurisdiccion === 'tdf' && llevaCautelar(caso) ? DE_LA_CAUTELAR : []);
+
+/** `aparte`: los reclamos del caso que van en otro escrito. */
+export function bloqueDeFamilia(caso: Reclamo, { aparte = [], jurisdiccion = '' }: { aparte?: string[]; jurisdiccion?: string } = {}): string {
   const q = caso.tipo === 'demanda' ? queReclama(caso) : null;
   if (!q) return '';
   const alimentos = q.alimentos && q.hijo && !AL_REVES.test(q.pide);
-  const otros = [q.compensacion && 'la compensación económica', q.vivienda && 'la vivienda'].filter(Boolean).join(' ni de ');
+  const afuera = aparte.join('; ').toLowerCase();
+  const reembolsoAfuera = /reembols/.test(afuera);
+  const otros = q.compensacion || q.vivienda || q.cuidado || q.divorcio || q.reembolso;
   const partes = [
+    alimentos && !otros && aparte.length > 0 && SOLO_ALIMENTOS,
+    !q.alimentos && /\baliment/.test(afuera) && ALIMENTOS_APARTE,
     q.compensacion && COMPENSACION,
     alimentos && ALIMENTOS,
-    alimentos && otros && LITISEXPENSAS(otros),
+    alimentos && LITISEXPENSAS,
+    alimentos && reembolsoAfuera && SIN_REEMBOLSO,
+    (q.reembolso || (alimentos && !reembolsoAfuera)) && REEMBOLSO,
     q.vivienda && `${q.union ? VIVIENDA_DE_LA_UNION : VIVIENDA_DEL_MATRIMONIO}\n${RENTA}`,
+    llevaCautelar(caso) && [CAUTELAR, jurisdiccion === 'tdf' && CAUTELAR_TDF].filter(Boolean).join('\n'),
   ].filter(Boolean);
   return partes.length ? `<como_fundar_cada_reclamo>\n${partes.join('\n\n')}\n</como_fundar_cada_reclamo>` : '';
 }

@@ -835,7 +835,7 @@ export async function descartarCarga(id: string) {
 async function listarProyectos(problemaIds: string[]): Promise<EscritoProblema[]> {
   const r = await supabase
     .from('problema_escritos')
-    .select('id, user_id, problema_id, tipo, titulo, lado, paso, estado, error, iniciado_at, redactado_at, editado_at, created_at, modelo, presentado_el, presentado_en')
+    .select('id, user_id, problema_id, tipo, titulo, lado, paso, indicaciones, estado, error, iniciado_at, redactado_at, editado_at, created_at, modelo, presentado_el, presentado_en')
     .in('problema_id', problemaIds)
     .order('created_at', { ascending: false });
   // Sin la migración de redacción, todo sigue sin escritos.

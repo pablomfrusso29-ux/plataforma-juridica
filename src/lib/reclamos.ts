@@ -2,9 +2,13 @@
 // lo de cada uno en su recuadro, lo compartido una sola vez y cómo combinarlos.
 import { leerReclamos, type Reclamo, type ReclamosDelProblema } from '../../supabase/functions/_shared/reclamos';
 
-import { llevaReclamos, type Eleccion, type RepartoDeReclamos } from './como-se-hace';
+import { AL_REVES } from '../../supabase/functions/_shared/demanda-de-familia';
+import { queReclama } from '../../supabase/functions/_shared/normas-de-base';
+
+import { eleccionGuardada, llevaReclamos, type Eleccion, type RepartoDeReclamos } from './como-se-hace';
+import type { Monto } from './estimado';
 import { loQueSigue, ordenarQueHacer, pasosEnOrden, type PasoAMostrar } from './que-hacer';
-import type { Cuando, Problema } from './tipos';
+import type { Cuando, EscritoProblema, Problema } from './tipos';
 
 export const COMO_SE_COMBINAN: ['junto' | 'aparte' | 'orden', string][] = [
   ['junto', 'Va junto'],
@@ -73,6 +77,71 @@ export function reclamosDelEscrito(p: ConEstrategia, camino: { escrito: string; 
   const pedidos = lista.filter((n) => (camino.reclamos ?? paso?.reclamos ?? lista).includes(n));
   const van = pedidos.length ? pedidos : lista;
   return { van, no: lista.filter((n) => !van.includes(n)) };
+}
+
+const llano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const esReembolso = (n: string) => /\breembols/.test(llano(n));
+const esAlimentos = (n: string) => /\baliment|litis ?expensas/.test(llano(n)) && !esReembolso(n);
+export const REEMBOLSO = 'Reembolso de lo gastado en el hijo';
+
+/**
+ * Las dos demandas de un caso con alimentos: no se acumulan a otra pretensión
+ * (CCyC, art. 543), así que van solos. El reembolso de lo ya gastado es un crédito
+ * de quien pagó, por derecho propio (art. 669), y va con los demás. Null si sale
+ * un solo escrito. `pideReembolso`: el abogado eligió un monto para eso.
+ */
+export function demandasDelCaso(
+  p: ConEstrategia & Pick<Problema, 'titulo' | 'materia' | 'pretension' | 'hechos' | 'lado' | 'camino'>,
+  camino: { escrito: string; paso: string; reclamos?: string[] },
+  hoy: string,
+  pideReembolso: boolean,
+): RepartoDeReclamos[] | null {
+  if (camino.escrito !== 'demanda' || p.lado === 'administracion' || p.camino === 'contestacion_demanda') return null;
+  const reparto = reclamosDelEscrito(p, camino, hoy);
+  const q = queReclama({ materia: p.materia ?? '', reclama: reparto?.van.join('\n') ?? [p.titulo, p.pretension].filter(Boolean).join('\n'), hechos: [p.titulo, p.hechos].filter(Boolean).join('\n'), ccyc: [] });
+  if (!q || AL_REVES.test(q.pide)) return null;
+  // En los análisis con un solo reclamo, o viejos, los nombres salen de lo que se pide.
+  const van = reparto?.van ?? [
+    ...(q.alimentos ? ['Alimentos'] : []),
+    ...(q.compensacion ? ['Compensación económica'] : []),
+    ...(q.vivienda ? ['Uso de la vivienda'] : []),
+    ...(q.cuidado ? ['Cuidado personal y comunicación'] : []),
+    ...(q.divorcio ? ['Divorcio'] : []),
+    ...(q.reembolso ? [REEMBOLSO] : []),
+  ];
+  const alimentos = van.filter(esAlimentos);
+  const otros = van.filter((n) => !esAlimentos(n));
+  if (!alimentos.length) return null;
+  const no = reparto?.no ?? [];
+  if (q.hijo && !otros.some(esReembolso) && !no.some(esReembolso) && (otros.length || pideReembolso)) otros.push(REEMBOLSO);
+  if (!otros.length) return null;
+  return [
+    { van: alimentos, no: [...otros, ...no] },
+    { van: otros, no: [...alimentos, ...no] },
+  ];
+}
+
+/** Qué montos del estimado van en un escrito, según sus reclamos. Null si van todos. */
+export function montosDelEscrito(r: RepartoDeReclamos | undefined): Monto[] | null {
+  if (!r?.no.length) return null;
+  const alimentos = r.van.some(esAlimentos);
+  return [
+    ...(alimentos ? (['cuota', 'provisorios'] as const) : []),
+    ...(r.van.some(esReembolso) || (alimentos && !r.no.some(esReembolso)) ? (['reembolso'] as const) : []),
+    ...(r.van.some((n) => /compensacion/.test(llano(n))) ? (['compensacion'] as const) : []),
+  ];
+}
+
+type Hecho = Pick<EscritoProblema, 'id' | 'tipo' | 'indicaciones' | 'presentado_el'>;
+export const reclamosDe = (e: Pick<Hecho, 'indicaciones'>): string[] => eleccionGuardada(e.indicaciones).reclamos?.van ?? [];
+
+/** Lo presentado, el elegido y el último de cada escrito: dos demandas con reclamos distintos no se tapan. Vienen del más nuevo al más viejo. */
+export function escritosALaVista<E extends Hecho>(escritos: E[], elegido: string | null): E[] {
+  const mismo = (a: E, b: E) => {
+    const [x, y] = [reclamosDe(a), reclamosDe(b)];
+    return a.tipo === b.tipo && (!x.length || !y.length || x.some((n) => y.includes(n)));
+  };
+  return escritos.filter((e, i) => !!e.presentado_el || e.id === elegido || !escritos.slice(0, i).some((y) => mismo(y, e)));
 }
 
 /** Lo elegido para el escrito, con los reclamos que lleva. */

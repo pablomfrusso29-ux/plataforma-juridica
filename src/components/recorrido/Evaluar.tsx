@@ -31,7 +31,7 @@ import { Caja, Negrita, Parrafo, semaforo } from './piezas';
 import { PorReclamo } from './PorReclamo';
 
 /** Lo que se va a redactar: el tipo de escrito y el paso que lo pide. */
-export type Camino = { escrito: string; paso: string; /** Si el caso reúne varios, cuáles lleva. Sin esto, los del paso. */ reclamos?: string[] };
+export type Camino = { escrito: string; paso: string; /** Si el caso reúne varios, cuáles lleva. Sin esto, los del paso. */ reclamos?: string[]; /** El abogado prefiere una sola demanda, aunque lleve alimentos. */ unoSolo?: boolean };
 
 export function Evaluar({
   p,
