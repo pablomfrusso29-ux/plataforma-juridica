@@ -13,6 +13,7 @@ import { Aviso, Boton, Campo, Cargando, Selector, TextoSuave, estilos, useEscrit
 import { medioDelCaso } from '@/lib/avisosCliente';
 import { anotarAviso, avisosDelCaso, casoParaPreguntar, guardarRespuestas, leerDatosLiquidacion } from '@/lib/datos';
 import {
+  avisoDeCambios,
   avisosDeMontos,
   claveDeMontos,
   constanciaDeAviso,
@@ -27,6 +28,7 @@ import {
   MONTOS,
   montosDe,
   PREGUNTA_ESTIMADO,
+  sinDetallar,
   TRABAJA,
   type DatosEstimado,
   type Estimacion,
@@ -35,10 +37,14 @@ import {
   type QueReclama,
 } from '@/lib/estimado';
 import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
+import { hayDetalle, mismoDetalle, partirGastos, sumaDelDetalle, unirGastos } from '@/lib/gastos-del-hijo';
 import { leerNumero, numero, pesos, SIN_REVISAR } from '@/lib/liquidacion';
 import type { RespuestaProblema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
+import { RUBROS } from '../../../supabase/functions/_shared/estimado';
+
+import { GastosPorRubro, leerTextosDeGastos, textosDeGastos } from './GastosPorRubro';
 import { Caja, Negrita, Parrafo, semaforo } from './piezas';
 
 const mensajeDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -51,6 +57,7 @@ export function Estimado({
   guardada,
   jurisdiccion,
   inicioJuicio,
+  gastos,
   recargar,
 }: {
   problemaId: string;
@@ -60,6 +67,8 @@ export function Estimado({
   jurisdiccion: string;
   /** Del expediente judicial, si está cargado. */
   inicioJuicio: string;
+  /** La pregunta al cliente por los gastos de los hijos, con lo que se contestó. */
+  gastos: { pregunta: string; respuesta: string } | null;
   recargar: () => Promise<void>;
 }) {
   const [corrigiendo, setCorrigiendo] = useState(false);
@@ -90,16 +99,26 @@ export function Estimado({
   }
 
   const d = guardada ? leerEstimado(guardada.respuesta) : ESTIMADO_VACIO;
+  const contestado = partirGastos(gastos?.respuesta ?? '');
+  /** El cliente contestó por rubro algo que estos montos todavía no usan. */
+  const nuevos = que.alimentos && hayDetalle(contestado.detalle) && !mismoDetalle(contestado.detalle, d.rubros);
   if (corrigiendo) {
     return (
       <Caja titulo={TITULO} detalle="Lo que no sepas, dejalo vacío: la app te dice qué no puede calcular.">
         {error ? <Parrafo tinta={color.urgente}>{error}</Parrafo> : null}
         <Formulario
-          inicial={d}
+          inicial={nuevos ? { ...d, rubros: contestado.detalle, gastos: Math.max(d.gastos ?? 0, sumaDelDetalle(contestado.detalle)) } : d}
           que={que}
           onGuardar={async (x) => {
-            // Si cambian los datos, los montos se vuelven a elegir.
-            await guardar({ ...x, elegidos: ESTIMADO_VACIO.elegidos }, null);
+            // El detalle contesta la pregunta al cliente: no se vuelve a pedir.
+            if (gastos && hayDetalle(x.rubros) && !mismoDetalle(x.rubros, contestado.detalle)) {
+              await guardarRespuestas(problemaId, [{ pregunta: gastos.pregunta, respuesta: unirGastos(x.rubros, contestado.resto), origen: 'cliente' }]);
+            }
+            // Lo elegido se conserva; si cambió la cuenta de alguno, queda avisado hasta que el abogado lo mire.
+            const con = { hoy: hoyISO(), inicioJuicio, jurisdiccion };
+            const aviso = avisoDeCambios(estimar(d, que, con), estimar(x, que, con), x.elegidos);
+            const sinMirar = guardada?.duda && !guardada.duda.startsWith(SIN_REVISAR) ? guardada.duda : null;
+            await guardar(x, aviso?.slice(0, 500) ?? sinMirar);
             setTextos({});
             setError(null);
             setCorrigiendo(false);
@@ -116,7 +135,7 @@ export function Estimado({
     return (
       <Caja titulo={TITULO} detalle="Un estimado de cada reclamo, con la cuenta a la vista. El monto lo elegís vos, y va a la demanda y al mensaje para tu cliente.">
         <View style={estilos.fila}>
-          <Boton titulo="Estimar con los datos del caso" chico cargando={leyendo} onPress={leer} />
+          <Boton titulo="Estimar con los datos del caso" variante="secundario" chico cargando={leyendo} onPress={leer} />
           <Boton titulo="Cargar los datos" variante="secundario" chico deshabilitado={leyendo} onPress={() => setCorrigiendo(true)} />
         </View>
       </Caja>
@@ -134,11 +153,14 @@ export function Estimado({
   const sinUsar = !listos || MONTOS.some((m) => montos[m] !== d.elegidos[m]);
   const ver = abierto || !listos;
 
-  async function usar() {
+  /** Cambió la cuenta de un monto ya elegido. */
+  const cambio = guardada.duda && !guardada.duda.startsWith(SIN_REVISAR) ? guardada.duda : null;
+
+  async function usar(elegidos = montos) {
     setGuardando(true);
     setError(null);
     try {
-      await guardar({ ...d, elegidos: montos }, null);
+      await guardar({ ...d, elegidos }, null);
       setTextos({});
       setAbierto(false);
     } catch (x) {
@@ -150,11 +172,21 @@ export function Estimado({
   return (
     <Caja titulo={TITULO} detalle="Es una orientación. Lo que elijas va a la demanda y al mensaje para tu cliente.">
       {error ? <Parrafo tinta={color.urgente}>{error}</Parrafo> : null}
-      {guardada.duda ? (
+      {cambio ? (
+        <View style={{ gap: 8 }}>
+          <Aviso texto={`Cambiaste los datos y conservé los montos que habías elegido. ${cambio}`} />
+          {ver ? null : (
+            <View style={{ flexDirection: 'row' }}>
+              <Boton titulo="Dejar los que elegí" variante="secundario" chico deshabilitado={guardando} onPress={() => usar(d.elegidos)} />
+            </View>
+          )}
+        </View>
+      ) : guardada.duda ? (
         <View style={{ gap: 10, padding: 12, borderRadius: radio.chico, borderWidth: 1, borderColor: semaforo.amarillo.borde, backgroundColor: semaforo.amarillo.fondo }}>
           <Parrafo tinta={semaforo.amarillo.texto}>Los datos los leyó la IA del caso: revisalos antes de usar la cuenta.{guardada.duda.replace(SIN_REVISAR, '')}</Parrafo>
         </View>
       ) : null}
+      {nuevos ? <Aviso texto={`En las preguntas al cliente hay otro detalle de los gastos, por ${pesos(sumaDelDetalle(contestado.detalle))}. Para usarlo, tocá «${ver ? '' : 'Ver la cuenta o cambiar» y «'}Corregir los datos».`} /> : null}
       {ver ? <LosDatos d={d} que={que} onCorregir={() => setCorrigiendo(true)} /> : null}
       {e.estimaciones.map((x) =>
         ver ? (
@@ -171,7 +203,7 @@ export function Estimado({
       {ver ? e.avisos.map((a) => <TextoSuave key={a}>{a}</TextoSuave>) : null}
       {malEscrito ? <Parrafo tinta={color.urgente}>Revisá «{malEscrito.titulo}»: poné solo el número.</Parrafo> : null}
       <View style={estilos.fila}>
-        {ver ? <Boton titulo="Usar estos montos" chico cargando={guardando} deshabilitado={!!malEscrito || !hayElegidos(montos) || (listos && !sinUsar)} onPress={usar} /> : null}
+        {ver ? <Boton titulo="Usar estos montos" chico cargando={guardando} deshabilitado={!!malEscrito || !hayElegidos(montos) || (listos && !sinUsar && !cambio)} onPress={() => usar()} /> : null}
         {listos ? (
           <Boton
             titulo={abierto ? 'Dejar los que estaban' : 'Ver la cuenta o cambiar'}
@@ -197,6 +229,7 @@ function LosDatos({ d, que, onCorregir }: { d: DatosEstimado; que: QueReclama; o
       ? ([
           ['Edad de los hijos', d.edades.join(', ') || null],
           ['Gastos por mes', monto(d.gastos)],
+          ...RUBROS.flatMap((r) => (d.rubros[r.clave] ? [[r.nombre, pesos(d.rubros[r.clave]!)]] : [])),
           ['La otra parte trabaja', d.trabaja ? TRABAJA[d.trabaja] : null],
           ['Gana la otra parte', monto(d.ingreso_otro)],
         ] as [string, string | null][])
@@ -387,10 +420,9 @@ function Asentar({ casoId, d, onAnotado }: { casoId: string; d: DatosEstimado; o
 
 // --- Los datos, a mano ----------------------------------------------------------------
 
-type Clave = 'edades' | 'ingreso_otro' | 'ingreso_cliente' | 'gastos' | 'comprobantes' | 'pagado' | 'inicio' | 'cese' | 'interpelacion' | 'puesto' | 'meses';
+type Clave = 'edades' | 'ingreso_otro' | 'ingreso_cliente' | 'comprobantes' | 'pagado' | 'inicio' | 'cese' | 'interpelacion' | 'puesto' | 'meses';
 const CAMPOS: { clave: Clave; etiqueta: string; ayuda?: string; para: 'alimentos' | 'compensacion' | 'los dos' }[] = [
   { clave: 'edades', etiqueta: 'Edad de los hijos', ayuda: 'Si son varios, separadas con comas: 6, 9.', para: 'alimentos' },
-  { clave: 'gastos', etiqueta: 'Gastos de los hijos, por mes', para: 'alimentos' },
   { clave: 'ingreso_otro', etiqueta: 'Cuánto gana la otra parte, por mes', ayuda: 'Si cobra un sueldo, el bruto menos los descuentos obligatorios.', para: 'alimentos' },
   { clave: 'ingreso_cliente', etiqueta: 'Cuánto gana tu cliente, por mes', ayuda: 'Si no tiene ingresos, poné 0.', para: 'los dos' },
   { clave: 'comprobantes', etiqueta: 'Gastos con comprobantes, en total', para: 'alimentos' },
@@ -401,6 +433,7 @@ const CAMPOS: { clave: Clave; etiqueta: string; ayuda?: string; para: 'alimentos
   { clave: 'puesto', etiqueta: 'Sueldo de hoy en el trabajo que dejó', para: 'compensacion' },
   { clave: 'meses', etiqueta: 'Meses para recomponer su ingreso', para: 'compensacion' },
 ];
+const SIN_DETALLE = 'Gasto total, o lo que falte detallar';
 type Fecha = 'inicio' | 'cese' | 'interpelacion';
 const esFecha = (k: Clave): k is Fecha => k === 'inicio' || k === 'cese' || k === 'interpelacion';
 
@@ -416,6 +449,8 @@ function Formulario({ inicial, que, onGuardar, onCancelar }: { inicial: DatosEst
         }),
       ) as Record<Clave, string>,
   );
+  const [rubros, setRubros] = useState(() => textosDeGastos(inicial.rubros));
+  const [aparte, setAparte] = useState(() => (sinDetallar(inicial) ? numero(sinDetallar(inicial)) : ''));
   const [trabaja, setTrabaja] = useState(inicial.trabaja || null);
   const [union, setUnion] = useState(inicial.union || null);
   const [error, setError] = useState<string | null>(null);
@@ -423,6 +458,13 @@ function Formulario({ inicial, que, onGuardar, onCancelar }: { inicial: DatosEst
 
   async function guardar() {
     const d: DatosEstimado = { ...inicial, trabaja: trabaja ?? '', union: union ?? '' };
+    if (que.alimentos) {
+      const { detalle, mal } = leerTextosDeGastos(rubros);
+      const resto = leerNumero(aparte.trim());
+      if (mal || resto === null) return setError(`Revisá «${mal ?? SIN_DETALLE}»: poné solo el número.`);
+      d.rubros = detalle;
+      d.gastos = sumaDelDetalle(detalle) + resto || null;
+    }
     for (const { clave, etiqueta } of campos) {
       const t = textos[clave].trim();
       if (clave === 'edades') {
@@ -485,6 +527,15 @@ function Formulario({ inicial, que, onGuardar, onCancelar }: { inicial: DatosEst
           </View>
         ))}
       </View>
+      {que.alimentos ? (
+        <View style={{ gap: 10 }}>
+          <Parrafo>
+            <Negrita>Gastos de los hijos, por mes</Negrita>
+          </Parrafo>
+          <GastosPorRubro textos={rubros} aparte={leerNumero(aparte.trim()) ?? 0} onTextos={setRubros} />
+          <Campo etiqueta={SIN_DETALLE} ayuda="Si solo sabés el total, ponelo acá y dejá los rubros vacíos. Se suma a los rubros." value={aparte} onChangeText={setAparte} inputMode="decimal" />
+        </View>
+      ) : null}
       {error ? <Parrafo tinta={color.urgente}>{error}</Parrafo> : null}
       <View style={estilos.fila}>
         <Boton titulo="Calcular" chico cargando={guardando} onPress={guardar} />

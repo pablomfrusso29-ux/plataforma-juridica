@@ -180,6 +180,8 @@ Los mensajes no incluyen la descripción interna de los movimientos ni los venci
 
 En los casos que reclaman alimentos o compensación económica, los pasos 3 y 4 muestran un estimado de cada monto con la cuenta a la vista (`src/components/recorrido/Estimado.tsx`, reglas en `src/lib/estimado.ts`, pruebas en `npm run test:tablero`). La IA solo lee los datos del caso, y solo si el abogado toca «Estimar con los datos del caso» (Haiku, acción `datos_estimado` de `redactar-escrito`); también se cargan a mano.
 
+Los gastos de los hijos van por rubro y la app los suma (`src/lib/gastos-del-hijo.ts`). Se cargan una vez: lo que se contesta en la pregunta al cliente se usa en los montos, y al revés; de ahí pasa a la demanda con IA y a la demanda por bloques. Si solo se sabe el total, se sigue igual y la demanda marca el detalle para completar.
+
 - **Cuota y provisorios:** un porcentaje del ingreso, con el 20% de arranque en los dos. Con sueldo se pide en porcentaje; si trabaja por su cuenta, la demanda lo pide como parte de la canasta de crianza (hasta los 12 años; después, por el índice de precios al consumidor), y la app avisa que los fallos son de empleados. Sin el ingreso, parte de la mitad de la canasta de crianza.
 - **Reembolso:** lo gastado desde la separación hasta la intimación o la demanda, por la parte de la otra persona, menos lo que pagó (CCyC, art. 669).
 - **Compensación:** dos referencias. La ley no da una fórmula, así que la app no propone un monto.
@@ -824,6 +826,16 @@ botón destacado con lo que sigue. Las reglas están en `src/lib/recorrido.ts`
   con las preguntas, y arma un solo mensaje para el cliente.
 - `consultas.relato_at` permite avisar que el relato cambió después del análisis.
 - «Estrategia» suma escritos o tareas que el análisis no propuso.
+
+La guía del paso (`src/components/recorrido/Guia.tsx`, reglas en
+`src/lib/guia-del-paso.ts`) lista las partes de cada paso, cuál sigue y cuál es
+optativa: en la computadora va arriba de la columna del caso y en el celular en un
+renglón que se abre. Cada parte de la pantalla va dentro de una `Seccion`, y la guía
+la lleva a la vista. La barra de abajo dice qué toca ahora. Si el caso lleva
+alimentos y algo más, «Evaluar» abre con las dos demandas elegidas
+(`caminoConLasDos`). En «Actuar», los escritos vigentes van separados de los
+reemplazados (`Borradores.tsx`). No lleva migración ni cambios en el servidor.
+Capturas, con un caso inventado, en `docs/capturas/guia-del-paso/`.
 
 En el Análisis, los apartados van en una tira y el documento de la fuente se ve al
 lado desde 1000 px; en celular se abre encima.

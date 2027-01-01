@@ -6,11 +6,13 @@ import { Text, View } from 'react-native';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Selector, TextoSuave, estilos } from '@/components/ui';
 import { anotarDuda, controlarRespuesta, type ControlDeRespuesta } from '@/lib/datos';
+import { esPreguntaDeGastos, hayDetalle, partirGastos } from '@/lib/gastos-del-hijo';
 import type { RespuestaProblema } from '@/lib/tipos';
 
 import type { OpcionDeRespuesta } from '../../../supabase/functions/_shared/preguntas';
 import { NO_CONTESTA, partirRespuesta, unirRespuesta } from '../../../supabase/functions/_shared/revision';
 
+import { RespuestaDeGastos } from './GastosPorRubro';
 import { Negrita, Parrafo } from './piezas';
 
 const NO_SE_SABE = 'No se sabe';
@@ -22,6 +24,9 @@ export const dudaDeLaOpcion = (respuesta: string, opciones: OpcionDeRespuesta[])
 export async function controlar(problemaId: string, pregunta: string, respuesta: string, opciones: OpcionDeRespuesta[]): Promise<ControlDeRespuesta | null> {
   const { opcion, detalle } = partirRespuesta(respuesta, opciones);
   if (opcion && !detalle.trim()) return null;
+  // Los rubros, sin nada más escrito, contestan la pregunta: no hay qué controlar.
+  const gastos = esPreguntaDeGastos(pregunta) ? partirGastos(respuesta) : null;
+  if (gastos && hayDetalle(gastos.detalle) && !gastos.resto.trim()) return null;
   try {
     const c = await controlarRespuesta(problemaId, { pregunta, respuesta });
     // Con una opción elegida, ya contestó: el detalle puede hablar de otra cosa.
@@ -64,7 +69,8 @@ export function CampoDeRespuesta({
 }) {
   const { opcion, detalle } = partirRespuesta(valor, opciones);
   const conOpciones = opciones.length > 0;
-  const cabeza = conOpciones || grande;
+  const porRubro = !conOpciones && esPreguntaDeGastos(pregunta);
+  const cabeza = conOpciones || grande || porRubro;
   return (
     <View style={{ gap: 6 }}>
       {cabeza ? <Text style={grande ? { fontSize: 17, lineHeight: 24, fontWeight: '700', color: color.texto } : { fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.texto }}>{pregunta}</Text> : null}
@@ -93,7 +99,7 @@ export function CampoDeRespuesta({
           />
         </View>
       ) : null}
-      <Campo
+      {porRubro ? <RespuestaDeGastos pregunta={pregunta} valor={valor} editable={editable} onValor={onValor} onListo={onListo} /> : <Campo
         etiqueta={conOpciones ? 'Detalle (opcional)' : grande ? 'Respuesta' : pregunta}
         accessibilityLabel={conOpciones ? `Detalle: ${pregunta}` : grande ? `Respuesta: ${pregunta}` : pregunta}
         value={detalle}
@@ -103,7 +109,7 @@ export function CampoDeRespuesta({
         multiline
         maxLength={4800}
         style={{ minHeight: 48 }}
-      />
+      />}
       {!cabeza && porque ? <TextoSuave>{porque}</TextoSuave> : null}
     </View>
   );

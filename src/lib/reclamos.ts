@@ -146,6 +146,22 @@ export function demandasDelCaso(
   ];
 }
 
+/**
+ * El camino que propone la app, con las dos demandas ya elegidas si el caso lleva
+ * alimentos y algo más. Solo suma los reclamos que el análisis también lleva a
+ * una demanda, o que no dijo con qué escrito pedir: si propuso intimar primero, no.
+ */
+export function caminoConLasDos<C extends Camino>(p: DelCaso, camino: C, hoy: string): C {
+  const separada = camino.escrito === 'demanda' && !camino.reclamos ? estrategiaPorReclamo(p, hoy) : null;
+  if (!separada) return camino;
+  const suyos = reclamosDelEscrito(p, camino, hoy)?.van ?? [];
+  const reclamos = separada.reclamos
+    .filter((r) => suyos.includes(r.nombre) || !r.tieneEscrito || [...r.pasos, ...r.compartidos].some((x) => loQueSigue(x.paso).escrito === 'demanda'))
+    .map((r) => r.nombre);
+  const conTodo = { ...camino, reclamos };
+  return demandasDelCaso(p, conTodo, hoy, false) ? conTodo : camino;
+}
+
 /** Qué montos del estimado van en un escrito, según sus reclamos. Null si van todos. */
 export function montosDelEscrito(r: RepartoDeReclamos | undefined): Monto[] | null {
   if (!r?.no.length) return null;

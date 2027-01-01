@@ -4,9 +4,10 @@ import { test } from 'node:test';
 import { PREGUNTA_ESTIMADO as CLAVE } from '../../supabase/functions/_shared/estimado';
 import { puntosDeRevision } from '../../supabase/functions/_shared/revision';
 import {
-  avisosDeMontos, claveDeMontos, constanciaDeAviso, estimadoDeLaIA, estimar, ESTIMADO_VACIO, guardarEstimado, leerEdades, leerEstimado,
-  mensajeDeMontos, mesesEntre, montosDe, montosSinElegir, queSeEstima, SIN_ELEGIR, textoDeMontos, type DatosEstimado, type Estimado, type Monto,
+  avisoDeCambios, avisosDeMontos, claveDeMontos, constanciaDeAviso, estimadoDeLaIA, estimar, ESTIMADO_VACIO, guardarEstimado, leerEdades, leerEstimado,
+  mensajeDeMontos, mesesEntre, montosDe, montosSinElegir, gastosParaLaDemanda, queSeEstima, SIN_ELEGIR, sinDetallar, textoDeMontos, type DatosEstimado, type Estimado, type Monto,
 } from './estimado';
+import { esPreguntaDeGastos, partirGastos, unirGastos } from './gastos-del-hijo';
 
 // Caso inventado, el de la maqueta.
 const HOY = '2027-01-01';
@@ -139,4 +140,56 @@ test('se ofrece a quien reclama alimentos o compensación', () => {
 
 test('los datos del estimado no aparecen como algo para revisar', () => {
   assert.deepEqual(puntosDeRevision({ papeles: {}, clases: [], decisiones: null, respuestas: [{ pregunta: CLAVE, respuesta: 'Separación: 20/08/2026', origen: 'cliente', sin_dato: false, duda: 'x' }] }), []);
+});
+
+// --- Los gastos por rubro ---------------------------------------------------------------
+
+const rubros = { gasto_comida: 400_000, gasto_salud: 150_000, gasto_ropa: 90_000 };
+
+test('el detalle por rubro se guarda, va a la demanda y avisa lo que falta', () => {
+  const todo = elegir({ ...caso, rubros, gastos: 640_000 });
+  assert.deepEqual(leerEstimado(guardarEstimado(todo)), todo);
+  assert.match(textoDeMontos(todo, estimar(todo, TODO, c))!, /comida, \$ ?400\.000; ropa, \$ ?90\.000; salud, \$ ?150\.000\. En total, \$ ?640\.000/);
+  assert.doesNotMatch(estimar(todo, TODO, c).avisos.join(), /detalle por rubro/);
+  const parte = { ...todo, gastos: 1_000_000 };
+  assert.equal(sinDetallar(parte), 360_000);
+  assert.match(textoDeMontos(parte, estimar(parte, TODO, c))!, /sin detallar, \$ ?360\.000 \[completar/);
+  assert.match(estimar({ ...caso, rubros: {} }, TODO, c).avisos.join(), /Falta el detalle por rubro de los gastos/);
+  // En la demanda que no lleva alimentos no se cuentan.
+  assert.doesNotMatch(textoDeMontos({ ...todo, elegidos: { ...SIN_ELEGIR, compensacion: 18_000_000 } }, estimar(todo, TODO, c))!, /comida/);
+});
+
+test('lo que lee la IA por rubro no puede sumar más que el total', () => {
+  const ia = (gastos: number, r: Record<string, number>) => estimadoDeLaIA({ gastos, rubros: { gasto_vivienda: -1, ...r } });
+  assert.deepEqual([ia(-1, rubros).gastos, ia(-1, rubros).rubros], [640_000, rubros]);
+  assert.equal(ia(1_000_000, rubros).gastos, 1_000_000);
+  assert.deepEqual(estimadoDeLaIA({ gastos: 500_000 }).rubros, {});
+});
+
+test('la pregunta por los gastos se contesta por rubro, sin perder lo escrito', () => {
+  for (const q of ['¿Cuánto se gasta por mes en los hijos?', '¿Cuánto gasta por mes en comida, escuela, salud, ropa y casa?', '¿Cuáles son los gastos mensuales de la niña?']) assert.ok(esPreguntaDeGastos(q), q);
+  for (const q of ['¿Cuánto aporta el padre por mes a los gastos de los hijos?', '¿Quién paga los gastos de la escuela por mes?', '¿Tiene comprobantes de los gastos mensuales de los hijos?', '¿Cuánto gastó en la mudanza?']) assert.ok(!esPreguntaDeGastos(q), q);
+  const t = unirGastos(rubros, 'La obra social la paga la abuela.');
+  assert.deepEqual(partirGastos(t), { detalle: rubros, resto: 'La obra social la paga la abuela.' });
+  assert.match(t, /Suma de los rubros, por mes: \$ ?640\.000/);
+  assert.deepEqual(partirGastos('Gasta $ 1.800.000 en total'), { detalle: {}, resto: 'Gasta $ 1.800.000 en total' });
+});
+
+test('la demanda por bloques toma los gastos ya cargados', () => {
+  const esperado = { gasto_comida: '$ 400.000', gasto_salud: '$ 150.000', gasto_ropa: '$ 90.000' };
+  const pregunta = '¿Cuánto se gasta por mes en los hijos?';
+  assert.deepEqual(gastosParaLaDemanda([{ pregunta, respuesta: unirGastos(rubros, '') }]), esperado);
+  assert.deepEqual(gastosParaLaDemanda([{ pregunta, respuesta: unirGastos({ gasto_comida: 1 }, '') }, { pregunta: CLAVE, respuesta: guardarEstimado({ ...caso, rubros }) }]), esperado);
+  assert.deepEqual(gastosParaLaDemanda([{ pregunta, respuesta: '1.800.000' }, { pregunta: null, respuesta: 'x' }]), {});
+});
+
+test('al corregir los datos avisa solo los montos elegidos cuya cuenta cambió', () => {
+  const con = (x: Partial<DatosEstimado>, m: Partial<DatosEstimado['elegidos']>) => avisoDeCambios(estimar(caso, TODO, c), estimar({ ...caso, ...x }, TODO, c), { ...SIN_ELEGIR, ...m });
+  // Repartir el mismo total en rubros no cambia ninguna cuenta.
+  assert.equal(con({ rubros }, { cuota: 1_500_000, reembolso: 2_000_000 }), null);
+  const t = con({ ingreso_otro: 6_000_000 }, { cuota: 1_500_000 })!;
+  assert.match(t, /^Cuota: la cuenta ahora da \$ ?1\.200\.000 y antes, \$ ?1\.600\.000; elegiste \$ ?1\.500\.000\.$/);
+  assert.match(con({ cese: '' }, { reembolso: 2_000_000 })!, /^Reembolso: la cuenta ya no se puede calcular/);
+  // El reembolso con comprobantes propone lo mismo, pero cambia hasta dónde llega.
+  assert.match(con({ gastos: 1_500_000 }, { reembolso: 2_000_000 })!, /^Reembolso: la cuenta cambió: va de/);
 });

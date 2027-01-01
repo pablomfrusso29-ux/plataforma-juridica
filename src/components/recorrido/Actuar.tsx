@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Platform, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Pestanas } from '@/components/Pestanas';
 import { PanelDocumento } from '@/components/CitaVerificable';
 import { DatoEnElTexto, PanelDeDatos, type ManejoDeDatos, type Marcas } from '@/components/escritos/DatosQueFaltan';
 import { LeerEscrito } from '@/components/LeerEscrito';
@@ -28,6 +29,7 @@ import { loGuardado, ponerLoGuardado, type DatosGuardados } from '@/lib/escritos
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { datoSiguiente } from '@/lib/escritos/lugar-del-dato';
 import { hoyISO } from '@/lib/fechas';
+import type { EstadoDelEscrito } from '@/lib/guia-del-paso';
 import type { Liquidacion } from '@/lib/liquidacion';
 import { enContraParaAvisar } from '@/lib/pedido-escrito';
 import { AVISO_PROYECTO } from '@/lib/redaccion';
@@ -41,16 +43,23 @@ import { aplicarCambio, deshacerCambio, loQueQuedoViejo, parrafosDe, puntoDe, ty
 
 import { pedidoDeCorreccion } from '../../../supabase/functions/_shared/lectura-critica';
 
-import { AbrirCharla, Charla, Desplazable, HojaDeCharla, useDialogo } from './Dialogo';
+import { Charla, Desplazable, HojaDeCharla, useDialogo } from './Dialogo';
 import { LecturaCritica, useLecturaCritica } from './LecturaCritica';
+import { Seccion } from './Guia';
 import { Caja, Negrita, Parrafo } from './piezas';
 
 const AVISOS_A_LA_VISTA = 5;
 /** Lo que entra en un mensaje de la charla, con lugar para que el abogado agregue algo. */
 const LARGO_CORRECCIONES = 4500;
 
+/** Lo que se ve al costado del escrito. */
+type Pestana = 'completar' | 'revisar' | 'lectura' | 'hablar';
+
 export function Escrito({
   escritoId,
+  parte,
+  onParte,
+  onEstado,
   p,
   fuentes,
   clienteId,
@@ -62,6 +71,11 @@ export function Escrito({
   recargarCaso,
 }: {
   escritoId: string;
+  /** La parte de la guía que eligió el abogado. Null: la que corresponde según lo que falta. */
+  parte: string | null;
+  onParte: (id: string) => void;
+  /** Cuánto falta, para la guía y la barra de abajo. */
+  onEstado: (e: EstadoDelEscrito) => void;
   p: Problema;
   fuentes: FuenteProblema[];
   clienteId: string;
@@ -89,8 +103,6 @@ export function Escrito({
   const [aviso, setAviso] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const dialogo = useDialogo(p.id, escritoId);
-  /** Lo que se eligió ver al costado; sin elegir, primero los datos que faltan. */
-  const [costadoElegido, setCostado] = useState<'completar' | 'revisar' | 'hablar' | null>(null);
   /** El dato que se está completando. `vez` cambia al elegirlo desde el texto, para llevar la lista hasta él. */
   const [dato, setDato] = useState<{ pendiente: string; parrafo: number | null; vez: number } | null>(null);
   const [borradores, setBorradores] = useState<Record<string, string>>({});
@@ -192,6 +204,7 @@ export function Escrito({
   ];
   // Lo corregido a mano y sin guardar, contra lo que estaba: avisa dónde quedó el dato viejo.
   const viejos = texto === null || presentado ? [] : loQueQuedoViejo(completar(redactado).texto, texto);
+  const cuantosAvisos = revisar.length + sinLeer.length + sinVerificar.length;
   const deUnaVez = completado.sinCargar;
   const porRenglon = ancha ? 80 : 34;
   const renglones = actual.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / porRenglon)), 0);
@@ -206,7 +219,19 @@ export function Escrito({
   const porCompletar = !presentado && faltan.length > 0;
   // La lista que acompaña la lectura necesita las dos columnas; si no, cada dato se completa debajo de su párrafo.
   const conPanel = ancha && Platform.OS === 'web';
-  const costado = costadoElegido === 'completar' || !costadoElegido ? (porCompletar && conPanel ? 'completar' : 'revisar') : costadoElegido;
+  const turnos = dialogo.turnos ?? [];
+  const porDecidir = turnos[turnos.length - 1]?.cambios.filter((_, i) => !turnos[turnos.length - 1].decisiones[String(i)]).length ?? 0;
+  const pestanas: { id: Pestana; titulo: string; cuenta?: number }[] = presentado
+    ? []
+    : [
+        // En el celular cada pestaña ocupa la pantalla: la del escrito está siempre.
+        ...(porCompletar ? [{ id: 'completar' as const, titulo: 'Completar datos', cuenta: faltan.length }] : ancha ? [] : [{ id: 'completar' as const, titulo: 'El escrito' }]),
+        { id: 'revisar', titulo: 'Avisos', cuenta: cuantosAvisos },
+        ...(lectura.disponible && actual.trim() ? [{ id: 'lectura' as const, titulo: 'Lectura crítica' }] : []),
+        ...(dialogo.turnos && actual.trim() ? [{ id: 'hablar' as const, titulo: dialogo.pensando ? 'La IA está contestando…' : 'Hablar con la IA', cuenta: porDecidir }] : []),
+      ];
+  const costado: Pestana = pestanas.find((x) => x.id === parte)?.id ?? (parte === 'salir' || porCompletar ? pestanas[0]?.id : null) ?? 'revisar';
+  const setCostado = (id: Pestana) => onParte(id);
   const irAlDato = (pendiente: string | null, parrafo: number | null = null) => setDato((antes) => (pendiente ? { pendiente, parrafo, vez: (antes?.vez ?? 0) + 1 } : null));
   const manejo: ManejoDeDatos = {
     borradores,
@@ -322,6 +347,39 @@ export function Escrito({
     />
   ) : null;
 
+  const lecturaCritica = !presentado && actual.trim() ? (
+            <LecturaCritica
+              escritoId={escritoId}
+              lectura={lectura}
+              avisos={[...revisar, ...sinVerificar]}
+              antesDeLeer={async () => {
+                if (conCambios) await guardar();
+              }}
+              parrafoDe={(t) => {
+                const i = parrafos.findIndex((x) => x.texto.trim() === t);
+                return i < 0 ? null : i;
+              }}
+              onVer={(parrafo) => {
+                setModo('leer');
+                // En el celular el texto está en la otra pestaña.
+                if (!ancha) setCostado('completar');
+                setIrA((antes) => ({ parrafo, vez: (antes?.vez ?? 0) + 1 }));
+              }}
+              onCorregir={
+                conCharla
+                  ? (deCual, indices) => {
+                      const { pedido, van } = pedidoDeCorreccion(deCual.puntos, indices, LARGO_CORRECCIONES);
+                      // Lo que ya había escrito no se pierde.
+                      setMensaje((antes) => (antes.trim() && !lleva ? `${pedido}\n\n${antes}` : pedido));
+                      setLleva({ lectura: deCual, indices: van });
+                      setMarcado(null);
+                      setCostado('hablar');
+                    }
+                  : undefined
+              }
+            />
+          ) : null;
+
   const cargarUnaVez = !presentado && deUnaVez.length > 0 ? (
             <Caja titulo="Cargalos una sola vez" detalle={`Te falta cargar: ${deUnaVez.map((d) => NOMBRE_DATO[d]).join(', ')}. Después se completan solos en todos los escritos.`}>
               <View style={estilos.fila}>
@@ -338,6 +396,37 @@ export function Escrito({
       if (conCambios && !presentado) await guardar();
       await (formato === 'word' ? descargarWord : descargarPdf)(e!.titulo, '', citasEnOrden(actual));
     }, 'Descargado');
+
+  const paraBajar = (
+    <Seccion de="salir">
+      <Caja>
+        <View style={[estilos.fila, { alignItems: 'flex-start' }]}>
+          <Boton titulo="Copiar" variante="secundario" onPress={() => hacer(() => Clipboard.setStringAsync(citasEnOrden(actual)), 'Copiado')} />
+          <Boton titulo="PDF" variante="secundario" onPress={() => bajar('pdf')} />
+          {/* Mientras falte algo, el botón destacado es el de la barra de abajo. */}
+          <Boton titulo="Descargar Word (.docx)" variante={presentado || (!porCompletar && parte === 'salir') ? 'primario' : 'secundario'} onPress={() => bajar('word')} />
+          {aviso ? <TextoSuave>{aviso}</TextoSuave> : null}
+        </View>
+        <Presentar
+          origen="proyecto"
+          escrito={e}
+          clienteId={clienteId}
+          casoId={p.caso_id}
+          consultaId={p.consulta_id}
+          paso={e.paso}
+          faltan={faltan.length}
+          variante="exito"
+          antes={async () => {
+            if (conCambios) await guardar();
+          }}
+          onCambio={async () => {
+            await recargar();
+            await recargarCaso();
+          }}
+        />
+      </Caja>
+    </Seccion>
+  );
 
   const hoja = (
     <Caja>
@@ -385,7 +474,8 @@ export function Escrito({
               : undefined
           }
           onHablar={
-            conCharla
+            // En la computadora aparecen al hablar con la IA: si no, el escrito se lee limpio.
+            conCharla && (!ancha || costado === 'hablar')
               ? (i) => {
                   setMarcado(parrafos[i]?.linea ?? null);
                   setCostado('hablar');
@@ -419,64 +509,34 @@ export function Escrito({
   return (
     <>
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
-      {presentado ? <QuePaso onListo={onQuePaso} /> : null}
-      <Caja titulo={e.titulo} detalle={presentado ? undefined : e.modelo ? AVISO_PROYECTO.replace('del tablero', 'del análisis') : undefined}>
-        <View style={[estilos.fila, { alignItems: 'center' }]}>
-          <Boton titulo="Descargar en Word" onPress={() => bajar('word')} />
-          <Boton titulo="PDF" variante="secundario" onPress={() => bajar('pdf')} />
-          <Boton titulo="Copiar" variante="suave" chico onPress={() => hacer(() => Clipboard.setStringAsync(citasEnOrden(actual)), 'Copiado')} />
-          {aviso ? <TextoSuave>{aviso}</TextoSuave> : null}
-        </View>
-        <Presentar
-          origen="proyecto"
-          escrito={e}
-          clienteId={clienteId}
-          casoId={p.caso_id}
-          consultaId={p.consulta_id}
-          paso={e.paso}
-          faltan={faltan.length}
-          boton="Ya lo presenté o lo mandé"
-          antes={async () => {
-            if (conCambios) await guardar();
-          }}
-          onCambio={async () => {
-            await recargar();
-            await recargarCaso();
-          }}
-        />
-      </Caja>
-      {charla && !ancha ? <AbrirCharla dialogo={dialogo} onPress={() => setCostado('hablar')} /> : null}
-      {porCompletar && !conPanel ? (
-        <Caja titulo={faltan.length === 1 ? 'Falta 1 dato' : `Faltan ${faltan.length} datos`} detalle="Están en amarillo en el texto. Tocá uno y lo completás ahí mismo, con el párrafo a la vista.">
-          <View style={{ flexDirection: 'row' }}>
-            <Boton
-              titulo={faltan.length === 1 ? 'Completarlo' : 'Completar de a uno'}
-              variante="secundario"
-              chico
-              onPress={() => {
-                setModo('leer');
-                irAlDato(faltan[0]);
-              }}
-            />
-          </View>
+      {presentado ? <Seccion de="novedad"><QuePaso onListo={onQuePaso} /></Seccion> : null}
+      <AvisarEstado escritoId={escritoId} faltan={faltan.length} avisos={cuantosAvisos} lectura={!lectura.disponible || !actual.trim() ? null : lectura.leyendo ? 'leyendo' : lectura.lista ? 'hecha' : 'sin-hacer'} presentado={presentado} onEstado={onEstado} />
+      <Seccion de={['completar', 'revisar', 'lectura']}>
+        <Caja titulo={e.titulo} detalle={presentado ? undefined : e.modelo ? AVISO_PROYECTO.replace('del tablero', 'del análisis') : undefined}>
+          {pestanas.length > 1 ? <Pestanas items={pestanas} valor={costado} onCambio={setCostado} /> : null}
         </Caja>
-      ) : null}
+      </Seccion>
       <View style={{ flexDirection: ancha ? 'row' : 'column', gap: 18, alignItems: 'stretch' }}>
-        <View style={{ flex: ancha ? 1.9 : undefined, minWidth: 0 }}>{hoja}</View>
-        <View style={{ flex: ancha ? (costado === 'hablar' || (costado === 'revisar' && lectura.lista && !presentado) ? 1.25 : 1) : undefined, minWidth: 0, gap: 16 }}>
-          {ancha && (charla || (porCompletar && conPanel)) ? (
-            <Selector
-              opciones={[
-                ...(porCompletar && conPanel ? [{ valor: 'completar' as const, etiqueta: `Completar (${faltan.length})` }] : []),
-                { valor: 'revisar' as const, etiqueta: revisar.length + sinLeer.length ? `Para revisar (${revisar.length + sinLeer.length})` : 'Para revisar' },
-                ...(charla ? [{ valor: 'hablar' as const, etiqueta: 'Hablar con la IA' }] : []),
-              ]}
-              valor={costado}
-              onCambio={(v) => v && setCostado(v)}
-            />
-          ) : null}
+        {ancha ? <View style={{ flex: 1.9, minWidth: 0 }}>{hoja}</View> : null}
+        <View style={{ flex: ancha ? (costado === 'hablar' || (costado === 'lectura' && lectura.lista) ? 1.25 : 1) : undefined, minWidth: 0, gap: 16 }}>
           {costado === 'completar' ? cargarUnaVez : null}
-          {costado === 'completar' ? (
+          {costado === 'completar' && !conPanel ? (
+            porCompletar ? (
+              <Caja detalle="Están en amarillo en el texto. Tocá uno y lo completás ahí mismo, con el párrafo a la vista." titulo={faltan.length === 1 ? 'Falta 1 dato' : `Faltan ${faltan.length} datos`}>
+                <View style={{ flexDirection: 'row' }}>
+                  <Boton
+                    titulo={faltan.length === 1 ? 'Completarlo' : 'Completar de a uno'}
+                    variante="secundario"
+                    chico
+                    onPress={() => {
+                      setModo('leer');
+                      irAlDato(faltan[0]);
+                    }}
+                  />
+                </View>
+              </Caja>
+            ) : null
+          ) : costado === 'completar' ? (
             <View style={{ position: 'sticky', top: 0 } as object}>
               <PanelDeDatos
                 faltan={faltan}
@@ -495,7 +555,9 @@ export function Escrito({
                 {charla}
               </Desplazable>
             </View>
-          ) : (
+          ) : costado === 'lectura' ? (
+            lecturaCritica
+          ) : costado === 'hablar' ? null : (
             <>
           {viejos.length > 0 ? (
             <Caja
@@ -523,36 +585,6 @@ export function Escrito({
               ) : null}
               {revisar.length > avisosALaVista ? <BotonSuave texto={todosLosAvisos ? 'Ver menos' : `Ver los ${revisar.length}`} onPress={() => setTodosLosAvisos(!todosLosAvisos)} /> : null}
             </Caja>
-          ) : null}
-          {!presentado && actual.trim() ? (
-            <LecturaCritica
-              escritoId={escritoId}
-              lectura={lectura}
-              avisos={[...revisar, ...sinVerificar]}
-              antesDeLeer={async () => {
-                if (conCambios) await guardar();
-              }}
-              parrafoDe={(t) => {
-                const i = parrafos.findIndex((x) => x.texto.trim() === t);
-                return i < 0 ? null : i;
-              }}
-              onVer={(parrafo) => {
-                setModo('leer');
-                setIrA((antes) => ({ parrafo, vez: (antes?.vez ?? 0) + 1 }));
-              }}
-              onCorregir={
-                conCharla
-                  ? (deCual, indices) => {
-                      const { pedido, van } = pedidoDeCorreccion(deCual.puntos, indices, LARGO_CORRECCIONES);
-                      // Lo que ya había escrito no se pierde.
-                      setMensaje((antes) => (antes.trim() && !lleva ? `${pedido}\n\n${antes}` : pedido));
-                      setLleva({ lectura: deCual, indices: van });
-                      setMarcado(null);
-                      setCostado('hablar');
-                    }
-                  : undefined
-              }
-            />
           ) : null}
           {!presentado && sinLeer.length > 0 ? (
             <Caja titulo={sinLeer.length === 1 ? 'Cita 1 fuente que la IA no leyó' : `Cita ${sinLeer.length} fuentes que la IA no leyó`} detalle="La app tiene solo el enlace, así que no sabe si dicen lo que se afirma. Leelas, o sacá las citas: el resto del texto queda igual." tono="amarillo">
@@ -598,9 +630,12 @@ export function Escrito({
             </>
           )}
         </View>
+        {/* En el celular, cada pestaña sola: el texto va en la primera. */}
+        {!ancha && (presentado || costado === 'completar' || costado === 'hablar') ? hoja : null}
       </View>
+      {paraBajar}
       {charla && !ancha ? (
-        <HojaDeCharla titulo="Volver al escrito" abierta={costado === 'hablar'} onCerrar={() => setCostado('revisar')}>
+        <HojaDeCharla titulo="Volver al escrito" abierta={costado === 'hablar'} onCerrar={() => setCostado('completar')}>
           {charla}
         </HojaDeCharla>
       ) : null}
@@ -611,6 +646,12 @@ export function Escrito({
       </Modal>
     </>
   );
+}
+
+/** Le cuenta a la pantalla del caso cuánto falta, cada vez que cambia. */
+function AvisarEstado({ onEstado, escritoId, faltan, avisos, lectura, presentado }: EstadoDelEscrito & { onEstado: (e: EstadoDelEscrito) => void }) {
+  useEffect(() => onEstado({ escritoId, faltan, avisos, lectura, presentado }), [onEstado, escritoId, faltan, avisos, lectura, presentado]);
+  return null;
 }
 
 /** Lo que no conforma se le pide a la IA, que lo vuelve a escribir entero. */
