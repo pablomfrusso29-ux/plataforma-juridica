@@ -230,7 +230,7 @@ function Elegida({ x, acciones }: { x: PasoAMostrar; acciones: AccionesPasos }) 
       <Boton
         titulo="Cambiar"
         accesible="Cambiar la decisión"
-        variante="texto"
+        variante="suave"
         chico
         cargando={guardando}
         onPress={async () => {
@@ -260,7 +260,7 @@ function Botones({ x, agendable, principal, redaccion, acciones }: { x: PasoAMos
         hecho ? (
           <>
             <Boton titulo={`Ver ${r.titulo.toLowerCase()}`} variante={variante} chico onPress={() => redaccion.onAbrir(hecho)} />
-            <Boton titulo="Redactar otro" variante="texto" chico onPress={() => redaccion.onRedactar(r.id, pedido)} />
+            <Boton titulo="Redactar otro" variante="suave" chico onPress={() => redaccion.onRedactar(r.id, pedido)} />
           </>
         ) : (
           <Boton titulo={r.boton} variante={variante} chico onPress={() => redaccion.onRedactar(r.id, pedido)} />
@@ -274,7 +274,7 @@ function Botones({ x, agendable, principal, redaccion, acciones }: { x: PasoAMos
         <Boton
           titulo="Pasar a Tareas y plazos"
           accesible={`Pasar a Tareas y plazos: ${paso}`}
-          variante="texto"
+          variante="suave"
           chico
           cargando={guardando}
           onPress={async () => {

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { Enlace } from '@/components/secciones';
+import { BotonSuave } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { TextoSuave } from '@/components/ui';
 import { documentosDelProblema, estaConfirmado } from '@/lib/recorrido';
@@ -34,7 +34,7 @@ export function CasoAlCostado({ cliente, relato, problemas, problema }: { client
           ) : (
             <TextoSuave>Todavía no hay nada cargado.</TextoSuave>
           )}
-          {largo ? <Enlace texto={todo ? 'Ver menos' : 'Ver toda la entrevista'} onPress={() => setTodo(!todo)} /> : null}
+          {largo ? <BotonSuave texto={todo ? 'Ver menos' : 'Ver toda la entrevista'} onPress={() => setTodo(!todo)} /> : null}
         </View>
       </Caja>
       {problemas.length > 0 ? (
@@ -54,7 +54,7 @@ export function CasoAlCostado({ cliente, relato, problemas, problema }: { client
               <Renglon key={d} texto={d} estado={ya.has(d) ? 'Está' : 'Falta'} tono={ya.has(d) ? 'verde' : 'amarillo'} />
             ))}
           </View>
-          {orden.length > A_LA_VISTA ? <Enlace texto={todos ? 'Ver menos' : `Ver los ${orden.length}`} onPress={() => setTodos(!todos)} /> : null}
+          {orden.length > A_LA_VISTA ? <BotonSuave texto={todos ? 'Ver menos' : `Ver los ${orden.length}`} onPress={() => setTodos(!todos)} /> : null}
         </Caja>
       ) : null}
     </View>

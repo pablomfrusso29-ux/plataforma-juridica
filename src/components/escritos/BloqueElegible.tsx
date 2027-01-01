@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Icono } from '@/components/Icono';
-import { Enlace } from '@/components/secciones';
+import { BotonSuave, Enlace } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Aviso, TextoSuave } from '@/components/ui';
 import type { Bloque } from '@/lib/escritos/bloques';
@@ -59,9 +59,9 @@ export function BloqueElegible({
       </Pressable>
       {aviso ? <Aviso texto={aviso} /> : null}
       <View style={{ paddingLeft: 32, gap: 6 }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18 }}>
-          <Enlace texto={abierto ? 'Ocultar' : 'Cuándo usarlo'} onPress={() => setAbierto(!abierto)} />
-          {onFallos && marcado ? <Enlace texto={citados ? `Fallos (${citados} en el escrito)` : 'Buscar fallos'} onPress={onFallos} /> : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <BotonSuave texto={abierto ? 'Ocultar' : 'Cuándo usarlo'} onPress={() => setAbierto(!abierto)} />
+          {onFallos && marcado ? <BotonSuave texto={citados ? `Fallos (${citados} en el escrito)` : 'Buscar fallos'} onPress={onFallos} /> : null}
         </View>
         {abierto ? (
           <View style={{ gap: 8, padding: 12, borderRadius: radio.chico, backgroundColor: color.neutroSuave }}>

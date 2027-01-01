@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
-import { Enlace, Item } from '@/components/secciones';
+import { BotonSuave, Item } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Boton, Campo, Selector, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { guardarRespuestas, leerDatosLiquidacion } from '@/lib/datos';
@@ -112,7 +112,7 @@ export function LiquidacionLaboral({
           }}
           onCancelar={l ? () => setCorrigiendo(false) : undefined}
         />
-        {!guardada ? <Enlace texto="Que la IA busque los datos en el caso" onPress={leer} /> : null}
+        {!guardada ? <BotonSuave texto="Que la IA busque los datos en el caso" onPress={leer} /> : null}
       </Caja>
     );
   }
@@ -172,8 +172,8 @@ export function LiquidacionLaboral({
           ))}
         </View>
       ) : null}
-      {!sinRevisar ? <Enlace texto={ver ? 'Ocultar la cuenta' : 'Ver la cuenta'} onPress={() => setAbierta(!abierta)} /> : null}
-      {!sinRevisar ? <Enlace texto="Corregir los datos" onPress={() => setCorrigiendo(true)} /> : null}
+      {!sinRevisar ? <BotonSuave texto={ver ? 'Ocultar la cuenta' : 'Ver la cuenta'} onPress={() => setAbierta(!abierta)} /> : null}
+      {!sinRevisar ? <BotonSuave texto="Corregir los datos" onPress={() => setCorrigiendo(true)} /> : null}
     </Caja>
   );
 }
@@ -271,7 +271,7 @@ function Formulario({ inicial, onGuardar, onCancelar }: { inicial: DatosLiquidac
       {error ? <Parrafo tinta={color.urgente}>{error}</Parrafo> : null}
       <View style={estilos.fila}>
         <Boton titulo="Calcular" chico cargando={guardando} onPress={guardar} />
-        {onCancelar ? <Boton titulo="Cancelar" variante="texto" chico onPress={onCancelar} /> : null}
+        {onCancelar ? <Boton titulo="Cancelar" variante="suave" chico onPress={onCancelar} /> : null}
       </View>
     </View>
   );

@@ -213,7 +213,7 @@ function Corregir({
         {error ? <Aviso texto={error} /> : null}
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Boton titulo="Guardar" cargando={guardando} deshabilitado={aMano ? !dia : !plazo.calculado} onPress={guardar} />
-          <Boton titulo="Cancelar" variante="texto" onPress={alCancelar} />
+          <Boton titulo="Cancelar" variante="suave" onPress={alCancelar} />
         </View>
       </Tarjeta>
       {!aMano && plazo.resultado ? <OrigenDelPlazo resultado={plazo.resultado} regimen={plazo.regimen} regla={plazo.regla} norma={plazo.norma} /> : null}

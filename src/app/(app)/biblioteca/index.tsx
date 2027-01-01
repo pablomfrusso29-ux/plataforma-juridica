@@ -8,10 +8,11 @@ import { Buscador } from '@/components/Buscador';
 import { Icono } from '@/components/Icono';
 import { Directos } from '@/components/biblioteca/Directos';
 import { FichaLateral } from '@/components/biblioteca/FichaLateral';
-import { Enlace, FiltrosDeslizables, miles, PanelFiltros, Pildora } from '@/components/biblioteca/Filtros';
+import { FiltrosDeslizables, miles, PanelFiltros, Pildora } from '@/components/biblioteca/Filtros';
 import { Resultados, type AccesoConDestino } from '@/components/biblioteca/Resultados';
 import { MisFuentes } from '@/components/MisFuentes';
 import { Pestanas } from '@/components/Pestanas';
+import { BotonSuave } from '@/components/secciones';
 import { color, radio, toque } from '@/components/tema';
 import { Aviso, Boton, Cargando, Pantalla, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { enlacePublico, listarBiblioteca, usosEnProblemas, type ItemBiblioteca } from '@/lib/biblioteca';
@@ -290,9 +291,9 @@ export default function Biblioteca() {
         </View>
       ) : null}
       {vozActual ? (
-        <View style={{ marginHorizontal: -8 }}>
-          <Enlace
-            titulo="Ver la voz por clase ›"
+        <View>
+          <BotonSuave
+            texto="Ver la voz por clase ›"
             onPress={() => router.push({ pathname: '/biblioteca/voz/[id]', params: { id: String(vozActual.id) } })}
           />
         </View>
@@ -302,13 +303,13 @@ export default function Biblioteca() {
       ) : null}
       {cargando && !datos ? <Cargando /> : null}
       {sinMateriaTdf > 0 ? (
-        <View style={{ paddingHorizontal: 6, paddingTop: 10, borderRadius: radio.medio, backgroundColor: color.urgenteSuave }}>
-          <Text style={{ fontSize: 14, lineHeight: 20, color: color.urgente, paddingHorizontal: 8 }}>
+        <View style={{ gap: 8, padding: 14, borderRadius: radio.medio, backgroundColor: color.urgenteSuave }}>
+          <Text style={{ fontSize: 14, lineHeight: 20, color: color.urgente }}>
             {sinMateriaTdf === 1
               ? '1 norma de Tierra del Fuego todavía no tiene materia y acá no aparece.'
               : `${miles(sinMateriaTdf)} normas de Tierra del Fuego todavía no tienen materia y acá no aparecen.`}
           </Text>
-          <Enlace titulo="Buscar sin materia" tinta={color.urgente} onPress={() => cambiar({ materia: null, lugar: 'tdf', conNacional: false })} />
+          <BotonSuave texto="Buscar sin materia" onPress={() => cambiar({ materia: null, lugar: 'tdf', conNacional: false })} />
         </View>
       ) : null}
       {buscado.articulo ? (
@@ -328,8 +329,8 @@ export default function Biblioteca() {
       {datos && lista.length === 0 ? (
         <View style={{ paddingTop: 12, gap: 4 }}>
           <Text style={{ fontSize: 15, fontWeight: '600', color: color.texto }}>No hay fuentes que coincidan</Text>
-          <View style={{ marginHorizontal: -8 }}>
-            <Enlace titulo="Quitar la búsqueda y los filtros" onPress={quitarTodo} />
+          <View>
+            <BotonSuave texto="Quitar la búsqueda y los filtros" onPress={quitarTodo} />
           </View>
         </View>
       ) : null}

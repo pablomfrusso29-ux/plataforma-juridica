@@ -52,7 +52,7 @@ export function ProximoPaso({
         {enCurso && seReitera(estado) ? <Boton titulo="Reiterar" icono="reiterar" chico onPress={() => onDialogo('reiterar')} /> : null}
         {enCurso && estado === 'juzgado' ? <Boton titulo="Pronto despacho" icono="documento" chico variante="secundario" onPress={() => irAlEscrito(j, 'pronto-despacho')} /> : null}
         {enCurso ? <Boton titulo="Marcar hecho" icono="hecho" variante="secundario" chico onPress={() => onDialogo('hecho')} /> : null}
-        <Boton titulo={enCurso ? 'Cambiar' : enFicha ? 'Definir tarea previa' : 'Definir qué sigue'} variante={enCurso ? 'texto' : 'secundario'} chico onPress={() => onDialogo('sigue')} />
+        <Boton titulo={enCurso ? 'Cambiar' : enFicha ? 'Definir tarea previa' : 'Definir qué sigue'} variante={enCurso ? 'suave' : 'secundario'} chico onPress={() => onDialogo('sigue')} />
       </View>
     </View>
   );

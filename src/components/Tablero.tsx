@@ -131,7 +131,7 @@ function SeccionEstrategia({ p, redaccion, pasos }: { p: Problema; redaccion?: A
           ))}
           <Boton
             titulo={verOtros ? 'Ocultar otros escritos' : 'Redactar otro escrito…'}
-            variante="texto"
+            variante="suave"
             chico
             onPress={() => setVerOtros(!verOtros)}
           />
@@ -190,7 +190,7 @@ function Contenido({
     return (
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
         <TextoSuave>{estado.mensaje}</TextoSuave>
-        {onReintentar ? <Boton titulo="Reintentar" variante="texto" chico onPress={onReintentar} /> : null}
+        {onReintentar ? <Boton titulo="Reintentar" variante="suave" chico onPress={onReintentar} /> : null}
       </View>
     );
   }
@@ -333,14 +333,14 @@ export function AccionesDeFuente({ f, acciones }: { f: FuenteProblema; acciones:
         {!descartada ? (
           <Boton
             titulo="Agregar al caso"
-            variante="texto"
+            variante="suave"
             chico
             onPress={() => (acciones.casoId ? agregar(acciones.casoId) : setEligiendoCaso(true))}
           />
         ) : null}
         <Boton
           titulo={descartada ? 'Restaurar' : 'Descartar'}
-          variante="texto"
+          variante="suave"
           chico
           onPress={() => {
             setEligiendoArgumento(false);
@@ -350,7 +350,7 @@ export function AccionesDeFuente({ f, acciones }: { f: FuenteProblema; acciones:
           }}
         />
         {f.clase === 'Doctrina' && f.ccyc_articulo ? (
-          <Boton titulo="Ver comentario" variante="texto" chico onPress={() => irA(`/biblioteca/ccyc/${f.ccyc_articulo}`)} />
+          <Boton titulo="Ver comentario" variante="suave" chico onPress={() => irA(`/biblioteca/ccyc/${f.ccyc_articulo}`)} />
         ) : null}
       </View>
       {estado ? <TextoSuave chico>{estado}</TextoSuave> : null}
@@ -395,10 +395,10 @@ function SeccionFuentes({
       </View>
       {estado.tipo === 'lista' ? fuentes.visibles.map((f) => <FilaFuente key={f.id} f={f} acciones={acciones} />) : null}
       {estado.tipo === 'lista' && fuentes.descartadas.length > 0 ? (
-        <View style={{ paddingHorizontal: MARGEN - 12, alignItems: 'flex-start' }}>
+        <View style={{ paddingHorizontal: MARGEN, paddingBottom: 12, alignItems: 'flex-start' }}>
           <Boton
             titulo={verDescartadas ? 'Ocultar descartadas' : `Ver descartadas (${fuentes.descartadas.length})`}
-            variante="texto"
+            variante="suave"
             chico
             onPress={() => setVerDescartadas(!verDescartadas)}
           />

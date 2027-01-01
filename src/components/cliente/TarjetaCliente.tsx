@@ -5,7 +5,7 @@ import { Linking, Pressable, Text, View } from 'react-native';
 
 import { montos } from '@/components/Honorarios';
 import { Icono } from '@/components/Icono';
-import { Enlace } from '@/components/secciones';
+import { BotonSuave } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Boton, estilos, Etiqueta, TextoSuave, useEscritorio } from '@/components/ui';
 import type { ClienteConAsuntos } from '@/lib/asuntos';
@@ -141,8 +141,8 @@ export function TarjetaCliente({
         </View>
       ) : null}
       {abierta && asuntos.length > A_LA_VISTA ? (
-        <View style={[estilos.renglon, { paddingVertical: 4 }]}>
-          <Enlace texto={resto > 0 ? `Ver ${resto} más` : 'Ver menos'} onPress={() => setVerTodos(!verTodos)} />
+        <View style={[estilos.renglon, { paddingVertical: 8 }]}>
+          <BotonSuave texto={resto > 0 ? `Ver ${resto} más` : 'Ver menos'} onPress={() => setVerTodos(!verTodos)} />
         </View>
       ) : null}
     </View>

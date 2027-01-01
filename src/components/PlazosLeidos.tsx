@@ -151,7 +151,7 @@ export function usePlazosLeidos({
       <View style={{ flexDirection: 'row' }}>
         <Boton
           titulo="Agregar otro plazo"
-          variante="texto"
+          variante="suave"
           chico
           onPress={() => setAgregados((x) => [...x, { id: `mio-${x.length}`, texto: '', queHacer: '', dias: null, corridos: false, comoLoDice: null, fecha: null, obligado: null, quien: '', normaCitada: '', desdeEsta: true, desdeQue: '', reglaId: null }])}
         />

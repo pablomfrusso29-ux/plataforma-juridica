@@ -132,7 +132,7 @@ export function AvisosDeRespuesta({
         <Aviso texto={otra ? `Esto no contesta la pregunta. Parece ser la respuesta de «${otra}»` : 'Esto no parece contestar la pregunta. Si la dejás así, te la muestro en la revisión.'} />
         <View style={estilos.fila}>
           {otra && onPasar ? <Boton titulo="Pasarla a esa pregunta" variante="secundario" chico deshabilitado={ocupado} onPress={() => onPasar(otra)} /> : null}
-          <Boton titulo="Está bien así" variante="texto" chico deshabilitado={ocupado} onPress={onDejar} />
+          <Boton titulo="Está bien así" variante="suave" chico deshabilitado={ocupado} onPress={onDejar} />
         </View>
       </View>
     );

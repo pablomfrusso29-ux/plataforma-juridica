@@ -6,6 +6,7 @@ import { normalizar } from '@/lib/tesauro';
 import { buscarVoces, sinonimoQueCoincide, useVoces, vozPorNombre, type Voz } from '@/lib/voces';
 
 import { Icono } from '@/components/Icono';
+import { BotonSuave } from './secciones';
 import { color } from './tema';
 import { Campo, TextoSuave, estilos } from './ui';
 
@@ -48,11 +49,7 @@ export function SelectorVoces({ voces, onCambio }: { voces: string[]; onCambio: 
         <ListaVoces voces={sugeridas} texto={texto} onElegir={(v) => sumar(v.nombre)} />
       ) : null}
       {!libreYaEsta && tesauro.length > 0 ? (
-        <Pressable accessibilityRole="button" onPress={() => sumar(libre)} style={{ paddingVertical: 8 }}>
-          <Text style={{ fontSize: 14, color: color.primario, fontWeight: '600' }}>
-            + Sumar «{libre}» (no está en el tesauro)
-          </Text>
-        </Pressable>
+        <BotonSuave texto={`+ Sumar «${libre}» (no está en el tesauro)`} onPress={() => sumar(libre)} />
       ) : null}
     </View>
   );

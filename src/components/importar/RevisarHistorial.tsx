@@ -66,7 +66,7 @@ export function RevisarHistorial({ revision, causas, resuelto, onResuelto, onCol
             <TextoSuave>{dudosos.length.toLocaleString('es-AR')} podrían repetir otro movimiento del mismo día.</TextoSuave>
             <View style={estilos.fila}>
               <Boton titulo="No cargar ninguno de esos" variante="secundario" chico onPress={() => todos('si')} />
-              <Boton titulo="Cargarlos todos" variante="texto" chico onPress={() => todos('no')} />
+              <Boton titulo="Cargarlos todos" variante="suave" chico onPress={() => todos('no')} />
             </View>
           </View>
         ) : null}
@@ -99,7 +99,7 @@ export function RevisarHistorial({ revision, causas, resuelto, onResuelto, onCol
           ))}
           {sinCausa.length > verSinCausa ? (
             <View style={estilos.fila}>
-              <Boton titulo={`Ver más (quedan ${sinCausa.length - verSinCausa})`} variante="texto" chico onPress={() => setVerSinCausa(verSinCausa + 10)} />
+              <Boton titulo={`Ver más (quedan ${sinCausa.length - verSinCausa})`} variante="suave" chico onPress={() => setVerSinCausa(verSinCausa + 10)} />
             </View>
           ) : null}
         </Tarjeta>
@@ -128,7 +128,7 @@ export function RevisarHistorial({ revision, causas, resuelto, onResuelto, onCol
           </View>
           {tipos.some((t) => !t.entra) ? (
             <View style={estilos.fila}>
-              <Boton titulo="Marcar todos" variante="texto" chico onPress={() => marcar(Object.fromEntries(tipos.map((t) => [t.clave, true])))} />
+              <Boton titulo="Marcar todos" variante="suave" chico onPress={() => marcar(Object.fromEntries(tipos.map((t) => [t.clave, true])))} />
             </View>
           ) : null}
         </Tarjeta>
@@ -206,7 +206,7 @@ function TarjetaMovimiento({
           <TextoSuave chico>
             A la agenda: {formatoCorto(m.vencimiento.fecha)}, {m.vencimiento.titulo}
           </TextoSuave>
-          <Boton titulo="No agendarla" variante="texto" chico onPress={() => onResponder([`agenda:${f.id}`, 'no'])} />
+          <Boton titulo="No agendarla" variante="suave" chico onPress={() => onResponder([`agenda:${f.id}`, 'no'])} />
         </View>
       ) : null}
       {f.repite ? <TextoSuave>{f.repite} No se carga de nuevo.</TextoSuave> : null}
@@ -220,9 +220,9 @@ function TarjetaMovimiento({
           ))
         : null}
       <View style={estilos.fila}>
-        {f.estado === 'ya_esta' ? <Boton titulo="Es otro, cargarlo igual" variante="texto" chico onPress={() => onResponder([`igual:${f.id}`, 'no'])} /> : null}
-        {f.estado === 'afuera' && afuera ? <Boton titulo="Volver a sumarlo" variante="texto" chico onPress={() => onSacar(false)} /> : null}
-        {f.estado === 'lista' || f.estado === 'revisar' ? <Boton titulo="No cargarlo" variante="texto" chico onPress={() => onSacar(true)} /> : null}
+        {f.estado === 'ya_esta' ? <Boton titulo="Es otro, cargarlo igual" variante="suave" chico onPress={() => onResponder([`igual:${f.id}`, 'no'])} /> : null}
+        {f.estado === 'afuera' && afuera ? <Boton titulo="Volver a sumarlo" variante="suave" chico onPress={() => onSacar(false)} /> : null}
+        {f.estado === 'lista' || f.estado === 'revisar' ? <Boton titulo="No cargarlo" variante="suave" chico onPress={() => onSacar(true)} /> : null}
       </View>
     </Tarjeta>
   );
@@ -254,7 +254,7 @@ function Problema({ p, causas, mismas, onResponder, onFechas }: { p: ProblemaHis
           ))}
           {buscado.length > 1 && !halladas.length ? <TextoSuave chico>No hay ninguna causa así.</TextoSuave> : null}
           <View style={estilos.fila}>
-            <Boton titulo={mismas > 1 ? 'No cargarlas' : 'No cargarla'} variante="texto" chico onPress={() => onResponder([p.causa!, 'ninguna'])} />
+            <Boton titulo={mismas > 1 ? 'No cargarlas' : 'No cargarla'} variante="suave" chico onPress={() => onResponder([p.causa!, 'ninguna'])} />
           </View>
         </>
       ) : null}

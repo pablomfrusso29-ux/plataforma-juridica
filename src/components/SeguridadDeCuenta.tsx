@@ -95,12 +95,12 @@ export function SeccionBorrarCuenta() {
           {error ? <Aviso texto={error} /> : null}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Boton titulo="Borrar mi cuenta" variante="peligro" chico cargando={borrando} deshabilitado={!entiendo || !clave} onPress={borrar} />
-            <Boton titulo="Cancelar" variante="texto" chico deshabilitado={borrando} onPress={cerrar} />
+            <Boton titulo="Cancelar" variante="suave" chico deshabilitado={borrando} onPress={cerrar} />
           </View>
         </>
       ) : (
         <View style={{ flexDirection: 'row' }}>
-          <Boton titulo="Borrar la cuenta…" variante="texto" chico onPress={() => setAbierta(true)} />
+          <Boton titulo="Borrar la cuenta…" variante="suave" chico onPress={() => setAbierta(true)} />
         </View>
       )}
     </Seccion>

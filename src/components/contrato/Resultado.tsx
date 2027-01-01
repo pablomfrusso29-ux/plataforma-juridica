@@ -5,7 +5,7 @@ import { Linking, Pressable, Text, View } from 'react-native';
 
 import { MensajeDePago } from '@/components/cliente/MensajeDePago';
 import { Icono, type NombreIcono } from '@/components/Icono';
-import { Enlace, Seccion } from '@/components/secciones';
+import { BotonSuave, Seccion } from '@/components/secciones';
 import { color, radio, rotuloChico } from '@/components/tema';
 import { Aviso, Boton, Campo, estilos, Etiqueta, Tarjeta, TextoSuave, useEscritorio } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -128,7 +128,7 @@ export function ResultadoDeLaRevision({
         <Text style={{ fontSize: 16, lineHeight: 23, color: color.texto }}>{revision.conclusion}</Text>
         <View style={estilos.fila}>
           <TextoSuave>Revisado para: {datos.representa}</TextoSuave>
-          <Enlace texto="Cambiar" onPress={onCambiar} />
+          <BotonSuave texto="Cambiar" onPress={onCambiar} />
         </View>
         <View role="radiogroup" aria-label="Qué cláusulas ver" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {COLORES.map((x) => {
@@ -211,7 +211,7 @@ function Detalle({ c, revision, onGuardar, onVolver, onSiguiente }: { c: Clausul
   const decidir = (decision: 'acepta' | 'deja') => onGuardar({ decision, texto: texto.trim() });
   return (
     <View style={{ gap: 12 }}>
-      {onVolver ? <Boton titulo="Todas las cláusulas" icono="volver" variante="texto" chico onPress={onVolver} /> : null}
+      {onVolver ? <Boton titulo="Todas las cláusulas" icono="volver" variante="suave" chico onPress={onVolver} /> : null}
       <Tarjeta style={{ gap: 14 }}>
         <View style={{ gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderRadius: radio.chico, borderWidth: 1, borderColor: s.borde, backgroundColor: s.fondo, paddingHorizontal: 10, paddingVertical: 4 }}>
@@ -225,7 +225,7 @@ function Detalle({ c, revision, onGuardar, onVolver, onSiguiente }: { c: Clausul
         {c.dice ? <Bloque titulo="Lo que dice" texto={c.dice} /> : null}
         {original ? (
           <View style={{ gap: 6 }}>
-            {correcta ? null : <Enlace texto={verTexto ? 'Cerrar el texto del contrato' : 'Ver el texto del contrato'} onPress={() => setVerTexto(!verTexto)} />}
+            {correcta ? null : <BotonSuave texto={verTexto ? 'Cerrar el texto del contrato' : 'Ver el texto del contrato'} onPress={() => setVerTexto(!verTexto)} />}
             {verTexto ? (
               <View style={{ gap: 4, borderLeftWidth: 3, borderLeftColor: color.bordeFuerte, paddingLeft: 12 }}>
                 <Text selectable style={{ fontSize: 15, lineHeight: 22, color: color.texto }}>
@@ -258,7 +258,7 @@ function Detalle({ c, revision, onGuardar, onVolver, onSiguiente }: { c: Clausul
             </View>
           </>
         )}
-        {onSiguiente ? <Boton titulo="Ver la siguiente" variante={c.decision ? 'primario' : 'texto'} chico onPress={onSiguiente} /> : null}
+        {onSiguiente ? <Boton titulo="Ver la siguiente" variante={c.decision ? 'primario' : 'suave'} chico onPress={onSiguiente} /> : null}
       </Tarjeta>
     </View>
   );
@@ -289,7 +289,7 @@ function Norma({ f }: { f: FuenteDelContrato }) {
           <Text selectable style={{ fontSize: 14, lineHeight: 21, color: color.texto }}>
             {f.texto}
           </Text>
-          {f.url ? <Enlace texto="Ver en la fuente oficial" onPress={() => Linking.openURL(f.url!)} /> : null}
+          {f.url ? <BotonSuave texto="Ver en la fuente oficial" onPress={() => Linking.openURL(f.url!)} /> : null}
         </>
       ) : null}
     </View>

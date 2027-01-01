@@ -6,7 +6,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View, type Scrol
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icono } from '@/components/Icono';
-import { Enlace } from '@/components/secciones';
+import { BotonSuave } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, Campo, TextoSuave, estilos } from '@/components/ui';
 import { borrarRespuesta, guardarDecisionesDelDialogo, hablarConLaIA, listarDialogo } from '@/lib/datos';
@@ -168,7 +168,7 @@ export function Charla({
       {turnos.length === 0 ? (
         <TextoSuave>Preguntale, corregila o contale algo que no tuvo en cuenta. Te propone los cambios y vos decidís cada uno. Lo demás queda como está.</TextoSuave>
       ) : null}
-      {turnos.length > A_LA_VISTA ? <Enlace texto={todos ? 'Ver solo los últimos' : `Ver los ${turnos.length - A_LA_VISTA} mensajes anteriores`} onPress={() => setTodos(!todos)} /> : null}
+      {turnos.length > A_LA_VISTA ? <BotonSuave texto={todos ? 'Ver solo los últimos' : `Ver los ${turnos.length - A_LA_VISTA} mensajes anteriores`} onPress={() => setTodos(!todos)} /> : null}
 
       {visibles.map((m) => (
         <View key={m.id} onLayout={(e) => (lugares.current[m.id] = e.nativeEvent.layout.y)}>
@@ -302,7 +302,7 @@ function Turno({
       {m.estado === 'error' || cortado ? (
         <View style={{ gap: 6 }}>
           <Aviso texto={m.error ?? 'Se cortó antes de contestar.'} />
-          <Enlace texto="Volver a escribirlo" onPress={onRepetir} />
+          <BotonSuave texto="Volver a escribirlo" onPress={onRepetir} />
         </View>
       ) : null}
       {m.respuesta && m.estado === 'listo' ? <Parrafo>{m.respuesta}</Parrafo> : null}
@@ -335,14 +335,14 @@ function Turno({
       {pendientes.length > 1 ? (
         <View style={estilos.fila}>
           <Boton titulo={pendientes.length === m.cambios.length ? `Aceptar los ${pendientes.length}` : `Aceptar los ${pendientes.length} que faltan`} chico deshabilitado={ocupado} onPress={() => onAceptar(pendientes)} />
-          <Boton titulo="Descartar todos" variante="texto" chico deshabilitado={ocupado} onPress={() => onDescartar(pendientes)} />
+          <Boton titulo="Descartar todos" variante="suave" chico deshabilitado={ocupado} onPress={() => onDescartar(pendientes)} />
         </View>
       ) : null}
 
       {m.respuestas_ids.length > 0 && !olvidado ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6 }}>
           <TextoSuave chico>{m.respuestas_ids.length === 1 ? 'El dato que contaste quedó guardado en el caso.' : `Los ${m.respuestas_ids.length} datos que contaste quedaron guardados en el caso.`}</TextoSuave>
-          <Enlace
+          <BotonSuave
             texto={m.respuestas_ids.length === 1 ? 'No guardarlo' : 'No guardarlos'}
             onPress={async () => {
               await onOlvidar();
@@ -386,7 +386,7 @@ function CambioPropuesto({
           <Text style={{ fontWeight: '700' }}>{si ? 'Aceptado' : 'Descartado'}. </Text>
           {c.motivo}
         </Text>
-        <Boton titulo="Deshacer" accesible={`Deshacer el ${cual}`} variante="texto" chico deshabilitado={ocupado} onPress={onVolver} />
+        <Boton titulo="Deshacer" accesible={`Deshacer el ${cual}`} variante="suave" chico deshabilitado={ocupado} onPress={onVolver} />
       </View>
     );
   }
@@ -399,7 +399,7 @@ function CambioPropuesto({
       <Diferencia c={c} />
       <View style={estilos.fila}>
         <Boton titulo="Aceptar" accesible={`Aceptar el ${cual}`} variante="secundario" chico deshabilitado={ocupado} onPress={onAceptar} />
-        <Boton titulo="Descartar" accesible={`Descartar el ${cual}`} variante="texto" chico deshabilitado={ocupado} onPress={onDescartar} />
+        <Boton titulo="Descartar" accesible={`Descartar el ${cual}`} variante="suave" chico deshabilitado={ocupado} onPress={onDescartar} />
       </View>
     </View>
   );

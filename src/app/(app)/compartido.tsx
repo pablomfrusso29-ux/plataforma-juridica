@@ -89,7 +89,7 @@ export default function Compartido() {
       {aUnCaso && audios[0] ? <ElegirCaso audio={audios[0]} /> : null}
       {archivos.length ? (
         <View style={{ flexDirection: 'row' }}>
-          <Boton titulo="Descartar" variante="texto" chico onPress={descartar} />
+          <Boton titulo="Descartar" variante="suave" chico onPress={descartar} />
         </View>
       ) : null}
     </Pantalla>

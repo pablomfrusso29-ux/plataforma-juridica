@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { ListaVoces } from '@/components/SelectorVoces';
+import { BotonSuave } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Cargando, Etiqueta, Pantalla, Tarjeta, TextoSuave, estilos } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -108,14 +109,14 @@ function TarjetaSugerencia({ s, usuario, onHecha }: { s: Sugerencia; usuario: st
         {s.fuente?.titulo ?? `Fuente ${s.fuente_tipo} ${s.fuente_id} (no se encontró)`}
       </Text>
       {texto ? (
-        <Pressable accessibilityRole="button" onPress={() => setVerTodo(!verTodo)}>
+        <View style={{ gap: 8 }}>
           <Text selectable numberOfLines={verTodo ? undefined : 5} style={{ fontSize: 14, lineHeight: 20, color: color.texto }}>
             {texto}
           </Text>
           {texto.length > 300 ? (
-            <Text style={{ fontSize: 13, color: color.primario, paddingTop: 4 }}>{verTodo ? 'Ver menos' : 'Ver todo'}</Text>
+            <BotonSuave texto={verTodo ? 'Ver menos' : 'Ver todo'} onPress={() => setVerTodo(!verTodo)} />
           ) : null}
-        </Pressable>
+        </View>
       ) : null}
 
       <View style={[estilos.fila, { alignItems: 'center' }]}>

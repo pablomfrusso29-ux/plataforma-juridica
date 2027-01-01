@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 
 import { Icono } from '@/components/Icono';
-import { Enlace, Item, Seccion } from '@/components/secciones';
+import { BotonSuave, Item, Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Casilla, estilos, Selector, TextoSuave } from '@/components/ui';
 import { enlaceDocumento } from '@/lib/datos';
@@ -99,7 +99,7 @@ export function ConfirmarLoQuePide({
                 <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.texto }}>{d.nombre}</Text>
                 <TextoSuave>{d.estado === 'error' ? (d.error ?? 'No se pudo leer.') : (lectura.documentos.find((x) => x.id === d.id)?.que_es ?? '')}</TextoSuave>
               </View>
-              <Boton titulo="Abrir" accesible={`Abrir ${d.nombre}`} variante="texto" chico onPress={() => abrir(d)} />
+              <Boton titulo="Abrir" accesible={`Abrir ${d.nombre}`} variante="suave" chico onPress={() => abrir(d)} />
             </View>
             {pide === 'contrato' && leidos.includes(d) ? (
               <Casilla
@@ -111,7 +111,7 @@ export function ConfirmarLoQuePide({
           </Item>
         ))}
         {error ? <Aviso texto={error} /> : null}
-        <Enlace texto="+ Sumar otro archivo" onPress={() => router.replace({ pathname: '/clientes/[clienteId]/lo-que-mando', params: { clienteId, consultaId } })} />
+        <BotonSuave texto="+ Sumar otro archivo" onPress={() => router.replace({ pathname: '/clientes/[clienteId]/lo-que-mando', params: { clienteId, consultaId } })} />
       </Seccion>
 
       {pide === 'contrato' ? (
@@ -156,7 +156,7 @@ function Audio({ a }: { a: Entrevista }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Icono nombre="microfono" tam={20} tinta={color.primario} />
         <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.texto }}>{a.titulo}</Text>
-        {a.transcripcion ? <Boton titulo={abierto ? 'Cerrar' : 'Leerlo'} accesible={`${abierto ? 'Cerrar' : 'Leer'} ${a.titulo}`} variante="texto" chico onPress={() => setAbierto(!abierto)} /> : null}
+        {a.transcripcion ? <Boton titulo={abierto ? 'Cerrar' : 'Leerlo'} accesible={`${abierto ? 'Cerrar' : 'Leer'} ${a.titulo}`} variante="suave" chico onPress={() => setAbierto(!abierto)} /> : null}
       </View>
       {a.estado === 'error' ? <TextoSuave>{a.error_mensaje ?? 'No se pudo pasar a texto.'}</TextoSuave> : null}
       {abierto ? <Text style={{ fontSize: 15, lineHeight: 22, color: color.texto }}>{a.transcripcion}</Text> : null}

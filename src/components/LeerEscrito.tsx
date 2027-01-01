@@ -83,7 +83,7 @@ export function LeerEscrito({
             </Text>
             {/* La carátula no es un punto. */}
             {empieza[i] && i > 0 && onHablar ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={`Hablar con la IA de este punto: ${p.trozos.map((t) => t.texto).join('')}`} onPress={() => onHablar(i)} hitSlop={8} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start' }, pressed && { opacity: 0.6 }]}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Hablar con la IA de este punto: ${p.trozos.map((t) => t.texto).join('')}`} onPress={() => onHablar(i)} hitSlop={8} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 32, paddingHorizontal: 10, borderRadius: radio.chico, borderWidth: 1, borderColor: color.primarioBordeFuerte, backgroundColor: color.primarioSuave }, pressed && { opacity: 0.6 }]}>
                 <Icono nombre="mensaje" tam={14} tinta={color.primario} />
                 <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '600', color: color.primario }}>{marcados?.has(i) ? 'Hablando de este punto' : 'Hablar de este punto'}</Text>
               </Pressable>
@@ -108,7 +108,7 @@ function Pasaje({ f, onVer, onCerrar }: { f: FuenteProblema; onVer: (f: FuentePr
       <Etiqueta tono={f.cotejada_el ? 'ok' : 'urgente'} texto={f.cotejada_el ? 'Cotejada' : 'Sin cotejar'} />
       <View style={{ flexDirection: 'row', gap: 6 }}>
         <Boton titulo="Ver documento" variante="secundario" chico onPress={() => onVer(f)} />
-        <Boton titulo="Cerrar" variante="texto" chico onPress={onCerrar} />
+        <Boton titulo="Cerrar" variante="suave" chico onPress={onCerrar} />
       </View>
     </View>
   );

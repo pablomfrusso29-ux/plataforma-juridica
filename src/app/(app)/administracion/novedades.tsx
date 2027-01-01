@@ -159,7 +159,7 @@ export default function Novedades() {
             ))}
           </Lista>
         ) : (
-          <Boton titulo="Ver las últimas resueltas" variante="texto" onPress={() => setVerResueltas(true)} />
+          <Boton titulo="Ver las últimas resueltas" variante="suave" onPress={() => setVerResueltas(true)} />
         )
       ) : null}
     </Pantalla>
@@ -212,7 +212,7 @@ function TarjetaNovedad({ n, onHecha }: { n: Novedad; onHecha: () => Promise<voi
       <View style={[estilos.fila, { gap: 8 }]}>
         <Boton titulo={accionDe(n.clase)} accesible={`${accionDe(n.clase)}: ${n.titulo}`} chico cargando={ocupado === 'agregar'} deshabilitado={!!ocupado} onPress={() => hacer('agregar')} />
         <Boton titulo="Ver original" accesible={`Ver original: ${n.titulo}`} variante="secundario" chico onPress={() => abrirAparte(n.url)} />
-        <Boton titulo="No me interesa" accesible={`No me interesa: ${n.titulo}`} variante="texto" chico cargando={ocupado === 'descartar'} deshabilitado={!!ocupado} onPress={() => hacer('descartar')} />
+        <Boton titulo="No me interesa" accesible={`No me interesa: ${n.titulo}`} variante="suave" chico cargando={ocupado === 'descartar'} deshabilitado={!!ocupado} onPress={() => hacer('descartar')} />
       </View>
     </Tarjeta>
   );
@@ -250,7 +250,7 @@ function Accion({ titulo, accesible, discreto, hacer, onHecha }: { titulo: strin
       <Boton
         titulo={titulo}
         accesible={accesible}
-        variante={discreto ? 'texto' : 'secundario'}
+        variante={discreto ? 'suave' : 'secundario'}
         chico
         cargando={ocupado}
         onPress={async () => {

@@ -546,7 +546,7 @@ function VolverAArmar({ onConfirmar }: { onConfirmar: () => void }) {
       <Aviso texto="Se pierde lo que corregiste a mano en este texto." />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Boton titulo="Volver a armar" variante="peligro" chico onPress={onConfirmar} />
-        <Boton titulo="Cancelar" variante="texto" chico onPress={() => setConfirmando(false)} />
+        <Boton titulo="Cancelar" variante="suave" chico onPress={() => setConfirmando(false)} />
       </View>
     </View>
   );

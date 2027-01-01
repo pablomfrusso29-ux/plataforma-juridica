@@ -10,7 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PanelDocumento } from '@/components/CitaVerificable';
 import { LeerEscrito } from '@/components/LeerEscrito';
 import { Presentar } from '@/components/Presentar';
-import { Enlace, Item } from '@/components/secciones';
+import { BotonSuave, Enlace, Item } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Campo, Cargando, Selector, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -306,7 +306,7 @@ export function Escrito({
         <View style={[estilos.fila, { alignItems: 'center' }]}>
           <Boton titulo="Descargar en Word" onPress={() => bajar('word')} />
           <Boton titulo="PDF" variante="secundario" onPress={() => bajar('pdf')} />
-          <Boton titulo="Copiar" variante="texto" chico onPress={() => hacer(() => Clipboard.setStringAsync(actual), 'Copiado')} />
+          <Boton titulo="Copiar" variante="suave" chico onPress={() => hacer(() => Clipboard.setStringAsync(actual), 'Copiado')} />
           {aviso ? <TextoSuave>{aviso}</TextoSuave> : null}
         </View>
         <Presentar
@@ -374,7 +374,7 @@ export function Escrito({
                   <Boton titulo={`Poner ${contada.anios}`} variante="secundario" chico onPress={() => hacer(() => guardar(contada.texto), 'Corregido')} />
                 </View>
               ) : null}
-              {revisar.length > avisosALaVista ? <Enlace texto={todosLosAvisos ? 'Ver menos' : `Ver los ${revisar.length}`} onPress={() => setTodosLosAvisos(!todosLosAvisos)} /> : null}
+              {revisar.length > avisosALaVista ? <BotonSuave texto={todosLosAvisos ? 'Ver menos' : `Ver los ${revisar.length}`} onPress={() => setTodosLosAvisos(!todosLosAvisos)} /> : null}
             </Caja>
           ) : null}
           {!presentado && sinLeer.length > 0 ? (
@@ -401,7 +401,7 @@ export function Escrito({
               {(todosLosDatos ? faltan : faltan.slice(0, DATOS_A_LA_VISTA)).map((x) => (
                 <DatoQueFalta key={x} pendiente={x} onCompletar={(valor) => hacer(() => guardar(ponerDato(actual, x, valor)))} />
               ))}
-              {faltan.length > DATOS_A_LA_VISTA ? <Enlace texto={todosLosDatos ? 'Ver menos' : `Ver los ${faltan.length}`} onPress={() => setTodosLosDatos(!todosLosDatos)} /> : null}
+              {faltan.length > DATOS_A_LA_VISTA ? <BotonSuave texto={todosLosDatos ? 'Ver menos' : `Ver los ${faltan.length}`} onPress={() => setTodosLosDatos(!todosLosDatos)} /> : null}
             </Caja>
           ) : null}
           {!presentado && deUnaVez.length > 0 ? (

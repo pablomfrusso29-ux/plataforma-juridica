@@ -29,6 +29,7 @@ const IONICONS = {
   ordenar: 'swap-vertical-outline',
   volver: 'arrow-back',
   sumar: 'add',
+  editar: 'create-outline',
   hecho: 'checkmark',
   bien: 'checkmark-circle',
   alerta: 'alert-circle-outline',

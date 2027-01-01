@@ -140,7 +140,7 @@ function VentanaDeAviso({ aviso }: { aviso: AvisoDeGasto }) {
             <View style={{ gap: 8 }}>
               <Boton titulo={alcanza ? 'Empezar' : 'Seguir igual'} onPress={seguir} />
               {!alcanza || justo ? <Boton titulo="Sumar créditos" variante="secundario" onPress={comprar} /> : null}
-              <Boton titulo="Cancelar" variante="texto" onPress={cancelar} />
+              <Boton titulo="Cancelar" variante="suave" onPress={cancelar} />
             </View>
           </ScrollView>
         </View>

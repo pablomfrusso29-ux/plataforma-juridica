@@ -1,13 +1,13 @@
 // Paso 4: qué conviene hacer. Lo que propone la IA va primero; en qué se basa
 // (voces, normas y fallos) queda a un toque, con el pasaje y el documento.
 import { useState, type ReactNode } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BuscarPorVoces } from '@/components/BuscarPorVoces';
 import { PanelDocumento } from '@/components/CitaVerificable';
 import { PasosDeOpcion } from '@/components/PasosDeOpcion';
-import { Enlace, Item } from '@/components/secciones';
+import { BotonSuave, Enlace, Item } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Boton, Etiqueta, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { nombreConFecha } from '@/lib/citas';
@@ -176,7 +176,7 @@ export function Evaluar({
               ]
             : null}
           {otrosRiesgos.length + otrosContra.length > 0 ? (
-            <Enlace texto={masContra ? 'Ver menos' : `Ver ${otrosRiesgos.length + otrosContra.length} más`} onPress={() => setMasContra(!masContra)} />
+            <BotonSuave texto={masContra ? 'Ver menos' : `Ver ${otrosRiesgos.length + otrosContra.length} más`} onPress={() => setMasContra(!masContra)} />
           ) : null}
         </Caja>
       ) : null}
@@ -213,7 +213,7 @@ export function Opciones({ paso, onElegir }: { paso: PasoAMostrar; onElegir: (ti
     return (
       <View style={[estilos.fila, { alignItems: 'center' }]}>
         <Etiqueta texto={`Elegiste: ${paso.elegida.titulo}`} tono="ok" />
-        <Boton titulo="Cambiar" variante="texto" chico onPress={() => onElegir(null)} />
+        <Boton titulo="Cambiar" variante="suave" chico onPress={() => onElegir(null)} />
       </View>
     );
   }
@@ -277,7 +277,7 @@ function OtrosCaminos({
                 {detalle ? <Text style={{ fontSize: 15, lineHeight: 22, color: color.textoSuave }}>{detalle}</Text> : null}
                 <PasosDeOpcion pasos={enOrden} />
                 {x.opciones.length > 0 ? <Opciones paso={x} onElegir={(o) => onElegirOpcion(x.paso, o)} /> : null}
-                {escrito && (x.opciones.length === 0 || x.elegida) ? <Enlace texto={`Elegir este: ${buscarRedaccion(escrito)?.titulo ?? 'escrito'}`} onPress={() => onCamino({ escrito, paso })} /> : null}
+                {escrito && (x.opciones.length === 0 || x.elegida) ? <BotonSuave texto={`Elegir este: ${buscarRedaccion(escrito)?.titulo ?? 'escrito'}`} onPress={() => onCamino({ escrito, paso })} /> : null}
               </Item>
             );
           })}
@@ -286,15 +286,9 @@ function OtrosCaminos({
       <Caja titulo="Otros caminos">
         <TextoSuave>Si preferís otra cosa, elegila y la IA prepara ese escrito.</TextoSuave>
         {(mas ? elegibles : elegibles.slice(0, 3)).map((r) => (
-          <Pressable
-            key={r.id}
-            accessibilityRole="button"
-            onPress={() => onCamino({ escrito: r.id, paso: r.titulo })}
-            style={({ pressed }) => [{ minHeight: 40, justifyContent: 'center' }, pressed && { opacity: 0.6 }]}>
-            <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '600', color: color.primario }}>{r.titulo}</Text>
-          </Pressable>
+          <Boton key={r.id} titulo={r.titulo} variante="secundario" chico onPress={() => onCamino({ escrito: r.id, paso: r.titulo })} />
         ))}
-        {elegibles.length > 3 ? <Enlace texto={mas ? 'Ver menos' : 'Ver más caminos'} onPress={() => setMas(!mas)} /> : null}
+        {elegibles.length > 3 ? <BotonSuave texto={mas ? 'Ver menos' : 'Ver más caminos'} onPress={() => setMas(!mas)} /> : null}
       </Caja>
     </>
   );
@@ -334,7 +328,7 @@ function EnQueSeBasa({
           ? 'Ningún fallo de la biblioteca.'
           : `${fallos.length === 1 ? 'Un fallo' : `${fallos.length} fallos`} de la biblioteca: ${cuantas('a_favor', fallos)} a favor y ${cuantas('en_contra', fallos)} en contra.`}
       </TextoSuave>
-      <Enlace texto={abierto ? 'Ocultar en qué se basa' : 'Ver en qué se basa'} onPress={() => setAbierto(!abierto)} />
+      <BotonSuave texto={abierto ? 'Ocultar en qué se basa' : 'Ver en qué se basa'} onPress={() => setAbierto(!abierto)} />
       <View style={{ flexDirection: 'row' }}>
         <Boton titulo="Analizar de nuevo" variante="secundario" chico onPress={onReanalizar} />
       </View>
@@ -349,7 +343,7 @@ function EnQueSeBasa({
                 <Etiqueta key={v.voz_id} texto={v.voces?.nombre ?? 'Voz'} tono="primario" />
               ))}
             </View>
-            <Enlace texto={cambiando ? 'Cerrar las voces' : 'Cambiar voces'} onPress={() => setCambiando(!cambiando)} />
+            <BotonSuave texto={cambiando ? 'Cerrar las voces' : 'Cambiar voces'} onPress={() => setCambiando(!cambiando)} />
           </View>
           {cambiando ? (
             <View style={{ gap: 10 }}>
@@ -365,8 +359,8 @@ function EnQueSeBasa({
               <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '700', color: color.texto }}>{nombreConFecha(f)}</Text>
               {f.pasaje ? <Text selectable style={{ fontSize: 15, lineHeight: 22, color: color.textoSuave }}>«{f.pasaje}»</Text> : null}
               <View style={estilos.fila}>
-                <Boton titulo="Leer el documento" accesible={`Leer: ${nombreConFecha(f)}`} variante="texto" chico onPress={() => onVer(f)} />
-                <Boton titulo="No usarla" accesible={`No usar: ${nombreConFecha(f)}`} variante="texto" chico onPress={() => accion(() => decidirFuente(f, 'descartada'))} />
+                <Boton titulo="Leer el documento" accesible={`Leer: ${nombreConFecha(f)}`} variante="suave" chico onPress={() => onVer(f)} />
+                <Boton titulo="No usarla" accesible={`No usar: ${nombreConFecha(f)}`} variante="suave" chico onPress={() => accion(() => decidirFuente(f, 'descartada'))} />
               </View>
             </Item>
           ))}
@@ -374,7 +368,7 @@ function EnQueSeBasa({
             <Item>
               <TextoSuave>Las que sacaste no van al escrito.</TextoSuave>
               {sacadas.map((f) => (
-                <Enlace key={f.id} texto={`Volver a usar: ${nombreConFecha(f)}`} onPress={() => accion(() => decidirFuente(f, null))} />
+                <BotonSuave key={f.id} texto={`Volver a usar: ${nombreConFecha(f)}`} onPress={() => accion(() => decidirFuente(f, null))} />
               ))}
             </Item>
           ) : null}

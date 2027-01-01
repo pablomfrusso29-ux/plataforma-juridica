@@ -121,7 +121,7 @@ export function PanelDocumento({
           {ficha ? (
             <Boton
               titulo="Ver ficha"
-              variante="texto"
+              variante="suave"
               chico
               onPress={() => {
                 onCerrar?.();
@@ -131,7 +131,7 @@ export function PanelDocumento({
           ) : null}
           <Boton
             titulo="Copiar cita"
-            variante="texto"
+            variante="suave"
             chico
             onPress={async () => {
               await Clipboard.setStringAsync(citaParaCopiar(f));

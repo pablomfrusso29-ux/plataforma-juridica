@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Icono } from '@/components/Icono';
-import { Enlace, Item, Seccion } from '@/components/secciones';
+import { BotonSuave, Item, Seccion } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Boton, Selector, TextoSuave } from '@/components/ui';
 import type { VistaCaso } from '@/lib/caso';
@@ -77,9 +77,9 @@ export function Etapas({
         />
       </View>
       {guia && !eligiendo ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6 }}>
           <TextoSuave>Tipo de caso: {NOMBRE_TIPO_CASO[guia.tipo]}</TextoSuave>
-          <Enlace texto="Cambiar el tipo" onPress={() => setEligiendo(true)} />
+          <BotonSuave texto="Cambiar el tipo" onPress={() => setEligiendo(true)} />
         </View>
       ) : (
         <View style={{ gap: 8 }}>
@@ -250,7 +250,7 @@ export function ExpedientesDelMixto({ datos }: { datos: DatosFicha }) {
               );
             })}
             {suyos.length === 0 ? (
-              <Enlace
+              <BotonSuave
                 texto={`+ Sumar expediente ${tipo}`}
                 onPress={() =>
                   router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/nuevo', params: { ...params, tipo } })

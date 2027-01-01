@@ -89,7 +89,7 @@ export function LosPapeles({
               <Text accessibilityRole="header" style={{ flexShrink: 1, fontSize: 16, lineHeight: 22, fontWeight: '700', color: color.texto }}>
                 {d.nombre}
               </Text>
-              <Boton titulo="Abrir el original" accesible={`Abrir el original: ${d.nombre}`} variante="texto" chico onPress={() => abrir(d)} />
+              <Boton titulo="Abrir el original" accesible={`Abrir el original: ${d.nombre}`} variante="suave" chico onPress={() => abrir(d)} />
             </View>
             {aviso ? <TextoSuave>{aviso}</TextoSuave> : null}
             {suyos.map((x) => (
@@ -122,7 +122,7 @@ function Dato({ d }: { d: DatoDePapel }) {
       {d.pasaje ? (
         <>
           <View style={{ flexDirection: 'row' }}>
-            <Boton titulo={`${abierto ? 'Cerrar' : 'Ver'} ${d.pagina ? `hoja ${d.pagina}` : 'la frase'}`} accesible={`${abierto ? 'Cerrar' : 'Ver'} ${d.pagina ? `hoja ${d.pagina}` : 'la frase'}: ${d.dato}`} variante="texto" chico onPress={() => setAbierto(!abierto)} />
+            <Boton titulo={`${abierto ? 'Cerrar' : 'Ver'} ${d.pagina ? `hoja ${d.pagina}` : 'la frase'}`} accesible={`${abierto ? 'Cerrar' : 'Ver'} ${d.pagina ? `hoja ${d.pagina}` : 'la frase'}: ${d.dato}`} variante="suave" chico onPress={() => setAbierto(!abierto)} />
           </View>
           {abierto ? (
             <View style={{ borderLeftWidth: 3, borderLeftColor: color.bordeFuerte, paddingLeft: 12 }}>

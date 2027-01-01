@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { BotonSuave } from '@/components/secciones';
 import { color, colorVia, radio, rotuloChico } from '@/components/tema';
 import { Casilla, useEscritorio } from '@/components/ui';
 import { NOMBRE_CORTO, PROVINCIAS, type Lugar } from '@/lib/gruposNormas';
@@ -70,7 +71,7 @@ export function PanelFiltros({
           <Opcion key={m} nombre={m} cantidad={n} activa={m === materia} onPress={() => cambiar({ materia: m })} />
         ))}
         {materias.length > MATERIAS_CORTAS ? (
-          <Enlace titulo={todas ? 'Ver menos materias' : 'Ver todas las materias'} onPress={() => setTodas(!todas)} />
+          <BotonSuave texto={todas ? 'Ver menos materias' : 'Ver todas las materias'} onPress={() => setTodas(!todas)} />
         ) : null}
       </Grupo>
     </View>
@@ -222,19 +223,6 @@ export function Pildora({
       {cantidad === undefined ? null : (
         <Text style={{ fontSize: 12, color: activa ? '#FFFFFF' : color.textoAyuda, fontVariant: ['tabular-nums'] }}>{miles(cantidad)}</Text>
       )}
-    </Pressable>
-  );
-}
-
-/** Acción de texto dentro de un panel. */
-export function Enlace({ titulo, onPress, accesible, tinta = color.primario }: { titulo: string; onPress: () => void; accesible?: string; tinta?: string }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accesible}
-      onPress={onPress}
-      style={({ pressed }) => [{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8, alignSelf: 'flex-start' }, pressed && { opacity: 0.6 }]}>
-      <Text style={{ fontSize: 14, fontWeight: '600', color: tinta }}>{titulo}</Text>
     </Pressable>
   );
 }

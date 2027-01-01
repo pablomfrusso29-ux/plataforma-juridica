@@ -25,6 +25,8 @@ export const color = {
   primarioVivo: '#2563EB',
   primarioSuave: '#EFF6FF',
   primarioBorde: '#BFDBFE',
+  /** Borde de los botones celestes: se distinguen del fondo y de las etiquetas. */
+  primarioBordeFuerte: '#3B82F6',
   /** Ámbar: lo que vence, lo que falta y los avisos. */
   urgente: '#92400E',
   urgenteFuerte: '#D97706',

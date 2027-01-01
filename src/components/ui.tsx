@@ -210,7 +210,8 @@ export function Tarjeta({
   );
 }
 
-type Variante = 'primario' | 'secundario' | 'exito' | 'peligro' | 'texto';
+/** `suave` es para las acciones menores: cancelar, cambiar, ver más. Nunca parece texto suelto. */
+type Variante = 'primario' | 'secundario' | 'exito' | 'peligro' | 'suave';
 
 export function Boton({
   titulo,
@@ -238,16 +239,16 @@ export function Boton({
     secundario: { backgroundColor: color.superficie, borderColor: color.bordeFuerte },
     exito: { backgroundColor: color.okFondo, borderColor: color.okBorde },
     peligro: { backgroundColor: color.superficie, borderColor: color.peligro },
-    texto: { backgroundColor: 'transparent', borderColor: 'transparent' },
+    suave: { backgroundColor: color.primarioSuave, borderColor: color.primarioBordeFuerte },
   };
   const colorTexto: Record<Variante, string> = {
     primario: '#FFFFFF',
     secundario: color.texto,
     exito: color.ok,
     peligro: color.peligro,
-    texto: color.primario,
+    suave: color.primario,
   };
-  return (
+  const boton = (
     <Pressable
       onPress={onPress}
       disabled={inactivo}
@@ -257,20 +258,22 @@ export function Boton({
       style={({ pressed }) => [
         estilos.boton,
         chico && estilos.botonChico,
-        variante === 'texto' && estilos.botonDeTexto,
+        variante === 'suave' && { flexShrink: 1 },
         fondo[variante],
         (pressed || inactivo) && { opacity: 0.6 },
       ]}>
       {cargando ? (
         <ActivityIndicator color={colorTexto[variante]} />
       ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
           {icono ? <Icono nombre={icono} tam={chico ? 16 : 18} tinta={variante === 'exito' ? color.okFuerte : colorTexto[variante]} /> : null}
           <Text style={[estilos.botonTexto, chico && { fontSize: 14 }, { color: colorTexto[variante] }]}>{titulo}</Text>
         </View>
       )}
     </Pressable>
   );
+  // En una columna no se estira: queda del ancho de su texto.
+  return variante === 'suave' ? <View style={estilos.sinEstirar}>{boton}</View> : boton;
 }
 
 export function Campo({
@@ -417,7 +420,11 @@ export function BotonBorrar({ onConfirmar, titulo = 'Borrar' }: { onConfirmar: (
   const [confirmando, setConfirmando] = useState(false);
   const [cargando, setCargando] = useState(false);
   if (!confirmando) {
-    return <Boton titulo={titulo} variante="texto" chico onPress={() => setConfirmando(true)} />;
+    return (
+      <View style={estilos.sinEstirar}>
+        <Boton titulo={titulo} variante="peligro" chico onPress={() => setConfirmando(true)} />
+      </View>
+    );
   }
   return (
     <View style={estilos.fila}>
@@ -436,7 +443,7 @@ export function BotonBorrar({ onConfirmar, titulo = 'Borrar' }: { onConfirmar: (
           }
         }}
       />
-      <Boton titulo="Cancelar" variante="texto" chico onPress={() => setConfirmando(false)} />
+      <Boton titulo="Cancelar" variante="suave" chico onPress={() => setConfirmando(false)} />
     </View>
   );
 }
@@ -487,12 +494,13 @@ export const estilos = StyleSheet.create({
     // En una columna ancha el botón no se estira de lado a lado.
     maxWidth: 420,
     paddingHorizontal: 16,
+    paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  sinEstirar: { flexDirection: 'row', alignItems: 'center', maxWidth: '100%' },
   botonChico: { minHeight: 44, paddingHorizontal: 12 },
-  botonDeTexto: { paddingHorizontal: 4, alignItems: 'flex-start' },
-  botonTexto: { fontSize: 16, fontWeight: '600' },
+  botonTexto: { flexShrink: 1, fontSize: 16, fontWeight: '600' },
   etiqueta: { fontSize: 14, fontWeight: '600', color: color.texto },
   campo: {
     minHeight: toque,

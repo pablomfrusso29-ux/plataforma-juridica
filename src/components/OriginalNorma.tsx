@@ -98,7 +98,7 @@ export function OriginalNorma({
         <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 18, color: color.textoSuave }}>
           {original ? `Copia de ${sitio} (CC BY 4.0), leída el ${formatoCorto(original.leida_el.slice(0, 10))}` : `Original en ${sitio}`}
         </Text>
-        <Boton titulo="Abrir en el sitio oficial" variante="texto" chico onPress={() => abrirAparte(url)} />
+        <Boton titulo="Abrir en el sitio oficial" variante="suave" chico onPress={() => abrirAparte(url)} />
       </View>
       {perdido ? (
         <View accessibilityRole="alert" style={{ backgroundColor: color.urgenteSuave, borderRadius: radio.chico, padding: 10 }}>

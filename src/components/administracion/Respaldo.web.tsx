@@ -230,7 +230,7 @@ function HacerRespaldo() {
               <BotonCopiar texto={clave} />
               <Boton
                 titulo={propia ? 'Crear una clave por mí' : 'Quiero usar otra clave'}
-                variante="texto"
+                variante="suave"
                 chico
                 onPress={() => {
                   setClave(propia ? crearClave() : '');
@@ -374,7 +374,7 @@ function BotonCopiar({ texto }: { texto: string }) {
   return (
     <Boton
       titulo={copiada ? 'Copiada' : 'Copiar la clave'}
-      variante="texto"
+      variante="suave"
       chico
       deshabilitado={!texto}
       onPress={async () => {

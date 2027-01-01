@@ -84,7 +84,7 @@ export default function LoQueMando() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Icono nombre={a.clase === 'audio' ? 'microfono' : 'documento'} tam={20} tinta={color.primario} />
               <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, color: color.texto }}>{a.nombre}</Text>
-              <Boton titulo="Sacar" accesible={`Sacar ${a.nombre}`} variante="texto" chico deshabilitado={!!subiendo} onPress={() => setArchivos(archivos.filter((x) => x !== a))} />
+              <Boton titulo="Sacar" accesible={`Sacar ${a.nombre}`} variante="suave" chico deshabilitado={!!subiendo} onPress={() => setArchivos(archivos.filter((x) => x !== a))} />
             </View>
           </Item>
         ))}

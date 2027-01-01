@@ -105,7 +105,7 @@ export default function ContratoDelCliente() {
         <View style={estilos.fila}>
           <Boton titulo={c ? 'Leer de nuevo' : 'Leer lo que mandó'} cargando={ocupado} onPress={leer} />
           <Boton titulo="Cargar otro archivo" variante="secundario" onPress={() => router.replace({ pathname: '/clientes/[clienteId]/lo-que-mando', params: { clienteId, consultaId } })} />
-          <Boton titulo="Seguir como un caso" variante="texto" onPress={comoCaso} />
+          <Boton titulo="Seguir como un caso" variante="suave" onPress={comoCaso} />
         </View>
       )}
     </Pantalla>
