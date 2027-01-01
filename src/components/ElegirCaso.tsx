@@ -61,7 +61,7 @@ export function ElegirCaso({
               }
             }}
           />
-          <Boton titulo="Elegir otro" variante="texto" chico onPress={() => setElegido(null)} />
+          <Boton titulo="Elegir otro" variante="suave" chico onPress={() => setElegido(null)} />
         </View>
       </View>
     );
@@ -83,7 +83,7 @@ export function ElegirCaso({
           {c.clientes ? <TextoSuave chico>{c.clientes.nombre}</TextoSuave> : null}
         </Pressable>
       ))}
-      <Boton titulo="Cancelar" variante="texto" chico onPress={onCancelar} />
+      <Boton titulo="Cancelar" variante="suave" chico onPress={onCancelar} />
     </View>
   );
 }

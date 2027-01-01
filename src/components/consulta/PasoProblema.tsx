@@ -73,7 +73,7 @@ export function TarjetaConfirmar({
           </View>
           <View style={estilos.fila}>
             <Boton titulo="Corregir" accesible={`Corregir: ${p.titulo}`} variante="secundario" chico onPress={() => setCorrigiendo(true)} />
-            {propuesto ? <Boton titulo="Sacarlo" accesible={`Sacar: ${p.titulo}`} variante="texto" chico onPress={onDescartar} /> : null}
+            {propuesto ? <Boton titulo="Sacarlo" accesible={`Sacar: ${p.titulo}`} variante="suave" chico onPress={onDescartar} /> : null}
           </View>
         </>
       )}
@@ -115,7 +115,7 @@ function Correccion({ p, onCerrar, onGuardado }: { p: Problema; onCerrar: () => 
       {error ? <Aviso texto={error} /> : null}
       <View style={estilos.fila}>
         <Boton titulo="Guardar" chico cargando={guardando} deshabilitado={!titulo.trim()} onPress={guardar} />
-        <Boton titulo="Cancelar" variante="texto" chico deshabilitado={guardando} onPress={onCerrar} />
+        <Boton titulo="Cancelar" variante="suave" chico deshabilitado={guardando} onPress={onCerrar} />
       </View>
     </View>
   );

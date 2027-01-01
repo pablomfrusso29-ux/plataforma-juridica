@@ -1,12 +1,14 @@
 // El proyecto de escrito para leer: las citas se tocan para ver el pasaje y,
 // si se redactó con argumentos, se ve de cuál sale cada parte.
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { leerEscrito } from '@/lib/argumentos';
+import { contenido } from '@/lib/escritos/completar';
 import type { ArgumentosDelEscrito, FuenteProblema } from '@/lib/tipos';
 
 import { comienzos } from '../../supabase/functions/_shared/dialogo';
+import { fueLeida, SIN_LEER } from '../../supabase/functions/_shared/fuente-leida';
 
 import { Icono } from './Icono';
 import { color, radio } from './tema';
@@ -19,6 +21,7 @@ export function LeerEscrito({
   onVer,
   onHablar,
   marcados,
+  falta,
 }: {
   texto: string;
   citadas: FuenteProblema[];
@@ -29,12 +32,25 @@ export function LeerEscrito({
   onHablar?: (parrafo: number) => void;
   /** Los párrafos del punto del que se está hablando. */
   marcados?: Set<number>;
+  /** Para completar lo que falta tocándolo en el texto. */
+  falta?: {
+    /** El que se está completando. Sin párrafo, va en el primero que lo pide. */
+    activo: { pendiente: string; parrafo: number | null } | null;
+    onTocar: (pendiente: string, parrafo: number) => void;
+    /** Avisa dónde quedó cada marca; null cuando se va. */
+    onMarca?: (clave: string, pendiente: string, nodo: unknown) => void;
+    /** Lo que se muestra debajo del párrafo del activo. */
+    campo?: ReactNode;
+  };
 }) {
   const [conOrigen, setConOrigen] = useState(true);
   const [abierta, setAbierta] = useState<{ parrafo: number; fuente: FuenteProblema } | null>(null);
   const parrafos = leerEscrito(texto, citadas, argumentos);
   const empieza = comienzos(parrafos.map((p) => p.trozos.map((t) => t.texto).join('')));
   const hayOrigen = parrafos.some((p) => p.origen);
+  const activo = falta?.activo ?? null;
+  const loPide = (p: (typeof parrafos)[number]) => p.trozos.some((t) => t.falta && contenido(t.texto) === activo?.pendiente);
+  const conCampo = !activo || !falta?.campo ? -1 : activo.parrafo !== null && parrafos[activo.parrafo] && loPide(parrafos[activo.parrafo]) ? activo.parrafo : parrafos.findIndex(loPide);
   return (
     <View style={{ gap: 12 }}>
       {hayOrigen ? (
@@ -58,8 +74,16 @@ export function LeerEscrito({
             <Text selectable style={{ fontSize: 16, lineHeight: 25, color: color.texto, fontWeight: p.titulo ? '700' : '400' }}>
               {p.trozos.map((t, j) => {
                 if (t.falta) {
+                  const pendiente = contenido(t.texto);
+                  const esEste = activo?.pendiente === pendiente;
                   return (
-                    <Text key={j} style={{ backgroundColor: color.urgenteSuave }}>
+                    <Text
+                      key={j}
+                      ref={falta?.onMarca ? (nodo) => falta.onMarca!(`${i}-${j}`, pendiente, nodo) : undefined}
+                      accessibilityRole={falta ? 'link' : undefined}
+                      accessibilityHint={falta ? 'Abre el campo para completarlo' : undefined}
+                      onPress={falta ? () => falta.onTocar(pendiente, i) : undefined}
+                      style={[{ backgroundColor: esEste ? color.urgenteBorde : color.urgenteSuave }, falta && { textDecorationLine: 'underline', textDecorationStyle: esEste ? 'solid' : 'dotted', textDecorationColor: color.urgenteFuerte }]}>
                       {t.texto}
                     </Text>
                   );
@@ -80,9 +104,10 @@ export function LeerEscrito({
                 );
               })}
             </Text>
+            {conCampo === i ? falta?.campo : null}
             {/* La carátula no es un punto. */}
             {empieza[i] && i > 0 && onHablar ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={`Hablar con la IA de este punto: ${p.trozos.map((t) => t.texto).join('')}`} onPress={() => onHablar(i)} hitSlop={8} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start' }, pressed && { opacity: 0.6 }]}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Hablar con la IA de este punto: ${p.trozos.map((t) => t.texto).join('')}`} onPress={() => onHablar(i)} hitSlop={8} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 32, paddingHorizontal: 10, borderRadius: radio.chico, borderWidth: 1, borderColor: color.primarioBordeFuerte, backgroundColor: color.primarioSuave }, pressed && { opacity: 0.6 }]}>
                 <Icono nombre="mensaje" tam={14} tinta={color.primario} />
                 <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '600', color: color.primario }}>{marcados?.has(i) ? 'Hablando de este punto' : 'Hablar de este punto'}</Text>
               </Pressable>
@@ -102,12 +127,12 @@ function Pasaje({ f, onVer, onCerrar }: { f: FuenteProblema; onVer: (f: FuentePr
       {f.pasaje ? (
         <Text selectable style={{ fontSize: 15, lineHeight: 22, color: color.texto }}>{`«${f.pasaje}»`}</Text>
       ) : (
-        <TextoSuave>No hay un pasaje guardado de esta fuente.</TextoSuave>
+        <TextoSuave>{fueLeida(f) ? 'No hay un pasaje guardado de esta fuente.' : SIN_LEER}</TextoSuave>
       )}
       <Etiqueta tono={f.cotejada_el ? 'ok' : 'urgente'} texto={f.cotejada_el ? 'Cotejada' : 'Sin cotejar'} />
       <View style={{ flexDirection: 'row', gap: 6 }}>
         <Boton titulo="Ver documento" variante="secundario" chico onPress={() => onVer(f)} />
-        <Boton titulo="Cerrar" variante="texto" chico onPress={onCerrar} />
+        <Boton titulo="Cerrar" variante="suave" chico onPress={onCerrar} />
       </View>
     </View>
   );

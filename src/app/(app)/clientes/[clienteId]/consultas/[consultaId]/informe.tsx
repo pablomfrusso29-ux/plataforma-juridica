@@ -99,11 +99,11 @@ export default function Informe() {
         <Boton titulo="Word" variante="secundario" chico onPress={() => hacer(() => exportarWord(informeAHtml(actual, titulo), titulo))} />
         <Boton
           titulo="Copiar"
-          variante="texto"
+          variante="suave"
           chico
           onPress={() => hacer(() => Clipboard.setStringAsync(actual).then(() => undefined), 'Texto copiado.')}
         />
-        <Boton titulo="Volver a generar" variante="texto" chico onPress={() => setTexto(generar())} />
+        <Boton titulo="Volver a generar" variante="suave" chico onPress={() => setTexto(generar())} />
       </View>
       {aviso ? <Aviso tono="primario" texto={aviso} /> : null}
       {errorAccion ? <Aviso texto={errorAccion} /> : null}

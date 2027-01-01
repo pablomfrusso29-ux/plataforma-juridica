@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cuestionesValidas, extractoDe, LUGARES_DE_FALLOS, partesDelPasaje, repartirPorCuestion, repartirSeleccion, seleccionValida, type FalloHallado } from '../../supabase/functions/_shared/fallos';
+import { cuestionesValidas, extractoDe, LUGARES_DE_FALLOS, LUGARES_PARA_REVISAR, partesDelPasaje, reclamosSinFallos, reclamosValidos, repartirPorCuestion, repartirSeleccion, seleccionValida, topesDeFallos, type FalloHallado } from '../../supabase/functions/_shared/fallos';
 
 const f = (fallo_id: string, grupo: FalloHallado['grupo'], puntaje: number, resumen: string | null = null) => ({ fallo_id, grupo, puntaje, resumen });
 const ids = (x: { fallo: FalloHallado }[]) => x.map((y) => y.fallo.fallo_id);
@@ -103,4 +103,43 @@ test('pasaje: se busca en las partes que hablan de eso y en la que resuelve', ()
   ];
   assert.deepEqual(partesDelPasaje(partes, 'Rechazó la multa del art. 80 porque puso a disposición los certificados.', 2).map((x) => x.pagina), [3, 5]);
   assert.deepEqual(partesDelPasaje(partes.slice(0, 2), 'lo que sea').map((x) => x.pagina), [1, 2]);
+});
+
+test('varios reclamos: las cuestiones se alternan y el corte no deja afuera al último', () => {
+  const c = (reclamo: number, i: number) => ({ reclamo, cuestion: `R${reclamo} punto ${i}`, expresiones: ['x'], palabras: '' });
+  const todas = [1, 2, 3].flatMap((r) => [1, 2, 3, 4, 5].map((i) => c(r, i)));
+  const van = cuestionesValidas(todas, 6, 3);
+  assert.deepEqual(van.map((x) => x.cuestion), ['R1 punto 1', 'R2 punto 1', 'R3 punto 1', 'R1 punto 2', 'R2 punto 2', 'R3 punto 2']);
+  // Un número que no está en la lista va con el primero.
+  assert.equal(cuestionesValidas([c(9, 1)], 8, 2)[0].reclamo, 1);
+});
+
+test('los topes de fallos crecen con los reclamos y con uno solo quedan como estaban', () => {
+  assert.deepEqual(topesDeFallos(1), { cuestiones: 8, leer: 20, mostrar: 10 });
+  assert.ok(topesDeFallos(3).leer > topesDeFallos(2).leer && topesDeFallos(3).mostrar > topesDeFallos(2).mostrar);
+  const r = (nombre: unknown, voces: unknown = []) => ({ nombre, voces });
+  assert.deepEqual(reclamosValidos([r(' Horas  extras ', [7, 7, 99, 8]), r('horas extras'), r(''), null, r('Daño; moral', 'nada')], new Set([7, 8])), [
+    { nombre: 'Horas extras', voces: [7, 8] },
+    { nombre: 'Daño moral', voces: [] },
+  ]);
+});
+
+test('para revisar: muchos de la provincia no dejan sin lugar a los de otras, ni al revés', () => {
+  const muchos = (g: 'local' | 'otra', n: number) => Array.from({ length: n }, (_, i) => f(`${g}${i}`, g, 3 - i * 0.01));
+  const r = repartirPorCuestion([], [[...muchos('local', 12), ...muchos('otra', 12)]], { ...LUGARES_PARA_REVISAR, total: 6 });
+  assert.deepEqual(ids(r), ['local0', 'otra0', 'local1', 'otra1', 'local2', 'otra2']);
+  assert.equal(ids(repartirPorCuestion([], [[...muchos('local', 12), ...muchos('otra', 12)]], LUGARES_PARA_REVISAR)).filter((x) => x.startsWith('local')).length, 5);
+});
+
+test('avisa qué reclamo quedó sin un fallo de un lado, solo si había alguno para leer', () => {
+  const leidos = [
+    { ref: 'J1', id: 'a', reclamos: ['Preaviso'], lado: 'a_favor' as const },
+    { ref: 'J2', id: 'b', reclamos: ['Horas extras'], lado: 'a_favor' as const },
+    { ref: 'J3', id: 'c', reclamos: ['Horas extras'], lado: 'en_contra' as const },
+  ];
+  // El de preaviso se eligió, pero la IA lo leyó y quedó en contra: no hay otro para ofrecer.
+  assert.deepEqual(reclamosSinFallos(['Preaviso', 'Horas extras', 'Daño moral'], leidos, [{ id: 'a', posicion: 'en_contra' }, { id: 'c', posicion: 'en_contra' }]), [
+    { reclamo: 'Horas extras', lado: 'a_favor', refs: ['J2'] },
+  ]);
+  assert.deepEqual(reclamosSinFallos(['Horas extras'], leidos, [{ id: 'b', posicion: 'a_favor' }, { id: 'c', posicion: 'en_contra' }]), []);
 });

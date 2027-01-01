@@ -231,9 +231,9 @@ export default function DosPasos() {
           ) : null}
 
           {optativa ? (
-            <Boton titulo="Ahora no" variante="texto" onPress={() => router.dismissTo('/cuenta')} />
+            <Boton titulo="Ahora no" variante="suave" onPress={() => router.dismissTo('/cuenta')} />
           ) : (
-            <Boton titulo="Salir" variante="texto" onPress={() => supabase.auth.signOut()} />
+            <Boton titulo="Salir" variante="suave" onPress={() => supabase.auth.signOut()} />
           )}
         </View>
       </Pantalla>

@@ -61,7 +61,7 @@ function Punto({ p, onDecidir }: { p: PuntoDeRevision; onDecidir: (valor: string
         {titulo}
         <Renglon tono={p.elegida === COMPLETAR ? 'amarillo' : 'verde'} texto={p.elegida === COMPLETAR ? 'En el escrito queda una marca para completar.' : `En el escrito: ${p.elegida}`} />
         <View style={{ flexDirection: 'row' }}>
-          <Boton titulo="Cambiar" accesible={`Cambiar: ${p.titulo}`} variante="texto" chico onPress={() => setCambiando(true)} />
+          <Boton titulo="Cambiar" accesible={`Cambiar: ${p.titulo}`} variante="suave" chico onPress={() => setCambiando(true)} />
         </View>
       </Item>
     );

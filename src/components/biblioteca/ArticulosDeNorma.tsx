@@ -3,13 +3,14 @@ import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Buscador } from '@/components/Buscador';
+import { BotonSuave } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Aviso, Cargando, Etiqueta, TextoSuave } from '@/components/ui';
 import { buscarEnNorma, citaDeArticulo, nombreDeArticulo } from '@/lib/articulosDeNorma';
 import { articulosDeNorma, type Articulo, type Ficha } from '@/lib/biblioteca';
 
 import { CopiarCita } from './CopiarCita';
-import { Enlace, miles } from './Filtros';
+import { miles } from './Filtros';
 
 const LARGO = 320;
 const TANDA = 20;
@@ -63,8 +64,8 @@ export function ArticulosDeNorma({ f, cantidad }: { f: Ficha; cantidad: number }
       ))}
       {esperando ? <Cargando /> : null}
       {!esperando && (buscando ? todos : true) && total > visibles.length ? (
-        <Enlace
-          titulo={`Ver más (${miles(total - visibles.length)})`}
+        <BotonSuave
+          texto={`Ver más (${miles(total - visibles.length)})`}
           onPress={() => {
             setCuantos(cuantos + TANDA);
             pedirTodos();
@@ -100,8 +101,8 @@ function TarjetaDeArticulo({ a, f }: { a: Articulo; f: Ficha }) {
         {entero || !largo ? texto : `${texto.slice(0, Math.max(texto.lastIndexOf(' ', LARGO), LARGO / 2))}…`}
       </Text>
       {largo ? (
-        <View style={{ marginLeft: -8, marginBottom: -8 }}>
-          <Enlace titulo={entero ? 'Ver menos' : 'Leer completo'} accesible={`${entero ? 'Ver menos de' : 'Leer completo'} ${nombre}`} onPress={() => setEntero(!entero)} />
+        <View>
+          <BotonSuave texto={entero ? 'Ver menos' : 'Leer completo'} accesible={`${entero ? 'Ver menos de' : 'Leer completo'} ${nombre}`} onPress={() => setEntero(!entero)} />
         </View>
       ) : null}
     </View>

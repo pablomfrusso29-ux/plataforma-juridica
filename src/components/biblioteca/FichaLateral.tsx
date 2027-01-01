@@ -5,6 +5,7 @@ import { Platform, Pressable, Text, View } from 'react-native';
 import { abrirAparte } from '@/components/CitaVerificable';
 import { ElegirCaso } from '@/components/ElegirCaso';
 import { Icono } from '@/components/Icono';
+import { Enlace } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, Cargando, Etiqueta, Tarjeta, TextoSuave, estilos } from '@/components/ui';
 import {
@@ -27,7 +28,7 @@ import { useCarga } from '@/lib/useCarga';
 
 import { ArticulosDeNorma } from './ArticulosDeNorma';
 import { CopiarCita } from './CopiarCita';
-import { Enlace, miles, Pildora } from './Filtros';
+import { miles, Pildora } from './Filtros';
 import { InsigniasDeFuente } from './Insignias';
 
 const LARGO_EXTRACTO = 420;
@@ -224,9 +225,9 @@ function Cuerpo({
             ) : null}
             {parecidas.length > 0 ? (
               <Seccion titulo="Del mismo tema">
-                <View style={{ marginHorizontal: -8 }}>
+                <View>
                   {parecidas.map((p) => (
-                    <Enlace key={p.id} titulo={p.titulo} onPress={() => onElegir(p.id)} />
+                    <Enlace key={p.id} texto={p.titulo} onPress={() => onElegir(p.id)} />
                   ))}
                 </View>
               </Seccion>
@@ -361,7 +362,7 @@ function Cotejo({
       <Boton titulo="Ver el original" variante="secundario" chico onPress={() => abrirAparte(url)} />
       <Boton
         titulo={cotejada ? 'Quitar la marca de cotejada' : 'Marcar como cotejada'}
-        variante={cotejada ? 'texto' : 'secundario'}
+        variante={cotejada ? 'suave' : 'secundario'}
         chico
         cargando={cargando}
         deshabilitado={deshabilitado}

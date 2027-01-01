@@ -232,9 +232,9 @@ export function ImportarCausas() {
             {paso === 'hojas' ? <Boton titulo="Seguir" deshabilitado={clases.every((c) => c === 'no')} onPress={() => irA('columnas')} /> : null}
             {paso === 'columnas' ? <Boton titulo="Revisar antes de cargar" deshabilitado={!!falta} onPress={() => irA('revisar')} /> : null}
             {paso === 'revisar' ? <Boton titulo={partes.length ? 'Cargar lo que está listo' : 'Nada listo para cargar'} cargando={ocupado} deshabilitado={!partes.length || !!falta} onPress={cargar} /> : null}
-            {paso === 'revisar' ? <Boton titulo="Volver a las columnas" variante="texto" deshabilitado={ocupado} onPress={() => irA('columnas')} /> : null}
-            {paso === 'columnas' && hojas.length > 1 ? <Boton titulo="Volver a las hojas" variante="texto" onPress={() => irA('hojas')} /> : null}
-            {paso !== 'revisar' ? <Boton titulo="Elegir otra planilla" variante="texto" onPress={() => setAbierta(null)} /> : null}
+            {paso === 'revisar' ? <Boton titulo="Volver a las columnas" variante="suave" deshabilitado={ocupado} onPress={() => irA('columnas')} /> : null}
+            {paso === 'columnas' && hojas.length > 1 ? <Boton titulo="Volver a las hojas" variante="suave" onPress={() => irA('hojas')} /> : null}
+            {paso !== 'revisar' ? <Boton titulo="Elegir otra planilla" variante="suave" onPress={() => setAbierta(null)} /> : null}
           </View>
         </Tarjeta>
         {paso !== 'hojas' && solapas.length > 1 ? (

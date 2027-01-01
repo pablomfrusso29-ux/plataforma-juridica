@@ -1,6 +1,7 @@
 // Las citas de un escrito, como las escribe un abogado: la norma va entera la
 // primera vez y después abreviada («LCT, art. 245»), y las seguidas se juntan
 // en un solo paréntesis. El servidor las pone siempre completas.
+import { comillasRectas } from './comillas';
 import type { FuenteProblema } from './tipos';
 
 type Fuente = Pick<FuenteProblema, 'id' | 'clase' | 'cita' | 'titulo' | 'pagina'>;
@@ -12,7 +13,13 @@ const ES_NORMA = /^(Ley|Convenio colectivo|Decreto|Resolución|Constitución|Có
 /** Las que tienen una sigla que usa todo el mundo. */
 const SIGLAS: Record<string, { corta: string; entera: string }> = {
   'Ley 20.744': { corta: 'LCT', entera: 'Ley 20.744 de Contrato de Trabajo, LCT' },
+  'Código Civil y Comercial de la Nación (Ley 26.994)': { corta: 'CCyC', entera: 'Código Civil y Comercial de la Nación, CCyC' },
+  'Código Procesal Civil y Comercial de la Nación': { corta: 'CPCCN', entera: 'Código Procesal Civil y Comercial de la Nación, CPCCN' },
 };
+/** El Código comentado se cita seguido: después de la primera vez va abreviado. */
+const COMENTADO = /^(Código Civil y Comercial de la Nación comentado \(Infojus\)), comentario al (art\. .+)$/;
+/** El comentario leído lleva a quien lo firma: «Ana Pérez, comentario al art. 525, en Herrera…». */
+const FIRMADO = /^(.+, comentario (?:al|a los) arts?\. .+?), (en Herrera, Caramelo y Picasso \(dirs\.\), .+)$/;
 
 /** «Nacional, Ley 20.744 — Contrato de Trabajo (t.o. 1976), art. 245 — Indemnización…» → LCT, 245. Null si no es un artículo. */
 function articuloDe(f: Fuente): Articulo | null {
@@ -35,27 +42,71 @@ const larga = (f: Fuente) => {
   return `(${f.pagina ? `${base}, p. ${f.pagina}` : base})`;
 };
 
-/** La cita de un fallo sin el punto que queda suelto, y la que va cuando ya se lo citó. */
-function falloDe(f: Fuente): { entera: string; repetida: string } {
+/** La cita de un fallo o de doctrina sin el punto que queda suelto, y la que va cuando ya se citó «obra». */
+function falloDe(f: Fuente): { entera: string; repetida: string; obra?: string } {
   const base = (f.cita || f.titulo).trim().replace(/\.$/, '');
   const pagina = f.pagina ? `, p. ${f.pagina}` : '';
-  const caratula = /«(.+)»/.exec(base)?.[1];
+  const comentado = COMENTADO.exec(base);
+  if (comentado) return { entera: `(${base}${pagina})`, repetida: `(CCyC comentado, ${comentado[2]}${pagina})`, obra: `(${comentado[1]}` };
+  const firmado = FIRMADO.exec(base);
+  if (firmado) return { entera: `(${base}${pagina})`, repetida: `(${firmado[1]}, en CCyC comentado${pagina})`, obra: firmado[2] };
+  const caratula = /[«"](.+)[»"]/.exec(base)?.[1];
   if (!caratula) return { entera: `(${base}${pagina})`, repetida: `(${base}${pagina})` };
   const corta = caratula.length > 60 ? `${caratula.slice(0, 60).replace(/\s\S*$/, '')}…` : caratula;
-  return { entera: `(${base}${pagina})`, repetida: `(«${corta}», ya citado${pagina})` };
+  return { entera: `(${base}${pagina})`, repetida: `("${corta}", ya citado${pagina})` };
 }
 
 const literal = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const enLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}` : xs[0]);
 
-/** Acorta las citas que puso el servidor. Lo que escribió el abogado no se toca, y pasarla dos veces no cambia nada. */
-export function acortarCitas(texto: string, citadas: Fuente[]): string {
+/** Todas las formas en que un escrito puede traer la cita entera de una fuente, con comillas angulares o rectas. */
+function formasDe(f: Fuente): string[] {
+  const { entera, repetida } = falloDe(f);
+  return [...new Set([larga(f), ...(articuloDe(f) ? [] : [entera, repetida, repetida.replace(/"(.+)"/, '«$1»')])].flatMap((t) => [t, comillasRectas(t)]))];
+}
+
+/** Lo que tiene sigla va entero una vez. Alcanza también a lo que sumó la charla con una fuente que la app todavía no cargó. */
+function unaSolaForma(texto: string, yaNombradas = ''): string {
+  return Object.entries(SIGLAS).reduce((t, [nombre, { corta, entera }]) => {
+    let dicha = yaNombradas.includes(`${entera}, art`);
+    return t.replace(new RegExp(`(\\(|; )(?:${literal(nombre)}|${literal(entera)})(?=, arts?\\. \\d)`, 'g'), (_m, antes: string) => {
+      const forma = dicha ? corta : entera;
+      dicha = true;
+      return antes + forma;
+    });
+  }, texto);
+}
+
+/** Para el Word y el PDF: la forma entera va en la primera cita, aunque un cambio haya quedado antes. */
+export function citasEnOrden(texto: string): string {
+  return Object.values(SIGLAS).reduce((t, { corta, entera }) => {
+    if (!t.includes(`${entera}, art`)) return t;
+    let dicha = false;
+    return t.replace(new RegExp(`(\\(|; )(?:${literal(entera)}|${literal(corta)})(?=, arts?\\. \\d)`, 'g'), (_m, antes: string) => {
+      const forma = dicha ? corta : entera;
+      dicha = true;
+      return antes + forma;
+    });
+  }, texto);
+}
+
+/** Las citas de un cambio de la charla, como van en ese escrito. Da lo mismo antes de aceptarlo que después. */
+export function acortarEnElEscrito(cambio: { antes: string; texto: string }, citadas: Fuente[], escrito: string): string {
+  const solo = acortarCitas(cambio.texto, citadas);
+  const suyos = new Set([comillasRectas(cambio.antes), ...solo.split('\n')]);
+  return unaSolaForma(solo, escrito.split('\n').filter((l) => !suyos.has(l)).join('\n'));
+}
+
+/** Acorta las citas que puso el servidor y deja las comillas rectas. Pasarla dos veces no cambia nada. */
+export function acortarCitas(original: string, conAngulares: Fuente[]): string {
+  const texto = comillasRectas(original);
+  const citadas = conAngulares.map((f) => ({ ...f, cita: comillasRectas(f.cita ?? ''), titulo: comillasRectas(f.titulo) }));
   const todas = citadas.map((f) => ({ texto: larga(f), articulo: articuloDe(f), fallo: falloDe(f) })).sort((a, b) => b.texto.length - a.texto.length);
-  if (todas.length === 0) return texto;
+  if (todas.length === 0) return unaSolaForma(texto);
   const una = todas.map((c) => literal(c.texto)).join('|');
   const suelta = new RegExp(una, 'g');
   const nombradas = new Set<string>();
-  return texto.replace(new RegExp(`(?:${una})(?:[ ,;]*(?:${una}))*`, 'g'), (tramo: string, lugar: number) => {
+  const corto = texto.replace(new RegExp(`(?:${una})(?:[ ,;]*(?:${una}))*`, 'g'), (tramo: string, lugar: number) => {
     const partes = (tramo.match(suelta) ?? []).map((t) => todas.find((c) => c.texto === t)!);
     const salida: string[] = [];
     let normas: { a: Articulo; numeros: string[] }[] = [];
@@ -78,21 +129,21 @@ export function acortarCitas(texto: string, citadas: Fuente[]): string {
         continue;
       }
       cerrar();
-      const repetido = nombradas.has(p.fallo.entera) || texto.slice(0, lugar).includes(p.fallo.entera);
-      nombradas.add(p.fallo.entera);
+      const clave = p.fallo.obra ?? p.fallo.entera;
+      const repetido = nombradas.has(clave) || texto.slice(0, lugar).includes(clave);
+      nombradas.add(clave);
       salida.push(repetido ? p.fallo.repetida : p.fallo.entera);
     }
     cerrar();
     return salida.join(' ');
   });
+  return unaSolaForma(corto);
 }
 
 /** Las formas en que puede estar escrita la cita de cada fuente, para poder tocarla. */
 export function buscadorDeCitas<F extends Fuente>(citadas: F[]): { patron: RegExp; fuenteDe: (t: string) => F | undefined } {
-  const enteras = citadas.flatMap((f) => {
-    const { entera, repetida } = falloDe(f);
-    return [larga(f), ...(articuloDe(f) ? [] : [entera, repetida])].map((texto) => ({ texto, f }));
-  });
+  // Lo presentado antes puede tener las angulares.
+  const enteras = citadas.flatMap((f) => formasDe(f).map((texto) => ({ texto, f })));
   const articulos = citadas.flatMap((f) => {
     const a = articuloDe(f);
     return a ? [{ a, f }] : [];
@@ -106,4 +157,15 @@ export function buscadorDeCitas<F extends Fuente>(citadas: F[]): { patron: RegEx
     return m ? articulos.find(({ a }) => (a.corta === m[1] || a.entera === m[1]) && a.numero === m[2])?.f : undefined;
   };
   return { patron, fuenteDe };
+}
+
+/** Las fuentes que el escrito cita, sin contar lo que dice la lista guardada. */
+export function citadasEnElTexto<F extends Fuente>(texto: string, fuentes: F[]): F[] {
+  return fuentes.filter((f) => formasDe(f).some((t) => texto.includes(t)));
+}
+
+/** El texto sin las citas de esas fuentes. La frase queda igual. */
+export function sinCitasDe(texto: string, fuentes: Fuente[]): string {
+  const formas = [...new Set(fuentes.flatMap(formasDe))].sort((a, b) => b.length - a.length);
+  return formas.length ? texto.replace(new RegExp(`[ \\t]*(?:${formas.map(literal).join('|')})`, 'g'), '') : texto;
 }

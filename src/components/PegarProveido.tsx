@@ -104,7 +104,7 @@ function Flujo({ datos, expedienteInicial }: { datos: Cargado; expedienteInicial
               {limpio || 'Sin texto.'}
             </Text>
             <View style={{ flexDirection: 'row' }}>
-              <Boton titulo="Cambiar el texto" variante="texto" chico onPress={() => setRevision(null)} />
+              <Boton titulo="Cambiar el texto" variante="suave" chico onPress={() => setRevision(null)} />
             </View>
           </>
         ) : (
@@ -135,7 +135,7 @@ function Flujo({ datos, expedienteInicial }: { datos: Cargado; expedienteInicial
             {porNumero.includes(expediente) ? <TextoSuave chico>El texto trae el número de este expediente.</TextoSuave> : null}
             {otro ? <Aviso texto={`El texto trae el número de otro expediente tuyo: «${otro.caratula}». Fijate cuál es.`} /> : null}
             <View style={{ flexDirection: 'row' }}>
-              <Boton titulo="Elegir otro" variante="texto" chico deshabilitado={leyendo} onPress={() => elegir(null)} />
+              <Boton titulo="Elegir otro" variante="suave" chico deshabilitado={leyendo} onPress={() => elegir(null)} />
             </View>
           </>
         ) : (
@@ -158,7 +158,7 @@ function Flujo({ datos, expedienteInicial }: { datos: Cargado; expedienteInicial
           {error ? <Aviso texto={error} /> : null}
           {falta ? <TextoSuave>{falta}</TextoSuave> : null}
           <Boton titulo="Leer y proponer" cargando={leyendo} deshabilitado={!!falta} onPress={leer} />
-          <Boton titulo="Completar a mano, sin IA" variante="texto" deshabilitado={!expediente || leyendo} onPress={() => setRevision({ propuesta: null })} />
+          <Boton titulo="Completar a mano, sin IA" variante="suave" deshabilitado={!expediente || leyendo} onPress={() => setRevision({ propuesta: null })} />
         </>
       )}
     </>
@@ -232,7 +232,7 @@ export function PegarEnLaFicha({ expediente, onGuardado, onCerrar }: { expedient
     return (
       <>
         <View style={{ flexDirection: 'row' }}>
-          <Boton titulo="Cambiar el texto" variante="texto" chico onPress={() => setRevision(null)} />
+          <Boton titulo="Cambiar el texto" variante="suave" chico onPress={() => setRevision(null)} />
         </View>
         <Revisar
           expediente={expediente}
@@ -258,7 +258,7 @@ export function PegarEnLaFicha({ expediente, onGuardado, onCerrar }: { expedient
       {error ? <Aviso texto={error} /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Boton titulo="Analizar y proponer movimiento" icono="ia" cargando={leyendo} deshabilitado={!!falta} onPress={leer} />
-        {error ? <Boton titulo="Completar a mano, sin IA" variante="texto" onPress={() => setRevision({ propuesta: null })} /> : null}
+        {error ? <Boton titulo="Completar a mano, sin IA" variante="suave" onPress={() => setRevision({ propuesta: null })} /> : null}
       </View>
     </>
   );
@@ -476,7 +476,7 @@ function Listo({ g, datos }: { g: Guardado; datos: Cargado }) {
           onPress={() => router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]', params: { clienteId, casoId: e.caso_id, id: e.id } }, { withAnchor: true })}
         />
       ) : null}
-      <Boton titulo="Pegar otro" variante="texto" onPress={() => router.setParams({ expediente: undefined, nueva: marcaDeEntrada() })} />
+      <Boton titulo="Pegar otro" variante="suave" onPress={() => router.setParams({ expediente: undefined, nueva: marcaDeEntrada() })} />
     </Pantalla>
   );
 }

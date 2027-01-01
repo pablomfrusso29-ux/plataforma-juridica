@@ -176,6 +176,18 @@ Hoy muestra a qué clientes conviene escribirles, con el mensaje ya armado (`src
 
 Los mensajes no incluyen la descripción interna de los movimientos ni los vencimientos, y no prometen fechas. Si el caso parece de violencia familiar, los avisos quedan apagados hasta elegir un medio seguro: en persona, una llamada en un horario u otro teléfono, al que solo va un mensaje neutro. «Preguntarle al cliente», en Falta saber, respeta lo mismo; si todavía no hay caso, no arma el mensaje. «WhatsApp» y «Llamar», en la ficha del cliente, miran todos sus casos y piden el medio antes de abrir. Lo mandado queda en la cronología del caso (`avisos_cliente`) y el medio, en `casos.medio_aviso` (migración `20270124000000_avisar_al_cliente.sql`, prueba `supabase/tests/99r-avisar-al-cliente.sql`). **La migración va antes que la app;** sin ella, estas pantallas no aparecen.
 
+## Cuánto se puede pedir
+
+En los casos que reclaman alimentos o compensación económica, los pasos 3 y 4 muestran un estimado de cada monto con la cuenta a la vista (`src/components/recorrido/Estimado.tsx`, reglas en `src/lib/estimado.ts`, pruebas en `npm run test:tablero`). La IA solo lee los datos del caso, y solo si el abogado toca «Estimar con los datos del caso» (Haiku, acción `datos_estimado` de `redactar-escrito`); también se cargan a mano.
+
+- **Cuota y provisorios:** un porcentaje del ingreso, con el 20% de arranque en los dos. Con sueldo se pide en porcentaje; si trabaja por su cuenta, en pesos con actualización, y la app avisa que los fallos son de empleados. Sin el ingreso, parte de la mitad de la canasta de crianza.
+- **Reembolso:** lo gastado desde la separación hasta la intimación o la demanda, por la parte de la otra persona, menos lo que pagó (CCyC, art. 669).
+- **Compensación:** dos referencias. La ley no da una fórmula, así que la app no propone un monto.
+
+Lo elegido va a la demanda que redacta la IA por el mismo lugar que la liquidación laboral, y a un mensaje de WhatsApp que manda el abogado. También se puede asentar que se avisó de otra forma. No lleva migración: los datos se guardan como una respuesta del problema y el aviso en `avisos_cliente`, con los montos en `hecho`. La demanda por bloques, sin IA, todavía no toma estos montos.
+
+**Hay que actualizar a mano** la canasta de crianza (INDEC, cada mes) y el salario mínimo (cargado hasta abril de 2027, tomado de la prensa); la app avisa cuando quedan viejos. **Para publicarlo:** primero `redactar-escrito` y después la app. Capturas, con un caso inventado, en `docs/capturas/cuanto-se-pide/`.
+
 ## Novedades: leyes y fallos nuevos
 
 En Cuenta → Panel de administración → «Novedades», un editor o el administrador busca con un botón lo que salió en los sitios oficiales y decide qué se agrega (`src/app/(app)/administracion/novedades.tsx`; servidor en `supabase/functions/buscar-novedades/`; pruebas con `npm run test:novedades`). No usa IA ni tiene costo por uso.
@@ -451,8 +463,10 @@ El análisis también los consulta (`buscar_fallos_por_cuestion`, migraciones `2
 
 - **Por cada cuestión:** la IA arma de 4 a 8 cuestiones (cada defensa, cada rubro, lo que opondría la otra parte) y se busca por separado para cada una. Al analizar de nuevo parte de las defensas que ya tiene el caso.
 - **Expresiones, no palabras sueltas:** «contrato a plazo fijo» tiene que estar escrita así. Además el fallo tiene que tener alguna expresión de la materia (`rama`), para que «plazo fijo» no traiga depósitos bancarios. Si hay menos de cinco, valen los que tienen todas las palabras en una misma página.
-- **Revisión previa** (`revisarFallos`): de hasta 64 fallos hallados, Haiku mira el resumen, un tramo y cómo terminó, y separa para cada cuestión los que están a favor y en contra del cliente. Quedan solo los que resolvieron ese punto: no se completan los lugares. Si falla, se reparten por puntaje.
-- **Lugares** (`supabase/functions/_shared/fallos.ts`, `npm run test:tablero`): hasta 20 fallos: uno a favor por cuestión, después uno en contra, y así. Si no hubo revisión, de a uno por cuestión: van primero los de la jurisdicción del caso (hasta 3), después uno de la Nación y después los de otras provincias, si tratan el tema casi tanto como el mejor. De ahí la IA elige hasta 10, a favor y en contra.
+- **Revisión previa** (`revisarFallos`): de hasta 96 fallos hallados, alternando los de la jurisdicción del caso (hasta 5 por cuestión) y los de afuera, Haiku mira el resumen, qué venía decidido, un tramo y cómo terminó, y separa para cada cuestión los que están a favor y en contra del cliente. Quedan solo los que resolvieron ese punto: no se completan los lugares. Si falla, se reparten por puntaje.
+- **Lugares** (`supabase/functions/_shared/fallos.ts`, `npm run test:tablero`): hasta 20 fallos (24 con dos reclamos, 30 con tres o más): uno a favor por cuestión, después uno en contra, y así. Si no hubo revisión, de a uno por cuestión: van primero los de la jurisdicción del caso (hasta 3), después uno de la Nación y después los de otras provincias, si tratan el tema casi tanto como el mejor. De ahí la IA elige hasta 10 (12 o 15 con varios reclamos), a favor y en contra. Entre los de otra jurisdicción pesa más el parecido de los hechos que la jerarquía del tribunal.
+- **Fallos por voz** (`buscar_fallos_por_voz`, migración `20270329000000_fallos_por_voz.sql`, prueba `supabase/tests/99zzl-fallos-por-voz.sql`): hasta 18 de esos 96 lugares son para fallos que no tienen las palabras buscadas pero comparten una voz con un reclamo. La voz abre la puerta; si sirven lo decide la IA. Un fallo sin voces solo entra por palabras. Si la migración no está, sigue como antes.
+- **Un lugar para cada reclamo**: la IA separa los reclamos del problema y busca cuestiones de cada uno. Si al final un reclamo quedó sin un fallo a favor, o sin uno en contra, y la revisión previa había encontrado alguno, se le pregunta una vez más solo por esos (`completarReclamos`); puede contestar que ninguno sirve.
 - **Cuánto se lee:** el tramo de la página que trata el tema (`extractoDe`), el resumen del tribunal y cómo terminó.
 - **Permiso:** busca con la cuenta de quien pide el análisis: si no puede leerlos, no trae nada. La usa solo el servidor. `buscar_fallos_de_la_base` y `buscar_fallos` ya no se usan en el análisis; quedan por si hay que volver a la versión anterior.
 - **Peso:** un fallo de otra provincia o de una cámara nacional queda siempre como «orientadora», y la cita dice de dónde es. No lo decide la IA.
@@ -593,14 +607,19 @@ La versión web se publica sola en Expo (EAS Hosting) cada vez que se suma un ca
 
 Intereses y actualización de créditos laborales (`src/lib/creditos.ts`, en «Actualizar un monto a hoy» del caso, en la liquidación y en «Cuánto se arriesga»): LCT, art. 276, o Ley 27.802, art. 55, según cuándo empezó el juicio, con el criterio de los tribunales de cada provincia (`criterio`, controlado en la fecha `CRITERIOS_AL`: hay que revisarlo cuando salga un fallo nuevo). Los índices salen de `tas5_ser.txt`, del Banco Central: los trae la función `indices-bcra` cuando faltan días y quedan en `indices_diarios`. Migración `20270310000000_indices_bcra.sql`, prueba `supabase/tests/99zx-indices-bcra.sql`, y `npm run test:tablero`. **Orden: la migración, después `indices-bcra` y `redactar-escrito`, y al final la app.** Capturas en `docs/capturas/actualizar-credito/`.
 
+## Datos que faltan en el escrito
+
+En «Actuar», cada marca «[completar: …]» está unida a su pregunta (`src/components/escritos/DatosQueFaltan.tsx`). En la computadora la lista queda al costado, sigue la lectura y, al entrar en un campo, el texto va hasta su lugar; tocar lo amarillo lleva a la pregunta. En el celular el campo se abre debajo del párrafo. Qué preguntas corresponden a lo que se ve y cuál sigue está en `src/lib/escritos/lugar-del-dato.ts`, con `npm run test:escritos`. Capturas en `docs/capturas/datos-que-faltan/`.
+
 ## Hablar con la IA
 
 En «Evaluar» y en «Actuar» el abogado pregunta, corrige o cuenta un dato, y la IA propone cambios de a uno (`src/components/recorrido/Dialogo.tsx`, función `dialogar`). Nada cambia hasta que los acepta; aceptar, descartar y deshacer no usa IA. En el escrito también puede hablar de un solo punto. Los datos que cuenta quedan en `problema_respuestas`, salvo que toque «No guardarlo».
 
 - Lo que no gasta IA está en `supabase/functions/_shared/dialogo.ts`: numerar, aplicar, deshacer y buscar los párrafos que quedaron con el dato anterior. Lo que se le manda a la IA, en `dialogo-pedido.ts`; el análisis como renglones, en `analisis-en-renglones.ts`. Los títulos de pasos, defensas y opciones no se cambian, porque las decisiones se guardan con ese título.
 - El primer mensaje lee el caso; los que siguen dentro de los cinco minutos aprovechan esa lectura (caché de Anthropic). Para eso `problema_dialogo` guarda, palabra por palabra, lo que se mandó y lo que contestó, en columnas que la app no puede leer. Si se cambia el formato de esos mensajes, se pierde el ahorro.
-- Costo medido el 31/12/2026 con un caso inventado, en créditos: 1,1 el primer mensaje de un escrito, 0,6 sobre un punto, 0,7 en el análisis y 0,2 los que siguen. Escribir de nuevo la contestación gastó 3,8. «Actualizar la conclusión» gasta entre 0,5 y 0,9.
-- **Orden para publicar: la migración `20270321000000_dialogo_con_la_ia.sql`, después `npx supabase functions deploy dialogar --no-verify-jwt` (controla la sesión adentro) y al final la app.** Sin la migración, la charla no aparece y todo sigue como antes. Pruebas: `npm run test:tablero` y `supabase/tests/99zzg-dialogo-con-la-ia.sql`.
+- Si el abogado nombra un artículo o pide fallos, la IA los busca en la Biblioteca antes de contestar (`_shared/biblioteca-en-la-charla.ts`), hasta dos veces por mensaje. Cita con una marca y el servidor escribe la cita; una marca que no salió de la Biblioteca queda como [completar]. Los fallos hallados se guardan en `problema_fuentes` y en `problema_dialogo.fallos`, a favor o en contra.
+- Costo medido el 31/12/2026 con un caso inventado, en créditos: 1,1 el primer mensaje de un escrito, 0,6 sobre un punto, 0,7 en el análisis y 0,2 los que siguen. El 1/1/2027, con IA real, completar tres artículos y buscar fallos en una demanda corta gastó 0,5, y pedir después fallos de otras provincias, 0,7. Buscar fallos suma cerca de 0,3. Escribir de nuevo la contestación gastó 3,8. «Actualizar la conclusión» gasta entre 0,5 y 0,9.
+- **Orden para publicar: las migraciones `20270321000000_dialogo_con_la_ia.sql` y `20270325000000_fallos_en_la_charla.sql`, después `npx supabase functions deploy dialogar --no-verify-jwt` (controla la sesión adentro) y al final la app.** Sin la migración, la charla no aparece y todo sigue como antes. Pruebas: `npm run test:tablero` y `supabase/tests/99zzg-dialogo-con-la-ia.sql`.
 
 ## Probar la seguridad de la base
 
@@ -788,6 +807,17 @@ otros días, se muestra también esa fecha, por confirmar. A 5 días o menos del
 vencimiento, el paso que lo cumple va siempre en «Hacer ya». La opción elegida se
 guarda en `problemas.decisiones` (migración `20270114000000_decisiones_del_tablero.sql`).
 Los tableros armados antes se ven como lista, sin grupos, hasta que se reanalicen.
+
+Si el problema reúne varios reclamos (alimentos, vivienda, compensación), se analizan
+juntos pero Evaluar los separa (`PorReclamo.tsx`, `src/lib/reclamos.ts`): cómo
+combinarlos, los pasos compartidos una sola vez y un recuadro por reclamo con sus pasos,
+opciones, plazo y escrito. De quién es cada paso está en `estrategia[].reclamos`; la
+lista y cómo combinarlos, en `problemas.reclamos`, null con un solo reclamo y en los
+análisis viejos, que se ven como antes. «Lo voy a hacer así» muestra qué reclamos lleva
+el escrito y deja cambiarlos; viajan en `indicaciones`. **Orden para publicar: la
+migración `20270327000000_reclamos_del_problema.sql`, después `analizar-consulta` y al
+final la app:** sin la columna, la función no puede guardar el análisis. Prueba en
+`supabase/tests/99zzk-reclamos-del-problema.sql`.
 
 ## Límite de tiempo del servidor
 

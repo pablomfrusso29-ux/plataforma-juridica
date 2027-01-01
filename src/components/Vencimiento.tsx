@@ -139,7 +139,8 @@ export function DetalleVencimiento({ id }: { id: string }) {
                 </TextoSuave>
               ) : null}
               {v.norma ? <TextoSuave>{v.norma}</TextoSuave> : null}
-              {!origen ? <TextoSuave>Fecha cargada a mano.</TextoSuave> : null}
+              {!origen && v.origen === 'calculado' && v.cuenta_desde ? <TextoSuave>Se cuenta desde el {formatoCorto(v.cuenta_desde)}.</TextoSuave> : null}
+              {!origen && v.origen !== 'calculado' ? <TextoSuave>Fecha cargada a mano.</TextoSuave> : null}
               {origen && !origen.inicio ? (
                 <TextoSuave>
                   Son {v.plazo_dias} días, pero no quedó guardado desde cuándo corren. Tocá «Corregir», poné esa fecha y vas a ver la cuenta día por día.
@@ -213,7 +214,7 @@ function Corregir({
         {error ? <Aviso texto={error} /> : null}
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Boton titulo="Guardar" cargando={guardando} deshabilitado={aMano ? !dia : !plazo.calculado} onPress={guardar} />
-          <Boton titulo="Cancelar" variante="texto" onPress={alCancelar} />
+          <Boton titulo="Cancelar" variante="suave" onPress={alCancelar} />
         </View>
       </Tarjeta>
       {!aMano && plazo.resultado ? <OrigenDelPlazo resultado={plazo.resultado} regimen={plazo.regimen} regla={plazo.regla} norma={plazo.norma} /> : null}

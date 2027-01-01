@@ -2,12 +2,16 @@
 // de lo que guardó el servidor. Sin React ni Supabase, para poder probarla.
 
 import { defensasDelCaso } from '../../supabase/functions/_shared/defensas';
+import { fueLeida, SIN_LEER } from '../../supabase/functions/_shared/fuente-leida';
+import { leerReclamos } from '../../supabase/functions/_shared/reclamos';
 import { argumentosParaInforme, contraargumentosPorTraer } from './argumentos';
 import { buscarEscrito, escritoPorCamino, type Escrito } from './escritos/catalogo';
+import { lineaDeFondo, plazosDeFondoDe, sinReglasInternas } from './plazo-de-fondo';
 import { plazoCortoPorConfirmar, plazoDelProblema } from './plazo-problema';
 import { NOMBRE_TIPO_DIAS, verboPlazo, type ReglaRegimen } from './plazos';
+import { COMO_SE_COMBINAN } from './reclamos';
 import { estadoDeFaltaSaber } from './respuestas';
-import { fechaDelEncabezado, fechasLimite, loQueSigue, NOMBRE_CUANDO, ordenarQueHacer, pasosEnOrden } from './que-hacer';
+import { fechaDelEncabezado, fechasProcesales, loQueSigue, NOMBRE_CUANDO, ordenarQueHacer, pasosEnOrden } from './que-hacer';
 import {
   CLASES_FUENTE,
   NOMBRE_CAMINO,
@@ -226,6 +230,9 @@ export function huecosDelTablero(p: Pick<Problema, 'tablero_huecos'>): string[] 
 
 // --- Fuentes -------------------------------------------------------------------
 
+/** Por qué aplica. De una que la IA no leyó no se puede decir, aunque el análisis viejo lo diga. */
+export const porQueAplica = (f: Pick<FuenteProblema, 'por_que' | 'texto' | 'regla' | 'pasaje'>): string => (fueLeida(f) ? f.por_que : SIN_LEER);
+
 /** Ninguna cita sin enlace real o sin registro en la Biblioteca. */
 export function tieneRespaldo(f: Pick<FuenteProblema, 'url' | 'fuente_id'>): boolean {
   return !!f.url || !!f.fuente_id;
@@ -238,16 +245,20 @@ function compararFecha(a: string | null, b: string | null): number {
   return a < b ? 1 : -1;
 }
 
+/** El aviso lo escribe el servidor al final de «por qué aplica» (ver candidatasDeFallos). */
+const deOtraProvincia = (f: FuenteProblema) => f.clase === 'Fallos' && /Es un fallo de [^.:]+: orienta, no obliga\./.test(f.por_que ?? '');
+
 /**
  * Orden de cada clase: Normativa por jerarquía; Precedentes y Fallos por
- * fecha, lo más reciente arriba; Doctrina por obra.
+ * fecha, lo más reciente arriba; Doctrina por obra. En los Fallos van primero
+ * los que no son de otra provincia, que solo orientan.
  */
 export function ordenarFuentes(fuentes: FuenteProblema[], clase: ClaseFuente): FuenteProblema[] {
   const lista = [...fuentes];
   if (clase === 'Normativa') {
     lista.sort((a, b) => (a.jerarquia ?? 99) - (b.jerarquia ?? 99) || a.orden - b.orden);
   } else if (clase === 'Precedentes' || clase === 'Fallos') {
-    lista.sort((a, b) => compararFecha(a.fecha, b.fecha) || a.orden - b.orden);
+    lista.sort((a, b) => Number(deOtraProvincia(a)) - Number(deOtraProvincia(b)) || compararFecha(a.fecha, b.fecha) || a.orden - b.orden);
   } else {
     lista.sort((a, b) => a.titulo.localeCompare(b.titulo, 'es') || a.orden - b.orden);
   }
@@ -262,7 +273,7 @@ function trabajada(f: FuenteProblema): boolean {
 export type GrupoFuentes = { visibles: FuenteProblema[]; descartadas: FuenteProblema[] };
 
 /** Cuántas se muestran por clase: las que elige el servidor (12 normas) más las 8 que puede sumar la estrategia. */
-export const MAXIMO_POR_CLASE: Record<ClaseFuente, number> = { Normativa: 20, Precedentes: 5, Fallos: 10, Doctrina: 5 };
+export const MAXIMO_POR_CLASE: Record<ClaseFuente, number> = { Normativa: 20, Precedentes: 5, Fallos: 15, Doctrina: 5 };
 
 /** Agrupa las fuentes de un problema por clase, sin las que no tienen respaldo. */
 export function agruparPorClase(fuentes: FuenteProblema[], maximos = MAXIMO_POR_CLASE): Record<ClaseFuente, GrupoFuentes> {
@@ -346,13 +357,17 @@ export function descripcionRegla(r: ReglaRegimen): string {
   return r.alCumplirse ? `${base} Al cumplirse: ${r.alCumplirse}` : base;
 }
 
-export type Vencimiento = { problemaId: string; titulo: string; fecha: string; regla: ReglaRegimen };
+export type Vencimiento = { problemaId: string; titulo: string; fecha: string; regla: Pick<ReglaRegimen, 'fuente'> };
 
 /** El vencimiento calculado más próximo de los problemas que siguen en juego. */
 export function proximoVencimiento(problemas: Problema[], hoy: string): Vencimiento | null {
   let mejor: Vencimiento | null = null;
   for (const p of problemas) {
     if (p.estado === 'descartado') continue;
+    for (const f of plazosDeFondoDe(p)) {
+      const proximo = f.corre_para === 'cliente' ? f.vencimientos.find((v) => v.vence >= hoy)?.vence : undefined;
+      if (proximo && (!mejor || proximo < mejor.fecha)) mejor = { problemaId: p.id, titulo: p.titulo, fecha: proximo, regla: f.regla };
+    }
     const pl = plazoDelProblema(p);
     const fecha = pl?.resultado?.vencimiento;
     // Lo que tiene que resolver la Administración no es un vencimiento del abogado.
@@ -372,7 +387,8 @@ function diasCorridos(desde: string, hasta: string): number {
  * Rojo: algún problema urgente o un vencimiento en 5 días o menos.
  * Amarillo: urgencia media, vencimiento en 15 días o menos, o un plazo más corto
  * por confirmar con la cédula. Verde: el resto. Si el plazo de la norma ya venció,
- * cuenta el que indicó la notificación, y si también venció, es rojo.
+ * cuenta el que indicó la notificación, y si también venció, es rojo. También si un
+ * plazo de fondo venció contado desde la fecha más prudente.
  */
 export function semaforo(problemas: Problema[], hoy: string): Semaforo {
   const activos = problemas.filter((p) => p.estado !== 'descartado');
@@ -380,7 +396,8 @@ export function semaforo(problemas: Problema[], hoy: string): Semaforo {
   const otra = v ? null : fechaDelEncabezado(activos, hoy);
   const fecha = v?.fecha ?? otra?.fecha;
   const dias = fecha ? diasCorridos(hoy, fecha) : null;
-  if (activos.some((p) => p.urgencia === 'alta') || (dias !== null && dias <= 5)) return 'rojo';
+  const fondoVencido = activos.some((p) => plazosDeFondoDe(p).some((f) => f.corre_para === 'cliente' && f.vencimientos.some((x) => x.vence < hoy)));
+  if (fondoVencido || activos.some((p) => p.urgencia === 'alta') || (dias !== null && dias <= 5)) return 'rojo';
   if (activos.some((p) => p.urgencia === 'media' || plazoCortoPorConfirmar(p)) || (dias !== null && dias <= 15)) return 'amarillo';
   return 'verde';
 }
@@ -422,7 +439,7 @@ export function escritoDelProblema(p: Pick<Problema, 'escrito_sugerido' | 'camin
 
 /** Fuentes que se vuelcan al escrito: las aceptadas, o si no hay, las que no se descartaron. */
 export function fuentesParaEscrito(fuentes: FuenteProblema[]): FuenteProblema[] {
-  const conRespaldo = fuentes.filter(tieneRespaldo);
+  const conRespaldo = fuentes.filter((f) => tieneRespaldo(f) && fueLeida(f));
   const aceptadas = conRespaldo.filter((f) => f.decision === 'aceptada');
   const base = aceptadas.length ? aceptadas : conRespaldo.filter((f) => f.decision !== 'descartada' && f.posicion !== 'en_contra');
   return CLASES_FUENTE.flatMap((c) => ordenarFuentes(base.filter((f) => f.clase === c), c));
@@ -513,7 +530,7 @@ export function armarInforme(args: {
         }
         for (const f of g) {
           l.push(
-            `- ${f.titulo} [${NOMBRE_POSICION[f.posicion]} · ${NOMBRE_FUERZA[f.fuerza]}]. ${f.por_que} Cita: ${citaParaCopiar(f)}`,
+            `- ${f.titulo} [${NOMBRE_POSICION[f.posicion]} · ${NOMBRE_FUERZA[f.fuerza]}]. ${porQueAplica(f)} Cita: ${citaParaCopiar(f)}`,
           );
         }
       }
@@ -532,12 +549,15 @@ export function armarInforme(args: {
       if (pasos.length || p.por_que_camino) {
         l.push('### Estrategia');
         if (p.por_que_camino) l.push(p.por_que_camino.trim());
+        const reclamos = leerReclamos(p.reclamos);
+        reclamos?.lista.forEach((r) => l.push(`- ${[`${r.nombre}.`, r.conviene, r.plazo].filter(Boolean).join(' ')}`));
+        if (reclamos) COMO_SE_COMBINAN.forEach(([k, nombre]) => reclamos[k] && l.push(`- ${nombre}: ${reclamos[k]}`));
         pasos.forEach(({ paso: x, cuando }, j) => {
           const sigue = loQueSigue(x);
           const opciones = x.elegida ? [] : x.opciones.map((o) => `«${o.titulo}»${o.requiere ? ` (${o.requiere})` : ''}`);
           l.push(
             `- ${j + 1}. ${[
-              `${cuando ? `${NOMBRE_CUANDO[cuando]}: ` : ''}${sigue.paso}${sigue.detalle || opciones.length ? '.' : ''}`.replace(/\.\.$/, '.'),
+              `${cuando ? `${NOMBRE_CUANDO[cuando]}: ` : ''}${x.reclamos.length ? `(${x.reclamos.join(', ')}) ` : ''}${sigue.paso}${sigue.detalle || opciones.length ? '.' : ''}`.replace(/\.\.$/, '.'),
               sigue.detalle,
               opciones.length ? `Opciones: ${opciones.join('; ')}.` : '',
             ]
@@ -561,13 +581,16 @@ export function armarInforme(args: {
         l.push(`- ${verboPlazo(pl.regla)} el ${fechaDDMMAAAA(pl.resultado.vencimiento)}: ${descripcionRegla(pl.regla)}`);
         const corto = plazoCortoPorConfirmar(p);
         if (corto) l.push(`- ${avisoPlazoCorto(corto, hoy)}`);
-        const informada = fechasLimite(p, hoy).find((f) => !f.regla);
+        const informada = fechasProcesales(p, hoy).find((f) => !f.regla);
         if (informada) l.push(`- ${informada.vencida ? 'Venció' : 'Vence'} el ${fechaDDMMAAAA(informada.fecha)}: ${informada.origen}`);
       } else if (pl) {
         l.push(`- ${descripcionRegla(pl.regla)} Falta la fecha de notificación para calcular el vencimiento.`);
       }
-      if (p.plazo_sugerido?.motivo) l.push(`- ${p.plazo_sugerido.motivo}`);
-      else if (p.plazos) l.push(`- ${p.plazos.trim()}`);
+      const fondo = plazosDeFondoDe(p);
+      fondo.forEach((f) => l.push(`- ${lineaDeFondo(f, hoy)}`));
+      const motivo = sinReglasInternas(p.plazo_sugerido?.motivo);
+      if (motivo) l.push(`- ${motivo}`);
+      else if (p.plazos && !fondo.length) l.push(`- ${p.plazos.trim()}`);
       enItems(p.documentos).forEach((d) => l.push(`- Pedir: ${d}`));
       if (p.tablero_huecos) {
         l.push('### Lo que falta');

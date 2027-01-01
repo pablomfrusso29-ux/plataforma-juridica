@@ -91,9 +91,9 @@ export default function Doctrina() {
       }>
       {actual ? (
         <View style={[estilos.fila, { gap: 4 }]}>
-          <Boton titulo="Todos los temas" variante="texto" chico onPress={() => elegir(null)} />
+          <Boton titulo="Todos los temas" variante="suave" chico onPress={() => elegir(null)} />
           {ruta.slice(0, -1).map((t) => (
-            <Boton key={t.codigo} titulo={`› ${t.titulo}`} variante="texto" chico onPress={() => elegir(t.codigo)} />
+            <Boton key={t.codigo} titulo={`› ${t.titulo}`} variante="suave" chico onPress={() => elegir(t.codigo)} />
           ))}
         </View>
       ) : null}
@@ -151,7 +151,7 @@ function Notas({ notas }: { notas: string[] }) {
     <Tarjeta>
       <Boton
         titulo={abierta ? 'Ocultar las normas y notas' : 'Ver las normas y notas de este tema'}
-        variante="texto"
+        variante="suave"
         chico
         onPress={() => setAbierta((a) => !a)}
       />

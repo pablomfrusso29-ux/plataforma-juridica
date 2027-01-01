@@ -22,12 +22,13 @@ import { ProvinciaDelCaso } from '@/components/recorrido/ProvinciaDelCaso';
 import { Evaluar, type Camino } from '@/components/recorrido/Evaluar';
 import { Barra, Caja, Parrafo, TituloDelPaso } from '@/components/recorrido/piezas';
 import { Escenarios } from '@/components/recorrido/Escenarios';
+import { Estimado } from '@/components/recorrido/Estimado';
 import { LiquidacionLaboral } from '@/components/recorrido/LiquidacionLaboral';
 import { Revision } from '@/components/recorrido/Revision';
 import { HablarDelAnalisis } from '@/components/recorrido/HablarDelAnalisis';
 import { Reunir } from '@/components/recorrido/Reunir';
 import { CargasPorRevisar, HojaDelCaso, useCargasDeRespuestas } from '@/components/Respuestas';
-import { Enlace } from '@/components/secciones';
+import { BotonSuave } from '@/components/secciones';
 import { Pestanas } from '@/components/Pestanas';
 import { EstadoDelArmado } from '@/components/Tablero';
 import { color, noche, radio } from '@/components/tema';
@@ -58,8 +59,10 @@ import { TITULO_PROVISORIO } from '@/lib/empezar-caso';
 import { fechaDeInstante, formatoCorto, formatoLargo, hoyISO } from '@/lib/fechas';
 import { juntar, vanJuntos } from '@/lib/juntar-problemas';
 import { llevaEscenarios } from '@/lib/escenarios';
+import { estimar, hayElegidos, leerEstimado, queSeEstima, respuestaDelEstimado, textoDeMontos } from '@/lib/estimado';
 import { leerDeTexto, liquidar, llevaLiquidacion, respuestaDeLiquidacion, textoDeLiquidacion } from '@/lib/liquidacion';
 import { indicacionesDelEscrito } from '@/lib/pedido-escrito';
+import { conReclamos, reclamosDelEscrito } from '@/lib/reclamos';
 import { escritoQueSigue, fechaDelEncabezado } from '@/lib/que-hacer';
 import {
   documentosPendientes,
@@ -353,6 +356,18 @@ export default function RecorridoDelCaso() {
     return { guardada: r, datos: d, cuenta: d ? liquidar(d, hoyISO()) : null };
   }
 
+  /** Los datos para estimar cuánto se puede pedir, y los montos que eligió el abogado. */
+  function estimadoDe(x: Problema) {
+    const que = queSeEstima(x);
+    const guardada = que ? respuestaDelEstimado(x.id, datos?.respuestas) : null;
+    const d = guardada ? leerEstimado(guardada.respuesta) : null;
+    return { que, guardada, elegidos: !!d && hayElegidos(d.elegidos), texto: que && d ? textoDeMontos(d, estimar(d, que, { hoy: hoyISO(), inicioJuicio, jurisdiccion: provincia })) : null };
+  }
+  const estimado = (x: Problema) => {
+    const { que, guardada } = estimadoDe(x);
+    return que && datos?.respuestas ? <Estimado key={`m${x.id}`} problemaId={x.id} casoId={x.caso_id} que={que} guardada={guardada} jurisdiccion={provincia} inicioJuicio={inicioJuicio} recargar={recargar} /> : null;
+  };
+
   const permisoParaRedactar = (x: Problema, tipo: string) => confirmarGasto(gastoDeEscrito(tipo, buscarRedaccion(tipo)?.titulo ?? 'Escrito', x.materia));
 
   async function redactar(x: Problema, pedido: { tipo: string; paso: string | null; eleccion: Eleccion }) {
@@ -363,7 +378,7 @@ export default function RecorridoDelCaso() {
       lado: x.lado ?? 'particular',
       paso: pedido.paso,
       indicaciones: indicacionesDelEscrito(x, pedido.tipo, pedido.eleccion, datos?.escritos.filter((e) => e.problema_id === x.id)),
-      liquidacion: pedido.tipo === 'demanda' && cuenta ? textoDeLiquidacion(cuenta) : null,
+      liquidacion: pedido.tipo !== 'demanda' ? null : cuenta ? textoDeLiquidacion(cuenta) : estimadoDe(x).texto,
     });
     setEscritoElegido(id);
     await recargar();
@@ -421,6 +436,7 @@ export default function RecorridoDelCaso() {
             <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '700', color: limite.vencida ? color.peligro : color.urgente }}>
               {limite.vencida ? 'Venció' : 'Vence'} el {formatoCorto(limite.fecha)}
             </Text>
+            <Text numberOfLines={2} style={{ fontSize: 13, maxWidth: 260, color: limite.vencida ? color.peligro : color.urgente }}>{limite.para}</Text>
             {limite.porConfirmar ? <Text style={{ fontSize: 13, color: limite.vencida ? color.peligro : color.urgente }}>Plazo por confirmar</Text> : null}
           </View>
         ) : null}
@@ -602,9 +618,9 @@ export default function RecorridoDelCaso() {
             </Caja>
           ) : null}
           <View style={estilos.fila}>
-            <Boton titulo={agregando ? 'Cancelar' : 'Agregar un problema'} variante="texto" chico onPress={() => setAgregando(!agregando)} />
+            <Boton titulo={agregando ? 'Cancelar' : 'Agregar un problema'} variante="suave" chico onPress={() => setAgregando(!agregando)} />
             {descartados.length > 0 ? (
-              <Boton titulo={verDescartados ? 'Ocultar los que sacaste' : `Ver los que sacaste (${descartados.length})`} variante="texto" chico onPress={() => setVerDescartados(!verDescartados)} />
+              <Boton titulo={verDescartados ? 'Ocultar los que sacaste' : `Ver los que sacaste (${descartados.length})`} variante="suave" chico onPress={() => setVerDescartados(!verDescartados)} />
             ) : null}
           </View>
           {verDescartados
@@ -639,6 +655,7 @@ export default function RecorridoDelCaso() {
             recargar={recargar}
             onError={setErrorAccion}
           />
+          {estimado(p)}
         </>
       ) : null}
 
@@ -691,6 +708,7 @@ export default function RecorridoDelCaso() {
           {listo && !confirmado && llevaEscenarios(p, camino?.escrito) ? (
             <Escenarios key={`e${p.id}`} p={p} liquidacion={liquidacionDe(p).datos} liquidacionRevisada={!!liquidacionDe(p).guardada && !liquidacionDe(p).guardada?.duda} jurisdiccion={provincia} inicioJuicio={inicioJuicio} onGuardar={(decisiones) => guardarDecisiones(p.id, decisiones).then(recargar)} />
           ) : listo && !confirmado && llevaLiquidacion(p) ? <LiquidacionLaboral key={`l${p.id}`} problemaId={p.id} guardada={liquidacionDe(p).guardada} jurisdiccion={provincia} inicioJuicio={inicioJuicio} recargar={recargar} /> : null}
+          {listo && !confirmado ? estimado(p) : null}
           {confirmado && camino ? (
             <Confirmar
               key={`c${p.id}`}
@@ -702,6 +720,7 @@ export default function RecorridoDelCaso() {
               fuentes={datos.fuentes.filter((f) => f.problema_id === p.id)}
               hoy={hoy}
               liquidacion={llevaLiquidacion(p) && camino.escrito === 'demanda' ? (liquidacionDe(p).cuenta ? 'cargada' : 'falta') : null}
+              montos={camino.escrito === 'demanda' && estimadoDe(p).que ? (estimadoDe(p).elegidos ? 'elegidos' : 'falta') : null}
               faltan={situacion.faltan}
               eleccion={eleccion}
               onEleccion={(e) => setElecciones({ ...elecciones, [p.id]: e })}
@@ -761,7 +780,7 @@ export default function RecorridoDelCaso() {
                 );
               })}
               {anteriores > 0 || verAnteriores ? (
-                <Enlace
+                <BotonSuave
                   texto={verAnteriores ? 'Ocultar los borradores anteriores' : anteriores === 1 ? 'Ver 1 borrador anterior' : `Ver ${anteriores} borradores anteriores`}
                   onPress={() => setVerAnteriores(!verAnteriores)}
                 />
@@ -846,7 +865,7 @@ export default function RecorridoDelCaso() {
                       nota: faltaDecidir ? 'Decidí arriba si planteás la defensa que admite deber algo.' : `${sinDecidir ? `${sinDecidir === 1 ? 'Queda 1 punto' : `Quedan ${sinDecidir} puntos`} sin decidir: ${sinDecidir === 1 ? 'va marcado' : 'van marcados'} en el escrito. ` : ''}Tarda de uno a cuatro minutos.`,
                       deshabilitado: !redaccion || actualizando || faltaDecidir,
                       onPress: async () => {
-                        if (await permisoParaRedactar(p, camino.escrito)) await avanzar(() => redactar(p, { tipo: camino.escrito, paso: camino.paso, eleccion }), () => irAPaso(5));
+                        if (await permisoParaRedactar(p, camino.escrito)) await avanzar(() => redactar(p, { tipo: camino.escrito, paso: camino.paso, eleccion: conReclamos(eleccion, reclamosDelEscrito(p, camino, hoy)) }), () => irAPaso(5));
                       },
                     }
                   : redaccion && camino
@@ -878,8 +897,8 @@ export default function RecorridoDelCaso() {
         borderTopColor: color.borde,
       }}>
       {siguiente.nota ? <TextoSuave>{siguiente.nota}</TextoSuave> : null}
-      {paso === 3 && pedible ? <Boton titulo="Seguir sin enviar" variante="texto" onPress={() => irAPaso(4)} /> : null}
-      {confirmado ? <Boton titulo="Volver a Evaluar" variante="texto" deshabilitado={avanzando} onPress={() => irAPaso(4)} /> : null}
+      {paso === 3 && pedible ? <Boton titulo="Seguir sin enviar" variante="suave" onPress={() => irAPaso(4)} /> : null}
+      {confirmado ? <Boton titulo="Volver a Evaluar" variante="suave" deshabilitado={avanzando} onPress={() => irAPaso(4)} /> : null}
       <View style={ancha ? undefined : { width: '100%' }}>
         <Boton titulo={siguiente.titulo} cargando={avanzando} deshabilitado={siguiente.deshabilitado} onPress={siguiente.onPress} />
       </View>

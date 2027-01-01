@@ -3,16 +3,17 @@
 import { useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
-import { Enlace } from '@/components/secciones';
+import { BotonSuave } from '@/components/secciones';
 import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
 import { color } from '@/components/tema';
-import { Boton, Campo, Selector, TextoSuave } from '@/components/ui';
+import { Boton, Campo, Casilla, Selector, TextoSuave } from '@/components/ui';
 import { nombreConFecha } from '@/lib/citas';
 import { LARGO_PEDIDO, llevaExtension, normasDeOtraProvincia, type Eleccion } from '@/lib/como-se-hace';
 import { formatoLargo } from '@/lib/fechas';
 import { enContraParaAvisar } from '@/lib/pedido-escrito';
 import { NOMBRE_JURISDICCION, type Jurisdiccion } from '@/lib/portales/portales';
 import { fechasLimite, ordenarQueHacer, pasosEnOrden } from '@/lib/que-hacer';
+import { reclamosDelEscrito } from '@/lib/reclamos';
 import { buscarRedaccion, redaccionesDelLado } from '@/lib/redaccion';
 import type { Consulta, FuenteProblema, Problema } from '@/lib/tipos';
 
@@ -31,6 +32,7 @@ export function Confirmar({
   fuentes,
   hoy,
   liquidacion,
+  montos,
   faltan,
   eleccion,
   onEleccion,
@@ -53,6 +55,8 @@ export function Confirmar({
   hoy: string;
   /** Solo en la demanda laboral. */
   liquidacion: 'cargada' | 'falta' | null;
+  /** Los montos del estimado, en un caso de familia. */
+  montos: 'elegidos' | 'falta' | null;
   /** Documentos y datos pendientes. */
   faltan: number;
   eleccion: Eleccion;
@@ -81,6 +85,7 @@ export function Confirmar({
   const sacadas = defensas.filter((d) => d.sacada).length;
   const enContra = new Set(enContraParaAvisar(fuentes, camino.escrito).map((f) => f.id));
   const fallos = fuentes.filter((f) => f.clase === 'Fallos' && f.decision !== 'descartada' && !enContra.has(f.id));
+  const reparto = reclamosDelEscrito(p, camino, hoy);
   const renglon = (id: string) => ({ abierto: abierto === id, onAbrir: () => setAbierto(abierto === id ? null : id) });
 
   return (
@@ -109,11 +114,21 @@ export function Confirmar({
             opciones={redaccionesDelLado(p.lado ?? 'particular').map((r) => ({ valor: r.id, etiqueta: r.titulo }))}
             valor={camino.escrito}
             onCambio={(v) => {
-              if (v && v !== camino.escrito) onCamino({ escrito: v, paso: buscarRedaccion(v)!.titulo });
+              if (v && v !== camino.escrito) onCamino({ escrito: v, paso: buscarRedaccion(v)!.titulo, reclamos: reparto?.van ?? camino.reclamos });
               setAbierto(null);
             }}
           />
         </Renglon>
+        {reparto ? (
+          <Renglon dato="Reclamos que incluye" valor={reparto.van.join(', ')} nota={reparto.no.length ? `Quedan afuera, para otro escrito: ${reparto.no.join(', ')}.` : 'Van todos en este escrito.'} {...renglon('reclamos')}>
+            {(p.reclamos?.lista ?? []).map(({ nombre }) => {
+              const va = reparto.van.includes(nombre);
+              return <Casilla key={nombre} texto={nombre} marcada={va} onCambio={(v) => (v || reparto.van.length > 1) && onCamino({ ...camino, reclamos: v ? [...reparto.van, nombre] : reparto.van.filter((x) => x !== nombre) })} />;
+            })}
+            {p.reclamos?.junto ? <TextoSuave>Va junto: {p.reclamos.junto}</TextoSuave> : null}
+            {p.reclamos?.aparte ? <TextoSuave>Va aparte: {p.reclamos.aparte}</TextoSuave> : null}
+          </Renglon>
+        ) : null}
         {cliente ? <Renglon dato="Para" valor={cliente} /> : null}
         {provincia ? (
           <Renglon dato="Jurisdicción" valor={NOMBRE_JURISDICCION[provincia]} nota={delExpediente ? 'Es la del expediente.' : undefined} {...(delExpediente ? {} : renglon('provincia'))}>
@@ -195,6 +210,9 @@ export function Confirmar({
         {liquidacion ? (
           <Renglon dato="Liquidación" valor={liquidacion === 'cargada' ? 'Va con la que calculó la app' : 'Sin cargar'} nota={liquidacion === 'falta' ? 'Los montos quedan para completar. Se carga en Evaluar.' : undefined} alerta={liquidacion === 'falta'} />
         ) : null}
+        {montos ? (
+          <Renglon dato="Montos" valor={montos === 'elegidos' ? 'Van los que elegiste' : 'Sin elegir'} nota={montos === 'falta' ? 'Quedan para completar. Se eligen en Evaluar, en «Cuánto se puede pedir».' : undefined} alerta={montos === 'falta'} />
+        ) : null}
         <Renglon dato="Algo más" valor={eleccion.algoMas.trim() || 'Nada'} {...renglon('algo')}>
           <Campo
             etiqueta="Qué querés sumar o cuidar"
@@ -212,7 +230,7 @@ export function Confirmar({
           <Parrafo tinta={semaforo.amarillo.texto}>
             {faltan === 1 ? 'Todavía falta 1 dato o documento.' : `Todavía faltan ${faltan} datos o documentos.`} Podés redactar igual: lo que haga falta queda marcado para completar.
           </Parrafo>
-          <Enlace texto="Ver qué falta" onPress={onVerLoQueFalta} />
+          <BotonSuave texto="Ver qué falta" onPress={onVerLoQueFalta} />
         </Caja>
       ) : null}
     </>

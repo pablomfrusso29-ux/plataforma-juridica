@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { borrarEscrito, datosDeCaducidad, datosParaEscrito, detalleExpediente, guardarEscrito, obtenerEscrito, obtenerExpediente, presentacionHabitual, redactarRecurso, type Escrito } from '@/lib/datos';
 import type { Expediente, Movimiento, Presentacion } from '@/lib/tipos';
 import { camposDelLetrado, CON_PATROCINIO } from '@/lib/escritos/bloques';
+import { comillasRectas } from '@/lib/comillas';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import {
   admiteApoderado,
@@ -131,8 +132,10 @@ function Editor({
 }) {
   const [valores, setValores] = useState<Record<string, string>>(escrito?.valores ?? comunes);
   const [titulo, setTitulo] = useState(escrito?.titulo ?? modelo.titulo);
-  const [sumilla, setSumilla] = useState(escrito?.sumilla ?? '');
-  const [cuerpo, setCuerpo] = useState(escrito?.cuerpo ?? '');
+  // Lo presentado se muestra tal como salió.
+  const recto = escrito?.presentado_el ? String : comillasRectas;
+  const [sumilla, setSumilla] = useState(recto(escrito?.sumilla ?? ''));
+  const [cuerpo, setCuerpo] = useState(recto(escrito?.cuerpo ?? ''));
   const [guardadoId, setGuardadoId] = useState<string | null>(escrito?.id ?? null);
   const [presentacion, setPresentacion] = useState<Presentacion>({
     // Sin guardar todavía no viene de la base.

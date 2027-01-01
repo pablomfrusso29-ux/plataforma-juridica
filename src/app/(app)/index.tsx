@@ -127,7 +127,7 @@ export default function Hoy() {
             <AlertasDeHoy lista={juicios.datos ?? []} />
             <Grupo titulo="Esta semana" lista={semana} hoy={hoy} onCambio={recargar} />
             <Grupo titulo="Más adelante" lista={despues.slice(0, MAS_ADELANTE)} hoy={hoy} onCambio={recargar} />
-            {despues.length > MAS_ADELANTE ? <Boton titulo={`Ver los ${despues.length} en el calendario`} variante="texto" chico onPress={() => verVista('calendario')} /> : null}
+            {despues.length > MAS_ADELANTE ? <Boton titulo={`Ver los ${despues.length} en el calendario`} variante="suave" chico onPress={() => verVista('calendario')} /> : null}
             <AvisosPortalesDeHoy />
             <AvisosDeHoy />
             <TareasDeHoy tareas={tareas} />
@@ -294,7 +294,7 @@ function TareasDeHoy({ tareas: { datos, error, recargar } }: { tareas: ReturnTyp
       ))}
       {datos.length > TAREAS_A_LA_VISTA ? (
         <View style={{ padding: 8, alignItems: 'flex-start' }}>
-          <Boton titulo={todas ? 'Ver menos' : `Ver las ${datos.length}`} variante="texto" chico onPress={() => setTodas(!todas)} />
+          <Boton titulo={todas ? 'Ver menos' : `Ver las ${datos.length}`} variante="suave" chico onPress={() => setTodas(!todas)} />
         </View>
       ) : null}
     </Lista>
@@ -329,7 +329,7 @@ function FilaVencimiento({ v, hoy, onCambio }: { v: EnAgenda; hoy: string; onCam
     <Boton
       titulo="Marcar como cumplido"
       icono="hecho"
-      variante={escritorio ? 'secundario' : 'texto'}
+      variante={escritorio ? 'secundario' : 'suave'}
       chico
       onPress={async () => {
         await marcarVencimiento(v.id, true);

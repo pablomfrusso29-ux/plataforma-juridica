@@ -17,11 +17,14 @@ import {
   huecosDelTablero,
   estadoSeccion,
   organoYFecha,
+  porQueAplica,
   rutaVoz,
   SIN_FUENTE,
     type Apartado,
   type Seccion as IdSeccion,
 } from '@/lib/tablero';
+import { PlazoDeFondo } from '@/components/PlazoDeFondo';
+import { plazosDeFondoDe, sinReglasInternas } from '@/lib/plazo-de-fondo';
 import { verboPlazo } from '@/lib/plazos';
 import { NOMBRE_JURISDICCION } from '@/lib/portales/portales';
 import {
@@ -51,6 +54,8 @@ import { ElegirArgumento } from './Argumentos';
 import { ElegirCaso } from './ElegirCaso';
 import { BotonesFiltroFuentes } from './FiltroFuentes';
 import { PasosQueHacer, type AccionesPasos, type AccionesRedaccion } from './QueHacer';
+import { fueLeida } from '../../supabase/functions/_shared/fuente-leida';
+
 import { color, noche, radio } from './tema';
 import { Aviso, Boton, Campo, Etiqueta, TextoSuave, estilos } from './ui';
 
@@ -128,7 +133,7 @@ function SeccionEstrategia({ p, redaccion, pasos }: { p: Problema; redaccion?: A
           ))}
           <Boton
             titulo={verOtros ? 'Ocultar otros escritos' : 'Redactar otro escrito…'}
-            variante="texto"
+            variante="suave"
             chico
             onPress={() => setVerOtros(!verOtros)}
           />
@@ -187,7 +192,7 @@ function Contenido({
     return (
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
         <TextoSuave>{estado.mensaje}</TextoSuave>
-        {onReintentar ? <Boton titulo="Reintentar" variante="texto" chico onPress={onReintentar} /> : null}
+        {onReintentar ? <Boton titulo="Reintentar" variante="suave" chico onPress={onReintentar} /> : null}
       </View>
     );
   }
@@ -266,10 +271,10 @@ function FilaFuente({ f, acciones }: { f: FuenteProblema; acciones: AccionesFuen
       })}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
         <Text style={{ flex: 1, fontSize: 16, lineHeight: 22, fontWeight: '600', color: color.primario }}>{corto}</Text>
-        <Text style={{ fontSize: 14, lineHeight: 22, fontWeight: '600', color: COLOR_POSICION[f.posicion] }}>{NOMBRE_POSICION[f.posicion]}</Text>
+        <Text style={{ fontSize: 14, lineHeight: 22, fontWeight: '600', color: fueLeida(f) ? COLOR_POSICION[f.posicion] : color.textoSuave }}>{fueLeida(f) ? NOMBRE_POSICION[f.posicion] : 'Para leer'}</Text>
       </View>
       {resto ? <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: color.texto }}>{resto}</Text> : null}
-      <Text style={{ fontSize: 15, lineHeight: 21, color: color.texto }}>{f.por_que}</Text>
+      <Text style={{ fontSize: 15, lineHeight: 21, color: color.texto }}>{porQueAplica(f)}</Text>
       <Text style={{ fontSize: 13, lineHeight: 18, color: color.textoSuave }}>
         {f.cotejada_el !== undefined && f.decision !== 'descartada' ? (
           <Text style={{ fontWeight: '700', color: f.cotejada_el ? color.ok : color.urgente }}>{f.cotejada_el ? 'Cotejada' : 'Sin cotejar'} · </Text>
@@ -330,14 +335,14 @@ export function AccionesDeFuente({ f, acciones }: { f: FuenteProblema; acciones:
         {!descartada ? (
           <Boton
             titulo="Agregar al caso"
-            variante="texto"
+            variante="suave"
             chico
             onPress={() => (acciones.casoId ? agregar(acciones.casoId) : setEligiendoCaso(true))}
           />
         ) : null}
         <Boton
           titulo={descartada ? 'Restaurar' : 'Descartar'}
-          variante="texto"
+          variante="suave"
           chico
           onPress={() => {
             setEligiendoArgumento(false);
@@ -347,7 +352,7 @@ export function AccionesDeFuente({ f, acciones }: { f: FuenteProblema; acciones:
           }}
         />
         {f.clase === 'Doctrina' && f.ccyc_articulo ? (
-          <Boton titulo="Ver comentario" variante="texto" chico onPress={() => irA(`/biblioteca/ccyc/${f.ccyc_articulo}`)} />
+          <Boton titulo="Ver comentario" variante="suave" chico onPress={() => irA(`/biblioteca/ccyc/${f.ccyc_articulo}`)} />
         ) : null}
       </View>
       {estado ? <TextoSuave chico>{estado}</TextoSuave> : null}
@@ -392,10 +397,10 @@ function SeccionFuentes({
       </View>
       {estado.tipo === 'lista' ? fuentes.visibles.map((f) => <FilaFuente key={f.id} f={f} acciones={acciones} />) : null}
       {estado.tipo === 'lista' && fuentes.descartadas.length > 0 ? (
-        <View style={{ paddingHorizontal: MARGEN - 12, alignItems: 'flex-start' }}>
+        <View style={{ paddingHorizontal: MARGEN, paddingBottom: 12, alignItems: 'flex-start' }}>
           <Boton
             titulo={verDescartadas ? 'Ocultar descartadas' : `Ver descartadas (${fuentes.descartadas.length})`}
-            variante="texto"
+            variante="suave"
             chico
             onPress={() => setVerDescartadas(!verDescartadas)}
           />
@@ -416,6 +421,8 @@ function SeccionPlazos({ p }: { p: Problema }) {
   const regla = plazo?.regla ?? null;
   const vencimiento = plazo?.resultado?.vencimiento ?? null;
   const avisos = plazo?.resultado?.avisos ?? [];
+  const fondo = plazosDeFondoDe(p);
+  const motivo = sinReglasInternas(s?.motivo);
   // Fuera de Tierra del Fuego hay cosas que el cálculo no resuelve solo: van siempre.
   const controles = plazo && plazo.regimen.jurisdiccion !== 'tdf' ? [`${NOMBRE_JURISDICCION[plazo.regimen.jurisdiccion]}: ${plazo.regimen.nombre}.`, ...(plazo.regla.nota ? [plazo.regla.nota] : []), ...plazo.regimen.avisos] : [];
   return (
@@ -461,8 +468,11 @@ function SeccionPlazos({ p }: { p: Problema }) {
           ))}
         </View>
       ) : null}
-      {s?.motivo ? <Parrafo>{s.motivo}</Parrafo> : p.plazos ? <Parrafo>{p.plazos}</Parrafo> : null}
-      {!regla && !s?.motivo && !p.plazos ? <TextoSuave>No surge un plazo del relato.</TextoSuave> : null}
+      {fondo.map((f) => (
+        <PlazoDeFondo key={f.regla.id} plazo={f} hoy={hoyISO()} />
+      ))}
+      {motivo ? <Parrafo>{motivo}</Parrafo> : p.plazos && !fondo.length ? <Parrafo>{p.plazos}</Parrafo> : null}
+      {!regla && !fondo.length && !motivo && !p.plazos ? <TextoSuave>No surge un plazo del relato.</TextoSuave> : null}
     </View>
   );
 }

@@ -37,15 +37,15 @@ export function ColumnasHistorial({ hojas, onColumnas }: { hojas: HojaHistorial[
                   </View>
                   {c.ajena && !c.entra ? <TextoSuave chico>Lleva a un sitio que no es un portal judicial: queda afuera, salvo que la sumes.</TextoSuave> : null}
                   {ejemplo ? (
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                       <Boton
                         titulo={c.entra ? 'Dejar afuera' : 'Que entre'}
                         accesible={`${c.entra ? 'Dejar afuera' : 'Que entre'}: ${nombre}`}
-                        variante="texto"
+                        variante="suave"
                         chico
                         onPress={() => onColumnas(columnas.map((x, i) => (i === k ? { ...x, entra: !x.entra } : x)))}
                       />
-                      <Boton titulo="Es otra cosa" accesible={`Es otra cosa: ${nombre}`} variante="texto" chico onPress={() => setAbierta(abierta === k ? null : k)} />
+                      <Boton titulo="Es otra cosa" accesible={`Es otra cosa: ${nombre}`} variante="suave" chico onPress={() => setAbierta(abierta === k ? null : k)} />
                     </View>
                   ) : null}
                 </View>

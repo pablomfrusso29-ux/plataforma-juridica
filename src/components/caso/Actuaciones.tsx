@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { AvisosDelCaso } from '@/components/AvisarCliente';
 import { FilaMovimiento, FormMovimiento, SubirDocumento, type NuevoMovimiento } from '@/components/Movimientos';
-import { Enlace, FilaNota, FormNota, Item, Seccion } from '@/components/secciones';
+import { BotonSuave, FilaNota, FormNota, Item, Seccion } from '@/components/secciones';
 import { Icono } from '@/components/Icono';
 import { color } from '@/components/tema';
 import { Boton, BotonBorrar, Columnas, Selector, TextoSuave } from '@/components/ui';
@@ -136,7 +136,7 @@ export function Actuaciones({
                 </Pressable>
               </Item>
             ))}
-            <Enlace
+            <BotonSuave
               texto="+ Agregar expediente"
               onPress={() =>
                 router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/nuevo', params: { clienteId, casoId } })

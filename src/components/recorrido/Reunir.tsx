@@ -73,7 +73,7 @@ export function Reunir({
                 <Boton
                   titulo={ya.has(d) ? 'Deshacer' : 'Ya lo tengo'}
                   accesible={`${ya.has(d) ? 'Deshacer' : 'Ya lo tengo'}: ${d}`}
-                  variante={ya.has(d) ? 'texto' : 'secundario'}
+                  variante={ya.has(d) ? 'suave' : 'secundario'}
                   chico
                   cargando={guardando === d}
                   deshabilitado={!!guardando}
@@ -107,7 +107,7 @@ export function Reunir({
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {p.mensaje_cliente_at ? <Boton titulo="Ya me contestó" chico onPress={onContesto} /> : null}
           {p.mensaje_cliente_at ? <Boton titulo="Mandarle otro" variante="secundario" chico onPress={onPedir} /> : null}
-          {preguntas ? <Boton titulo="Ver las preguntas" variante="texto" chico onPress={onVerPreguntas} /> : null}
+          {preguntas ? <Boton titulo="Ver las preguntas" variante="suave" chico onPress={onVerPreguntas} /> : null}
         </View>
       </Caja>
     </>

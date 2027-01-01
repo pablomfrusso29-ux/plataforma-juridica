@@ -89,12 +89,18 @@ import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, guiaPara } from '../_shared/jurisdiccion.ts';
 import { defensasDelCaso, ordenarDefensas } from '../_shared/defensas.ts';
-import { cuestionesValidas, extractoDe, LUGARES_PARA_REVISAR, partesDelPasaje, repartirPorCuestion, repartirSeleccion, seleccionValida, type Cuestion, type ParteDeFallo } from '../_shared/fallos.ts';
+import { leerReclamos, reclamosDelPaso, type ReclamosDelProblema } from '../_shared/reclamos.ts';
+import { comoTermino, comoVenia } from '../_shared/biblioteca-en-la-charla.ts';
+import { cuestionesValidas, extractoDe, type FalloDeReclamo, LUGARES_DE_FALLOS, LUGARES_PARA_REVISAR, LUGARES_POR_VOZ, partesDelPasaje, reclamosSinFallos, reclamosValidos, repartirPorCuestion, repartirSeleccion, seleccionValida, topesDeFallos, type Cuestion, type ParteDeFallo } from '../_shared/fallos.ts';
+import { fueLeida, SIN_LEER } from '../_shared/fuente-leida.ts';
+import { normasDeBase, topeDeArticulos } from '../_shared/normas-de-base.ts';
+import { type Comentario, comentarioLeido, ESQUEMA_COMENTARIO, INSTRUCCIONES_COMENTARIO, type LecturaDeComentario, paginaImpresa, pedidoDeComentarios } from '../_shared/comentarios-ccyc.ts';
 import { MODELO_DE_ESCRITOS } from '../_shared/modelo-de-escritos.ts';
 import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
 import { leerPapeles, lugarDe, ordenarPapeles, QUIENES, type SalidaDePapeles } from '../_shared/papeles.ts';
-import { marcarDecisivas, opcionesDe, opcionesLimpias, separarPreguntas, type ClaseGuardada, type OpcionDeRespuesta } from '../_shared/preguntas.ts';
+import { conTestigos, marcarDecisivas, opcionesDe, opcionesLimpias, separarPreguntas, type ClaseGuardada, type OpcionDeRespuesta } from '../_shared/preguntas.ts';
 import { REGIMENES_DE, REGLAS_POR_REGIMEN } from '../_shared/plazos.ts';
+import { BLOQUE_DE_FONDO, fondoParaGuardar, fondoParaLaIA, INSTRUCCIONES_DE_FONDO, type PlazoDeFondoGuardado, REGLAS_DE_FONDO, sinReglasInternas } from '../_shared/plazos-de-fondo.ts';
 import { bloqueDeRevision, revisionDelProblema } from '../_shared/revision.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
 
@@ -984,7 +990,7 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
     if (errorLimpiar) throw errorLimpiar;
     if (salida.problemas.length > 0) {
       const { error: errorInsert } = await admin.from('problemas').insert(
-        salida.problemas.map((p, i) => {
+        conTestigos(salida.problemas.map((p, i) => {
           const preguntas = p.preguntas.map((q) => ({ pregunta: q.texto.replace(/\s+/g, ' ').trim(), quien: q.quien, clave: q.clave, ...opcionesLimpias(q) })).filter((q) => q.pregunta);
           return {
             user_id: userId,
@@ -1004,7 +1010,7 @@ async function analizar(admin: SupabaseClient, claude: Anthropic, consultaId: st
             materia: p.materia || null,
             contraparte: p.contraparte || null,
           };
-        }),
+        })),
       );
       if (errorInsert) throw errorInsert;
     }
@@ -1831,8 +1837,8 @@ type Clase = (typeof CLASES)[number];
 const POR_CLASE = 5;
 /** Normas que se traen por jurisdicción fuera de Tierra del Fuego, donde no hay una guía que las señale. */
 const NORMAS_SIN_GUIA = 12;
-/** Cuántas se muestran por clase (igual que en src/lib/tablero.ts). */
-const MAXIMO_POR_CLASE: Record<Clase, number> = { Normativa: 12, Precedentes: 5, Fallos: 10, Doctrina: 5 };
+/** Cuántas se muestran por clase (igual que en src/lib/tablero.ts). Los Fallos llegan a ese máximo solo con varios reclamos: ver topesDeFallos. */
+const MAXIMO_POR_CLASE: Record<Clase, number> = { Normativa: 12, Precedentes: 5, Fallos: 15, Doctrina: 5 };
 /** Normas de la guía que la estrategia puede sumar a las fuentes, porque las nombra. */
 const MAXIMO_CITADAS = 8;
 /** De cada fallo la IA lee el tramo de la página que trata el tema, no la página entera. */
@@ -1843,14 +1849,21 @@ const LARGO_FALLO_ELEGIDO = 1800;
 const FALLOS_POR_GRUPO = 12;
 /** Tope de la revisión previa: si tarda más, se reparten por puntaje. */
 const MS_PARA_REVISAR = 40_000;
+/** La revisión de fallos mira más que antes y escribe una lista por cuestión. */
+const MS_PARA_REVISAR_FALLOS = 60_000;
+/** La segunda pregunta por los reclamos que quedaron sin fallos. */
+const MS_PARA_COMPLETAR = 50_000;
 /** Lo que se lee de cada parte de un fallo para buscarle el pasaje. */
 const LARGO_PARTE_PASAJE = 7000;
 /** Lo que se mira de cada fallo para decidir cuáles se leen: resumen, tramo que trata el tema y cómo terminó. */
-const LARGO_PARA_REVISAR = { resumen: 500, extracto: 500, desenlace: 350 };
+const LARGO_PARA_REVISAR = { resumen: 500, extracto: 500, desenlace: 350, antes: 200 };
 const LARGO_RESUMEN_FALLO = 900;
 /** La resolución está al final: se lee de estas últimas páginas. */
 const PAGINAS_DEL_FINAL = 3;
+/** Lo que decidió el juez anterior se cuenta al comienzo. */
+const PAGINAS_DEL_COMIENZO = 2;
 const LARGO_DESENLACE = 800;
+const LARGO_DE_ANTES = 400;
 /** Doctrinas de la ficha de un fallo que se ofrecen para citar. */
 const DOCTRINAS_POR_FALLO = 7;
 /** Con menos dictámenes que esto en la Biblioteca, se buscan más en sitios oficiales. */
@@ -1909,6 +1922,11 @@ type Candidata = {
   desenlace?: string;
   /** Un fallo que no obliga en este caso: su peso no lo decide la IA. */
   solo_orienta?: boolean;
+  /** Norma de base de un reclamo: para qué sirve. No ocupa lugar en el tope. */
+  de_base?: string;
+  /** De un fallo: para qué reclamos se eligió leerlo y de qué lado lo puso la primera lectura. */
+  reclamos?: string[];
+  lado?: FalloDeReclamo['lado'];
 };
 
 /** Lo que devuelve buscar_fallos_por_cuestion: cada fallo con la página que mejor trata el tema. */
@@ -1963,9 +1981,11 @@ const INSTRUCCIONES_VOCES = `Sos asistente de un estudio jurídico argentino.
 
 Te paso un problema jurídico y la lista cerrada de voces del tesauro del estudio (id y nombre). Elegí:
 - voces: de 2 a 5 ids de la lista que mejor describan el problema. Solo ids que estén en la lista; nunca inventes voces.
-- ccyc: números de artículos del Código Civil y Comercial de la Nación que probablemente apliquen (hasta 10). El servidor trae el texto oficial de cada uno y después se decide si aplica; si la materia no es civil o comercial, devolvé la lista vacía.
+- ccyc: números de artículos del Código Civil y Comercial de la Nación que probablemente apliquen: hasta 10, o hasta 8 por cada reclamo si el problema junta varios, sin dejar afuera ninguno. Además de los que fundan el reclamo, pensá en los del plazo, las medidas urgentes y el juez competente. El servidor trae el texto oficial de cada uno y después se decide si aplica; si la materia no es civil o comercial, devolvé la lista vacía.
 - busqueda: de 3 a 8 palabras clave para buscar en la biblioteca.
-- cuestiones: de 4 a 8, para buscar fallos de cada una por separado. Son los puntos que tendría que resolver un tribunal: cada defensa que puede plantear el cliente (o cada fundamento de su reclamo), cada rubro o punto que se discute y lo que probablemente oponga la otra parte. Si hay un plazo para recurrir o demandar, también qué pasa si venció. Si te paso las defensas del análisis anterior, que cada una quede cubierta. Primero las que más pesan. Para cada una:
+- reclamos: cada cosa que pide el cliente (o que le reclaman) y que tiene sus propios requisitos, su prueba o su plazo, con un nombre de una a cuatro palabras («Alimentos», «Horas extras», «Daño moral»). Los rubros que salen de un mismo hecho y se prueban igual son un solo reclamo. Si hay uno solo, uno; hasta 6. Para cada uno: nombre y voces, de 1 a 3 ids de la misma lista que digan de qué es ese reclamo y lo distingan de los otros, primero la más propia; no pongas voces procesales. Con ellas se buscan fallos que tratan lo mismo con otras palabras.
+- cuestiones: para buscar fallos de cada una por separado. Con un solo reclamo, de 4 a 8. Con varios, de 3 a 4 de cada uno, sin dejar ninguno afuera y hasta 12 en total: el punto de fondo que decide ese reclamo, lo que oponga la otra parte y su plazo. No juntes dos reclamos en una cuestión. Son los puntos que tendría que resolver un tribunal: cada defensa que puede plantear el cliente (o cada fundamento de su reclamo), cada rubro o punto que se discute y lo que probablemente oponga la otra parte. Si hay un plazo para recurrir o demandar, también qué pasa si venció. Si te paso las defensas del análisis anterior, que cada una quede cubierta. Primero las que más pesan. Para cada una:
+  - reclamo: el número del reclamo al que corresponde, contando desde 1 en la lista de reclamos.
   - cuestion: qué se discute, en menos de diez palabras (por ejemplo «Si el plazo fijo es válido sin causa escrita»).
   - expresiones: de 1 a 4 expresiones de 1 a 4 palabras, tal como las escribe una sentencia, que tendría cualquier fallo sobre ese punto. Se buscan así, letra por letra: cortas y usuales, sin los hechos del caso ni números de artículos. La primera, la más propia del tema; las otras, sus sinónimos o variantes (por ejemplo «contrato a plazo fijo», «contrato de trabajo a plazo fijo»; o «pérdida de confianza»; o «falta de motivación», «motivación del acto»). Una palabra sola, únicamente si alcanza para reconocer el tema («preaviso», «prescripción»).
   - palabras: de 3 a 6 palabras sueltas que acercan al punto exacto que se discute (por ejemplo «forma escrita causa objetiva sucesivos»).
@@ -1984,25 +2004,27 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - fuerza: vinculante (norma aplicable o fallo obligatorio para el tribunal que resuelve), orientadora (fallos de otros tribunales, dictámenes) o doctrinaria.
    - cita: solo para fragmentos W, la cita tal como surge del fragmento (tribunal, carátula, fecha; o norma y artículo). Para las demás, cadena vacía.
    - pasaje: la frase o el párrafo corto (de 1 a 3 oraciones) que respalda el por_que, copiado letra por letra del contenido de esa candidata, sin cambiar ni agregar nada. El abogado lo ve marcado en el documento oficial. Si ningún pasaje del contenido lo respalda, cadena vacía.
-   En los fallos no te quedes con uno solo: cada candidato dice para qué cuestión se buscó. Para cada cuestión elegí, si los hay, el que mejor respalda al cliente y el que más lo complica, y repartí los lugares entre todas las cuestiones antes de sumar otro sobre la misma. Uno que apenas nombra el tema, o que es de otra materia, no va aunque quede lugar.
+   En los fallos no te quedes con uno solo: cada candidato dice para qué cuestión se buscó. Para cada cuestión elegí, si los hay, el que mejor respalda al cliente y el que más lo complica, y repartí los lugares entre todas las cuestiones antes de sumar otro sobre la misma. Si los candidatos dicen para qué reclamo son, cada reclamo tiene sus propios lugares: que ninguno quede sin un fallo a favor y uno en contra, si los hay. Uno que apenas nombra el tema, o que es de otra materia, no va aunque quede lugar.
    Incluí también las que juegan en contra: el abogado tiene que verlas. Si un dictamen de la lista trata el mismo supuesto (por ejemplo, cesantía por abandono de servicio), va aunque un fallo o una norma local lo superen: la otra parte lo puede citar. Decí en por_que qué lo supera.
+   Un fallo donde perdió quien reclamó tarde no se descarta por adverso: va en_contra, y por_que dice qué plazo aplicó y que es un riesgo que se evita si se actúa a tiempo.
    En los fallos J, además:
    - Fijate cómo terminó y qué hechos tenía. Si la doctrina ayuda pero el que estaba en el lugar del cliente perdió, decilo en por_que con el motivo (por ejemplo "exige sumario previo, aunque el agente perdió porque ahí sí hubo sumario"). La otra parte lo va a señalar. Si no surge cómo terminó, no lo afirmes.
    - Si trae ficha, compará los hechos que lo distinguen con los del cliente: por_que dice en qué se parecen o en qué se diferencian, y la posicion sale de esa comparación. Un hecho que el relato no cuenta queda como algo a confirmar.
    - Si el pasaje es una cita de otro tribunal, decilo en por_que con el nombre de ese tribunal y del precedente: su peso es el de quien lo dijo. No lo presentes como criterio propio del fallo que lo cita.
    - No tomes como criterio del tribunal lo que la página atribuye a una de las partes o a la sentencia apelada.
    - Si el tribunal lo dijo de paso, no lo presentes como lo que decidió. Entre varios pasajes del mismo fallo, elegí uno solo: el que más pesa para este caso, a favor o en contra.
-   - Mirá de qué tribunal es. Primero los del máximo tribunal y las cámaras de la jurisdicción del caso y los de la Corte Suprema. Los que dicen «otra jurisdicción» y los de cámaras nacionales no obligan: usalos si aportan algo que los otros no dicen, y decí en por_que de dónde son. No los presentes como criterio de los tribunales de esa jurisdicción. Si varios de otra jurisdicción dicen lo mismo, quedate con el del tribunal superior y el más nuevo. No dejes afuera el que habla de un paso que el cliente todavía tiene que dar (por ejemplo, pedir el descargo antes de despedir): es el que más le sirve.
+   - Mirá de qué tribunal es. Primero los del máximo tribunal y las cámaras de la jurisdicción del caso y los de la Corte Suprema. Los que dicen «otra jurisdicción» y los de cámaras nacionales no obligan: sumalos cuando los hechos se parecen a los del cliente o aportan algo que los otros no dicen, aunque ya haya uno de la jurisdicción del caso, y decí en por_que de dónde son y en qué se parecen los hechos. No los presentes como criterio de los tribunales de esa jurisdicción. Entre varios de otra jurisdicción pesa más el parecido de los hechos que la jerarquía: uno de primera instancia o de cámara donde ganó alguien en la situación del cliente va antes que uno de un superior tribunal con hechos distintos. Solo si los hechos se parecen lo mismo, quedate con el del tribunal más alto y el más nuevo. No dejes afuera el que habla de un paso que el cliente todavía tiene que dar (por ejemplo, pedir el descargo antes de despedir): es el que más le sirve.
    por_que puede tener dos oraciones en estos fallos, y dice a qué defensa o punto del reclamo sirve.
    No elijas una norma de otra materia para apoyar una idea que ya está en la norma propia del caso. Un contenido que termina en «…» está cortado: no afirmes nada de lo que falta.
-   Ordenalas por importancia: hasta ${MAXIMO_POR_CLASE.Normativa} de Normativa hasta ${MAXIMO_POR_CLASE.Fallos} Fallos y hasta ${MAXIMO_POR_CLASE.Doctrina} de cada una de las otras dos; las que pasen de ahí se pierden. No gastes lugar en artículos que digan lo mismo. Si están en la lista y aplican, no pueden faltar las normas que fijan el plazo para actuar, lo que lo suspende o interrumpe, la vía y el tribunal competente, y las medidas urgentes, además de las de fondo.
+   Ordenalas por importancia: hasta ${MAXIMO_POR_CLASE.Normativa} de Normativa, los Fallos que diga <fallos_por_reclamo> (si no está, hasta ${topesDeFallos(1).mostrar}) y hasta ${MAXIMO_POR_CLASE.Doctrina} de cada una de las otras dos; las que pasen de ahí se pierden. No gastes lugar en artículos que digan lo mismo. Si están en la lista y aplican, no pueden faltar las normas que fijan el plazo para actuar, lo que lo suspende o interrumpe, la vía y el tribunal competente, y las medidas urgentes, además de las de fondo.
 2. contraargumentos: lo que probablemente diga la otra parte y cómo responderlo (de 2 a 5), con hasta tres oraciones en cada respuesta.
-3. estrategia: de 3 a 6 pasos concretos, primero el más urgente: el abogado ve arriba y destacado lo que hay que hacer ya. Para cada uno:
+3. estrategia: de 3 a 6 pasos concretos, primero el más urgente: el abogado ve arriba y destacado lo que hay que hacer ya. Si en el punto 12 hay varios reclamos, hasta 4 pasos propios de cada uno, más los comunes, y no más de 12 en total. Para cada uno:
+   - reclamos: los nombres, tal como están en el punto 12, de los reclamos a los que sirve el paso: uno si es propio de ese reclamo, dos o más si es compartido. Un paso que sirve para varios (una mediación, una sola carta) va una sola vez, con todos sus reclamos. Si dos reclamos necesitan pedir cosas distintas, aunque sea ante el mismo juez, son pasos distintos. Lista vacía si hay un solo reclamo.
    - paso: qué hacer, empezando con un verbo y en menos de doce palabras. Si hay que hacer varias cosas, son varios pasos.
    - detalle: una o dos oraciones con cómo se hace, qué requisito tiene o por qué importa, y su norma si está en las listas (hasta tres oraciones en el paso que lleva opciones). No repitas el paso ni calcules fechas: las calcula la app. En ningún campo escribas «hoy», «mañana» ni «esta semana»: el abogado puede leerlo otro día. La urgencia va en cuando.
-   - escrito: el id del escrito de la lista de redacciones que hay que presentar o preparar en ese paso, o "ninguno" si no termina en un escrito (por ejemplo, pedir documentos al cliente). "pronto-despacho" es solo para que resuelvan un pedido o un recurso ya presentado y demorado; para pedir o reiterar una vista, copias o documentos va "nota". "pedido-suspension" es solo ante la Administración: si la suspensión o la cautelar se pide al juez, va "demanda" si se pide junto con ella o "ninguno" si no.
+   - escrito: el id del escrito de la lista de redacciones que hay que presentar o preparar en ese paso, o "ninguno" si no termina en un escrito (por ejemplo, pedir documentos al cliente). "pronto-despacho" es solo para que resuelvan un pedido o un recurso ya presentado y demorado; para pedir o reiterar una vista, copias o documentos va "nota". "pedido-suspension" es solo ante la Administración: si la suspensión o la cautelar se pide al juez, va "demanda" si se pide junto con ella o "ninguno" si no. Todo paso en el que se le pide algo al juez para empezar un reclamo, o una medida urgente o provisoria de ese reclamo (por ejemplo, una cuota provisoria de alimentos o el uso de la vivienda), lleva "demanda".
    - cuando: "ya" si tiene que estar hecho antes de que venza el plazo que corre, si ese plazo puede estar vencido o si sin ese paso no se puede presentar a tiempo; "proximos" si conviene hacerlo pronto pero no vence ahora; "despues" si depende de algo que todavía no pasó (una respuesta, un rechazo, una sentencia).
-   - vence: true solo en el paso con el que se cumple el plazo del punto 5; a lo sumo uno. En los demás, false. Si el plazo del punto 5 le corre a la Administración (para resolver, o por silencio), false en todos.
+   - vence: true solo en el paso con el que se cumple el plazo del punto 5; a lo sumo uno. En los demás, false. Los de de_fondo no cuentan para esto. Si el plazo del punto 5 le corre a la Administración (para resolver, o por silencio), false en todos.
    - decision: true si el paso depende de que elijan el abogado o el cliente.
    - opciones: si hay que elegir ahora entre caminos distintos (por ejemplo, apelar o pagar con descuento), un solo paso con los caminos acá, no un paso para cada uno: nunca una sola opción. Van todas las salidas viables, hasta 5, aunque alguna te parezca la menos conveniente: elige el abogado con el cliente. Incluí la de no cambiar la situación y corregir lo que la causó, si es viable, y la de acordar. Por ejemplo, ante una falta de un empleado: mantener la relación con mejores controles, despedir con causa, despedir sin causa y acordar la salida. Una salida que la ley no permite o que ya no está a tiempo no va como opción. titulo (de una a cuatro palabras, con verbo), requiere (qué hace falta, con el monto si surge del relato), a_favor y en_contra (una oración corta cada uno, sin prometer resultados), y paso, detalle, pasos y escrito con lo que hay que hacer si se elige esa. Si no hay nada que elegir ahora, lista vacía.
      En a_favor y en_contra pesá también lo práctico, no solo lo jurídico: si la relación puede seguir después de lo que pasó (por ejemplo, un empleador que ya perdió la confianza), el costo, el tiempo y la prueba que hay. En el detalle del paso que lleva las opciones, decí cuál parece más conveniente con lo que se sabe hasta ahora, por qué y qué dato la cambiaría, sin darla por decidida.
@@ -2022,13 +2044,20 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - solo_con: si el paso solo tiene sentido con una de esas opciones, su titulo exacto; si no, cadena vacía.
    Si el recurso no suspende por sí solo lo que decidió el acto (una multa, una clausura, una cesantía) y las normas de las listas permiten pedir la suspensión, no alcanza con avisarlo en riesgos: va un paso para pedirla, con el escrito "pedido-suspension" si está en la lista. Si solo tiene sentido con una de las opciones, poné su titulo en solo_con. Si el camino elegido ya cumple con el acto (por ejemplo, pagar), no hace falta.
 4. riesgos: de 1 a 4, cada uno en una línea.
-5. plazo: si alguna de las reglas de plazos de la lista aplica a lo que hay que hacer ahora, su id y, en notificacion, la fecha desde la que corre si surge del relato (AAAA-MM-DD, si no, cadena vacía): la de la notificación o, si es un plazo de la Administración, la de la presentación que lo inicia. El nombre del campo no cambia nada: si la fecha está, ponela, y en motivo una línea que explique. Si ninguna aplica, regla_id "ninguna" y explicá en motivo qué plazo podría estar corriendo y que hay que verificarlo, sin calcular fechas. En dias_informados, cuántos días para recurrir o contestar indicó la propia notificación o el acto, solo si el relato lo dice y no son los de la regla; si no, 0.
+5. plazo: si alguna de las reglas de <reglas_de_plazos> aplica a lo que hay que hacer ahora, su id y, en notificacion, la fecha desde la que corre si surge del relato (AAAA-MM-DD, si no, cadena vacía): la de la notificación o, si es un plazo de la Administración, la de la presentación que lo inicia. El nombre del campo no cambia nada: si la fecha está, ponela, y en motivo una línea que explique. Si ninguna aplica, regla_id "ninguna" y en motivo decí qué otro plazo podría estar corriendo, a qué reclamo corresponde y qué hay que verificar, sin calcular fechas; si no hay otro, motivo vacío. El motivo lo lee el abogado: nombrá el plazo y su norma, sin hablar de reglas, listas ni de lo que la app tiene cargado, y sin repetir los de de_fondo. En dias_informados, cuántos días para recurrir o contestar indicó la propia notificación o el acto, solo si el relato lo dice y no son los de la regla; si no, 0.
+   ${INSTRUCCIONES_DE_FONDO}
 6. escrito: el id del escrito precargado que conviene preparar, o "ninguno".
 8. lado: "particular" si el cliente es una persona o empresa frente a otra parte o frente al Estado; "administracion" si el cliente es el organismo público (por ejemplo, una asesoría letrada que consulta).
 7. huecos: qué no se encontró, en una o dos líneas por tema, empezando por «Sin fuente encontrada:». Ejemplo: «Sin fuente encontrada: reglamento interno del organismo sobre licencias.» No pongas acá la falta de fallos: la avisa el servidor.
 9. normas_citadas: cada norma de <normas_cargadas> que nombraste en los otros puntos (hasta ${MAXIMO_CITADAS}, las más importantes), con su ref (por ejemplo "N3"), por_que, posicion y pasaje, con las mismas reglas que en fuentes. El abogado las ve con su enlace: no nombres una norma de esa lista sin ponerla acá.
 10. cambios: qué cambió respecto de <analisis_anterior> por las respuestas marcadas como nuevas en <respuestas_del_abogado>, hasta 6, primero lo que más pesa. En cada uno, ref (el número de la respuesta que lo provocó, por ejemplo "R2") y cambio (una oración con lo que ahora es distinto: un plazo, un paso, un riesgo, un argumento). Si una respuesta nueva no cambió nada, no la pongas.
 11. decisivas: de <preguntas_pendientes>, hasta 2: las que, según cómo se contesten, cambian lo que conviene hacer ahora (otro paso, otra opción, otro escrito u otro plazo). No alcanza con que sumen prueba o detalle. Primero la que más pesa. En cada una, ref (su número, por ejemplo "Q3") y que_cambia: una oración corta que diga qué convendría con una respuesta y qué con la otra, sin dar ninguna por cierta. Si ninguna cambia la decisión, lista vacía.
+12. reclamos: si el cliente pide, en este mismo problema, cosas que tienen cada una su propia norma, sus requisitos, su prueba o su plazo (por ejemplo, alimentos para un hijo, una compensación económica y el uso de la vivienda), separalas acá. Se analizan juntas, pero cada una tiene su estrategia. Los rubros de una misma cuenta (capital, intereses, daños, preaviso, multas) no son reclamos distintos, ni lo son un pedido principal y el subsidiario. Si el cliente es el demandado, los reclamos son los que le hacen, si se defienden de manera distinta.
+   - lista: de 2 a 6, primero el más urgente. Si hay uno solo, lista vacía, y junto, aparte y orden con cadena vacía. En cada uno, nombre (de una a cuatro palabras, sin el verbo: «Alimentos»), conviene (una o dos oraciones: la estrategia de ese reclamo y en qué se diferencia de los otros) y plazo (una oración con el plazo que le corre a ese reclamo y su norma, si está en las listas, sin calcular fechas; cadena vacía si no le corre ninguno o si ya va en de_fondo). Si un reclamo tiene un plazo en de_fondo, su nombre es el de esa regla (por ejemplo, «Compensación económica»). No le atribuyas a un reclamo el plazo de otro.
+   Cada reclamo de la lista tiene por lo menos un paso propio en el punto 3, aunque otro sea más urgente.
+   - junto: una o dos oraciones con qué conviene llevar en un mismo escrito o trámite, y por qué. Si no se pueden acumular porque van por procesos distintos, no lo propongas.
+   - aparte: una o dos oraciones con qué conviene presentar por separado, y por qué; cadena vacía si nada.
+   - orden: una o dos oraciones con qué va primero y qué espera, y en qué puede perjudicar lo que se dice en uno a los otros (por ejemplo, una fecha o un hecho que tiene que contarse igual en todos).
 
 Si te paso <respuestas_del_abogado>, son datos que se averiguaron después de la consulta: usalos en todos los puntos.
 - Si contradicen los hechos del relato, valen las respuestas.
@@ -2055,7 +2084,7 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
   return {
     type: 'object',
     additionalProperties: false,
-    required: ['fuentes', 'contraargumentos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'huecos', 'lado', 'normas_citadas'],
+    required: ['fuentes', 'contraargumentos', 'reclamos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'huecos', 'lado', 'normas_citadas'],
     properties: {
       fuentes: {
         type: 'array',
@@ -2088,8 +2117,9 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['paso', 'detalle', 'escrito', 'cuando', 'vence', 'decision', 'opciones', 'defensas', 'solo_con'],
+          required: ['reclamos', 'paso', 'detalle', 'escrito', 'cuando', 'vence', 'decision', 'opciones', 'defensas', 'solo_con'],
           properties: {
+            reclamos: { type: 'array', items: { type: 'string' } },
             paso: { type: 'string' },
             detalle: { type: 'string' },
             escrito: { type: 'string', enum: [...Object.keys(REDACCIONES), 'ninguno'] },
@@ -2136,17 +2166,57 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
           },
         },
       },
+      reclamos: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['lista', 'junto', 'aparte', 'orden'],
+        properties: {
+          lista: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['nombre', 'conviene', 'plazo'],
+              properties: { nombre: { type: 'string' }, conviene: { type: 'string' }, plazo: { type: 'string' } },
+            },
+          },
+          junto: { type: 'string' },
+          aparte: { type: 'string' },
+          orden: { type: 'string' },
+        },
+      },
       riesgos: { type: 'array', items: { type: 'string' } },
       lado: { type: 'string', enum: ['particular', 'administracion'] },
       plazo: {
         type: 'object',
         additionalProperties: false,
-        required: ['regla_id', 'notificacion', 'dias_informados', 'motivo'],
+        required: ['regla_id', 'notificacion', 'dias_informados', 'motivo', 'de_fondo'],
         properties: {
           regla_id: { type: 'string', enum: [...reglas, 'ninguna'] },
           notificacion: { type: 'string' },
           dias_informados: { type: 'integer' },
           motivo: { type: 'string' },
+          de_fondo: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['regla_id', 'corre_para', 'fechas'],
+              properties: {
+                regla_id: { type: 'string', enum: REGLAS_DE_FONDO.map((r) => r.id) },
+                corre_para: { type: 'string', enum: ['cliente', 'contraria'] },
+                fechas: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    additionalProperties: false,
+                    required: ['fecha', 'segun', 'dudosa'],
+                    properties: { fecha: { type: 'string' }, segun: { type: 'string' }, dudosa: { type: 'boolean' } },
+                  },
+                },
+              },
+            },
+          },
         },
       },
       escrito: { type: 'string', enum: [...escritos, 'ninguno'] },
@@ -2188,6 +2258,7 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
 }
 
 type PasoDeSalida = {
+  reclamos: string[];
   paso: string;
   detalle: string;
   escrito: string;
@@ -2204,9 +2275,11 @@ type Decisiva = { ref: string; que_cambia: string };
 type SalidaTablero = {
   fuentes: { ref: string; clase: Clase; por_que: string; posicion: string; fuerza: string; cita: string; pasaje: string }[];
   contraargumentos: { argumento: string; respuesta: string }[];
+  /** Con un solo reclamo, la lista viene vacía. */
+  reclamos: ReclamosDelProblema;
   estrategia: PasoDeSalida[];
   riesgos: string[];
-  plazo: { regla_id: string; notificacion: string; dias_informados: number; motivo: string };
+  plazo: { regla_id: string; notificacion: string; dias_informados: number; motivo: string; de_fondo: PlazoDeFondoGuardado[] };
   escrito: string;
   huecos: string;
   /** Solo se piden si hay respuestas nuevas del abogado. */
@@ -2394,6 +2467,8 @@ type DatosBorrador = {
   modelo?: ModeloTablero;
   /** Regímenes especiales que toca el problema: las normas de los demás no se leen. */
   regimenes?: string[];
+  /** Los reclamos para los que se buscaron fallos. */
+  reclamos?: string[];
 };
 
 type Contexto = {
@@ -2627,7 +2702,8 @@ async function leerProblema(admin: SupabaseClient, problemaId: string) {
   ]
     .filter(Boolean)
     .join('\n');
-  return { problema, titulo: p.titulo as string, materia: p.materia as string | null, respuestas, jurisdiccion };
+  const deBase = normasDeBase({ tipo: 'analisis', materia: p.materia ?? '', reclama: [p.titulo, p.pretension].filter(Boolean).join('\n'), hechos: p.hechos ?? '', ccyc: [] });
+  return { problema, titulo: p.titulo as string, materia: p.materia as string | null, respuestas, jurisdiccion, deBase };
 }
 
 /** Paso 1: voces del tesauro y candidatas de la Biblioteca. */
@@ -2661,18 +2737,28 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
         schema: {
           type: 'object',
           additionalProperties: false,
-          required: ['voces', 'ccyc', 'busqueda', 'cuestiones', 'rama', 'regimenes'],
+          required: ['voces', 'ccyc', 'busqueda', 'reclamos', 'cuestiones', 'rama', 'regimenes'],
           properties: {
             voces: { type: 'array', items: { type: 'integer' } },
             ccyc: { type: 'array', items: { type: 'integer' } },
             busqueda: { type: 'string' },
+            reclamos: {
+              type: 'array',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['nombre', 'voces'],
+                properties: { nombre: { type: 'string' }, voces: { type: 'array', items: { type: 'integer' } } },
+              },
+            },
             cuestiones: {
               type: 'array',
               items: {
                 type: 'object',
                 additionalProperties: false,
-                required: ['cuestion', 'expresiones', 'palabras'],
+                required: ['reclamo', 'cuestion', 'expresiones', 'palabras'],
                 properties: {
+                  reclamo: { type: 'integer' },
                   cuestion: { type: 'string' },
                   expresiones: { type: 'array', items: { type: 'string' } },
                   palabras: { type: 'string' },
@@ -2695,10 +2781,12 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
   });
   await consumo(ctx, r1);
   if (r1.stop_reason === 'refusal') throw new Rechazo(alRechazar(ctx, 'La IA no pudo analizar este problema.'));
-  const s1 = salidaCompleta<{ voces: number[]; ccyc: number[]; busqueda: string; cuestiones: Cuestion[]; rama: string[]; regimenes: string[] }>(r1);
+  const s1 = salidaCompleta<{ voces: number[]; ccyc: number[]; busqueda: string; reclamos: unknown; cuestiones: Cuestion[]; rama: string[]; regimenes: string[] }>(r1);
   const { regimenes } = s1;
-  const cuestiones = cuestionesValidas(s1.cuestiones);
   const validas = new Set(listaVoces.map((v) => v.id));
+  const conVoces = reclamosValidos(s1.reclamos, validas);
+  const reclamos = conVoces.map((r) => r.nombre);
+  const cuestiones = cuestionesValidas(s1.cuestiones, topesDeFallos(reclamos.length).cuestiones, reclamos.length);
   const vozIds = [...new Set(s1.voces.filter((id) => validas.has(id)))].slice(0, 5);
   await admin.from('problema_voces').delete().eq('problema_id', problemaId).eq('origen', 'ia');
   if (vozIds.length > 0) {
@@ -2806,8 +2894,10 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
     ].filter((n) => Number.isInteger(n) && n >= 1 && n <= 2671),
   );
   const comentarioDe = new Map<number, string>();
-  if (numerosCcyc.size > 0) {
-    const lista = [...numerosCcyc].slice(0, 12);
+  const paraQue = new Map(p.deBase.map((n) => [n.articulo, n.para]));
+  if (numerosCcyc.size + paraQue.size > 0) {
+    // Las de base van siempre: el tope es para las que propone la búsqueda.
+    const lista = [...new Set([...paraQue.keys(), ...[...numerosCcyc].filter((n) => !paraQue.has(n)).slice(0, topeDeArticulos(p.titulo))])];
     const [{ data: ccyc }, { data: indice }] = await Promise.all([
       admin.from('ccyc_articulos').select('articulo, epigrafe, texto, fuente_url').in('articulo', lista),
       admin.from('ccyc_indice').select('articulo, pagina, url_pdf').in('articulo', lista),
@@ -2840,13 +2930,14 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
         ccyc_articulo: comentarioDe.has(a.articulo) ? a.articulo : null,
         jerarquia: null,
         contenido: recortar(a.texto, LARGO_ARTICULO),
+        ...(paraQue.has(a.articulo) ? { de_base: paraQue.get(a.articulo) } : {}),
       });
     }
     const faltan = lista.filter((n) => !((ccyc ?? []) as { articulo: number }[]).some((a) => a.articulo === n));
     if (faltan.length) console.warn('ccyc sin texto', faltan.join(','));
   }
 
-  candidatas.push(...(await candidatasDeFallos(ctx, problema, cuestiones, s1.rama, vozIds, await fallosYaElegidos(admin, problemaId))));
+  candidatas.push(...(await candidatasDeFallos(ctx, problema, conVoces, cuestiones, s1.rama, vozIds, await fallosYaElegidos(admin, problemaId))));
 
   // Biblioteca personal del abogado (con enlace).
   const { data: propias } = await admin
@@ -2878,7 +2969,7 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
     });
   }
 
-  return { candidatas, informe: '', comentarios: Object.fromEntries(comentarioDe), huecos: huecosServidor, regimenes };
+  return { candidatas, informe: '', comentarios: Object.fromEntries(comentarioDe), huecos: huecosServidor, regimenes, reclamos };
 }
 
 /**
@@ -2956,12 +3047,15 @@ function deDonde(jurisdiccion: string | null, ajenos: string[]): Pick<FilaFallo,
 async function candidatasDeFallos(
   ctx: Contexto,
   problema: string,
+  conVoces: { nombre: string; voces: number[] }[],
   cuestiones: Cuestion[],
   rama: string[],
   voces: number[],
   previos: FilaFallo[],
 ): Promise<Candidata[]> {
   const { admin } = ctx;
+  const reclamos = conVoces.map((r) => r.nombre);
+  const publicos = (filas: unknown) => ((filas ?? []) as FilaFallo[]).filter((f) => f.url && !esDelTribunalDeCuentas(f.url));
   const buscar = async (c: Cuestion): Promise<FilaFallo[]> => {
     const { data, error } = await admin.rpc('buscar_fallos_por_cuestion', {
       p_usuario: ctx.userId,
@@ -2973,19 +3067,43 @@ async function candidatasDeFallos(
       por_grupo: FALLOS_POR_GRUPO,
     });
     if (error) console.error('buscar_fallos_por_cuestion', c.cuestion, error.message);
-    return ((data ?? []) as FilaFallo[]).filter((f) => f.url && !esDelTribunalDeCuentas(f.url));
+    return publicos(data);
   };
   // De a dos: todas juntas se demoran entre sí y el servidor corta las que pasan los 8 segundos.
   const halladas: FilaFallo[][] = [];
   for (let i = 0; i < cuestiones.length; i += 2) halladas.push(...(await Promise.all(cuestiones.slice(i, i + 2).map(buscar))));
   const yaEstaban = previos.map((f) => f.fallo_id);
-  const paraRevisar = repartirPorCuestion(yaEstaban, halladas, { ...LUGARES_PARA_REVISAR, total: LUGARES_PARA_REVISAR.total + yaEstaban.length });
-  const elegidos = (await revisarFallos(ctx, problema, cuestiones, paraRevisar, yaEstaban)) ?? repartirPorCuestion(yaEstaban, halladas);
+  // Los que no dicen las palabras buscadas pero comparten una voz con un reclamo. La voz abre la puerta; si sirven lo decide la IA.
+  const deCadaReclamo = (i: number) => cuestiones.flatMap((c, n) => ((c.reclamo ?? 1) - 1 === i ? [n] : []));
+  const conPalabras = [...new Set([...yaEstaban, ...halladas.flat().map((f) => f.fallo_id)])];
+  const porVoz = await Promise.all(
+    conVoces.map(async (r, i): Promise<FilaFallo[]> => {
+      if (!r.voces.length) return [];
+      const { data, error } = await admin.rpc('buscar_fallos_por_voz', {
+        p_usuario: ctx.userId,
+        p_problema_id: ctx.problemaId,
+        voces: r.voces,
+        palabras: [r.nombre, ...deCadaReclamo(i).flatMap((n) => [...cuestiones[n].expresiones, cuestiones[n].palabras])].join(' '),
+        excluir: conPalabras,
+        por_grupo: LUGARES_POR_VOZ.porCuestion,
+      });
+      if (error) console.error('buscar_fallos_por_voz', r.nombre, error.message);
+      return publicos(data);
+    }),
+  );
+  const sumados = repartirPorCuestion([], porVoz, LUGARES_POR_VOZ).map((e) => ({ fallo: e.fallo, para: [] as number[], de_reclamos: e.para }));
+  const porPalabras = repartirPorCuestion(yaEstaban, halladas, { ...LUGARES_PARA_REVISAR, total: LUGARES_PARA_REVISAR.total - sumados.length + yaEstaban.length });
+  const paraRevisar: ParaRevisar[] = [...porPalabras, ...sumados.map((e) => ({ ...e, temas: e.de_reclamos.flatMap(deCadaReclamo) }))];
+  const elegidos = (await revisarFallos(ctx, problema, reclamos, cuestiones, paraRevisar, yaEstaban)) ?? repartirPorCuestion(yaEstaban, halladas, { ...LUGARES_DE_FALLOS, total: topesDeFallos(reclamos.length).leer }).map((e) => ({ ...e, lado: undefined }));
   const cuestionesDe = new Map(elegidos.map((e) => [e.fallo.fallo_id, e.para]));
+  const ladoDe = new Map(elegidos.map((e) => [e.fallo.fallo_id, e.lado]));
+  const reclamosDe = (id: string) => (reclamos.length ? [...new Set((cuestionesDe.get(id) ?? []).map((i) => reclamos[(cuestiones[i].reclamo ?? 1) - 1]))] : []);
   const filas = [...previos, ...elegidos.map((e) => e.fallo)];
   const ids = [...new Set(filas.map((f) => f.fallo_id))];
   // Para saber después si un fallo no llegó o si la IA no lo eligió. Son solo números de la Biblioteca.
   console.log('fallos candidatos', ctx.problemaId, halladas.map((x) => x.length).join('+'), `de ${paraRevisar.length}:`, ids.join(' '));
+  console.log('fallos para revisar', ctx.problemaId, paraRevisar.map((e) => e.fallo.fallo_id).join(' '));
+  console.log('fallos por voz', ctx.problemaId, porVoz.map((x) => x.length).join('+'), 'elegidos para leer:', sumados.map((e) => e.fallo.fallo_id).filter((id) => ids.includes(id)).join(' ') || 'ninguno');
   const fichas = await fichasDe(admin, ids);
   const desenlaces = await desenlacesDe(admin, ids.filter((id) => !fichas.has(id)));
   const salida: Candidata[] = [];
@@ -3008,7 +3126,7 @@ async function candidatasDeFallos(
       texto: conFicha ? null : f.texto,
       ccyc_articulo: null,
       jerarquia: null,
-      contenido: [f.grupo === 'otra' && `Tribunal de otra jurisdicción (${f.jurisdiccion}): no obliga en este caso, solo orienta.`, cuestionesDe.get(f.fallo_id)?.length && `Se buscó para: ${cuestionesDe.get(f.fallo_id)!.map((i) => cuestiones[i].cuestion).join('; ')}.`, contenido].filter(Boolean).join('\n'),
+      contenido: [f.grupo === 'otra' && `Tribunal de otra jurisdicción (${f.jurisdiccion}): no obliga en este caso, solo orienta.`, reclamos.length > 1 && reclamosDe(f.fallo_id).length > 0 && `Reclamo: ${reclamosDe(f.fallo_id).join('; ')}.`, cuestionesDe.get(f.fallo_id)?.length && `Se buscó para: ${cuestionesDe.get(f.fallo_id)!.map((i) => cuestiones[i].cuestion).join('; ')}.`, contenido].filter(Boolean).join('\n'),
       aviso:
         [
           f.grupo === 'otra' && `Es un fallo de ${f.jurisdiccion}: orienta, no obliga.`,
@@ -3016,6 +3134,8 @@ async function candidatasDeFallos(
         ]
           .filter(Boolean)
           .join(' ') || undefined,
+      reclamos: reclamosDe(f.fallo_id),
+      lado: ladoDe.get(f.fallo_id),
       solo_orienta: f.grupo === 'otra' || (f.grupo === 'nacion' && !/^Corte Suprema/.test(f.tribunal ?? '')),
       desenlace,
     });
@@ -3051,23 +3171,30 @@ async function candidatasDeFallos(
           .filter(Boolean)
           .join('\n'),
         // Alcanza con ponerlo en la primera página de cada fallo.
-        i > 0 ? undefined : ficha ? `\n${bloqueDeFicha(ficha)}` : fin && `\nCómo terminó el fallo (de sus últimas páginas; no copies el pasaje de acá): ${fin}`,
+        i > 0 ? undefined : ficha ? `\n${bloqueDeFicha(ficha)}` : bloqueDeDesenlace(fin),
       );
     });
   }
   return salida;
 }
 
-const INSTRUCCIONES_REVISAR_FALLOS = `Sos asistente de un estudio jurídico argentino. Te paso el problema de un cliente, las cuestiones que se discuten y una lista numerada de fallos, cada uno con su resumen, un tramo de su texto y cómo terminó. Decidí cuáles vale la pena leer completos.
+/** «temas»: de qué cuestiones buscar el tramo, si el fallo no apareció en ninguna. */
+type ParaRevisar = { fallo: FilaFallo; para: number[]; de_reclamos?: number[]; temas?: number[] };
 
-Para cada cuestión devolvé su número y dos listas de fallos, del más útil al menos útil, hasta 3 en cada una:
+const INSTRUCCIONES_REVISAR_FALLOS = `Sos asistente de un estudio jurídico argentino. Te paso el problema de un cliente, las cuestiones que se discuten y una lista numerada de fallos, cada uno con su resumen, qué venía decidido, un tramo de su texto y cómo terminó. Decidí cuáles vale la pena leer completos.
+
+Para cada cuestión devolvé su número y dos listas de fallos, en orden, hasta 4 en cada una:
 - a_favor: los que respaldan lo que le conviene al cliente en esa cuestión, por lo que decidieron o por la regla que aplican.
 - en_contra: los que la otra parte puede usar contra el cliente.
 En cada fallo de las listas, fallo es su número y decide_el_punto es true solo si el tribunal resolvió ese mismo punto, en la misma materia. Si apenas lo nombra, si trata de otra clase de relación o de proceso, o si no se puede saber con lo que ves, es false.
 
 El cliente está de un solo lado: fijate cuál antes de empezar. Si el cliente es el empleador, le sirve el fallo donde ganó el empleador o que limita lo que puede reclamar el trabajador; si es el trabajador, al revés.
 Buscá a propósito los que están a favor, aunque sean menos: un fallo donde alguien en el lugar del cliente ganó, aunque sea en parte, o donde se rechazó o se redujo ese mismo rubro, es de los más valiosos.
-Preferí los que tratan esa misma cuestión con hechos parecidos. Dejá afuera los de otra materia y los que nombran el tema sin decidirlo. A igual utilidad, primero los de la jurisdicción del caso, después los de tribunales superiores y los más nuevos.
+«Cómo terminó» puede decir solo «confirma» o «rechaza el recurso»: para saber quién ganó, mirá qué venía decidido y quién recurrió.
+Preferí los que tratan esa misma cuestión con hechos parecidos. Dejá afuera los de otra materia y los que nombran el tema sin decidirlo.
+El orden de cada lista: primero los de la jurisdicción del caso que deciden el punto y después los demás. Entre los de otra jurisdicción ninguno obliga, así que pesa más el parecido de los hechos con los del cliente que la jerarquía del tribunal: uno de primera instancia donde alguien en la misma situación ganó va antes que uno de un superior tribunal con hechos distintos. A igual parecido, el del tribunal más alto y el más nuevo. Que ya haya uno de la jurisdicción del caso no es motivo para dejar afuera uno de otra con hechos parecidos.
+Los que dicen «Comparte voces» pueden tratar el mismo punto con otras palabras, o no tener nada que ver: miralos igual que a los demás y ubicalos en la cuestión que deciden, si deciden alguna.
+Ningún reclamo puede quedar sin fallos si en la lista hay alguno que decide uno de sus puntos.
 Un fallo puede servir para más de una cuestión. Las listas no se completan: con uno bueno alcanza, y si no hay ninguno van vacías. Cada fallo de más se lee entero y se paga.`;
 
 /**
@@ -3075,17 +3202,18 @@ Un fallo puede servir para más de una cuestión. Las listas no se completan: co
  * Las palabras no dicen para quién sirve un fallo: esto lo mira la IA más barata.
  * Si falla o no elige ninguno devuelve null y se reparten por puntaje.
  */
-async function revisarFallos(ctx: Contexto, problema: string, cuestiones: Cuestion[], hallados: { fallo: FilaFallo; para: number[] }[], previos: string[]) {
+async function revisarFallos(ctx: Contexto, problema: string, reclamos: string[], cuestiones: Cuestion[], hallados: ParaRevisar[], previos: string[]) {
   if (hallados.length === 0) return null;
   try {
     const ids = hallados.map((h) => h.fallo.fallo_id);
     const desenlaces = await desenlacesDe(ctx.admin, ids);
-    const lista = hallados.map(({ fallo: f, para }, i) =>
+    const lista = hallados.map(({ fallo: f, para, temas, de_reclamos }, i) =>
       [
-        `[${i + 1}] ${f.tribunal}, ${f.fecha ?? 'sin fecha'}. ${f.caratula}${f.grupo === 'otra' ? ' (otra jurisdicción)' : f.grupo === 'nacion' ? ' (Nación)' : ' (jurisdicción del caso)'}. Apareció en: ${para.map((n) => n + 1).join(', ')}.`,
+        `[${i + 1}] ${f.tribunal}, ${f.fecha ?? 'sin fecha'}. ${f.caratula}${f.grupo === 'otra' ? ' (otra jurisdicción)' : f.grupo === 'nacion' ? ' (Nación)' : ' (jurisdicción del caso)'}. ${de_reclamos ? `Comparte voces con el reclamo: ${de_reclamos.map((n) => reclamos[n]).join('; ')}` : `Apareció en: ${para.map((n) => n + 1).join(', ')}`}.`,
         f.resumen && `Resumen: ${recortar(f.resumen, LARGO_PARA_REVISAR.resumen)}`,
-        `Texto: ${extractoDe(f.texto, para.flatMap((n) => cuestiones[n].expresiones), LARGO_PARA_REVISAR.extracto)}`,
-        desenlaces.has(f.fallo_id) && `Cómo terminó: ${recortar(desenlaces.get(f.fallo_id)!, LARGO_PARA_REVISAR.desenlace)}`,
+        `Texto: ${extractoDe(f.texto, (temas ?? para).flatMap((n) => cuestiones[n].expresiones), LARGO_PARA_REVISAR.extracto)}`,
+        desenlaces.get(f.fallo_id)?.antes && `Qué venía decidido: ${recortar(desenlaces.get(f.fallo_id)!.antes, LARGO_PARA_REVISAR.antes)}`,
+        desenlaces.get(f.fallo_id)?.final && `Cómo terminó: ${recortar(desenlaces.get(f.fallo_id)!.final, LARGO_PARA_REVISAR.desenlace)}`,
       ]
         .filter(Boolean)
         .join('\n'),
@@ -3097,7 +3225,7 @@ async function revisarFallos(ctx: Contexto, problema: string, cuestiones: Cuesti
     const r = await ctx.claude.beta.messages.create(
       {
         ...conModelo(MODELOS_TABLERO.haiku),
-        max_tokens: 4000,
+        max_tokens: 8000,
         output_config: {
           effort: 'low',
           format: {
@@ -3124,17 +3252,18 @@ async function revisarFallos(ctx: Contexto, problema: string, cuestiones: Cuesti
         messages: [
           {
             role: 'user',
-            content: `${problema}\n\n<cuestiones>\n${cuestiones.map((c, i) => `${i + 1}. ${c.cuestion}`).join('\n')}\n</cuestiones>\n\n<fallos>\n${lista.join('\n\n')}\n</fallos>`,
+            content: `${problema}\n\n<cuestiones>\n${cuestiones.map((c, i) => `${i + 1}. ${reclamos.length > 1 ? `(${reclamos[(c.reclamo ?? 1) - 1]}) ` : ''}${c.cuestion}`).join('\n')}\n</cuestiones>\n\n<fallos>\n${lista.join('\n\n')}\n</fallos>`,
           },
         ],
       },
-      { signal: AbortSignal.timeout(MS_PARA_REVISAR), maxRetries: 0 },
+      { signal: AbortSignal.timeout(MS_PARA_REVISAR_FALLOS), maxRetries: 0 },
     );
     await consumo(ctx, r);
     const seleccion = seleccionValida(salidaCompleta<{ cuestiones: unknown }>(r).cuestiones, ids, cuestiones.length);
     console.log('fallos revisados', ctx.problemaId, seleccion.map((s) => `${s.a_favor.length}/${s.en_contra.length}`).join(' '));
-    const elegidos = repartirSeleccion(previos, hallados.map((h) => h.fallo), seleccion);
-    return elegidos.length ? elegidos : null;
+    const elegidos = repartirSeleccion(previos, hallados.map((h) => h.fallo), seleccion, topesDeFallos(reclamos.length).leer);
+    const aFavor = new Set(seleccion.flatMap((x) => x.a_favor));
+    return elegidos.length ? elegidos.map((e) => ({ ...e, lado: aFavor.has(e.fallo.fallo_id) ? ('a_favor' as const) : ('en_contra' as const) })) : null;
   } catch (e) {
     console.error('revisar fallos', e instanceof Error ? e.message : e);
     return null;
@@ -3192,35 +3321,48 @@ function bloqueDeFicha(f: FichaFallo, conReglas = false): string {
     .join('\n');
 }
 
+type Desenlace = { antes: string; final: string };
+
 /**
- * Lo que resolvió cada fallo, de sus últimas páginas: desde el último
- * «RESUELVE» o, si no está, el final del texto. Sin esto, la IA lee una página
- * suelta y no sabe si el agente ganó o perdió.
+ * Lo que resolvió cada fallo y qué venía decidido, de sus últimas y primeras
+ * páginas. Sin esto, la IA lee una página suelta y no sabe si el agente ganó o
+ * perdió; con «confirma» solo, tampoco.
  */
-async function desenlacesDe(admin: SupabaseClient, ids: string[]): Promise<Map<string, string>> {
-  const salida = new Map<string, string>();
-  if (ids.length === 0) return salida;
-  const { data: fallos, error } = await admin.from('fallos_todos').select('id, paginas').in('id', ids);
-  if (error || !fallos?.length) {
-    if (error) console.error('fallos_todos', error.message);
-    return salida;
-  }
-  const { data: finales, error: errorFinales } = await admin
-    .from('fallos_todos_paginas')
-    .select('fallo_id, pagina, texto')
-    .or(fallos.map((f) => `and(fallo_id.eq.${f.id},pagina.gt.${f.paginas - PAGINAS_DEL_FINAL})`).join(','))
-    .order('pagina');
-  if (errorFinales) console.error('fallos_todos_paginas', errorFinales.message);
-  for (const { id } of fallos) {
-    const texto = (finales ?? [])
-      .filter((x) => x.fallo_id === id)
-      .map((x) => x.texto)
-      .join('\n');
-    const desde = texto.lastIndexOf('RESUELVE');
-    const parte = desde >= 0 ? texto.slice(desde, desde + LARGO_DESENLACE) : texto.slice(-LARGO_DESENLACE);
-    if (parte.trim()) salida.set(id, parte.replace(/\s+/g, ' ').trim());
-  }
+async function desenlacesDe(admin: SupabaseClient, ids: string[]): Promise<Map<string, Desenlace>> {
+  const salida = new Map<string, Desenlace>();
+  // De a pocos: el pedido viaja en la dirección, que tiene un largo máximo.
+  const tandas = Array.from({ length: Math.ceil(ids.length / 32) }, (_, i) => ids.slice(i * 32, i * 32 + 32));
+  await Promise.all(
+    tandas.map(async (tanda) => {
+      const { data: fallos, error } = await admin.from('fallos_todos').select('id, paginas').in('id', tanda);
+      if (error) console.error('fallos_todos', error.message);
+      if (!fallos?.length) return;
+      const { data, error: errorHojas } = await admin
+        .from('fallos_todos_paginas')
+        .select('fallo_id, pagina, texto')
+        .or(fallos.flatMap((f) => [`and(fallo_id.eq.${f.id},pagina.gt.${f.paginas - PAGINAS_DEL_FINAL})`, `and(fallo_id.eq.${f.id},pagina.lte.${PAGINAS_DEL_COMIENZO})`]).join(','))
+        .order('pagina');
+      if (errorHojas) console.error('fallos_todos_paginas', errorHojas.message);
+      for (const { id, paginas } of fallos) {
+        const suyas = (data ?? []).filter((x) => x.fallo_id === id);
+        const texto = (de: typeof suyas) => de.map((x) => x.texto ?? '').join('\n');
+        const final = comoTermino(texto(suyas.filter((x) => x.pagina > paginas - PAGINAS_DEL_FINAL)));
+        const antes = comoVenia(texto(suyas.filter((x) => x.pagina <= PAGINAS_DEL_COMIENZO)));
+        if (final || antes) salida.set(id, { antes, final });
+      }
+    }),
+  );
   return salida;
+}
+
+function bloqueDeDesenlace(d: Desenlace | undefined): string | undefined {
+  if (!d) return undefined;
+  return [
+    d.antes && `\nQué venía decidido antes de este fallo (no copies el pasaje de acá): ${recortar(d.antes, LARGO_DE_ANTES)}`,
+    d.final && `\nCómo terminó el fallo (de sus últimas páginas; no copies el pasaje de acá): ${recortar(d.final, LARGO_DESENLACE)}`,
+  ]
+    .filter(Boolean)
+    .join('');
 }
 
 /**
@@ -3323,8 +3465,8 @@ async function pedirParte<T>(
 /** Paso 3: suma a las fuentes de la Biblioteca lo que sirve de la búsqueda web. */
 async function pasoFuentes(ctx: Contexto, datos: DatosBorrador): Promise<DatosBorrador> {
   if (datos.candidatas.length > 0) {
-    const { problema, materia, jurisdiccion } = await leerProblema(ctx.admin, ctx.problemaId);
-    await elegirFuentes(ctx, datos, problema, materia, jurisdiccion, false);
+    const { problema, materia, jurisdiccion, deBase } = await leerProblema(ctx.admin, ctx.problemaId);
+    await elegirFuentes(ctx, datos, problema, materia, jurisdiccion, false, deBase.map((n) => `ccyc:${n.articulo}`));
   }
   return { candidatas: [], informe: '', comentarios: {}, huecos: datos.huecos };
 }
@@ -3335,12 +3477,68 @@ async function limpiarFuentes(admin: SupabaseClient, problemaId: string) {
   if (error) throw error;
 }
 
+const NOMBRE_DEL_LADO: Record<FalloDeReclamo['lado'], string> = { a_favor: 'a favor', en_contra: 'en contra' };
+
+/** Qué fallos hay para cada reclamo según la primera lectura, para que la elección los recorra todos. */
+function fallosPorReclamo(reclamos: string[], leidos: FalloDeReclamo[], maximo: number): string {
+  const de = (r: string, lado: FalloDeReclamo['lado']) => [...new Map(leidos.filter((f) => f.reclamos.includes(r) && f.lado === lado).map((f) => [f.id, f.ref])).values()].join(', ') || 'ninguno';
+  return `<fallos_por_reclamo>\n${reclamos.map((r) => `- ${r}: a favor ${de(r, 'a_favor')}; en contra ${de(r, 'en_contra')}.`).join('\n')}\nEs una primera lectura por encima: la posicion la decidís vos después de leerlos. Recorré todos los reclamos. En cada uno, primero los de la jurisdicción del caso y después los de otras con hechos parecidos. Hasta ${maximo} Fallos en total.\n</fallos_por_reclamo>`;
+}
+
+/**
+ * Si un reclamo quedó sin un fallo a favor, o sin uno en contra, y la primera
+ * lectura había encontrado alguno, se pregunta una vez más solo por esos. La IA
+ * puede contestar que ninguno sirve: no se completa por completar. Si falla,
+ * queda lo que ya se había elegido.
+ */
+async function completarReclamos(
+  ctx: Contexto,
+  d: { problema: string; reclamos: string[]; leidos: FalloDeReclamo[]; elegidas: SalidaTablero['fuentes']; maximo: number; porRef: Map<string, Candidata>; textoDe: Map<string, string> },
+): Promise<SalidaTablero['fuentes']> {
+  const fallos = d.elegidas.flatMap((f) => {
+    const c = d.porRef.get(f.ref.trim());
+    return c?.fuente_tipo === 'fallo' && c.fuente_id ? [{ id: c.fuente_id, posicion: f.posicion }] : [];
+  });
+  const faltan = reclamosSinFallos(d.reclamos, d.leidos, fallos);
+  const lugares = d.maximo - new Set(fallos.map((f) => f.id)).size;
+  console.log('fallos por reclamo', ctx.problemaId, `${fallos.length} elegidos; sin cubrir:`, faltan.map((x) => `${d.reclamos.indexOf(x.reclamo) + 1}/${x.lado}`).join(' ') || 'ninguno');
+  if (!faltan.length || lugares <= 0 || tiempoRestante() < MS_PARA_COMPLETAR * 2) return d.elegidas;
+  try {
+    const refs = [...new Set(faltan.flatMap((x) => x.refs))];
+    const r = await ctx.claude.beta.messages.create(
+      {
+        ...conModelo(ctx.modelo),
+        max_tokens: 6000,
+        output_config: {
+          effort: 'low',
+          format: { type: 'json_schema', schema: { type: 'object', additionalProperties: false, required: ['fuentes'], properties: { fuentes: esquemaTablero([], Object.keys(ESCRITOS_IDS)).properties.fuentes } } },
+        },
+        system: `${INSTRUCCIONES_TABLERO}\n\nEn este paso devolvé solo este punto: fuentes.`,
+        messages: [
+          {
+            role: 'user',
+            content: `${d.problema}\n\nYa se eligieron las fuentes, pero estos reclamos quedaron sin fallos de un lado:\n${faltan.map((x) => `- ${x.reclamo}: falta uno ${NOMBRE_DEL_LADO[x.lado]}. Para leer: ${x.refs.join(', ')}.`).join('\n')}\nDe las candidatas elegí, para cada renglón, el que de verdad sirve, hasta ${Math.min(lugares, faltan.length)} en total. Si ninguno decide ese punto, no lo completes: la lista puede quedar vacía.\n\n<candidatas>\n${refs.map((ref) => d.textoDe.get(ref)).join('\n\n')}\n</candidatas>`,
+          },
+        ],
+      },
+      { signal: AbortSignal.timeout(MS_PARA_COMPLETAR), maxRetries: 0 },
+    );
+    await consumo(ctx, r);
+    const nuevas = salidaCompleta<Pick<SalidaTablero, 'fuentes'>>(r).fuentes.filter((f) => refs.includes(f.ref.trim())).slice(0, lugares);
+    console.log('fallos sumados', ctx.problemaId, nuevas.map((f) => d.porRef.get(f.ref.trim())?.fuente_id).join(' ') || 'ninguno');
+    return [...d.elegidas, ...nuevas];
+  } catch (err) {
+    console.error('completar reclamos', detalleDeError(err));
+    return d.elegidas;
+  }
+}
+
 /**
  * La IA elige entre candidatas reales y se guardan en problema_fuentes; los
  * enlaces y registros los pone el servidor. Con «reemplazar» borra lo que el
  * abogado no decidió, cotejó ni usó en un argumento; si no, suma a lo ya elegido.
  */
-async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: string, materia: string | null, jurisdiccion: string, reemplazar: boolean) {
+async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: string, materia: string | null, jurisdiccion: string, reemplazar: boolean, clavesDeBase: string[] = []) {
   const { admin, problemaId, userId } = ctx;
   const { candidatas, informe } = datos;
   const comentarioDe = new Map(Object.entries(datos.comentarios).map(([n, url]) => [Number(n), url]));
@@ -3349,17 +3547,17 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
     return;
   }
   const cuenta: Record<Clase, number> = { Normativa: 0, Precedentes: 0, Fallos: 0, Doctrina: 0 };
-  let elegidas: { clase: string; cita: string | null; titulo: string }[] = [];
+  let elegidas: { clase: string; clave: string | null; cita: string | null; titulo: string }[] = [];
   if (!reemplazar) {
     const { data, error } = await admin
       .from('problema_fuentes')
-      .select('clase, cita, titulo')
+      .select('clase, clave, cita, titulo')
       .eq('problema_id', problemaId)
       .or('decision.is.null,decision.eq.aceptada')
       .order('orden');
     if (error) throw error;
     elegidas = data ?? [];
-    for (const f of elegidas) cuenta[f.clase as Clase]++;
+    for (const f of elegidas) if (!clavesDeBase.includes(f.clave ?? '')) cuenta[f.clase as Clase]++;
   }
   const previas = elegidas.length;
   const guias = guiasDe(await guiasDelCaso(admin, jurisdiccion), materia);
@@ -3367,7 +3565,12 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
   const encabezados = candidatas.map((c) => `[${c.ref}]${c.clase ? ` (${c.clase})` : ''} ${c.titulo}${c.organo ? ` · ${c.organo}` : ''}${c.fecha ? ` · ${c.fecha}` : ''}\n`);
   const fijo = [problema, guia, informe, ...encabezados, ...candidatas.map((c) => c.desenlace ?? '')].reduce((n, t) => n + t.length, 0);
   const contenidos = ajustarLargo(candidatas.map((c) => c.contenido), LARGO_PEDIDO - fijo);
-  const lista = candidatas.map((c, i) => `${encabezados[i]}${contenidos[i]}${c.desenlace ?? ''}`).join('\n\n');
+  const deBase = candidatas.filter((c) => c.de_base);
+  const textoDe = candidatas.map((c, i) => `${encabezados[i]}${contenidos[i]}${c.desenlace ?? ''}`);
+  const lista = textoDe.join('\n\n');
+  const reclamos = datos.reclamos ?? [];
+  const maximoFallos = topesDeFallos(reclamos.length).mostrar;
+  const leidosPorReclamo = candidatas.flatMap((c): FalloDeReclamo[] => (c.fuente_tipo === 'fallo' && c.fuente_id && c.lado ? [{ ref: c.ref, id: c.fuente_id, reclamos: c.reclamos ?? [], lado: c.lado }] : []));
   const { salida: s2, respuesta } = await pedirParte<Pick<SalidaTablero, 'fuentes'>>(
     ctx,
     ['fuentes'],
@@ -3378,6 +3581,10 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
       previas
         ? `Ya se eligieron estas fuentes de la Biblioteca. No las repitas: de las candidatas, elegí solo lo que agrega algo, sobre todo dictámenes.\n${elegidas.map((f) => `- ${f.cita || f.titulo}`).join('\n')}`
         : '',
+      deBase.length
+        ? `<normas_de_base>\n${deBase.map((c) => `[${c.ref}] ${c.de_base}`).join('\n')}\nSon las normas de base de los reclamos. Elegí todas las que sirvan en este caso, también la competencia y las medidas urgentes: no cuentan para el máximo de Normativa. En por_que decí para qué sirve acá, con el hecho del caso.\n</normas_de_base>`
+        : '',
+      reclamos.length && leidosPorReclamo.length ? fallosPorReclamo(reclamos, leidosPorReclamo, maximoFallos) : '',
       `<candidatas>\n${lista}\n</candidatas>`,
     ],
     'La IA no pudo elegir las fuentes de este problema.',
@@ -3386,10 +3593,12 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
   await consumo(ctx, respuesta);
 
   const porRef = new Map(candidatas.map((c) => [c.ref, c]));
+  s2.fuentes = await completarReclamos(ctx, { problema, reclamos, leidos: leidosPorReclamo, elegidas: s2.fuentes, maximo: maximoFallos, porRef, textoDe: new Map(candidatas.map((c, i) => [c.ref, textoDe[i]])) });
   const filasFuentes: Record<string, unknown>[] = [];
   const agregar = (c: Candidata, clase: Clase, f: SalidaTablero['fuentes'][number], extra?: Partial<Candidata>) => {
-    if (cuenta[clase] >= MAXIMO_POR_CLASE[clase]) return;
-    cuenta[clase]++;
+    const sinTope = !!c.de_base && clase === 'Normativa';
+    if (!sinTope && cuenta[clase] >= (clase === 'Fallos' ? maximoFallos : MAXIMO_POR_CLASE[clase])) return;
+    if (!sinTope) cuenta[clase]++;
     const fuerza = c.solo_orienta ? 'orientadora' : ['vinculante', 'orientadora', 'doctrinaria'].includes(f.fuerza) ? f.fuerza : fuerzaPorDefecto(clase);
     const final = { ...c, ...extra };
     filasFuentes.push({
@@ -3434,15 +3643,22 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
     agregar(c, clase, f);
     // Artículo del CCyC con comentario: también en Doctrina, con «Ver comentario».
     if (c.origen === 'ccyc' && c.ccyc_articulo) {
-      agregar(c, 'Doctrina', { ...f, fuerza: 'doctrinaria' }, {
+      // Entra como enlace para leer, sin decir a quién le da la razón. Si la cuenta puede, leerComentarios le pone su pasaje.
+      agregar(c, 'Doctrina', { ...f, fuerza: 'doctrinaria', posicion: 'neutra', por_que: SIN_LEER, pasaje: '' }, {
         titulo: `CCyC comentado, art. ${c.ccyc_articulo}`,
         cita: `Código Civil y Comercial de la Nación comentado (Infojus), comentario al art. ${c.ccyc_articulo}`,
         url: comentarioDe.get(c.ccyc_articulo) ?? c.url,
         texto: null,
+        regla: null,
+        aviso: undefined,
       });
+      const enlace = filasFuentes.at(-1);
+      const tomo = Number(/tomo[_-](\d)/i.exec(String(enlace?.url))?.[1]);
+      if (enlace?.clase === 'Doctrina' && enlace.pagina && tomo) enlace.pagina = paginaImpresa(tomo, enlace.pagina as number);
     }
   }
 
+  const leidos = await leerComentarios(ctx, problema, filasFuentes);
   await completarPasajes(ctx, filasFuentes, new Map(s2.fuentes.map((f) => [porRef.get(f.ref.trim())?.fuente_id ?? '', f.pasaje])));
 
   // Conservar lo que el abogado ya decidió, cotejó o usó en un argumento; reemplazar lo demás.
@@ -3452,6 +3668,67 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
       .from('problema_fuentes')
       .upsert(filasFuentes, { onConflict: 'problema_id,clave', ignoreDuplicates: true });
     if (e) throw e;
+  }
+  // El comentario que el abogado ya había aceptado cuando era solo un enlace: se completa sin tocar su decisión.
+  for (const { clave, titulo, cita, organo, url, texto, pasaje, pagina, por_que, posicion } of leidos) {
+    const { error: e } = await admin
+      .from('problema_fuentes')
+      .update({ titulo, cita, organo, url, texto, pasaje, pagina, por_que, posicion })
+      .eq('problema_id', problemaId)
+      .eq('clave', clave as string)
+      .is('texto', null)
+      .is('pasaje', null);
+    if (e) throw e;
+  }
+}
+
+/**
+ * Lee los comentarios del Código de los artículos elegidos y les pone el pasaje
+ * que sirve para el caso, con quién lo firma y la página impresa. Devuelve los
+ * que leyó. Solo para las cuentas anotadas: ver la migración
+ * 20270326000000_comentarios_ccyc.sql. Si algo falla, quedan como enlace.
+ */
+async function leerComentarios(ctx: Contexto, problema: string, filas: Record<string, unknown>[]): Promise<Record<string, unknown>[]> {
+  const enlaces = filas.filter((f) => f.clase === 'Doctrina' && f.ccyc_articulo && !f.texto);
+  if (enlaces.length === 0) return [];
+  try {
+    const { data: lector, error } = await ctx.admin.from('ccyc_comentarios_lectores').select('user_id').eq('user_id', ctx.userId).maybeSingle();
+    if (error) throw error;
+    if (!lector) return [];
+    const { data, error: e } = await ctx.admin
+      .from('ccyc_comentarios')
+      .select('tomo, articulos, autor, actualizado, paginas')
+      .overlaps('articulos', enlaces.map((f) => String(f.ccyc_articulo)));
+    if (e) throw e;
+    const comentarios = (data ?? []) as Comentario[];
+    if (comentarios.length === 0) return [];
+    const r = await ctx.claude.beta.messages.create(
+      {
+        ...conModelo(ctx.modelo),
+        max_tokens: 6000,
+        output_config: { effort: 'low', format: { type: 'json_schema', schema: ESQUEMA_COMENTARIO } },
+        system: INSTRUCCIONES_COMENTARIO,
+        messages: [{ role: 'user', content: pedidoDeComentarios(problema, comentarios) }],
+      },
+      { signal: AbortSignal.timeout(MS_PARA_REVISAR), maxRetries: 0 },
+    );
+    await consumo(ctx, r);
+    const leidos: Record<string, unknown>[] = [];
+    for (const l of salidaCompleta<{ comentarios: LecturaDeComentario[] }>(r).comentarios) {
+      const c = comentarios[l.comentario - 1];
+      // Uno conjunto comenta varios artículos: va una sola vez.
+      const suyas = c ? enlaces.filter((f) => c.articulos.includes(String(f.ccyc_articulo))) : [];
+      if (!suyas.length || suyas.some((f) => f.texto)) continue;
+      const leido = comentarioLeido(c, l, pasajeLiteral);
+      if (!leido) continue;
+      leidos.push(Object.assign(suyas[0], leido));
+      for (const otra of suyas.slice(1)) filas.splice(filas.indexOf(otra), 1);
+    }
+    console.log('comentarios del Código', ctx.problemaId, `${leidos.length} de ${comentarios.length}`);
+    return leidos;
+  } catch (err) {
+    console.error('leer comentarios', err instanceof Error ? err.message : (err as { message?: string })?.message ?? err);
+    return [];
   }
 }
 
@@ -3583,7 +3860,7 @@ const ESCRITO_DE_REDACCION: Record<string, string> = {
  * Deja los pasos como los lee la app: un solo paso cumple el plazo, ninguno si
  * el plazo es de la Administración, y las condiciones nombran una opción que existe.
  */
-function ordenarEstrategia(pasos: PasoDeSalida[], plazoAjeno = false) {
+function ordenarEstrategia(pasos: PasoDeSalida[], reclamos: ReclamosDelProblema | null, plazoAjeno = false) {
   const redaccion = (id: string) => (id in REDACCIONES ? id : null);
   const limpios = pasos
     .map((x) => ({
@@ -3597,6 +3874,7 @@ function ordenarEstrategia(pasos: PasoDeSalida[], plazoAjeno = false) {
       opciones: (x.opciones.length > 1 ? x.opciones : []).map((y) => ({ ...y, titulo: y.titulo.trim(), pasos: y.pasos.map((t) => t.trim()).filter(Boolean), escrito: redaccion(y.escrito) })).filter((y) => y.titulo),
       defensas: ordenarDefensas(x.defensas),
       solo_con: x.solo_con.trim() || null,
+      ...(reclamos ? { reclamos: reclamosDelPaso(reclamos, x.reclamos) } : {}),
     }))
     .filter((x) => x.paso);
   const titulos = new Set(limpios.flatMap((x) => x.opciones.map((y) => y.titulo)));
@@ -3676,8 +3954,9 @@ function plazoGuardado(p: SalidaTablero['plazo'], reglas: string[]) {
   return {
     regla_id: reglas.includes(p.regla_id) ? p.regla_id : null,
     notificacion: /^\d{4}-\d{2}-\d{2}$/.test(p.notificacion) ? p.notificacion : null,
-    motivo: sinReferencias(p.motivo).trim() || null,
+    motivo: sinReglasInternas(sinReferencias(p.motivo)),
     dias_informados: Number.isInteger(dias) && dias > 0 && dias <= 365 ? dias : null,
+    de_fondo: fondoParaGuardar(p.de_fondo, sinReferencias),
   };
 }
 
@@ -3735,7 +4014,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     .eq('problema_id', problemaId)
     .order('orden');
   if (error) throw error;
-  const fuentes = (todas ?? []).filter((f) => (datos.solo_elegidas ? f.decision === 'aceptada' : f.decision !== 'descartada'));
+  const fuentes = (todas ?? []).filter((f) => fueLeida(f) && (datos.solo_elegidas ? f.decision === 'aceptada' : f.decision !== 'descartada'));
   // Lo que la guía pide y no entró entre las fuentes ni descartó el abogado: se puede citar.
   const vistas = new Set((todas ?? []).map((f) => f.fuente_id));
   const deGuia = datos.solo_elegidas ? [] : [...new Set(guias.flatMap((g) => g.articulos))].filter((id) => !vistas.has(id));
@@ -3772,7 +4051,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const { salida: s2, respuesta } = await pedirParte<Omit<SalidaTablero, 'fuentes'>>(
     ctx,
     [
-      'contraargumentos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'lado', 'huecos', 'normas_citadas',
+      'contraargumentos', 'reclamos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'lado', 'huecos', 'normas_citadas',
       ...(previo ? (['cambios'] as const) : []),
       ...(pendientes.lista.length ? (['decisivas'] as const) : []),
     ],
@@ -3780,6 +4059,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
       problema,
       guia,
       reglas.bloque,
+      BLOQUE_DE_FONDO,
       `<escritos>\n${Object.entries(ESCRITOS_IDS).map(([id, t]) => `${id}: ${t}`).join('\n')}\n</escritos>`,
       `<redacciones>\n${Object.entries(REDACCIONES).map(([id, r]) => `${id}: ${r.titulo}${r.lados.length ? ` (${r.lados.join(', ')})` : ''}`).join('\n')}\n</redacciones>`,
       `Fuentes ya elegidas para este problema. Al mencionarlas, usá su cita y no el número entre corchetes.\n<candidatas>\n${lista || '(ninguna)'}\n</candidatas>`,
@@ -3849,13 +4129,15 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     : '';
   const huecos = [soloLeidas, sinFallos, sinFavor, ...datos.huecos, sinReferencias(s2.huecos).trim(), !datos.solo_elegidas && vacias.length ? `Ninguna fuente de la Biblioteca elegida en: ${vacias.join(', ')}. Puede haber alguna que no se consideró aplicable.` : ''].filter(Boolean);
   const plazo = plazoGuardado(s2.plazo, reglas.ids);
-  const estrategia = ordenarEstrategia(sinReferencias(s2.estrategia), !!plazo.regla_id && PLAZOS_DE_LA_ADMINISTRACION.has(plazo.regla_id));
+  const reclamos = leerReclamos(sinReferencias(s2.reclamos));
+  const estrategia = ordenarEstrategia(sinReferencias(s2.estrategia), reclamos, !!plazo.regla_id && PLAZOS_DE_LA_ADMINISTRACION.has(plazo.regla_id));
   const decisiones = llevarDecisiones(elegidas, (await decisionesDe(admin, problemaId)).decisiones, estrategia);
   const { error: errorGuardar } = await admin
     .from('problemas')
     .update({
       contraargumentos: sinReferencias(s2.contraargumentos).filter((x) => x.argumento.trim()),
       estrategia,
+      reclamos,
       decisiones,
       lado: s2.lado === 'administracion' ? 'administracion' : 'particular',
       riesgos: sinReferencias(s2.riesgos).map((x) => x.trim()).filter(Boolean),
@@ -3886,13 +4168,14 @@ async function analisisAnterior(admin: SupabaseClient, problemaId: string): Prom
   if (!p.tablero_at) return '';
   const pasos = (p.estrategia ?? []) as (string | { paso: string; detalle?: string | null })[];
   const contra = (p.contraargumentos ?? []) as { argumento: string }[];
-  const plazo = p.plazo_sugerido as { regla_id: string | null; notificacion: string | null; motivo: string | null } | null;
+  const plazo = p.plazo_sugerido as { regla_id: string | null; notificacion: string | null; motivo: string | null; de_fondo?: unknown } | null;
   return [
     '<analisis_anterior>',
     `Pasos:\n${pasos.map((x) => (typeof x === 'string' ? `- ${x}` : `- ${x.paso}${x.detalle ? ` ${x.detalle}` : ''}`)).join('\n')}`,
     `Riesgos:\n${((p.riesgos ?? []) as string[]).map((x) => `- ${x}`).join('\n')}`,
     `Lo que diría la otra parte:\n${contra.map((x) => `- ${x.argumento}`).join('\n')}`,
-    `Plazo: ${plazo?.regla_id ?? 'ninguna regla'}, notificación ${plazo?.notificacion ?? 'sin fecha'}. ${plazo?.motivo ?? ''}`,
+    `Plazo: ${plazo?.regla_id ?? 'sin plazo procesal'}, notificación ${plazo?.notificacion ?? 'sin fecha'}. ${plazo?.motivo ?? ''}`,
+    fondoParaLaIA(plazo?.de_fondo),
     '</analisis_anterior>',
   ].join('\n');
 }
@@ -3909,7 +4192,7 @@ function cambiosPorRespuestas(cambios: { ref: string; cambio: string }[], respue
 // --- Actualizar la conclusión con lo que se contestó ---------------------------
 
 const PARTES_QUE_CAMBIAN = ['estrategia', 'riesgos', 'contraargumentos', 'plazo'] as const;
-type SalidaActualizar = Required<Pick<SalidaTablero, (typeof PARTES_QUE_CAMBIAN)[number] | 'cambios'>> & { partes: (typeof PARTES_QUE_CAMBIAN)[number][] };
+type SalidaActualizar = Required<Pick<SalidaTablero, (typeof PARTES_QUE_CAMBIAN)[number] | 'cambios' | 'reclamos'>> & { partes: (typeof PARTES_QUE_CAMBIAN)[number][] };
 
 /** La app espera la respuesta, y Supabase corta a los 150 segundos. */
 const MS_PARA_ACTUALIZAR = 135_000;
@@ -3919,6 +4202,7 @@ const INSTRUCCIONES_ACTUALIZAR = `${INSTRUCCIONES_TABLERO}
 En este pedido no armás el análisis de nuevo: ya está hecho, en <analisis_actual>, y el abogado contestó algo que faltaba saber (las respuestas marcadas como nuevas). Revisá solo qué cambia por esas respuestas. Devolvé:
 - partes: cuáles de estas cuatro cambian: estrategia, riesgos, contraargumentos, plazo. Lista vacía si ninguna. No cambies una parte para mejorar la redacción.
 - estrategia, riesgos y contraargumentos: si la parte cambia, entera, con lo que sigue igual copiado sin tocarlo (los pasos, las opciones y las defensas con su mismo texto y su mismo titulo). Si no cambia, lista vacía.
+- reclamos: si cambia la estrategia o el plazo de un reclamo, entero, con los mismos nombres; si no, lista vacía y los demás con cadena vacía. Si en <analisis_actual> reclamos es null, no separes ahora.
 - plazo: el que corresponde; si no cambia, el mismo.
 - cambios: acá va una entrada por cada respuesta nueva, también si no cambió nada, salvo las que no se pudo saber. Si cambió algo, qué es distinto ahora y por qué. Si no, empezá con «No cambia la conclusión:» y decí por qué. Si la respuesta abre un tema que ninguna fuente de la lista cubre, decilo y terminá con «Conviene analizar de nuevo para buscar fuentes.»
 Las fuentes van con su por qué y su pasaje, no con el texto entero: no atribuyas a una norma o a un fallo nada que no esté ahí.`;
@@ -3927,8 +4211,8 @@ Las fuentes van con su por qué y su pasaje, no con el texto entero: no atribuya
 async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, problemaId: string, userId: string): Promise<string | null> {
   const desde = new Date();
   const [{ data: p, error }, { data: todas, error: errorF }, { problema, respuestas, jurisdiccion }] = await Promise.all([
-    admin.from('problemas').select('tablero_at, estrategia, decisiones, riesgos, contraargumentos, plazo_sugerido').eq('id', problemaId).single(),
-    admin.from('problema_fuentes').select('clase, fuente_tipo, fuente_id, cita, titulo, posicion, por_que, pasaje, decision').eq('problema_id', problemaId).order('orden'),
+    admin.from('problemas').select('tablero_at, estrategia, reclamos, decisiones, riesgos, contraargumentos, plazo_sugerido').eq('id', problemaId).single(),
+    admin.from('problema_fuentes').select('clase, fuente_tipo, fuente_id, cita, titulo, posicion, por_que, pasaje, regla, texto, decision').eq('problema_id', problemaId).order('orden'),
     leerProblema(admin, problemaId),
   ]);
   if (error ?? errorF) throw error ?? errorF;
@@ -3939,10 +4223,10 @@ async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, pr
   const pendientes = await preguntasPendientes(admin, problemaId, respuestas);
   const reglas = reglasDelCaso(jurisdiccion);
   const elegidas = opcionesElegidas(p!.estrategia, (p!.decisiones ?? {}) as Record<string, string>);
-  const fuentes = (todas ?? []).filter((f) => f.decision !== 'descartada');
+  const fuentes = (todas ?? []).filter((f) => f.decision !== 'descartada' && fueLeida(f));
   const vigencias = await vigenciasDe(admin, fuentes);
   const esquema = esquemaTablero(reglas.ids, []);
-  const pedidas = [...PARTES_QUE_CAMBIAN, 'cambios'] as const;
+  const pedidas = ['reclamos', ...PARTES_QUE_CAMBIAN, 'cambios'] as const;
   const r = await claude.beta.messages.create(
     {
       ...conModelo(MODELOS_TABLERO.sonnet),
@@ -3966,9 +4250,10 @@ async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, pr
           content: [
             problema,
             reglas.bloque,
+            BLOQUE_DE_FONDO,
             `<redacciones>\n${Object.entries(REDACCIONES).map(([id, x]) => `${id}: ${x.titulo}${x.lados.length ? ` (${x.lados.join(', ')})` : ''}`).join('\n')}\n</redacciones>`,
             `<candidatas>\n${fuentes.map((f) => `- (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}. ${f.por_que}${f.pasaje ? ` Pasaje: «${f.pasaje}»` : ''}${f.fuente_id && vigencias.get(f.fuente_id) ? ` ${vigencias.get(f.fuente_id)}` : ''}`).join('\n') || '(ninguna)'}\n</candidatas>`,
-            `<analisis_actual>\n${JSON.stringify({ estrategia: p!.estrategia, riesgos: p!.riesgos, contraargumentos: p!.contraargumentos, plazo: p!.plazo_sugerido })}\n</analisis_actual>`,
+            `<analisis_actual>\n${JSON.stringify({ reclamos: p!.reclamos, estrategia: p!.estrategia, riesgos: p!.riesgos, contraargumentos: p!.contraargumentos, plazo: p!.plazo_sugerido })}\n</analisis_actual>`,
             elegidas.length ? `<ya_elegido>\n${elegidas.map((e) => `- En «${e.paso}» el abogado eligió «${e.titulo}»`).join('\n')}\nSi esa decisión sigue abierta, dejá el paso con todas sus opciones y sus mismos titulos.\n</ya_elegido>` : '',
             defensasSacadas(p!.estrategia, (p!.decisiones ?? {}) as Record<string, string>),
             pendientes.bloque,
@@ -3994,9 +4279,17 @@ async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, pr
   if (cambia('plazo')) van.plazo_sugerido = plazo;
   if (cambia('riesgos')) van.riesgos = sinReferencias(s.riesgos).map((x) => x.trim()).filter(Boolean);
   if (cambia('contraargumentos')) van.contraargumentos = sinReferencias(s.contraargumentos).filter((x) => x.argumento.trim());
+  // Los análisis que no separaron reclamos siguen así hasta que se analicen de nuevo.
+  const separados = leerReclamos(p!.reclamos);
+  const nuevos = separados && (cambia('estrategia') || cambia('plazo')) ? leerReclamos(sinReferencias(s.reclamos)) : null;
+  const nombres = (x: ReclamosDelProblema | null) => x?.lista.map((y) => y.nombre).join(';');
+  // Los pasos llevan esos nombres: si la estrategia no cambia, los nombres tampoco.
+  const sirven = nuevos && (nombres(nuevos) === nombres(separados) || (cambia('estrategia') && s.estrategia.length > 0));
+  const reclamos = sirven ? nuevos : separados;
+  if (sirven) van.reclamos = nuevos;
   // Una estrategia vacía no reemplaza a la que hay.
   if (cambia('estrategia') && s.estrategia.length) {
-    const estrategia = ordenarEstrategia(sinReferencias(s.estrategia), !!plazo?.regla_id && PLAZOS_DE_LA_ADMINISTRACION.has(plazo.regla_id));
+    const estrategia = ordenarEstrategia(sinReferencias(s.estrategia), reclamos, !!plazo?.regla_id && PLAZOS_DE_LA_ADMINISTRACION.has(plazo.regla_id));
     van.estrategia = estrategia;
     van.decisiones = llevarDecisiones(elegidas, (await decisionesDe(admin, problemaId)).decisiones, estrategia);
     const escrito = escritoDelPlazo(estrategia);
@@ -4714,7 +5007,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const [{ data: fuentes }, { data: docs }, respuestas, escritos] = await Promise.all([
       admin
         .from('problema_fuentes')
-        .select('id, clase, cita, titulo, organo, fecha, pagina, pasaje, por_que, posicion, regla, decision')
+        .select('id, clase, cita, titulo, organo, fecha, pagina, pasaje, por_que, posicion, regla, texto, decision')
         .eq('problema_id', e.problema_id)
         .order('orden'),
       admin.from('consulta_documentos').select('nombre, texto').eq('consulta_id', p.consulta_id).eq('estado', 'listo'),
@@ -4748,11 +5041,12 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       por_que: string;
       posicion: string;
       regla: string | null;
+      texto: string | null;
       decision: string | null;
-    }[]).filter((f) => f.decision !== 'descartada');
+    }[]).filter((f) => f.decision !== 'descartada' && fueLeida(f));
     const lista = pedido ? fuentesDelEscrito(citables, argumentos, pedido.otras_fuentes) : citables;
 
-    const plazo = p.plazo_sugerido as { regla_id: string | null; notificacion: string | null; motivo: string | null } | null;
+    const plazo = p.plazo_sugerido as { regla_id: string | null; notificacion: string | null; motivo: string | null; de_fondo?: unknown } | null;
     const contenido = [
       `Tipo de escrito: ${tipo.titulo}. Estructura sugerida: ${tipo.estructura}`,
       `El cliente es ${e.lado === 'administracion' ? 'la administración (el organismo público)' : `el particular (${consulta?.clientes?.tipo === 'empresa' ? 'una empresa' : 'una persona'})`}.`,
@@ -4764,6 +5058,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       p.por_que_camino && `Camino: ${p.por_que_camino}`,
       p.plazos && `Plazos mencionados: ${p.plazos}`,
       plazo?.motivo && `Plazo según el tablero: ${plazo.motivo}`,
+      fondoParaLaIA(plazo?.de_fondo),
       consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`,
       bloqueDeJurisdiccion(await jurisdiccionDelProblema(admin, e.problema_id)),
       bloqueDeRespuestas(respuestas),

@@ -34,7 +34,7 @@ import { enlaceDeWhatsApp, numeroDeWhatsApp } from '@/lib/mensajeCliente';
 import type { AvisoCliente, Caso, MedioAviso, Problema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
-import { Enlace, Seccion } from './secciones';
+import { BotonSuave, Seccion } from './secciones';
 import { color, radio } from './tema';
 import { Aviso, Boton, Campo, Cargando, Casilla, Columnas, estilos, Etiqueta, Fila, Lista, Pantalla, Selector, TextoSuave, useEscritorio } from './ui';
 
@@ -131,7 +131,7 @@ export function AvisosDelCaso({
             <Boton titulo="Avisarle" variante="secundario" chico onPress={() => abrir(caso.id)} />
             <Boton titulo="Responder una pregunta" variante="secundario" chico onPress={() => abrir(caso.id, 'pregunta')} />
           </View>
-          <Enlace texto="Cambiar cómo le aviso" onPress={() => setCambiando(true)} />
+          <BotonSuave texto="Cambiar cómo le aviso" onPress={() => setCambiando(true)} />
         </>
       )}
     </Seccion>
@@ -196,7 +196,7 @@ export function ElegirMedio({
             }
           }}
         />
-        {onCancelar ? <Boton titulo="Cancelar" variante="texto" chico onPress={onCancelar} /> : null}
+        {onCancelar ? <Boton titulo="Cancelar" variante="suave" chico onPress={onCancelar} /> : null}
       </View>
     </View>
   );
@@ -261,7 +261,7 @@ export function AvisarCliente({ casoId, preguntando }: { casoId?: string; pregun
     detalle = (
       <Seccion titulo="Listo">
         <TextoSuave>{listo.texto}</TextoSuave>
-        <Enlace
+        <BotonSuave
           texto="Ver el caso"
           onPress={() =>
             router.push(
@@ -517,7 +517,7 @@ function Preguntas({
 }
 
 /** El mensaje, que se puede corregir, y cómo sale según lo acordado con el cliente. */
-function Mensaje({
+export function Mensaje({
   caso,
   base,
   clase,
@@ -527,10 +527,10 @@ function Mensaje({
   antes,
   onAnotado,
 }: {
-  caso: CasoParaAvisar;
+  caso: Parameters<typeof envioPara>[0] & { id: string };
   base: string;
   clase: AvisoCliente['clase'];
-  hecho: HechoAvisable | null;
+  hecho: Pick<HechoAvisable, 'clave'> | null;
   rotulo: string;
   origen?: string;
   /** Lo que hay que guardar en el caso junto con el aviso. */
@@ -635,7 +635,7 @@ function Mensaje({
           </>
         )}
         {clase === 'respuesta' ? null : (
-          <Boton titulo="No avisar esta vez" variante="texto" chico deshabilitado={ocupado} onPress={() => anotar('omitido')} />
+          <Boton titulo="No avisar esta vez" variante="suave" chico deshabilitado={ocupado} onPress={() => anotar('omitido')} />
         )}
       </View>
       {esCasoProtegido(caso) && medioDelCaso(caso) === 'whatsapp' ? (

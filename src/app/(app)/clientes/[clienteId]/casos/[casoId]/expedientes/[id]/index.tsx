@@ -340,7 +340,7 @@ function FilaParte({
 }) {
   const [detalle, setDetalle] = useState('');
   return (
-    <View style={{ gap: 2, paddingHorizontal: 12, paddingTop: 10, paddingBottom: onBorrar ? 0 : 10, borderRadius: radio.chico, borderWidth: 1, borderColor: color.borde, backgroundColor: color.superficieSuave }}>
+    <View style={{ gap: 6, paddingHorizontal: 12, paddingVertical: 10, borderRadius: radio.chico, borderWidth: 1, borderColor: color.borde, backgroundColor: color.superficieSuave }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
         <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, fontWeight: '700', color: color.texto }}>{p.nombre}</Text>
         {p.es_cliente ? <Etiqueta texto="Tu cliente" tono="ok" /> : contraparte ? <Etiqueta texto="Contraparte" /> : null}
@@ -358,7 +358,7 @@ function FilaParte({
               <Campo etiqueta="Abogado, domicilio constituido u otro dato" value={detalle} onChangeText={setDetalle} />
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <Boton titulo="Guardar" chico deshabilitado={!detalle.trim()} onPress={() => onDetalle(detalle.trim())} />
-                <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
+                <Boton titulo="Cancelar" variante="suave" chico onPress={cerrar} />
               </View>
             </>
           )}
@@ -423,7 +423,7 @@ function FormParte({
                 cerrar();
               }}
             />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
+            <Boton titulo="Cancelar" variante="suave" chico onPress={cerrar} />
           </View>
         </>
       )}

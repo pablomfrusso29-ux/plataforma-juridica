@@ -124,6 +124,12 @@ test('agrupa por clase, ordena fallos por fecha y oculta descartadas', () => {
   assert.equal(g.Doctrina.visibles.length, 0);
 });
 
+test('los fallos de otra provincia van después, aunque sean más nuevos', () => {
+  const fallo = (fecha: string, por_que: string) => fuente({ clase: 'Fallos', fecha, por_que });
+  const g = agruparPorClase([fallo('2026-01-01', 'Sirve. Es un fallo de Mendoza: orienta, no obliga.'), fallo('2020-01-01', 'Sirve.'), fallo('2022-01-01', 'Sirve.')]);
+  assert.deepEqual(g.Fallos.visibles.map((f) => f.fecha), ['2022-01-01', '2020-01-01', '2026-01-01']);
+});
+
 test('nunca muestra una fuente sin enlace ni registro', () => {
   const g = agruparPorClase([fuente({ url: null, fuente_id: null })]);
   assert.equal(g.Normativa.visibles.length, 0);
@@ -354,7 +360,7 @@ function funcionDelServidor(nombre: string, con: string[] = []) {
 
 test('la IA busca fallos por cuestión y no escribe fechas relativas', () => {
   const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
-  assert.match(fn, /required: \['voces', 'ccyc', 'busqueda', 'cuestiones', 'rama', 'regimenes'\]/);
+  assert.match(fn, /required: \['voces', 'ccyc', 'busqueda', 'reclamos', 'cuestiones', 'rama', 'regimenes'\]/);
   // La app muestra todos los que elige el servidor.
   assert.match(fn, new RegExp(`Fallos: ${MAXIMO_POR_CLASE.Fallos}, `));
   assert.match(fn, /En ningún campo escribas «hoy»/);
@@ -368,7 +374,7 @@ test('el tablero se arma con Haiku y con Sonnet solo si se pide', () => {
   // Ningún paso del tablero usa el modelo general.
   const tablero = fn.slice(fn.indexOf('async function pasoVoces'), fn.indexOf('const INSTRUCCIONES_REPARTO'));
   assert.doesNotMatch(tablero, /\bMODELO\b/);
-  assert.equal(tablero.match(/\.\.\.conModelo\(ctx\.modelo\)/g)?.length, 2);
+  assert.equal(tablero.match(/\.\.\.conModelo\(ctx\.modelo\)/g)?.length, 4, 'las voces o la búsqueda, cada parte, los reclamos sin fallos y los comentarios del Código');
 });
 
 test('de la guía se leen solo las normas del régimen que toca el problema', () => {

@@ -28,6 +28,7 @@ import type { CambioDePaso, EnSeguimiento, JuicioSeguido } from './seguimiento';
 import { tienePlazos } from './plazos/jurisdicciones';
 import { calcularCaducidad, valoresParaEscrito, type EstadoCaducidad, type TipoProceso } from './plazos/caducidad';
 import { conPedidoSinIA } from './pedidoSinIA';
+import { conTestigos } from '../../supabase/functions/_shared/preguntas';
 import { sesionCerrada, supabase } from './supabase';
 import { NOMBRE_ROL } from './tipos';
 import type {
@@ -210,9 +211,9 @@ export async function guardarMedioDeAviso(casoId: string, medio_aviso: MedioAvis
 
 /** El caso de un problema, con lo que hace falta para saber cómo se le puede escribir al cliente. */
 export async function casoParaPreguntar(casoId: string) {
-  const r = await supabase.from('casos').select('*, clientes(telefono), problemas(titulo, hechos, pretension)').eq('id', casoId).single();
+  const r = await supabase.from('casos').select('*, clientes(nombre, tipo, telefono), problemas(titulo, hechos, pretension)').eq('id', casoId).single();
   return o(r) as unknown as Caso & {
-    clientes: Pick<Cliente, 'telefono'> | null;
+    clientes: Pick<Cliente, 'nombre' | 'tipo' | 'telefono'> | null;
     problemas: Pick<Problema, 'titulo' | 'hechos' | 'pretension'>[];
   };
 }
@@ -546,7 +547,7 @@ export async function borrarConsulta(id: string) {
 
 export async function listarProblemas(consultaId: string): Promise<Problema[]> {
   const problemas = o(await supabase.from('problemas').select('*').eq('consulta_id', consultaId).order('orden')) as Problema[];
-  return problemas.map(conPedidoSinIA);
+  return conTestigos(problemas.map(conPedidoSinIA));
 }
 
 /** Pide al servidor que analice la consulta y proponga los problemas jurídicos. */
@@ -705,7 +706,7 @@ export async function guardarCambiosDelCuadro(problemaId: string, cambios: Cambi
 export async function listarDialogo(problemaId: string, escritoId: string | null): Promise<MensajeDialogo[] | null> {
   let q = supabase
     .from('problema_dialogo')
-    .select('id, pedido, punto, estado, error, respuesta, contradicciones, alcance, cambios, decisiones, respuestas_ids, modelo, tokens_entrada, tokens_salida, created_at')
+    .select('id, pedido, punto, estado, error, respuesta, contradicciones, alcance, cambios, decisiones, respuestas_ids, fallos, modelo, tokens_entrada, tokens_salida, created_at')
     .eq('problema_id', problemaId);
   q = escritoId ? q.eq('escrito_id', escritoId) : q.is('escrito_id', null);
   const r = await q.order('created_at').order('id');
@@ -885,7 +886,7 @@ export async function pedirRedaccion(datos: {
 }
 
 /** Las fechas, los montos y los horarios que la IA encuentra en el caso. La cuenta la hace la app. */
-export async function leerDatosLiquidacion(problemaId: string, accion: 'datos_liquidacion' | 'datos_escenarios' = 'datos_liquidacion'): Promise<Record<string, unknown>> {
+export async function leerDatosLiquidacion(problemaId: string, accion: 'datos_liquidacion' | 'datos_escenarios' | 'datos_estimado' = 'datos_liquidacion'): Promise<Record<string, unknown>> {
   const { data, error } = await supabase.functions.invoke('redactar-escrito', { body: { accion, problema_id: problemaId } });
   if (error || !data?.datos) throw new Error('La IA no pudo leer los datos del caso. Cargalos acá abajo.');
   return data.datos as Record<string, unknown>;
@@ -1702,7 +1703,18 @@ export async function agregarTareas(caso_id: string, tareas: { titulo: string; f
 }
 
 /** Agenda el plazo del problema en su caso, una sola vez; con null deja anotado que ya estaba. */
-export async function agendarPlazoDelProblema(problemaId: string, v: ParaAgendar | null, desde?: { caso_id: string; cuenta_desde: string } | null) {
+export async function agendarPlazoDelProblema(
+  problemaId: string,
+  v: ParaAgendar | null,
+  desde?: { caso_id: string; cuenta_desde: string } | null,
+  deFondo?: { casoId: string; fondo: ParaAgendar[] },
+) {
+  // Los de fondo van primero: si algo falla, el problema sigue sin marcar y se reintenta; los que ya entraron no se repiten.
+  for (const { titulo, fecha, calculado, cuenta_desde } of deFondo?.fondo ?? []) {
+    await conCuentaDesde({ caso_id: deFondo!.casoId, titulo, fecha, norma: calculado?.norma ?? null, cuenta_desde }, (x) =>
+      supabase.from('vencimientos').insert({ ...x, origen: 'calculado' }).select('id'),
+    );
+  }
   o(
     await supabase.rpc('agendar_plazo_problema', {
       p_problema_id: problemaId,

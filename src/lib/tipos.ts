@@ -1,7 +1,9 @@
+import type { PlazoDeFondoGuardado } from '../../supabase/functions/_shared/plazos-de-fondo';
 import type { CambiosDelCuadro, Cuadro } from '../../supabase/functions/_shared/cuadro';
 import type { Alcance, Cambio } from '../../supabase/functions/_shared/dialogo';
 import type { Defensa } from '../../supabase/functions/_shared/defensas';
 import type { ClaseGuardada } from '../../supabase/functions/_shared/preguntas';
+import type { ReclamosDelProblema } from '../../supabase/functions/_shared/reclamos';
 import type { Jurisdiccion } from './portales/portales';
 import type { Instancia, MotivoPausa, Promotor, TipoProceso } from './plazos/caducidad';
 
@@ -482,6 +484,8 @@ export type Problema = {
   contraargumentos: { argumento: string; respuesta: string }[];
   /** Pasos con el escrito que llevan; los tableros viejos guardaban solo texto (ver pasosDeEstrategia). */
   estrategia: (string | PasoGuardado)[];
+  /** Los reclamos que reúne y cómo se combinan. Null con uno solo o en los análisis viejos; falta si la base no tiene la migración. */
+  reclamos?: ReclamosDelProblema | null;
   /** Qué opción eligió el abogado en cada paso que era una decisión (paso → opción). Falta si la base no tiene la migración. */
   decisiones?: Record<string, string>;
   /** Lado del cliente: el particular o la administración. */
@@ -589,6 +593,8 @@ export type MensajeDialogo = {
   /** Por el lugar de cada cambio en la lista. Falta: todavía no decidió. */
   decisiones: Record<string, 'aceptado' | 'descartado'>;
   respuestas_ids: string[];
+  /** Los que encontró en la Biblioteca y resuelven lo que se preguntó. `id` es la fuente del caso. */
+  fallos: { id: string; cita: string; url: string | null; lado: 'a_favor' | 'en_contra'; por_que: string }[];
   modelo: string | null;
   tokens_entrada: number | null;
   tokens_salida: number | null;
@@ -610,6 +616,8 @@ export type PasoGuardado = {
   defensas?: Defensa[];
   /** Título de la opción de otro paso de la que depende este. */
   solo_con?: string | null;
+  /** De qué reclamos es, si el problema reúne varios. */
+  reclamos?: string[];
 };
 
 export type PlazoSugerido = {
@@ -620,6 +628,8 @@ export type PlazoSugerido = {
   motivo: string | null;
   /** Días que indicó la propia notificación, si no son los de la norma. */
   dias_informados?: number | null;
+  /** Plazos para iniciar un reclamo (caducidad), que corren aparte del procesal. Los análisis viejos no los traen. */
+  de_fondo?: PlazoDeFondoGuardado[];
 };
 
 export type ClaseFuente = 'Normativa' | 'Precedentes' | 'Fallos' | 'Doctrina';

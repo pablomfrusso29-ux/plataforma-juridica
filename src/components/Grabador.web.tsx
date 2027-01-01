@@ -93,7 +93,7 @@ export function Grabador({ grabacion, onCambio }: { grabacion: Grabacion | null;
         <>
           <Text style={{ fontSize: 17, fontWeight: '700', color: color.texto }}>Grabaste {reloj(grabacion.segundos)}</Text>
           <audio controls src={grabacion.uri} style={{ maxWidth: '100%' }} />
-          <Boton titulo="Grabar de nuevo" variante="texto" chico onPress={() => onCambio(null)} />
+          <Boton titulo="Grabar de nuevo" variante="suave" chico onPress={() => onCambio(null)} />
         </>
       ) : (
         <>

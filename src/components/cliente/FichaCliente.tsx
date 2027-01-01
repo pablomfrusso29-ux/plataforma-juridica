@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
 import { CifrasDelMes, Cronometro } from '@/components/Honorarios';
-import { Enlace, Item, Seccion } from '@/components/secciones';
+import { BotonSuave, Item, Seccion } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Cargando, Etiqueta, Fila, Lista, Pantalla, TextoSuave } from '@/components/ui';
 import { cuidadosDelCliente } from '@/lib/avisosCliente';
@@ -92,6 +92,13 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
             <Boton titulo="Llamar" icono="llamar" variante="secundario" chico onPress={() => contactar(`tel:${telefono}`)} />
           ) : null}
           <Boton
+            titulo="Editar datos"
+            icono="editar"
+            variante="secundario"
+            chico
+            onPress={() => router.push({ pathname: '/clientes/[clienteId]/editar', params })}
+          />
+          <Boton
             titulo="Empezar caso o contrato"
             icono="sumar"
             chico
@@ -124,7 +131,7 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
         {verCerrados ? cerrados.map((k) => <FilaCerrado key={k.id} k={k} clienteId={clienteId} />) : null}
         {cerrados.length > 0 ? (
           <Fila>
-            <Enlace
+            <BotonSuave
               texto={verCerrados ? 'Ocultar los cerrados' : `Ver ${cerrados.length === 1 ? 'el caso cerrado' : `los ${cerrados.length} casos cerrados`}`}
               onPress={() => setVerCerrados(!verCerrados)}
             />
@@ -164,7 +171,7 @@ export function FichaCliente({ clienteId, alBorrar }: { clienteId: string; alBor
             <TextoSuave chico>Todavía no cargaste cómo le cobrás a este cliente.</TextoSuave>
           ) : null}
           <Cronometro clienteId={clienteId} enMarcha={resumen.cronometro} onCambio={recargar} />
-          <Enlace texto="Ver honorarios y tiempo" onPress={() => router.push({ pathname: '/clientes/[clienteId]/honorarios', params })} />
+          <BotonSuave texto="Ver honorarios y tiempo" onPress={() => router.push({ pathname: '/clientes/[clienteId]/honorarios', params })} />
         </Seccion>
       </Par>
 
@@ -248,15 +255,9 @@ function Contacto({ c }: { c: Cliente }) {
       <Dato nombre="Domicilio" valor={c.domicilio} />
       <Dato nombre="Observaciones" valor={c.observaciones} />
       {!c.contacto && !c.telefono && !email && !c.domicilio && !c.observaciones ? (
-        <TextoSuave>Todavía no cargaste sus datos de contacto.</TextoSuave>
+        <TextoSuave>Todavía no cargaste sus datos de contacto. Tocá «Editar datos», arriba.</TextoSuave>
       ) : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18 }}>
-        {email ? <Enlace texto="Escribirle un correo" onPress={() => Linking.openURL(`mailto:${email}`)} /> : null}
-        <Enlace
-          texto="Editar datos"
-          onPress={() => router.push({ pathname: '/clientes/[clienteId]/editar', params: { clienteId: c.id } })}
-        />
-      </View>
+      {email ? <BotonSuave texto="Escribirle un correo" onPress={() => Linking.openURL(`mailto:${email}`)} /> : null}
     </Seccion>
   );
 }

@@ -88,9 +88,9 @@ export default function HonorariosCliente() {
       <Stack.Screen options={{ title: 'Honorarios y tiempo' }} />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Boton titulo="‹ Anterior" variante="texto" chico onPress={() => setMes(sumarMeses(mes, -1))} />
+        <Boton titulo="‹ Anterior" variante="suave" chico onPress={() => setMes(sumarMeses(mes, -1))} />
         <Text style={{ fontSize: 18, fontWeight: '600', color: color.texto }}>{nombreMes(mes)}</Text>
-        <Boton titulo="Siguiente ›" variante="texto" chico deshabilitado={esEsteMes} onPress={() => setMes(sumarMeses(mes, 1))} />
+        <Boton titulo="Siguiente ›" variante="suave" chico deshabilitado={esEsteMes} onPress={() => setMes(sumarMeses(mes, 1))} />
       </View>
 
       {errorAccion ? <Aviso texto={errorAccion} /> : null}
@@ -130,7 +130,7 @@ export default function HonorariosCliente() {
             </TextoSuave>
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
               {!a.hasta ? (
-                <Boton titulo="Terminar hoy" variante="texto" chico onPress={() => accion(() => terminarAcuerdo(a.id, hoyISO()))} />
+                <Boton titulo="Terminar hoy" variante="suave" chico onPress={() => accion(() => terminarAcuerdo(a.id, hoyISO()))} />
               ) : null}
               <BotonBorrar onConfirmar={() => accion(() => borrarAcuerdo(a.id))} />
             </View>
@@ -220,12 +220,12 @@ function FilaTiempo({
                 setEditando(false);
               }}
             />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={() => setEditando(false)} />
+            <Boton titulo="Cancelar" variante="suave" chico onPress={() => setEditando(false)} />
           </View>
         </View>
       ) : (
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Boton titulo="Corregir" variante="texto" chico onPress={() => setEditando(true)} />
+          <Boton titulo="Corregir" variante="suave" chico onPress={() => setEditando(true)} />
           <BotonBorrar onConfirmar={onBorrar} />
         </View>
       )}

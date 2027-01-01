@@ -220,13 +220,13 @@ function TarjetaCausa({
       ) : (
         <View style={[estilos.fila, { columnGap: 16 }]}>
           {c.estado === 'afuera' ? (
-            <Boton titulo="Volver a sumarla" variante="texto" chico onPress={() => onSacar(false)} />
+            <Boton titulo="Volver a sumarla" variante="suave" chico onPress={() => onSacar(false)} />
           ) : c.estado === 'ya_esta' ? (
-            <Boton titulo="Es otra, cargarla igual" variante="texto" chico onPress={() => onResponder([`numero:${c.n}`, 'otro'])} />
+            <Boton titulo="Es otra, cargarla igual" variante="suave" chico onPress={() => onResponder([`numero:${c.n}`, 'otro'])} />
           ) : (
             <>
-              <Boton titulo={partida && !c.valores.caratula ? 'Completar' : 'Corregir'} variante="texto" chico onPress={() => setEditando(true)} />
-              <Boton titulo="No cargarla" variante="texto" chico onPress={() => onSacar(true)} />
+              <Boton titulo={partida && !c.valores.caratula ? 'Completar' : 'Corregir'} variante="suave" chico onPress={() => setEditando(true)} />
+              <Boton titulo="No cargarla" variante="suave" chico onPress={() => onSacar(true)} />
             </>
           )}
         </View>
@@ -263,8 +263,8 @@ function Corregir({ valores, onGuardar, onCancelar }: { valores: Valores; onGuar
       <View style={estilos.fila}>
         {/* Solo lo que cambió: lo demás sigue saliendo de la planilla. */}
         <Boton titulo="Guardar" chico onPress={() => onGuardar(Object.fromEntries(CAMPOS.filter((c) => v[c].trim() !== valores[c]).map((c) => [c, v[c].trim()])))} />
-        <Boton titulo="Cancelar" variante="texto" chico onPress={onCancelar} />
-        {todos ? null : <Boton titulo="Ver todos los datos" variante="texto" chico onPress={() => setTodos(true)} />}
+        <Boton titulo="Cancelar" variante="suave" chico onPress={onCancelar} />
+        {todos ? null : <Boton titulo="Ver todos los datos" variante="suave" chico onPress={() => setTodos(true)} />}
       </View>
     </View>
   );

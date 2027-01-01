@@ -2,6 +2,7 @@
 // análisis y en qué anda cada texto o audio que se está repartiendo.
 import { separarPreguntas } from './caso';
 import { PREGUNTA_LIQUIDACION } from './liquidacion';
+import { PREGUNTA_ESTIMADO } from '../../supabase/functions/_shared/estimado';
 import { avisoDeLectura, avisoDePaginas } from '../../supabase/functions/_shared/lectura';
 import type { CargaRespuestas, DocumentoConsulta, ItemDeCarga, Problema, RespuestaProblema } from './tipos';
 
@@ -25,7 +26,7 @@ export function estadoDeFaltaSaber(
   respuestas: RespuestaProblema[],
 ): EstadoFaltaSaber {
   const preguntas = separarPreguntas(p.preguntas);
-  const mias = respuestas.filter((r) => r.problema_id === p.id && r.pregunta !== PREGUNTA_LIQUIDACION);
+  const mias = respuestas.filter((r) => r.problema_id === p.id && r.pregunta !== PREGUNTA_LIQUIDACION && r.pregunta !== PREGUNTA_ESTIMADO);
   const de = new Map(mias.map((r) => [r.pregunta, r]));
   const tildadas = new Set(p.preguntas_averiguadas ?? []);
   const lista = new Set(preguntas);
