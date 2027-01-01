@@ -405,8 +405,14 @@ function enCanasta(monto: number, edades: number[]): string | null {
   if (!edades.length || edades.some((x) => x > 12)) return null;
   const canasta = suma(edades.map(canastaDe));
   const varios = edades.length > 1;
-  return `el ${Math.round((monto / canasta) * 100)}% de ${varios ? 'la suma de las canastas de crianza del INDEC' : 'la canasta de crianza del INDEC'}, según el tramo de la edad ${varios ? 'de cada hijo' : 'del hijo'} y el último valor publicado al vencer cada cuota; hoy, unos ${pesos(monto)} por mes (${varios ? 'las canastas suman' : 'la canasta es de'} ${pesos(canasta)}, ${CANASTA.mes}). La canasta llega hasta los 12 años: pedí que después la cuota se actualice por el índice de precios al consumidor del INDEC`;
+  return `el ${Math.round((monto / canasta) * 100)}% de ${varios ? 'la suma de las canastas de crianza del INDEC' : 'la canasta de crianza del INDEC'}, según el tramo de la edad ${varios ? 'de cada hijo' : 'del hijo'} y el último valor publicado al vencer cada cuota; hoy, unos ${pesos(monto)} por mes (${varios ? 'las canastas suman' : 'la canasta es de'} ${pesos(canasta)}, ${CANASTA.mes}). La canasta llega hasta los 12 años: pedí que después la cuota se actualice todos los meses por el índice de precios al consumidor del INDEC`;
 }
+
+/** Los que van en el escrito y no tienen monto, con lo que falta para estimarlos. */
+export const montosSinElegir = (d: DatosEstimado, e: Estimado, solo: Monto[] | null = null): string[] =>
+  e.estimaciones
+    .filter((x) => d.elegidos[x.monto] === null && (!solo || solo.includes(x.monto)))
+    .map((x) => `${NOMBRE[x.monto]}${!x.rango && x.falta.length ? ` (falta ${x.falta.join(' y ')})` : ''}`);
 
 /** Los montos que eligió el abogado, como los recibe quien redacta la demanda. */
 export function textoDeMontos(d: DatosEstimado, e: Estimado, solo: Monto[] | null = null): string | null {

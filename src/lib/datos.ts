@@ -16,6 +16,7 @@ import { juntar } from './juntar-problemas';
 import { PREGUNTA_LIQUIDACION } from './liquidacion';
 import { presentacionSugerida } from './escritos/bloques';
 import type { DatosDelEscrito } from './escritos/completar';
+import { conDato, type DatosGuardados } from './escritos/datos-guardados';
 import { copiasDe, juntarRepetidos, type VencimientoUnido } from './ficha-expediente';
 import type { ParaAgendar } from './que-hacer';
 import type { AvisoPortal } from './portales/avisos';
@@ -2231,6 +2232,28 @@ export async function expedienteDelCaso(casoIds: string[]): Promise<Pick<Expedie
 export async function liquidacionGuardada(problemaId: string): Promise<string | null> {
   const r = o(await supabase.from('problema_respuestas').select('respuesta').eq('problema_id', problemaId).eq('pregunta', PREGUNTA_LIQUIDACION).limit(1).maybeSingle()) as { respuesta: string } | null;
   return r?.respuesta ?? null;
+}
+
+/** Lo que se completó en los escritos del problema. Sin la migración, nada. */
+export async function datosGuardados(problemaId: string): Promise<DatosGuardados> {
+  return (await leerGuardados(problemaId)) ?? {};
+}
+
+/** null si no se pudo leer: ahí no hay que escribir, porque borraría lo anterior. */
+async function leerGuardados(problemaId: string): Promise<DatosGuardados | null> {
+  const { data, error } = await supabase.from('problemas').select('datos_escritos').eq('id', problemaId).maybeSingle();
+  return error || !data ? null : ((data.datos_escritos as DatosGuardados | null) ?? {});
+}
+
+/** Guarda un dato completado para los otros escritos y devuelve todos. Se lee antes para no pisar lo que se cargó en otra pantalla. */
+export async function guardarDatoDelEscrito(problemaId: string, pendiente: string, valor: string): Promise<DatosGuardados> {
+  const antes = await leerGuardados(problemaId);
+  const datos = conDato(antes ?? {}, pendiente, valor);
+  if (!antes) return datos;
+  const { error } = await supabase.from('problemas').update({ datos_escritos: datos }).eq('id', problemaId);
+  // El escrito ya quedó completo: si esto falla, a lo sumo se vuelve a pedir en el próximo.
+  if (error) console.warn('datos_escritos', error.message);
+  return datos;
 }
 
 /** Lo que ya está cargado y puede ir en un escrito del caso. No sale del dispositivo hacia la IA. */

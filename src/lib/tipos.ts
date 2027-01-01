@@ -475,6 +475,8 @@ export type Problema = {
   sin_ia?: boolean;
   /** Documentos pedidos que ya llegaron, por su texto. Falta si la base no tiene la migración. */
   documentos_recibidos?: string[];
+  /** Lo que se completó en los escritos, para no pedirlo otra vez. No va a la IA. Falta si la base no tiene la migración. */
+  datos_escritos?: Record<string, string>;
   fuentes_huecos: string | null;
   fuentes_estado: 'buscando' | 'listas' | 'error' | null;
   fuentes_error: string | null;

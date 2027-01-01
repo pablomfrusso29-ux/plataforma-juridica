@@ -5,7 +5,7 @@ import { PREGUNTA_ESTIMADO as CLAVE } from '../../supabase/functions/_shared/est
 import { puntosDeRevision } from '../../supabase/functions/_shared/revision';
 import {
   avisosDeMontos, claveDeMontos, constanciaDeAviso, estimadoDeLaIA, estimar, ESTIMADO_VACIO, guardarEstimado, leerEdades, leerEstimado,
-  mensajeDeMontos, mesesEntre, montosDe, queSeEstima, SIN_ELEGIR, textoDeMontos, type DatosEstimado, type Estimado, type Monto,
+  mensajeDeMontos, mesesEntre, montosDe, montosSinElegir, queSeEstima, SIN_ELEGIR, textoDeMontos, type DatosEstimado, type Estimado, type Monto,
 } from './estimado';
 
 // Caso inventado, el de la maqueta.
@@ -96,6 +96,9 @@ test('a la demanda va el porcentaje si cobra un sueldo, y pesos si trabaja por s
   const separada = textoDeMontos(elegir(caso, { compensacion: 18_000_000 }), estimar(caso, TODO, c), ['compensacion'])!;
   assert.ok(separada.includes('Compensación económica') && !separada.includes('Cuota'));
   assert.equal(textoDeMontos(elegir(caso), estimar(caso, TODO, c), ['compensacion']), null);
+  const incompleto = elegir({ ...caso, ingreso_cliente: null });
+  assert.match(montosSinElegir(incompleto, estimar(incompleto, TODO, c)).join('; '), /reembolso \(falta cuánto gana tu cliente\)/);
+  assert.deepEqual(montosSinElegir(incompleto, estimar(incompleto, TODO, c), ['cuota']), []);
   assert.match(i, /es una estimación/);
   assert.doesNotMatch(i, /20%|Compensación/);
 });
