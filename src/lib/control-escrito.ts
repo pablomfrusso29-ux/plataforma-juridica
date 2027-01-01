@@ -277,6 +277,61 @@ function tasaDeLaCompensacion(texto: string, todo: string): string[] {
   return [`La exención de tasa es para los alimentos y lo de familia sin carácter patrimonial (Ley 162, art. 13, inc. i). La compensación económica pagaría el 3%${cuenta} (arts. 2, 4 y 9). Aclaralo en el escrito, o pedí el beneficio de litigar sin gastos (Ley 147, art. 88).`];
 }
 
+// --- Los puntos por los que se ataca una demanda de familia ------------------------------
+
+const TODO_EL_GASTO = /\b(totalidad|100 ?%|cien por ciento|integramente|por completo)\b/;
+const DEL_OTRO = /\b(padre|madre|progenitor[a]?|demandad[oa]|alimentante)\b/;
+const POR_SU_CUENTA = /\b(taller|comercio|negocio|empresa|local|estudio|consultorio)\b|por su cuenta|cuentapropista|independiente|monotribut/;
+const FACTURA_O_GANA = /facturacion o ganancia|\b(ganancia|ingresos?|utilidad|resultado|importe|suma)s? (net[oa]s?|brut[oa]s?|limpi[oa]s?)|descontados los (gastos|costos)|de ganancia|le quedan?|de facturacion|factura (unos|alrededor|cerca|mas|\$)/;
+const CON_INDICE = /\bindice\b|\bipc\b|\bripte\b|salario minimo|canasta de crianza/;
+const EN_PORCENTAJE = /\d ?%\)? de (todos )?(los |sus |el |su )?(ingresos|haberes|sueldo|remuneracion)/;
+const COMO_EMPEZO = /(al (inicio|comienzo|empezar|iniciar)|cuando (empez|comenz|inici)|antes de (la union|la convivencia|convivir|casar|mudar))/;
+const SITUACION_PROPIA = /\b(mi|mis|me|yo|tenia|trabajaba|ganaba|cobraba|contaba con)\b/;
+
+function puntosFlojosDeFamilia(texto: string): string[] {
+  const objeto = llano(capituloDe(texto, /\bobjeto\b/) ?? '');
+  const alimentos = /cuota alimentaria|\balimentos\b/.test(objeto);
+  const compensacion = /compensacion economica/.test(objeto);
+  const vivienda = /\b(uso|atribu\w+)\b[^.;\n]{0,60}\b(vivienda|casa|hogar)\b/.test(objeto);
+  // Sin la prueba: ahí «taller» o «factura» son lo que se pide informar.
+  const prueba = llano(capituloDe(texto, /\bprueba\b/) ?? '');
+  const todo = prueba ? llano(texto).replace(prueba, '') : llano(texto);
+  const frases = todo.split(/[.;](?=\s|$)|\n/);
+  const avisos: string[] = [];
+
+  if (compensacion) {
+    const capitulo = llano(capituloDe(texto, /compensacion economica/) ?? '');
+    const propia = capitulo.split(/[.;](?=\s|$)|\n/).some((x) => COMO_EMPEZO.test(x) && SITUACION_PROPIA.test(x) && !/demandad|del otro|\bsu situacion/.test(x));
+    if (capitulo && !propia) avisos.push('En la compensación económica, contá primero cómo estaba tu cliente al empezar la unión (trabajo, ingreso, bienes) y cómo quedó. Que la otra parte tenga más no alcanza: hay que mostrar el empeoramiento propio.');
+  }
+  if (alimentos) {
+    if (frases.some((x) => TODO_EL_GASTO.test(x) && /\bgastos?\b|erogacion|necesidades/.test(x) && DEL_OTRO.test(x) && !/reembols/.test(x))) {
+      avisos.push('Dice que al otro progenitor le toca todo el gasto del hijo. El cuidado vale como aporte (CCyC, art. 660), pero esa norma no fija el 100%: pedí una proporción y justificala con los ingresos de cada uno y quién lo cuida.');
+    }
+    const denuncia = frases.some((x) => /\bingresos?\b/.test(x) && /\$ ?\d[\d.]{5,}/.test(x) && !/\bmis? ingresos\b/.test(x));
+    if (denuncia && POR_SU_CUENTA.test(todo) && !FACTURA_O_GANA.test(todo)) avisos.push('Aclará si los ingresos que le atribuís a la otra parte son lo que factura o lo que le queda. Si trabaja por su cuenta, es lo primero que va a discutir.');
+    const deLaCuota = frases.filter((x) => /cuota|alimentos|actuali[zc]/.test(x));
+    if (/\bcuota\b/.test(todo) && !deLaCuota.some((x) => (CON_INDICE.test(x) && /actuali[zc]|ajust/.test(x)) || (EN_PORCENTAJE.test(x) && !/represent|equivale a/.test(x)))) {
+      avisos.push(`${/actuali[zc]/.test(todo) ? 'Pide que la cuota se actualice, pero no dice cómo' : 'No pide cómo se actualiza la cuota'}: proponé un porcentaje del sueldo o un índice, y cada cuánto.${EN_TIERRA_DEL_FUEGO.test(todo) ? ' La Cámara de Apelaciones de Tierra del Fuego usó el índice de precios al consumidor del INDEC (14/11/2024, fallo 111356, y 26/03/2025, fallo 111131, del buscador Juris).' : ''}`);
+    }
+    if ((compensacion || vivienda) && /litis ?expensas/.test(todo)) {
+      const parrafos = todo.split('\n').filter((x) => /litis ?expensas/.test(x) && /pericia|gastos/.test(x));
+      if (parrafos.length && !parrafos.some((x) => /(solo|unicamente|exclusivamente|parte)[^.\n]{0,80}aliment|aliment[^.\n]{0,80}(solo|unicamente|exclusivamente)/.test(x))) {
+        avisos.push('Las litisexpensas se piden por los alimentos del hijo: separá los gastos y pericias que son para los otros reclamos. Para esos está el beneficio de litigar sin gastos.');
+      }
+    }
+  }
+  if (vivienda) {
+    if (!/renta (compensatoria|por el uso)|canon/.test(todo)) avisos.push('La otra parte puede pedir una renta por el uso de la vivienda (CCyC, art. 526 entre convivientes, art. 444 entre cónyuges): anticipá por qué no corresponde.');
+    const capitulo = llano(capituloDe(texto, /\b(vivienda|hogar)\b/) ?? '');
+    const delPlazo = capitulo.split('\n').filter((x) => /\bplazo\b|\banos\b/.test(x));
+    if (capitulo && !delPlazo.some((x) => /ese (plazo|tiempo|maximo|lapso)[^.\n]{0,80}(porque|necesari|permit|hace falta|se justifica)|(plazo|tiempo|anos|maximo)[^.\n]{0,80}\b(porque|se justifica|es necesario|hace falta|para que|hasta que)\b/.test(x))) {
+      avisos.push('Explicá por qué hace falta el plazo que pedís para la vivienda: la edad y la escuela del hijo, los ingresos de tu cliente, lo que tardaría en conseguir otra.');
+    }
+  }
+  return avisos;
+}
+
 // --- Testigos en los alimentos de Tierra del Fuego ----------------------------------
 
 const LEY_147 = /\bley( provincial)?( n\S{0,3})? ?147\b/;
@@ -313,7 +368,7 @@ export function controlarEscrito(texto: string, { problema, tipo, hoy, egreso, l
     ...distintoDeLaFicha(texto, cliente),
     ...duracionesQueNoCierran(texto).map(avisoDeDuracion),
     ...importesParaRevisar(texto, llanoEntero, hoy),
-    ...(tipo === 'demanda' ? [...pedidosSueltos(texto), ...testigosDeMas(llanoEntero), ...aportesProvinciales(llanoEntero), ...tasaDeLaCompensacion(texto, llanoEntero)] : []),
+    ...(tipo === 'demanda' ? [...pedidosSueltos(texto), ...testigosDeMas(llanoEntero), ...aportesProvinciales(llanoEntero), ...tasaDeLaCompensacion(texto, llanoEntero), ...puntosFlojosDeFamilia(texto)] : []),
     ...(JUEZ_REPETIDO.test(llanoEntero) ? ['El encabezado nombra al juez dos veces: dejá una sola.'] : []),
   ];
   const normas = pendientesDelTexto(texto).filter((x) => ES_NORMA.test(llano(x)));
