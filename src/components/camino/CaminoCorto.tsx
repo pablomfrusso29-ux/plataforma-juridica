@@ -37,6 +37,7 @@ import type { TipoRedaccion } from '@/lib/redaccion';
 import type { EstadoFaltaSaber } from '@/lib/respuestas';
 import { escritosALaVista } from '@/lib/reclamos';
 import { GASTOS, gastoDeAnalisis, gastoDeDatos, gastoDeEscrito } from '@/lib/saldoIA';
+import { avisoSinRevisar } from '@/lib/tipos-revisados';
 import type { DocumentoConsulta, Entrevista, EscritoProblema, Problema, RespuestaProblema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 
@@ -543,12 +544,14 @@ export function CaminoCorto({
     const sinElegir = pasosEnOrden(ordenarQueHacer(p, hoy)).map((x) => x.paso).filter((x) => x.opciones.length > 0 && !x.elegida);
     const gasto = camino && redaccion ? gastoDeEscrito(camino.escrito, redaccion.titulo, p.materia, salen?.length) : null;
     const puedeUna = !!salen && !!camino;
+    const sinRevisar = camino ? avisoSinRevisar(p, camino.escrito) : null;
     return {
       cuerpo: (
         <>
           <Pregunta ayuda={salen ? 'Los alimentos van aparte porque no se acumulan a otra pretensión (CCyC, art. 543).' : camino && redaccion ? camino.paso : 'Hay más de un camino y la decisión es tuya.'}>
             {salen ? 'Conviene presentar dos demandas' : redaccion ? `Conviene preparar: ${redaccion.titulo.charAt(0).toLowerCase()}${redaccion.titulo.slice(1)}` : '¿Cómo seguimos?'}
           </Pregunta>
+          {sinRevisar ? <Aviso tono="primario" texto={sinRevisar} /> : null}
           {salen ? (
             <View style={{ flexDirection: ancha ? 'row' : 'column', gap: 14 }}>
               {salen.map((s, i) => (
@@ -641,6 +644,7 @@ export function CaminoCorto({
     }
     const presentados = escritos.length > 0 && escritos.every((e) => !!e.presentado_el);
     const porPedir = p ? documentosPendientes(p).length : 0;
+    const sinRevisar = p && !presentados && escritos.some((e) => e.tipo === 'demanda') ? avisoSinRevisar(p, 'demanda') : null;
     const otros = activos.filter((x) => x.id !== p?.id && !datos.escritos.some((e) => e.problema_id === x.id));
     return {
       cuerpo: (
@@ -649,6 +653,7 @@ export function CaminoCorto({
             {presentados ? 'Ya está presentado' : bajado ? (varios ? 'Bajaste los dos Word' : 'Bajaste el Word') : varios ? (escritos.length === 2 ? 'Tus dos escritos están listos' : 'Tus escritos están listos') : 'Tu escrito está listo'}
           </Pregunta>
           {errorDeEscritos ? <Aviso texto={errorDeEscritos} /> : null}
+          {sinRevisar ? <Aviso tono="primario" texto={sinRevisar} /> : null}
           {conError ? <Aviso texto={`No se pudo redactar «${conError.titulo}». Abrilo para probar de nuevo.`} /> : null}
           <View style={{ gap: 10 }}>
             {escritos.map((e) => (
