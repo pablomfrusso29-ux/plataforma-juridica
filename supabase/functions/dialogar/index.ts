@@ -5,6 +5,8 @@
 //     por párrafo; no toca nada. Con `linea`, habla solo del punto donde está ese
 //     renglón del escrito, y `citadas` son las fuentes que se nombran ahí.
 //     Responde enseguida con el id del mensaje: la app consulta problema_dialogo.
+//     Si hace falta, la IA lee artículos y busca fallos en la Biblioteca antes de
+//     contestar. Lo que cita queda entre las fuentes del caso y del escrito.
 //   { accion: 'aplicar' | 'deshacer', dialogo_id, indice }
 //     Hace o deshace un cambio aceptado en el análisis, sin IA. Los del escrito los
 //     hace la app, que es donde el abogado lo está corrigiendo.
@@ -18,6 +20,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { analisisNumerado, cambiarAnalisis, soloLosPosibles, textoDelAnalisis, type PartesDelAnalisis } from '../_shared/analisis-en-renglones.ts';
+import { fuentesDe, HERRAMIENTAS, loLeido, marcasDe, ponerCitas, usarHerramienta } from '../_shared/biblioteca-en-la-charla.ts';
 import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
 import { numerar, numerarSegun, prepararCambios, puntoDe, type Cambio, type Numerado } from '../_shared/dialogo.ts';
 import {
@@ -27,6 +30,7 @@ import {
   datosParaGuardar,
   ESQUEMA_DIALOGO,
   mensajeQueSigue,
+  pideLaBiblioteca,
   resumenDeLaCharla,
   SISTEMA_ANALISIS,
   SISTEMA_ESCRITO,
@@ -47,6 +51,8 @@ const MINUTOS_PENSANDO = 5;
 const LARGO_PEDIDO = 5000;
 const LARGO_RELATO = 6000;
 const LARGO_NORMA = 1300;
+/** Cuántas veces puede ir a la Biblioteca en un mensaje. Casi siempre alcanza con una. */
+const IDAS_A_LA_BIBLIOTECA = 2;
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 
@@ -172,10 +178,11 @@ type Fila = {
   contexto: string | null;
   texto_inicial: string | null;
   pedido_ia: string | null;
-  salida: Anthropic.Beta.BetaContentBlockParam[] | null;
+  /** Lo que contestó. Si fue a la Biblioteca, todos los mensajes de esa ida y vuelta. */
+  salida: Anthropic.Beta.BetaContentBlockParam[] | Anthropic.Beta.BetaMessageParam[] | null;
 };
 
-type Fuente = { id: string; clase: string; cita: string | null; titulo: string; pagina: number | null; pasaje: string | null; regla: string | null; texto: string | null; decision: string | null };
+type Fuente = { id: string; clase: string; cita: string | null; titulo: string; pagina: number | null; pasaje: string | null; regla: string | null; texto: string | null; decision: string | null; fuente_tipo: string | null; fuente_id: string | null };
 
 function citaDe(f: Fuente): string {
   const base = (f.cita || f.titulo).trim();
@@ -190,7 +197,7 @@ async function leerCaso(admin: SupabaseClient, problemaId: string) {
   if (error || !p) throw error ?? new Error('problema');
   const [{ data: docs, error: errorD }, { data: fuentes, error: errorF }, todas] = await Promise.all([
     admin.from('consulta_documentos').select('nombre, texto, estado, error, paginas_total, sin_leer').eq('consulta_id', p.consulta_id).order('created_at'),
-    admin.from('problema_fuentes').select('id, clase, cita, titulo, pagina, pasaje, regla, texto, decision').eq('problema_id', problemaId).order('orden'),
+    admin.from('problema_fuentes').select('id, clase, cita, titulo, pagina, pasaje, regla, texto, decision, fuente_tipo, fuente_id').eq('problema_id', problemaId).order('orden'),
     leerRespuestas(admin, problemaId),
   ]);
   if (errorD ?? errorF) throw errorD ?? errorF;
@@ -220,6 +227,7 @@ async function leerCaso(admin: SupabaseClient, problemaId: string) {
     armarCaso,
     respuestas: todas,
     fuentes: ((fuentes ?? []) as Fuente[]).filter((f) => f.decision !== 'descartada' && fueLeida(f)),
+    fallosSacados: ((fuentes ?? []) as Fuente[]).filter((f) => f.decision === 'descartada' && f.fuente_tipo === 'fallo').map((f) => f.fuente_id!),
     decididas: bloqueDeDecisiones(p.estrategia, decisiones),
     partes: { estrategia: p.estrategia, riesgos: p.riesgos, contraargumentos: p.contraargumentos } as PartesDelAnalisis,
   };
@@ -236,7 +244,50 @@ async function anteriores(admin: SupabaseClient, fila: Fila): Promise<Fila[]> {
   return (data as unknown as Fila[]).reverse();
 }
 
+const mensajesDe = (salida: NonNullable<Fila['salida']>): Anthropic.Beta.BetaMessageParam[] =>
+  salida.length && 'role' in salida[0] ? (salida as Anthropic.Beta.BetaMessageParam[]) : [{ role: 'assistant', content: salida as Anthropic.Beta.BetaContentBlockParam[] }];
+
+/** Lo que trajo la Biblioteca en esos mensajes. */
+const resultadosDe = (mensajes: Anthropic.Beta.BetaMessageParam[]) =>
+  mensajes.flatMap((m) => (Array.isArray(m.content) ? m.content.flatMap((b) => (b.type === 'tool_result' && typeof b.content === 'string' ? [b.content] : [])) : []));
+
 const CACHE = { type: 'ephemeral' } as const;
+
+/** Guarda la lectura hasta lo último que trajo la Biblioteca. Anthropic acepta cuatro marcas por pedido: esta es la tercera. */
+function conMarcaAlFinal(mensajes: Anthropic.Beta.BetaMessageParam[], propios: number): Anthropic.Beta.BetaMessageParam[] {
+  const ultimo = mensajes[mensajes.length - 1];
+  if (mensajes.length === propios || ultimo.role !== 'user' || typeof ultimo.content === 'string') return mensajes;
+  return [...mensajes.slice(0, -1), { ...ultimo, content: ultimo.content.map((b, i, xs) => (i === xs.length - 1 ? ({ ...b, cache_control: CACHE } as typeof b) : b)) }];
+}
+
+async function jurisdiccionDe(admin: SupabaseClient, problemaId: string): Promise<string> {
+  const { data, error } = await admin.rpc('jurisdiccion_del_problema', { p_problema_id: problemaId });
+  if (error) throw error;
+  return (data as string | null) ?? 'nac';
+}
+
+type FuenteGuardada = { id: string; cita: string; pagina: number | null };
+
+/** Suma al caso lo que se encontró. Lo que ya estaba queda como estaba, con lo que decidió el abogado. */
+async function guardarFuentes(admin: SupabaseClient, fila: Fila, halladas: Awaited<ReturnType<typeof fuentesDe>>): Promise<Map<string, FuenteGuardada>> {
+  const { data: ultima } = await admin.from('problema_fuentes').select('orden').eq('problema_id', fila.problema_id).order('orden', { ascending: false }).limit(1).maybeSingle();
+  const base = (ultima?.orden as number | undefined) ?? 0;
+  const filas = [...halladas.values()].map((f, i) => ({ ...f, user_id: fila.user_id, problema_id: fila.problema_id, orden: base + i + 1 }));
+  // En los casos viejos, el comentario de un artículo ocupa su clave y la app tiene solo el enlace.
+  const { data: previas, error: errorP } = await admin.from('problema_fuentes').select('clave, texto, regla, pasaje').eq('problema_id', fila.problema_id).in('clave', filas.map((f) => f.clave));
+  if (errorP) throw errorP;
+  const sinLeer = new Set(previas.filter((x) => !fueLeida(x)).map((x) => x.clave as string));
+  const claveDe = (clave: string) => (sinLeer.has(clave) ? `${clave}:texto` : clave);
+  for (const f of filas) f.clave = claveDe(f.clave);
+  const { error } = await admin.from('problema_fuentes').upsert(filas, { onConflict: 'problema_id,clave', ignoreDuplicates: true });
+  if (error) throw error;
+  const { data, error: errorF } = await admin.from('problema_fuentes').select('id, clave, cita, titulo, pagina').eq('problema_id', fila.problema_id).in('clave', filas.map((f) => f.clave));
+  if (errorF) throw errorF;
+  return new Map([...halladas].flatMap(([marca, f]): [string, FuenteGuardada][] => {
+    const g = data.find((x) => x.clave === claveDe(f.clave));
+    return g ? [[marca, { id: g.id, cita: (g.cita || g.titulo).trim(), pagina: g.pagina }]] : [];
+  }));
+}
 
 async function hablar(admin: SupabaseClient, claude: Anthropic, id: string, linea: number | null, citadas: string[]) {
   const fallar = (mensaje: string) => admin.from('problema_dialogo').update({ estado: 'error', error: mensaje, hecho_at: new Date().toISOString() }).eq('id', id);
@@ -249,7 +300,7 @@ async function hablar(admin: SupabaseClient, claude: Anthropic, id: string, line
     const mismaLectura = ultimo ? turnos.filter((t) => t.charla === ultimo.charla) : [];
     // Lo que se habló en el medio sobre un punto marcado, que no entró en esa lectura.
     const aparte = ultimo ? turnos.slice(turnos.indexOf(ultimo) + 1) : [];
-    const { p, armarCaso, respuestas, fuentes, decididas, partes } = await leerCaso(admin, fila.problema_id);
+    const { p, armarCaso, respuestas, fuentes, fallosSacados, decididas, partes } = await leerCaso(admin, fila.problema_id);
 
     let texto = textoDelAnalisis(partes);
     let usadas: string[] = [];
@@ -304,33 +355,61 @@ async function hablar(admin: SupabaseClient, claude: Anthropic, id: string, line
     const previos: Anthropic.Beta.BetaMessageParam[] = sigue
       ? mismaLectura.flatMap((t, i): Anthropic.Beta.BetaMessageParam[] => [
           { role: 'user', content: i === 0 ? [{ type: 'text', text: contexto, cache_control: CACHE }, { type: 'text', text: t.pedido_ia! }] : [{ type: 'text', text: t.pedido_ia! }] },
-          { role: 'assistant', content: t.salida! },
+          ...mensajesDe(t.salida!),
         ])
       : [];
-    const r = await claude.beta.messages
-      .stream(
-        {
-          model: MODELO,
-          max_tokens: 16_000,
-          output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA_DIALOGO } },
-          betas: ['server-side-fallback-2026-07-01'],
-          fallbacks: 'default',
-          system: punto ? SISTEMA_PUNTO : fila.escrito_id ? SISTEMA_ESCRITO : SISTEMA_ANALISIS,
-          messages: [
-            ...previos,
-            {
-              role: 'user',
-              content: sigue
-                ? [{ type: 'text', text: pedido, cache_control: CACHE }]
-                : // Lo de un punto se lee una sola vez: guardarlo saldría más.
-                  [{ type: 'text', text: contexto, ...(punto ? {} : { cache_control: CACHE }) }, { type: 'text', text: pedido }],
-            },
-          ],
-        },
-        { signal: AbortSignal.timeout(MS_DEL_PEDIDO) },
-      )
-      .finalMessage();
-    const uso = { modelo: r.model, tokens_entrada: entradaConCache(r.model, r.usage), tokens_salida: r.usage.output_tokens };
+    const guardar = !punto || pideLaBiblioteca(fila.pedido);
+    const mensajes: Anthropic.Beta.BetaMessageParam[] = [
+      ...previos,
+      {
+        role: 'user',
+        content: sigue
+          ? [{ type: 'text', text: pedido, cache_control: CACHE }]
+          : // Lo de un punto se lee una sola vez, salvo que vaya a la Biblioteca: guardarlo saldría más.
+            [{ type: 'text', text: contexto, ...(guardar ? { cache_control: CACHE } : {}) }, { type: 'text', text: pedido }],
+      },
+    ];
+    const propios = mensajes.length;
+    const signal = AbortSignal.timeout(MS_DEL_PEDIDO);
+    let r: Anthropic.Beta.BetaMessage;
+    const uso = { modelo: MODELO as string, tokens_entrada: 0, tokens_salida: 0 };
+    for (let ida = 0; ; ida++) {
+      r = await claude.beta.messages
+        .stream(
+          {
+            model: MODELO,
+            max_tokens: 16_000,
+            output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA_DIALOGO } },
+            betas: ['server-side-fallback-2026-07-01', 'thinking-binding-controls-2026-08-01'],
+            // Si se publica un cambio de reglas en el medio de una charla, sigue sin lo que había pensado antes.
+            thinking: { type: 'adaptive', block_binding: { prefix_mismatch_behavior: 'drop_block' } },
+            fallbacks: 'default',
+            system: punto ? SISTEMA_PUNTO : fila.escrito_id ? SISTEMA_ESCRITO : SISTEMA_ANALISIS,
+            tools: HERRAMIENTAS as unknown as Anthropic.Beta.BetaToolUnion[],
+            messages: conMarcaAlFinal(mensajes, propios),
+          },
+          { signal },
+        )
+        .finalMessage();
+      uso.modelo = r.model;
+      uso.tokens_entrada += entradaConCache(r.model, r.usage);
+      uso.tokens_salida += r.usage.output_tokens;
+      if (r.stop_reason !== 'tool_use' || ida > IDAS_A_LA_BIBLIOTECA) break;
+      const pedidos = r.content.flatMap((b) => (b.type === 'tool_use' ? [b] : []));
+      const jurisdiccion = await jurisdiccionDe(admin, fila.problema_id);
+      const resultados: Anthropic.Beta.BetaToolResultBlockParam[] = [];
+      // De a uno: las búsquedas juntas se demoran entre sí y la base corta las que tardan.
+      for (const p of pedidos)
+        resultados.push({
+          type: 'tool_result',
+          tool_use_id: p.id,
+          content:
+            ida === IDAS_A_LA_BIBLIOTECA
+              ? 'No se puede buscar más en este mensaje. Contestá con lo que ya tenés y decí qué faltó.'
+              : await usarHerramienta(admin, { usuario: fila.user_id, problemaId: fila.problema_id, jurisdiccion, sacados: fallosSacados }, p.name, p.input),
+        });
+      mensajes.push({ role: 'assistant', content: r.content as Anthropic.Beta.BetaContentBlockParam[] }, { role: 'user', content: resultados });
+    }
     const { error: errorUso } = await admin.from('uso_ia').insert({ user_id: fila.user_id, tipo: 'analisis', cantidad: 0, ...uso, busquedas_web: 0 });
     if (errorUso) console.error('uso_ia', errorUso.message);
     // Lo gastado se muestra aunque no haya servido.
@@ -343,6 +422,28 @@ async function hablar(admin: SupabaseClient, claude: Anthropic, id: string, line
     const s = JSON.parse(r.content.map((b) => (b.type === 'text' ? b.text : '')).join('')) as SalidaDialogo;
     let cambios = s.alcance === 'rehacer' ? [] : prepararCambios(texto, s.cambios, parrafos);
     if (!fila.escrito_id) cambios = soloLosPosibles(partes, cambios);
+
+    // Solo se cita lo que salió de la Biblioteca en esta charla.
+    const leido = loLeido(resultadosDe(mensajes));
+    const elegidos = (s.fallos ?? []).map((f) => ({ ...f, marca: f.marca.replace(/[[\]\s]/g, '') })).filter((f) => leido.get(f.marca) != null);
+    const citadasAca = marcasDe(cambios.map((c) => c.texto).join('\n')).filter((m) => leido.has(m));
+    const marcas = [...new Set([...citadasAca, ...elegidos.map((f) => f.marca)])];
+    const halladas = await fuentesDe(admin, marcas, leido, elegidos);
+    const guardadas = halladas.size ? await guardarFuentes(admin, fila, halladas) : new Map<string, FuenteGuardada>();
+    cambios = cambios.map((c) => {
+      // Si el cambio no se acepta, el escrito no cita esas fuentes.
+      const fuentes = marcasDe(c.texto).flatMap((m) => guardadas.get(m)?.id ?? []).filter((x) => !usadas.includes(x));
+      return { ...c, texto: ponerCitas(c.texto, guardadas), motivo: ponerCitas(c.motivo, guardadas), ...(fuentes.length ? { fuentes } : {}) };
+    });
+    if (fila.escrito_id && citadasAca.length) {
+      const nuevas = citadasAca.flatMap((m) => guardadas.get(m)?.id ?? []);
+      const { error: errorE } = await admin.from('problema_escritos').update({ fuentes_ids: [...new Set([...usadas, ...nuevas])] }).eq('id', fila.escrito_id);
+      if (errorE) console.error('fuentes_ids', errorE.message);
+    }
+    const fallos = elegidos.flatMap((f) => {
+      const g = guardadas.get(f.marca);
+      return g ? [{ id: g.id, cita: g.cita, url: halladas.get(f.marca)!.url, lado: f.lado, por_que: f.por_que.trim() }] : [];
+    });
 
     // Un dato que contó acá no se le vuelve a preguntar: queda en el caso, como los demás.
     const nuevos = datosParaGuardar(s, respuestas.map((x) => x.respuesta));
@@ -369,10 +470,22 @@ async function hablar(admin: SupabaseClient, claude: Anthropic, id: string, line
       respuestas_ids = (guardados ?? []).map((x) => x.id as string);
     }
 
-    const lectura = punto ? { charla: null } : { charla: sigue ? primero.charla : id, contexto: sigue ? null : contexto, texto_inicial: sigue ? null : texto, pedido_ia: pedido, salida: r.content };
+    const lectura = punto ? { charla: null } : { charla: sigue ? primero.charla : id, contexto: sigue ? null : contexto, texto_inicial: sigue ? null : texto, pedido_ia: pedido, salida: [...mensajes.slice(propios), { role: 'assistant', content: r.content }] };
     const { error: errorGuardar } = await admin
       .from('problema_dialogo')
-      .update({ estado: 'listo', error: null, respuesta: s.respuesta.trim() || 'Listo.', contradicciones: s.contradicciones.map((x) => x.trim()).filter(Boolean), alcance: s.alcance, cambios, respuestas_ids, hecho_at: new Date().toISOString(), ...lectura })
+      .update({
+        estado: 'listo',
+        error: null,
+        // La app muestra texto común: los asteriscos quedarían a la vista.
+        respuesta: ponerCitas(s.respuesta, guardadas).replaceAll('**', '').trim() || 'Listo.',
+        contradicciones: s.contradicciones.map((x) => x.trim()).filter(Boolean),
+        alcance: s.alcance,
+        cambios,
+        fallos,
+        respuestas_ids,
+        hecho_at: new Date().toISOString(),
+        ...lectura,
+      })
       .eq('id', id);
     if (errorGuardar) throw errorGuardar;
     // Lo que ya no sirve para seguir ninguna charla no se guarda.

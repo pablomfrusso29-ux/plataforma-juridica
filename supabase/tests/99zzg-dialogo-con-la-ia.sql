@@ -34,6 +34,9 @@ insert into problema_dialogo (user_id, problema_id, pedido) values
   ('f7000000-0000-0000-0000-00000000000a', 'f7000000-0000-0000-0000-0000000000e1', 'Falso');
 \echo '-- debe fallar: ni cambia lo que contestó'
 update problema_dialogo set respuesta = 'Otra cosa';
+\echo '-- debe fallar: ni los fallos que encontró'
+update problema_dialogo set fallos = '[{}]';
+select count(*) = 2 as "ve los fallos que encontró" from (select fallos from problema_dialogo) x;
 update problema_dialogo set decisiones = '{"0":"aceptado"}' where id = 'f7000000-0000-0000-0000-0000000000f1';
 select count(*) = 1 as "guarda qué hizo con cada cambio" from (select decisiones from problema_dialogo where decisiones ? '0') x;
 

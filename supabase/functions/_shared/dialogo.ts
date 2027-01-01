@@ -19,6 +19,8 @@ export type Cambio = {
   antes: string;
   texto: string;
   motivo: string;
+  /** Las fuentes que el escrito cita solo si se acepta este cambio. */
+  fuentes?: string[];
 };
 
 const lineasDe = (texto: string) => texto.split('\n');
