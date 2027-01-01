@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+import { articulosDeCautelar, bloqueDeFamilia } from '../../supabase/functions/_shared/demanda-de-familia';
+import { reclamosAparte, reclamosDelEscrito } from '../../supabase/functions/_shared/estrategia-del-escrito';
+import { normasDeBase } from '../../supabase/functions/_shared/normas-de-base';
+
+import { COMO_SIEMPRE } from './como-se-hace';
+import { controlarEscrito } from './control-escrito';
+import { indicacionesDelEscrito } from './pedido-escrito';
+import { conReclamos, demandasDelCaso, escritosALaVista, montosDelEscrito, REEMBOLSO } from './reclamos';
+import { gastoDeEscrito } from './saldoIA';
+import type { Problema } from './tipos';
+
+// Caso inventado: una unión convivencial que terminó, con un hijo.
+const HOY = '2027-01-04';
+const lista = (...nombres: string[]) => ({ lista: nombres.map((nombre) => ({ nombre, conviene: '', plazo: '' })), junto: '', aparte: '', orden: '' });
+const p = (extra: Partial<Problema> = {}) =>
+  ({ titulo: 'Ruptura de la convivencia', materia: 'Familia', pretension: null, hechos: 'Fueron convivientes y tienen un hijo de 7 años.', estrategia: [], decisiones: {}, plazo_sugerido: null, lado: 'particular', camino: 'judicial', reclamos: lista('Alimentos', 'Compensación económica', 'Uso de la vivienda'), ...extra }) as Problema;
+const camino = { escrito: 'demanda', paso: 'Demandar' };
+const salen = (extra: Partial<Problema> = {}, c: { escrito: string; paso: string; reclamos?: string[] } = camino, monto = false) => demandasDelCaso(p(extra), c, HOY, monto);
+
+test('los alimentos van en una demanda y lo demás, con el reembolso, en otra', () => {
+  const otros = ['Compensación económica', 'Uso de la vivienda', REEMBOLSO];
+  assert.deepEqual(salen(), [{ van: ['Alimentos'], no: otros }, { van: otros, no: ['Alimentos'] }]);
+  // Con un análisis sin reclamos separados, los nombres salen de lo que se pide.
+  assert.deepEqual(salen({ reclamos: null, pretension: 'Cuota alimentaria, compensación y quedarse en la casa' })?.map((x) => x.van), [['Alimentos'], otros]);
+  // Las litisexpensas son de los alimentos, y un reembolso que ya está no se repite.
+  assert.deepEqual(salen({ reclamos: lista('Litisexpensas', 'Reembolso de alimentos pagados', 'Alimentos provisorios') })?.map((x) => x.van), [['Litisexpensas', 'Alimentos provisorios'], ['Reembolso de alimentos pagados']]);
+});
+
+test('sale una sola si no hay qué separar', () => {
+  assert.equal(salen({}, { ...camino, reclamos: ['Alimentos'] }), null);
+  assert.deepEqual(salen({}, { ...camino, reclamos: ['Alimentos'] }, true)?.[1].van, [REEMBOLSO]);
+  assert.equal(salen({}, { ...camino, reclamos: ['Compensación económica', 'Uso de la vivienda'] }), null);
+  assert.equal(salen({}, { escrito: 'carta-documento', paso: 'Intimar' }), null);
+  assert.equal(salen({ camino: 'contestacion_demanda' }), null);
+  assert.equal(salen({ materia: 'Laboral', reclamos: null, pretension: 'Compensación por alimentos' }), null);
+  assert.equal(salen({ reclamos: null, pretension: 'Reducir la cuota alimentaria y el uso de la vivienda' }), null);
+});
+
+const indicaciones = (i: 0 | 1) => indicacionesDelEscrito({ titulo: 'Ruptura', materia: 'Familia', contraargumentos: [] }, 'demanda', conReclamos(COMO_SIEMPRE, salen()![i]));
+const bloque = (i: 0 | 1, jurisdiccion = 'tdf') => {
+  const reclama = reclamosDelEscrito(indicaciones(i))!.join('\n');
+  const caso = { tipo: 'demanda', materia: 'Familia', reclama, hechos: p().hechos!, ccyc: [] };
+  return { caso, normas: normasDeBase(caso).map((n) => n.articulo), texto: bloqueDeFamilia(caso, { aparte: reclamosAparte(indicaciones(i)), jurisdiccion }) };
+};
+
+test('cada demanda recibe solo lo suyo', () => {
+  assert.deepEqual(reclamosAparte(indicaciones(0)), salen()![0].no);
+  assert.deepEqual(reclamosAparte('Reclamos de este escrito: Alimentos. Van todos: cada uno con su punto.'), []);
+
+  const a = bloque(0);
+  for (const r of [/van solos en este escrito/, /no se pide acá: es un crédito/, /canasta de crianza/, /en representación del hijo/, /art\. 710/]) assert.match(a.texto, r);
+  assert.doesNotMatch(a.texto, /Compensación económica\.|Uso de la vivienda\.|Medida cautelar|por derecho propio y no/);
+  for (const n of [103, 543, 661, 710]) assert.ok(a.normas.includes(n), String(n));
+  assert.ok(!a.normas.includes(524) && !a.normas.includes(526));
+  assert.deepEqual(articulosDeCautelar(a.caso, 'tdf'), []);
+
+  const b = bloque(1);
+  for (const r of [/van en otra demanda/, /trayectoria laboral/, /por derecho propio y no en representación/, /Ley provincial 147: el art\. 258/, /226\.1/]) assert.match(b.texto, r);
+  assert.doesNotMatch(b.texto, /^Alimentos\.|^Litisexpensas\./m);
+  for (const n of [103, 524, 526, 669]) assert.ok(b.normas.includes(n), String(n));
+  assert.ok(!b.normas.includes(544));
+  assert.ok(articulosDeCautelar(b.caso, 'tdf').includes('ley-tdf-147-258'));
+  // En otra provincia, la cautelar va sin las normas fueguinas.
+  assert.match(bloque(1, 'mendoza').texto, /Medida cautelar/);
+  assert.doesNotMatch(bloque(1, 'mendoza').texto, /Ley provincial 147/);
+  assert.deepEqual(articulosDeCautelar(b.caso, 'mendoza'), []);
+});
+
+test('cada demanda lleva sus montos, y se avisa lo que gastan las dos', () => {
+  const [a, b] = salen()!;
+  assert.deepEqual(montosDelEscrito(a), ['cuota', 'provisorios']);
+  assert.deepEqual(montosDelEscrito(b), ['reembolso', 'compensacion']);
+  assert.deepEqual(montosDelEscrito({ van: ['Alimentos'], no: ['Uso de la vivienda'] }), ['cuota', 'provisorios', 'reembolso']);
+  assert.equal(montosDelEscrito({ van: ['Alimentos', 'Uso de la vivienda'], no: [] }), null);
+  assert.equal(montosDelEscrito(undefined), null);
+  const una = gastoDeEscrito('demanda', 'Demanda', 'Familia');
+  assert.equal(gastoDeEscrito('demanda', 'Demanda', 'Familia', 2).creditos, una.creditos * 2);
+});
+
+test('las dos demandas quedan a la vista y el borrador que las juntaba no', () => {
+  const e = (id: string, i: string | null, presentado_el: string | null = null, tipo = 'demanda') => ({ id, tipo, indicaciones: i, presentado_el });
+  const xs = [e('a2', indicaciones(0)), e('b', indicaciones(1)), e('a1', indicaciones(0)), e('junta', null), e('vieja', null, '2026-12-01'), e('carta', null, null, 'carta-documento')];
+  assert.deepEqual(escritosALaVista(xs, 'a2').map((x) => x.id), ['a2', 'b', 'vieja', 'carta']);
+  assert.ok(escritosALaVista(xs, 'junta').some((x) => x.id === 'junta'));
+});
+
+const avisos = (objeto: string, tipo = 'demanda') =>
+  controlarEscrito(`PROMUEVE DEMANDA\n\nI. OBJETO\n${objeto}\n\nII. PETITORIO\nHaga lugar a la demanda.`, { problema: { materia: 'familia' }, tipo, hoy: HOY }).filter((x) => x.includes('543'));
+
+test('avisa si una demanda junta los alimentos con otra cosa', () => {
+  assert.equal(avisos('Vengo a pedir una cuota alimentaria y una compensación económica.').length, 1);
+  assert.equal(avisos('Vengo a pedir una cuota alimentaria.').length, 0);
+  assert.equal(avisos('Vengo a pedir una compensación económica. Los alimentos del hijo se reclaman por separado.').length, 0);
+  assert.equal(avisos('Vengo a contestar una cuota alimentaria y una compensación económica.', 'contestacion-demanda').length, 0);
+});
+
+test('el análisis y la redacción lo saben', () => {
+  assert.match(readFileSync('supabase/functions/analizar-consulta/index.ts', 'utf8'), /Los alimentos no se acumulan a otra pretensión \(Código Civil y Comercial, art\. 543\)/);
+  const f = readFileSync('supabase/functions/redactar-escrito/index.ts', 'utf8');
+  for (const x of ['aparte: reclamosAparte(e.indicaciones)', 'articulosDeCautelar(reclamo, jurisdiccion)']) assert.ok(f.includes(x), x);
+});

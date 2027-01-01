@@ -28,6 +28,14 @@ const ALIMENTOS: NormaDeBase = {
   avisar: 'los alimentos provisorios y las litisexpensas',
 };
 
+const SIN_ACUMULAR: NormaDeBase = {
+  articulo: 543,
+  para: 'Manda tramitar los alimentos por el proceso más breve y no acumularlos a otra pretensión. Si este escrito lleva solo los alimentos, citala para pedir ese trámite y para decir que lo demás va por separado. Si lleva otros reclamos y los alimentos van aparte, alcanza con una oración.',
+};
+
+const DEL_MINISTERIO_PUBLICO = 'Da intervención al Ministerio Público si están en juego intereses de un menor de edad: pedila en el petitorio.';
+const DE_LA_PRUEBA = 'La prueba de familia es libre, amplia y flexible, y la carga recae en quien está en mejores condiciones de probar. Sirve para pedir que la otra parte acompañe los papeles de sus ingresos.';
+
 const MEDIDAS = 'Son las medidas provisionales, también antes de la demanda si hay urgencia: la vivienda y las personas (art. 721) y los bienes (art. 722). El art. 723 las extiende a las uniones convivenciales en lo pertinente. Si se pide el uso provisorio de la vivienda o asegurar bienes, fundalo acá.';
 
 const COMPETENCIA = 'Decí en la demanda por qué es competente el juez, con esta norma y el hecho que la cumple.';
@@ -50,7 +58,9 @@ export function queReclama({ materia, reclama, hechos, ccyc }: Omit<Reclamo, 'ti
   const compensacion = /\bcompensacion(es)?\b/.test(pide) && (union || matrimonio);
   const cuidado = /\bcuidado (personal|del? |compartido)|\bregimen de (comunicacion|visitas)\b/.test(pide);
   const divorcio = /\bdivorcio\b/.test(pide);
-  return { pide, union, matrimonio, hijo, alimentos, vivienda, compensacion, cuidado, divorcio };
+  /** Lo ya gastado en el hijo: es un crédito de quien pagó, no un alimento. */
+  const reembolso = /\breembols/.test(pide);
+  return { pide, reembolso, union, matrimonio, hijo, alimentos, vivienda, compensacion, cuidado, divorcio };
 }
 
 /**
@@ -63,7 +73,7 @@ export function normasDeBase(caso: Reclamo): NormaDeBase[] {
   const { tipo } = caso;
   const q = tipo === 'demanda' || tipo === 'analisis' ? queReclama(caso) : null;
   if (!q) return [];
-  const { union, matrimonio, hijo, alimentos, vivienda, compensacion, cuidado, divorcio } = q;
+  const { union, matrimonio, hijo, alimentos, vivienda, compensacion, cuidado, divorcio, reembolso } = q;
   const delHijo = (alimentos && hijo) || cuidado;
 
   const salida = [
@@ -73,8 +83,11 @@ export function normasDeBase(caso: Reclamo): NormaDeBase[] {
     ...(vivienda && union ? varias('Funda el uso de la vivienda. También permite pedir que no se enajene durante el plazo y que la decisión se inscriba para que valga frente a terceros: si sirve al cliente, pedilo.', 526) : []),
     ...(vivienda && matrimonio ? varias('Funda el uso de la vivienda. El art. 444 permite pedir que no se enajene y que la decisión se inscriba para que valga frente a terceros: si sirve al cliente, pedilo.', 443, 444) : []),
     ...(vivienda || compensacion ? varias(MEDIDAS, 721, 722, ...(union ? [723] : [])) : []),
-    ...(alimentos ? [ALIMENTOS, ...varias('Permite asegurar el pago de los alimentos con medidas cautelares.', 550)] : []),
+    ...(alimentos ? [SIN_ACUMULAR, ALIMENTOS, ...varias('Permite asegurar el pago de los alimentos con medidas cautelares.', 550)] : []),
     ...(alimentos && hijo ? varias('Funda los alimentos del hijo.', 658, 659, 660, 661, 669) : []),
+    ...(alimentos ? varias(DE_LA_PRUEBA, 710) : []),
+    ...(reembolso ? varias('Funda el reembolso de lo gastado en el hijo antes de la cuota: lo reclama quien pagó, por derecho propio.', 669) : []),
+    ...(hijo && (alimentos || vivienda || cuidado) ? varias(DEL_MINISTERIO_PUBLICO, 103) : []),
     ...(alimentos && matrimonio && !hijo ? varias('Funda los alimentos entre cónyuges.', 432, 433) : []),
     ...(cuidado ? varias('Funda el cuidado personal y la comunicación con el hijo.', 648, 649, 650, 651, 652, 653, 656) : []),
     ...(divorcio ? varias('Son los requisitos del divorcio y de la propuesta reguladora.', 437, 438, 439) : []),

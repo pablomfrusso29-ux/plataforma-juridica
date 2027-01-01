@@ -15,10 +15,10 @@ const caso = {
 
 test('quien redacta recibe cómo fundar cada reclamo del escrito, y solo esos', () => {
   const todo = bloqueDeFamilia(caso);
-  for (const r of [/cómo estaba al empezar la unión/, /ni el 100%/, /facturación o ganancia/, /índice de precios al consumidor/, /los de la compensación económica ni de la vivienda/, /dos años contados desde el cese/, /renta por el uso/]) assert.match(todo, r);
+  for (const r of [/trayectoria laboral al empezar la unión/, /ni el 100%/, /facturación o ganancia/, /índice de precios al consumidor/, /como la compensación económica o la vivienda/, /dos años contados desde el cese/, /renta por el uso/]) assert.match(todo, r);
   const soloCuota = bloqueDeFamilia({ ...caso, reclama: 'Cuota alimentaria para el hijo' });
   assert.match(soloCuota, /ni el 100%/);
-  assert.doesNotMatch(soloCuota, /Compensación económica\.|Litisexpensas|Uso de la vivienda/);
+  assert.doesNotMatch(soloCuota, /Compensación económica\.|Uso de la vivienda/);
   const matrimonio = bloqueDeFamilia({ ...caso, reclama: 'Uso de la vivienda', hechos: 'Los cónyuges se separaron.' });
   assert.match(matrimonio, /Uso de la vivienda/);
   assert.doesNotMatch(matrimonio, /dos años/);
@@ -28,7 +28,7 @@ test('no va en otros escritos, otras materias ni a quien pide bajar la cuota', (
   assert.equal(bloqueDeFamilia({ ...caso, tipo: 'contestacion-demanda' }), '');
   assert.equal(bloqueDeFamilia({ ...caso, materia: 'laboral' }), '');
   assert.equal(bloqueDeFamilia({ ...caso, reclama: 'Reducir la cuota alimentaria del hijo' }), '');
-  assert.ok(readFileSync('supabase/functions/redactar-escrito/index.ts', 'utf8').includes('bloqueDeFamilia(reclamo)'));
+  assert.ok(readFileSync('supabase/functions/redactar-escrito/index.ts', 'utf8').includes('bloqueDeFamilia(reclamo,'));
 });
 
 const demanda = (x: { objeto?: string; alimentos?: string; compensacion?: string; vivienda?: string } = {}) => `PROMUEVE DEMANDA

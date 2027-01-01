@@ -288,8 +288,12 @@ const EN_PORCENTAJE = /\d ?%\)? de (todos )?(los |sus |el |su )?(ingresos|habere
 const COMO_EMPEZO = /(al (inicio|comienzo|empezar|iniciar)|cuando (empez|comenz|inici)|antes de (la union|la convivencia|convivir|casar|mudar))/;
 const SITUACION_PROPIA = /\b(mi|mis|me|yo|tenia|trabajaba|ganaba|cobraba|contaba con)\b/;
 
+/** Lo que pide el objeto, sin lo que dice que va por separado. */
+const loQuePide = (texto: string) =>
+  llano(capituloDe(texto, /\bobjeto\b/) ?? '').split(/(?<=[.;])\s|\n/).filter((x) => !/por separado|en otra demanda|otro escrito|demanda aparte|no se acumula/.test(x)).join('\n');
+
 function puntosFlojosDeFamilia(texto: string): string[] {
-  const objeto = llano(capituloDe(texto, /\bobjeto\b/) ?? '');
+  const objeto = loQuePide(texto);
   const alimentos = /cuota alimentaria|\balimentos\b/.test(objeto);
   const compensacion = /compensacion economica/.test(objeto);
   const vivienda = /\b(uso|atribu\w+)\b[^.;\n]{0,60}\b(vivienda|casa|hogar)\b/.test(objeto);
@@ -299,6 +303,7 @@ function puntosFlojosDeFamilia(texto: string): string[] {
   const frases = todo.split(/[.;](?=\s|$)|\n/);
   const avisos: string[] = [];
 
+  if (alimentos && (compensacion || vivienda)) avisos.push('Junta los alimentos con otros reclamos, y el art. 543 del CCyC dice que no se acumulan a otra pretensión. Conviene presentarlos en una demanda aparte: al redactar de nuevo desde «Evaluar», la app arma las dos.');
   if (compensacion) {
     const capitulo = llano(capituloDe(texto, /compensacion economica/) ?? '');
     const propia = capitulo.split(/[.;](?=\s|$)|\n/).some((x) => COMO_EMPEZO.test(x) && SITUACION_PROPIA.test(x) && !/demandad|del otro|\bsu situacion/.test(x));
@@ -311,8 +316,8 @@ function puntosFlojosDeFamilia(texto: string): string[] {
     const denuncia = frases.some((x) => /\bingresos?\b/.test(x) && /\$ ?\d[\d.]{5,}/.test(x) && !/\bmis? ingresos\b/.test(x));
     if (denuncia && POR_SU_CUENTA.test(todo) && !FACTURA_O_GANA.test(todo)) avisos.push('Aclará si los ingresos que le atribuís a la otra parte son lo que factura o lo que le queda. Si trabaja por su cuenta, es lo primero que va a discutir.');
     const deLaCuota = frases.filter((x) => /cuota|alimentos|actuali[zc]/.test(x));
-    if (/\bcuota\b/.test(todo) && !deLaCuota.some((x) => (CON_INDICE.test(x) && /actuali[zc]|ajust/.test(x)) || (EN_PORCENTAJE.test(x) && !/represent|equivale a/.test(x)))) {
-      avisos.push(`${/actuali[zc]/.test(todo) ? 'Pide que la cuota se actualice, pero no dice cómo' : 'No pide cómo se actualiza la cuota'}: proponé un porcentaje del sueldo o un índice, y cada cuánto.${EN_TIERRA_DEL_FUEGO.test(todo) ? ' La Cámara de Apelaciones de Tierra del Fuego usó el índice de precios al consumidor del INDEC (14/11/2024, fallo 111356, y 26/03/2025, fallo 111131, del buscador Juris).' : ''}`);
+    if (/\bcuota\b/.test(todo) && !deLaCuota.some((x) => (CON_INDICE.test(x) && /actuali[zc]|ajust|(%|porcentaje|por ciento)[^.]*canasta de crianza/.test(x)) || (EN_PORCENTAJE.test(x) && !/represent|equivale a/.test(x)))) {
+      avisos.push(`${/actuali[zc]/.test(todo) ? 'Pide que la cuota se actualice, pero no dice cómo' : 'No pide cómo se actualiza la cuota'}: proponé un porcentaje del sueldo o de la canasta de crianza, o un índice y cada cuánto.${EN_TIERRA_DEL_FUEGO.test(todo) ? ' La Cámara de Apelaciones de Tierra del Fuego usó el índice de precios al consumidor del INDEC (14/11/2024, fallo 111356, y 26/03/2025, fallo 111131, del buscador Juris).' : ''}`);
     }
     if ((compensacion || vivienda) && /litis ?expensas/.test(todo)) {
       const parrafos = todo.split('\n').filter((x) => /litis ?expensas/.test(x) && /pericia|gastos/.test(x));
@@ -347,10 +352,12 @@ function losTestigos(todo: string): string | null {
   return resto.slice(0, fin?.index ?? 1500);
 }
 
-function testigosDeMas(todo: string): string[] {
+function testigosDeMas(texto: string, todo: string): string[] {
   if (!LEY_147.test(todo) || !CON_ALIMENTOS.test(todo)) return [];
   const testigos = losTestigos(todo);
   if (testigos === null) return [];
+  // La demanda por lo demás puede contar que los alimentos van en otra.
+  if (capituloDe(texto, /\bobjeto\b/) && !/aliment/.test(loQuePide(texto))) return [];
   // Con el nombre y el DNI en marcas aparte, el testigo se cuenta una vez.
   const marcas = new Set([...testigos.matchAll(/\[completar: (nombre[^\]]*testigo[^\]]*)\]/g)].map((m) => m[1]));
   const cuantosSon = Math.max(marcas.size, [...testigos.matchAll(/\bd\.?n\.?i\.? ?(?:n\.?[º°] ?)?\d/g)].length);
@@ -368,7 +375,7 @@ export function controlarEscrito(texto: string, { problema, tipo, hoy, egreso, l
     ...distintoDeLaFicha(texto, cliente),
     ...duracionesQueNoCierran(texto).map(avisoDeDuracion),
     ...importesParaRevisar(texto, llanoEntero, hoy),
-    ...(tipo === 'demanda' ? [...pedidosSueltos(texto), ...testigosDeMas(llanoEntero), ...aportesProvinciales(llanoEntero), ...tasaDeLaCompensacion(texto, llanoEntero), ...puntosFlojosDeFamilia(texto)] : []),
+    ...(tipo === 'demanda' ? [...pedidosSueltos(texto), ...testigosDeMas(texto, llanoEntero), ...aportesProvinciales(llanoEntero), ...tasaDeLaCompensacion(texto, llanoEntero), ...puntosFlojosDeFamilia(texto)] : []),
     ...(JUEZ_REPETIDO.test(llanoEntero) ? ['El encabezado nombra al juez dos veces: dejá una sola.'] : []),
   ];
   const normas = pendientesDelTexto(texto).filter((x) => ES_NORMA.test(llano(x)));

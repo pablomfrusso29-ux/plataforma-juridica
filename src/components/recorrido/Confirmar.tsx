@@ -8,7 +8,7 @@ import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
 import { color } from '@/components/tema';
 import { Boton, Campo, Casilla, Selector, TextoSuave } from '@/components/ui';
 import { nombreConFecha } from '@/lib/citas';
-import { LARGO_PEDIDO, llevaExtension, normasDeOtraProvincia, type Eleccion } from '@/lib/como-se-hace';
+import { LARGO_PEDIDO, llevaExtension, normasDeOtraProvincia, type Eleccion, type RepartoDeReclamos } from '@/lib/como-se-hace';
 import { formatoLargo } from '@/lib/fechas';
 import { enContraParaAvisar } from '@/lib/pedido-escrito';
 import { NOMBRE_JURISDICCION, type Jurisdiccion } from '@/lib/portales/portales';
@@ -29,6 +29,7 @@ export function Confirmar({
   consulta,
   delExpediente,
   camino,
+  demandas,
   fuentes,
   hoy,
   liquidacion,
@@ -51,6 +52,8 @@ export function Confirmar({
   /** Si el caso ya tiene expediente, manda la suya. */
   delExpediente: Jurisdiccion | null;
   camino: Camino;
+  /** Si el caso lleva alimentos y algo más, las dos demandas que salen. */
+  demandas: RepartoDeReclamos[] | null;
   fuentes: FuenteProblema[];
   hoy: string;
   /** Solo en la demanda laboral. */
@@ -120,13 +123,38 @@ export function Confirmar({
           />
         </Renglon>
         {reparto ? (
-          <Renglon dato="Reclamos que incluye" valor={reparto.van.join(', ')} nota={reparto.no.length ? `Quedan afuera, para otro escrito: ${reparto.no.join(', ')}.` : 'Van todos en este escrito.'} {...renglon('reclamos')}>
+          <Renglon dato="Reclamos que incluye" valor={reparto.van.join(', ')} nota={demandas ? undefined : reparto.no.length ? `Quedan afuera, para otro escrito: ${reparto.no.join(', ')}.` : 'Van todos en este escrito.'} {...renglon('reclamos')}>
             {(p.reclamos?.lista ?? []).map(({ nombre }) => {
               const va = reparto.van.includes(nombre);
               return <Casilla key={nombre} texto={nombre} marcada={va} onCambio={(v) => (v || reparto.van.length > 1) && onCamino({ ...camino, reclamos: v ? [...reparto.van, nombre] : reparto.van.filter((x) => x !== nombre) })} />;
             })}
             {p.reclamos?.junto ? <TextoSuave>Va junto: {p.reclamos.junto}</TextoSuave> : null}
             {p.reclamos?.aparte ? <TextoSuave>Va aparte: {p.reclamos.aparte}</TextoSuave> : null}
+          </Renglon>
+        ) : null}
+        {demandas ? (
+          <Renglon
+            dato="Cuántas demandas"
+            valor={camino.unoSolo ? 'Una sola, con todo' : demandas.map((d, i) => `${i + 1}. ${d.van.join(', ')}`).join('\n')}
+            nota={
+              camino.unoSolo
+                ? 'Los alimentos no se acumulan a otra pretensión (CCyC, art. 543): el juez puede mandar a separarlos.'
+                : `Los alimentos van aparte porque no se acumulan a otra pretensión (CCyC, art. 543).${demandas[1].van.some((n) => /reembols/i.test(n)) ? ' El reembolso va en la segunda: lo reclama tu cliente por derecho propio (art. 669).' : ''}`
+            }
+            alerta={camino.unoSolo}
+            {...renglon('demandas')}>
+            <Selector
+              etiqueta="¿Cómo las presento?"
+              opciones={[
+                { valor: 'dos', etiqueta: 'Dos demandas: los alimentos aparte' },
+                { valor: 'una', etiqueta: 'Una sola, con todo' },
+              ]}
+              valor={camino.unoSolo ? 'una' : 'dos'}
+              onCambio={(v) => {
+                onCamino({ ...camino, unoSolo: v === 'una' });
+                setAbierto(null);
+              }}
+            />
           </Renglon>
         ) : null}
         {cliente ? <Renglon dato="Para" valor={cliente} /> : null}

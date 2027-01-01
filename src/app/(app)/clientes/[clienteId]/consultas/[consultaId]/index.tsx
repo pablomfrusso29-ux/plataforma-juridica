@@ -53,16 +53,16 @@ import {
   vincularProblemaACaso,
 } from '@/lib/datos';
 import { preguntasPorContestar } from '@/lib/clases-preguntas';
-import { COMO_SIEMPRE, type Eleccion } from '@/lib/como-se-hace';
+import { COMO_SIEMPRE, type Eleccion, type RepartoDeReclamos } from '@/lib/como-se-hace';
 import { cuadroEnCurso } from '@/lib/cuadro';
 import { TITULO_PROVISORIO } from '@/lib/empezar-caso';
 import { fechaDeInstante, formatoCorto, formatoLargo, hoyISO } from '@/lib/fechas';
 import { juntar, vanJuntos } from '@/lib/juntar-problemas';
 import { llevaEscenarios } from '@/lib/escenarios';
-import { estimar, hayElegidos, leerEstimado, queSeEstima, respuestaDelEstimado, textoDeMontos } from '@/lib/estimado';
+import { estimar, hayElegidos, leerEstimado, queSeEstima, respuestaDelEstimado, textoDeMontos, type Monto } from '@/lib/estimado';
 import { leerDeTexto, liquidar, llevaLiquidacion, respuestaDeLiquidacion, textoDeLiquidacion } from '@/lib/liquidacion';
 import { indicacionesDelEscrito } from '@/lib/pedido-escrito';
-import { conReclamos, reclamosDelEscrito } from '@/lib/reclamos';
+import { conReclamos, demandasDelCaso, escritosALaVista, montosDelEscrito, reclamosDe, reclamosDelEscrito } from '@/lib/reclamos';
 import { escritoQueSigue, fechaDelEncabezado } from '@/lib/que-hacer';
 import {
   documentosPendientes,
@@ -257,7 +257,7 @@ export default function RecorridoDelCaso() {
   const faltaDecidir = porDecidir.length > 0 && !!camino && llevaDefensas(p?.estrategia, camino.escrito);
   const escritoId = escritos.find((e) => e.id === escritoElegido)?.id ?? escritos[0]?.id ?? null;
   // A la vista queda lo presentado y el último de cada tipo; los borradores anteriores se despliegan.
-  const aLaVista = escritos.filter((e) => !!e.presentado_el || e.id === escritoId || escritos.find((y) => y.tipo === e.tipo)?.id === e.id);
+  const aLaVista = escritosALaVista(escritos, escritoId);
   const anteriores = escritos.length - aLaVista.length;
   const papeles = leerPapeles(consulta.datos_papeles);
   const analizadoAt = consulta.analizado_at ? Date.parse(consulta.analizado_at) : null;
@@ -357,18 +357,18 @@ export default function RecorridoDelCaso() {
   }
 
   /** Los datos para estimar cuánto se puede pedir, y los montos que eligió el abogado. */
-  function estimadoDe(x: Problema) {
+  function estimadoDe(x: Problema, solo: Monto[] | null = null) {
     const que = queSeEstima(x);
     const guardada = que ? respuestaDelEstimado(x.id, datos?.respuestas) : null;
     const d = guardada ? leerEstimado(guardada.respuesta) : null;
-    return { que, guardada, elegidos: !!d && hayElegidos(d.elegidos), texto: que && d ? textoDeMontos(d, estimar(d, que, { hoy: hoyISO(), inicioJuicio, jurisdiccion: provincia })) : null };
+    return { que, guardada, elegidos: !!d && hayElegidos(d.elegidos), texto: que && d ? textoDeMontos(d, estimar(d, que, { hoy: hoyISO(), inicioJuicio, jurisdiccion: provincia }), solo) : null, reembolso: !!d?.elegidos.reembolso };
   }
   const estimado = (x: Problema) => {
     const { que, guardada } = estimadoDe(x);
     return que && datos?.respuestas ? <Estimado key={`m${x.id}`} problemaId={x.id} casoId={x.caso_id} que={que} guardada={guardada} jurisdiccion={provincia} inicioJuicio={inicioJuicio} recargar={recargar} /> : null;
   };
 
-  const permisoParaRedactar = (x: Problema, tipo: string) => confirmarGasto(gastoDeEscrito(tipo, buscarRedaccion(tipo)?.titulo ?? 'Escrito', x.materia));
+  const permisoParaRedactar = (x: Problema, tipo: string, cuantos = 1) => confirmarGasto(gastoDeEscrito(tipo, buscarRedaccion(tipo)?.titulo ?? 'Escrito', x.materia, cuantos));
 
   async function redactar(x: Problema, pedido: { tipo: string; paso: string | null; eleccion: Eleccion }) {
     const { cuenta } = liquidacionDe(x);
@@ -378,10 +378,27 @@ export default function RecorridoDelCaso() {
       lado: x.lado ?? 'particular',
       paso: pedido.paso,
       indicaciones: indicacionesDelEscrito(x, pedido.tipo, pedido.eleccion, datos?.escritos.filter((e) => e.problema_id === x.id)),
-      liquidacion: pedido.tipo !== 'demanda' ? null : cuenta ? textoDeLiquidacion(cuenta) : estimadoDe(x).texto,
+      liquidacion: pedido.tipo !== 'demanda' ? null : cuenta ? textoDeLiquidacion(cuenta) : estimadoDe(x, montosDelEscrito(pedido.eleccion.reclamos)).texto,
     });
     setEscritoElegido(id);
     await recargar();
+  }
+
+  /** Las dos demandas de un caso con alimentos, o null si sale un solo escrito. */
+  const demandas = p && camino ? demandasDelCaso(p, camino, hoy, estimadoDe(p).reembolso) : null;
+  const salen = camino?.unoSolo ? null : demandas;
+
+  async function redactarElCamino(x: Problema, c: Camino) {
+    const pedido = (reclamos: RepartoDeReclamos | null) => redactar(x, { tipo: c.escrito, paso: c.paso, eleccion: conReclamos(eleccion, reclamos) });
+    if (!salen) return pedido(reclamosDelEscrito(x, c, hoy));
+    // La de alimentos se pide última: es la que queda abierta.
+    const [alimentos, otros] = salen;
+    await pedido(otros);
+    try {
+      await pedido(alimentos);
+    } catch (e) {
+      throw new Error(`Ya se está redactando la demanda de ${otros.van.join(', ')}, pero la de alimentos no salió: pedila dejando solo ese reclamo. ${e instanceof Error ? e.message : ''}`.trim());
+    }
   }
 
   // Sin la migración no hay cuadros y no se ofrece.
@@ -717,6 +734,7 @@ export default function RecorridoDelCaso() {
               consulta={consulta}
               delExpediente={datos.delExpediente}
               camino={camino}
+              demandas={demandas}
               fuentes={datos.fuentes.filter((f) => f.problema_id === p.id)}
               hoy={hoy}
               liquidacion={llevaLiquidacion(p) && camino.escrito === 'demanda' ? (liquidacionDe(p).cuenta ? 'cargada' : 'falta') : null}
@@ -775,6 +793,7 @@ export default function RecorridoDelCaso() {
                   <Pressable key={e.id} accessibilityRole="tab" aria-selected={activo} onPress={() => setEscritoElegido(e.id)} style={[estilos.opcion, activo && estilos.opcionActiva, { maxWidth: ancha ? 420 : '100%' }]}>
                     <Text numberOfLines={2} style={[estilos.opcionTexto, activo && { color: color.primario, fontWeight: '700' }]}>
                       {e.presentado_el ? `Presentado ${formatoCorto(e.presentado_el)}` : `Borrador ${formatoCorto(fechaDeInstante(e.created_at))}`} · {e.titulo}
+                      {e.titulo === buscarRedaccion(e.tipo)?.titulo && reclamosDe(e).length ? `: ${reclamosDe(e).join(', ')}` : ''}
                     </Text>
                   </Pressable>
                 );
@@ -861,11 +880,11 @@ export default function RecorridoDelCaso() {
               : listo && p
                 ? confirmado && camino
                   ? {
-                      titulo: 'Redactar',
+                      titulo: salen ? 'Redactar las dos demandas' : 'Redactar',
                       nota: faltaDecidir ? 'Decidí arriba si planteás la defensa que admite deber algo.' : `${sinDecidir ? `${sinDecidir === 1 ? 'Queda 1 punto' : `Quedan ${sinDecidir} puntos`} sin decidir: ${sinDecidir === 1 ? 'va marcado' : 'van marcados'} en el escrito. ` : ''}Tarda de uno a cuatro minutos.`,
                       deshabilitado: !redaccion || actualizando || faltaDecidir,
                       onPress: async () => {
-                        if (await permisoParaRedactar(p, camino.escrito)) await avanzar(() => redactar(p, { tipo: camino.escrito, paso: camino.paso, eleccion: conReclamos(eleccion, reclamosDelEscrito(p, camino, hoy)) }), () => irAPaso(5));
+                        if (await permisoParaRedactar(p, camino.escrito, salen?.length)) await avanzar(() => redactarElCamino(p, camino), () => irAPaso(5));
                       },
                     }
                   : redaccion && camino
