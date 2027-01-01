@@ -54,7 +54,7 @@ import { partirRespuesta, unirRespuesta } from '../../../supabase/functions/_sha
 import { HojaEnVivo, type ParteDeLaHoja } from './HojaEnVivo';
 import { Bloque, DeFondo, Girando, Plata, Plegado, Pregunta, Renglon, estilos, useLetra } from './piezas';
 
-const creditos = (n: number) => `Usa ${n} ${n === 1 ? 'crédito' : 'créditos'}.`;
+const creditos = (n: number) => `Usa ${n.toLocaleString('es-AR')} ${n === 1 ? 'crédito' : 'créditos'}.`;
 const numeroDe = (t: string) => Number(t.replace(/\D/g, '')) || null;
 const mensajeDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

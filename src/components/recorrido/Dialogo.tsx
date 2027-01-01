@@ -73,6 +73,7 @@ export function Charla({
   punto,
   onQuitarPunto,
   lugar,
+  comoQueda,
   antesDeHablar,
   onAplicar,
   onDatos,
@@ -90,6 +91,8 @@ export function Charla({
   onQuitarPunto?: () => void;
   /** Qué parte cambia, para el título de cada cambio. */
   lugar?: (c: Cambio) => string | null;
+  /** El cambio con las citas cortas y los datos ya puestos, igual a como va a quedar. */
+  comoQueda?: (c: Cambio) => Cambio;
   /** Guarda lo corregido a mano, para que la IA lea lo mismo que está a la vista. */
   antesDeHablar?: () => Promise<void>;
   /** Hace o deshace los cambios y devuelve los que no se pudieron. */
@@ -200,6 +203,7 @@ export function Charla({
             cortado={m.estado === 'pensando' && !pensando}
             ocupado={ocupado}
             lugar={lugar}
+            comoQueda={comoQueda}
             onVerFallo={(f) => {
               if (!onVerFallo?.(f.id) && f.url) Linking.openURL(f.url).catch(() => setError('No se pudo abrir el fallo.'));
             }}
@@ -292,6 +296,7 @@ function Turno({
   cortado,
   ocupado,
   lugar,
+  comoQueda,
   onVerFallo,
   onAceptar,
   onDeshacer,
@@ -304,6 +309,7 @@ function Turno({
   cortado: boolean;
   ocupado: boolean;
   lugar?: (c: Cambio) => string | null;
+  comoQueda?: (c: Cambio) => Cambio;
   onVerFallo: (f: MensajeDialogo['fallos'][number]) => void;
   onAceptar: (indices: number[]) => void;
   onDeshacer: (indice: number) => void;
@@ -314,6 +320,13 @@ function Turno({
 }) {
   const [olvidado, setOlvidado] = useState(false);
   const pendientes = m.cambios.flatMap((_, i) => (m.decisiones[String(i)] ? [] : [i]));
+  const todosJuntos =
+    pendientes.length > 1 ? (
+      <View style={estilos.fila}>
+        <Boton titulo={pendientes.length === m.cambios.length ? `Aceptar los ${pendientes.length}` : `Aceptar los ${pendientes.length} que faltan`} chico deshabilitado={ocupado} onPress={() => onAceptar(pendientes)} />
+        <Boton titulo="Descartar todos" variante="suave" chico deshabilitado={ocupado} onPress={() => onDescartar(pendientes)} />
+      </View>
+    ) : null;
   return (
     <View style={{ gap: 10 }}>
       <View style={{ alignSelf: 'flex-end', maxWidth: '92%', padding: 12, borderRadius: radio.medio, borderBottomRightRadius: 4, backgroundColor: color.primarioSuave, gap: 2 }}>
@@ -362,10 +375,12 @@ function Turno({
         </View>
       ) : null}
 
+      {/* Con muchos, abajo de todo no se encuentra. */}
+      {pendientes.length > A_LA_VISTA ? todosJuntos : null}
       {m.cambios.map((c, i) => (
         <CambioPropuesto
           key={i}
-          c={c}
+          c={m.decisiones[String(i)] ? c : (comoQueda?.(c) ?? c)}
           numero={i + 1}
           titulo={lugar?.(c) ?? null}
           decision={m.decisiones[String(i)]}
@@ -375,12 +390,7 @@ function Turno({
           onVolver={() => (m.decisiones[String(i)] === 'aceptado' ? onDeshacer(i) : onReconsiderar(i))}
         />
       ))}
-      {pendientes.length > 1 ? (
-        <View style={estilos.fila}>
-          <Boton titulo={pendientes.length === m.cambios.length ? `Aceptar los ${pendientes.length}` : `Aceptar los ${pendientes.length} que faltan`} chico deshabilitado={ocupado} onPress={() => onAceptar(pendientes)} />
-          <Boton titulo="Descartar todos" variante="suave" chico deshabilitado={ocupado} onPress={() => onDescartar(pendientes)} />
-        </View>
-      ) : null}
+      {todosJuntos}
 
       {m.respuestas_ids.length > 0 && !olvidado ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6 }}>

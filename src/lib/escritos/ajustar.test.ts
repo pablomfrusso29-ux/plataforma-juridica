@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { conReglasDelAjuste, esAjuste } from '../../../supabase/functions/_shared/ajuste';
 import { avisosDeLoCompletado, ayudaDelDato, paraAjustar, pedidoALaVista, pedidoDeAjuste } from './ajustar';
+import { puntuarListas } from '../citas-cortas';
 import { conDato } from './datos-guardados';
 
 // Datos inventados.
@@ -48,12 +49,29 @@ test('las reglas van solo con el ajuste', () => {
   const pedido = pedidoDeAjuste(['- hecho: algo']);
   assert.ok(esAjuste(pedido));
   assert.match(conReglasDelAjuste(pedido), /No cambies los montos/);
+  // Lo que falló en la primera prueba con la IA real.
+  for (const x of [/hacía crecer/, /no se vuelve a preguntar/, /art\. 663/, /la parte de la casa/, /con qué pagó/, /arts\. 548 y 669/]) assert.match(conReglasDelAjuste(pedido), x);
   assert.equal(conReglasDelAjuste('Sacá el punto 3.'), 'Sacá el punto 3.');
 });
 
 test('aclara de qué momento es el dato y avisa si es facturación', () => {
   assert.match(ayudaDelDato('edad del demandado al iniciar la unión')!, /no lo de hoy/);
   assert.equal(ayudaDelDato('escuela a la que asiste el hijo'), null);
-  assert.equal(avisosDeLoCompletado(datos).length, 1);
+  assert.equal(avisosDeLoCompletado(datos, '').length, 1);
   for (const v of ['ganancia', 'es ganancia, no facturación']) assert.deepEqual(avisosDeLoCompletado(conDato({}, 'si ese ingreso es facturación o ganancia', v)), []);
+});
+
+test('sin mediación, avisa desde cuándo se pide la cuota', () => {
+  const sin = conDato({}, 'si se hizo la mediación, cuándo se presentó el formulario y cómo terminó', 'no se hizo');
+  assert.match(avisosDeLoCompletado(sin, 'Pido que la cuota rija desde la demanda.')[0], /art\. 592/);
+  assert.deepEqual(avisosDeLoCompletado(sin, 'Pido una compensación.'), []);
+  assert.deepEqual(avisosDeLoCompletado(sin, 'La cuota rija desde la demanda o el formulario (Ley 147, art. 592).'), []);
+  assert.deepEqual(avisosDeLoCompletado(conDato({}, 'si se hizo la mediación, cuándo se presentó el formulario y cómo terminó', 'se hizo el 3 de mayo, sin acuerdo'), 'La cuota desde la demanda.'), []);
+});
+
+test('la lista de incisos termina en punto', () => {
+  const t = 'Pido:\na) uno;\nb) dos;\n\n4. Testigos:\na) Uno.\nb) Dos.\nc) Tres.';
+  assert.equal(puntuarListas(t), t.replace('dos;', 'dos.'));
+  assert.equal(puntuarListas('a) uno;\nb) dos.\nc) tres.\nFin;'), 'a) uno;\nb) dos;\nc) tres.\nFin;');
+  assert.equal(puntuarListas('a) uno;\nb) dos.\na) otra lista.'), 'a) uno;\nb) dos.\na) otra lista.');
 });
