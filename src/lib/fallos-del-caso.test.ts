@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cuestionesValidas, extractoDe, LUGARES_DE_FALLOS, LUGARES_PARA_REVISAR, paginaDelTema, partesDelPasaje, reclamosValidos, repartirPorCuestion, repartirSeleccion, seleccionValida, sinElegir, topesDeFallos, type FalloHallado } from '../../supabase/functions/_shared/fallos';
+import { cuestionesValidas, extractoDe, juntarSelecciones, LUGARES_DE_FALLOS, LUGARES_PARA_REVISAR, paginaDelTema, partesDelPasaje, reclamosValidos, repartirPorCuestion, repartirSeleccion, seleccionValida, sinElegir, topesDeFallos, type FalloHallado } from '../../supabase/functions/_shared/fallos';
 
 const f = (fallo_id: string, grupo: FalloHallado['grupo'], puntaje: number, resumen: string | null = null) => ({ fallo_id, grupo, puntaje, resumen });
 const ids = (x: { fallo: FalloHallado }[]) => x.map((y) => y.fallo.fallo_id);
@@ -146,4 +146,10 @@ test('abre el fallo en la página que trata el tema, y en ninguna si no lo nombr
   const hojas = [{ texto: 'Autos y vistos.' }, { texto: 'La unión convivencial cesó.' }, { texto: 'El cese de la unión\nconvivencial y la compensación económica.' }];
   assert.equal(paginaDelTema(hojas, ['compensación económica', 'unión convivencial']), hojas[2]);
   assert.equal(paginaDelTema(hojas, ['horas extras']), null);
+});
+
+test('junta lo elegido en la lista de la provincia y en la de afuera, de a uno por vez', () => {
+  const de = (a_favor: string[], en_contra: string[] = []) => [{ a_favor, en_contra }];
+  assert.deepEqual(juntarSelecciones([de(['tdf1', 'tdf2']), de(['mza1'], ['cba1'])], 1), [{ a_favor: ['tdf1', 'mza1', 'tdf2'], en_contra: ['cba1'] }]);
+  assert.deepEqual(juntarSelecciones([de(['tdf1'])], 1), de(['tdf1']));
 });

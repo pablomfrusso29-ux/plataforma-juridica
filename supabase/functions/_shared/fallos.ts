@@ -173,6 +173,12 @@ export function seleccionValida(x: unknown, ids: string[], cuestiones: number): 
   return salida;
 }
 
+/** Junta lo elegido en varias listas: uno de cada una por vez, empezando por la primera. */
+export function juntarSelecciones(listas: Seleccion[][], cuestiones: number): Seleccion[] {
+  const alternar = (xs: string[][]) => Array.from({ length: Math.max(0, ...xs.map((x) => x.length)) }, (_, i) => xs.flatMap((x) => x[i] ?? [])).flat();
+  return Array.from({ length: cuestiones }, (_, i) => ({ a_favor: alternar(listas.map((l) => l[i].a_favor)), en_contra: alternar(listas.map((l) => l[i].en_contra)) }));
+}
+
 /**
  * Reparte los lugares entre los que eligió la IA: el mejor a favor de cada
  * cuestión, después el que más complica en cada una, y así. No completa con

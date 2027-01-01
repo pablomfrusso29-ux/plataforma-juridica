@@ -92,7 +92,7 @@ import { defensasDelCaso, ordenarDefensas } from '../_shared/defensas.ts';
 import { leerReclamos, reclamosDelPaso, type ReclamosDelProblema } from '../_shared/reclamos.ts';
 import { comoTermino, comoVenia } from '../_shared/biblioteca-en-la-charla.ts';
 import { avisosDelControl, type Cubierta, type Falta, loQueFalta, mismoReclamo } from '../_shared/control-de-reclamos.ts';
-import { cuestionesValidas, extractoDe, type FalloDeReclamo, LUGARES_DE_FALLOS, LUGARES_PARA_REVISAR, LUGARES_POR_VOZ, paginaDelTema, partesDelPasaje, reclamosValidos, repartirPorCuestion, repartirSeleccion, seleccionValida, sinElegir, topesDeFallos, type Cuestion, type ParteDeFallo } from '../_shared/fallos.ts';
+import { cuestionesValidas, extractoDe, type FalloDeReclamo, juntarSelecciones, LUGARES_DE_FALLOS, LUGARES_PARA_REVISAR, LUGARES_POR_VOZ, paginaDelTema, partesDelPasaje, reclamosValidos, repartirPorCuestion, repartirSeleccion, seleccionValida, sinElegir, topesDeFallos, type Cuestion, type ParteDeFallo, type Seleccion } from '../_shared/fallos.ts';
 import { fueLeida, SIN_LEER } from '../_shared/fuente-leida.ts';
 import { normasDeBase, topeDeArticulos } from '../_shared/normas-de-base.ts';
 import { type Comentario, comentarioLeido, ESQUEMA_COMENTARIO, INSTRUCCIONES_COMENTARIO, type LecturaDeComentario, paginaImpresa, pedidoDeComentarios } from '../_shared/comentarios-ccyc.ts';
@@ -3313,7 +3313,19 @@ Un fallo puede servir para más de una cuestión. Las listas no se completan: co
  * Si falla o no elige ninguno devuelve null y se reparten por puntaje.
  */
 async function revisarFallos(ctx: Contexto, problema: string, reclamos: string[], cuestiones: Cuestion[], hallados: ParaRevisar[], previos: string[], leer = topesDeFallos(reclamos.length).leer) {
-  if (hallados.length === 0) return null;
+  const esLocal = (h: ParaRevisar) => h.fallo.grupo === 'local';
+  // Dos listas: en una sola y larga, los de la provincia, que suelen venir sin resumen, se pasaban por alto.
+  const listas = [hallados.filter(esLocal), hallados.filter((h) => !esLocal(h))].filter((x) => x.length);
+  const leidas = (await Promise.all(listas.map((x) => revisarLista(ctx, problema, reclamos, cuestiones, x)))).filter((x) => x !== null);
+  if (!leidas.length) return null;
+  const seleccion = juntarSelecciones(leidas, cuestiones.length);
+  console.log('fallos revisados', ctx.problemaId, listas.map((x) => x.length).join('+'), '|', seleccion.map((s) => `${s.a_favor.length}/${s.en_contra.length}`).join(' '));
+  const elegidos = repartirSeleccion(previos, hallados.map((h) => h.fallo), seleccion, leer);
+  const aFavor = new Set(seleccion.flatMap((x) => x.a_favor));
+  return elegidos.length ? elegidos.map((e) => ({ ...e, lado: aFavor.has(e.fallo.fallo_id) ? ('a_favor' as const) : ('en_contra' as const) })) : null;
+}
+
+async function revisarLista(ctx: Contexto, problema: string, reclamos: string[], cuestiones: Cuestion[], hallados: ParaRevisar[]): Promise<Seleccion[] | null> {
   try {
     const ids = hallados.map((h) => h.fallo.fallo_id);
     const [desenlaces, temasAnotados] = await Promise.all([desenlacesDe(ctx.admin, ids), temasDe(ctx.admin, hallados.filter((h) => !h.fallo.resumen).map((h) => h.fallo.fallo_id))]);
@@ -3370,11 +3382,7 @@ async function revisarFallos(ctx: Contexto, problema: string, reclamos: string[]
       { signal: AbortSignal.timeout(MS_PARA_REVISAR_FALLOS), maxRetries: 0 },
     );
     await consumo(ctx, r);
-    const seleccion = seleccionValida(salidaCompleta<{ cuestiones: unknown }>(r).cuestiones, ids, cuestiones.length);
-    console.log('fallos revisados', ctx.problemaId, seleccion.map((s) => `${s.a_favor.length}/${s.en_contra.length}`).join(' '));
-    const elegidos = repartirSeleccion(previos, hallados.map((h) => h.fallo), seleccion, leer);
-    const aFavor = new Set(seleccion.flatMap((x) => x.a_favor));
-    return elegidos.length ? elegidos.map((e) => ({ ...e, lado: aFavor.has(e.fallo.fallo_id) ? ('a_favor' as const) : ('en_contra' as const) })) : null;
+    return seleccionValida(salidaCompleta<{ cuestiones: unknown }>(r).cuestiones, ids, cuestiones.length);
   } catch (e) {
     console.error('revisar fallos', e instanceof Error ? e.message : e);
     return null;

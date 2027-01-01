@@ -51,7 +51,7 @@ export function avisosDelControl(d: { reclamos: string[]; cubiertas: Cubierta[];
     const fallos = d.cubiertas.filter((c) => c.clase === 'Fallos' && esDe(c, reclamo));
     return [
       ...(suyas.length ? [`${reclamo}: no encontré ${enLista(suyas.map((x) => COMO_SE_DICE[x]))} en la Biblioteca.${suyas.includes('plazo') ? ' Confirmá si le corre alguno.' : ''}`] : []),
-      ...(d.provincia && fallos.length && !fallos.some((c) => c.local !== false) ? [`${reclamo}: no encontré fallos de ${d.provincia}. Los que ves son de la Nación o de otras provincias.`] : []),
+      ...(d.provincia && fallos.length && !fallos.some((c) => c.local !== false) ? [`${reclamo}: no encontré fallos de ${d.provincia} que decidan ese punto. Los que ves son de la Nación o de otras provincias.`] : []),
     ];
   });
 }

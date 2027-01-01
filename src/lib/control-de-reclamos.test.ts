@@ -20,7 +20,7 @@ test('avisa lo que falta y si los fallos son todos de afuera, y calla si está c
   const completo = [fuente('Normativa', 'a_favor', ['Despido']), fuente('Fallos', 'a_favor', ['Despido'], false), fuente('Fallos', 'en_contra', ['Despido'], false)];
   const d = { reclamos: ['Despido', 'Horas extras'], cubiertas: [...completo, fuente('Normativa', 'a_favor', ['Horas extras'])], conPlazo: ['Despido'] };
   assert.deepEqual(avisosDelControl({ ...d, provincia: 'Tierra del Fuego' }), [
-    'Despido: no encontré fallos de Tierra del Fuego. Los que ves son de la Nación o de otras provincias.',
+    'Despido: no encontré fallos de Tierra del Fuego que decidan ese punto. Los que ves son de la Nación o de otras provincias.',
     'Horas extras: no encontré un fallo a favor, un fallo en contra ni un plazo para reclamarlo en la Biblioteca. Confirmá si le corre alguno.',
   ]);
   assert.deepEqual(avisosDelControl({ reclamos: ['Despido'], cubiertas: completo.map((c) => ({ ...c, local: true })), conPlazo: ['Despido'], provincia: 'Mendoza' }), []);
@@ -56,7 +56,7 @@ test('un artículo nombrado una sola vez por un solo fallo no alcanza', () => {
 
 test('avisa los artículos que no están en la Biblioteca', () => {
   const a = (norma: string, numero: string) => ({ norma, numero, fallos: 2, veces: 3 });
-  assert.deepEqual(avisoDeArticulosQueFaltan([a('ley-nac-25323', '1'), a('ley-nac-25323', '2')]), ['Los fallos elegidos aplican los arts. 1, 2 de la ley 25.323, y en la Biblioteca no están.']);
+  assert.deepEqual(avisoDeArticulosQueFaltan([a('ley-nac-25323', '2'), a('ley-nac-25323', '1')]), ['Los fallos elegidos aplican normas que no están en la Biblioteca: ley 25.323 (arts. 1, 2). Fijate si siguen vigentes antes de usarlas.']);
 });
 
 test('reconoce el fallo citado por su expediente, y en Tierra del Fuego también por la carátula', () => {
@@ -68,6 +68,6 @@ test('reconoce el fallo citado por su expediente, y en Tierra del Fuego también
   assert.ok(coincideCaratula('A., B. C. c/ D., E. s/ Alimentos', '(cfr. A., B. C. C/ D., E.)'));
 });
 
-test('los de la Corte por tomo y página, si los citan dos fallos', () => {
-  assert.deepEqual(fallosDeLaCorte(['CSJN, "Fallos": 274:113; 280:3201', 'Fallos: 274:113']), ['274:113']);
+test('los de la Corte por tomo y página, si los citan dos fallos y no son de fórmula', () => {
+  assert.deepEqual(fallosDeLaCorte(['CSJN, "Fallos": 330:1989; 300:10; 258:304', 'Fallos: 330:1989; 258:304']), ['330:1989']);
 });

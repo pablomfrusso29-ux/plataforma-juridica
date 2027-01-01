@@ -84,13 +84,14 @@ export const NO_FUNDA_EL_RECLAMO = /honorari|arancel|procesal|procedimiento|tasa
 
 const nombreDeNorma = (id: string) => (id === 'ccyc' ? 'Código Civil y Comercial' : `ley ${id.replace(/^ley-[a-z]+-/, '').replace(/(\d)(?=(\d{3})+$)/g, '$1.')}`);
 
-/** Los que no están cargados, agrupados por norma y pocos: son para buscarlos afuera. */
+/** Los que aplican varios fallos y no están cargados, en un solo renglón: son para buscarlos afuera. */
 export function avisoDeArticulosQueFaltan(faltan: Aplicado[], maximo = 3): string[] {
-  const normas = [...new Set(faltan.filter((a) => a.fallos > 1).map((a) => a.norma))].slice(0, maximo);
-  return normas.map((n) => {
-    const suyos = faltan.filter((a) => a.norma === n && a.fallos > 1).slice(0, 4);
-    return `Los fallos elegidos aplican ${suyos.length > 1 ? 'los arts.' : 'el art.'} ${suyos.map((a) => a.numero).join(', ')} de ${n === 'ccyc' ? 'el ' : 'la '}${nombreDeNorma(n)}, y en la Biblioteca no ${suyos.length > 1 ? 'están' : 'está'}.`.replace('de el ', 'del ');
+  const varios = faltan.filter((a) => a.fallos > 1);
+  const normas = [...new Set(varios.map((a) => a.norma))].slice(0, maximo).map((n) => {
+    const numeros = varios.filter((a) => a.norma === n).map((a) => a.numero).sort((a, b) => a.localeCompare(b, 'es', { numeric: true })).slice(0, 4);
+    return `${nombreDeNorma(n)} (${numeros.length > 1 ? 'arts.' : 'art.'} ${numeros.join(', ')})`;
   });
+  return normas.length ? [`Los fallos elegidos aplican normas que no están en la Biblioteca: ${normas.join('; ')}. Fijate si siguen vigentes antes de usarlas.`] : [];
 }
 
 // --- Fallos ---------------------------------------------------------------------
@@ -126,11 +127,14 @@ export function coincideCaratula(caratula: string, contexto: string): boolean {
   return iniciales.length === 4 && ` ${alrededor.join(' ')} `.includes(` ${iniciales.join(' ')} `);
 }
 
+/** Se citan en casi toda sentencia para decir que el juez no tiene que tratar cada argumento: no aportan nada al reclamo. */
+const DE_FORMULA = new Set(['258:304', '262:222', '265:301', '272:225', '274:113', '276:132', '280:320', '280:3201', '291:390', '297:140', '301:602']);
+
 /** Los de la Corte citados por tomo y página que nombran por lo menos dos fallos. */
 export function fallosDeLaCorte(textos: string[]): string[] {
   const cuenta = new Map<string, number>();
   for (const t of textos)
     for (const c of new Set([...corrido(t).matchAll(/\bfallos?["”»]?:? ?["“«]?((?:\d{3}: ?\d{1,4}(?:[,;y ]+)?)+)/gi)].flatMap((m) => [...m[1].matchAll(/(\d{3}): ?(\d{1,4})/g)].map((x) => `${x[1]}:${x[2]}`))))
       cuenta.set(c, (cuenta.get(c) ?? 0) + 1);
-  return [...cuenta].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).map(([c]) => c);
+  return [...cuenta].filter(([c, n]) => n > 1 && !DE_FORMULA.has(c)).sort((a, b) => b[1] - a[1]).map(([c]) => c);
 }
