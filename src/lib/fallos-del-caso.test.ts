@@ -117,7 +117,11 @@ test('varios reclamos: las cuestiones se alternan y el corte no deja afuera al �
 test('los topes de fallos crecen con los reclamos y con uno solo quedan como estaban', () => {
   assert.deepEqual(topesDeFallos(1), { cuestiones: 8, leer: 20, mostrar: 10 });
   assert.ok(topesDeFallos(3).leer > topesDeFallos(2).leer && topesDeFallos(3).mostrar > topesDeFallos(2).mostrar);
-  assert.deepEqual(reclamosValidos([' Horas  extras ', 'horas extras', '', null, 'Daño; moral']), ['Horas extras', 'Daño moral']);
+  const r = (nombre: unknown, voces: unknown = []) => ({ nombre, voces });
+  assert.deepEqual(reclamosValidos([r(' Horas  extras ', [7, 7, 99, 8]), r('horas extras'), r(''), null, r('Daño; moral', 'nada')], new Set([7, 8])), [
+    { nombre: 'Horas extras', voces: [7, 8] },
+    { nombre: 'Daño moral', voces: [] },
+  ]);
 });
 
 test('para revisar: muchos de la provincia no dejan sin lugar a los de otras, ni al revés', () => {

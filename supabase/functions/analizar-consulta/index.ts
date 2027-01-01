@@ -91,7 +91,7 @@ import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdi
 import { defensasDelCaso, ordenarDefensas } from '../_shared/defensas.ts';
 import { leerReclamos, reclamosDelPaso, type ReclamosDelProblema } from '../_shared/reclamos.ts';
 import { comoTermino, comoVenia } from '../_shared/biblioteca-en-la-charla.ts';
-import { cuestionesValidas, extractoDe, type FalloDeReclamo, LUGARES_DE_FALLOS, LUGARES_PARA_REVISAR, partesDelPasaje, reclamosSinFallos, reclamosValidos, repartirPorCuestion, repartirSeleccion, seleccionValida, topesDeFallos, type Cuestion, type ParteDeFallo } from '../_shared/fallos.ts';
+import { cuestionesValidas, extractoDe, type FalloDeReclamo, LUGARES_DE_FALLOS, LUGARES_PARA_REVISAR, LUGARES_POR_VOZ, partesDelPasaje, reclamosSinFallos, reclamosValidos, repartirPorCuestion, repartirSeleccion, seleccionValida, topesDeFallos, type Cuestion, type ParteDeFallo } from '../_shared/fallos.ts';
 import { fueLeida, SIN_LEER } from '../_shared/fuente-leida.ts';
 import { type Comentario, comentarioLeido, ESQUEMA_COMENTARIO, INSTRUCCIONES_COMENTARIO, type LecturaDeComentario, paginaImpresa, pedidoDeComentarios } from '../_shared/comentarios-ccyc.ts';
 import { MODELO_DE_ESCRITOS } from '../_shared/modelo-de-escritos.ts';
@@ -1980,7 +1980,7 @@ Te paso un problema jurídico y la lista cerrada de voces del tesauro del estudi
 - voces: de 2 a 5 ids de la lista que mejor describan el problema. Solo ids que estén en la lista; nunca inventes voces.
 - ccyc: números de artículos del Código Civil y Comercial de la Nación que probablemente apliquen (hasta 10). El servidor trae el texto oficial de cada uno y después se decide si aplica; si la materia no es civil o comercial, devolvé la lista vacía.
 - busqueda: de 3 a 8 palabras clave para buscar en la biblioteca.
-- reclamos: cada cosa que pide el cliente (o que le reclaman) y que tiene sus propios requisitos, su prueba o su plazo, con un nombre de una a cuatro palabras («Alimentos», «Horas extras», «Daño moral»). Los rubros que salen de un mismo hecho y se prueban igual son un solo reclamo. Si hay uno solo, uno; hasta 6.
+- reclamos: cada cosa que pide el cliente (o que le reclaman) y que tiene sus propios requisitos, su prueba o su plazo, con un nombre de una a cuatro palabras («Alimentos», «Horas extras», «Daño moral»). Los rubros que salen de un mismo hecho y se prueban igual son un solo reclamo. Si hay uno solo, uno; hasta 6. Para cada uno: nombre y voces, de 1 a 3 ids de la misma lista que digan de qué es ese reclamo y lo distingan de los otros, primero la más propia; no pongas voces procesales. Con ellas se buscan fallos que tratan lo mismo con otras palabras.
 - cuestiones: para buscar fallos de cada una por separado. Con un solo reclamo, de 4 a 8. Con varios, de 3 a 4 de cada uno, sin dejar ninguno afuera y hasta 12 en total: el punto de fondo que decide ese reclamo, lo que oponga la otra parte y su plazo. No juntes dos reclamos en una cuestión. Son los puntos que tendría que resolver un tribunal: cada defensa que puede plantear el cliente (o cada fundamento de su reclamo), cada rubro o punto que se discute y lo que probablemente oponga la otra parte. Si hay un plazo para recurrir o demandar, también qué pasa si venció. Si te paso las defensas del análisis anterior, que cada una quede cubierta. Primero las que más pesan. Para cada una:
   - reclamo: el número del reclamo al que corresponde, contando desde 1 en la lista de reclamos.
   - cuestion: qué se discute, en menos de diez palabras (por ejemplo «Si el plazo fijo es válido sin causa escrita»).
@@ -2738,7 +2738,15 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
             voces: { type: 'array', items: { type: 'integer' } },
             ccyc: { type: 'array', items: { type: 'integer' } },
             busqueda: { type: 'string' },
-            reclamos: { type: 'array', items: { type: 'string' } },
+            reclamos: {
+              type: 'array',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['nombre', 'voces'],
+                properties: { nombre: { type: 'string' }, voces: { type: 'array', items: { type: 'integer' } } },
+              },
+            },
             cuestiones: {
               type: 'array',
               items: {
@@ -2769,11 +2777,12 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
   });
   await consumo(ctx, r1);
   if (r1.stop_reason === 'refusal') throw new Rechazo(alRechazar(ctx, 'La IA no pudo analizar este problema.'));
-  const s1 = salidaCompleta<{ voces: number[]; ccyc: number[]; busqueda: string; reclamos: string[]; cuestiones: Cuestion[]; rama: string[]; regimenes: string[] }>(r1);
+  const s1 = salidaCompleta<{ voces: number[]; ccyc: number[]; busqueda: string; reclamos: unknown; cuestiones: Cuestion[]; rama: string[]; regimenes: string[] }>(r1);
   const { regimenes } = s1;
-  const reclamos = reclamosValidos(s1.reclamos);
-  const cuestiones = cuestionesValidas(s1.cuestiones, topesDeFallos(reclamos.length).cuestiones, reclamos.length);
   const validas = new Set(listaVoces.map((v) => v.id));
+  const conVoces = reclamosValidos(s1.reclamos, validas);
+  const reclamos = conVoces.map((r) => r.nombre);
+  const cuestiones = cuestionesValidas(s1.cuestiones, topesDeFallos(reclamos.length).cuestiones, reclamos.length);
   const vozIds = [...new Set(s1.voces.filter((id) => validas.has(id)))].slice(0, 5);
   await admin.from('problema_voces').delete().eq('problema_id', problemaId).eq('origen', 'ia');
   if (vozIds.length > 0) {
@@ -2921,7 +2930,7 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
     if (faltan.length) console.warn('ccyc sin texto', faltan.join(','));
   }
 
-  candidatas.push(...(await candidatasDeFallos(ctx, problema, reclamos, cuestiones, s1.rama, vozIds, await fallosYaElegidos(admin, problemaId))));
+  candidatas.push(...(await candidatasDeFallos(ctx, problema, conVoces, cuestiones, s1.rama, vozIds, await fallosYaElegidos(admin, problemaId))));
 
   // Biblioteca personal del abogado (con enlace).
   const { data: propias } = await admin
@@ -3031,13 +3040,15 @@ function deDonde(jurisdiccion: string | null, ajenos: string[]): Pick<FilaFallo,
 async function candidatasDeFallos(
   ctx: Contexto,
   problema: string,
-  reclamos: string[],
+  conVoces: { nombre: string; voces: number[] }[],
   cuestiones: Cuestion[],
   rama: string[],
   voces: number[],
   previos: FilaFallo[],
 ): Promise<Candidata[]> {
   const { admin } = ctx;
+  const reclamos = conVoces.map((r) => r.nombre);
+  const publicos = (filas: unknown) => ((filas ?? []) as FilaFallo[]).filter((f) => f.url && !esDelTribunalDeCuentas(f.url));
   const buscar = async (c: Cuestion): Promise<FilaFallo[]> => {
     const { data, error } = await admin.rpc('buscar_fallos_por_cuestion', {
       p_usuario: ctx.userId,
@@ -3049,13 +3060,33 @@ async function candidatasDeFallos(
       por_grupo: FALLOS_POR_GRUPO,
     });
     if (error) console.error('buscar_fallos_por_cuestion', c.cuestion, error.message);
-    return ((data ?? []) as FilaFallo[]).filter((f) => f.url && !esDelTribunalDeCuentas(f.url));
+    return publicos(data);
   };
   // De a dos: todas juntas se demoran entre sí y el servidor corta las que pasan los 8 segundos.
   const halladas: FilaFallo[][] = [];
   for (let i = 0; i < cuestiones.length; i += 2) halladas.push(...(await Promise.all(cuestiones.slice(i, i + 2).map(buscar))));
   const yaEstaban = previos.map((f) => f.fallo_id);
-  const paraRevisar = repartirPorCuestion(yaEstaban, halladas, { ...LUGARES_PARA_REVISAR, total: LUGARES_PARA_REVISAR.total + yaEstaban.length });
+  // Los que no dicen las palabras buscadas pero comparten una voz con un reclamo. La voz abre la puerta; si sirven lo decide la IA.
+  const deCadaReclamo = (i: number) => cuestiones.flatMap((c, n) => ((c.reclamo ?? 1) - 1 === i ? [n] : []));
+  const conPalabras = [...new Set([...yaEstaban, ...halladas.flat().map((f) => f.fallo_id)])];
+  const porVoz = await Promise.all(
+    conVoces.map(async (r, i): Promise<FilaFallo[]> => {
+      if (!r.voces.length) return [];
+      const { data, error } = await admin.rpc('buscar_fallos_por_voz', {
+        p_usuario: ctx.userId,
+        p_problema_id: ctx.problemaId,
+        voces: r.voces,
+        palabras: [r.nombre, ...deCadaReclamo(i).flatMap((n) => [...cuestiones[n].expresiones, cuestiones[n].palabras])].join(' '),
+        excluir: conPalabras,
+        por_grupo: LUGARES_POR_VOZ.porCuestion,
+      });
+      if (error) console.error('buscar_fallos_por_voz', r.nombre, error.message);
+      return publicos(data);
+    }),
+  );
+  const sumados = repartirPorCuestion([], porVoz, LUGARES_POR_VOZ).map((e) => ({ fallo: e.fallo, para: [] as number[], de_reclamos: e.para }));
+  const porPalabras = repartirPorCuestion(yaEstaban, halladas, { ...LUGARES_PARA_REVISAR, total: LUGARES_PARA_REVISAR.total - sumados.length + yaEstaban.length });
+  const paraRevisar: ParaRevisar[] = [...porPalabras, ...sumados.map((e) => ({ ...e, temas: e.de_reclamos.flatMap(deCadaReclamo) }))];
   const elegidos = (await revisarFallos(ctx, problema, reclamos, cuestiones, paraRevisar, yaEstaban)) ?? repartirPorCuestion(yaEstaban, halladas, { ...LUGARES_DE_FALLOS, total: topesDeFallos(reclamos.length).leer }).map((e) => ({ ...e, lado: undefined }));
   const cuestionesDe = new Map(elegidos.map((e) => [e.fallo.fallo_id, e.para]));
   const ladoDe = new Map(elegidos.map((e) => [e.fallo.fallo_id, e.lado]));
@@ -3064,6 +3095,7 @@ async function candidatasDeFallos(
   const ids = [...new Set(filas.map((f) => f.fallo_id))];
   // Para saber después si un fallo no llegó o si la IA no lo eligió. Son solo números de la Biblioteca.
   console.log('fallos candidatos', ctx.problemaId, halladas.map((x) => x.length).join('+'), `de ${paraRevisar.length}:`, ids.join(' '));
+  console.log('fallos por voz', ctx.problemaId, porVoz.map((x) => x.length).join('+'), 'elegidos para leer:', sumados.map((e) => e.fallo.fallo_id).filter((id) => ids.includes(id)).join(' ') || 'ninguno');
   const fichas = await fichasDe(admin, ids);
   const desenlaces = await desenlacesDe(admin, ids.filter((id) => !fichas.has(id)));
   const salida: Candidata[] = [];
@@ -3138,6 +3170,9 @@ async function candidatasDeFallos(
   return salida;
 }
 
+/** «temas»: de qué cuestiones buscar el tramo, si el fallo no apareció en ninguna. */
+type ParaRevisar = { fallo: FilaFallo; para: number[]; de_reclamos?: number[]; temas?: number[] };
+
 const INSTRUCCIONES_REVISAR_FALLOS = `Sos asistente de un estudio jurídico argentino. Te paso el problema de un cliente, las cuestiones que se discuten y una lista numerada de fallos, cada uno con su resumen, qué venía decidido, un tramo de su texto y cómo terminó. Decidí cuáles vale la pena leer completos.
 
 Para cada cuestión devolvé su número y dos listas de fallos, en orden, hasta 4 en cada una:
@@ -3150,6 +3185,7 @@ Buscá a propósito los que están a favor, aunque sean menos: un fallo donde al
 «Cómo terminó» puede decir solo «confirma» o «rechaza el recurso»: para saber quién ganó, mirá qué venía decidido y quién recurrió.
 Preferí los que tratan esa misma cuestión con hechos parecidos. Dejá afuera los de otra materia y los que nombran el tema sin decidirlo.
 El orden de cada lista: primero los de la jurisdicción del caso que deciden el punto y después los demás. Entre los de otra jurisdicción ninguno obliga, así que pesa más el parecido de los hechos con los del cliente que la jerarquía del tribunal: uno de primera instancia donde alguien en la misma situación ganó va antes que uno de un superior tribunal con hechos distintos. A igual parecido, el del tribunal más alto y el más nuevo. Que ya haya uno de la jurisdicción del caso no es motivo para dejar afuera uno de otra con hechos parecidos.
+Los que dicen «Comparte voces» pueden tratar el mismo punto con otras palabras, o no tener nada que ver: miralos igual que a los demás y ubicalos en la cuestión que deciden, si deciden alguna.
 Ningún reclamo puede quedar sin fallos si en la lista hay alguno que decide uno de sus puntos.
 Un fallo puede servir para más de una cuestión. Las listas no se completan: con uno bueno alcanza, y si no hay ninguno van vacías. Cada fallo de más se lee entero y se paga.`;
 
@@ -3158,16 +3194,16 @@ Un fallo puede servir para más de una cuestión. Las listas no se completan: co
  * Las palabras no dicen para quién sirve un fallo: esto lo mira la IA más barata.
  * Si falla o no elige ninguno devuelve null y se reparten por puntaje.
  */
-async function revisarFallos(ctx: Contexto, problema: string, reclamos: string[], cuestiones: Cuestion[], hallados: { fallo: FilaFallo; para: number[] }[], previos: string[]) {
+async function revisarFallos(ctx: Contexto, problema: string, reclamos: string[], cuestiones: Cuestion[], hallados: ParaRevisar[], previos: string[]) {
   if (hallados.length === 0) return null;
   try {
     const ids = hallados.map((h) => h.fallo.fallo_id);
     const desenlaces = await desenlacesDe(ctx.admin, ids);
-    const lista = hallados.map(({ fallo: f, para }, i) =>
+    const lista = hallados.map(({ fallo: f, para, temas, de_reclamos }, i) =>
       [
-        `[${i + 1}] ${f.tribunal}, ${f.fecha ?? 'sin fecha'}. ${f.caratula}${f.grupo === 'otra' ? ' (otra jurisdicción)' : f.grupo === 'nacion' ? ' (Nación)' : ' (jurisdicción del caso)'}. Apareció en: ${para.map((n) => n + 1).join(', ')}.`,
+        `[${i + 1}] ${f.tribunal}, ${f.fecha ?? 'sin fecha'}. ${f.caratula}${f.grupo === 'otra' ? ' (otra jurisdicción)' : f.grupo === 'nacion' ? ' (Nación)' : ' (jurisdicción del caso)'}. ${de_reclamos ? `Comparte voces con el reclamo: ${de_reclamos.map((n) => reclamos[n]).join('; ')}` : `Apareció en: ${para.map((n) => n + 1).join(', ')}`}.`,
         f.resumen && `Resumen: ${recortar(f.resumen, LARGO_PARA_REVISAR.resumen)}`,
-        `Texto: ${extractoDe(f.texto, para.flatMap((n) => cuestiones[n].expresiones), LARGO_PARA_REVISAR.extracto)}`,
+        `Texto: ${extractoDe(f.texto, (temas ?? para).flatMap((n) => cuestiones[n].expresiones), LARGO_PARA_REVISAR.extracto)}`,
         desenlaces.get(f.fallo_id)?.antes && `Qué venía decidido: ${recortar(desenlaces.get(f.fallo_id)!.antes, LARGO_PARA_REVISAR.antes)}`,
         desenlaces.get(f.fallo_id)?.final && `Cómo terminó: ${recortar(desenlaces.get(f.fallo_id)!.final, LARGO_PARA_REVISAR.desenlace)}`,
       ]

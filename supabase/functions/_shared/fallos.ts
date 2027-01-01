@@ -40,12 +40,15 @@ export function topesDeFallos(reclamos: number): { cuestiones: number; leer: num
   return { cuestiones: 12, leer: 30, mostrar: 15 };
 }
 
-/** Los nombres de los reclamos del problema, sin repetir. */
-export function reclamosValidos(x: unknown, maximo = 6): string[] {
+/** Los reclamos del problema, sin repetir el nombre, con las voces del tesauro que dicen de qué es cada uno. */
+export function reclamosValidos(x: unknown, voces: Set<number>, maximo = 6): { nombre: string; voces: number[] }[] {
   const vistos = new Set<string>();
   return (Array.isArray(x) ? x : [])
-    .map((r) => limpio(String(r ?? '')).replace(/[;«»]/g, '').slice(0, 50).trim())
-    .filter((r) => r && !vistos.has(r.toLocaleLowerCase('es')) && !!vistos.add(r.toLocaleLowerCase('es')))
+    .map((r) => ({
+      nombre: limpio(String(r?.nombre ?? '')).replace(/[;«»]/g, '').slice(0, 50).trim(),
+      voces: [...new Set((Array.isArray(r?.voces) ? r.voces : []).map(Number))].filter((n): n is number => voces.has(n as number)).slice(0, 3),
+    }))
+    .filter(({ nombre: n }) => n && !vistos.has(n.toLocaleLowerCase('es')) && !!vistos.add(n.toLocaleLowerCase('es')))
     .slice(0, maximo);
 }
 
@@ -141,6 +144,12 @@ export function repartirPorCuestion<F extends FalloHallado>(
 
 /** De cuántos fallos se elige: la IA más barata mira el resumen y el final de cada uno. */
 export const LUGARES_PARA_REVISAR: Lugares = { total: 96, porCuestion: 12, locales: 5, nacion: 2, minimo: 0.6, alternados: true };
+
+/**
+ * De esos, los que se guardan para los que no tienen las palabras buscadas pero
+ * comparten una voz con un reclamo. Son pocos: la voz suele ser sugerida.
+ */
+export const LUGARES_POR_VOZ: Lugares = { total: 18, porCuestion: 6, locales: 3, nacion: 1, minimo: 0, alternados: true };
 
 /** Los que sirven para una cuestión, del más útil al menos útil. */
 export type Seleccion = { a_favor: string[]; en_contra: string[] };
