@@ -30,6 +30,7 @@ import { avisosDelCuadro, bloqueDelCuadro, fuenteDelCuadro, sacarMarcas, type Ca
 import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
 import { bloqueDeEstrategia, reclamosDelEscrito } from '../_shared/estrategia-del-escrito.ts';
 import { avisoDeNormasDeBase, bloqueDeNormasDeBase, normasDeBase, type NormaDeBase } from '../_shared/normas-de-base.ts';
+import { bloqueDeFamilia } from '../_shared/demanda-de-familia.ts';
 import { bloqueDeDefensas, llevaDefensas } from '../_shared/defensas.ts';
 import { MODELO_DE_ESCRITOS } from '../_shared/modelo-de-escritos.ts';
 import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
@@ -718,13 +719,14 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const reclamos = reclamosDelEscrito(e.indicaciones);
     const reclama = reclamos?.join('\n') ?? [p.titulo, p.pretension, e.paso].filter(Boolean).join('\n');
     const conTasa = llevaTasa({ tipo: e.tipo, jurisdiccion, materia: p.materia ?? '', reclama });
-    const deBase = normasDeBase({
+    const reclamo = {
       tipo: e.tipo,
       materia: p.materia ?? '',
       reclama,
       hechos: p.hechos ?? '',
       ccyc: elegidas.flatMap((f) => (/^ccyc:\d+$/.test(f.clave ?? '') ? [Number(f.fuente_id)] : [])),
-    });
+    };
+    const deBase = normasDeBase(reclamo);
     const vigencias = await vigenciasDe(admin, elegidas.flatMap((f) => (f.clase === 'Normativa' && f.fuente_id ? [f.fuente_id] : [])));
     const lista: Fuente[] = [...elegidas.map((f) => ({ ...f, vigencia: vigencias.get(f.fuente_id ?? '') })), ...(await articulosDeGuia(admin, guias, deConvenio, e.tipo, jurisdiccion, conTasa ? ARTICULOS_DE_TASA : [], new Set(fuentes.map((f) => f.fuente_id)))), ...(await articulosDeBase(admin, deBase, new Set(fuentes.map((f) => f.clave))))];
     const ultima = Math.max(0, ...fuentes.map((f) => f.orden ?? 0));
@@ -766,6 +768,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
         const i = lista.findIndex((f) => f.clave === `ccyc:${n}`);
         return i < 0 ? null : `[[F${i + 1}]]`;
       }),
+      bloqueDeFamilia(reclamo),
       conTasa && BLOQUE_DE_TASA,
       tipo.reglas && `<reglas_de_este_escrito>\n${tipo.reglas}\n</reglas_de_este_escrito>`,
       indicaciones && `<indicaciones_del_abogado>\n${indicaciones}\n</indicaciones_del_abogado>`,

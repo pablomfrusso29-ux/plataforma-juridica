@@ -33,15 +33,11 @@ const MEDIDAS = 'Son las medidas provisionales, también antes de la demanda si 
 const COMPETENCIA = 'Decí en la demanda por qué es competente el juez, con esta norma y el hecho que la cumple.';
 const DE_COMPETENCIA = [716, 717, 718, 719];
 
-/**
- * Las de cada reclamo del escrito. `reclama` es lo que se pide y `hechos`, lo que
- * pasó: que haya un hijo o que hubo una unión surge de los hechos, pero no es
- * por sí solo un reclamo. En el análisis entran también las que le sirven al
- * abogado para explicar qué no se puede pedir.
- */
-export function normasDeBase({ tipo, materia, reclama, hechos, ccyc }: { tipo: string; materia: string; reclama: string; hechos: string; ccyc: number[] }): NormaDeBase[] {
-  // «Compensación» o «alimentos» también se dicen en lo laboral o en lo comercial.
-  if ((tipo !== 'demanda' && tipo !== 'analisis') || !/famili|aliment|convivenc|divorci|matrimoni/.test(llano(materia))) return [];
+export type Reclamo = { tipo: string; materia: string; reclama: string; hechos: string; ccyc: number[] };
+
+/** Qué se pide en un caso de familia; null si es de otra materia: «compensación» o «alimentos» también se dicen en lo laboral. */
+export function queReclama({ materia, reclama, hechos, ccyc }: Omit<Reclamo, 'tipo'>) {
+  if (!/famili|aliment|convivenc|divorci|matrimoni/.test(llano(materia))) return null;
   const pide = llano(reclama);
   const todo = `${llano(materia)}\n${pide}\n${llano(hechos)}`;
   const cita = (desde: number, hasta: number) => ccyc.some((n) => n >= desde && n <= hasta);
@@ -54,6 +50,20 @@ export function normasDeBase({ tipo, materia, reclama, hechos, ccyc }: { tipo: s
   const compensacion = /\bcompensacion(es)?\b/.test(pide) && (union || matrimonio);
   const cuidado = /\bcuidado (personal|del? |compartido)|\bregimen de (comunicacion|visitas)\b/.test(pide);
   const divorcio = /\bdivorcio\b/.test(pide);
+  return { pide, union, matrimonio, hijo, alimentos, vivienda, compensacion, cuidado, divorcio };
+}
+
+/**
+ * Las de cada reclamo del escrito. `reclama` es lo que se pide y `hechos`, lo que
+ * pasó: que haya un hijo o que hubo una unión surge de los hechos, pero no es
+ * por sí solo un reclamo. En el análisis entran también las que le sirven al
+ * abogado para explicar qué no se puede pedir.
+ */
+export function normasDeBase(caso: Reclamo): NormaDeBase[] {
+  const { tipo } = caso;
+  const q = tipo === 'demanda' || tipo === 'analisis' ? queReclama(caso) : null;
+  if (!q) return [];
+  const { union, matrimonio, hijo, alimentos, vivienda, compensacion, cuidado, divorcio } = q;
   const delHijo = (alimentos && hijo) || cuidado;
 
   const salida = [
