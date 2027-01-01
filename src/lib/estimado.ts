@@ -3,6 +3,7 @@
 // cada una con su fuente, y el monto lo elige el abogado. El método lo aprobó
 // Pablo el 1/1/2027: si se cambia, hay que volver a pasarlo por su revisión.
 // Lo que no se puede calcular dice qué dato falta: no se inventa.
+import { CANASTA, comidaDeMas } from './canasta';
 import { PREGUNTA_ESTIMADO, RUBROS } from '../../supabase/functions/_shared/estimado';
 import { leerReclamos } from '../../supabase/functions/_shared/reclamos';
 
@@ -53,8 +54,6 @@ export const ESTIMADO_VACIO: DatosEstimado = {
 
 // --- Valores publicados ------------------------------------------------------------
 
-/** Canasta de crianza del INDEC: bienes, servicios y cuidado. Para el Gran Buenos Aires y hasta los 12 años. */
-const CANASTA = { mes: 'noviembre de 2026', desde: '2026-11-01', tramos: [[0, 602_230], [3, 716_786], [5, 608_989], [12, 765_721]] as [number, number][] };
 /** Salario mínimo por mes: Resolución 4/2026 del Consejo del Salario. Los importes se tomaron de la prensa. */
 const SALARIO_MINIMO: [string, number][] = [['2026-12', 406_400], ['2027-01', 414_200], ['2027-02', 422_000], ['2027-03', 429_600], ['2027-04', 437_000]];
 /** Recargo por zona desfavorable, como en el caso que cuenta el fallo 113066 de la Cámara de Tierra del Fuego. */
@@ -288,6 +287,8 @@ export function avisosDeMontos(d: DatosEstimado, m: Elegidos, e: Estimado): stri
   if (m.cuota && d.ingreso_otro && m.cuota > d.ingreso_otro * 0.4) avisos.push('La cuota supera el 40% de lo que gana la otra parte: no se encontró un fallo que llegue a tanto.');
   const canasta = suma(d.edades.map(canastaDe));
   if (m.cuota && canasta && d.trabaja !== 'sueldo' && m.cuota > canasta) avisos.push(`La cuota supera la canasta de crianza entera (${pesos(canasta)}, ${CANASTA.mes}): vas a tener que probar los gastos rubro por rubro.`);
+  const comida = d.edades.length ? comidaDeMas(d.rubros.gasto_comida ?? 0, canasta) : null;
+  if (comida) avisos.push(comida);
   for (const x of e.estimaciones) {
     if (x.monto !== 'reembolso' && x.monto !== 'compensacion') continue;
     if (x.rango && (m[x.monto] ?? 0) > x.rango[1]) avisos.push(x.monto === 'reembolso' ? 'El reembolso supera lo que le toca a la otra parte por todo el período.' : 'La compensación supera las dos referencias: vas a tener que explicar la cuenta en la demanda.');
@@ -453,7 +454,7 @@ export const montosSinElegir = (d: DatosEstimado, e: Estimado, solo: Monto[] | n
 function detalleParaLaDemanda(d: DatosEstimado): string {
   const falta = sinDetallar(d);
   const rubros = RUBROS.flatMap((r) => (d.rubros[r.clave] ? `${r.nombre.toLowerCase()}, ${pesos(d.rubros[r.clave]!)}` : []));
-  return `Lo que se gasta por mes en los hijos, para contarlo en los hechos (no es un pedido): ${rubros.join('; ')}${falta ? `; sin detallar, ${pesos(falta)} [completar: detalle del resto del gasto mensual]` : ''}. En total, ${pesos(d.gastos ?? 0)}.`;
+  return `Lo que se gasta por mes en los hijos, para contarlo en los hechos (no es un pedido): ${rubros.join('; ')}${falta ? `; sin detallar, ${pesos(falta)} [completar: detalle del resto del gasto mensual]` : ''}. En total, ${pesos(d.gastos ?? 0)}.${!falta && !d.rubros.gasto_vivienda ? ' No incluye la vivienda ni los servicios.' : ''}`;
 }
 
 /** Los montos que eligió el abogado, como los recibe quien redacta la demanda. */

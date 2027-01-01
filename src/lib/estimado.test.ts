@@ -200,3 +200,11 @@ test('los rubros reparten el total cargado, no se le suman', () => {
   assert.deepEqual(totalDelMes(600_000, rubros), { total: 640_000, falta: 0, sobra: 40_000 });
   assert.deepEqual(totalDelMes(0, rubros), { total: 640_000, falta: 0, sobra: 0 });
 });
+
+test('con todos los rubros cargados se sabe si el gasto incluye la vivienda', () => {
+  const t = (rubros: DatosEstimado['rubros'], gastos: number) => { const d = elegir({ ...caso, gastos, rubros }); return textoDeMontos(d, estimar(d, TODO, c))!; };
+  assert.match(t({ gasto_comida: 300_000, gasto_salud: 100_000 }, 400_000), /No incluye la vivienda/);
+  assert.doesNotMatch(t({ gasto_comida: 300_000, gasto_vivienda: 100_000 }, 400_000), /No incluye la vivienda/);
+  // Falta detallar una parte: puede ser la vivienda.
+  assert.doesNotMatch(t({ gasto_comida: 300_000 }, 400_000), /No incluye la vivienda/);
+});
