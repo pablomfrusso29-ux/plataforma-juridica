@@ -7,7 +7,7 @@ import { paraImprimir } from '../imprimir';
 import { escritoHtml } from './rellenar';
 import { documentoWord, nombreArchivo } from './word';
 
-export const descargarWord = (titulo: string, sumilla: string, cuerpo: string) => descargarDocumento(titulo, documentoWord(sumilla, cuerpo));
+export const descargarWord = (titulo: string, sumilla: string, cuerpo: string, alPie = false) => descargarDocumento(titulo, documentoWord(sumilla, cuerpo, alPie));
 
 export async function descargarDocumento(titulo: string, documento: Document): Promise<void> {
   const blob = await Packer.toBlob(documento);

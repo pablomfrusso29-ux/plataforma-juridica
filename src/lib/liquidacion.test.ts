@@ -131,3 +131,14 @@ test('el texto lleva cada norma y el total', () => {
   const t = textoDeLiquidacion(liquidar(caso, HOY)!);
   assert.ok(t.includes('$9.840.000 (LCT, art. 245)') && /Total: \$/.test(t) && t.length < 6000, t);
 });
+
+test('lo que se suele sumar va con su monto, fuera del total', () => {
+  const d = { ...LIQUIDACION_VACIA, ingreso: '2019-03-11', egreso: '2026-12-04', registrado: 1_450_000, sin_registrar: 400_000, pagado: 900_000, horas_dia: 9, horas_sabado: 5, horas_sabado_tarde: 1 };
+  const l = liquidar(d, '2027-01-01')!;
+  assert.equal(l.total, 24_517_102.14);
+  const aparte = l.avisos.filter((x) => x.includes('No está sumado al total')).join('\n');
+  // 3.700.000, 1.665.000 y 2.775.000 sobre 12; y 1 h × 100 semanas × 9.250 × 50%.
+  for (const m of ['$308.333,33', '$138.750 ', '$231.250 ', '$462.500 ']) assert.ok(aparte.includes(m), `${m}\n${aparte}`);
+  // Sin preaviso omitido ni horas extra no hay nada para sumar.
+  assert.ok(!liquidar({ ...d, preaviso: true, horas_dia: 8, horas_sabado: 0, horas_sabado_tarde: 0 }, '2027-01-01')!.avisos.some((x) => x.includes('No está sumado')));
+});

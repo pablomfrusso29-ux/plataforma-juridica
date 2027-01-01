@@ -7,6 +7,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { paraImprimir } from '../imprimir';
 import { APODERADO, CON_PATROCINIO, PODER_PRESENTADO, presentacionSugerida } from './bloques';
 import { admiteApoderado, MODELOS } from './modelos';
+import { separarFallos } from './citas-al-pie';
 import { escritoHtml, esTitulo, rellenar } from './rellenar';
 import { documentoWord } from './word';
 
@@ -74,4 +75,24 @@ test('al imprimir, la hoja no deja margen para lo que agrega el navegador', () =
   // Sin esto, Chrome no repite las franjas a partir de la segunda página.
   assert.equal(h.match(/group;break-inside:avoid/g)?.length, 2);
   assert.match(h, /Cuesta \$&amp; y \$1\./);
+});
+
+const FALLO = 'Cámara Uno de Ejemplo, sentencia del 1/2/2020, "ACTOR A C/ DEMANDADO B P/ D. Y P. (ACC. DE TRÁNSITO)", expte. 10, p. 8';
+
+test('los datos del fallo van al pie y las normas quedan en el texto', () => {
+  const p = `La Cámara hizo lugar (${FALLO}) al reclamo (LCT, art. 245), con costas ("ACTOR A C/ DEMANDADO B P/ D. Y P. (ACC.…", ya citado, p. 9). Sigue.`;
+  const t = separarFallos(p);
+  assert.equal(t.map((x) => x.texto).join('|'), 'La Cámara hizo lugar| al reclamo (LCT, art. 245), con costas.| Sigue.');
+  assert.deepEqual(t.map((x) => x.nota), [`${FALLO}.`, '"ACTOR A C/ DEMANDADO B P/ D. Y P. (ACC.…", ya citado, p. 9.', undefined]);
+  // Un expediente cargado con paréntesis de más.
+  assert.equal(separarFallos(`Así se resolvió (${FALLO.replace('expte. 10', 'expte. 10-8( (')}), y sigue.`)[0].texto, 'Así se resolvió,');
+  for (const igual of ['Pido (a) y (b', 'El "sobre" (según la encargada, "pasá a buscarlo").', '', '(Ley 147, art. 644)']) assert.deepEqual(separarFallos(igual), [{ texto: igual }]);
+});
+
+test('el Word pone las notas solo si se piden', async () => {
+  const de = async (alPie?: boolean) => unzipSync(new Uint8Array(await Packer.toBuffer(documentoWord('', `Se hizo lugar (${FALLO}).`, alPie))));
+  const con = await de(true);
+  assert.match(strFromU8(con['word/document.xml']), /footnoteReference w:id="1"/);
+  assert.ok(!strFromU8(con['word/document.xml']).includes('expte. 10') && strFromU8(con['word/footnotes.xml']).includes('expte. 10'));
+  assert.ok(strFromU8((await de())['word/document.xml']).includes('expte. 10'));
 });

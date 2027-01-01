@@ -14,7 +14,7 @@ async function compartir(uri: string, mimeType: string, uti: string) {
   await Sharing.shareAsync(uri, { mimeType, UTI: uti, dialogTitle: 'Guardar o enviar el escrito' });
 }
 
-export const descargarWord = (titulo: string, sumilla: string, cuerpo: string) => descargarDocumento(titulo, documentoWord(sumilla, cuerpo));
+export const descargarWord = (titulo: string, sumilla: string, cuerpo: string, alPie = false) => descargarDocumento(titulo, documentoWord(sumilla, cuerpo, alPie));
 
 export async function descargarDocumento(titulo: string, documento: Document): Promise<void> {
   const base64 = await Packer.toBase64String(documento);
