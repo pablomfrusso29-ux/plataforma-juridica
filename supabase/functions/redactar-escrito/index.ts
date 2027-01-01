@@ -1,9 +1,10 @@
 // Función del servidor: redacta los escritos del recorrido en cinco pasos.
 //
-//   { problema_id, accion: 'redactar', tipo, lado, paso?, indicaciones?, liquidacion? }
+//   { problema_id, accion: 'redactar', tipo, lado, paso?, indicaciones?, liquidacion?, tanda? }
 //     Redacta el proyecto con los hechos, las fuentes del análisis, la guía de
 //     la materia y el texto de sus artículos. Las normas de la guía que cita se
 //     suman a las fuentes del problema. La liquidación viene calculada por la app.
+//     `tanda`: 'primera' o 'segunda' si se piden dos demandas juntas (_shared/tanda.ts).
 //   { escrito_id, accion: 'redactar_seguir', desde }
 //     Sigue un escrito que no entró en una corrida.
 //   { problema_id, accion: 'datos_escenarios' }
@@ -44,6 +45,8 @@ import { ARTICULOS_DE_TASA, BLOQUE_DE_TASA, llevaTasa } from '../_shared/tasa.ts
 import { bloqueDeRecibidos } from '../_shared/papeles.ts';
 import { documentosParaRedactar } from '../_shared/lectura.ts';
 import { fueLeida } from '../_shared/fuente-leida.ts';
+import { armarPedido, esperaDeLaTanda, leerTanda, type Parte, type Tanda } from '../_shared/tanda.ts';
+import { entradaConCache } from '../_shared/uso-con-cache.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
 
 const MODELO_DATOS = 'claude-haiku-5-5';
@@ -532,6 +535,8 @@ type Fuente = {
   articulo?: ArticuloBiblioteca;
   /** Lo mismo, si es del Código Civil y Comercial. */
   ccyc?: ArticuloCcyc;
+  /** Está solo por lo que pide este escrito: en otro del mismo caso puede no ir. */
+  propio?: boolean;
 };
 
 type ArticuloCcyc = { articulo: number; epigrafe: string | null; texto: string; fuente_url: string | null };
@@ -551,6 +556,7 @@ async function jurisdiccionDelProblema(admin: SupabaseClient, problemaId: string
 /** Artículos de la guía que no están entre las fuentes ni los descartó el abogado. */
 async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], deConvenio: string[], tipo: string, jurisdiccion: string, deTasa: string[], deCautelar: string[], yaEstan: Set<string | null>): Promise<Fuente[]> {
   const delTipo = deTodoJuicio(tipo, jurisdiccion);
+  const siempre = new Set([...guias.flatMap((g) => g.articulos), ...delTipo, ...deConvenio]);
   const ids = [...new Set([...guias.flatMap((g) => g.articulos), ...delTipo, ...deConvenio, ...deTasa, ...deCautelar])].filter((id) => !yaEstan.has(id));
   if (!ids.length) return [];
   const { data, error } = await admin
@@ -571,13 +577,16 @@ async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], deConvenio:
         titulo,
         pagina: null,
         pasaje: null,
-        por_que: delTipo.includes(a.id) ? 'Va en todo juicio.' : deTasa.includes(a.id) ? 'Dice qué reclamo paga tasa de justicia y cuál no.' : deCautelar.includes(a.id) ? 'Es de las medidas cautelares o de la acumulación de reclamos.' : deConvenio.includes(a.id) ? 'Es del convenio colectivo que nombra el caso o de un acuerdo que lo completa.' : 'La indica la guía de la materia.',
+        por_que: delTipo.includes(a.id) ? 'Va en todo juicio.' : !siempre.has(a.id) && deTasa.includes(a.id) ? 'Dice qué reclamo paga tasa de justicia y cuál no.' : !siempre.has(a.id) && deCautelar.includes(a.id) ? 'Es de las medidas cautelares o de la acumulación de reclamos.' : deConvenio.includes(a.id) ? 'Es del convenio colectivo que nombra el caso o de un acuerdo que lo completa.' : 'La indica la guía de la materia.',
         posicion: 'neutra',
         regla: recortar(a.texto_vigente, LARGO_ARTICULO),
         vigencia: notaDeVigencia(a),
         articulo: a,
+        propio: !siempre.has(a.id),
       };
-    });
+    })
+    // Al final, para que los demás lleven el mismo número en todos los escritos del caso.
+    .sort((a, b) => Number(a.propio) - Number(b.propio));
 }
 
 /** En qué página resuelve cada fallo y qué dice ahí. Si no se puede leer, el escrito sale igual. */
@@ -621,6 +630,7 @@ async function articulosDeBase(admin: SupabaseClient, normas: NormaDeBase[], yaE
       regla: null,
       texto: a.texto,
       ccyc: a,
+      propio: true,
     }));
 }
 
@@ -704,7 +714,7 @@ async function cuadroDelProblema(admin: SupabaseClient, problemaId: string, tipo
   return (data as { cuadro: Cuadro; cambios: CambiosDelCuadro } | null) ?? null;
 }
 
-async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: string, userId: string, token: string, sigue = false, yaCompletado = false) {
+async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: string, userId: string, token: string, sigue = false, yaCompletado = false, tanda: Tanda = null) {
   const fallar = (mensaje: string) =>
     admin.from('problema_escritos').update({ estado: 'error', error: mensaje, texto: null, faltantes: [], fuentes_ids: [] }).eq('id', escritoId);
   let uso: Uso | null = null;
@@ -764,68 +774,73 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const plazo = p.plazo_sugerido as { motivo: string | null; de_fondo?: unknown } | null;
     const liquidacion = CON_LIQUIDACION.exec(e.indicaciones ?? '')?.[1];
     const indicaciones = (e.indicaciones ?? '').replace(CON_LIQUIDACION, '').trim();
-    const contenido = [
-      `Tipo de escrito: ${tipo.titulo}. Estructura sugerida: ${tipo.estructura}`,
-      `El cliente es ${e.lado === 'administracion' ? 'la administración (el organismo público)' : `el particular (${consulta?.clientes?.tipo === 'empresa' ? 'una empresa' : 'una persona'})`}.`,
-      `Problema: ${p.titulo}`,
-      p.materia && `Materia: ${p.materia}`,
-      p.contraparte && `Contraparte: ${p.contraparte}`,
-      p.hechos && `Hechos: ${p.hechos}`,
-      p.pretension && `Lo que pide el cliente: ${p.pretension}`,
-      p.por_que_camino && `Camino: ${p.por_que_camino}`,
-      p.plazos && `Plazos mencionados: ${p.plazos}`,
-      plazo?.motivo && `Plazo según el tablero: ${plazo.motivo}`,
-      fondoParaLaIA(plazo?.de_fondo),
-      consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`,
-      `Fecha de hoy: ${String(e.created_at).slice(0, 10)}`,
-      bloqueDeVencimientos(vencimientos),
-      bloqueDeJurisdiccion(jurisdiccion),
-      bloqueDeJuzgado(jurisdiccion, e.tipo, `${p.materia ?? ''} ${p.titulo}`),
+    const renglones = lista.map(
+      (f, i) =>
+        `[F${i + 1}] (${f.clase}, ${f.posicion}) ${citaEnEscrito(f)}${f.vigencia ? `\n${f.vigencia}` : ''}\nPor qué aplica: ${f.por_que}${f.pasaje ? `\nPasaje verificado: «${f.pasaje}»` : ''}${f.resuelto ? `\nCómo terminó (p. ${f.resuelto.pagina}): «${f.resuelto.texto}»` : ''}${(f.regla || f.texto) && !f.pasaje ? `\nQué dice: ${recortar(f.regla || f.texto, f.regla && !f.articulo ? 600 : f.clave?.startsWith('ccyc:') ? LARGO_CCYC : LARGO_ARTICULO)}` : ''}`,
+    );
+    const enFuentes = (xs: string[]) => xs.length > 0 && `<fuentes>\n${xs.join('\n\n')}\n</fuentes>`;
+    const comunes = tanda ? lista.filter((f) => !f.propio).length : renglones.length;
+    const comun = (texto: Parte['texto']): Parte => ({ texto, comun: true });
+    const propio = (texto: Parte['texto']): Parte => ({ texto });
+    const partes: Parte[] = [
+      propio(`Tipo de escrito: ${tipo.titulo}. Estructura sugerida: ${tipo.estructura}`),
+      comun(`El cliente es ${e.lado === 'administracion' ? 'la administración (el organismo público)' : `el particular (${consulta?.clientes?.tipo === 'empresa' ? 'una empresa' : 'una persona'})`}.`),
+      comun(`Problema: ${p.titulo}`),
+      comun(p.materia && `Materia: ${p.materia}`),
+      comun(p.contraparte && `Contraparte: ${p.contraparte}`),
+      comun(p.hechos && `Hechos: ${p.hechos}`),
+      comun(p.pretension && `Lo que pide el cliente: ${p.pretension}`),
+      comun(p.por_que_camino && `Camino: ${p.por_que_camino}`),
+      comun(p.plazos && `Plazos mencionados: ${p.plazos}`),
+      comun(plazo?.motivo && `Plazo según el tablero: ${plazo.motivo}`),
+      comun(fondoParaLaIA(plazo?.de_fondo)),
+      comun(consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`),
+      comun(`Fecha de hoy: ${String(e.created_at).slice(0, 10)}`),
+      comun(bloqueDeVencimientos(vencimientos)),
+      comun(bloqueDeJurisdiccion(jurisdiccion)),
+      comun(bloqueDeJuzgado(jurisdiccion, e.tipo, `${p.materia ?? ''} ${p.titulo}`)),
       // Al contestar, los datos para calcular el reclamo no van: sería hacerle la cuenta al actor.
-      bloqueDeRespuestas(e.tipo === 'contestacion-demanda' ? respuestas.filter((r) => r.pregunta !== 'Datos para la liquidación').filter((r) => r.pregunta !== PREGUNTA_ESTIMADO) : respuestas),
-      bloqueDeRevision(revision),
-      bloqueDeRecibidos(p.documentos_recibidos as string[] | null),
-      e.paso && `Paso de la estrategia: ${e.paso}`,
-      bloqueDeEstrategia(p.estrategia, p.decisiones as Record<string, string> | null, e.tipo, tipo.estructura, reclamos),
-      bloqueDeDecisiones(p.estrategia, p.decisiones as Record<string, string> | null),
-      llevaDefensas(p.estrategia, e.tipo) && bloqueDeDefensas(p.estrategia, p.decisiones as Record<string, string> | null),
-      cuadro &&
+      comun(bloqueDeRespuestas(e.tipo === 'contestacion-demanda' ? respuestas.filter((r) => r.pregunta !== 'Datos para la liquidación').filter((r) => r.pregunta !== PREGUNTA_ESTIMADO) : respuestas)),
+      comun(bloqueDeRevision(revision)),
+      comun(bloqueDeRecibidos(p.documentos_recibidos as string[] | null)),
+      propio(e.paso && `Paso de la estrategia: ${e.paso}`),
+      propio(bloqueDeEstrategia(p.estrategia, p.decisiones as Record<string, string> | null, e.tipo, tipo.estructura, reclamos)),
+      propio(bloqueDeDecisiones(p.estrategia, p.decisiones as Record<string, string> | null)),
+      propio(llevaDefensas(p.estrategia, e.tipo) && bloqueDeDefensas(p.estrategia, p.decisiones as Record<string, string> | null)),
+      propio(cuadro &&
         bloqueDelCuadro(cuadro.cuadro, cuadro.cambios, (id) => {
           const f = fuenteDelCuadro(cuadro.cuadro, id, lista);
           return f && `[[F${lista.indexOf(f) + 1}]]`;
-        }),
-      bloqueDeNormasDeBase(deBase, (n) => {
+        })),
+      propio(bloqueDeNormasDeBase(deBase, (n) => {
         const i = lista.findIndex((f) => f.clave === `ccyc:${n}`);
         return i < 0 ? null : `[[F${i + 1}]]`;
-      }),
-      bloqueDeFamilia(reclamo, { aparte: reclamosAparte(e.indicaciones), jurisdiccion }),
+      })),
+      propio(bloqueDeFamilia(reclamo, { aparte: reclamosAparte(e.indicaciones), jurisdiccion })),
       // Los cortos no llevan fallos, y si el abogado eligió no citarlos, tampoco.
-      /petitorio/i.test(tipo.estructura) && !/^No cites ni nombres fallos/m.test(e.indicaciones ?? '') && bloqueDeFallos(lista, reclamos, jurisdiccion, (f) => `[[F${lista.indexOf(f) + 1}]]`),
-      feria,
-      conTasa && BLOQUE_DE_TASA,
-      tipo.reglas && `<reglas_de_este_escrito>\n${tipo.reglas}\n</reglas_de_este_escrito>`,
-      indicaciones && `<indicaciones_del_abogado>\n${indicaciones}\n</indicaciones_del_abogado>`,
-      liquidacion && `<liquidacion>\n${liquidacion}\n</liquidacion>`,
-      relato && `<relato>\n${recortar(relato, LARGO_RELATO)}\n</relato>`,
-      ...documentos.bloques,
-      jurisdiccion !== 'tdf' && guias.length > 0 && AVISO_GUIA_NACIONAL,
-      bloqueDeGuias(guias),
-      `<fuentes>\n${
-        lista
-          .map(
-            (f, i) =>
-              `[F${i + 1}] (${f.clase}, ${f.posicion}) ${citaEnEscrito(f)}${f.vigencia ? `\n${f.vigencia}` : ''}\nPor qué aplica: ${f.por_que}${f.pasaje ? `\nPasaje verificado: «${f.pasaje}»` : ''}${f.resuelto ? `\nCómo terminó (p. ${f.resuelto.pagina}): «${f.resuelto.texto}»` : ''}${(f.regla || f.texto) && !f.pasaje ? `\nQué dice: ${recortar(f.regla || f.texto, f.regla && !f.articulo ? 600 : f.clave?.startsWith('ccyc:') ? LARGO_CCYC : LARGO_ARTICULO)}` : ''}`,
-          )
-          .join('\n\n') || '(no hay fuentes en el tablero)'
-      }\n</fuentes>`,
-    ]
-      .filter(Boolean)
-      .join('\n\n');
+      propio(/petitorio/i.test(tipo.estructura) && !/^No cites ni nombres fallos/m.test(e.indicaciones ?? '') && bloqueDeFallos(lista, reclamos, jurisdiccion, (f) => `[[F${lista.indexOf(f) + 1}]]`)),
+      propio(feria),
+      propio(conTasa && BLOQUE_DE_TASA),
+      propio(tipo.reglas && `<reglas_de_este_escrito>\n${tipo.reglas}\n</reglas_de_este_escrito>`),
+      propio(indicaciones && `<indicaciones_del_abogado>\n${indicaciones}\n</indicaciones_del_abogado>`),
+      propio(liquidacion && `<liquidacion>\n${liquidacion}\n</liquidacion>`),
+      comun(relato && `<relato>\n${recortar(relato, LARGO_RELATO)}\n</relato>`),
+      ...documentos.bloques.map((texto) => comun(texto)),
+      comun(jurisdiccion !== 'tdf' && guias.length > 0 && AVISO_GUIA_NACIONAL),
+      comun(bloqueDeGuias(guias)),
+      comun(enFuentes(renglones.length ? renglones.slice(0, comunes) : ['(no hay fuentes en el tablero)'])),
+      propio(enFuentes(renglones.slice(comunes))),
+    ];
+    const { comun: compartido, propio: contenido } = armarPedido(partes, tanda);
 
     const previo = sigue ? ((e.texto as string | null) ?? '') : '';
     const usadasAntes = previo ? (e.fuentes_ids as string[]) : [];
     const avisosAntes = previo ? (e.faltantes as string[]) : [];
     const pendientes = previo ? partesQueFaltan(previo, e.tipo) : [];
+    if (tanda === 'segunda') {
+      const { data: primera } = await admin.from('problema_escritos').select('created_at').eq('problema_id', e.problema_id).eq('estado', 'generando').lt('created_at', e.created_at).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      await new Promise((seguir) => setTimeout(seguir, esperaDeLaTanda(tanda, primera?.created_at, Date.now())));
+    }
     const { mensaje, entera: r } = await pedirHastaElTope(claude, {
       model: MODELO_DE_ESCRITOS,
       max_tokens: TOPE_DE_SALIDA,
@@ -838,13 +853,15 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
           role: 'user',
           content: previo
             ? `${contenido}\n\n<ya_redactado>\n${previo}\n</ya_redactado>\n\nEl escrito quedó cortado donde termina <ya_redactado>, que ya tiene las citas puestas por el servidor. Seguilo desde ahí, con las mismas reglas y las mismas marcas, hasta el final.${llegoAlFinal(previo, e.tipo) ? ' Si ya está completo, dejá el texto vacío.' : ' Seguí hasta la firma: no lo cierres antes ni lo resumas.'}${pendientes.length ? ` Todavía le falta ${pendientes.join(', ')}: va entero, con su título, después de lo que quede del capítulo en curso.` : ''} Si termina en un título, seguí con el texto de ese capítulo sin repetir el título. En texto devolvé solo lo que falta, sin repetir nada. En faltantes poné lo que quedó para completar en todo el escrito.`
-            : contenido,
+            : compartido
+              ? [{ type: 'text', text: compartido, cache_control: { type: 'ephemeral' } }, { type: 'text', text: contenido }]
+              : contenido,
         },
       ],
     });
     if (mensaje) {
-      uso = mensaje.usage;
       modelo = mensaje.model;
+      uso = { ...mensaje.usage, input_tokens: entradaConCache(modelo, mensaje.usage) };
     }
     if (r?.stop_reason === 'refusal') {
       await fallar('La IA no pudo redactar este escrito.');
@@ -1094,5 +1111,5 @@ Deno.serve(async (req) => {
     .select('id')
     .single();
   if (error || !escrito) return responder(500, { error: 'No se pudo crear el escrito.' });
-  return enSegundoPlano(redactar(admin, claude, escrito.id, userId, token), { estado: 'redactando', escrito_id: escrito.id });
+  return enSegundoPlano(redactar(admin, claude, escrito.id, userId, token, false, false, leerTanda(cuerpo.tanda)), { estado: 'redactando', escrito_id: escrito.id });
 });
