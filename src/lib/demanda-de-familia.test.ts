@@ -49,7 +49,7 @@ Informativa: a ARCA, sobre la facturación del taller.
 
 VI. PETITORIO
 Haga lugar a la demanda en todas sus partes.`;
-const PUNTOS = { empezo: /cómo estaba tu cliente al empezar/, todo: /todo el gasto del hijo/, ingresos: /lo que factura o lo que le queda/, indice: /cada cuánto/, litis: /separá los gastos y pericias/, renta: /una renta por el uso/, plazo: /hace falta el plazo/, diferencia: /quién cubre la diferencia/, casa: /ya aporta la vivienda/ };
+const PUNTOS = { empezo: /cómo estaba tu cliente al empezar/, todo: /todo el gasto del hijo/, ingresos: /lo que factura o lo que le queda/, indice: /cada cuánto/, litis: /separá los gastos y pericias/, renta: /una renta por el uso/, plazo: /hace falta el plazo/, diferencia: /quién cubre la diferencia/, casa: /ya aporta la vivienda/, venta: /no la venda mientras dura el juicio/ };
 const marcados = (t: string, tipo = 'demanda') => {
   const avisos = controlarEscrito(t, { problema: { materia: 'familia' }, tipo, hoy: '2027-01-01' });
   return Object.entries(PUNTOS).filter(([, r]) => avisos.some((a) => r.test(a))).map(([k]) => k);
@@ -80,6 +80,13 @@ test('avisa si no explica la cuota menor que el gasto ni la casa que pone la otr
   assert.deepEqual(con('El gasto mensual es de $600.000. La diferencia entre ese gasto y la cuota la cubro yo.'), []);
   assert.deepEqual(con('El gasto mensual es de $400.000. Está a su nombre la casa en la que vivimos.'), ['casa']);
   assert.deepEqual(con('El gasto mensual es de $400.000 y no incluye la vivienda. Está a su nombre la casa en la que vivimos.'), []);
+});
+
+test('avisa si la casa es de la otra parte y no se pide que no la venda durante el juicio', () => {
+  const con = (x: string) => marcados(demanda({ vivienda: `La casa figura solamente a nombre del demandado, que amenazó con cambiar las cerraduras. ${x}` })).includes('venta');
+  assert.equal(con('Pido que no se enajene durante el plazo de la atribución.'), true);
+  assert.equal(con('Pido que no la venda ni la grave hasta la sentencia.'), false);
+  assert.equal(con('Pido la anotación de litis.'), false);
 });
 
 test('un reclamo que no está en el objeto no se controla', () => {

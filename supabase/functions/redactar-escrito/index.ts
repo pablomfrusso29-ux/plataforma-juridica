@@ -31,6 +31,7 @@ import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
 import { bloqueDeEstrategia, reclamosAparte, reclamosDelEscrito } from '../_shared/estrategia-del-escrito.ts';
 import { avisoDeNormasDeBase, bloqueDeNormasDeBase, normasDeBase, type NormaDeBase } from '../_shared/normas-de-base.ts';
 import { articulosDeCautelar, bloqueDeFamilia } from '../_shared/demanda-de-familia.ts';
+import { bloqueDeFallos } from '../_shared/fallos-a-favor.ts';
 import { bloqueDeDefensas, llevaDefensas } from '../_shared/defensas.ts';
 import { MODELO_DE_ESCRITOS } from '../_shared/modelo-de-escritos.ts';
 import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
@@ -419,7 +420,7 @@ Reglas que no se negocian:
 - El encabezado de una demanda nombra al juez una sola vez y sin marcas: si no sabés el número de juzgado, no lo pongas ni lo pidas.
 - Antes de escribir una duración, comparala con las fechas. Si el caso da la duración pero no la fecha de inicio, escribí la duración y poné la fecha en su marca.
 - Los importes van con signo y puntos: $2.500.000. Las comillas del escrito son las rectas ("), no las angulares.
-- Los datos de las otras personas, siempre con estas palabras, para que la aplicación reconozca los que el abogado ya completó en otro escrito: [completar: nombre y apellido del demandado], [completar: DNI del demandado], [completar: domicilio real del demandado], [completar: nombre y apellido del hijo], [completar: DNI del hijo], [completar: fecha de nacimiento del hijo]. Si el nombre de pila ya está, pedí solo [completar: apellido del hijo]. Con varios hijos, sumá el nombre de cada uno a la marca.
+- Los datos de las otras personas, siempre con estas palabras, para que la aplicación reconozca los que el abogado ya completó en otro escrito: [completar: nombre y apellido del demandado], [completar: DNI del demandado], [completar: domicilio real del demandado], [completar: nombre y apellido del hijo], [completar: DNI del hijo], [completar: fecha de nacimiento del hijo], [completar: fecha de inicio de la convivencia]. Si el nombre de pila ya está, pedí solo [completar: apellido del hijo]. Con varios hijos, sumá el nombre de cada uno a la marca.
 - Las personas humanas van por su rol entre corchetes cuando el dato no está (por ejemplo [completar: nombre del cliente]). No pongas nombres que no estén en los hechos.
 - Citá normas, artículos, fallos, dictámenes y doctrina solo de la lista de fuentes, y solo con la marca de su número entre dobles corchetes, por ejemplo [[F2]], en el lugar donde va la cita. El servidor reemplaza la marca por la cita entre paréntesis: no repitas en la frase el número de la norma o del artículo, y si van varias juntas ponelas seguidas, [[F2]] [[F5]]. Citá cada fuente donde sostiene lo que decís, no en cada renglón. Nunca escribas una cita, un número de artículo, de ley o de fallo que no salga de una fuente de la lista. Si un argumento depende de una norma que no está en la lista, no lo pongas en el escrito: contalo en faltantes. No dejes normas para completar en el texto.
 - Si transcribís un pasaje, usá solo el pasaje verificado de esa fuente, entre comillas, seguido de su marca.
@@ -510,6 +511,7 @@ const CON_LIQUIDACION = /\n*<liquidacion>\n([\s\S]*?)\n<\/liquidacion>$/;
 type Fuente = {
   id: string;
   clave?: string | null;
+  fuente_id?: string | null;
   clase: string;
   cita: string;
   titulo: string;
@@ -770,6 +772,8 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
         return i < 0 ? null : `[[F${i + 1}]]`;
       }),
       bloqueDeFamilia(reclamo, { aparte: reclamosAparte(e.indicaciones), jurisdiccion }),
+      // Los cortos no llevan fallos, y si el abogado eligió no citarlos, tampoco.
+      /petitorio/i.test(tipo.estructura) && !/^No cites ni nombres fallos/m.test(e.indicaciones ?? '') && bloqueDeFallos(lista, reclamos, jurisdiccion, (f) => `[[F${lista.indexOf(f) + 1}]]`),
       conTasa && BLOQUE_DE_TASA,
       tipo.reglas && `<reglas_de_este_escrito>\n${tipo.reglas}\n</reglas_de_este_escrito>`,
       indicaciones && `<indicaciones_del_abogado>\n${indicaciones}\n</indicaciones_del_abogado>`,

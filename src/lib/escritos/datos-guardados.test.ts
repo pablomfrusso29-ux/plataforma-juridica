@@ -33,6 +33,13 @@ test('pone solo lo que no cambia, y del nombre entero saca el apellido', () => {
   assert.equal(loGuardado('monto del embargo', guardados), '');
 });
 
+test('un acento no separa a la misma persona', () => {
+  const datos = conDato(conDato({}, 'nombre y apellido del hijo', 'Martin Ejemplo Ruiz'), 'fecha de inicio de la convivencia', '1 de marzo de 2015');
+  const r = ponerLoGuardado('MARTÍN. Mi hijo Martín [completar: apellido del hijo] vive con la señora Ruíz desde el [completar: fecha de inicio de la unión convivencial].', datos);
+  assert.equal(r.texto, 'MARTIN. Mi hijo Martin Ejemplo Ruiz vive con la señora Ruíz desde el 1 de marzo de 2015.');
+  assert.equal(r.puestos, 2);
+});
+
 test('ante la duda no lo pone', () => {
   for (const x of ['domicilio', 'nombre', 'nombre del segundo testigo', 'monto del reembolso', 'fecha del pedido']) assert.equal(sePoneSolo(x), false, x);
   // Sin el nombre de pila adelante no se sabe qué parte es el apellido.

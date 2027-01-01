@@ -19,10 +19,11 @@ import { leerEscrito } from '@/lib/argumentos';
 import { nombreConFecha } from '@/lib/citas';
 import { comillasRectas } from '@/lib/comillas';
 import { acortarCitas, acortarEnElEscrito, citasEnOrden, citadasEnElTexto, sinCitasDe } from '@/lib/citas-cortas';
-import { conPedidoNuevo, eleccionGuardada, LARGO_PEDIDO, type Eleccion } from '@/lib/como-se-hace';
+import { conPedidoNuevo, eleccionGuardada, LARGO_PEDIDO, llevaExtension, type Eleccion } from '@/lib/como-se-hace';
 import { conDuracionContada, controlarEscrito } from '@/lib/control-escrito';
 import { borrarEscritoProblema, datosGuardados, datosParaCompletar, guardarDatoDelEscrito, guardarDecisionesDeLectura, guardarDecisionesDelDialogo, guardarEscritoProblema, obtenerEscritoProblema } from '@/lib/datos';
 import { comoLlamaAlCliente, completarDatos, DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto, ponerDato, propuestaPara } from '@/lib/escritos/completar';
+import { avisoDeFallosSinUsar, fallosSinUsar } from '../../../supabase/functions/_shared/fallos-a-favor';
 import { loGuardado, ponerLoGuardado, type DatosGuardados } from '@/lib/escritos/datos-guardados';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { datoSiguiente } from '@/lib/escritos/lugar-del-dato';
@@ -177,6 +178,9 @@ export function Escrito({
   const contada = presentado ? null : conDuracionContada(actual);
   const incompleto = avisoDeIncompleto(partesQueFaltan(actual, e.tipo));
   const delTexto = controlarEscrito(actual, { problema: p, tipo: e.tipo, hoy: hoyISO(), egreso, liquidacion, cliente: cargados });
+  // Un fallo a favor que no se usó se nombra: lo suma o lo deja el abogado.
+  const elegido = eleccionGuardada(e.indicaciones);
+  if (!presentado && elegido.fallos && llevaExtension(e.tipo)) delTexto.push(...avisoDeFallosSinUsar(fallosSinUsar(fuentes.filter(fueLeida), elegido.reclamos?.van ?? null, e.fuentes_ids, actual, e.faltantes)));
   // Lo que se contradice se ve siempre, sin tapar lo más grave que avisó la IA.
   const avisosALaVista = delTexto.length + AVISOS_A_LA_VISTA;
   const revisar = [

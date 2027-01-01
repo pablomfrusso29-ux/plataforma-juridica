@@ -41,13 +41,15 @@ const VIVIENDA_DEL_MATRIMONIO = `Uso de la vivienda.
 - Decí cuánto tiempo se pide y por qué hace falta, con hechos: la edad y la escuela de los hijos, los ingresos del cliente, lo que tardaría en conseguir otra vivienda.`;
 const RENTA = `- La otra parte puede pedir una renta por el uso. Anticipá en una o dos oraciones por qué no corresponde en este caso, con hechos (quién usa la casa, los ingresos de cada uno, que la habitación del hijo es parte de los alimentos). No la ofrezcas ni propongas un monto.`;
 
-const CAUTELAR = `Medida cautelar sobre la vivienda. Si los hechos muestran un riesgo actual (le piden que deje la casa, la ponen en venta), pedí que hasta la sentencia la otra parte no cambie la situación: que no impida el acceso, no cambie la cerradura y no saque a quienes viven ahí. Si el riesgo es que la venda, sumá que no disponga de ella.
+const CAUTELAR = `Medida cautelar sobre la vivienda. Si los hechos muestran un riesgo actual (le piden que deje la casa, la ponen en venta), pedí que hasta la sentencia la otra parte no cambie la situación: que no impida el acceso, no cambie la cerradura y no saque a quienes viven ahí. 
+- Si la casa está solo a nombre de la otra parte y ya le pidió que la deje, pedí también que mientras dure el juicio no la venda, no la ceda ni la grave, y que se anote en el registro: así, si la vendiera, el comprador sabe del reclamo. Son pedidos distintos del de que no se enajene durante el plazo de la atribución, que recién vale desde la sentencia: van los dos. El peligro es que figura como único dueño y ya quiere que se vayan. No digas que la está por vender si los hechos no lo cuentan, y en faltantes poné «Confirmá: » si hay algún indicio de venta, porque lo refuerza.
 - Mostrá con un hecho cada requisito: el derecho verosímil y el peligro de esperar. No digas que la otra parte ya hizo algo que los hechos no cuentan.
-- Si ningún hecho muestra el riesgo, no la pidas y avisalo en faltantes con «Confirmá: ».`;
-const CAUTELAR_TDF = `- Fundala en la Ley provincial 147: el art. 258, prohibición de innovar, con sus tres requisitos, también que no alcance otra medida; el art. 223.2, lo que tiene que decir el pedido; el art. 226.1, que se resuelve sin oír antes a la otra parte; y el art. 227, la contracautela. Ofrecé caución juratoria y aclará que el juez la gradúa. Si se pide el beneficio de litigar sin gastos, recordá que quien lo tiene no da caución (art. 228.2).
+- Si no le pidió que deje la casa ni hay otro hecho que muestre el riesgo, no la pidas y avisalo en faltantes con «Confirmá: ».`;
+const CAUTELAR_TDF = `- Que no la venda se funda en el art. 259, prohibición de contratar, que se inscribe en el registro, y la anotación de litis en el art. 257, porque la atribución que se pide termina inscripta.
+- Lo demás, en la Ley provincial 147: el art. 258, prohibición de innovar, con sus tres requisitos, también que no alcance otra medida; el art. 223.2, lo que tiene que decir el pedido; el art. 226.1, que se resuelve sin oír antes a la otra parte; y el art. 227, la contracautela. Ofrecé caución juratoria y aclará que el juez la gradúa. Si se pide el beneficio de litigar sin gastos, recordá que quien lo tiene no da caución (art. 228.2).
 - Los reclamos que van juntos se acumulan con el art. 97 de la misma ley. Poné en faltantes: «Confirmá: que los reclamos de esta demanda vayan por el mismo trámite (Ley 147, art. 97, inc. c)».`;
 /** Los de la Ley 147 que usan esas reglas, con su id en la Biblioteca. */
-const DE_LA_CAUTELAR = ['097', '223', '226', '227', '228', '258'].map((n) => `ley-tdf-147-${n}`);
+const DE_LA_CAUTELAR = ['097', '223', '226', '227', '228', '257', '258', '259'].map((n) => `ley-tdf-147-${n}`);
 
 /** Bajar o terminar una cuota la pide quien paga: ahí estas reglas irían al revés. */
 export const AL_REVES = /(reducir|reduccion|disminu\w+|rebaja|bajar|cese|cesacion|extincion) (de |de la |la |su )*(cuota|alimentos|obligacion alimentaria)/;

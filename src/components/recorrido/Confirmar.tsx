@@ -45,6 +45,7 @@ export function Confirmar({
   onProvincia,
   onReanalizar,
   onVerLoQueFalta,
+  onVerMontos,
   cuadro,
 }: {
   p: Problema;
@@ -74,6 +75,8 @@ export function Confirmar({
   onProvincia: (j: Jurisdiccion) => Promise<unknown>;
   onReanalizar: () => void;
   onVerLoQueFalta: () => void;
+  /** Vuelve a «Cuánto se puede pedir». */
+  onVerMontos: () => void;
   /** El cuadro de la demanda, si se contesta una. */
   cuadro?: ReactNode;
 }) {
@@ -242,7 +245,7 @@ export function Confirmar({
           <Renglon dato="Liquidación" valor={liquidacion === 'cargada' ? 'Va con la que calculó la app' : 'Sin cargar'} nota={liquidacion === 'falta' ? 'Los montos quedan para completar. Se carga en Evaluar.' : undefined} alerta={liquidacion === 'falta'} />
         ) : null}
         {montos ? (
-          <Renglon dato="Montos" valor={montos === 'elegidos' ? 'Van los que elegiste' : 'Sin elegir'} nota={montos === 'falta' ? 'Quedan para completar. Se eligen en Evaluar, en «Cuánto se puede pedir».' : montosSinElegir.length ? `Sin monto: ${montosSinElegir.join('; ')}. Se carga en Evaluar, en «Cuánto se puede pedir».` : undefined} alerta={montos === 'falta' || montosSinElegir.length > 0} />
+          <Renglon dato="Montos" valor={montos === 'falta' ? 'Sin elegir' : montosSinElegir.length === 1 ? 'Falta elegir uno' : montosSinElegir.length ? `Falta elegir ${montosSinElegir.length}` : 'Van los que elegiste'} nota={montos === 'falta' ? 'En el escrito quedan en blanco, con su cuenta.' : montosSinElegir.length ? `${montosSinElegir.join('; ')}. En el escrito ${montosSinElegir.length === 1 ? 'queda' : 'quedan'} en blanco, con su cuenta.` : undefined} alerta={montos === 'falta' || montosSinElegir.length > 0} boton="Cargar" {...(montos === 'falta' || montosSinElegir.length > 0 ? { onAbrir: onVerMontos } : {})} />
         ) : null}
         <Renglon dato="Algo más" valor={eleccion.algoMas.trim() || 'Nada'} {...renglon('algo')}>
           <Campo
