@@ -82,7 +82,30 @@ export function reclamosDelEscrito(p: ConEstrategia, camino: { escrito: string; 
 const llano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const esReembolso = (n: string) => /\breembols/.test(llano(n));
 const esAlimentos = (n: string) => /\baliment|litis ?expensas/.test(llano(n)) && !esReembolso(n);
+const esCompensacion = (n: string) => /compensacion/.test(llano(n));
 export const REEMBOLSO = 'Reembolso de lo gastado en el hijo';
+
+type Camino = { escrito: string; paso: string; reclamos?: string[]; unoSolo?: boolean };
+type DelCaso = ConEstrategia & Pick<Problema, 'titulo' | 'materia' | 'pretension' | 'hechos' | 'lado' | 'camino'>;
+
+/**
+ * Qué lleva el escrito si sale uno solo. Si los alimentos van en uno y el caso
+ * tiene otros reclamos, el reembolso queda con esos otros (ver demandasDelCaso).
+ */
+export function repartoDelEscrito(p: DelCaso, camino: Camino, hoy: string): RepartoDeReclamos | null {
+  const r = reclamosDelEscrito(p, camino, hoy);
+  if (!r || camino.escrito !== 'demanda' || [...r.van, ...r.no].some(esReembolso)) return r;
+  const q = queReclama({ materia: p.materia ?? '', reclama: [...r.van, ...r.no].join('\n'), hechos: [p.titulo, p.hechos].filter(Boolean).join('\n'), ccyc: [] });
+  if (!q?.hijo || AL_REVES.test(q.pide)) return r;
+  const van = { alimentos: r.van.some(esAlimentos), otros: r.van.some((n) => !esAlimentos(n)) };
+  const no = { alimentos: r.no.some(esAlimentos), otros: r.no.some((n) => !esAlimentos(n)) };
+  if (van.alimentos && !van.otros && no.otros) return { van: r.van, no: [...r.no, REEMBOLSO] };
+  if (!van.alimentos && no.alimentos) {
+    // Va con la compensación, que también es plata; si esa queda para otro escrito, la sigue.
+    return r.no.some(esCompensacion) ? { van: r.van, no: [...r.no, REEMBOLSO] } : { van: [...r.van, REEMBOLSO], no: r.no };
+  }
+  return r;
+}
 
 /**
  * Las dos demandas de un caso con alimentos: no se acumulan a otra pretensión
@@ -91,8 +114,8 @@ export const REEMBOLSO = 'Reembolso de lo gastado en el hijo';
  * un solo escrito. `pideReembolso`: el abogado eligió un monto para eso.
  */
 export function demandasDelCaso(
-  p: ConEstrategia & Pick<Problema, 'titulo' | 'materia' | 'pretension' | 'hechos' | 'lado' | 'camino'>,
-  camino: { escrito: string; paso: string; reclamos?: string[] },
+  p: DelCaso,
+  camino: Camino,
   hoy: string,
   pideReembolso: boolean,
 ): RepartoDeReclamos[] | null {
@@ -113,6 +136,8 @@ export function demandasDelCaso(
   const otros = van.filter((n) => !esAlimentos(n));
   if (!alimentos.length) return null;
   const no = reparto?.no ?? [];
+  // Si los otros reclamos quedan para después, el reembolso los espera: ver repartoDelEscrito.
+  if (!otros.length && no.some((n) => !esAlimentos(n))) return null;
   if (q.hijo && !otros.some(esReembolso) && !no.some(esReembolso) && (otros.length || pideReembolso)) otros.push(REEMBOLSO);
   if (!otros.length) return null;
   return [
@@ -128,7 +153,7 @@ export function montosDelEscrito(r: RepartoDeReclamos | undefined): Monto[] | nu
   return [
     ...(alimentos ? (['cuota', 'provisorios'] as const) : []),
     ...(r.van.some(esReembolso) || (alimentos && !r.no.some(esReembolso)) ? (['reembolso'] as const) : []),
-    ...(r.van.some((n) => /compensacion/.test(llano(n))) ? (['compensacion'] as const) : []),
+    ...(r.van.some(esCompensacion) ? (['compensacion'] as const) : []),
   ];
 }
 

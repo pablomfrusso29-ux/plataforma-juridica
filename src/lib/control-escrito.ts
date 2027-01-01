@@ -313,6 +313,17 @@ function puntosFlojosDeFamilia(texto: string): string[] {
     if (frases.some((x) => TODO_EL_GASTO.test(x) && /\bgastos?\b|erogacion|necesidades/.test(x) && DEL_OTRO.test(x) && !/reembols/.test(x))) {
       avisos.push('Dice que al otro progenitor le toca todo el gasto del hijo. El cuidado vale como aporte (CCyC, art. 660), pero esa norma no fija el 100%: pedí una proporción y justificala con los ingresos de cada uno y quién lo cuida.');
     }
+    // La cuota y el gasto, con el primer importe de la frase que los nombra.
+    const importe = (r: RegExp) => leerNumero(frases.map((x) => r.exec(x)?.[1]).find(Boolean) ?? '') || null;
+    const cuota = importe(/cuota (?:alimentaria|definitiva)[^$]{0,260}\$ ?(\d[\d.]{3,}\d)/);
+    const gasto = importe(/(?<!re)\bgast(?:o|os)\b[^$]{0,80}\$ ?(\d[\d.]{3,}\d)/);
+    if (cuota && gasto && cuota < gasto && !/diferencia entre|la diferencia (la|lo|queda|es|corresponde)|el resto (del gasto|lo|queda)|lo restante|queda a mi cargo|(cubro|afronto|aporto) (yo )?(el resto|lo demas|la diferencia)/.test(todo)) {
+      avisos.push(`Pide ${pesos(cuota)} de cuota y denuncia un gasto de ${pesos(gasto)}: explicá quién cubre la diferencia.`);
+    }
+    const casaDelOtro = frases.some((x) => /\b(casa|vivienda|inmueble)\b/.test(x) && /(a su (exclusivo )?nombre|a nombre (exclusivo |solo )?del? (demandad|otro|padre|progenitor)|su titular es|es titular|titularidad (exclusiva )?del)/.test(x) && /viv(o|imos|e|en)\b|habit|hogar|familiar/.test(x));
+    if (casaDelOtro && gasto && !frases.some((x) => /\b(vivienda|habitacion|casa|alquiler)\b/.test(x) && /(inclu(ye|yen|ido|ida)|sin contar|aparte|no comprende|comprende|en especie)/.test(x))) {
+      avisos.push('El hijo vive en una casa de la otra parte, que puede decir que ya aporta la vivienda. Aclará si el gasto que denunciás la incluye, y que la cuota en dinero es para lo demás.');
+    }
     const denuncia = frases.some((x) => /\bingresos?\b/.test(x) && /\$ ?\d[\d.]{5,}/.test(x) && !/\bmis? ingresos\b/.test(x));
     if (denuncia && POR_SU_CUENTA.test(todo) && !FACTURA_O_GANA.test(todo)) avisos.push('Aclará si los ingresos que le atribuís a la otra parte son lo que factura o lo que le queda. Si trabaja por su cuenta, es lo primero que va a discutir.');
     const deLaCuota = frases.filter((x) => /cuota|alimentos|actuali[zc]/.test(x));
@@ -361,7 +372,8 @@ function testigosDeMas(texto: string, todo: string): string[] {
   // Con el nombre y el DNI en marcas aparte, el testigo se cuenta una vez.
   const marcas = new Set([...testigos.matchAll(/\[completar: (nombre[^\]]*testigo[^\]]*)\]/g)].map((m) => m[1]));
   const cuantosSon = Math.max(marcas.size, [...testigos.matchAll(/\bd\.?n\.?i\.? ?(?:n\.?[º°] ?)?\d/g)].length);
-  const suma = OTRO_RECLAMO.test(todo);
+  // «Cuidado personal» también lo nombran los artículos de los alimentos: manda lo que pide el objeto.
+  const suma = OTRO_RECLAMO.test(loQuePide(texto) || todo);
   if (!suma && cuantosSon <= 3) return [];
   const ofrece = cuantosSon > 3 ? ` y el escrito ofrece ${cuantosSon}` : '';
   const que = suma ? 'Como acá se suman otros reclamos, aclará en la prueba para cuál va cada testigo, y fijate si los otros necesitan más.' : 'Elegí los tres que más sirven.';

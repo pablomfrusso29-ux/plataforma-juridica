@@ -125,6 +125,7 @@ test('avisa el tope de testigos de los alimentos', () => {
   assert.match(avisos(demanda(junto, 3))[0], /para cuál va cada testigo/);
   assert.match(avisos(demanda('una cuota alimentaria', 5))[0], /ofrece 5\. Elegí los tres/);
   assert.equal(avisos(demanda('una cuota alimentaria', 3)).length, 0);
+  assert.equal(avisos(demanda('una cuota alimentaria', 3).replace('I. OBJETO', 'PROMUEVE DEMANDA\n\nI. OBJETO').replace('VIII. PRUEBA', 'V. DERECHO\nEl cuidado personal es un aporte.\n\nVIII. PRUEBA')).length, 0);
   assert.equal(avisos(demanda('la compensación económica', 5)).length, 0);
   // Otra provincia, otro código.
   assert.equal(avisos(demanda(junto, 5, 'Código Procesal de Córdoba')).length, 0);

@@ -49,7 +49,7 @@ Informativa: a ARCA, sobre la facturación del taller.
 
 VI. PETITORIO
 Haga lugar a la demanda en todas sus partes.`;
-const PUNTOS = { empezo: /cómo estaba tu cliente al empezar/, todo: /todo el gasto del hijo/, ingresos: /lo que factura o lo que le queda/, indice: /cada cuánto/, litis: /separá los gastos y pericias/, renta: /una renta por el uso/, plazo: /hace falta el plazo/ };
+const PUNTOS = { empezo: /cómo estaba tu cliente al empezar/, todo: /todo el gasto del hijo/, ingresos: /lo que factura o lo que le queda/, indice: /cada cuánto/, litis: /separá los gastos y pericias/, renta: /una renta por el uso/, plazo: /hace falta el plazo/, diferencia: /quién cubre la diferencia/, casa: /ya aporta la vivienda/ };
 const marcados = (t: string, tipo = 'demanda') => {
   const avisos = controlarEscrito(t, { problema: { materia: 'familia' }, tipo, hoy: '2027-01-01' });
   return Object.entries(PUNTOS).filter(([, r]) => avisos.some((a) => r.test(a))).map(([k]) => k);
@@ -72,6 +72,14 @@ test('avisa cada punto flojo por separado', () => {
   assert.deepEqual(marcados(demanda({ alimentos: `Pido litisexpensas solo para los gastos del reclamo de alimentos.${ok}` })), []);
   assert.deepEqual(marcados(demanda({ vivienda: 'Pido el plazo máximo de dos años. No corresponde una renta compensatoria.' })), ['plazo']);
   assert.deepEqual(marcados(demanda({ vivienda: 'Pido un plazo de dos años porque el hijo termina la escuela.' })), ['renta']);
+});
+
+test('avisa si no explica la cuota menor que el gasto ni la casa que pone la otra parte', () => {
+  const con = (x: string) => marcados(demanda({ alimentos: `Pido una cuota definitiva del 50% de la canasta de crianza, hoy unos $400.000. ${x}` }));
+  assert.deepEqual(con('El gasto mensual es de $600.000.'), ['diferencia']);
+  assert.deepEqual(con('El gasto mensual es de $600.000. La diferencia entre ese gasto y la cuota la cubro yo.'), []);
+  assert.deepEqual(con('El gasto mensual es de $400.000. Está a su nombre la casa en la que vivimos.'), ['casa']);
+  assert.deepEqual(con('El gasto mensual es de $400.000 y no incluye la vivienda. Está a su nombre la casa en la que vivimos.'), []);
 });
 
 test('un reclamo que no está en el objeto no se controla', () => {

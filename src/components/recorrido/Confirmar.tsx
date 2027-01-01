@@ -13,7 +13,7 @@ import { formatoLargo } from '@/lib/fechas';
 import { enContraParaAvisar } from '@/lib/pedido-escrito';
 import { NOMBRE_JURISDICCION, type Jurisdiccion } from '@/lib/portales/portales';
 import { fechasLimite, ordenarQueHacer, pasosEnOrden } from '@/lib/que-hacer';
-import { reclamosDelEscrito } from '@/lib/reclamos';
+import { repartoDelEscrito } from '@/lib/reclamos';
 import { buscarRedaccion, redaccionesDelLado } from '@/lib/redaccion';
 import type { Consulta, FuenteProblema, Problema } from '@/lib/tipos';
 
@@ -34,6 +34,7 @@ export function Confirmar({
   hoy,
   liquidacion,
   montos,
+  montosSinElegir,
   faltan,
   eleccion,
   onEleccion,
@@ -60,6 +61,8 @@ export function Confirmar({
   liquidacion: 'cargada' | 'falta' | null;
   /** Los montos del estimado, en un caso de familia. */
   montos: 'elegidos' | 'falta' | null;
+  /** Los que van en este escrito y quedaron sin monto, con lo que hace falta para estimarlos. */
+  montosSinElegir: string[];
   /** Documentos y datos pendientes. */
   faltan: number;
   eleccion: Eleccion;
@@ -88,7 +91,7 @@ export function Confirmar({
   const sacadas = defensas.filter((d) => d.sacada).length;
   const enContra = new Set(enContraParaAvisar(fuentes, camino.escrito).map((f) => f.id));
   const fallos = fuentes.filter((f) => f.clase === 'Fallos' && f.decision !== 'descartada' && !enContra.has(f.id));
-  const reparto = reclamosDelEscrito(p, camino, hoy);
+  const reparto = repartoDelEscrito(p, camino, hoy);
   const renglon = (id: string) => ({ abierto: abierto === id, onAbrir: () => setAbierto(abierto === id ? null : id) });
 
   return (
@@ -239,7 +242,7 @@ export function Confirmar({
           <Renglon dato="Liquidación" valor={liquidacion === 'cargada' ? 'Va con la que calculó la app' : 'Sin cargar'} nota={liquidacion === 'falta' ? 'Los montos quedan para completar. Se carga en Evaluar.' : undefined} alerta={liquidacion === 'falta'} />
         ) : null}
         {montos ? (
-          <Renglon dato="Montos" valor={montos === 'elegidos' ? 'Van los que elegiste' : 'Sin elegir'} nota={montos === 'falta' ? 'Quedan para completar. Se eligen en Evaluar, en «Cuánto se puede pedir».' : undefined} alerta={montos === 'falta'} />
+          <Renglon dato="Montos" valor={montos === 'elegidos' ? 'Van los que elegiste' : 'Sin elegir'} nota={montos === 'falta' ? 'Quedan para completar. Se eligen en Evaluar, en «Cuánto se puede pedir».' : montosSinElegir.length ? `Sin monto: ${montosSinElegir.join('; ')}. Se carga en Evaluar, en «Cuánto se puede pedir».` : undefined} alerta={montos === 'falta' || montosSinElegir.length > 0} />
         ) : null}
         <Renglon dato="Algo más" valor={eleccion.algoMas.trim() || 'Nada'} {...renglon('algo')}>
           <Campo

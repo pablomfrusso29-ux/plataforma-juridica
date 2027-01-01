@@ -18,6 +18,8 @@ export type ManejoDeDatos = {
   onBorrador: (pendiente: string, valor: string) => void;
   /** Lo que ya está en la ficha y podría ir acá: lo confirma el abogado. */
   propuesta: (pendiente: string) => string;
+  /** Si esa propuesta es lo que se puso en otro escrito, y no la ficha. */
+  deOtroEscrito: (pendiente: string) => boolean;
   /** El que se está guardando: mientras tanto no se completa otro, porque pisaría el texto. */
   guardando: string | null;
   onCompletar: (pendiente: string, seguir: boolean) => void;
@@ -47,7 +49,7 @@ function CampoDelDato({ pendiente, manejo, activo, onFoco, autoFocus, refCampo }
         submitBehavior="submit"
         onSubmitEditing={() => escrito && !guardando && manejo.onCompletar(pendiente, false)}
       />
-      {sinConfirmar ? <TextoSuave>Es el domicilio de la ficha del cliente. Si es esta casa, tocá Completar.</TextoSuave> : null}
+      {sinConfirmar ? <TextoSuave>{manejo.deOtroEscrito(pendiente) ? 'Lo pusiste en otro escrito de este caso. Si va igual, tocá Completar.' : 'Es el domicilio de la ficha del cliente. Si es esta casa, tocá Completar.'}</TextoSuave> : null}
       {escrito || (activo && onSiguiente) ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {escrito ? (

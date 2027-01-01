@@ -21,8 +21,9 @@ import { comillasRectas } from '@/lib/comillas';
 import { acortarCitas, acortarEnElEscrito, citasEnOrden, citadasEnElTexto, sinCitasDe } from '@/lib/citas-cortas';
 import { conPedidoNuevo, eleccionGuardada, LARGO_PEDIDO, type Eleccion } from '@/lib/como-se-hace';
 import { conDuracionContada, controlarEscrito } from '@/lib/control-escrito';
-import { borrarEscritoProblema, datosParaCompletar, guardarDecisionesDeLectura, guardarDecisionesDelDialogo, guardarEscritoProblema, obtenerEscritoProblema } from '@/lib/datos';
+import { borrarEscritoProblema, datosGuardados, datosParaCompletar, guardarDatoDelEscrito, guardarDecisionesDeLectura, guardarDecisionesDelDialogo, guardarEscritoProblema, obtenerEscritoProblema } from '@/lib/datos';
 import { comoLlamaAlCliente, completarDatos, DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto, ponerDato, propuestaPara } from '@/lib/escritos/completar';
+import { loGuardado, ponerLoGuardado, type DatosGuardados } from '@/lib/escritos/datos-guardados';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { datoSiguiente } from '@/lib/escritos/lugar-del-dato';
 import { hoyISO } from '@/lib/fechas';
@@ -76,6 +77,10 @@ export function Escrito({
   const { datos: e, error, cargando, recargar } = useCarga(() => obtenerEscritoProblema(escritoId), escritoId);
   // Lo ya cargado del cliente y de la cuenta se completa acá, sin pasar por la IA.
   const { datos: cargados } = useCarga(async () => (sesion ? datosParaCompletar(clienteId, p.caso_id, sesion.user.id) : null), `${clienteId}-${p.caso_id}`);
+  /** Lo que se completó en los otros escritos del problema. */
+  const { datos: deOtros } = useCarga(() => datosGuardados(p.id), p.id);
+  const [recienGuardados, setRecienGuardados] = useState<DatosGuardados | null>(null);
+  const guardados = recienGuardados ?? deOtros ?? {};
   const [texto, setTexto] = useState<string | null>(null);
   const [modo, setModo] = useState<'leer' | 'editar'>('leer');
   const [vista, setVista] = useState<FuenteProblema | null>(null);
@@ -155,7 +160,12 @@ export function Escrito({
   const enContra = enContraParaAvisar(fuentes.filter(fueLeida), e.tipo);
   // Lo presentado se muestra tal como salió.
   const redactado = presentado ? (e.texto ?? '') : acortarCitas(e.texto ?? '', citadas);
-  const completado = completarDatos(texto ?? redactado, (!presentado && cargados) || {}, comoLlamaAlCliente(e));
+  /** Con lo de la ficha y lo que ya se completó en otro escrito. */
+  const completar = (t: string) => {
+    const deLaFicha = completarDatos(t, cargados || {}, comoLlamaAlCliente(e));
+    return { ...deLaFicha, ...ponerLoGuardado(deLaFicha.texto, guardados) };
+  };
+  const completado = presentado ? { texto: redactado, completadas: 0, puestos: 0, sinCargar: [] } : completar(texto ?? redactado);
   // Mientras se escribe no se toca el texto: cambiaría debajo del cursor.
   const actual = texto ?? completado.texto;
   const conCambios = actual !== (e.texto ?? '');
@@ -177,7 +187,7 @@ export function Escrito({
     ...e.faltantes.filter((x) => !sinVerificar.includes(x) && !esAvisoDeIncompleto(x)),
   ];
   // Lo corregido a mano y sin guardar, contra lo que estaba: avisa dónde quedó el dato viejo.
-  const viejos = texto === null || presentado ? [] : loQueQuedoViejo(completarDatos(redactado, cargados || {}, comoLlamaAlCliente(e)).texto, texto);
+  const viejos = texto === null || presentado ? [] : loQueQuedoViejo(completar(redactado).texto, texto);
   const deUnaVez = completado.sinCargar;
   const porRenglon = ancha ? 80 : 34;
   const renglones = actual.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / porRenglon)), 0);
@@ -197,7 +207,8 @@ export function Escrito({
   const manejo: ManejoDeDatos = {
     borradores,
     onBorrador: (pendiente, valor) => setBorradores((b) => ({ ...b, [pendiente]: valor })),
-    propuesta: (pendiente) => propuestaPara(pendiente, cargados || {}),
+    propuesta: (pendiente) => propuestaPara(pendiente, cargados || {}) || loGuardado(pendiente, guardados),
+    deOtroEscrito: (pendiente) => !propuestaPara(pendiente, cargados || {}) && !!loGuardado(pendiente, guardados),
     guardando: guardandoDato,
     onCompletar: async (pendiente, seguir) => {
       const valor = (borradores[pendiente] ?? manejo.propuesta(pendiente)).trim();
@@ -206,6 +217,7 @@ export function Escrito({
       let bien = false;
       await hacer(async () => {
         await guardar(ponerDato(actual, pendiente, valor));
+        setRecienGuardados(await guardarDatoDelEscrito(p.id, pendiente, valor));
         bien = true;
       });
       setGuardandoDato(null);
@@ -227,7 +239,7 @@ export function Escrito({
   const enElTexto = citadas.filter((f) => !propuestas.some((x) => x.id === f.id) || propuestas.some((x) => x.id === f.id && x.si));
   const aLaLista = enElTexto.filter((f) => fueLeida(f) || f.cotejada_el || sinLeer.includes(f));
   // La app acorta citas y completa datos en todo el escrito: el cambio se busca y se guarda igual a como se va a ver.
-  const comoQueda = (c: Cambio): Cambio => ({ ...c, antes: comillasRectas(c.antes), texto: completarDatos(acortarEnElEscrito(c, citadas, actual), cargados || {}, comoLlamaAlCliente(e)).texto });
+  const comoQueda = (c: Cambio): Cambio => ({ ...c, antes: comillasRectas(c.antes), texto: completar(acortarEnElEscrito(c, citadas, actual)).texto });
   // Contra el texto de antes de aceptar lo último que propuso, y recién cuando se decidió todo.
   const quedaronViejos = (() => {
     if (texto !== null || !ultimoMensaje?.cambios.length || ultimoMensaje.cambios.some((_, i) => !ultimoMensaje.decisiones[String(i)])) return [];
@@ -339,6 +351,11 @@ export function Escrito({
       {texto === null && completado.completadas > 0 ? (
         <TextoSuave>
           {completado.completadas === 1 ? 'Se completó 1 dato' : `Se completaron ${completado.completadas} datos`} con lo que ya tenías cargado del cliente y de tu cuenta.
+        </TextoSuave>
+      ) : null}
+      {texto === null && completado.puestos > 0 ? (
+        <TextoSuave>
+          {completado.puestos === 1 ? 'Se puso 1 dato' : `Se pusieron ${completado.puestos} datos`} que ya habías completado en otro escrito de este caso.
         </TextoSuave>
       ) : null}
       {presentado || modo === 'leer' ? (
