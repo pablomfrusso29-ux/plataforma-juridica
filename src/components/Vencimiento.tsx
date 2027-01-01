@@ -139,7 +139,8 @@ export function DetalleVencimiento({ id }: { id: string }) {
                 </TextoSuave>
               ) : null}
               {v.norma ? <TextoSuave>{v.norma}</TextoSuave> : null}
-              {!origen ? <TextoSuave>Fecha cargada a mano.</TextoSuave> : null}
+              {!origen && v.origen === 'calculado' && v.cuenta_desde ? <TextoSuave>Se cuenta desde el {formatoCorto(v.cuenta_desde)}.</TextoSuave> : null}
+              {!origen && v.origen !== 'calculado' ? <TextoSuave>Fecha cargada a mano.</TextoSuave> : null}
               {origen && !origen.inicio ? (
                 <TextoSuave>
                   Son {v.plazo_dias} días, pero no quedó guardado desde cuándo corren. Tocá «Corregir», poné esa fecha y vas a ver la cuenta día por día.

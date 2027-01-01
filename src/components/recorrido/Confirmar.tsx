@@ -6,13 +6,14 @@ import { Text, View } from 'react-native';
 import { Enlace } from '@/components/secciones';
 import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
 import { color } from '@/components/tema';
-import { Boton, Campo, Selector, TextoSuave } from '@/components/ui';
+import { Boton, Campo, Casilla, Selector, TextoSuave } from '@/components/ui';
 import { nombreConFecha } from '@/lib/citas';
 import { LARGO_PEDIDO, llevaExtension, normasDeOtraProvincia, type Eleccion } from '@/lib/como-se-hace';
 import { formatoLargo } from '@/lib/fechas';
 import { enContraParaAvisar } from '@/lib/pedido-escrito';
 import { NOMBRE_JURISDICCION, type Jurisdiccion } from '@/lib/portales/portales';
 import { fechasLimite, ordenarQueHacer, pasosEnOrden } from '@/lib/que-hacer';
+import { reclamosDelEscrito } from '@/lib/reclamos';
 import { buscarRedaccion, redaccionesDelLado } from '@/lib/redaccion';
 import type { Consulta, FuenteProblema, Problema } from '@/lib/tipos';
 
@@ -81,6 +82,7 @@ export function Confirmar({
   const sacadas = defensas.filter((d) => d.sacada).length;
   const enContra = new Set(enContraParaAvisar(fuentes, camino.escrito).map((f) => f.id));
   const fallos = fuentes.filter((f) => f.clase === 'Fallos' && f.decision !== 'descartada' && !enContra.has(f.id));
+  const reparto = reclamosDelEscrito(p, camino, hoy);
   const renglon = (id: string) => ({ abierto: abierto === id, onAbrir: () => setAbierto(abierto === id ? null : id) });
 
   return (
@@ -109,11 +111,21 @@ export function Confirmar({
             opciones={redaccionesDelLado(p.lado ?? 'particular').map((r) => ({ valor: r.id, etiqueta: r.titulo }))}
             valor={camino.escrito}
             onCambio={(v) => {
-              if (v && v !== camino.escrito) onCamino({ escrito: v, paso: buscarRedaccion(v)!.titulo });
+              if (v && v !== camino.escrito) onCamino({ escrito: v, paso: buscarRedaccion(v)!.titulo, reclamos: reparto?.van ?? camino.reclamos });
               setAbierto(null);
             }}
           />
         </Renglon>
+        {reparto ? (
+          <Renglon dato="Reclamos que incluye" valor={reparto.van.join(', ')} nota={reparto.no.length ? `Quedan afuera, para otro escrito: ${reparto.no.join(', ')}.` : 'Van todos en este escrito.'} {...renglon('reclamos')}>
+            {(p.reclamos?.lista ?? []).map(({ nombre }) => {
+              const va = reparto.van.includes(nombre);
+              return <Casilla key={nombre} texto={nombre} marcada={va} onCambio={(v) => (v || reparto.van.length > 1) && onCamino({ ...camino, reclamos: v ? [...reparto.van, nombre] : reparto.van.filter((x) => x !== nombre) })} />;
+            })}
+            {p.reclamos?.junto ? <TextoSuave>Va junto: {p.reclamos.junto}</TextoSuave> : null}
+            {p.reclamos?.aparte ? <TextoSuave>Va aparte: {p.reclamos.aparte}</TextoSuave> : null}
+          </Renglon>
+        ) : null}
         {cliente ? <Renglon dato="Para" valor={cliente} /> : null}
         {provincia ? (
           <Renglon dato="Jurisdicción" valor={NOMBRE_JURISDICCION[provincia]} nota={delExpediente ? 'Es la del expediente.' : undefined} {...(delExpediente ? {} : renglon('provincia'))}>

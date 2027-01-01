@@ -89,6 +89,7 @@ import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
 import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, guiaPara } from '../_shared/jurisdiccion.ts';
 import { defensasDelCaso, ordenarDefensas } from '../_shared/defensas.ts';
+import { leerReclamos, reclamosDelPaso, type ReclamosDelProblema } from '../_shared/reclamos.ts';
 import { cuestionesValidas, extractoDe, LUGARES_PARA_REVISAR, partesDelPasaje, repartirPorCuestion, repartirSeleccion, seleccionValida, type Cuestion, type ParteDeFallo } from '../_shared/fallos.ts';
 import { fueLeida, SIN_LEER } from '../_shared/fuente-leida.ts';
 import { type Comentario, comentarioLeido, ESQUEMA_COMENTARIO, INSTRUCCIONES_COMENTARIO, type LecturaDeComentario, paginaImpresa, pedidoDeComentarios } from '../_shared/comentarios-ccyc.ts';
@@ -97,6 +98,7 @@ import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
 import { leerPapeles, lugarDe, ordenarPapeles, QUIENES, type SalidaDePapeles } from '../_shared/papeles.ts';
 import { marcarDecisivas, opcionesDe, opcionesLimpias, separarPreguntas, type ClaseGuardada, type OpcionDeRespuesta } from '../_shared/preguntas.ts';
 import { REGIMENES_DE, REGLAS_POR_REGIMEN } from '../_shared/plazos.ts';
+import { BLOQUE_DE_FONDO, fondoParaGuardar, fondoParaLaIA, INSTRUCCIONES_DE_FONDO, type PlazoDeFondoGuardado, REGLAS_DE_FONDO, sinReglasInternas } from '../_shared/plazos-de-fondo.ts';
 import { bloqueDeRevision, revisionDelProblema } from '../_shared/revision.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
 
@@ -1999,12 +2001,13 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    No elijas una norma de otra materia para apoyar una idea que ya está en la norma propia del caso. Un contenido que termina en «…» está cortado: no afirmes nada de lo que falta.
    Ordenalas por importancia: hasta ${MAXIMO_POR_CLASE.Normativa} de Normativa hasta ${MAXIMO_POR_CLASE.Fallos} Fallos y hasta ${MAXIMO_POR_CLASE.Doctrina} de cada una de las otras dos; las que pasen de ahí se pierden. No gastes lugar en artículos que digan lo mismo. Si están en la lista y aplican, no pueden faltar las normas que fijan el plazo para actuar, lo que lo suspende o interrumpe, la vía y el tribunal competente, y las medidas urgentes, además de las de fondo.
 2. contraargumentos: lo que probablemente diga la otra parte y cómo responderlo (de 2 a 5), con hasta tres oraciones en cada respuesta.
-3. estrategia: de 3 a 6 pasos concretos, primero el más urgente: el abogado ve arriba y destacado lo que hay que hacer ya. Para cada uno:
+3. estrategia: de 3 a 6 pasos concretos, primero el más urgente: el abogado ve arriba y destacado lo que hay que hacer ya. Si en el punto 12 hay varios reclamos, hasta 4 pasos propios de cada uno, más los comunes, y no más de 12 en total. Para cada uno:
+   - reclamos: los nombres, tal como están en el punto 12, de los reclamos a los que sirve el paso: uno si es propio de ese reclamo, dos o más si es compartido. Un paso que sirve para varios (una mediación, una sola carta) va una sola vez, con todos sus reclamos. Si dos reclamos necesitan pedir cosas distintas, aunque sea ante el mismo juez, son pasos distintos. Lista vacía si hay un solo reclamo.
    - paso: qué hacer, empezando con un verbo y en menos de doce palabras. Si hay que hacer varias cosas, son varios pasos.
    - detalle: una o dos oraciones con cómo se hace, qué requisito tiene o por qué importa, y su norma si está en las listas (hasta tres oraciones en el paso que lleva opciones). No repitas el paso ni calcules fechas: las calcula la app. En ningún campo escribas «hoy», «mañana» ni «esta semana»: el abogado puede leerlo otro día. La urgencia va en cuando.
-   - escrito: el id del escrito de la lista de redacciones que hay que presentar o preparar en ese paso, o "ninguno" si no termina en un escrito (por ejemplo, pedir documentos al cliente). "pronto-despacho" es solo para que resuelvan un pedido o un recurso ya presentado y demorado; para pedir o reiterar una vista, copias o documentos va "nota". "pedido-suspension" es solo ante la Administración: si la suspensión o la cautelar se pide al juez, va "demanda" si se pide junto con ella o "ninguno" si no.
+   - escrito: el id del escrito de la lista de redacciones que hay que presentar o preparar en ese paso, o "ninguno" si no termina en un escrito (por ejemplo, pedir documentos al cliente). "pronto-despacho" es solo para que resuelvan un pedido o un recurso ya presentado y demorado; para pedir o reiterar una vista, copias o documentos va "nota". "pedido-suspension" es solo ante la Administración: si la suspensión o la cautelar se pide al juez, va "demanda" si se pide junto con ella o "ninguno" si no. Todo paso en el que se le pide algo al juez para empezar un reclamo, o una medida urgente o provisoria de ese reclamo (por ejemplo, una cuota provisoria de alimentos o el uso de la vivienda), lleva "demanda".
    - cuando: "ya" si tiene que estar hecho antes de que venza el plazo que corre, si ese plazo puede estar vencido o si sin ese paso no se puede presentar a tiempo; "proximos" si conviene hacerlo pronto pero no vence ahora; "despues" si depende de algo que todavía no pasó (una respuesta, un rechazo, una sentencia).
-   - vence: true solo en el paso con el que se cumple el plazo del punto 5; a lo sumo uno. En los demás, false. Si el plazo del punto 5 le corre a la Administración (para resolver, o por silencio), false en todos.
+   - vence: true solo en el paso con el que se cumple el plazo del punto 5; a lo sumo uno. En los demás, false. Los de de_fondo no cuentan para esto. Si el plazo del punto 5 le corre a la Administración (para resolver, o por silencio), false en todos.
    - decision: true si el paso depende de que elijan el abogado o el cliente.
    - opciones: si hay que elegir ahora entre caminos distintos (por ejemplo, apelar o pagar con descuento), un solo paso con los caminos acá, no un paso para cada uno: nunca una sola opción. Van todas las salidas viables, hasta 5, aunque alguna te parezca la menos conveniente: elige el abogado con el cliente. Incluí la de no cambiar la situación y corregir lo que la causó, si es viable, y la de acordar. Por ejemplo, ante una falta de un empleado: mantener la relación con mejores controles, despedir con causa, despedir sin causa y acordar la salida. Una salida que la ley no permite o que ya no está a tiempo no va como opción. titulo (de una a cuatro palabras, con verbo), requiere (qué hace falta, con el monto si surge del relato), a_favor y en_contra (una oración corta cada uno, sin prometer resultados), y paso, detalle, pasos y escrito con lo que hay que hacer si se elige esa. Si no hay nada que elegir ahora, lista vacía.
      En a_favor y en_contra pesá también lo práctico, no solo lo jurídico: si la relación puede seguir después de lo que pasó (por ejemplo, un empleador que ya perdió la confianza), el costo, el tiempo y la prueba que hay. En el detalle del paso que lleva las opciones, decí cuál parece más conveniente con lo que se sabe hasta ahora, por qué y qué dato la cambiaría, sin darla por decidida.
@@ -2024,13 +2027,20 @@ Te paso un problema jurídico y una lista de fuentes candidatas numeradas: de la
    - solo_con: si el paso solo tiene sentido con una de esas opciones, su titulo exacto; si no, cadena vacía.
    Si el recurso no suspende por sí solo lo que decidió el acto (una multa, una clausura, una cesantía) y las normas de las listas permiten pedir la suspensión, no alcanza con avisarlo en riesgos: va un paso para pedirla, con el escrito "pedido-suspension" si está en la lista. Si solo tiene sentido con una de las opciones, poné su titulo en solo_con. Si el camino elegido ya cumple con el acto (por ejemplo, pagar), no hace falta.
 4. riesgos: de 1 a 4, cada uno en una línea.
-5. plazo: si alguna de las reglas de plazos de la lista aplica a lo que hay que hacer ahora, su id y, en notificacion, la fecha desde la que corre si surge del relato (AAAA-MM-DD, si no, cadena vacía): la de la notificación o, si es un plazo de la Administración, la de la presentación que lo inicia. El nombre del campo no cambia nada: si la fecha está, ponela, y en motivo una línea que explique. Si ninguna aplica, regla_id "ninguna" y explicá en motivo qué plazo podría estar corriendo y que hay que verificarlo, sin calcular fechas. En dias_informados, cuántos días para recurrir o contestar indicó la propia notificación o el acto, solo si el relato lo dice y no son los de la regla; si no, 0.
+5. plazo: si alguna de las reglas de <reglas_de_plazos> aplica a lo que hay que hacer ahora, su id y, en notificacion, la fecha desde la que corre si surge del relato (AAAA-MM-DD, si no, cadena vacía): la de la notificación o, si es un plazo de la Administración, la de la presentación que lo inicia. El nombre del campo no cambia nada: si la fecha está, ponela, y en motivo una línea que explique. Si ninguna aplica, regla_id "ninguna" y en motivo decí qué otro plazo podría estar corriendo, a qué reclamo corresponde y qué hay que verificar, sin calcular fechas; si no hay otro, motivo vacío. El motivo lo lee el abogado: nombrá el plazo y su norma, sin hablar de reglas, listas ni de lo que la app tiene cargado, y sin repetir los de de_fondo. En dias_informados, cuántos días para recurrir o contestar indicó la propia notificación o el acto, solo si el relato lo dice y no son los de la regla; si no, 0.
+   ${INSTRUCCIONES_DE_FONDO}
 6. escrito: el id del escrito precargado que conviene preparar, o "ninguno".
 8. lado: "particular" si el cliente es una persona o empresa frente a otra parte o frente al Estado; "administracion" si el cliente es el organismo público (por ejemplo, una asesoría letrada que consulta).
 7. huecos: qué no se encontró, en una o dos líneas por tema, empezando por «Sin fuente encontrada:». Ejemplo: «Sin fuente encontrada: reglamento interno del organismo sobre licencias.» No pongas acá la falta de fallos: la avisa el servidor.
 9. normas_citadas: cada norma de <normas_cargadas> que nombraste en los otros puntos (hasta ${MAXIMO_CITADAS}, las más importantes), con su ref (por ejemplo "N3"), por_que, posicion y pasaje, con las mismas reglas que en fuentes. El abogado las ve con su enlace: no nombres una norma de esa lista sin ponerla acá.
 10. cambios: qué cambió respecto de <analisis_anterior> por las respuestas marcadas como nuevas en <respuestas_del_abogado>, hasta 6, primero lo que más pesa. En cada uno, ref (el número de la respuesta que lo provocó, por ejemplo "R2") y cambio (una oración con lo que ahora es distinto: un plazo, un paso, un riesgo, un argumento). Si una respuesta nueva no cambió nada, no la pongas.
 11. decisivas: de <preguntas_pendientes>, hasta 2: las que, según cómo se contesten, cambian lo que conviene hacer ahora (otro paso, otra opción, otro escrito u otro plazo). No alcanza con que sumen prueba o detalle. Primero la que más pesa. En cada una, ref (su número, por ejemplo "Q3") y que_cambia: una oración corta que diga qué convendría con una respuesta y qué con la otra, sin dar ninguna por cierta. Si ninguna cambia la decisión, lista vacía.
+12. reclamos: si el cliente pide, en este mismo problema, cosas que tienen cada una su propia norma, sus requisitos, su prueba o su plazo (por ejemplo, alimentos para un hijo, una compensación económica y el uso de la vivienda), separalas acá. Se analizan juntas, pero cada una tiene su estrategia. Los rubros de una misma cuenta (capital, intereses, daños, preaviso, multas) no son reclamos distintos, ni lo son un pedido principal y el subsidiario. Si el cliente es el demandado, los reclamos son los que le hacen, si se defienden de manera distinta.
+   - lista: de 2 a 6, primero el más urgente. Si hay uno solo, lista vacía, y junto, aparte y orden con cadena vacía. En cada uno, nombre (de una a cuatro palabras, sin el verbo: «Alimentos»), conviene (una o dos oraciones: la estrategia de ese reclamo y en qué se diferencia de los otros) y plazo (una oración con el plazo que le corre a ese reclamo y su norma, si está en las listas, sin calcular fechas; cadena vacía si no le corre ninguno o si ya va en de_fondo). Si un reclamo tiene un plazo en de_fondo, su nombre es el de esa regla (por ejemplo, «Compensación económica»). No le atribuyas a un reclamo el plazo de otro.
+   Cada reclamo de la lista tiene por lo menos un paso propio en el punto 3, aunque otro sea más urgente.
+   - junto: una o dos oraciones con qué conviene llevar en un mismo escrito o trámite, y por qué. Si no se pueden acumular porque van por procesos distintos, no lo propongas.
+   - aparte: una o dos oraciones con qué conviene presentar por separado, y por qué; cadena vacía si nada.
+   - orden: una o dos oraciones con qué va primero y qué espera, y en qué puede perjudicar lo que se dice en uno a los otros (por ejemplo, una fecha o un hecho que tiene que contarse igual en todos).
 
 Si te paso <respuestas_del_abogado>, son datos que se averiguaron después de la consulta: usalos en todos los puntos.
 - Si contradicen los hechos del relato, valen las respuestas.
@@ -2057,7 +2067,7 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
   return {
     type: 'object',
     additionalProperties: false,
-    required: ['fuentes', 'contraargumentos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'huecos', 'lado', 'normas_citadas'],
+    required: ['fuentes', 'contraargumentos', 'reclamos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'huecos', 'lado', 'normas_citadas'],
     properties: {
       fuentes: {
         type: 'array',
@@ -2090,8 +2100,9 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['paso', 'detalle', 'escrito', 'cuando', 'vence', 'decision', 'opciones', 'defensas', 'solo_con'],
+          required: ['reclamos', 'paso', 'detalle', 'escrito', 'cuando', 'vence', 'decision', 'opciones', 'defensas', 'solo_con'],
           properties: {
+            reclamos: { type: 'array', items: { type: 'string' } },
             paso: { type: 'string' },
             detalle: { type: 'string' },
             escrito: { type: 'string', enum: [...Object.keys(REDACCIONES), 'ninguno'] },
@@ -2138,17 +2149,57 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
           },
         },
       },
+      reclamos: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['lista', 'junto', 'aparte', 'orden'],
+        properties: {
+          lista: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['nombre', 'conviene', 'plazo'],
+              properties: { nombre: { type: 'string' }, conviene: { type: 'string' }, plazo: { type: 'string' } },
+            },
+          },
+          junto: { type: 'string' },
+          aparte: { type: 'string' },
+          orden: { type: 'string' },
+        },
+      },
       riesgos: { type: 'array', items: { type: 'string' } },
       lado: { type: 'string', enum: ['particular', 'administracion'] },
       plazo: {
         type: 'object',
         additionalProperties: false,
-        required: ['regla_id', 'notificacion', 'dias_informados', 'motivo'],
+        required: ['regla_id', 'notificacion', 'dias_informados', 'motivo', 'de_fondo'],
         properties: {
           regla_id: { type: 'string', enum: [...reglas, 'ninguna'] },
           notificacion: { type: 'string' },
           dias_informados: { type: 'integer' },
           motivo: { type: 'string' },
+          de_fondo: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['regla_id', 'corre_para', 'fechas'],
+              properties: {
+                regla_id: { type: 'string', enum: REGLAS_DE_FONDO.map((r) => r.id) },
+                corre_para: { type: 'string', enum: ['cliente', 'contraria'] },
+                fechas: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    additionalProperties: false,
+                    required: ['fecha', 'segun', 'dudosa'],
+                    properties: { fecha: { type: 'string' }, segun: { type: 'string' }, dudosa: { type: 'boolean' } },
+                  },
+                },
+              },
+            },
+          },
         },
       },
       escrito: { type: 'string', enum: [...escritos, 'ninguno'] },
@@ -2190,6 +2241,7 @@ function esquemaTablero(reglas: string[], escritos: string[]) {
 }
 
 type PasoDeSalida = {
+  reclamos: string[];
   paso: string;
   detalle: string;
   escrito: string;
@@ -2206,9 +2258,11 @@ type Decisiva = { ref: string; que_cambia: string };
 type SalidaTablero = {
   fuentes: { ref: string; clase: Clase; por_que: string; posicion: string; fuerza: string; cita: string; pasaje: string }[];
   contraargumentos: { argumento: string; respuesta: string }[];
+  /** Con un solo reclamo, la lista viene vacía. */
+  reclamos: ReclamosDelProblema;
   estrategia: PasoDeSalida[];
   riesgos: string[];
-  plazo: { regla_id: string; notificacion: string; dias_informados: number; motivo: string };
+  plazo: { regla_id: string; notificacion: string; dias_informados: number; motivo: string; de_fondo: PlazoDeFondoGuardado[] };
   escrito: string;
   huecos: string;
   /** Solo se piden si hay respuestas nuevas del abogado. */
@@ -3653,7 +3707,7 @@ const ESCRITO_DE_REDACCION: Record<string, string> = {
  * Deja los pasos como los lee la app: un solo paso cumple el plazo, ninguno si
  * el plazo es de la Administración, y las condiciones nombran una opción que existe.
  */
-function ordenarEstrategia(pasos: PasoDeSalida[], plazoAjeno = false) {
+function ordenarEstrategia(pasos: PasoDeSalida[], reclamos: ReclamosDelProblema | null, plazoAjeno = false) {
   const redaccion = (id: string) => (id in REDACCIONES ? id : null);
   const limpios = pasos
     .map((x) => ({
@@ -3667,6 +3721,7 @@ function ordenarEstrategia(pasos: PasoDeSalida[], plazoAjeno = false) {
       opciones: (x.opciones.length > 1 ? x.opciones : []).map((y) => ({ ...y, titulo: y.titulo.trim(), pasos: y.pasos.map((t) => t.trim()).filter(Boolean), escrito: redaccion(y.escrito) })).filter((y) => y.titulo),
       defensas: ordenarDefensas(x.defensas),
       solo_con: x.solo_con.trim() || null,
+      ...(reclamos ? { reclamos: reclamosDelPaso(reclamos, x.reclamos) } : {}),
     }))
     .filter((x) => x.paso);
   const titulos = new Set(limpios.flatMap((x) => x.opciones.map((y) => y.titulo)));
@@ -3746,8 +3801,9 @@ function plazoGuardado(p: SalidaTablero['plazo'], reglas: string[]) {
   return {
     regla_id: reglas.includes(p.regla_id) ? p.regla_id : null,
     notificacion: /^\d{4}-\d{2}-\d{2}$/.test(p.notificacion) ? p.notificacion : null,
-    motivo: sinReferencias(p.motivo).trim() || null,
+    motivo: sinReglasInternas(sinReferencias(p.motivo)),
     dias_informados: Number.isInteger(dias) && dias > 0 && dias <= 365 ? dias : null,
+    de_fondo: fondoParaGuardar(p.de_fondo, sinReferencias),
   };
 }
 
@@ -3842,7 +3898,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const { salida: s2, respuesta } = await pedirParte<Omit<SalidaTablero, 'fuentes'>>(
     ctx,
     [
-      'contraargumentos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'lado', 'huecos', 'normas_citadas',
+      'contraargumentos', 'reclamos', 'estrategia', 'riesgos', 'plazo', 'escrito', 'lado', 'huecos', 'normas_citadas',
       ...(previo ? (['cambios'] as const) : []),
       ...(pendientes.lista.length ? (['decisivas'] as const) : []),
     ],
@@ -3850,6 +3906,7 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
       problema,
       guia,
       reglas.bloque,
+      BLOQUE_DE_FONDO,
       `<escritos>\n${Object.entries(ESCRITOS_IDS).map(([id, t]) => `${id}: ${t}`).join('\n')}\n</escritos>`,
       `<redacciones>\n${Object.entries(REDACCIONES).map(([id, r]) => `${id}: ${r.titulo}${r.lados.length ? ` (${r.lados.join(', ')})` : ''}`).join('\n')}\n</redacciones>`,
       `Fuentes ya elegidas para este problema. Al mencionarlas, usá su cita y no el número entre corchetes.\n<candidatas>\n${lista || '(ninguna)'}\n</candidatas>`,
@@ -3919,13 +3976,15 @@ async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
     : '';
   const huecos = [soloLeidas, sinFallos, sinFavor, ...datos.huecos, sinReferencias(s2.huecos).trim(), !datos.solo_elegidas && vacias.length ? `Ninguna fuente de la Biblioteca elegida en: ${vacias.join(', ')}. Puede haber alguna que no se consideró aplicable.` : ''].filter(Boolean);
   const plazo = plazoGuardado(s2.plazo, reglas.ids);
-  const estrategia = ordenarEstrategia(sinReferencias(s2.estrategia), !!plazo.regla_id && PLAZOS_DE_LA_ADMINISTRACION.has(plazo.regla_id));
+  const reclamos = leerReclamos(sinReferencias(s2.reclamos));
+  const estrategia = ordenarEstrategia(sinReferencias(s2.estrategia), reclamos, !!plazo.regla_id && PLAZOS_DE_LA_ADMINISTRACION.has(plazo.regla_id));
   const decisiones = llevarDecisiones(elegidas, (await decisionesDe(admin, problemaId)).decisiones, estrategia);
   const { error: errorGuardar } = await admin
     .from('problemas')
     .update({
       contraargumentos: sinReferencias(s2.contraargumentos).filter((x) => x.argumento.trim()),
       estrategia,
+      reclamos,
       decisiones,
       lado: s2.lado === 'administracion' ? 'administracion' : 'particular',
       riesgos: sinReferencias(s2.riesgos).map((x) => x.trim()).filter(Boolean),
@@ -3956,13 +4015,14 @@ async function analisisAnterior(admin: SupabaseClient, problemaId: string): Prom
   if (!p.tablero_at) return '';
   const pasos = (p.estrategia ?? []) as (string | { paso: string; detalle?: string | null })[];
   const contra = (p.contraargumentos ?? []) as { argumento: string }[];
-  const plazo = p.plazo_sugerido as { regla_id: string | null; notificacion: string | null; motivo: string | null } | null;
+  const plazo = p.plazo_sugerido as { regla_id: string | null; notificacion: string | null; motivo: string | null; de_fondo?: unknown } | null;
   return [
     '<analisis_anterior>',
     `Pasos:\n${pasos.map((x) => (typeof x === 'string' ? `- ${x}` : `- ${x.paso}${x.detalle ? ` ${x.detalle}` : ''}`)).join('\n')}`,
     `Riesgos:\n${((p.riesgos ?? []) as string[]).map((x) => `- ${x}`).join('\n')}`,
     `Lo que diría la otra parte:\n${contra.map((x) => `- ${x.argumento}`).join('\n')}`,
-    `Plazo: ${plazo?.regla_id ?? 'ninguna regla'}, notificación ${plazo?.notificacion ?? 'sin fecha'}. ${plazo?.motivo ?? ''}`,
+    `Plazo: ${plazo?.regla_id ?? 'sin plazo procesal'}, notificación ${plazo?.notificacion ?? 'sin fecha'}. ${plazo?.motivo ?? ''}`,
+    fondoParaLaIA(plazo?.de_fondo),
     '</analisis_anterior>',
   ].join('\n');
 }
@@ -3979,7 +4039,7 @@ function cambiosPorRespuestas(cambios: { ref: string; cambio: string }[], respue
 // --- Actualizar la conclusión con lo que se contestó ---------------------------
 
 const PARTES_QUE_CAMBIAN = ['estrategia', 'riesgos', 'contraargumentos', 'plazo'] as const;
-type SalidaActualizar = Required<Pick<SalidaTablero, (typeof PARTES_QUE_CAMBIAN)[number] | 'cambios'>> & { partes: (typeof PARTES_QUE_CAMBIAN)[number][] };
+type SalidaActualizar = Required<Pick<SalidaTablero, (typeof PARTES_QUE_CAMBIAN)[number] | 'cambios' | 'reclamos'>> & { partes: (typeof PARTES_QUE_CAMBIAN)[number][] };
 
 /** La app espera la respuesta, y Supabase corta a los 150 segundos. */
 const MS_PARA_ACTUALIZAR = 135_000;
@@ -3989,6 +4049,7 @@ const INSTRUCCIONES_ACTUALIZAR = `${INSTRUCCIONES_TABLERO}
 En este pedido no armás el análisis de nuevo: ya está hecho, en <analisis_actual>, y el abogado contestó algo que faltaba saber (las respuestas marcadas como nuevas). Revisá solo qué cambia por esas respuestas. Devolvé:
 - partes: cuáles de estas cuatro cambian: estrategia, riesgos, contraargumentos, plazo. Lista vacía si ninguna. No cambies una parte para mejorar la redacción.
 - estrategia, riesgos y contraargumentos: si la parte cambia, entera, con lo que sigue igual copiado sin tocarlo (los pasos, las opciones y las defensas con su mismo texto y su mismo titulo). Si no cambia, lista vacía.
+- reclamos: si cambia la estrategia o el plazo de un reclamo, entero, con los mismos nombres; si no, lista vacía y los demás con cadena vacía. Si en <analisis_actual> reclamos es null, no separes ahora.
 - plazo: el que corresponde; si no cambia, el mismo.
 - cambios: acá va una entrada por cada respuesta nueva, también si no cambió nada, salvo las que no se pudo saber. Si cambió algo, qué es distinto ahora y por qué. Si no, empezá con «No cambia la conclusión:» y decí por qué. Si la respuesta abre un tema que ninguna fuente de la lista cubre, decilo y terminá con «Conviene analizar de nuevo para buscar fuentes.»
 Las fuentes van con su por qué y su pasaje, no con el texto entero: no atribuyas a una norma o a un fallo nada que no esté ahí.`;
@@ -3997,7 +4058,7 @@ Las fuentes van con su por qué y su pasaje, no con el texto entero: no atribuya
 async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, problemaId: string, userId: string): Promise<string | null> {
   const desde = new Date();
   const [{ data: p, error }, { data: todas, error: errorF }, { problema, respuestas, jurisdiccion }] = await Promise.all([
-    admin.from('problemas').select('tablero_at, estrategia, decisiones, riesgos, contraargumentos, plazo_sugerido').eq('id', problemaId).single(),
+    admin.from('problemas').select('tablero_at, estrategia, reclamos, decisiones, riesgos, contraargumentos, plazo_sugerido').eq('id', problemaId).single(),
     admin.from('problema_fuentes').select('clase, fuente_tipo, fuente_id, cita, titulo, posicion, por_que, pasaje, regla, texto, decision').eq('problema_id', problemaId).order('orden'),
     leerProblema(admin, problemaId),
   ]);
@@ -4012,7 +4073,7 @@ async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, pr
   const fuentes = (todas ?? []).filter((f) => f.decision !== 'descartada' && fueLeida(f));
   const vigencias = await vigenciasDe(admin, fuentes);
   const esquema = esquemaTablero(reglas.ids, []);
-  const pedidas = [...PARTES_QUE_CAMBIAN, 'cambios'] as const;
+  const pedidas = ['reclamos', ...PARTES_QUE_CAMBIAN, 'cambios'] as const;
   const r = await claude.beta.messages.create(
     {
       ...conModelo(MODELOS_TABLERO.sonnet),
@@ -4036,9 +4097,10 @@ async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, pr
           content: [
             problema,
             reglas.bloque,
+            BLOQUE_DE_FONDO,
             `<redacciones>\n${Object.entries(REDACCIONES).map(([id, x]) => `${id}: ${x.titulo}${x.lados.length ? ` (${x.lados.join(', ')})` : ''}`).join('\n')}\n</redacciones>`,
             `<candidatas>\n${fuentes.map((f) => `- (${f.clase}, ${f.posicion}) ${f.cita || f.titulo}. ${f.por_que}${f.pasaje ? ` Pasaje: «${f.pasaje}»` : ''}${f.fuente_id && vigencias.get(f.fuente_id) ? ` ${vigencias.get(f.fuente_id)}` : ''}`).join('\n') || '(ninguna)'}\n</candidatas>`,
-            `<analisis_actual>\n${JSON.stringify({ estrategia: p!.estrategia, riesgos: p!.riesgos, contraargumentos: p!.contraargumentos, plazo: p!.plazo_sugerido })}\n</analisis_actual>`,
+            `<analisis_actual>\n${JSON.stringify({ reclamos: p!.reclamos, estrategia: p!.estrategia, riesgos: p!.riesgos, contraargumentos: p!.contraargumentos, plazo: p!.plazo_sugerido })}\n</analisis_actual>`,
             elegidas.length ? `<ya_elegido>\n${elegidas.map((e) => `- En «${e.paso}» el abogado eligió «${e.titulo}»`).join('\n')}\nSi esa decisión sigue abierta, dejá el paso con todas sus opciones y sus mismos titulos.\n</ya_elegido>` : '',
             defensasSacadas(p!.estrategia, (p!.decisiones ?? {}) as Record<string, string>),
             pendientes.bloque,
@@ -4064,9 +4126,17 @@ async function actualizarConclusion(admin: SupabaseClient, claude: Anthropic, pr
   if (cambia('plazo')) van.plazo_sugerido = plazo;
   if (cambia('riesgos')) van.riesgos = sinReferencias(s.riesgos).map((x) => x.trim()).filter(Boolean);
   if (cambia('contraargumentos')) van.contraargumentos = sinReferencias(s.contraargumentos).filter((x) => x.argumento.trim());
+  // Los análisis que no separaron reclamos siguen así hasta que se analicen de nuevo.
+  const separados = leerReclamos(p!.reclamos);
+  const nuevos = separados && (cambia('estrategia') || cambia('plazo')) ? leerReclamos(sinReferencias(s.reclamos)) : null;
+  const nombres = (x: ReclamosDelProblema | null) => x?.lista.map((y) => y.nombre).join(';');
+  // Los pasos llevan esos nombres: si la estrategia no cambia, los nombres tampoco.
+  const sirven = nuevos && (nombres(nuevos) === nombres(separados) || (cambia('estrategia') && s.estrategia.length > 0));
+  const reclamos = sirven ? nuevos : separados;
+  if (sirven) van.reclamos = nuevos;
   // Una estrategia vacía no reemplaza a la que hay.
   if (cambia('estrategia') && s.estrategia.length) {
-    const estrategia = ordenarEstrategia(sinReferencias(s.estrategia), !!plazo?.regla_id && PLAZOS_DE_LA_ADMINISTRACION.has(plazo.regla_id));
+    const estrategia = ordenarEstrategia(sinReferencias(s.estrategia), reclamos, !!plazo?.regla_id && PLAZOS_DE_LA_ADMINISTRACION.has(plazo.regla_id));
     van.estrategia = estrategia;
     van.decisiones = llevarDecisiones(elegidas, (await decisionesDe(admin, problemaId)).decisiones, estrategia);
     const escrito = escritoDelPlazo(estrategia);
@@ -4823,7 +4893,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     }[]).filter((f) => f.decision !== 'descartada' && fueLeida(f));
     const lista = pedido ? fuentesDelEscrito(citables, argumentos, pedido.otras_fuentes) : citables;
 
-    const plazo = p.plazo_sugerido as { regla_id: string | null; notificacion: string | null; motivo: string | null } | null;
+    const plazo = p.plazo_sugerido as { regla_id: string | null; notificacion: string | null; motivo: string | null; de_fondo?: unknown } | null;
     const contenido = [
       `Tipo de escrito: ${tipo.titulo}. Estructura sugerida: ${tipo.estructura}`,
       `El cliente es ${e.lado === 'administracion' ? 'la administración (el organismo público)' : `el particular (${consulta?.clientes?.tipo === 'empresa' ? 'una empresa' : 'una persona'})`}.`,
@@ -4835,6 +4905,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       p.por_que_camino && `Camino: ${p.por_que_camino}`,
       p.plazos && `Plazos mencionados: ${p.plazos}`,
       plazo?.motivo && `Plazo según el tablero: ${plazo.motivo}`,
+      fondoParaLaIA(plazo?.de_fondo),
       consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`,
       bloqueDeJurisdiccion(await jurisdiccionDelProblema(admin, e.problema_id)),
       bloqueDeRespuestas(respuestas),

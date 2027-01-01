@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import { aceptarProblema, agendarPlazoDelProblema } from './datos';
 import { hoyISO } from './fechas';
-import { plazoParaAgendar, type Agendado } from './que-hacer';
+import { fondoParaAgendar, plazoParaAgendar, type Agendado } from './que-hacer';
 import type { Problema } from './tipos';
 
 /** Le falta agendar el plazo. Sin la migración la columna no viene, y no se agenda nada. */
@@ -15,8 +15,9 @@ const corre = (p: Problema, casoId: string) => (p.plazo_sugerido?.notificacion ?
 export async function aceptarYAgendar(p: Problema): Promise<string> {
   const casoId = await aceptarProblema(p.id);
   const v = faltaAgendar(p) ? plazoParaAgendar(p, [], hoyISO()) : null;
+  const fondo = faltaAgendar(p) ? fondoParaAgendar(p, [], hoyISO()) : [];
   // Si esto falla el caso ya está abierto: lo reintenta su pantalla, que avisa si no puede.
-  if (v && v !== 'ya-esta') await agendarPlazoDelProblema(p.id, v, corre(p, casoId)).catch(() => undefined);
+  if (v || fondo.length) await agendarPlazoDelProblema(p.id, v === 'ya-esta' ? null : v, corre(p, casoId), { casoId, fondo }).catch(() => undefined);
   return casoId;
 }
 
@@ -38,9 +39,10 @@ export function useAgendarPlazos(
       if (p.estado !== 'aceptado' || !p.caso_id || !faltaAgendar(p)) continue;
       if (pedidos.current.has(p.id)) continue;
       const v = plazoParaAgendar(p, agendados(p.caso_id), hoyISO());
-      if (!v) continue;
+      const fondo = fondoParaAgendar(p, agendados(p.caso_id), hoyISO());
+      if (!v && !fondo.length) continue;
       pedidos.current.add(p.id);
-      agendarPlazoDelProblema(p.id, v === 'ya-esta' ? null : v, corre(p, p.caso_id))
+      agendarPlazoDelProblema(p.id, v === 'ya-esta' ? null : v, corre(p, p.caso_id), { casoId: p.caso_id, fondo })
         .then(recargar)
         .catch((e) => onError(`No se pudo agendar el vencimiento. Agendalo a mano en «Tareas y plazos». ${e instanceof Error ? e.message : e}`));
     }
