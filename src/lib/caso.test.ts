@@ -86,3 +86,8 @@ test('las preguntas numeradas en un solo renglón se separan', () => {
   ]);
   assert.deepEqual(separarPreguntas('Si cobró los 2) meses'), ['Si cobró los 2) meses']);
 });
+
+test('una aclaración no queda como pregunta suelta', () => {
+  assert.deepEqual(separarPreguntas('¿Cuánto le pasa por mes? Confirmalo con los comprobantes.'), ['¿Cuánto le pasa por mes? Confirmalo con los comprobantes.']);
+  assert.deepEqual(separarPreguntas('Control: se entendió «Tomaría» al hablar del crédito. ¿Con qué banco es?'), ['Control: se entendió «Tomaría» al hablar del crédito. ¿Con qué banco es?']);
+});

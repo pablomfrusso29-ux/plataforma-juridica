@@ -72,9 +72,16 @@ export function separarPreguntas(texto: string | null): string[] {
         continue;
       }
       const corte = Math.max(...['. ', '! ', '; '].map((x) => parte.lastIndexOf(x))) + 1;
+      // «Control: se entendió «tomaría».» presenta a la pregunta que sigue.
+      if (/^control:/i.test(parte)) {
+        intro = parte;
+        continue;
+      }
       const cerrada = /[.!;]\s*$/.test(parte);
       const suelto = (cerrada ? parte : parte.slice(0, corte)).trim();
-      if (suelto) items.push(suelto);
+      // «Confirmalo con los comprobantes.» habla de la pregunta de antes: sola no se entiende.
+      if (suelto && items.length > 0 && /^(confirm|verific|control|revis|ped|preguntá)\p{L}*(lo|la|los|las)\b/iu.test(suelto)) items[items.length - 1] += ` ${suelto}`;
+      else if (suelto) items.push(suelto);
       intro = cerrada ? '' : parte.slice(corte);
     }
     if (intro.trim()) items.push(intro.trim());

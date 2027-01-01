@@ -30,6 +30,7 @@ import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-
 import { avisosDelCuadro, bloqueDelCuadro, fuenteDelCuadro, sacarMarcas, type CambiosDelCuadro, type Cuadro } from '../_shared/cuadro.ts';
 import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
 import { bloqueDeEstrategia, reclamosAparte, reclamosDelEscrito } from '../_shared/estrategia-del-escrito.ts';
+import { guiasDelTipo } from '../_shared/tipos-de-demanda.ts';
 import { avisoDeNormasDeBase, bloqueDeNormasDeBase, normasDeBase, type NormaDeBase } from '../_shared/normas-de-base.ts';
 import { articulosDeCautelar, bloqueDeFamilia } from '../_shared/demanda-de-familia.ts';
 import { avisoDeHijoMayor, bloqueDeFallos, EMPIEZA_LO_RESUELTO, loResuelto, paginaDeLaCita, type Resuelto } from '../_shared/fallos-a-favor.ts';
@@ -158,11 +159,6 @@ async function guiasVigentes(admin: SupabaseClient): Promise<Guia[]> {
     .order('materia');
   if (error) console.error('guias_materia', error.message);
   return (data ?? []) as Guia[];
-}
-
-function guiasDe(guias: Guia[], materia: string | null): Guia[] {
-  const m = (materia ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  return m ? guias.filter((g) => g.alias.some((a) => m.includes(a))) : [];
 }
 
 /** Los artículos que nombra un texto: «245», «92 bis» y también los de «231 a 233». */
@@ -750,7 +746,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const documentos = documentosParaRedactar(docs ?? []);
     const relato = consulta?.relato?.trim() ?? '';
     if (relato.length > LARGO_RELATO) documentos.avisos.push(`Para redactar se leyó solo el comienzo de tu relato, unos ${LARGO_RELATO.toLocaleString('es-AR')} caracteres de ${relato.length.toLocaleString('es-AR')}. Controlá que el escrito cuente lo que sigue.`);
-    const deLaMateria = guiasDe(vigentes, p.materia).map((g) => guiaPara(g, jurisdiccion));
+    const deLaMateria = guiasDelTipo(vigentes, p).map((g) => guiaPara(g, jurisdiccion));
     const guias = e.tipo === 'demanda' && consulta?.clientes?.tipo !== 'empresa' ? deLaMateria.map(sinParteDelEmpleador) : deLaMateria;
     const fuentes = (todas ?? []) as (Fuente & { decision: string | null; fuente_id: string | null; orden: number | null })[];
     const deConvenio = await articulosDeConvenios(admin, [p.titulo, p.materia, p.hechos, p.pretension, ...respuestas.map((r) => `${r.pregunta ?? ''} ${r.respuesta}`)].filter(Boolean).join('\n'));
@@ -956,7 +952,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
 const INSTRUCCIONES_DATOS = `Leés un caso laboral de un estudio jurídico argentino y sacás los datos para una liquidación. No calculás nada: la cuenta la hace un programa.
 
 - Usá solo lo que está escrito. Lo que no surge va vacío: "" en las fechas y -1 en los números. Las respuestas del abogado valen más que el relato.
-- ingreso: el día en que empezó a trabajar de verdad, aunque lo hayan registrado después. egreso: el día en que terminó la relación (si lo despidieron por carta, el día en que la recibió). Fechas en formato aaaa-mm-dd.
+- ingreso: el día en que empezó a trabajar de verdad, aunque lo hayan registrado después. egreso: el día en que terminó la relación (si lo despidieron por carta, el día en que la recibió). Fechas en formato aaaa-mm-dd. Si una fecha no dice el año, es la última que pasó antes de hoy.
 - registrado: el sueldo mensual que figura en el recibo más nuevo. sin_registrar: lo que cobraba por mes fuera del recibo; 0 solo si se dice que no había.
 - pagado: lo que el empleador pagó al terminar o después, en total; 0 si se dice que no pagó nada.
 - horas_dia: horas que trabajaba cada día de lunes a viernes. horas_sabado: horas del sábado. horas_sabado_tarde: de esas, las posteriores a las 13. horas_domingo: horas del domingo. Si se dan los horarios, sumalos; un día que se dice que no trabajaba va en 0.

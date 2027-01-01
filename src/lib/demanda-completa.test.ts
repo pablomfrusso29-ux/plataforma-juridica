@@ -160,3 +160,15 @@ test('los papeles recibidos llegan a quien redacta', () => {
   assert.ok(f.includes('bloqueDeRecibidos(p.documentos_recibidos') && f.includes('decisiones, documentos_recibidos, consulta_id'));
   assert.ok(readFileSync('supabase/functions/analizar-consulta/index.ts', 'utf8').includes('conTestigos(salida.problemas.map('));
 });
+
+test('daños, cobro, sucesión y amparo también traen sus normas de base', () => {
+  const de = (materia: string, reclama: string, hechos: string) => numeros({ materia, reclama, hechos });
+  const choque = de('civil', 'Daños por choque de moto con un auto', 'El auto pasó en rojo. Se quebró la muñeca y lo operaron.');
+  incluye(choque, 1716, 1740, 1741, 1746, 1757, 1758, 1769, 1729, 2561);
+  assert.ok(!de('civil', 'Daños por una filtración', 'Se arruinó el piso.').some((n) => [1757, 1769, 1746].includes(n)));
+  incluye(de('comercial', 'Cobro de facturas impagas', 'Pagó una parte.'), 768, 886, 900, 1145, 2560);
+  const sucesion = de('civil (sucesiones)', 'Sucesión del padre', 'La madre vive. Una hermana falleció; su hija de 13 años vive con su padre. Es su sobrina, de 13 años.');
+  incluye(sucesion, 2336, 2340, 2427, 2429, 2433, 2383, 2371, 103);
+  incluye(de('administrativo', 'Que la obra social siga cubriendo', 'Un niño de 8 años con autismo.'), 26, 103);
+  assert.deepEqual(numeros({ tipo: 'carta-documento', materia: 'comercial', reclama: 'Cobro de facturas' }), []);
+});

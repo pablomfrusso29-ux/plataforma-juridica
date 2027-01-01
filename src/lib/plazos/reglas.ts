@@ -104,6 +104,8 @@ export const TIPO_DIAS_FUERO: Record<Fuero, TipoDias> = {
   civil: 'habiles_judiciales',
 };
 
+const LEY_1496 = 'https://www.argentina.gob.ar/normativa/provincial/ley-1496-123456789-0abc-defg-694-1000vvorpyel/actualizacion';
+
 export const REGLAS: Regla[] = [
   // Procedimiento administrativo provincial: Ley 141.
   {
@@ -571,6 +573,36 @@ export const REGLAS: Regla[] = [
     desde: 'la notificación de la sentencia',
     fuente: cpcc('art. 288', 42),
     nota: 'No procede contra cualquier sentencia: controlá el monto y los demás límites (art. 286).',
+  },
+  {
+    id: 'amp-contestacion',
+    fuero: 'civil',
+    titulo: 'Contestar el amparo',
+    dias: 3,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación del traslado',
+    fuente: { norma: 'Ley 1496 (TDF), art. 7', url: LEY_1496, oficial: true },
+    nota: 'Es improrrogable y sin plazo de gracia; el juez lo puede acortar (art. 7).',
+  },
+  {
+    id: 'amp-apelacion',
+    fuero: 'civil',
+    titulo: 'Apelar en el amparo, con el recurso fundado',
+    dias: 2,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación de la resolución',
+    fuente: { norma: 'Ley 1496 (TDF), art. 16', url: LEY_1496, oficial: true },
+    nota: 'Sin plazo de gracia. Solo se apelan la sentencia, el rechazo sin trámite, la caducidad, la recusación y lo resuelto sobre cautelares (art. 16).',
+  },
+  {
+    id: 'amp-casacion',
+    fuero: 'civil',
+    titulo: 'Recurso de casación en el amparo',
+    dias: 2,
+    tipoDias: 'habiles_judiciales',
+    desde: 'la notificación de la sentencia de la Cámara',
+    fuente: { norma: 'Ley 1496 (TDF), art. 17', url: LEY_1496, oficial: true },
+    nota: 'Sin plazo de gracia. No procede contra lo resuelto sobre cautelares (art. 18).',
   },
   {
     id: 'eje-excepciones',

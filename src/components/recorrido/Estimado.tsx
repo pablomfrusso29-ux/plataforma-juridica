@@ -57,6 +57,7 @@ export function Estimado({
   guardada,
   jurisdiccion,
   inicioJuicio,
+  pagaHoy,
   gastos,
   recargar,
 }: {
@@ -67,6 +68,8 @@ export function Estimado({
   jurisdiccion: string;
   /** Del expediente judicial, si está cargado. */
   inicioJuicio: string;
+  /** Lo que la otra parte ya pasa por mes para los hijos. */
+  pagaHoy: number | null;
   /** La pregunta al cliente por los gastos de los hijos, con lo que se contestó. */
   gastos: { pregunta: string; respuesta: string } | null;
   recargar: () => Promise<void>;
@@ -115,7 +118,7 @@ export function Estimado({
               await guardarRespuestas(problemaId, [{ pregunta: gastos.pregunta, respuesta: unirGastos(x.rubros, contestado.resto), origen: 'cliente' }]);
             }
             // Lo elegido se conserva; si cambió la cuenta de alguno, queda avisado hasta que el abogado lo mire.
-            const con = { hoy: hoyISO(), inicioJuicio, jurisdiccion };
+            const con = { hoy: hoyISO(), inicioJuicio, jurisdiccion, pagaHoy };
             const aviso = avisoDeCambios(estimar(d, que, con), estimar(x, que, con), x.elegidos);
             const sinMirar = guardada?.duda && !guardada.duda.startsWith(SIN_REVISAR) ? guardada.duda : null;
             await guardar(x, aviso?.slice(0, 500) ?? sinMirar);
@@ -142,7 +145,7 @@ export function Estimado({
     );
   }
 
-  const e = estimar(d, que, { hoy: hoyISO(), inicioJuicio, jurisdiccion });
+  const e = estimar(d, que, { hoy: hoyISO(), inicioJuicio, jurisdiccion, pagaHoy });
   const listos = hayElegidos(d.elegidos);
   const propuestos = montosDe(e, d.elegidos);
   const valorDe = (m: Monto) => textos[m] ?? (propuestos[m] ? numero(propuestos[m]) : '');

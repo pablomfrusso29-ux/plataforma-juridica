@@ -95,6 +95,7 @@ import { avisosDelControl, type Cubierta, type Falta, loQueFalta, mismoReclamo }
 import { cuestionesValidas, delTemaDelReclamo, extractoDe, type FalloDeReclamo, juntarSelecciones, LUGARES_DE_FALLOS, LUGARES_PARA_REVISAR, LUGARES_POR_VOZ, paginaDelTema, partesDelPasaje, reclamosValidos, repartirPorCuestion, repartirSeleccion, seleccionValida, sinElegir, topesDeFallos, type Cuestion, type ParteDeFallo, type Seleccion } from '../_shared/fallos.ts';
 import { fueLeida, SIN_LEER } from '../_shared/fuente-leida.ts';
 import { normasDeBase, topeDeArticulos } from '../_shared/normas-de-base.ts';
+import { guiasDelTipo, type DelCaso } from '../_shared/tipos-de-demanda.ts';
 import { type Comentario, comentarioLeido, ESQUEMA_COMENTARIO, INSTRUCCIONES_COMENTARIO, type LecturaDeComentario, paginaImpresa, pedidoDeComentarios } from '../_shared/comentarios-ccyc.ts';
 import { articulosAplicados, avisoDeArticulosQueFaltan, coincideCaratula, expedientesCitados, fallosDeLaCorte, NO_FUNDA_EL_RECLAMO } from '../_shared/seguir-citas.ts';
 import { MODELO_DE_ESCRITOS } from '../_shared/modelo-de-escritos.ts';
@@ -675,12 +676,6 @@ async function guiasVigentes(admin: SupabaseClient): Promise<Guia[]> {
   return (data ?? []) as Guia[];
 }
 
-/** Las guías que corresponden a la materia de un problema. */
-function guiasDe(guias: Guia[], materia: string | null): Guia[] {
-  const m = (materia ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  return m ? guias.filter((g) => g.alias.some((a) => m.includes(a))) : [];
-}
-
 /** Las guías que se leen en un caso de esa jurisdicción: fuera de Tierra del Fuego, solo su parte nacional. */
 async function guiasDelCaso(admin: SupabaseClient, jurisdiccion: string): Promise<Guia[]> {
   return (await guiasVigentes(admin)).map((g) => guiaPara(g, jurisdiccion)).filter((g) => g.contenido || g.articulos.length);
@@ -818,7 +813,10 @@ type ProblemaIA = {
 
 const INSTRUCCIONES_ANALISIS = `Sos asistente de un estudio jurídico argentino. Escribís en español rioplatense, claro y sin adornos.
 
-Te paso lo que contó un cliente en una consulta: el relato que escribió el abogado, el texto de documentos que adjuntó (pólizas, contratos, cartas, notificaciones) y las transcripciones automáticas de audios (audios que el cliente mandó por WhatsApp, grabaciones de la entrevista o resúmenes dictados por el abogado). Las transcripciones pueden tener errores de reconocimiento.
+Te paso lo que contó un cliente en una consulta: el relato que escribió el abogado, el texto de documentos que adjuntó (pólizas, contratos, cartas, notificaciones) y las transcripciones automáticas de audios (audios que el cliente mandó por WhatsApp, grabaciones de la entrevista o resúmenes dictados por el abogado). Las transcripciones pueden tener errores de reconocimiento:
+- Pueden mezclar a los que hablan: una pregunta del abogado puede aparecer dentro de lo que dice el cliente, y al revés. Fijate quién la diría.
+- Pueden cambiar una palabra por otra que suena parecido, y hasta dar vuelta el sentido ("yo tenía" por "no tenía"), o desfigurar un número ("1000100" por un millón cien mil, "1000000 y medio" por un millón y medio).
+- Si una frase no tiene sentido o un importe es raro, buscá la lectura que cierra con el resto. Si es evidente, usala en los hechos sin repetir la frase rota ni preguntar por ella. Si cambia el caso y no es evidente, ponela en los hechos como dudosa y preguntala con la lectura probable. Nunca la des por cierta tal como quedó.
 
 Primero leé los documentos, que vienen numerados (D1, D2…):
 - datos: los que importan para el caso (fechas, telegramas, cartas, importes, categoría, avisos, licencias, pagos), uno por entrada y no más de 30. Un papel prueba que alguien dijo algo, no que sea cierto. En cada uno:
@@ -835,7 +833,7 @@ Después, tu tarea es ordenar la consulta en problemas jurídicos para que el ab
 
 Para cada problema:
 - titulo: corto, para reconocerlo en una lista (por ejemplo "Despido sin causa", "Facturas impagas de un proveedor").
-- hechos: lo relevante, en orden cronológico, en roles (el cliente, el empleador, la aseguradora), sin agregar nada que no se haya dicho.
+- hechos: lo relevante, en orden cronológico, en roles (el cliente, el empleador, la aseguradora), sin agregar nada que no se haya dicho. Una fecha sin año es la última que pasó antes de la consulta, salvo que el relato diga otra cosa: escribila con el año. Si los importes no cierran entre sí (por ejemplo, un saldo que no descuenta un pago), decilo.
 - pretension: qué quiere lograr el cliente.
 - camino: el primer paso que sugerís, uno de estos:
   intimacion (intimación fehaciente, por ejemplo una carta documento, cuando hace falta constituir en mora, intimar o reclamar antes de demandar),
@@ -851,11 +849,14 @@ Para cada problema:
 - documentos: los que el cliente dice tener y los que hay que pedirle.
 - preguntas: lo que falta saber para avanzar, contradicciones y palabras que la transcripción pudo haber entendido mal. Una entrada por cada dato, sin numerarlas y sin repetir en una lo que ya pregunta otra. No dejes afuera ninguna que haga falta. En cada una:
   texto: una sola pregunta o un solo control, corto y entendible sin leer los demás.
-  quien: "cliente" si solo lo sabe quien lo vivió o lo decidió (qué pasó, quién estaba, qué se habló, qué quiere hacer); "papel" si la respuesta está escrita en un documento que se puede pedir (recibos, contratos, constancias, cartas), y en ese caso nombrá ese papel en documentos; "abogado" si es un control profesional o del expediente (prescripción, plazos, competencia, convenio aplicable, copias de traslado completas, fechas que no coinciden entre los escritos). Si dudás entre el cliente y un papel, poné "cliente".
+  quien: "cliente" si solo lo sabe quien lo vivió o lo decidió (qué pasó, quién estaba, qué se habló, qué quiere hacer); "papel" si la respuesta está escrita en un documento que se puede pedir (recibos, contratos, constancias, cartas), y en ese caso nombrá ese papel en documentos; "abogado" si es un control profesional o del expediente (copias de traslado completas, fechas que no coinciden entre los escritos, convenio que figura en el expediente). Si dudás entre el cliente y un papel, poné "cliente".
   clave: true solo si la respuesta puede cambiar la estrategia, el plazo o el resultado; false si suma detalle o prueba. Pocas: en general, no más de seis por problema.
   porque: en una frase, qué dicen los papeles sobre eso y qué falta (por ejemplo "La carta del 4 de marzo dice que sí, pero la nota no está"). Vacío si ningún papel lo menciona.
   Cada entrada lleva una sola pregunta.
   opciones: si se puede contestar eligiendo, de dos a cuatro respuestas cortas que no se pisen y que contesten justo esa pregunta (por ejemplo "Sí, por escrito", "Sí, de palabra", "No"). No pongas "No se sabe": la app la agrega. Vacío si la respuesta es abierta, como un relato, un nombre o un importe. En cada una, choca: vacío, o en una frase qué papel dice otra cosa (por ejemplo "La carta del 4 de marzo dice que se avisó por escrito"), salvo que solo lo afirme la otra parte en su demanda o en su carta, porque eso es lo que se discute; perjudica: true si reconocerlo le juega en contra al cliente.
+  No preguntes lo que el cliente ya dijo con claridad, ni para confirmarlo: si falta la prueba, el papel va en documentos. Si dijo dos cosas distintas, eso sí se pregunta.
+  Las preguntas son sobre hechos. Nunca preguntes qué dice la ley (un plazo de prescripción, qué trámite o qué juez corresponde): eso lo busca la app después.
+  Nombrá un papel como visto solo si está entre los documentos. Si el cliente contó lo que dice un recibo o una carta, es lo que el cliente dice.
   No preguntes lo que un documento ya contesta sin que nada lo contradiga. Si solo lo afirma una de las partes y puede cambiar el resultado, preguntalo. Si dos papeles se contradicen, va en contradicciones; preguntalo solo si el cliente puede saber cuál vale.
 - materia: laboral, civil, comercial, familia, administrativo, etc.
 - contraparte: frente a quién, por su rol.
@@ -1690,6 +1691,9 @@ const REGLAS_PLAZO: Record<string, string> = {
   'civ-sumarisimo': 'Traslados y demás plazos del juicio sumarísimo, salvo contestar la demanda y apelar',
   'civ-apelacion-sumarisimo': 'Apelación en el sumarísimo o de la sentencia que fija alimentos (recurso fundado)',
   'civ-pago-alimentos': 'Pago de los alimentos después de la intimación (corre para quien debe pagar)',
+  'amp-contestacion': 'Contestar el amparo (informe del demandado, Ley 1496)',
+  'amp-apelacion': 'Apelar en el amparo (Ley 1496)',
+  'amp-casacion': 'Recurso de casación en el amparo (Ley 1496)',
   'civ-recusar-mediador': 'Recusar al mediador (desde que se notifica su designación)',
   'civ-casacion': 'Recurso de casación contra sentencia de Cámara',
   'eje-excepciones': 'Excepciones en el juicio ejecutivo',
@@ -2724,7 +2728,7 @@ async function leerProblema(admin: SupabaseClient, problemaId: string) {
     .filter(Boolean)
     .join('\n');
   const deBase = normasDeBase({ tipo: 'analisis', materia: p.materia ?? '', reclama: [p.titulo, p.pretension].filter(Boolean).join('\n'), hechos: p.hechos ?? '', ccyc: [] });
-  return { problema, titulo: p.titulo as string, materia: p.materia as string | null, respuestas, jurisdiccion, deBase };
+  return { problema, titulo: p.titulo as string, materia: p.materia as string | null, delCaso: p as DelCaso, respuestas, jurisdiccion, deBase };
 }
 
 /** Paso 1: voces del tesauro y candidatas de la Biblioteca. */
@@ -2844,7 +2848,7 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
 
   // Artículos que la guía de la materia pide tener siempre a la vista.
   const yaEstan = new Set(deBiblioteca.filter((f) => f.tipo === 'articulo').map((f) => f.fuente_id));
-  const guias = guiasDe(await guiasDelCaso(admin, p.jurisdiccion), p.materia);
+  const guias = guiasDelTipo(await guiasDelCaso(admin, p.jurisdiccion), p.delCaso);
   const deConvenio = await articulosDeConvenios(admin, [problema, s1.busqueda, ...cuestiones.flatMap((c) => [c.cuestion, ...c.expresiones, c.palabras])].join('\n'));
   const deGuia = [...new Set([...guias.flatMap((g) => g.articulos), ...deConvenio])].filter((id) => !yaEstan.has(id));
 
@@ -3506,11 +3510,11 @@ function bloqueDeDesenlace(d: Desenlace | undefined): string | undefined {
 async function pasoWeb(ctx: Contexto, datos: DatosBorrador): Promise<DatosBorrador> {
   const { candidatas } = datos;
   const porClase = (c: Clase) => candidatas.filter((x) => x.clase === c && x.origen !== 'propia').length;
-  const { problema, materia, jurisdiccion } = await leerProblema(ctx.admin, ctx.problemaId);
+  const { problema, materia, delCaso, jurisdiccion } = await leerProblema(ctx.admin, ctx.problemaId);
   // Los dictámenes son fuente de derecho administrativo; en otras materias no se buscan.
   const faltanDictamenes = /administrativ/i.test(materia ?? '') && porClase('Precedentes') < MINIMO_DICTAMENES;
   const [cubre, web] = await Promise.all([
-    elegirFuentes(ctx, datos, problema, materia, jurisdiccion, true),
+    elegirFuentes(ctx, datos, problema, delCaso, jurisdiccion, true),
     faltanDictamenes || porClase('Normativa') < 2 ? candidatasDeLaWeb(ctx, problema) : null,
   ]);
   // Lo elegido ya quedó en problema_fuentes: de acá en más solo falta lo de la web.
@@ -3601,8 +3605,8 @@ async function pedirParte<T>(
 /** Paso 3: suma a las fuentes de la Biblioteca lo que sirve de la búsqueda web. */
 async function pasoFuentes(ctx: Contexto, datos: DatosBorrador): Promise<DatosBorrador> {
   if (datos.candidatas.length > 0) {
-    const { problema, materia, jurisdiccion, deBase } = await leerProblema(ctx.admin, ctx.problemaId);
-    const nuevas = await elegirFuentes(ctx, datos, problema, materia, jurisdiccion, false, deBase.map((n) => `ccyc:${n.articulo}`));
+    const { problema, delCaso, jurisdiccion, deBase } = await leerProblema(ctx.admin, ctx.problemaId);
+    const nuevas = await elegirFuentes(ctx, datos, problema, delCaso, jurisdiccion, false, deBase.map((n) => `ccyc:${n.articulo}`));
     datos.cubre = { ...nuevas, ...datos.cubre };
   }
   return { candidatas: [], informe: '', comentarios: {}, huecos: datos.huecos, reclamos: datos.reclamos, cubre: datos.cubre };
@@ -3863,7 +3867,7 @@ const bloqueDeReclamos = (reclamos: string[]) => (reclamos.length ? `<reclamos>\
  * enlaces y registros los pone el servidor. Con «reemplazar» borra lo que el
  * abogado no decidió, cotejó ni usó en un argumento; si no, suma a lo ya elegido.
  */
-async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: string, materia: string | null, jurisdiccion: string, reemplazar: boolean, clavesDeBase: string[] = []): Promise<NonNullable<DatosBorrador['cubre']>> {
+async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: string, delCaso: DelCaso, jurisdiccion: string, reemplazar: boolean, clavesDeBase: string[] = []): Promise<NonNullable<DatosBorrador['cubre']>> {
   const { admin, problemaId, userId } = ctx;
   const { candidatas, informe } = datos;
   const comentarioDe = new Map(Object.entries(datos.comentarios).map(([n, url]) => [Number(n), url]));
@@ -3885,7 +3889,7 @@ async function elegirFuentes(ctx: Contexto, datos: DatosBorrador, problema: stri
     for (const f of elegidas) if (!clavesDeBase.includes(f.clave ?? '')) cuenta[f.clase as Clase]++;
   }
   const previas = elegidas.length;
-  const guias = guiasDe(await guiasDelCaso(admin, jurisdiccion), materia);
+  const guias = guiasDelTipo(await guiasDelCaso(admin, jurisdiccion), delCaso);
   const guia = bloqueDeGuias(guias, jurisdiccion);
   const encabezados = candidatas.map((c) => `[${c.ref}]${c.clase ? ` (${c.clase})` : ''} ${c.titulo}${c.organo ? ` · ${c.organo}` : ''}${c.fecha ? ` · ${c.fecha}` : ''}\n`);
   const fijo = [problema, guia, informe, ...encabezados, ...candidatas.map((c) => c.desenlace ?? '')].reduce((n, t) => n + t.length, 0);
@@ -4420,13 +4424,13 @@ function controlFinal(d: {
 /** Paso 4: contraargumentos, estrategia, riesgos, plazo, escrito y huecos, sobre las fuentes elegidas. */
 async function pasoEstrategia(ctx: Contexto, datos: DatosBorrador) {
   const { admin, problemaId } = ctx;
-  const { problema, materia, respuestas, jurisdiccion, deBase } = await leerProblema(admin, problemaId);
+  const { problema, delCaso, respuestas, jurisdiccion, deBase } = await leerProblema(admin, problemaId);
   // Las que se cargaron con el armado ya empezado no pasaron por la elección de
   // fuentes: se leen, pero quedan sin usar hasta el próximo.
   const hasta = new Date(datos.respuestas_hasta ?? 0);
   const leidas = respuestas.filter((x) => !x.usada_el && new Date(x.updated_at) <= hasta);
   const previo = leidas.length ? await analisisAnterior(admin, problemaId) : '';
-  const guias = guiasDe(await guiasDelCaso(admin, jurisdiccion), materia);
+  const guias = guiasDelTipo(await guiasDelCaso(admin, jurisdiccion), delCaso);
   const { data: todas, error } = await admin
     .from('problema_fuentes')
     .select('clase, fuente_tipo, fuente_id, titulo, cita, posicion, por_que, pasaje, regla, texto, decision, orden')

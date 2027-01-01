@@ -6,7 +6,7 @@ import { AL_REVES } from '../../supabase/functions/_shared/demanda-de-familia';
 import { queReclama } from '../../supabase/functions/_shared/normas-de-base';
 
 import { eleccionGuardada, llevaReclamos, type Eleccion, type RepartoDeReclamos } from './como-se-hace';
-import type { Monto } from './estimado';
+import { dejaLosAlimentos, type Monto } from './estimado';
 import { loQueSigue, ordenarQueHacer, pasosEnOrden, type PasoAMostrar } from './que-hacer';
 import type { Cuando, EscritoProblema, Problema } from './tipos';
 
@@ -70,12 +70,15 @@ export function escritoDelReclamo(p: Pick<Problema, 'lado' | 'camino'>): string 
  * Qué reclamos lleva un escrito: los que tildó el abogado o, si no tocó nada, los
  * del paso que lo pide. Si no sale de un paso, todos. Null si no hay que repartir.
  */
-export function reclamosDelEscrito(p: ConEstrategia, camino: { escrito: string; paso: string; reclamos?: string[] }, hoy: string): RepartoDeReclamos | null {
+export function reclamosDelEscrito(p: ConEstrategia & Pick<Problema, 'hechos' | 'pretension'>, camino: { escrito: string; paso: string; reclamos?: string[] }, hoy: string): RepartoDeReclamos | null {
   const lista = leerReclamos(p.reclamos)?.lista.map((r) => r.nombre);
   if (!lista || !llevaReclamos(camino.escrito)) return null;
   const paso = pasosEnOrden(ordenarQueHacer(p, hoy)).find((x) => loQueSigue(x.paso).paso === camino.paso)?.paso;
   const pedidos = lista.filter((n) => (camino.reclamos ?? paso?.reclamos ?? lista).includes(n));
-  const van = pedidos.length ? pedidos : lista;
+  const todos = pedidos.length ? pedidos : lista;
+  // Lo que el cliente no quiere discutir queda afuera, salvo que el abogado lo tilde.
+  const sinAlimentos = !camino.reclamos && dejaLosAlimentos(p) ? todos.filter((n) => !esAlimentos(n)) : todos;
+  const van = sinAlimentos.length ? sinAlimentos : todos;
   return { van, no: lista.filter((n) => !van.includes(n)) };
 }
 
@@ -94,7 +97,7 @@ type DelCaso = ConEstrategia & Pick<Problema, 'titulo' | 'materia' | 'pretension
  */
 export function repartoDelEscrito(p: DelCaso, camino: Camino, hoy: string): RepartoDeReclamos | null {
   const r = reclamosDelEscrito(p, camino, hoy);
-  if (!r || camino.escrito !== 'demanda' || [...r.van, ...r.no].some(esReembolso)) return r;
+  if (!r || camino.escrito !== 'demanda' || [...r.van, ...r.no].some(esReembolso) || (r.no.some(esAlimentos) && dejaLosAlimentos(p))) return r;
   const q = queReclama({ materia: p.materia ?? '', reclama: [...r.van, ...r.no].join('\n'), hechos: [p.titulo, p.hechos].filter(Boolean).join('\n'), ccyc: [] });
   if (!q?.hijo || AL_REVES.test(q.pide)) return r;
   const van = { alimentos: r.van.some(esAlimentos), otros: r.van.some((n) => !esAlimentos(n)) };
@@ -152,14 +155,16 @@ export function demandasDelCaso(
  * una demanda, o que no dijo con qué escrito pedir: si propuso intimar primero, no.
  */
 export function caminoConLasDos<C extends Camino>(p: DelCaso, camino: C, hoy: string): C {
+  const deja = dejaLosAlimentos(p);
   const separada = camino.escrito === 'demanda' && !camino.reclamos ? estrategiaPorReclamo(p, hoy) : null;
   if (!separada) return camino;
   const suyos = reclamosDelEscrito(p, camino, hoy)?.van ?? [];
   const reclamos = separada.reclamos
     .filter((r) => suyos.includes(r.nombre) || !r.tieneEscrito || [...r.pasos, ...r.compartidos].some((x) => loQueSigue(x.paso).escrito === 'demanda'))
-    .map((r) => r.nombre);
+    .map((r) => r.nombre)
+    .filter((n) => !deja || !esAlimentos(n));
   const conTodo = { ...camino, reclamos };
-  return demandasDelCaso(p, conTodo, hoy, false) ? conTodo : camino;
+  return (deja && reclamos.length) || demandasDelCaso(p, conTodo, hoy, false) ? conTodo : camino;
 }
 
 /** Qué montos del estimado van en un escrito, según sus reclamos. Null si van todos. */

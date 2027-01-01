@@ -22,6 +22,7 @@ import { comillasRectas } from '@/lib/comillas';
 import { acortarCitas, citasEnOrden, citadasEnElTexto, sinCitasDe } from '@/lib/citas-cortas';
 import { conPedidoNuevo, eleccionGuardada, LARGO_PEDIDO, llevaExtension, type Eleccion } from '@/lib/como-se-hace';
 import { conDuracionContada, controlarEscrito } from '@/lib/control-escrito';
+import { avisoSinRevisar } from '@/lib/tipos-revisados';
 import { borrarEscritoProblema, datosGuardados, datosParaCompletar, guardarDatoDelEscrito, guardarDecisionesDeLectura, guardarDecisionesDelDialogo, guardarEscritoProblema, hablarConLaIA, obtenerEscritoProblema } from '@/lib/datos';
 import { avisosDeLoCompletado, paraAjustar, pedidoDeAjuste } from '@/lib/escritos/ajustar';
 import { DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto, ponerDato, propuestaPara } from '@/lib/escritos/completar';
@@ -190,6 +191,7 @@ export function Escrito({
   // Los escritos de antes pueden citar lo que la IA no leyó.
   const sinLeer = citadasEnElTexto(actual, citadas.filter((f) => !fueLeida(f) && !f.cotejada_el));
   const contada = presentado ? null : conDuracionContada(actual);
+  const sinRevisar = presentado ? null : avisoSinRevisar(p, e.tipo);
   const incompleto = avisoDeIncompleto(partesQueFaltan(actual, e.tipo));
   const delTexto = controlarEscrito(actual, { problema: p, tipo: e.tipo, hoy: hoyISO(), egreso, liquidacion, cliente: cargados });
   if (!presentado) {
@@ -610,6 +612,7 @@ export function Escrito({
               {viejos.length > AVISOS_A_LA_VISTA ? <TextoSuave>Y {viejos.length - AVISOS_A_LA_VISTA} más.</TextoSuave> : null}
             </Caja>
           ) : null}
+          {sinRevisar ? <Aviso tono="primario" texto={sinRevisar} /> : null}
           {!presentado && revisar.length > 0 ? (
             <Caja titulo="Antes de firmar" detalle="Primero lo más grave. Lo controla la app. Que no avise algo no quiere decir que esté bien." tono="amarillo">
               {(todosLosAvisos ? revisar : revisar.slice(0, avisosALaVista)).map((x) => (

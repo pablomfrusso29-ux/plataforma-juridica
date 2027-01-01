@@ -85,3 +85,11 @@ test('con los escritos hechos dice una sola cosa por vez, y bajar queda para el 
   assert.equal(pasoDelEscrito(s, nada), 'bajar');
   assert.equal(pasoDelEscrito({ ...s, porDecidir: 3, faltan: ['DNI'] }, { ...nada, directo: true }), 'bajar');
 });
+
+test('al volver a entrar no se hacen otras tres preguntas', () => {
+  const todas = ['¿Uno?', '¿Dos?', '¿Tres?', '¿Cuatro?', '¿Cinco?'];
+  const p = { preguntas: todas.join('\n'), clases_preguntas: [], contraparte: null };
+  const estado = (n: number) => ({ pendientes: todas.slice(n), respondidas: todas.slice(0, n).map((pregunta) => ({ pregunta, respuesta: null })) });
+  assert.equal(preguntasDelCamino(p, estado(2), [], false).length, 1);
+  assert.equal(preguntasDelCamino(p, estado(3), [], false).length, 0);
+});

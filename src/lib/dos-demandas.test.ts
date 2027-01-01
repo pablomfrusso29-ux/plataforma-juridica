@@ -132,3 +132,18 @@ test('el análisis y la redacción lo saben', () => {
   const f = readFileSync('supabase/functions/redactar-escrito/index.ts', 'utf8');
   for (const x of ['aparte: reclamosAparte(e.indicaciones)', 'articulosDeCautelar(reclamo, jurisdiccion)']) assert.ok(f.includes(x), x);
 });
+
+test('si el cliente no quiere discutir los alimentos, no se arma esa demanda', () => {
+  const hechos = 'Tienen un hijo de 7 años. Él le pasa 500000 pesos por mes por transferencia. La cliente dice que por ahora no quiere discutir ese monto porque le alcanza.';
+  const divorcio = p({ titulo: 'Divorcio', hechos, reclamos: lista('Divorcio', 'Atribución de vivienda', 'Alimentos') });
+  const elegido = caminoConLasDos(divorcio, camino, HOY);
+  assert.equal(demandasDelCaso(divorcio, elegido, HOY, false), null);
+  const esperado = { van: ['Divorcio', 'Atribución de vivienda'], no: ['Alimentos'] };
+  assert.deepEqual(repartoDelEscrito(divorcio, elegido, HOY), esperado);
+  // Si el abogado los tilda, van.
+  assert.deepEqual(demandasDelCaso(divorcio, { ...camino, reclamos: ['Divorcio', 'Alimentos'] }, HOY, false)?.[0].van, ['Alimentos']);
+  // La propuesta reguladora igual dice qué se paga (CCyC, art. 439).
+  const bloque = bloqueDeFamilia({ tipo: 'demanda', materia: 'Familia', reclama: 'Divorcio; Atribución de vivienda', hechos, ccyc: [] }, { aparte: ['Alimentos'] });
+  assert.match(bloque, /propuesta reguladora igual tiene que decir/);
+  assert.doesNotMatch(bloque, /se reclaman por separado\.$/m);
+});

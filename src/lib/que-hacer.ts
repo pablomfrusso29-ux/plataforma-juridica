@@ -167,19 +167,25 @@ export function loQueSigue(x: PasoAMostrar): { paso: string; detalle: string | n
 }
 
 /**
- * El escrito que toca redactar ahora, con el paso que lo pide: el primero de
- * «Qué hacer» que termina en uno. Null si antes hay que elegir entre opciones.
+ * El escrito que toca redactar ahora, con el paso que lo pide: el que el análisis
+ * sugirió como principal o, si un plazo apremia o no figura, el primero de «Qué
+ * hacer» que termina en uno. Null si antes hay que elegir entre opciones.
  */
 export function escritoQueSigue(
-  p: Pick<Problema, 'estrategia' | 'decisiones' | 'plazo_sugerido'>,
+  p: Pick<Problema, 'estrategia' | 'decisiones' | 'plazo_sugerido'> & { escrito_sugerido?: string | null },
   hoy: string,
 ): { escrito: string; paso: string } | null {
-  for (const { paso: x } of pasosEnOrden(ordenarQueHacer(p, hoy))) {
-    if (x.opciones.length > 0 && !x.elegida) return null;
+  let primero: { escrito: string; paso: string } | null = null;
+  for (const { paso: x, cuando } of pasosEnOrden(ordenarQueHacer(p, hoy))) {
+    if (x.opciones.length > 0 && !x.elegida) break;
     const { escrito, paso } = loQueSigue(x);
-    if (escrito) return { escrito, paso };
+    if (!escrito) continue;
+    // El sugerido trae el id del modelo: «carta-documento-intimacion» es una «carta-documento».
+    const principal = cuando !== 'despues' && !!p.escrito_sugerido?.startsWith(escrito);
+    if (principal || x.vence) return { escrito, paso };
+    primero ??= { escrito, paso };
   }
-  return null;
+  return primero;
 }
 
 export type ParaAgendar = {

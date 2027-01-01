@@ -29,7 +29,7 @@ import { pendientesDelTexto, ponerDato, propuestaPara } from '@/lib/escritos/com
 import { loGuardado } from '@/lib/escritos/datos-guardados';
 import { descargarWord } from '@/lib/escritos/exportar';
 import { textoParaBajar } from '@/lib/escritos/texto-final';
-import { avisosDeMontos, estimar, ESTIMADO_VACIO, guardarEstimado, hayElegidos, leerEstimado, montosDe, PREGUNTA_ESTIMADO, type DatosEstimado, type Monto, type QueReclama } from '@/lib/estimado';
+import { avisosDeMontos, cuotaQueYaPaga, estimar, ESTIMADO_VACIO, guardarEstimado, hayElegidos, leerEstimado, montosDe, PREGUNTA_ESTIMADO, type DatosEstimado, type Monto, type QueReclama } from '@/lib/estimado';
 import { hoyISO } from '@/lib/fechas';
 import { esPreguntaDeGastos } from '@/lib/gastos-del-hijo';
 import { pesos, SIN_REVISAR } from '@/lib/liquidacion';
@@ -40,6 +40,7 @@ import type { TipoRedaccion } from '@/lib/redaccion';
 import type { EstadoFaltaSaber } from '@/lib/respuestas';
 import { escritosALaVista } from '@/lib/reclamos';
 import { GASTOS, gastoDeAnalisis, gastoDeDatos, gastoDeEscrito } from '@/lib/saldoIA';
+import { avisoSinRevisar } from '@/lib/tipos-revisados';
 import type { DocumentoConsulta, Entrevista, EscritoProblema, MensajeDialogo, Problema, RespuestaProblema } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
 import { confirmarGasto } from '@/lib/useSaldoIA';
@@ -109,6 +110,7 @@ export function CaminoCorto({
   actualizando,
   onActualizar,
   sinDecidir,
+  puntosDelEscrito,
   onRedactar,
   onOtroProblema,
   onPedirPapeles,
@@ -164,6 +166,8 @@ export function CaminoCorto({
   onActualizar: () => void;
   /** Puntos de la revisión sin decidir. */
   sinDecidir: number;
+  /** Los que tienen algo para elegir (lo que contestó «No lo sé» ya va marcado), para decidirlos antes de redactar: una fecha sin decidir deja en blanco la fecha y todos los montos. */
+  puntosDelEscrito: ReactNode;
   onRedactar: () => void;
   onOtroProblema: (id: string) => void;
   onPedirPapeles: () => void;
@@ -203,7 +207,7 @@ export function CaminoCorto({
   const hijos = comoDecirHijos(p);
   const respuestas = (datos.respuestas ?? []).filter((r) => r.problema_id === p?.id);
   const d: DatosEstimado = guardada ? leerEstimado(guardada.respuesta) : ESTIMADO_VACIO;
-  const contexto = { hoy, inicioJuicio, jurisdiccion: provincia };
+  const contexto = { hoy, inicioJuicio, jurisdiccion: provincia, pagaHoy: p ? cuotaQueYaPaga(p, respuestas) : null };
   const estimado = que ? estimar(d, que, contexto) : null;
   const confirmado = !!p && estaConfirmado(p) && (!!p.tablero_estado || armando);
   const escritos = p ? escritosALaVista(datos.escritos.filter((e) => e.problema_id === p.id), null) : [];
@@ -543,7 +547,7 @@ export function CaminoCorto({
               <Plata chico etiqueta={`Voy a pedir: ${x.titulo}`} valor={montoDe(x.monto)} onCambio={(t) => setBorrador({ ...borrador, [x.monto]: t })} />
               <Text style={estilos.nota}>
                 {x.rango
-                  ? `${x.propuesto !== null && montoDe(x.monto) === conPuntos(String(x.propuesto)) ? 'Es lo que te propongo. ' : ''}La cuenta va de ${pesos(x.rango[0])} a ${pesos(x.rango[1])}.`
+                  ? `${x.propuesto !== null && montoDe(x.monto) === conPuntos(String(x.propuesto)) ? (x.yaPaga ? 'Es lo que ya paga: pedir menos perjudica a tu cliente. ' : 'Es lo que te propongo. ') : ''}La cuenta va de ${pesos(x.rango[0])} a ${pesos(x.rango[1])}.`
                   : `Para proponerte un número falta ${x.falta.join(' y ')}. Podés dejarlo vacío: queda marcado en el escrito.`}
               </Text>
             </Bloque>
@@ -612,12 +616,14 @@ export function CaminoCorto({
     const sinElegir = pasosEnOrden(ordenarQueHacer(p, hoy)).map((x) => x.paso).filter((x) => x.opciones.length > 0 && !x.elegida);
     const gasto = camino && redaccion ? gastoDeEscrito(camino.escrito, redaccion.titulo, p.materia, salen?.length) : null;
     const puedeUna = !!salen && !!camino;
+    const sinRevisar = camino ? avisoSinRevisar(p, camino.escrito) : null;
     return {
       cuerpo: (
         <>
           <Pregunta ayuda={salen ? 'Los alimentos van aparte porque no se acumulan a otra pretensión (CCyC, art. 543).' : camino && redaccion ? camino.paso : 'Hay más de un camino y la decisión es tuya.'}>
             {salen ? 'Conviene presentar dos demandas' : redaccion ? `Conviene preparar: ${redaccion.titulo.charAt(0).toLowerCase()}${redaccion.titulo.slice(1)}` : '¿Cómo seguimos?'}
           </Pregunta>
+          {sinRevisar ? <Aviso tono="primario" texto={sinRevisar} /> : null}
           {salen ? (
             <View style={{ flexDirection: ancha ? 'row' : 'column', gap: 14 }}>
               {salen.map((s, i) => (
@@ -636,6 +642,7 @@ export function CaminoCorto({
               <DecidirDefensa defensa={x} onDecidir={onDecidirDefensa} />
             </Bloque>
           ))}
+          {redaccion ? puntosDelEscrito : null}
           {p.riesgos[0] ? (
             <View style={{ flexDirection: 'row', gap: 12, padding: 18, borderRadius: 14, backgroundColor: color.urgenteSuave }}>
               <Icono nombre="alerta" tam={22} tinta={color.urgente} />
@@ -799,6 +806,7 @@ export function CaminoCorto({
     }
 
     const porPedir = p ? documentosPendientes(p).length : 0;
+    const sinRevisar = p && !presentados && escritos.some((e) => e.tipo === 'demanda') ? avisoSinRevisar(p, 'demanda') : null;
     const otros = activos.filter((x) => x.id !== p?.id && !datos.escritos.some((e) => e.problema_id === x.id));
     const porAclarar = [...new Set(deLaCharla.flatMap((x) => x.charla![x.charla!.length - 1]?.contradicciones ?? []))];
     return {
@@ -808,6 +816,7 @@ export function CaminoCorto({
             {presentados ? 'Ya está presentado' : bajado ? (varios ? (escritos.length === 2 ? 'Bajaste los dos Word' : 'Bajaste los Word') : 'Bajaste el Word') : varios ? (escritos.length === 2 ? 'Tus dos escritos están para bajar' : 'Tus escritos están para bajar') : 'Tu escrito está para bajar'}
           </Pregunta>
           {errorDeEscritos ? <Aviso texto={errorDeEscritos} /> : null}
+          {sinRevisar ? <Aviso tono="primario" texto={sinRevisar} /> : null}
           {avisoDeError}
           {leer}
           {presentados ? null : avisosDeLoCompletado(bajables?.guardados ?? {}).map((a) => <Aviso key={a} texto={a} />)}

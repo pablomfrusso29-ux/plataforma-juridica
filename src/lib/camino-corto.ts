@@ -44,7 +44,9 @@ export function preguntasDelCamino(
     // Sin clase todavía no se sabe cuánto importa: se pregunta, hasta el máximo.
     return pendiente(q) && !decisivas.includes(q) && (!c || (c.clave && c.quien !== 'papel'));
   });
-  const nuevas = [...decisivas, ...claves.slice(0, Math.max(0, MAXIMO_PREGUNTAS - vistas.length - decisivas.length))];
+  // Al volver a entrar al caso no queda ninguna vista, pero las contestadas cuentan igual.
+  const contestadas = estado.respondidas.filter((x) => !vistas.includes(x.pregunta)).length;
+  const nuevas = [...decisivas, ...claves.slice(0, Math.max(0, MAXIMO_PREGUNTAS - vistas.length - contestadas - decisivas.length))];
   return [...vistas.map((pregunta) => ({ pregunta, hecha: true })), ...nuevas.map((pregunta) => ({ pregunta, hecha: false }))];
 }
 

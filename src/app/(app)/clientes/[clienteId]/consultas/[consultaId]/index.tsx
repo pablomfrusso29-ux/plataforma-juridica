@@ -66,7 +66,7 @@ import { juntar, vanJuntos } from '@/lib/juntar-problemas';
 import { llevaEscenarios } from '@/lib/escenarios';
 import { separarPreguntas } from '@/lib/caso';
 import { esPreguntaDeGastos } from '@/lib/gastos-del-hijo';
-import { estimadoDeLaIA, estimar, guardarEstimado, hayElegidos, leerEstimado, montosSinElegir, PREGUNTA_ESTIMADO, queSeEstima, respuestaDelEstimado, textoDeMontos, type Monto } from '@/lib/estimado';
+import { cuotaQueYaPaga, dejaLosAlimentos, estimadoDeLaIA, estimar, guardarEstimado, hayElegidos, leerEstimado, montosSinElegir, PREGUNTA_ESTIMADO, queSeEstima, respuestaDelEstimado, textoDeMontos, type Monto } from '@/lib/estimado';
 import { leerDeTexto, liquidar, llevaLiquidacion, respuestaDeLiquidacion, SIN_REVISAR, textoDeLiquidacion } from '@/lib/liquidacion';
 import { enMinuscula, parteActual, partesDeActuar, partesDeEntrevista, partesDeEvaluar, partesDeProblemas, partesDeReunir, type EstadoDelEscrito, type Parte } from '@/lib/guia-del-paso';
 import { indicacionesDelEscrito } from '@/lib/pedido-escrito';
@@ -316,6 +316,7 @@ export default function RecorridoDelCaso() {
   const preguntasSinContestar = activos.reduce((n, x) => n + (saberDe(x)?.pendientes.length ?? 0), 0);
   const revision = p && datos.respuestas ? puntosDeRevision({ papeles, clases: p.clases_preguntas, respuestas: datos.respuestas.filter((r) => r.problema_id === p.id), decisiones: p.decisiones }) : [];
   const sinDecidir = revision.filter((x) => !x.elegida).length;
+  const puntosDelEscrito = (puntos: typeof revision) => p ? <Revision key={`r${p.id}`} puntos={puntos} onDecidir={(punto, valor) => intentar(() => guardarDecisiones(p.id, conRevision(p.decisiones, punto, valor)))} /> : null;
   const contado = [consulta.relato?.trim(), ...datos.audios.map((a) => a.transcripcion?.trim())].filter(Boolean).join('\n\n');
 
   function irAPaso(n: PasoRecorrido) {
@@ -420,17 +421,20 @@ export default function RecorridoDelCaso() {
     return { guardada: r, datos: d, cuenta: d ? liquidar(d, hoyISO()) : null };
   }
 
+  const pagaHoyDe = (x: Problema) => cuotaQueYaPaga(x, datos?.respuestas?.filter((r) => r.problema_id === x.id));
+
   /** Los datos para estimar cuánto se puede pedir, y los montos que eligió el abogado. */
   function estimadoDe(x: Problema, solo: Monto[] | null = null) {
     const que = queSeEstima(x);
     const guardada = que ? respuestaDelEstimado(x.id, datos?.respuestas) : null;
     const d = guardada ? leerEstimado(guardada.respuesta) : null;
-    return { que, guardada, elegidos: !!d && hayElegidos(d.elegidos), texto: que && d ? textoDeMontos(d, estimar(d, que, { hoy: hoyISO(), inicioJuicio, jurisdiccion: provincia }), solo) : null, reembolso: !!d?.elegidos.reembolso, sinElegir: que && d && hayElegidos(d.elegidos) ? montosSinElegir(d, estimar(d, que, { hoy: hoyISO(), inicioJuicio, jurisdiccion: provincia }), solo) : [] };
+    const con = { hoy: hoyISO(), inicioJuicio, jurisdiccion: provincia, pagaHoy: pagaHoyDe(x) };
+    return { que, guardada, elegidos: !!d && hayElegidos(d.elegidos), texto: que && d ? textoDeMontos(d, estimar(d, que, con), solo) : null, reembolso: !!d?.elegidos.reembolso, sinElegir: que && d && hayElegidos(d.elegidos) ? montosSinElegir(d, estimar(d, que, con), solo) : [] };
   }
   const estimado = (x: Problema) => {
     const { que, guardada } = estimadoDe(x);
     const gastos = separarPreguntas(x.preguntas).find(esPreguntaDeGastos);
-    return que && datos?.respuestas ? <Estimado gastos={gastos ? { pregunta: gastos, respuesta: datos.respuestas.find((r) => r.problema_id === x.id && r.pregunta === gastos)?.respuesta ?? '' } : null} key={`m${x.id}`} problemaId={x.id} casoId={x.caso_id} que={que} guardada={guardada} jurisdiccion={provincia} inicioJuicio={inicioJuicio} recargar={recargar} /> : null;
+    return que && datos?.respuestas ? <Estimado gastos={gastos ? { pregunta: gastos, respuesta: datos.respuestas.find((r) => r.problema_id === x.id && r.pregunta === gastos)?.respuesta ?? '' } : null} key={`m${x.id}`} problemaId={x.id} casoId={x.caso_id} que={que} guardada={guardada} jurisdiccion={provincia} pagaHoy={pagaHoyDe(x)} inicioJuicio={inicioJuicio} recargar={recargar} /> : null;
   };
 
   const permisoParaRedactar = (x: Problema, tipo: string, cuantos = 1) => confirmarGasto(gastoDeEscrito(tipo, buscarRedaccion(tipo)?.titulo ?? 'Escrito', x.materia, cuantos));
@@ -815,7 +819,7 @@ export default function RecorridoDelCaso() {
             </Caja></Seccion>
           ) : null}
           {listo && !confirmado ? <QueCambio cambios={p.cambios} /> : null}
-          {armando ? null : <Revision key={`r${p.id}`} puntos={revision} onDecidir={(punto, valor) => intentar(() => guardarDecisiones(p.id, conRevision(p.decisiones, punto, valor)))} />}
+          {armando ? null : puntosDelEscrito(revision)}
           {listo && !confirmado && quedaContestar ? (
             <Seccion de="saber"><Decisivas
               key={`d${p.id}`}
@@ -1090,7 +1094,7 @@ export default function RecorridoDelCaso() {
             armando={armando}
             pidiendo={!!p && pidiendo.includes(p.id)}
             onReintentar={() => p && analizar([p], true)}
-            que={queMontos}
+            que={queMontos?.alimentos && dejaLosAlimentos(p!) && !camino?.reclamos?.some((r) => /aliment/i.test(r)) ? (queMontos.compensacion ? { ...queMontos, alimentos: false } : null) : queMontos}
             guardada={p ? estimadoDe(p).guardada : null}
             liquidacion={listo && !queMontos && montosEnEvaluar ? { titulo: p && llevaEscenarios(p, camino?.escrito) ? '¿Cuánto se arriesga?' : '¿Cuánto reclamamos?', contenido: cuentaLaboral, hecha: conMontos } : null}
             camino={camino}
@@ -1105,6 +1109,7 @@ export default function RecorridoDelCaso() {
             actualizando={actualizando}
             onActualizar={() => p && actualizar(p)}
             sinDecidir={sinDecidir}
+            puntosDelEscrito={puntosDelEscrito(revision.filter((x) => x.motivo !== 'sin_confirmar' || x.elegida))}
             onRedactar={async () => {
               if (p && camino && (await permisoParaRedactar(p, camino.escrito, salen?.length))) await avanzar(() => redactarElCamino(p, camino));
             }}
