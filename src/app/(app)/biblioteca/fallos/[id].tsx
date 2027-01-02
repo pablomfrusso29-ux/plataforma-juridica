@@ -18,6 +18,7 @@ const PUBLICADO: Record<Lugar, string> = {
   Nación: 'la Corte Suprema o la Cámara Contencioso Administrativo Federal, en sus publicaciones',
   Córdoba: 'el Tribunal Superior de Justicia de Córdoba',
   Mendoza: 'el Poder Judicial de Mendoza',
+  'Santa Fe': 'el Poder Judicial de Santa Fe',
   'Buenos Aires': 'la Suprema Corte de Justicia de Buenos Aires',
   'Ciudad de Buenos Aires': 'el Tribunal Superior de Justicia de la Ciudad de Buenos Aires',
 };
@@ -26,6 +27,7 @@ const EXPEDIENTE: Record<Lugar, string> = {
   Nación: 'Expte.',
   Córdoba: 'Expte. SAC',
   Mendoza: 'Expte.',
+  'Santa Fe': 'Expte.',
   'Buenos Aires': 'Causa',
   'Ciudad de Buenos Aires': 'Expte.',
 };
