@@ -19,7 +19,9 @@ import { gastosParaLaDemanda } from './estimado';
 import type { DatosDelEscrito } from './escritos/completar';
 import { conDato, type DatosGuardados } from './escritos/datos-guardados';
 import { copiasDe, juntarRepetidos, type VencimientoUnido } from './ficha-expediente';
+import { conRecibido, papelesDelCaso, papelSegunElNombre } from './papeles-traidos';
 import type { ParaAgendar } from './que-hacer';
+import { documentosDelProblema } from './recorrido';
 import type { AvisoPortal } from './portales/avisos';
 import type { Jurisdiccion } from './portales/portales';
 import { interpretarProveido, type ProveidoPropuesto } from './proveido/proveido';
@@ -1181,7 +1183,17 @@ export async function listarDocumentos(consultaId: string): Promise<DocumentoCon
 }
 
 /** Sube un PDF o una foto a la consulta; el texto lo extrae el servidor al analizar. Devuelve su id. */
-export async function subirDocumento(args: { userId: string; consultaId: string; uri: string; nombre: string; mime: string }): Promise<string> {
+export async function subirDocumento(args: {
+  userId: string;
+  consultaId: string;
+  uri: string;
+  nombre: string;
+  mime: string;
+  /** No buscar por el nombre si es uno de los que había que pedir. */
+  sinTildar?: boolean;
+  /** El papel de la lista que quedó tildado. */
+  onTildado?: (papel: string) => void;
+}): Promise<string> {
   const cuerpo = await (await fetch(args.uri)).arrayBuffer();
   if (cuerpo.byteLength > MAX_BYTES_DOCUMENTO) throw new Error('El documento pesa más de 20 MB.');
   const ruta = `${args.userId}/${args.consultaId}/${Date.now()}-${nombreSeguro(args.nombre)}`;
@@ -1196,7 +1208,20 @@ export async function subirDocumento(args: { userId: string; consultaId: string;
     await supabase.storage.from('documentos').remove([ruta]);
     throw new Error(r.error.message);
   }
+  // El papel ya está guardado: si esto falla, queda para tildarlo a mano.
+  if (!args.sinTildar) await tildarPorElNombre(args.consultaId, args.nombre, args.onTildado).catch(() => undefined);
   return r.data.id;
+}
+
+/** Si el archivo es claramente uno de los que había que pedir, lo da por recibido. */
+async function tildarPorElNombre(consultaId: string, nombre: string, avisar?: (papel: string) => void) {
+  const problemas = o<Pick<Problema, 'id' | 'documentos' | 'documentos_recibidos'>[]>(
+    await supabase.from('problemas').select('id, documentos, documentos_recibidos').eq('consulta_id', consultaId).neq('estado', 'descartado'),
+  );
+  const papel = papelSegunElNombre(nombre, papelesDelCaso(problemas).faltan);
+  if (!papel) return;
+  for (const p of problemas.filter((x) => documentosDelProblema(x.documentos).aPedir.includes(papel))) await guardarDocumentosRecibidos(p.id, conRecibido(p, papel, true));
+  avisar?.(papel);
 }
 
 /** Enlace temporal (10 minutos) para abrir un documento privado. */
@@ -2436,7 +2461,7 @@ export async function presentarEscrito(p: {
     deshacer = async () => void (await supabase.storage.from('adjuntos').remove([ruta]));
   } else if (p.constancia && p.consultaId) {
     const { uri, name, mimeType } = p.constancia;
-    const id = await subirDocumento({ userId: p.userId, consultaId: p.consultaId, uri, nombre: name, mime: mimeType ?? 'application/pdf' });
+    const id = await subirDocumento({ userId: p.userId, consultaId: p.consultaId, uri, nombre: name, mime: mimeType ?? 'application/pdf', sinTildar: true });
     deshacer = async () => {
       const doc = o<Pick<DocumentoConsulta, 'id' | 'storage_path'>>(
         await supabase.from('consulta_documentos').select('id, storage_path').eq('id', id).single(),

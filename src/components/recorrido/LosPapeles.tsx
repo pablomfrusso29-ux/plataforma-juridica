@@ -33,6 +33,8 @@ export function LosPapeles({
   const { sesion } = useAuth();
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Los que había que pedir y se reconocieron por el nombre del archivo. */
+  const [tildados, setTildados] = useState<string[]>([]);
 
   async function subir() {
     const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], copyToCacheDirectory: true, multiple: true });
@@ -43,7 +45,7 @@ export function LosPapeles({
       for (const a of r.assets) {
         if (!MIMES_DOCUMENTO.includes(a.mimeType ?? '')) throw new Error(`«${a.name}»: subí un PDF o una foto en JPG o PNG.`);
         if ((a.size ?? 0) > MAX_BYTES_DOCUMENTO) throw new Error(`«${a.name}» pesa más de 20 MB.`);
-        await subirDocumento({ userId: sesion.user.id, consultaId, uri: a.uri, nombre: a.name, mime: a.mimeType! });
+        await subirDocumento({ userId: sesion.user.id, consultaId, uri: a.uri, nombre: a.name, mime: a.mimeType!, onTildado: (papel) => setTildados((ya) => [...new Set([...ya, papel])]) });
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -101,6 +103,7 @@ export function LosPapeles({
       })}
       {leido && !hay && documentos.length > 0 ? <TextoSuave>De estos papeles todavía no hay datos separados. Salen cuando la IA los vuelve a leer.</TextoSuave> : null}
       {error ? <Aviso texto={error} /> : null}
+      {tildados.length ? <Aviso tono="primario" texto={`Por el nombre del archivo, tildé como recibido: ${tildados.join('; ')}. Si no es, tocá «Deshacer» en la lista de papeles.`} /> : null}
       <View style={estilos.fila}>
         <Boton titulo={documentos.length ? 'Subir otro papel' : 'Subir un papel'} variante="secundario" chico cargando={subiendo} onPress={subir} />
         <TextoSuave>PDF o fotos.</TextoSuave>

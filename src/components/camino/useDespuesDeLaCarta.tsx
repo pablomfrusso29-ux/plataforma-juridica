@@ -353,7 +353,7 @@ export function useDespuesDeLaCarta({
             const x = await elegirArchivo();
             if (!x || !sesion) return;
             setGuardando(true);
-            await subirDocumento({ userId: sesion.user.id, consultaId, uri: x.uri, nombre: x.name, mime: x.mimeType! });
+            await subirDocumento({ userId: sesion.user.id, consultaId, uri: x.uri, nombre: x.name, mime: x.mimeType!, sinTildar: true });
             setSubida(x.name);
             await recargar();
           } catch (e) {
