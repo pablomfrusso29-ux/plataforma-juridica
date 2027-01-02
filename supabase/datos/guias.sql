@@ -2402,6 +2402,656 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
 insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'nacion',
+  'administrativo',
+  'Reclamos, recursos y juicios contra la Administración nacional',
+  array['administrativ', 'empleo publico', 'licitacion', 'contratacion publica', 'defensa del consumidor']::text[],
+  array['ley-nac-19549-001', 'ley-nac-19549-001-bis', 'ley-nac-19549-007', 'ley-nac-19549-009', 'ley-nac-19549-010', 'ley-nac-19549-012', 'ley-nac-19549-014', 'ley-nac-19549-015', 'ley-nac-19549-017', 'ley-nac-19549-022', 'ley-nac-19549-023', 'ley-nac-19549-024', 'ley-nac-19549-025', 'ley-nac-19549-025-bis', 'ley-nac-19549-026', 'ley-nac-19549-028', 'ley-nac-19549-030', 'ley-nac-19549-031', 'ley-nac-19549-032', 'ley-nac-26854-002', 'ley-nac-26854-003', 'ley-nac-26854-004', 'ley-nac-26854-005', 'ley-nac-26854-008', 'ley-nac-26854-010', 'ley-nac-26854-013', 'ley-nac-26854-014', 'ley-nac-26854-015', 'ley-nac-25164-017', 'ley-nac-25164-030', 'ley-nac-25164-031', 'ley-nac-25164-032', 'ley-nac-25164-033', 'ley-nac-25164-035', 'ley-nac-25164-036', 'ley-nac-25164-037', 'ley-nac-25164-038', 'ley-nac-25164-039', 'ley-nac-25164-040', 'ley-nac-25164-041', 'ley-nac-24463-015', 'ley-nac-17454-338']::text[],
+  'Esta guía cubre los actos de la Administración nacional y el empleo público nacional. Los impuestos, la aduana, las compras del Estado y las sanciones de organismos con ley propia tienen reglas especiales: hay que leerlas primero. Contra una provincia o un municipio se usa la guía de esa provincia.
+
+## Qué preguntar primero
+
+1. ¿El cliente es el particular, el agente o la administración?
+2. ¿Qué organismo nacional firmó, y qué cargo tenía quien firmó? Define qué recurso va y si la vía ya está agotada.
+3. ¿Hay un acto escrito, un silencio, un hecho o una norma general? Cada uno abre una vía distinta.
+4. ¿Qué día se notificó y por qué medio? ¿La notificación decía qué recursos había, en qué plazo o si el acto agotaba la vía?
+5. ¿Se presentó algo? ¿Cuándo, dónde y con qué constancia? ¿Se pidió vista?
+6. ¿El acto ya se está ejecutando? ¿Qué daño causa mientras tanto? ¿Se pidió la suspensión en sede administrativa?
+7. ¿Hay un régimen especial: empleo público, previsional, tributario, aduanero, contrataciones o un ente regulador?
+8. Si es empleo público: ¿tiene estabilidad, está contratado o en período de prueba? ¿Hubo sumario? ¿Cuándo fue la falta?
+
+## Qué normas mirar primero
+
+1. Ley 19.549, de procedimientos administrativos, con los cambios de la Ley 27.742 de 2024: requisitos y nulidades del acto (arts. 7, 14 y 15), cuándo se puede ir a juicio (arts. 23 y 24), plazos para demandar (arts. 25 y 25 bis), amparo por mora (art. 28) y reclamo previo (arts. 30 a 32).
+2. Decreto 1759/72, su reglamento, con los cambios del Decreto 695/2024: los recursos administrativos (arts. 84 a 102). No está cargado en la app: el enlace está en las fuentes.
+3. Ley 26.854: cautelares contra el Estado nacional.
+4. Empleo público: Ley 25.164. Sanciones (arts. 30 a 33), sumario (arts. 35 y 38), prescripción (art. 37) y recurso directo (arts. 39 y 40). Se completa con el convenio colectivo, que hay que pedir.
+5. Jubilaciones y pensiones de la ANSES: Ley 24.463, art. 15. Es solo el punto de partida: el reajuste de haberes no está en esta guía.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Recurso de reconsideración | 20 días | Decreto 1759/72, art. 84 | sin regla: se cuenta a mano |
+| Recurso jerárquico | 30 días | Decreto 1759/72, art. 90 | sin regla: se cuenta a mano |
+| Recurso de alzada, contra un ente autárquico | 30 días; es optativo | Decreto 1759/72, arts. 94 y 98 | sin regla: se cuenta a mano |
+| Aclaratoria | 5 días | Decreto 1759/72, art. 102 | sin regla: se cuenta a mano |
+| Que resuelvan la reconsideración o el jerárquico | 30 días cada uno; después es silencio, sin pronto despacho | Decreto 1759/72, arts. 86, 87 y 91 | sin regla |
+| Silencio, si no hay un plazo especial | 60 días | Ley 19.549, art. 10 | sin regla |
+| Reclamo previo: que lo resuelvan | 90 días, y otros 45 después del pronto despacho | Ley 19.549, art. 31 | sin regla |
+| Demanda contra el acto que agota la vía, o contra el rechazo expreso del reclamo | 180 días hábiles judiciales | Ley 19.549, arts. 25 y 31 | sin regla: se cuenta a mano |
+| Recurso judicial directo, cuando una ley lo prevé | 30 días hábiles judiciales; no valen los plazos menores de leyes especiales | Ley 19.549, art. 25 bis | sin regla: se cuenta a mano |
+| Demanda por silencio | En cualquier momento, salvo prescripción | Ley 19.549, art. 26 | sin regla: no vence |
+| Recurso directo de un agente contra una sanción | 90 días hábiles judiciales | Ley 25.164, art. 40 | sin regla: se cuenta a mano |
+| Demanda contra una resolución de la ANSES | 180 días hábiles judiciales | Ley 24.463, art. 15, y Ley 19.549, art. 25 | sin regla: se cuenta a mano |
+| Demandar después de trabar una cautelar, si la vía está agotada | 10 días | Ley 26.854, art. 8 | sin regla: se cuenta desde la traba |
+| Contestar la demanda, si el demandado es la Nación | 60 días | CPCCN (Ley 17.454), art. 338 | `nac-contestacion-estado` |
+| Apelar la sentencia | 5 días | CPCCN (Ley 17.454), art. 244 | `nac-apelacion` |
+
+## Trampas propias de la Provincia
+
+- Los plazos cambiaron en 2024: la reconsideración pasó a 20 días, el jerárquico a 30 y la demanda a 180. Un modelo, un libro o un fallo anterior puede traer los viejos.
+- Son dos maneras de contar: en la Administración, días hábiles administrativos (Ley 19.549, art. 1 bis inc. g); para demandar, días hábiles judiciales (art. 25).
+- Antes de demandar hay que ver si el acto agota la vía. La agotan el que resuelve un jerárquico, los del Poder Ejecutivo y los de los órganos superiores de un ente descentralizado (Ley 19.549, art. 23 inc. c). Desde ahí los recursos son optativos. No hace falta agotarla en un amparo, si solo se ataca la constitucionalidad de la ley aplicada o si sería inútil (inc. b).
+- La notificación que no dice qué recursos hay y en qué plazo, o que el acto agota la vía, es inválida (art. 1 bis inc. g, punto iii). Es un argumento fuerte si el plazo venció, pero no hay que apoyarse en él para demorarse.
+- Pedir vista suspende los plazos para recurrir y para demandar, por lo menos 10 días (art. 1 bis inc. g, punto vii). Un recurso mal calificado, o presentado ante un órgano incompetente, también los interrumpe (inc. i).
+- Recurso vencido: se puede presentar como denuncia de ilegitimidad, dentro de los 180 días de la notificación (inc. h).
+- La reconsideración contra un acto definitivo lleva el jerárquico en subsidio (Decreto 1759/72, art. 88).
+- Elegir la vía judicial hace perder la administrativa (Decreto 1759/72, art. 95).
+- Los recursos no suspenden el acto (Ley 19.549, art. 12). Para la cautelar, mientras la vía no esté agotada, hay que haber pedido antes la suspensión a la Administración y esperar la negativa o 5 días (Ley 26.854, art. 13 inc. 2).
+- Cautelar contra el Estado nacional: rige la Ley 26.854. El juez le pide antes un informe, con 5 días para contestarlo (art. 4), y la medida dura hasta seis meses, prorrogables (art. 5). Hay que probar cinco cosas a la vez: perjuicio grave de reparación imposible, derecho verosímil, ilegitimidad verosímil, que no afecta el interés público y que no produce efectos irreversibles (art. 13). La caución es real o personal; la juratoria solo vale si están en juego la salud, los alimentos, el ambiente o personas vulnerables (arts. 2 y 10).
+- La cautelar que se trabó durante la vía administrativa cae a los 10 días de notificado el acto que la agota (Ley 26.854, art. 8): agendarlo.
+- Reclamo previo: es obligatorio para demandar al Estado si no se impugna un acto (Ley 19.549, art. 30). No hace falta para pedir daños ni cuando sería un trámite inútil (art. 32).
+- Juez: en la Ciudad, el fuero Contencioso Administrativo Federal (Ley 13.998, art. 45, citado en el dictamen «Schalling»); en las provincias, el juzgado federal.
+- Traslado: el Estado nacional contesta en 60 días (Ley 17.454, art. 338). El plazo de 30 de la Ley 25.344, art. 9, es un mínimo: rige el mayor.
+- Antes del traslado va una copia de la demanda a la Procuración del Tesoro y una vista al fiscal (Ley 25.344, art. 8), por la plataforma digital del organismo. Si no hace falta habilitar la instancia, ese aviso se hace 30 días hábiles judiciales antes del traslado (art. 10). Sin eso el juicio no avanza. No rige en amparos ni sumarísimos (art. 11).
+- Multa: no se puede exigir el pago previo para admitir el recurso judicial directo (Ley 19.549, art. 25 bis). Las normas que lo pedían quedaron derogadas.
+- Empleo público, la elección es definitiva: o recurso administrativo y después juicio, o recurso directo a la Cámara. Elegir una cierra la otra (Ley 25.164, art. 39). El directo solo discute la ilegitimidad de la sanción.
+- El recurso directo va a la Cámara Contencioso Administrativo Federal o a la cámara federal del lugar donde trabajaba el agente (art. 39).
+- Abandono: más de 3 faltas continuas sin causa y una intimación previa fehaciente (art. 32 inc. b). Sin la intimación, es el punto fuerte del agente. Las cesantías de los incisos a, b y c no llevan sumario (art. 35).
+- Prescripción de la sanción, desde la falta: 1 año para apercibir o suspender, 2 para la cesantía y 4 para la exoneración (art. 37). Mirarlo siempre primero.
+- La suspensión preventiva no puede pasar de 3 meses (art. 36).
+- ANSES: no hace falta recurrir antes en sede administrativa (Ley 24.463, art. 15). Para la causa de jubilaciones no hay tasa (Ley 23.898, art. 13 inc. f).
+- Cobrar una condena contra el Estado lleva tiempo: se paga con la partida del presupuesto y, si no alcanza, pasa al del año siguiente. Para eso el organismo tiene que conocer la condena antes del 31 de julio (Ley 11.672, art. 170, y Ley 23.982, art. 22). Los fondos del presupuesto no se embargan (Ley 11.672, art. 165). Hay que avisarle al cliente desde el principio.
+
+## Qué escritos se usan
+
+- Particular: pedido de vista, reconsideración, jerárquico, alzada, reclamo previo, pronto despacho, amparo por mora, pedido de suspensión, demanda de nulidad con cautelar.
+- Agente: descargo en el sumario, recurso administrativo o recurso directo ante la Cámara.
+- Administración: dictamen jurídico, proyecto de resolución, informe del art. 4 de la Ley 26.854, contestación de demanda.
+
+## Dónde buscar
+
+1. Buscador del Poder Judicial de la Nación (https://www.pjn.gov.ar/): la Cámara Contencioso Administrativo Federal o la cámara federal de la sección.
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+3. Procuración del Tesoro (https://busquedadictamenes.ptn.gob.ar/): para la Administración nacional es la interpretación oficial. Confirmar si el dictamen es anterior a la reforma de 2024.
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas: de los casos que nombra se leyó el dictamen de la Procuración General, no el fallo, y hay que abrirlo antes de citarlo.
+
+## Fuentes
+
+- Ley 19.549 y leyes 24.463, 25.164 y 26.854: los artículos nombrados, en el texto actualizado cargado en la app.
+- Decreto 1759/72, texto actualizado: https://www.argentina.gob.ar/normativa/nacional/21715/actualizacion
+- Ley 25.344, juicios contra el Estado: https://www.argentina.gob.ar/normativa/nacional/65053/actualizacion
+- Ley 23.982: https://www.argentina.gob.ar/normativa/nacional/norma-381/texto. Ley 11.672, texto ordenado por el Decreto 740/2014: https://www.argentina.gob.ar/normativa/nacional/230268/texto
+- Ley 17.454, Código Procesal Civil y Comercial de la Nación: https://www.argentina.gob.ar/normativa/nacional/ley-17454-16547/actualizacion
+- Ley 23.898, tasa de justicia: https://www.argentina.gob.ar/normativa/nacional/ley-23898-298/actualizacion
+- Dictamen en «Schalling» (CIV 100708/2024): https://www.mpf.gob.ar/dictamenes/2026%5CLMonti%5Cjunio%5CSchalling_Christian_CIV_100708_2024_CS1.pdf',
+  'borrador'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'nacion',
+  'amparo',
+  'Amparo y cobertura de salud ante la justicia federal',
+  array['amparo', 'cobertura de salud', 'obra social', 'prepaga']::text[],
+  array['cn-045', 'ley-nac-16986-001', 'ley-nac-16986-002', 'ley-nac-16986-003', 'ley-nac-16986-004', 'ley-nac-16986-006', 'ley-nac-16986-007', 'ley-nac-16986-008', 'ley-nac-16986-009', 'ley-nac-16986-010', 'ley-nac-16986-011', 'ley-nac-16986-014', 'ley-nac-16986-015', 'ley-nac-16986-016', 'ley-nac-16986-018', 'ley-nac-17454-005', 'ley-nac-17454-321', 'ley-nac-17454-498', 'ley-nac-26854-002', 'ley-nac-26854-004', 'ley-nac-26854-005', 'ley-nac-26854-007', 'ley-nac-26854-010', 'ley-nac-26854-019', 'ley-nac-23661-038', 'ley-nac-26682-007', 'ley-nac-26682-009', 'ley-nac-26682-010', 'ley-nac-26589-005', 'ley-nac-26589-006', 'ley-nac-23898-013', 'ley-nac-24901-001', 'ley-nac-24901-002', 'ley-nac-24901-009', 'ley-nac-24901-010', 'ley-nac-24901-011', 'ley-nac-24901-015', 'ley-nac-24901-016', 'ley-nac-24901-019', 'ley-nac-24901-034', 'ley-nac-24901-039', 'ley-nac-26061-003', 'ley-nac-26061-014']::text[],
+  'Esta guía cubre el amparo ante la justicia federal: contra el Estado nacional, una obra social nacional, el PAMI o una prepaga. La obra social de una provincia va a la justicia de esa provincia: se usa su guía.
+
+## Qué preguntar primero
+
+1. ¿Quién decidió, qué decidió y qué día lo avisó? ¿Hay algo por escrito?
+2. ¿Hasta cuándo sigue la cobertura o qué día se produce el daño?
+3. ¿Es una obra social nacional, el PAMI, una prepaga o un organismo del Estado? ¿Quién es el titular y dónde tiene domicilio cada uno?
+4. ¿Qué indicó el médico, con qué informe y de qué fecha? ¿Qué pasa si se interrumpe?
+5. ¿Hay certificado de discapacidad vigente?
+6. ¿Qué reclamos se hicieron: escritos, en el mostrador o por mensaje? ¿Qué constancia quedó?
+7. ¿Puede pagarlo mientras tanto? ¿Cuánto cuesta y cuánto gana?
+8. Si es para un hijo, ¿quién lo representa?
+
+## Qué normas mirar primero
+
+1. Constitución Nacional, art. 43: amparo contra autoridades y contra particulares.
+2. Ley 16.986: el amparo contra una autoridad nacional. Cuándo no procede y en qué plazo (art. 2), juez (art. 4), demanda y prueba (arts. 6 y 7), trámite (arts. 8 a 11) y apelación (art. 15).
+3. Ley 17.454, arts. 321 inc. 2 y 498: el sumarísimo, que es la vía contra un particular, como una prepaga.
+4. Ley 23.661, art. 38: las obras sociales nacionales están sometidas a la justicia federal.
+5. Ley 24.901, arts. 1, 2, 34 y 39: cobertura total de las prestaciones básicas para las personas con discapacidad. La prepaga también las debe dar, además del Programa Médico Obligatorio (Ley 26.682, art. 7).
+6. Ley 26.061, arts. 3 y 14, y Código Civil y Comercial, arts. 26 y 103, si es un niño.
+7. Ley 26.854: de las cautelares contra el Estado, al amparo solo se le aplican los arts. 4 inc. 2, 5, 7 y 20 (art. 19).
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Presentar el amparo de la Ley 16.986 | 15 días hábiles desde que el acto se ejecutó o debió producirse | Ley 16.986, art. 2 inc. e | sin regla: se cuenta a mano |
+| Contestar el informe | El que fije el juez | Ley 16.986, art. 8 | sin regla |
+| Audiencia de prueba | Dentro del tercer día | Ley 16.986, art. 9 | sin regla: corre para el juez |
+| Sentencia | 48 horas si no hay prueba; tercer día si la hubo | Ley 16.986, arts. 8 y 11 | sin regla: corre para el juez |
+| Apelar, con el recurso fundado | 48 horas | Ley 16.986, art. 15 | sin regla: se cuenta en horas |
+| Recurso directo si se deniega la apelación | 24 horas | Ley 16.986, art. 15 | sin regla: se cuenta en horas |
+| Contestar la demanda en el sumarísimo | 5 días | CPCCN (Ley 17.454), art. 498 inc. 3 | `nac-contestacion-sumarisimo` |
+| Apelar en el sumarísimo | 3 días | CPCCN (Ley 17.454), art. 498 inc. 3 | `nac-apelacion-sumarisimo` |
+| Recurso extraordinario ante la Corte Suprema | 10 días | CPCCN (Ley 17.454), art. 257 | `nac-extraordinario` |
+
+## Trampas propias de la Provincia
+
+- Obra social nacional: justicia federal por ley (Ley 23.661, art. 38). PAMI: también, según la Ley 19.032, art. 14, citada en un dictamen de agosto de 2026.
+- Prepaga: no se encontró en la ley un artículo que lo diga, pero en un amparo contra OSDE por cobertura y cuotas los dos jueces coincidieron en que es federal y la Procuración General opinó que siguiera ahí (dictamen del 12 de mayo de 2026, CIV 16819/2026). Sirve para fundar la competencia; buscar el fallo de la Corte en esa causa.
+- Qué juzgado federal: el del lugar donde el acto tiene efecto (Ley 16.986, art. 4) o donde se cumple la obligación (Ley 17.454, art. 5 inc. 3). En ese mismo dictamen, como no surgía dónde se cumplía, se aceptó que dos afiliados con domicilio en la provincia de Buenos Aires demandaran en el domicilio de la prepaga. Elegir mal puede costar semanas con la cautelar sin resolver: decir en la demanda por qué se eligió ese juez.
+- En la Ciudad interviene el fuero Civil y Comercial Federal en la cobertura de salud; si además se discute un acto de la Administración, puede ser el Contencioso Administrativo Federal.
+- Decidir el primer día qué vía se usa: con la Ley 16.986 se apela en 48 horas; en el sumarísimo, en 3 días. Por prudencia, agendar el más corto hasta que el juez lo defina.
+- Los 15 días son hábiles. Si se cortó una cobertura que se daba todos los meses, hay que explicar que la lesión sigue y que por eso se está en término.
+- Hay que decir por qué no sirve otro camino y por qué no hace falta más prueba o debate (Ley 16.986, art. 2 incs. a y d): es la causa más común de rechazo sin trámite (art. 3).
+- Como máximo, cinco testigos por parte, y cada parte se ocupa de que vayan (art. 7). Si quien demanda falta a la audiencia, se lo tiene por desistido y paga las costas (art. 10): avisarle la fecha por escrito.
+- No hay excepciones previas, incidentes, cuestiones de competencia ni recusación sin causa (art. 16).
+- Cautelar contra una obra social o una prepaga: reglas comunes del Código Procesal, con la urgencia probada por el médico tratante. Contra el Estado nacional, en el amparo de la Ley 16.986: el juez pide un informe por 3 días (Ley 26.854, art. 4 inc. 2) y la medida dura hasta tres meses, salvo que esté en juego la salud (art. 5). Para que salga sin informe se puede invocar el art. 4 inc. 3, pero el art. 19 no lo nombra entre los que se aplican al amparo: conviene fundarlo también en la urgencia, con la constancia médica.
+- La prepaga solo puede dar de baja con tres cuotas seguidas impagas, intimando antes por 10 días, o por falsear la declaración jurada (Ley 26.682, art. 9). Si dio de baja por otra cosa, es el argumento principal.
+- Si lo único que se reclama es plata ya gastada o un daño, el amparo no es la vía: va por juicio ordinario, también en la justicia federal si se demanda a una obra social o al PAMI.
+- Contra una ART por prestaciones médicas: una nota sobre un caso de octubre de 2023 dice que la Corte lo mandó a la justicia ordinaria. No usar esta guía.
+- El amparo no lleva mediación (Ley 26.589, art. 5 inc. e). Contra obras sociales y prepagas es optativa (art. 6): no conviene si el corte ya tiene fecha.
+- No paga tasa si no lo rechazan (Ley 23.898, art. 13 inc. b).
+- En enero hay feria judicial: pedir que se habiliten días y horas.
+- No hay que decir que hubo un reclamo escrito si fue en el mostrador o por mensaje: se cuenta como fue.
+
+## Qué escritos se usan
+
+- Amparo con cautelar y habilitación de feria, que en la app es «Demanda». Es lo principal si el corte ya tiene fecha.
+- Como resguardo, el mismo día: el reclamo escrito a la obra social o a la prepaga con el informe médico. Nunca demora el amparo.
+- Después: apelación en el plazo de la vía elegida, denuncia de incumplimiento de la cautelar.
+
+## Dónde buscar
+
+1. Buscador del Poder Judicial de la Nación (https://www.pjn.gov.ar/): la Cámara Civil y Comercial Federal o la cámara federal de la sección.
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+3. Dictámenes de la Procuración General ante la Corte (https://www.mpf.gob.ar/): sirven sobre todo para la competencia.
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas: de los casos que nombra se leyó el dictamen de la Procuración General, no el fallo, y hay que abrirlo antes de citarlo.
+
+## Fuentes
+
+- Constitución Nacional y leyes 16.986, 23.661, 24.901, 26.061, 26.682 y 26.854: los artículos nombrados, en el texto cargado en la app.
+- Ley 17.454, Código Procesal Civil y Comercial de la Nación: https://www.argentina.gob.ar/normativa/nacional/ley-17454-16547/actualizacion
+- Ley 26.589, mediación: https://www.argentina.gob.ar/normativa/nacional/ley-26589-166999/actualizacion
+- Ley 23.898, tasa de justicia: https://www.argentina.gob.ar/normativa/nacional/ley-23898-298/actualizacion
+- Dictamen en el amparo contra OSDE (CIV 16819/2026): https://www.mpf.gob.ar/dictamenes/2026%5CVAbramovich%5Cmayo%5CR_I_A_CIV_16819_2026_CS1.pdf
+- Dictamen en el caso contra el PAMI (FMZ 11644/2026): https://www.mpf.gob.ar/dictamenes/2026%5CVAbramovich%5Cagosto%5CM_Noelia_FMZ_11644_2026_CS1.pdf
+- Nota sobre el caso contra una ART (11 de octubre de 2023): https://www.diariojudicial.com/news-96173-derechito-al-fuero-ordinario
+- Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
+  'borrador'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'nacion',
+  'cobro',
+  'Cobro de pesos y facturas impagas ante la justicia federal',
+  array['cobro de pesos', 'cobro de facturas']::text[],
+  array['cn-118', 'ley-nac-48-002', 'ley-nac-48-010', 'ley-nac-48-011', 'ley-nac-48-012', 'ley-nac-19549-001', 'ley-nac-19549-023', 'ley-nac-19549-030', 'ley-nac-19549-031', 'ley-nac-19549-032', 'ley-nac-26854-009', 'ley-nac-17454-004', 'ley-nac-17454-005', 'ley-nac-17454-084', 'ley-nac-17454-195', 'ley-nac-17454-207', 'ley-nac-17454-242', 'ley-nac-17454-330', 'ley-nac-17454-333', 'ley-nac-17454-338', 'ley-nac-17454-520', 'ley-nac-17454-523', 'ley-nac-17454-525', 'ley-nac-17454-531', 'ley-nac-17454-542', 'ley-nac-26589-002', 'ley-nac-26589-005', 'ley-nac-26589-006', 'ley-nac-26589-018', 'ley-nac-26589-043', 'ley-nac-23898-002', 'ley-nac-23898-009', 'ley-nac-23898-013']::text[],
+  'Esta guía cubre las deudas que van a la justicia federal: las del Estado nacional y las que hay entre vecinos de distintas provincias. El resto de los cobros va a la justicia de la provincia o a la nacional en la Ciudad: se usa esa guía. Los impuestos y las deudas de un contrato de obra pública tienen reglas propias.
+
+## Qué preguntar primero
+
+1. ¿Quién es el acreedor y quién el deudor: la persona o la sociedad? Nombre completo y CUIT.
+2. ¿Qué se contrató, cuándo y cómo se aceptó?
+3. De cada factura: fecha, importe, vencimiento, cómo se entregó y si la observaron.
+4. ¿Qué se pagó, cuándo y qué dijo el pago? ¿Cuánto queda sin contar lo ya pagado?
+5. ¿Cómo se prueba la entrega de cada parte? ¿Qué no tiene remito?
+6. ¿Hubo quejas por lo entregado? ¿Cómo terminaron?
+7. ¿Se pactaron intereses? ¿Hay cheques, pagarés o un reconocimiento firmado?
+8. ¿El cliente aceptaría cuotas, y con qué garantía?
+9. ¿El deudor es un organismo nacional? ¿Hay contrato, orden de compra, factura conformada y expediente?
+10. ¿Dónde tiene domicilio cada parte y desde cuándo? Define si puede ir a la justicia federal.
+
+## Qué normas mirar primero
+
+1. Constitución Nacional, art. 116, y Ley 48, arts. 2, 10, 11 y 12: cuándo interviene la justicia federal. Es lo primero que se resuelve.
+2. Contra el Estado nacional: Ley 19.549, arts. 23 y 30 a 32, sobre qué hay que hacer antes de demandar. El pliego y el contrato mandan sobre intereses y plazos de pago.
+3. Código Civil y Comercial, arts. 730, 766, 768 y 886: el cobro, los intereses moratorios y la mora automática al vencer el plazo. Para una deuda con plazo no hace falta intimar.
+4. Código Civil y Comercial, art. 1145: la factura no observada dentro de los diez días de recibida se presume aceptada.
+5. Código Civil y Comercial, arts. 900 a 903: a qué se imputa un pago parcial.
+6. Ley 17.454, arts. 5, 330, 333 y 338: lugar, demanda, prueba y traslado. Arts. 520, 523, 525, 531 y 542: juicio ejecutivo.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Prescripción, si no hay un plazo especial | 5 años desde cada vencimiento | Código Civil y Comercial, art. 2560 | sin regla: la calcula el análisis |
+| Cuestionar un acto dictado durante un contrato con el Estado | 30 días desde la notificación | Ley 19.549, art. 23 inc. e | sin regla: se cuenta a mano |
+| Impugnar en juicio ese acto | Hasta 180 días después de terminado el contrato | Ley 19.549, art. 23 inc. e | sin regla: se cuenta a mano |
+| Reclamo previo al Estado: que lo resuelvan | 90 días, y otros 45 después del pronto despacho | Ley 19.549, art. 31 | sin regla |
+| Demandar después del rechazo expreso del reclamo | 180 días hábiles judiciales | Ley 19.549, art. 31 | sin regla: se cuenta a mano |
+| Contestar la demanda en el juicio ordinario | 15 días | CPCCN (Ley 17.454), art. 338 | `nac-contestacion-ordinario` |
+| Contestar la demanda, si el demandado es la Nación, una provincia o un municipio | 60 días | CPCCN (Ley 17.454), art. 338 | `nac-contestacion-estado` |
+| Contestar el traslado de los documentos del responde | 5 días | CPCCN (Ley 17.454), art. 358 | `nac-traslado-documentos` |
+| Oponer excepciones en el juicio ejecutivo | 5 días | CPCCN (Ley 17.454), art. 542 | `nac-ejecutivo-excepciones` |
+| Demandar o pedir la mediación después de trabar una cautelar previa | 10 días | CPCCN (Ley 17.454), art. 207 | sin regla: se cuenta desde la traba |
+| Apelar, sin fundar | 5 días | CPCCN (Ley 17.454), art. 244 | `nac-apelacion` |
+| Expresar agravios en la Cámara, si la apelación es libre | 10 días | CPCCN (Ley 17.454), art. 259 | `nac-agravios` |
+| Recurso extraordinario ante la Corte Suprema | 10 días | CPCCN (Ley 17.454), art. 257 | `nac-extraordinario` |
+| Queja ante la Corte, si lo deniegan | 5 días | CPCCN (Ley 17.454), arts. 285 y 282 | `nac-queja-csjn` |
+
+## Trampas propias de la Provincia
+
+- Primero la competencia: el juez federal que no es competente lo declara de oficio (Ley 17.454, art. 4). La demanda tiene que decir en un párrafo por qué el caso es federal.
+- Por vecindad: la justicia federal interviene si un vecino de una provincia demanda al de otra, o un argentino a un extranjero (Ley 48, art. 2 inc. 2). Si son varios, todos tienen que cumplirlo (art. 10). La vecindad se prueba: dos años de residencia, un inmueble o un comercio (art. 11). Se puede renunciar: quien demanda ante el juez provincial, o contesta ahí sin plantear la incompetencia, se queda en esa justicia (art. 12 inc. 4).
+- El concurso, la quiebra y la sucesión del deudor van a la justicia ordinaria aunque las partes sean de distintas provincias (Ley 48, art. 12 inc. 1).
+- Contra el Estado nacional no alcanza con una carta documento: salvo excepciones, hace falta el reclamo administrativo previo (Ley 19.549, art. 30). Si no contestan en 90 días, se pide pronto despacho y se esperan otros 45 (art. 31).
+- No hace falta el reclamo si una norma lo dice, si se piden daños por responsabilidad contractual o si la conducta del Estado muestra que sería inútil (art. 32). Cobrar el precio de una factura no es lo mismo que pedir daños: ante la duda, hacer el reclamo.
+- Si durante el contrato el organismo rechazó una factura o aplicó un descuento, hay 30 días para cuestionarlo por escrito (Ley 19.549, art. 23 inc. e). Es el plazo que más se pierde.
+- El Banco de la Nación y las empresas del Estado no se rigen por la Ley 19.549, sino por el derecho privado (art. 1 inc. c): no llevan reclamo previo por esa ley.
+- Traslado: el Estado nacional contesta en 60 días (Ley 17.454, art. 338). El plazo de 30 de la Ley 25.344, art. 9, es un mínimo: rige el mayor.
+- Antes del traslado va una copia de la demanda a la Procuración del Tesoro y una vista al fiscal (Ley 25.344, art. 8), por la plataforma digital del organismo. Si no hace falta habilitar la instancia, ese aviso se hace 30 días hábiles judiciales antes del traslado (art. 10). Sin eso el juicio no avanza. No rige en amparos ni sumarísimos (art. 11).
+- No hay embargo preventivo contra el Estado: no se pueden afectar sus recursos (Ley 26.854, art. 9, y Ley 17.454, art. 195).
+- Cobrar una condena contra el Estado lleva tiempo: se paga con la partida del presupuesto y, si no alcanza, pasa al del año siguiente. Para eso el organismo tiene que conocer la condena antes del 31 de julio (Ley 11.672, art. 170, y Ley 23.982, art. 22). Los fondos del presupuesto no se embargan (Ley 11.672, art. 165). Hay que avisarle al cliente desde el principio.
+- Mediación: no va si es parte el Estado nacional, una provincia o un municipio (Ley 26.589, art. 5 inc. c). Entre particulares es obligatoria, pero en los juzgados federales está suspendida hasta que el sistema se implemente en cada sección (art. 43): preguntar en el juzgado antes de demandar. Sin el acta, donde rige, no se puede demandar (art. 2). En la ejecución es optativa (art. 6).
+- Una factura común no es título ejecutivo; la factura de crédito, el cheque, el pagaré y el crédito por alquileres sí lo son (Ley 17.454, art. 523). Si hay un documento firmado, se puede pedir antes que el deudor reconozca la firma (art. 525).
+- Reconocer la deuda, también con un pago parcial, interrumpe la prescripción (Código Civil y Comercial, art. 2545).
+- La cautelar trabada antes de la demanda se cae sola a los 10 días si no se demanda ni se inicia la mediación (Ley 17.454, art. 207).
+- El capital es lo facturado menos lo pagado. Si el cliente habla del total como si fuera el saldo, hay que corregirlo: reclamar de más expone a costas.
+- Intereses: si no hay una tasa pactada o fijada por ley, rige el art. 768 del Código Civil y Comercial. Hay que buscar el criterio de la sala y decirlo, no copiar la tasa de una provincia.
+- La tasa es el 3% y se paga al iniciar (Ley 23.898, arts. 2 y 9). Quien pide el beneficio de litigar sin gastos no la paga mientras se tramita (art. 13), y si se lo conceden alcanza desde la demanda (Ley 17.454, art. 84).
+- Apelar tiene un piso: los juicios de monto menor no se pueden apelar (Ley 17.454, art. 242). La Corte actualiza la suma: el texto cargado dice $ 3.200.000, según la Acordada 20/2025. Confirmar la que regía el día de la demanda.
+- La queja por lo entregado es la defensa que va a venir: conviene adelantarse con la prueba de que se arregló.
+
+## Qué escritos se usan
+
+- Quien reclama a un particular: carta documento, propuesta de pago en cuotas con reconocimiento de deuda, mediación si rige, demanda, pedido de embargo preventivo.
+- Quien reclama al Estado: presentación de la factura en el expediente, reclamo administrativo previo, pronto despacho, demanda.
+- Quien es reclamado: respuesta a la intimación, observación de la factura, excepción de incompetencia si corresponde, contestación, excepciones en el juicio ejecutivo.
+
+## Dónde buscar
+
+1. Buscador del Poder Judicial de la Nación (https://www.pjn.gov.ar/): la Cámara Contencioso Administrativo Federal si se demanda al Estado, o la cámara federal de la sección.
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+3. Dictámenes de la Procuración General ante la Corte (https://www.mpf.gob.ar/): sirven sobre todo para la competencia.
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas: no nombra fallos porque no se leyó ninguno para hacerla.
+
+## Fuentes
+
+- Constitución Nacional y leyes 48, 19.549 y 26.854: los artículos nombrados, en el texto cargado en la app.
+- Ley 17.454, Código Procesal Civil y Comercial de la Nación: https://www.argentina.gob.ar/normativa/nacional/ley-17454-16547/actualizacion
+- Ley 25.344, juicios contra el Estado: https://www.argentina.gob.ar/normativa/nacional/65053/actualizacion
+- Ley 23.982: https://www.argentina.gob.ar/normativa/nacional/norma-381/texto. Ley 11.672, texto ordenado por el Decreto 740/2014: https://www.argentina.gob.ar/normativa/nacional/230268/texto
+- Ley 26.589, mediación: https://www.argentina.gob.ar/normativa/nacional/ley-26589-166999/actualizacion
+- Ley 23.898, tasa de justicia: https://www.argentina.gob.ar/normativa/nacional/ley-23898-298/actualizacion
+- Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
+  'borrador'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'nacion',
+  'danos',
+  'Daños y accidentes ante la justicia federal',
+  array['danos y perjuicios', 'responsabilidad civil']::text[],
+  array['cn-118', 'ley-nac-48-002', 'ley-nac-48-010', 'ley-nac-48-011', 'ley-nac-48-012', 'ley-nac-26944-001', 'ley-nac-26944-002', 'ley-nac-26944-003', 'ley-nac-26944-004', 'ley-nac-26944-005', 'ley-nac-26944-006', 'ley-nac-26944-007', 'ley-nac-26944-008', 'ley-nac-26944-009', 'ley-nac-26944-010', 'ley-nac-19549-026', 'ley-nac-19549-032', 'ley-nac-17454-004', 'ley-nac-17454-005', 'ley-nac-17454-084', 'ley-nac-17454-330', 'ley-nac-17454-333', 'ley-nac-17454-338', 'ley-nac-17454-242', 'ley-nac-26589-002', 'ley-nac-26589-005', 'ley-nac-26589-018', 'ley-nac-26589-043', 'ley-nac-23898-002', 'ley-nac-23898-009', 'ley-nac-23898-013', 'ley-nac-24449-041', 'ley-nac-24449-064', 'ley-nac-17418-109', 'ley-nac-17418-118', 'ley-nac-17285-198', 'ley-nac-17285-228', 'ley-nac-23661-038']::text[],
+  'Esta guía cubre los daños que van a la justicia federal: contra el Estado nacional, contra una obra social nacional o el PAMI, entre vecinos de distintas provincias y en el transporte aéreo. Si no es ninguno de esos casos, el juicio es de la justicia de la provincia o de la nacional en la Ciudad: se usa esa guía. El accidente de trabajo no está.
+
+## Qué preguntar primero
+
+1. ¿El cliente reclama o lo reclaman? ¿Quién causó el daño: un organismo nacional, una empresa o un particular?
+2. ¿Qué día, a qué hora y dónde fue? ¿Cómo fue la maniobra de cada uno?
+3. ¿Quién manejaba, quién es el dueño del vehículo y cuál es la aseguradora?
+4. ¿Qué lesiones hubo, qué tratamiento y qué quedó? ¿Tiene alta y pronóstico?
+5. ¿De qué trabaja, cuánto gana y cómo lo prueba? ¿Cuánto tiempo no pudo trabajar?
+6. ¿Qué gastó y qué presupuesto tiene? ¿A nombre de quién está el vehículo?
+7. ¿Hay acta policial, testigos, fotos o cámaras?
+8. ¿Iba con casco o cinturón? ¿Hay algo que le juegue en contra?
+9. ¿Le ofrecieron plata? ¿Firmó algo? ¿Volvía del trabajo o iba?
+10. ¿Dónde vive cada parte y desde cuándo? ¿Alguna es extranjera? Define si puede ir a la justicia federal.
+
+## Qué normas mirar primero
+
+1. Constitución Nacional, art. 116, y Ley 48, arts. 2, 10, 11 y 12: cuándo interviene la justicia federal. Es lo primero que se resuelve.
+2. Contra el Estado nacional: Ley 26.944. Es la ley que rige, no el Código Civil y Comercial (art. 1). Requisitos si el Estado actuó mal (art. 3) y si actuó conforme a la ley (arts. 4 y 5), eximentes (art. 2) y prescripción (art. 7).
+3. Entre particulares: Código Civil y Comercial, arts. 1757, 1758 y 1769 en un choque, art. 1729 por el hecho de la víctima y arts. 1737 a 1746 para los rubros.
+4. Ley 17.418, art. 118: citación en garantía de la aseguradora, hasta que la causa se reciba a prueba.
+5. Ley 24.449, arts. 41 y 64, para el tránsito: rige en jurisdicción federal y donde la provincia adhirió (art. 1). Si fue en una calle o ruta provincial, mirar la ley de tránsito local.
+6. Código Aeronáutico (Ley 17.285), arts. 198 y 228: transporte aéreo.
+7. Ley 17.454, arts. 5, 330, 333 y 338: lugar, contenido de la demanda, prueba y traslado.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Prescripción contra el Estado nacional | 3 años desde que se verificó el daño o quedó expedita la acción | Ley 26.944, art. 7 | sin regla: la calcula el análisis |
+| Prescripción de la acción de daños entre particulares | 3 años | Código Civil y Comercial, art. 2561 | sin regla: la calcula el análisis |
+| Prescripción en el transporte aéreo interno | 1 año | Ley 17.285, art. 228 | sin regla: se cuenta a mano |
+| Contestar la demanda en el juicio ordinario | 15 días | CPCCN (Ley 17.454), art. 338 | `nac-contestacion-ordinario` |
+| Contestar la demanda, si el demandado es la Nación, una provincia o un municipio | 60 días | CPCCN (Ley 17.454), art. 338 | `nac-contestacion-estado` |
+| Contestar el traslado de los documentos del responde | 5 días | CPCCN (Ley 17.454), art. 358 | `nac-traslado-documentos` |
+| Apelar, sin fundar | 5 días | CPCCN (Ley 17.454), art. 244 | `nac-apelacion` |
+| Expresar agravios en la Cámara, si la apelación es libre | 10 días | CPCCN (Ley 17.454), art. 259 | `nac-agravios` |
+| Recurso extraordinario ante la Corte Suprema | 10 días | CPCCN (Ley 17.454), art. 257 | `nac-extraordinario` |
+| Queja ante la Corte, si lo deniegan | 5 días | CPCCN (Ley 17.454), arts. 285 y 282 | `nac-queja-csjn` |
+
+## Trampas propias de la Provincia
+
+- Primero la competencia: el juez federal que no es competente lo declara de oficio (Ley 17.454, art. 4). La demanda tiene que decir en un párrafo por qué el caso es federal.
+- Contra el Estado nacional por el mal cumplimiento de sus funciones: en la Ciudad va al fuero Contencioso Administrativo Federal, no al Civil y Comercial Federal. Así lo sostuvo la Procuración General en «Schalling», por el secuestro de un vehículo por la Aduana (CIV 100708/2024, dictamen de junio de 2026). En las provincias, al juzgado federal.
+- No fundar la demanda contra el Estado en el Código Civil y Comercial: la Ley 26.944, art. 1, excluye su aplicación directa y subsidiaria. Hay que describir la falta de servicio: qué tenía que hacer el organismo, qué hizo y cómo eso causó el daño (art. 3).
+- Si el Estado omitió algo, hay que señalar la norma que lo obligaba de modo expreso y determinado (art. 3 inc. d). Una obligación genérica de cuidado no alcanza.
+- Si actuó conforme a la ley, la indemnización es excepcional, pide un sacrificio especial y no cubre el lucro cesante (arts. 4 y 5).
+- El Estado no responde por lo que hace el concesionario de un servicio (art. 6): en una ruta concesionada o un servicio privatizado, demandar al concesionario.
+- No hace falta el reclamo administrativo previo para pedir daños (Ley 19.549, art. 32 inc. b). Si el daño viene de un acto que hay que anular, los dos pedidos pueden ir juntos o primero la nulidad (Ley 26.944, art. 8): cuidar el plazo de 180 días para impugnarlo.
+- Traslado: el Estado nacional contesta en 60 días (Ley 17.454, art. 338). El plazo de 30 de la Ley 25.344, art. 9, es un mínimo: rige el mayor.
+- Antes del traslado va una copia de la demanda a la Procuración del Tesoro y una vista al fiscal (Ley 25.344, art. 8), por la plataforma digital del organismo. Si no hace falta habilitar la instancia, ese aviso se hace 30 días hábiles judiciales antes del traslado (art. 10). Sin eso el juicio no avanza. No rige en amparos ni sumarísimos (art. 11).
+- Mala praxis con una obra social nacional demandada: la Procuración General sostuvo que va a la justicia federal, con cita de varios fallos de la Corte, aunque también se demande al médico (CSJ 282/2025, dictamen del 27 de mayo de 2025). Con el PAMI, lo mismo (FMZ 11644/2026).
+- Si además del Estado nacional se demanda a una provincia o a la Ciudad, el juez puede dividir el juicio y mandar esa parte a la justicia local. Hay que avisarle al cliente que pueden ser dos.
+- Por vecindad: la justicia federal interviene si un vecino de una provincia demanda al de otra, o un argentino a un extranjero (Ley 48, art. 2 inc. 2). Si son varios, todos tienen que cumplirlo (art. 10). La vecindad se prueba: dos años de residencia, un inmueble o un comercio (art. 11). Se puede renunciar: quien demanda ante el juez provincial, o contesta ahí sin plantear la incompetencia, se queda en esa justicia (art. 12 inc. 4).
+- En un choque entre vecinos de distintas provincias conviene comparar: la justicia de la provincia puede ser más rápida o tener una tasa de interés mejor. Es una elección de quien demanda.
+- Transporte aéreo: la prescripción es de un año (Ley 17.285, art. 228). Si el vuelo es internacional rige un tratado, que no está en la app: confirmar el plazo.
+- Mediación: no va si es parte el Estado nacional, una provincia o un municipio (Ley 26.589, art. 5 inc. c). Entre particulares es obligatoria, pero en los juzgados federales está suspendida hasta que el sistema se implemente en cada sección (art. 43): preguntar en el juzgado antes de demandar. Sin el acta, donde rige, no se puede demandar (art. 2).
+- Se presume responsable al que no tenía prioridad o cometió una infracción relacionada con el choque (Ley 24.449, art. 64).
+- La demanda lleva el monto, salvo que no se pueda determinar al iniciar (Ley 17.454, art. 330), y toda la prueba (art. 333).
+- Intereses: no se encontró una ley que fije una tasa para estos juicios. Hay que buscar el criterio de la sala y decirlo, no copiar la tasa de una provincia.
+- La tasa es el 3% y se paga al iniciar (Ley 23.898, arts. 2 y 9). Quien pide el beneficio de litigar sin gastos no la paga mientras se tramita (art. 13), y si se lo conceden alcanza desde la demanda (Ley 17.454, art. 84).
+- Apelar tiene un piso: los juicios de monto menor no se pueden apelar (Ley 17.454, art. 242). La Corte actualiza la suma: el texto cargado dice $ 3.200.000, según la Acordada 20/2025. Confirmar la que regía el día de la demanda.
+- Cada rubro va separado, con su prueba y su cuenta. El porcentaje de incapacidad sale de la pericia: no se inventa. El monto se pide «o lo que en más o en menos resulte de la prueba».
+- Un hecho en contra se avisa al abogado. En la demanda no se confiesa, ni se afirma lo contrario de lo que contó el cliente.
+- Cobrar una condena contra el Estado lleva tiempo: se paga con la partida del presupuesto y, si no alcanza, pasa al del año siguiente. Para eso el organismo tiene que conocer la condena antes del 31 de julio (Ley 11.672, art. 170, y Ley 23.982, art. 22). Los fondos del presupuesto no se embargan (Ley 11.672, art. 165). Hay que avisarle al cliente desde el principio.
+
+## Qué escritos se usan
+
+- Quien reclama: carta documento; pedido de informes o de vista al organismo; demanda con la explicación de la competencia federal y toda la prueba; citación en garantía si hay seguro; beneficio de litigar sin gastos.
+- Quien es reclamado: denuncia a su aseguradora, excepción de incompetencia si corresponde, contestación con la citación en garantía.
+
+## Dónde buscar
+
+1. Buscador del Poder Judicial de la Nación (https://www.pjn.gov.ar/): la Cámara Contencioso Administrativo Federal, la Civil y Comercial Federal o la cámara federal de la sección, según el caso.
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+3. Dictámenes de la Procuración General ante la Corte (https://www.mpf.gob.ar/): sirven sobre todo para la competencia.
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas: de los casos que nombra se leyó el dictamen de la Procuración General, no el fallo, y hay que abrirlo antes de citarlo.
+
+## Fuentes
+
+- Constitución Nacional y leyes 48, 17.285, 17.418, 19.549, 23.661, 24.449 y 26.944: los artículos nombrados, en el texto cargado en la app.
+- Ley 17.454, Código Procesal Civil y Comercial de la Nación: https://www.argentina.gob.ar/normativa/nacional/ley-17454-16547/actualizacion
+- Ley 25.344, juicios contra el Estado: https://www.argentina.gob.ar/normativa/nacional/65053/actualizacion
+- Ley 23.982: https://www.argentina.gob.ar/normativa/nacional/norma-381/texto. Ley 11.672, texto ordenado por el Decreto 740/2014: https://www.argentina.gob.ar/normativa/nacional/230268/texto
+- Ley 26.589, mediación: https://www.argentina.gob.ar/normativa/nacional/ley-26589-166999/actualizacion
+- Ley 23.898, tasa de justicia: https://www.argentina.gob.ar/normativa/nacional/ley-23898-298/actualizacion
+- Dictamen en «Schalling» (CIV 100708/2024): https://www.mpf.gob.ar/dictamenes/2026%5CLMonti%5Cjunio%5CSchalling_Christian_CIV_100708_2024_CS1.pdf
+- Dictamen en el caso de mala praxis con obra social (CSJ 282/2025): https://www.mpf.gob.ar/dictamenes/2025%5CVAbramovich%5Cmayo%5CC_M_CSJ_282_2025_CS1.pdf
+- Dictamen en el caso contra el PAMI (FMZ 11644/2026): https://www.mpf.gob.ar/dictamenes/2026%5CVAbramovich%5Cagosto%5CM_Noelia_FMZ_11644_2026_CS1.pdf
+- Dictamen sobre la demanda conjunta a un ente nacional y a la Ciudad (CCF 19136/2022): https://www.mpf.gob.ar/dictamenes/2026%5CLMonti%5Cjunio%5CCirigliano_Giselle_CCF_19136_2022_CA1CS1.pdf
+- Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
+  'borrador'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'nacion',
+  'familia',
+  'Divorcio y alimentos ante la justicia nacional',
+  array['familia', 'alimento', 'alimentari', 'divorci']::text[],
+  array['ley-nac-17454-638', 'ley-nac-17454-639', 'ley-nac-17454-640', 'ley-nac-17454-641', 'ley-nac-17454-643', 'ley-nac-17454-644', 'ley-nac-17454-645', 'ley-nac-17454-647', 'ley-nac-17454-648', 'ley-nac-17454-650', 'ley-nac-26589-005', 'ley-nac-26589-018', 'ley-nac-26589-031', 'ley-nac-26589-036', 'ley-nac-23898-009', 'ley-nac-23898-013', 'ley-nac-13944-001', 'ley-nac-13944-002', 'ley-nac-13944-002-bis', 'ley-nac-13944-003']::text[],
+  'El divorcio y los alimentos no van a la justicia federal: van a la de la provincia o, en la Ciudad de Buenos Aires, a la Justicia Nacional en lo Civil. Esta guía es la de ese fuero nacional. Si el caso es de una provincia, hay que cambiar la jurisdicción del caso y usar la guía local.
+
+Esta guía cubre el divorcio y los alimentos. Violencia, cuidado personal, autorización de viaje y filiación no están: no hay que resolverlos con esta.
+
+## Qué preguntar primero
+
+1. ¿El cliente pide o le piden? ¿Divorcio, alimentos o las dos cosas?
+2. Divorcio: ¿cuándo y dónde se casaron, cuál fue el último domicilio juntos y desde cuándo están separados? ¿El otro está de acuerdo?
+3. ¿Qué bienes y deudas hay, cuándo se compraron y a nombre de quién? ¿Quién vive en la casa?
+4. ¿Alguno quedó en peor situación económica por el matrimonio? ¿Dejó de trabajar o de estudiar?
+5. ¿Hay hijos? Edad de cada uno, con quién viven y quién los cuida cada día. Entre 21 y 25 años: ¿estudia y no puede mantenerse?
+6. ¿Ya hay una cuota fijada o acordada? ¿Qué se pagó y qué no, mes por mes, y con qué comprobante?
+7. ¿De qué trabaja quien tiene que pagar y cuánto gana? ¿Cuánto se gasta por mes en alquiler, comida, escuela, salud y ropa?
+8. ¿Hubo una carta documento, una mediación o una denuncia? ¿Qué día se recibió? Define desde cuándo se cobra.
+9. ¿Hay violencia? Si la hay, primero la protección.
+
+## Qué normas mirar primero
+
+1. Código Civil y Comercial, arts. 437 a 445: divorcio, propuesta, convenio, uso de la vivienda y compensación económica (arts. 441 y 442). Arts. 658 a 670: alimentos de los hijos.
+2. Código Civil y Comercial, arts. 705 a 723: principios y competencia en los procesos de familia. El divorcio es el art. 717.
+3. Ley 17.454, arts. 638 a 650: el juicio de alimentos.
+4. Ley 26.589, arts. 5 y 31: qué pasa por mediación y qué no.
+5. Ley 13.944: delito de incumplimiento de los deberes de asistencia familiar.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Audiencia de alimentos | Dentro de los 10 días de presentada la demanda | Ley 17.454, art. 639 | sin regla: corre para el juez |
+| Sentencia de alimentos | 5 días desde que se produjo la prueba de quien reclama | Ley 17.454, art. 644 | sin regla: corre para el juez |
+| Pagar después de la intimación | 5 días | Ley 17.454, art. 648 | sin regla: se cuenta a mano |
+| Apelar, sin fundar | 5 días | CPCCN (Ley 17.454), art. 244 | `nac-apelacion` |
+| Pedir la compensación económica | 6 meses desde la sentencia de divorcio | Código Civil y Comercial, art. 442 | sin regla: son meses |
+| Demandar después de intimar, para cobrar desde la intimación | 6 meses | Código Civil y Comercial, arts. 548 y 669 | sin regla: son meses |
+
+## Trampas propias de la Provincia
+
+### Del juzgado
+
+- Interviene la Justicia Nacional en lo Civil, en los juzgados con competencia en familia. En la Ciudad no hay un código procesal de familia: se combinan el Código Civil y Comercial y el Código Procesal Nacional.
+
+### Del divorcio
+
+- Sin propuesta reguladora no se le da trámite (Código Civil y Comercial, art. 438).
+- Juzgado: el del último domicilio conyugal o el del demandado, a elección de quien pide; si es de común acuerdo, el de cualquiera de los dos (Código Civil y Comercial, art. 717).
+- No lleva mediación, pero lo patrimonial sí: el juez separa esa parte y la manda al mediador (Ley 26.589, art. 5 inc. b).
+- El Código Procesal no trae un plazo para contestar el divorcio del Código Civil y Comercial: rige el que fije el juez en el traslado. No hay que poner uno de otra provincia.
+- Lo que no se acuerda no frena el divorcio (Código Civil y Comercial, art. 438).
+- Nada se reclama por culpa: no se cuentan infidelidades ni reproches como fundamento.
+
+### De los alimentos
+
+- Mediación: los alimentos pasan por mediación, salvo los provisorios (Ley 26.589, art. 31). Conviene pedirla ya: la cuota corre desde que se interpuso (Ley 17.454, art. 644). Si hubo una intimación fehaciente antes y se demanda dentro de los seis meses, se puede cobrar desde ella (Código Civil y Comercial, art. 669).
+- La mediación es gratuita para quien prueba que no tiene recursos (Ley 26.589, art. 36).
+- En un mismo escrito: el vínculo, el caudal aproximado de quien debe pagar, los documentos y la prueba (Ley 17.454, art. 638).
+- El demandado no puede plantear cualquier defensa: en la audiencia solo acompaña documentos y pide informes que no demoren la sentencia (art. 643).
+- Si falta el demandado, hay multa y sigue el trámite (art. 640). Si falta quien reclama, se fija otra audiencia con aviso de tenerlo por desistido (art. 641).
+- Apelar no frena el cobro de la cuota fijada (art. 647).
+- El aumento rige desde que se notifica el pedido (art. 650), no desde la sentencia: conviene notificarlo rápido.
+- Lo que se acumuló durante el juicio se paga en una cuota suplementaria aparte (art. 645).
+- La sentencia o el acuerdo tienen que decir cómo se actualiza la cuota: conviene proponerlo.
+- Interés: la tasa más alta que cobran los bancos a sus clientes, según las reglas del Banco Central, más lo que el juez agregue (Código Civil y Comercial, art. 552).
+
+### De las dos cosas
+
+- No pagan tasa los alimentos ni lo que no es patrimonial, como el divorcio (Ley 23.898, art. 13 inc. i). La liquidación de los bienes sí paga (art. 9).
+- Después de la Cámara: desde el caso «Ferrari c/ Levinas» (Corte Suprema, 27 de diciembre de 2024), el Tribunal Superior de Justicia de la Ciudad revisa las sentencias de las cámaras nacionales ordinarias antes de ir a la Corte. El dato sale de una publicación jurídica: el fallo no se leyó para esta guía. Antes de recurrir, el abogado confirma el recurso, el plazo y el criterio actual de la sala.
+
+## Qué escritos se usan
+
+- Divorcio: petición conjunta con convenio regulador, petición unilateral con propuesta, contestación con otra propuesta.
+- Alimentos: intimación por carta documento, pedido de mediación, pedido de alimentos provisorios, demanda de alimentos, ejecución, inscripción en el registro de deudores.
+- Aparte: liquidación de la comunidad de bienes, compensación económica, uso de la vivienda, si no se acordaron.
+
+## Dónde buscar
+
+1. Buscador del Poder Judicial de la Nación (https://www.pjn.gov.ar/): la Cámara Nacional de Apelaciones en lo Civil, empezando por la sala que tocó.
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+3. Tribunal Superior de Justicia de la Ciudad (https://www.tsjbaires.gov.ar/): para saber cómo resuelve los recursos contra sentencias de la justicia nacional.
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas y no se leyó ningún fallo completo para hacerla.
+
+## Fuentes
+
+- Ley 17.454, Código Procesal Civil y Comercial de la Nación: https://www.argentina.gob.ar/normativa/nacional/ley-17454-16547/actualizacion
+- Ley 26.589, mediación: https://www.argentina.gob.ar/normativa/nacional/ley-26589-166999/actualizacion
+- Ley 23.898, tasa de justicia: https://www.argentina.gob.ar/normativa/nacional/ley-23898-298/actualizacion
+- Ley 23.637, competencia de los juzgados civiles y comerciales: https://www.argentina.gob.ar/normativa/nacional/ley-23637-36/texto
+- Efectos del fallo «Levinas», elDial: https://novedades.eldial.com/2026/06/fallo-levinas-efectos-posteriores.html
+- Ley nacional 13.944: https://www.argentina.gob.ar/normativa/nacional/ley-13944-129755/actualizacion
+- Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
+  'borrador'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'nacion',
+  'laboral',
+  'Despido y registración en el empleo privado ante la justicia nacional del trabajo',
+  array['laboral', 'despido', 'contrato de trabajo', 'derecho del trabajo']::text[],
+  array['ley-nac-18345-024', 'ley-nac-18345-041', 'ley-nac-18345-046', 'ley-nac-18345-062', 'ley-nac-18345-065', 'ley-nac-18345-067', 'ley-nac-18345-068', 'ley-nac-18345-071', 'ley-nac-18345-090', 'ley-nac-18345-094', 'ley-nac-18345-116', 'ley-nac-18345-117', 'ley-nac-24635-001', 'ley-nac-24635-002', 'ley-nac-24635-007', 'ley-nac-24635-017', 'ley-nac-24635-018', 'ley-nac-24635-022', 'ley-nac-24635-026', 'ley-nac-27802-090', 'ley-nac-27802-091', 'ley-nac-27802-092', 'ley-caba-6790-151', 'ley-caba-6790-153', 'ley-caba-6790-210', 'ley-caba-6790-211']::text[],
+  'El despido en el empleo privado no va a la justicia federal: va a los tribunales del trabajo de la provincia o, en la Ciudad de Buenos Aires, a la Justicia Nacional del Trabajo, que es la de esta guía. Si el caso es de una provincia, hay que cambiar la jurisdicción del caso y usar la guía local. El empleo público nacional está en la guía de reclamos administrativos.
+
+Esta parte se suma a la nacional: la causa del despido, las indemnizaciones, los telegramas y la reforma laboral son iguales en todo el país.
+
+## Qué preguntar primero
+
+- ¿Ya se pasó por el SECLO? ¿Qué día se presentó el reclamo y cómo terminó? ¿Hay acta?
+- ¿Dónde se firmó el contrato, dónde se trabajó y dónde tiene domicilio el empleador: en la Ciudad o en la provincia de Buenos Aires?
+
+## Qué normas mirar primero
+
+- **El fuero está cambiando.** Hoy el juicio tramita en la Justicia Nacional del Trabajo con la Ley 18.345. La Ley 27.802 (arts. 90 a 92) aprobó pasar el fuero a la Ciudad, que ya tiene su código: la Ley 6790. Antes de presentar, mirar la primera trampa de abajo.
+- Antes del juicio: Ley 24.635, conciliación laboral obligatoria (SECLO), arts. 1, 2, 7 y 18.
+- La demanda es el art. 65 de la Ley 18.345 y el traslado, el art. 68.
+
+## Qué plazos corren
+
+Del juicio en la Justicia Nacional del Trabajo, en días hábiles judiciales:
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Duración de la conciliación en el SECLO | 20 días hábiles desde la audiencia, más una prórroga de hasta 15 | Ley 24.635, art. 18 | sin regla |
+| Corregir la demanda si el juez lo pide | 3 días | Ley 18.345, art. 67 | sin regla: se cuenta a mano |
+| Contestar la demanda | 10 días | Ley 18.345, art. 68 | `nac-lab-contestacion` |
+| Contestar la reconvención | 10 días | Ley 18.345, art. 75 | `nac-lab-contestacion-reconvencion` |
+| Alegar | 10 días | Ley 18.345, art. 94 | sin regla: se cuenta a mano |
+| Apelar la sentencia, con el recurso fundado | 6 días | Ley 18.345, art. 116 | `nac-lab-apelacion-sentencia` |
+| Apelar otras resoluciones, sin fundar | 3 días | Ley 18.345, art. 117 | `nac-lab-apelacion-interlocutoria` |
+| Contestar los agravios | 3 días | Ley 18.345, art. 119 | `nac-lab-contestar-agravios` |
+
+## Trampas propias de la Provincia
+
+### Del juicio en la Ciudad de Buenos Aires
+
+- **Confirmar el día de la presentación qué tribunal y qué conciliación corresponden.** La Ley 18.345 sigue vigente hasta que termine el pase (Ley 27.802, art. 92). Las causas nuevas irán a los juzgados del trabajo de la Ciudad cuando empiecen a funcionar. Al 1 de enero de 2027 no se encontró una fecha oficial; las notas de prensa hablan de los primeros meses de 2027.
+- La Legislatura sancionó en diciembre de 2026 una conciliación propia de la Ciudad. No se encontró su reglamentación ni su fecha de comienzo. Hasta que empiece, se va al SECLO nacional.
+- Con el código de la Ciudad hay plazos que coinciden: contestar la demanda, 10 días (Ley 6790, art. 151); apelar la sentencia, 6 días y fundado (art. 210). Lo demás hay que leerlo de nuevo: no trasladar las reglas de la Ley 18.345.
+- Sin haber agotado la conciliación, la demanda está incompleta (Ley 18.345, art. 65 inc. 7). Quedan afuera, entre otros, el amparo y las cautelares, la prueba anticipada, los empleadores concursados, el Estado y los menores (Ley 24.635, art. 2).
+- El reclamo ante el SECLO suspende la prescripción (Ley 24.635, art. 7), por el término que fija el art. 257 de la LCT. El plazo es de dos años: no conviene llegar justo.
+- A la conciliación se va con abogado o con el sindicato (Ley 24.635, art. 17). El acuerdo necesita homologación (art. 22). Si no se cumple, se ejecuta con una multa de hasta el 30% (art. 26).
+- El trabajador elige dónde demandar: el lugar de trabajo, el de celebración del contrato o el domicilio del demandado (Ley 18.345, art. 24). Si trabajaba en el conurbano puede convenir otra jurisdicción: cambian los plazos y el código.
+- Las resoluciones que no son la sentencia se apelan en 3 días y sin fundar; se fundan al apelar la sentencia (Ley 18.345, art. 117). Si no se apelaron a tiempo, quedan firmes.
+- Toda la prueba se ofrece en la demanda o en la contestación. El juicio caduca a los seis meses sin impulso (Ley 18.345, art. 46).
+- Si no se contesta la demanda, se presumen ciertos los hechos, salvo prueba en contrario (Ley 18.345, art. 71).
+- El trabajador litiga gratis (Ley 18.345, art. 41) y está exento de la tasa (Ley 23.898, art. 13).
+- El embargo preventivo se puede pedir desde antes (Ley 18.345, art. 62).
+- El pacto de honorarios en la conciliación no puede pasar del 10% de lo acordado (Ley 24.635, art. 17).
+- Después de la Cámara: desde el caso «Ferrari c/ Levinas» (Corte Suprema, 27 de diciembre de 2024), el Tribunal Superior de Justicia de la Ciudad revisa las sentencias de las cámaras nacionales ordinarias antes de ir a la Corte. El dato sale de una publicación jurídica: el fallo no se leyó para esta guía. Antes de recurrir, el abogado confirma el recurso, el plazo y el criterio actual de la sala.
+
+## Qué escritos se usan
+
+- Trabajador, en la Ciudad: reclamo ante el SECLO; demanda con la constancia de la conciliación; embargo preventivo; apelación fundada.
+- Empleador, en la Ciudad: presentación en el SECLO; contestación de demanda con las excepciones y toda la prueba; apelación fundada.
+
+## Dónde buscar
+
+- En la Ciudad, primero: buscador del Poder Judicial de la Nación (https://www.pjn.gov.ar/), la Cámara Nacional de Apelaciones del Trabajo, empezando por la sala que tocó.
+
+## Fuentes
+
+- Ley 18.345, procedimiento laboral: https://www.argentina.gob.ar/normativa/nacional/ley-18345-45628/actualizacion
+- Ley 24.635, conciliación laboral: https://www.argentina.gob.ar/normativa/nacional/ley-24635-36739/texto
+- Ley 27.802 y Ley 6790 de la Ciudad: los artículos nombrados, en el texto cargado en la app.
+- Ley 23.898, tasa de justicia: https://www.argentina.gob.ar/normativa/nacional/ley-23898-298/actualizacion
+- Conciliación laboral de la Ciudad: https://www.iprofesional.com/legales/472700-nuevo-seclo-porteno-la-ciudad-no-cede-y-conciliadores-irian-a-la-justicia.amp y https://www.ambito.com/novedades-fiscales/caba-instrumento-el-nuevo-servicio-conciliacion-laboral-obligatorio-n6358357
+- Organización de los juzgados del trabajo de la Ciudad (Ley 7042, publicada el 23 de diciembre de 2026): https://blogdelcontador.com.ar/caba-ley-7042-justicia-del-trabajo-ministerio-publico/
+- Efectos del fallo «Levinas», elDial: https://novedades.eldial.com/2026/06/fallo-levinas-efectos-posteriores.html',
+  'borrador'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
+  'nacion',
+  'sucesion',
+  'Sucesiones ante la justicia nacional',
+  array['sucesi', 'sucesori']::text[],
+  array['ley-nac-17454-689', 'ley-nac-17454-690', 'ley-nac-17454-697', 'ley-nac-17454-698', 'ley-nac-17454-699', 'ley-nac-17454-700', 'ley-nac-17454-726', 'ley-nac-26589-005', 'ley-nac-23898-002', 'ley-nac-23898-003', 'ley-nac-23898-009', 'ley-nac-48-012']::text[],
+  'La sucesión no va a la justicia federal, aunque los herederos vivan en distintas provincias o sean extranjeros (Ley 48, art. 12 inc. 1): va al juez del último domicilio. Esta guía es la de la Justicia Nacional en lo Civil, para quien vivía en la Ciudad de Buenos Aires. Si vivía en una provincia, hay que cambiar la jurisdicción del caso y usar la guía local.
+
+Esta guía cubre la sucesión sin testamento y el comienzo de la que lo tiene. Las peleas entre herederos (colación, reducción, indignidad) no están.
+
+## Qué preguntar primero
+
+1. ¿Cuándo y dónde murió? ¿Cuál fue su último domicilio?
+2. ¿Hay testamento, o se sabe de alguno?
+3. ¿Estaba casado o en pareja? ¿Desde cuándo?
+4. ¿Qué hijos tuvo, de todas sus parejas? ¿Alguno murió antes? ¿Dejó hijos? ¿De qué edad?
+5. ¿Qué bienes hay, a nombre de quién y cuándo se compraron?
+6. ¿Qué deudas dejó? ¿Hay algún juicio o intimación?
+7. ¿Están todos de acuerdo? ¿Quién vive en la casa?
+8. ¿Alguien empezó un trámite, vendió o sacó algo?
+
+## Qué normas mirar primero
+
+1. Código Civil y Comercial, arts. 2424 a 2433: quiénes heredan y en qué parte. Los hijos de un hijo fallecido lo representan y heredan por estirpe (arts. 2427 a 2429).
+2. Código Civil y Comercial, art. 2433: el cónyuge que concurre con descendientes no hereda sobre la mitad de los gananciales del que murió; su propia mitad ya es suya. En los bienes propios lleva la parte de un hijo.
+3. Código Civil y Comercial, arts. 2336, 2337 y 2340: juez del último domicilio, investidura de pleno derecho y declaratoria para transferir lo registrable.
+4. Código Civil y Comercial, art. 2383: derecho de habitación del cónyuge, si la casa fue el último hogar y no estaba en condominio con otros.
+5. Ley 17.454, arts. 689 a 735: cómo se inicia y sigue el trámite ante la Justicia Nacional en lo Civil.
+
+## Qué plazos corren
+
+| Situación | Plazo | Norma | Regla del motor |
+| --- | --- | --- | --- |
+| Comunicar el inicio al Registro de Juicios Universales | Dentro del tercer día de iniciado | Ley 17.454, art. 690 | sin regla: se cuenta a mano |
+| Que se presenten los que se crean con derecho | 30 días | Ley 17.454, art. 699, y Código Civil y Comercial, art. 2340 | sin regla: lo ordena el juez |
+| Publicar los edictos | 3 días en el Boletín Oficial y en un diario, según el Código Procesal; 1 día en el Boletín Oficial, según el Código Civil y Comercial | Ley 17.454, art. 699, y Código Civil y Comercial, art. 2340 | sin regla: lo ordena el juez |
+| Pagar la tasa de justicia | Al pedir la inscripción de la declaratoria o del testamento | Ley 23.898, art. 9 | sin regla |
+| Apelar, sin fundar | 5 días | CPCCN (Ley 17.454), art. 244 | `nac-apelacion` |
+
+## Trampas propias de la Provincia
+
+- Interviene la Justicia Nacional en lo Civil si el último domicilio estaba en la Ciudad (Código Civil y Comercial, art. 2336). Si vivía en el conurbano, la sucesión va a la provincia de Buenos Aires aunque los bienes estén en la Ciudad.
+- No es una demanda contra alguien. El escrito inicial pide la apertura, la citación de los herederos, los edictos y la declaratoria: no lleva demandado, condena ni pedido de costas contra la familia.
+- Con quien se presenta: partida de defunción, prueba de su vínculo, y el nombre y domicilio de todos los herederos conocidos (Ley 17.454, art. 689). Si el cliente dice «somos dos», hay que revisar quiénes son por ley.
+- Edictos: los dos códigos no dicen lo mismo. El Procesal pide tres días y un diario, y el Civil y Comercial, que es posterior, un día en el Boletín Oficial (art. 2340). El juzgado dice cuál aplica: no publicar antes de leer el auto de apertura.
+- A los herederos con domicilio conocido en el país se los notifica además por cédula, oficio o exhorto (Ley 17.454, art. 699).
+- Después de la declaratoria hay una audiencia para designar administrador, inventariador y tasador (Ley 17.454, art. 697).
+- Para ahorrar tiempo: si todos los herederos son capaces y no hay desacuerdo, lo que sigue a la declaratoria puede ir extrajudicialmente, a cargo del abogado (Ley 17.454, art. 698). Con acuerdo también se puede presentar la partición (art. 726).
+- Con un heredero menor de edad la partición es judicial (Código Civil y Comercial, art. 2371) e interviene el Ministerio Público (art. 103).
+- No se vende ni se transfiere un bien registrable sin declaratoria. Si hay un menor, la venta necesita además la autorización del juez.
+- No lleva mediación previa (Ley 26.589, art. 5 inc. h).
+- La tasa se reduce a la mitad del 3%, o sea 1,5% (Ley 23.898, arts. 2 y 3), y no se paga al iniciar.
+- El saldo del banco y las deudas se piden por oficio dentro de la sucesión. No se inventan valores.
+- El abogado puede representar a varios herederos si no hay intereses opuestos: con una viuda o un menor que pueda perder algo, hay que avisarlo.
+
+## Qué escritos se usan
+
+- Inicio de la sucesión, que en la app es «Demanda». Es lo principal: si nadie la inició, es el escrito que conviene preparar.
+- Dentro del trámite: constancia de los edictos, oficios a bancos y registros, pedido de declaratoria, propuesta de administrador, inventario y partición de común acuerdo, autorización para vender, inscripción.
+- Aparte: una nota a un heredero para que no venda ni retire bienes. Es un aviso, no reemplaza al inicio.
+
+## Dónde buscar
+
+1. Buscador del Poder Judicial de la Nación (https://www.pjn.gov.ar/): la Cámara Nacional de Apelaciones en lo Civil, empezando por la sala que tocó.
+2. Corte Suprema (https://sjconsulta.csjn.gov.ar/sjconsulta/fallos/consulta.html): campo «Tema (Voces)».
+3. Tribunal Superior de Justicia de la Ciudad (https://www.tsjbaires.gov.ar/): para saber cómo resuelve los recursos contra sentencias de la justicia nacional.
+
+Buscar siempre también lo que juega en contra. Esta guía se armó con las normas y no se leyó ningún fallo completo para hacerla.
+
+## Fuentes
+
+- Ley 17.454, Código Procesal Civil y Comercial de la Nación: https://www.argentina.gob.ar/normativa/nacional/ley-17454-16547/actualizacion
+- Ley 26.589, mediación: https://www.argentina.gob.ar/normativa/nacional/ley-26589-166999/actualizacion
+- Ley 23.898, tasa de justicia: https://www.argentina.gob.ar/normativa/nacional/ley-23898-298/actualizacion
+- Ley 23.637, competencia de los juzgados civiles y comerciales: https://www.argentina.gob.ar/normativa/nacional/ley-23637-36/texto
+- Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
+  'borrador'
+) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
+  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
+
+insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (
   'pba',
   'amparo',
   'Amparo y cobertura de salud en la provincia de Buenos Aires',
