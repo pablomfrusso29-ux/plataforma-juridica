@@ -123,6 +123,18 @@ test('lo que la IA no encontró queda vacío', () => {
   assert.deepEqual([d.ingreso, d.egreso, d.registrado, d.horas_sabado_tarde, d.preaviso], ['', '2026-11-27', 0, 4, false]);
 });
 
+test('no saber si le pagaron algo no es lo mismo que nada', () => {
+  const con = (pagado: number | null) => ({ ...caso, pagado });
+  const avisa = (d: DatosLiquidacion) => liquidar(d, HOY)!.reservados.some((x) => x.startsWith('No consta si la empresa pagó'));
+  assert.deepEqual([avisa(con(null)), avisa(con(0)), avisa(con(600_000))], [true, false, false]);
+  assert.equal(liquidar(con(null), HOY)!.total, liquidar(con(0), HOY)!.total);
+  assert.ok(!guardarComoTexto(con(null)).includes('Ya pagado'));
+  assert.ok(guardarComoTexto(con(0)).includes('Ya pagado al terminar: nada'));
+  for (const d of [con(null), con(0)]) assert.deepEqual(leerDeTexto(guardarComoTexto(d)), d);
+  assert.equal(leerDeTexto('Ya pagado al terminar: 0').pagado, null, 'antes se guardaba 0 también cuando no se sabía');
+  assert.deepEqual([-1, 0, 5000, undefined].map((pagado) => desdeLaIA({ pagado }).pagado), [null, 0, 5000, null]);
+});
+
 test('solo en lo laboral privado con la relación terminada', () => {
   const p = { titulo: 'Despido', materia: 'laboral', hechos: '' };
   assert.ok(llevaLiquidacion(p));

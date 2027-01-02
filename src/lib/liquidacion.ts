@@ -15,8 +15,8 @@ export type DatosLiquidacion = {
   /** Sueldo mensual del recibo y lo que se pagaba aparte. */
   registrado: number;
   sin_registrar: number;
-  /** Lo que ya se pagó al terminar. */
-  pagado: number;
+  /** Lo que ya se pagó al terminar; null si no se sabe, que no es lo mismo que nada. */
+  pagado: number | null;
   horas_dia: number;
   horas_sabado: number;
   /** De las del sábado, las posteriores a las 13. */
@@ -41,7 +41,7 @@ export const LIQUIDACION_VACIA: DatosLiquidacion = {
   egreso: '',
   registrado: 0,
   sin_registrar: 0,
-  pagado: 0,
+  pagado: null,
   horas_dia: 0,
   horas_sabado: 0,
   horas_sabado_tarde: 0,
@@ -281,7 +281,8 @@ export function hacerCuenta(d: DatosLiquidacion, hoy: string): Liquidacion {
   avisos.push('No incluye otras diferencias con el sueldo del convenio, vacaciones de años anteriores ni actualización e intereses (LCT, art. 276, o Ley 27.802, art. 55, si el juicio ya estaba en trámite el 6/3/2026).');
 
   const subtotal = centavos(rubros.reduce((n, r) => n + r.monto, 0));
-  const pagado = Math.max(0, d.pagado);
+  if (d.pagado === null) reservados.push('No consta si la empresa pagó algo al terminar, y la cuenta no descuenta nada. Preguntáselo al cliente y cargalo en «Ya pagado al terminar»; si no pagó nada, poné 0.');
+  const pagado = Math.max(0, d.pagado ?? 0);
   return { rubros, subtotal, pagado, total: Math.max(0, centavos(subtotal - pagado)), desde, avisos, reservados };
 }
 
@@ -328,6 +329,9 @@ const RENGLONES: [keyof DatosLiquidacion, string][] = [
   ['preaviso', 'Le dieron el preaviso'],
 ];
 
+/** El cero va en palabras: los textos de antes decían «0» también cuando no se sabía. */
+const NO_PAGO = 'nada';
+
 export function guardarComoTexto(d: DatosLiquidacion): string {
   return RENGLONES.flatMap(([k, nombre]) => {
     const v = d[k];
@@ -335,7 +339,8 @@ export function guardarComoTexto(d: DatosLiquidacion): string {
     if ((k === 'comercio' || k === 'pequena') && !v) return [];
     if (typeof v === 'boolean') return `${nombre}: ${v ? 'sí' : 'no'}`;
     if (typeof v === 'string') return v ? `${nombre}: ${formatoCorto(v)}` : [];
-    return v > 0 || k === 'pagado' ? `${nombre}: ${numero(v)}` : [];
+    if (v === 0 && k === 'pagado') return `${nombre}: ${NO_PAGO}`;
+    return v ? `${nombre}: ${numero(v)}` : [];
   }).join('\n');
 }
 
@@ -348,18 +353,22 @@ export function leerNumero(t: string): number | null {
 }
 
 export function leerDeTexto(t: string): DatosLiquidacion {
-  const d: Record<string, string | number | boolean> = { ...LIQUIDACION_VACIA };
+  const d: Record<string, string | number | boolean | null> = { ...LIQUIDACION_VACIA };
   const porNombre = new Map(t.split('\n').map((l) => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]));
   for (const [k, nombre] of RENGLONES) {
     const v = porNombre.get(nombre);
     if (v === undefined) continue;
+    if (k === 'pagado') {
+      d[k] = v === NO_PAGO ? 0 : leerNumero(v) || null;
+      continue;
+    }
     const vacio = LIQUIDACION_VACIA[k];
     d[k] = typeof vacio === 'boolean' ? v === 'sí' : typeof vacio === 'string' ? (leerFecha(v) ?? '') : (leerNumero(v) ?? 0);
   }
   return d as DatosLiquidacion;
 }
 
-/** Lo que devolvió la IA, con lo que no surge en cero o vacío. */
+/** Lo que devolvió la IA, con lo que no surge en cero o vacío, y lo ya pagado en null. */
 export function desdeLaIA(x: Record<string, unknown>, jurisdiccion = ''): DatosLiquidacion {
   const fecha = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(utc(v)) ? v : '');
   const n = (v: unknown, max = Infinity) => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= max ? v : 0);
@@ -369,7 +378,7 @@ export function desdeLaIA(x: Record<string, unknown>, jurisdiccion = ''): DatosL
     egreso: fecha(x.egreso),
     registrado: n(x.registrado),
     sin_registrar: n(x.sin_registrar),
-    pagado: n(x.pagado),
+    pagado: x.pagado === 0 ? 0 : n(x.pagado) || null,
     horas_dia: n(x.horas_dia, 24),
     horas_sabado: n(x.horas_sabado, 24),
     horas_sabado_tarde: Math.min(n(x.horas_sabado_tarde, 24), n(x.horas_sabado, 24)),

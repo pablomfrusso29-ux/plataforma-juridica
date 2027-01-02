@@ -47,6 +47,9 @@ function enRenglones(texto: string): string {
   return texto.replace(/\s+(\d{1,2})([.)])\s+/g, (m, n: string, cierre: string) => (Number(n) === sigue ? `\n${sigue++}${cierre} ` : m));
 }
 
+/** «Confirmar la fecha.», «Hay que pedir el legajo.», «Falta el recibo.», «Si firmó algo.»: otra cosa por averiguar, no una aclaración. */
+const ES_TAREA = /^(\p{L}*[aei]r(lo|la|los|las|le|les|se)?|hay|falta|faltan|si|verificá|confirmá|revisá|controlá|pedí|preguntá)(?!\p{L})/iu;
+
 /**
  * Separa «Falta saber» en renglones para tildar, sin perder texto: lo que no es
  * pregunta queda como renglón propio, y una introducción («Sobre el pago, ¿…?»)
@@ -60,10 +63,14 @@ export function separarPreguntas(texto: string | null): string[] {
   const items: string[] = [];
   for (const linea of lineas) {
     let intro = '';
+    // Con una sola pregunta en el renglón, lo que la sigue la explica.
+    const unaSola = linea.split('¿').length === 2;
+    let preguntada = false;
     for (const [parte] of linea.matchAll(/¿[^?]*\??|[^¿]+/g)) {
       if (parte.startsWith('¿')) {
         items.push((intro + parte).trim());
         intro = '';
+        preguntada = true;
         continue;
       }
       // Restos sin letras (un paréntesis o un punto que cierra) van con lo anterior.
@@ -80,7 +87,10 @@ export function separarPreguntas(texto: string | null): string[] {
       const cerrada = /[.!;]\s*$/.test(parte);
       const suelto = (cerrada ? parte : parte.slice(0, corte)).trim();
       // «Confirmalo con los comprobantes.» habla de la pregunta de antes: sola no se entiende.
-      if (suelto && items.length > 0 && /^(confirm|verific|control|revis|ped|preguntá)\p{L}*(lo|la|los|las)\b/iu.test(suelto)) items[items.length - 1] += ` ${suelto}`;
+      const deLaAnterior = /^(confirm|verific|control|revis|ped|preguntá)\p{L}*(lo|la|los|las)\b/iu.test(suelto);
+      // «¿Entraste en abril o antes? Dijiste «casi diez años».» es una sola pregunta.
+      const laExplica = unaSola && preguntada && !ES_TAREA.test(suelto);
+      if (suelto && items.length > 0 && (deLaAnterior || laExplica)) items[items.length - 1] += ` ${suelto}`;
       else if (suelto) items.push(suelto);
       intro = cerrada ? '' : parte.slice(corte);
     }

@@ -18,6 +18,7 @@ import {
   leerNumero,
   LIQUIDACION_VACIA,
   liquidar,
+  numero,
   pesos,
   PREGUNTA_LIQUIDACION,
   SIN_REVISAR,
@@ -127,7 +128,7 @@ export function LiquidacionLaboral({
         <View style={{ gap: 10, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: semaforo.amarillo.borde, backgroundColor: semaforo.amarillo.fondo }}>
           <Parrafo tinta={semaforo.amarillo.texto}>Los datos los leyó la IA del caso: revisalos antes de usar la cuenta.{sinRevisar.replace(SIN_REVISAR, '')}</Parrafo>
           <Parrafo tinta={semaforo.amarillo.texto}>
-            Ingreso {formatoCorto(d.ingreso)}, egreso {formatoCorto(d.egreso)}, {pesos(d.registrado)} en el recibo y {pesos(d.sin_registrar)} aparte.
+            Ingreso {formatoCorto(d.ingreso)}, egreso {formatoCorto(d.egreso)}, {pesos(d.registrado)} en el recibo y {pesos(d.sin_registrar)} aparte.{d.pagado === null ? ' No consta si ya le pagaron algo al terminar.' : ''}
           </Parrafo>
           <View style={estilos.fila}>
             <Boton titulo="Los datos están bien" chico onPress={() => guardar(d, null).catch((e: Error) => setError(e.message))} />
@@ -208,7 +209,7 @@ const CAMPOS: { clave: Clave; etiqueta: string; ayuda?: string }[] = [
   { clave: 'egreso', etiqueta: 'Egreso (dd/mm/aaaa)' },
   { clave: 'registrado', etiqueta: 'Sueldo mensual en el recibo' },
   { clave: 'sin_registrar', etiqueta: 'Pagado aparte, por mes' },
-  { clave: 'pagado', etiqueta: 'Ya pagado al terminar' },
+  { clave: 'pagado', etiqueta: 'Ya pagado al terminar', ayuda: 'Si no le pagaron nada, poné 0. Si no lo sabés, dejalo vacío.' },
   { clave: 'promedio_convenio', etiqueta: 'Sueldo promedio del convenio', ayuda: 'Para el tope del art. 245. En Comercio lo pone la app; si no lo tenés, dejalo vacío.' },
   { clave: 'basico', etiqueta: 'Básico de la categoría', ayuda: 'Para la diferencia del adicional por antigüedad.' },
   { clave: 'adicional_antiguedad', etiqueta: 'Adicional por año de antigüedad, en %', ayuda: 'El que fija el convenio. En Comercio lo pone la app: 1%.' },
@@ -228,7 +229,7 @@ function Formulario({ inicial, onGuardar, onCancelar }: { inicial: DatosLiquidac
   const [textos, setTextos] = useState(
     () =>
       Object.fromEntries(
-        CAMPOS.map(({ clave }) => [clave, esFecha(clave) ? formatoCorto(inicial[clave]) : inicial[clave] ? inicial[clave].toLocaleString('es-AR', { maximumFractionDigits: 2 }) : '']),
+        CAMPOS.map(({ clave }) => [clave, esFecha(clave) ? formatoCorto(inicial[clave]) : inicial[clave] || (clave === 'pagado' && inicial.pagado === 0) ? numero(inicial[clave] ?? 0) : '']),
       ) as Record<Clave, string>,
   );
   const [despido, setDespido] = useState(inicial.despido);
@@ -249,7 +250,8 @@ function Formulario({ inicial, onGuardar, onCancelar }: { inicial: DatosLiquidac
       } else {
         const n = leerNumero(t);
         if (n === null) return setError(`Revisá «${etiqueta}»: poné solo el número.`);
-        d[clave] = n;
+        if (clave === 'pagado') d.pagado = t ? n : null;
+        else d[clave] = n;
       }
     }
     if (d.horas_sabado_tarde > d.horas_sabado) return setError('Las horas del sábado después de las 13 no pueden ser más que las del sábado.');
