@@ -104,6 +104,7 @@ import { leerPapeles, lugarDe, ordenarPapeles, QUIENES, type SalidaDePapeles } f
 import { conTestigos, marcarDecisivas, opcionesDe, opcionesLimpias, separarPreguntas, type ClaseGuardada, type OpcionDeRespuesta } from '../_shared/preguntas.ts';
 import { REGIMENES_DE, REGLAS_POR_REGIMEN } from '../_shared/plazos.ts';
 import { BLOQUE_DE_FONDO, fondoParaGuardar, fondoParaLaIA, INSTRUCCIONES_DE_FONDO, type PlazoDeFondoGuardado, REGLAS_DE_FONDO, sinReglasInternas } from '../_shared/plazos-de-fondo.ts';
+import { datosAlRetomar } from '../_shared/retomar.ts';
 import { bloqueDeRevision, revisionDelProblema } from '../_shared/revision.ts';
 import { bloqueDeFeriados } from '../_shared/feriados.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
@@ -2523,24 +2524,25 @@ const consumo = (ctx: Contexto, r: { model: string; usage: Uso }, cantidad = 0) 
  * retomar. Con soloElegidas arranca siempre en la estrategia; en false, no
  * retoma un armado que era solo con lo elegido; sin indicar, retoma cualquiera.
  * Un armado a medias sigue con su modelo; si se pide otro, empieza de nuevo.
+ * Las respuestas cargadas después del corte no lo hacen empezar de cero.
  */
 async function prepararBorrador(admin: SupabaseClient, problemaId: string, soloElegidas?: boolean, modelo?: ModeloTablero): Promise<string | null> {
   const reciente = new Date(Date.now() - HORAS_DEL_BORRADOR * 3_600_000).toISOString();
   const libre = { intento: 0, tomado_at: null, updated_at: new Date().toISOString() };
   const [{ data: borrador }, { data: ultima }] = await Promise.all([
-    admin.from('tablero_borradores').select('datos').eq('problema_id', problemaId).maybeSingle(),
+    admin.from('tablero_borradores').select('paso, datos').eq('problema_id', problemaId).maybeSingle(),
     admin.from('problema_respuestas').select('updated_at').eq('problema_id', problemaId).order('updated_at', { ascending: false }).limit(1).maybeSingle(),
   ]);
   const eraSoloElegidas = !!(borrador?.datos as Partial<DatosBorrador> | undefined)?.solo_elegidas;
   const nuevoSolo = soloElegidas ?? eraSoloElegidas;
   const eraModelo = (borrador?.datos as Partial<DatosBorrador> | undefined)?.modelo ?? 'haiku';
   const nuevoModelo = modelo ?? eraModelo;
-  // Con respuestas posteriores al borrador, retomarlo las dejaría afuera.
-  const hasta = (borrador?.datos as Partial<DatosBorrador> | undefined)?.respuestas_hasta;
-  if (!soloElegidas && nuevoSolo === eraSoloElegidas && nuevoModelo === eraModelo && (!ultima || (hasta && new Date(ultima.updated_at) <= new Date(hasta)))) {
+  if (borrador && !soloElegidas && nuevoSolo === eraSoloElegidas && nuevoModelo === eraModelo) {
+    // Las respuestas que llegaron después del corte entran igual, sin volver a buscar.
+    const conRespuestas = datosAlRetomar(borrador.datos as Partial<DatosBorrador>, borrador.paso, ultima?.updated_at, libre.updated_at);
     const { data: retomado, error } = await admin
       .from('tablero_borradores')
-      .update(libre)
+      .update(conRespuestas ? { ...libre, datos: conRespuestas } : libre)
       .eq('problema_id', problemaId)
       .gt('updated_at', reciente)
       .select('problema_id');
