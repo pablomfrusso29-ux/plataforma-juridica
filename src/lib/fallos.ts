@@ -5,7 +5,7 @@
 import { ordenarFallos, type FalloDelBloque } from './escritos/fallos-del-bloque';
 import { supabase } from './supabase';
 
-export const LUGARES = ['Tierra del Fuego', 'Nación', 'Buenos Aires', 'Ciudad de Buenos Aires', 'Mendoza', 'Córdoba'] as const;
+export const LUGARES = ['Tierra del Fuego', 'Nación', 'Buenos Aires', 'Ciudad de Buenos Aires', 'Mendoza', 'Córdoba', 'Santa Fe'] as const;
 export type Lugar = (typeof LUGARES)[number];
 
 export type FalloEncontrado = {
