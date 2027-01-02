@@ -935,6 +935,11 @@ export async function guardarEscritoProblema(id: string, datos: { titulo?: strin
   );
 }
 
+/** No cuenta como corrección del texto: no toca `editado_at`. */
+export async function guardarAvisosResueltos(id: string, avisos_resueltos: NonNullable<EscritoProblema['avisos_resueltos']>) {
+  o(await supabase.from('problema_escritos').update({ avisos_resueltos }).eq('id', id).select('id'));
+}
+
 export async function borrarEscritoProblema(id: string) {
   o(await supabase.from('problema_escritos').delete().eq('id', id).select('id'));
 }
