@@ -1,7 +1,7 @@
 ---
 materia: cobro
 titulo: Cobro de pesos y facturas impagas ante la justicia federal
-estado: borrador
+estado: vigente
 alias: cobro de pesos, cobro de facturas
 articulos: cn 118; ley-nac-48 2, 10, 11, 12; ley-nac-19549 1, 23, 30, 31, 32; ley-nac-26854 9; ley-nac-17454 4, 5, 84, 195, 207, 242, 330, 333, 338, 520, 523, 525, 531, 542; ley-nac-26589 2, 5, 6, 18, 43; ley-nac-23898 2, 9, 13
 ---

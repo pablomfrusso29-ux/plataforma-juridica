@@ -1,7 +1,7 @@
 ---
 materia: familia
 titulo: Divorcio y alimentos ante la justicia nacional
-estado: borrador
+estado: vigente
 alias: familia, alimento, alimentari, divorci
 articulos: ley-nac-17454 638, 639, 640, 641, 643, 644, 645, 647, 648, 650; ley-nac-26589 5, 18, 31, 36; ley-nac-23898 9, 13; ley-nac-13944 1, 2, 002-bis, 3
 ---

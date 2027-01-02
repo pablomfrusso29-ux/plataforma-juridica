@@ -2497,7 +2497,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Ley 17.454, Código Procesal Civil y Comercial de la Nación: https://www.argentina.gob.ar/normativa/nacional/ley-17454-16547/actualizacion
 - Ley 23.898, tasa de justicia: https://www.argentina.gob.ar/normativa/nacional/ley-23898-298/actualizacion
 - Dictamen en «Schalling» (CIV 100708/2024): https://www.mpf.gob.ar/dictamenes/2026%5CLMonti%5Cjunio%5CSchalling_Christian_CIV_100708_2024_CS1.pdf',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -2588,7 +2588,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Dictamen en el caso contra el PAMI (FMZ 11644/2026): https://www.mpf.gob.ar/dictamenes/2026%5CVAbramovich%5Cagosto%5CM_Noelia_FMZ_11644_2026_CS1.pdf
 - Nota sobre el caso contra una ART (11 de octubre de 2023): https://www.diariojudicial.com/news-96173-derechito-al-fuero-ordinario
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -2687,7 +2687,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Ley 26.589, mediación: https://www.argentina.gob.ar/normativa/nacional/ley-26589-166999/actualizacion
 - Ley 23.898, tasa de justicia: https://www.argentina.gob.ar/normativa/nacional/ley-23898-298/actualizacion
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -2789,7 +2789,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Dictamen en el caso contra el PAMI (FMZ 11644/2026): https://www.mpf.gob.ar/dictamenes/2026%5CVAbramovich%5Cagosto%5CM_Noelia_FMZ_11644_2026_CS1.pdf
 - Dictamen sobre la demanda conjunta a un ente nacional y a la Ciudad (CCF 19136/2022): https://www.mpf.gob.ar/dictamenes/2026%5CLMonti%5Cjunio%5CCirigliano_Giselle_CCF_19136_2022_CA1CS1.pdf
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -2890,7 +2890,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Efectos del fallo «Levinas», elDial: https://novedades.eldial.com/2026/06/fallo-levinas-efectos-posteriores.html
 - Ley nacional 13.944: https://www.argentina.gob.ar/normativa/nacional/ley-13944-129755/actualizacion
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -2967,7 +2967,7 @@ Del juicio en la Justicia Nacional del Trabajo, en días hábiles judiciales:
 - Conciliación laboral de la Ciudad: https://www.iprofesional.com/legales/472700-nuevo-seclo-porteno-la-ciudad-no-cede-y-conciliadores-irian-a-la-justicia.amp y https://www.ambito.com/novedades-fiscales/caba-instrumento-el-nuevo-servicio-conciliacion-laboral-obligatorio-n6358357
 - Organización de los juzgados del trabajo de la Ciudad (Ley 7042, publicada el 23 de diciembre de 2026): https://blogdelcontador.com.ar/caba-ley-7042-justicia-del-trabajo-ministerio-publico/
 - Efectos del fallo «Levinas», elDial: https://novedades.eldial.com/2026/06/fallo-levinas-efectos-posteriores.html',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 
@@ -3047,7 +3047,7 @@ Buscar siempre también lo que juega en contra. Esta guía se armó con las norm
 - Ley 23.898, tasa de justicia: https://www.argentina.gob.ar/normativa/nacional/ley-23898-298/actualizacion
 - Ley 23.637, competencia de los juzgados civiles y comerciales: https://www.argentina.gob.ar/normativa/nacional/ley-23637-36/texto
 - Código Civil y Comercial (Ley 26.994): los artículos nombrados, en el texto cargado en la app.',
-  'borrador'
+  'vigente'
 ) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,
   articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();
 

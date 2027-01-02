@@ -1,7 +1,7 @@
 ---
 materia: danos
 titulo: Daños y accidentes ante la justicia federal
-estado: borrador
+estado: vigente
 alias: danos y perjuicios, responsabilidad civil
 articulos: cn 118; ley-nac-48 2, 10, 11, 12; ley-nac-26944 1, 2, 3, 4, 5, 6, 7, 8, 9, 10; ley-nac-19549 26, 32; ley-nac-17454 4, 5, 84, 330, 333, 338, 242; ley-nac-26589 2, 5, 18, 43; ley-nac-23898 2, 9, 13; ley-nac-24449 41, 64; ley-nac-17418 109, 118; ley-nac-17285 198, 228; ley-nac-23661 38
 ---

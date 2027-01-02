@@ -1,7 +1,7 @@
 ---
 materia: laboral
 titulo: Despido y registración en el empleo privado ante la justicia nacional del trabajo
-estado: borrador
+estado: vigente
 alias: laboral, despido, contrato de trabajo, derecho del trabajo
 articulos: ley-nac-18345 24, 41, 46, 62, 65, 67, 68, 71, 90, 94, 116, 117; ley-nac-24635 1, 2, 7, 17, 18, 22, 26; ley-nac-27802 90, 91, 92; ley-caba-6790 151, 153, 210, 211
 ---

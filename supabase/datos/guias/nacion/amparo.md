@@ -1,7 +1,7 @@
 ---
 materia: amparo
 titulo: Amparo y cobertura de salud ante la justicia federal
-estado: borrador
+estado: vigente
 alias: amparo, cobertura de salud, obra social, prepaga
 articulos: cn 045; ley-nac-16986 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 14, 15, 16, 18; ley-nac-17454 5, 321, 498; ley-nac-26854 2, 4, 5, 7, 10, 19; ley-nac-23661 38; ley-nac-26682 7, 9, 10; ley-nac-26589 5, 6; ley-nac-23898 13; ley-nac-24901 1, 2, 9, 10, 11, 15, 16, 19, 34, 39; ley-nac-26061 3, 14
 ---

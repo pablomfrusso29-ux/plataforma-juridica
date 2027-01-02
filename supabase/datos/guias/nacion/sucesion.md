@@ -1,7 +1,7 @@
 ---
 materia: sucesion
 titulo: Sucesiones ante la justicia nacional
-estado: borrador
+estado: vigente
 alias: sucesi, sucesori
 articulos: ley-nac-17454 689, 690, 697, 698, 699, 700, 726; ley-nac-26589 5; ley-nac-23898 2, 3, 9; ley-nac-48 12
 ---

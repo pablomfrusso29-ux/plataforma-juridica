@@ -1,7 +1,7 @@
 ---
 materia: administrativo
 titulo: Reclamos, recursos y juicios contra la Administración nacional
-estado: borrador
+estado: vigente
 alias: administrativ, empleo publico, licitacion, contratacion publica, defensa del consumidor
 articulos: ley-nac-19549 1, 001-bis, 7, 9, 10, 12, 14, 15, 17, 22, 23, 24, 25, 025-bis, 26, 28, 30, 31, 32; ley-nac-26854 2, 3, 4, 5, 8, 10, 13, 14, 15; ley-nac-25164 17, 30, 31, 32, 33, 35, 36, 37, 38, 39, 40, 41; ley-nac-24463 15; ley-nac-17454 338
 ---
