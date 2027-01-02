@@ -2963,6 +2963,7 @@ async function pasoVoces(ctx: Contexto): Promise<DatosBorrador> {
 
   const deFallos = await candidatasDeFallos(ctx, problema, conVoces, cuestiones, s1.rama, vozIds, await fallosYaElegidos(admin, problemaId));
   candidatas.push(...deFallos.candidatas);
+  if (deFallos.sinBuscar.length) huecosServidor.push(avisoSinBuscar(deFallos.sinBuscar));
 
   // Biblioteca personal del abogado (con enlace).
   const { data: propias } = await admin
@@ -3065,8 +3066,29 @@ function deDonde(jurisdiccion: string | null, ajenos: string[]): Pick<FilaFallo,
 
 const fallosPublicos = (filas: unknown) => ((filas ?? []) as FilaFallo[]).filter((f) => f.url && !esDelTribunalDeCuentas(f.url));
 
-async function buscarPorCuestion(ctx: Contexto, c: Cuestion, rama: string[], voces: number[]): Promise<FilaFallo[]> {
-  const { data, error } = await ctx.admin.rpc('buscar_fallos_por_cuestion', {
+/** Pide una búsqueda de fallos y, si falla, la repite una vez. null: falló las dos. */
+async function buscarFallos(ctx: Contexto, funcion: 'buscar_fallos_por_cuestion' | 'buscar_fallos_por_voz', tema: string, datos: Record<string, unknown>): Promise<FilaFallo[] | null> {
+  for (let intento = 1; intento <= 2; intento++) {
+    const { data, error } = await ctx.admin.rpc(funcion, datos);
+    if (!error) return fallosPublicos(data);
+    console.error(funcion, tema, `intento ${intento}`, error.message);
+  }
+  return null;
+}
+
+/** Lo que ve el abogado si una búsqueda de fallos no se pudo hacer. */
+const avisoSinBuscar = (temas: string[]) =>
+  `Fallos: no se pudo completar la búsqueda en la Biblioteca sobre ${temas.map((t) => `«${t}»`).join(', ')}. Puede haber fallos que no se vieron: buscalos en la Biblioteca o volvé a analizar.`;
+
+/** Las cuestiones de a dos: todas juntas se demoran entre sí y el servidor corta las que pasan los 8 segundos. */
+async function buscarCuestiones(ctx: Contexto, cuestiones: Cuestion[], rama: string[], voces: number[]): Promise<{ halladas: FilaFallo[][]; sinBuscar: string[] }> {
+  const filas: (FilaFallo[] | null)[] = [];
+  for (let i = 0; i < cuestiones.length; i += 2) filas.push(...(await Promise.all(cuestiones.slice(i, i + 2).map((c) => buscarPorCuestion(ctx, c, rama, voces)))));
+  return { halladas: filas.map((f) => f ?? []), sinBuscar: cuestiones.filter((_, i) => !filas[i]).map((c) => c.cuestion) };
+}
+
+function buscarPorCuestion(ctx: Contexto, c: Cuestion, rama: string[], voces: number[]): Promise<FilaFallo[] | null> {
+  return buscarFallos(ctx, 'buscar_fallos_por_cuestion', c.cuestion, {
     p_usuario: ctx.userId,
     p_problema_id: ctx.problemaId,
     expresiones: c.expresiones,
@@ -3075,8 +3097,6 @@ async function buscarPorCuestion(ctx: Contexto, c: Cuestion, rama: string[], voc
     voces: voces.length ? voces : null,
     por_grupo: FALLOS_POR_GRUPO,
   });
-  if (error) console.error('buscar_fallos_por_cuestion', c.cuestion, error.message);
-  return fallosPublicos(data);
 }
 
 /**
@@ -3093,12 +3113,12 @@ async function candidatasDeFallos(
   rama: string[],
   voces: number[],
   previos: FilaFallo[],
-): Promise<{ candidatas: Candidata[]; vistos: string[] }> {
+): Promise<{ candidatas: Candidata[]; vistos: string[]; sinBuscar: string[] }> {
   const { admin } = ctx;
   const reclamos = conVoces.map((r) => r.nombre);
-  // De a dos: todas juntas se demoran entre sí y el servidor corta las que pasan los 8 segundos.
-  const halladas: FilaFallo[][] = [];
-  for (let i = 0; i < cuestiones.length; i += 2) halladas.push(...(await Promise.all(cuestiones.slice(i, i + 2).map((c) => buscarPorCuestion(ctx, c, rama, voces)))));
+  const { halladas, sinBuscar: cortadas } = await buscarCuestiones(ctx, cuestiones, rama, voces);
+  // El tablero avisa las búsquedas que fallaron, para que no parezca que no hay fallos.
+  const sinBuscar = new Set(cortadas);
   const yaEstaban = previos.map((f) => f.fallo_id);
   // Los que no dicen las palabras buscadas pero comparten una voz con un reclamo. La voz abre la puerta; si sirven lo decide la IA.
   const deCadaReclamo = (i: number) => cuestiones.flatMap((c, n) => ((c.reclamo ?? 1) - 1 === i ? [n] : []));
@@ -3106,7 +3126,7 @@ async function candidatasDeFallos(
   const porVoz = await Promise.all(
     conVoces.map(async (r, i): Promise<FilaFallo[]> => {
       if (!r.voces.length) return [];
-      const { data, error } = await admin.rpc('buscar_fallos_por_voz', {
+      const filas = await buscarFallos(ctx, 'buscar_fallos_por_voz', r.nombre, {
         p_usuario: ctx.userId,
         p_problema_id: ctx.problemaId,
         voces: r.voces,
@@ -3114,8 +3134,8 @@ async function candidatasDeFallos(
         excluir: conPalabras,
         por_grupo: LUGARES_POR_VOZ.porCuestion,
       });
-      if (error) console.error('buscar_fallos_por_voz', r.nombre, error.message);
-      return fallosPublicos(data);
+      if (!filas) sinBuscar.add(r.nombre);
+      return filas ?? [];
     }),
   );
   const sumados = repartirPorCuestion([], porVoz, LUGARES_POR_VOZ).map((e) => ({ fallo: e.fallo, para: [] as number[], de_reclamos: e.para }));
@@ -3143,6 +3163,7 @@ async function candidatasDeFallos(
   return {
     candidatas: await comoCandidatas(ctx, filas, cuestiones, reclamos, [...elegidos, ...citados], 'J'),
     vistos: [...new Set([...ids, ...paraRevisar.map((e) => e.fallo.fallo_id)])],
+    sinBuscar: [...sinBuscar],
   };
 }
 
@@ -3702,18 +3723,18 @@ async function buscarOtraVez(ctx: Contexto, d: { problema: string; jurisdiccion:
   const faltaFallo = new Set(faltan.filter((x) => x.falta !== 'norma').map((x) => numero(x.reclamo)));
   const cuestiones = cuestionesValidas(s.cuestiones, 8, reclamos.length).filter((c) => faltaFallo.has(c.reclamo ?? 1));
   const [fallos, normas] = await Promise.all([
-    otrosFallos(ctx, d, cuestiones, antes),
+    otrosFallos(ctx, d, cuestiones, antes, datos.huecos),
     faltan.some((x) => x.falta === 'norma') ? otrasNormas(admin, d.jurisdiccion, s.normas, s.ccyc, datos) : [],
   ]);
   console.log('buscar otra vez', ctx.problemaId, faltan.map((x) => `${numero(x.reclamo)}/${x.falta}`).join(' '), '| fallos:', fallos.map((c) => c.fuente_id).join(' ') || 'ninguno', '| normas:', normas.length);
   return [...fallos, ...normas];
 }
 
-async function otrosFallos(ctx: Contexto, d: { problema: string; reclamos: string[]; faltan: { reclamo: string; falta: Falta }[] }, cuestiones: Cuestion[], antes: NonNullable<DatosBorrador['busqueda']>): Promise<Candidata[]> {
-  const halladas: FilaFallo[][] = [];
-  for (let i = 0; i < cuestiones.length; i += 2)
-    halladas.push(...(await Promise.all(cuestiones.slice(i, i + 2).map(async (c) => (await buscarPorCuestion(ctx, c, antes.rama, [])).filter((f) => !antes.vistos.includes(f.fallo_id))))));
-  const paraRevisar: ParaRevisar[] = repartirPorCuestion([], halladas, LUGARES_PARA_REVISAR);
+async function otrosFallos(ctx: Contexto, d: { problema: string; reclamos: string[]; faltan: { reclamo: string; falta: Falta }[] }, cuestiones: Cuestion[], antes: NonNullable<DatosBorrador['busqueda']>, huecos: string[]): Promise<Candidata[]> {
+  const { halladas, sinBuscar } = await buscarCuestiones(ctx, cuestiones, antes.rama, []);
+  if (sinBuscar.length) huecos.push(avisoSinBuscar(sinBuscar));
+  const nuevos = halladas.map((x) => x.filter((f) => !antes.vistos.includes(f.fallo_id)));
+  const paraRevisar: ParaRevisar[] = repartirPorCuestion([], nuevos, LUGARES_PARA_REVISAR);
   const elegidos = ((await revisarFallos(ctx, d.problema, d.reclamos, cuestiones, paraRevisar, [], LUGARES_DEL_REINTENTO)) ?? []).filter((e) =>
     // Solo lo que falta: uno más del lado que ya está cubierto se pagaría de gusto.
     e.para.some((i) => d.faltan.some((x) => x.falta === e.lado && x.reclamo === d.reclamos[(cuestiones[i].reclamo ?? 1) - 1])),
