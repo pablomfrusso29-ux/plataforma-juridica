@@ -11,6 +11,10 @@ import { color } from '@/components/tema';
 import { useEscritorio } from '@/components/ui';
 import { conPuntos } from '@/lib/camino-corto';
 
+/** El botón grande de abajo, y lo que muestra cada pantalla. */
+export type Destacado = { titulo: string; icono?: NombreIcono; cargando?: boolean; deshabilitado?: boolean; onPress: () => void };
+export type Vista = { cuerpo: ReactNode; principal: Destacado | null; otro?: { titulo: string; onPress: () => void } | null; nota?: string | null };
+
 const SUPLENTE = Platform.select({ web: 'Georgia, serif', ios: 'Georgia', default: 'serif' });
 
 /** La letra de los títulos y de la hoja. Mientras baja, o si falla, va la del sistema. */
@@ -72,8 +76,8 @@ export function Renglon({ icono, titulo, detalle, accion, elegido, hecho, ocupad
 }
 
 /** Lo que se abre recién si hace falta. */
-export function Plegado({ titulo, children }: { titulo: string; children: ReactNode }) {
-  const [abierto, setAbierto] = useState(false);
+export function Plegado({ titulo, children, desdeElInicio = false }: { titulo: string; children: ReactNode; /** Arranca abierto. */ desdeElInicio?: boolean }) {
+  const [abierto, setAbierto] = useState(desdeElInicio);
   return (
     <View style={{ gap: 10 }}>
       <Pressable accessibilityRole="button" aria-expanded={abierto} onPress={() => setAbierto(!abierto)} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start' }}>
@@ -110,6 +114,31 @@ export function Girando({ texto }: { texto: string }) {
     <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
       <ActivityIndicator size="large" color={color.primario} />
       <Text style={[estilos.ayuda, { flex: 1 }]}>{texto}</Text>
+    </View>
+  );
+}
+
+/** Un trámite por pasos: lo hecho con tilde y, en azul, lo que toca ahora. */
+export function ComoSigue({ pasos, hechos }: { pasos: { titulo: string; detalle: string }[]; hechos: number }) {
+  return (
+    <View accessibilityLabel="Cómo sigue">
+      {pasos.map((x, i) => {
+        const [ya, aca] = [i < hechos, i === hechos];
+        return (
+          <View key={x.titulo} accessible accessibilityLabel={`${ya ? 'Hecho' : aca ? 'Ahora' : `Paso ${i + 1}`}: ${x.titulo}. ${x.detalle}`} style={{ flexDirection: 'row', gap: 16 }}>
+            <View style={{ alignItems: 'center' }}>
+              <View style={[{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: ya ? color.ok : aca ? color.primario : '#E2E8F0' }, aca && { boxShadow: '0 0 0 5px #DBEAFE' }]}>
+                {ya ? <Icono nombre="hecho" tam={17} tinta="#FFFFFF" /> : <Text style={{ fontSize: 14, fontWeight: '700', color: aca ? '#FFFFFF' : '#475569' }}>{i + 1}</Text>}
+              </View>
+              {i < pasos.length - 1 ? <View style={{ flex: 1, width: 2, backgroundColor: '#DBE3EE' }} /> : null}
+            </View>
+            <View style={{ flex: 1, paddingTop: 1, paddingBottom: i < pasos.length - 1 ? 20 : 0 }}>
+              <Text style={{ fontSize: 17, lineHeight: 25, fontWeight: aca ? '700' : '600', color: aca ? color.primario : color.textoSuave }}>{x.titulo}</Text>
+              <Text style={{ fontSize: 15, lineHeight: 22, color: color.textoSuave }}>{x.detalle}</Text>
+            </View>
+          </View>
+        );
+      })}
     </View>
   );
 }
