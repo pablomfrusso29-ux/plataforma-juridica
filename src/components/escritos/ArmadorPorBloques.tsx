@@ -21,12 +21,15 @@ import {
   datosDeOtroEscrito,
   datosParaCompletar,
   datosParaEscrito,
+  gastosCargadosDelCaso,
   guardarEscrito,
   obtenerEscrito,
+  presentacionHabitual,
   type Escrito,
 } from '@/lib/datos';
-import { CON_PATROCINIO, guardarSeleccion, leerSeleccion, type CampoEscrito, type EscritoPorBloques, type Seleccion, type Valores } from '@/lib/escritos/bloques';
+import { APODERADO, CON_PATROCINIO, guardarSeleccion, leerSeleccion, type CampoEscrito, type EscritoPorBloques, type Seleccion, type Valores } from '@/lib/escritos/bloques';
 import { clavesDeLosHechos, conDatosDeLosHechos, datosDeLosHechos, faltantesDeLosHechos } from '@/lib/escritos/de-los-hechos';
+import { comillasRectas } from '@/lib/comillas';
 import { descargarPdf, descargarWord } from '@/lib/escritos/exportar';
 import { conCitas, guardarCitas, leerCitas, VOCES_POR_BLOQUE } from '@/lib/escritos/fallos-del-bloque';
 import { hoyISO } from '@/lib/fechas';
@@ -47,13 +50,16 @@ export function ArmadorPorBloques({ definicion }: { definicion: EscritoPorBloque
       if (!escrito) throw new Error('El escrito no existe o no tenés acceso.');
       return { escrito, cargados: {} };
     }
-    const [caso, ficha, expediente, otro] = await Promise.all([
+    const [caso, ficha, expediente, otro, habitual, gastos] = await Promise.all([
       casoParaPreguntar(casoId),
       datosParaCompletar(clienteId, casoId, sesion.user.id),
       expedienteId ? datosParaEscrito(expedienteId, sesion.user.id) : ({} as Valores),
       definicion.tomaDatosDe ? datosDeOtroEscrito(casoId, definicion.tomaDatosDe) : ({} as Valores),
+      presentacionHabitual(clienteId, expedienteId ?? null),
+      definicion.campos.some((c) => c.clave === 'gasto_comida') ? gastosCargadosDelCaso(casoId) : ({} as Valores),
     ]);
     const problema = caso.problemas[0];
+    const formas = definicion.campos.find((c) => c.clave === 'presentacion')?.opciones ?? [];
     const cargados: Valores = {
       ...definicion.inicial,
       cliente: expediente.cliente || ficha.cliente || '',
@@ -66,17 +72,22 @@ export function ArmadorPorBloques({ definicion }: { definicion: EscritoPorBloque
       matricula: ficha.matricula ?? '',
       domicilio: ficha.domicilio_constituido ?? '',
       domicilio_electronico: ficha.domicilio_electronico ?? '',
-      presentacion: CON_PATROCINIO,
+      // Una demanda nueva no ofrece «con el poder ya presentado»: ahí se acompaña.
+      presentacion: formas.includes(habitual) ? habitual : habitual === CON_PATROCINIO ? CON_PATROCINIO : APODERADO,
       // Los del análisis, si se hizo; si no, lo que contó el cliente al cargar el caso.
       hechos: problema?.hechos?.trim() || caso.descripcion?.trim() || '',
     };
     // Lo que ya se completó en el escrito anterior del caso no se vuelve a pedir.
     const previos = definicion.adaptar?.(otro) ?? otro;
     for (const { clave, opciones } of definicion.campos) {
+      // Cómo se presenta ya sale de los escritos anteriores.
+      if (clave === 'presentacion') continue;
       // La carátula y el número salen del expediente, si el escrito los pide.
       const valor = previos[clave] || (cargados[clave] ? '' : expediente[clave]);
       if (valor && (!opciones || opciones.includes(valor))) cargados[clave] = valor;
     }
+    // Los gastos ya cargados por rubro, tampoco. Van todos de un mismo lado, para no mezclar dos cuentas.
+    if (!Object.keys(cargados).some((c) => c.startsWith('gasto_') && cargados[c])) Object.assign(cargados, gastos);
     // Y lo que ya está contado en los hechos, tampoco.
     const contados = datosDeLosHechos([problema?.hechos, caso.descripcion, problema?.pretension], definicion, cargados);
     return { escrito: null, cargados: conDatosDeLosHechos(cargados, faltantesDeLosHechos(contados, cargados, definicion.inicial)) };
@@ -100,7 +111,9 @@ export function ArmadorPorBloques({ definicion }: { definicion: EscritoPorBloque
 /** El texto guardado que no se vuelve a armar: presentado, corregido a mano, o hecho con otra versión de los bloques. */
 function textoFijo(e: Escrito | null, version: string): Fijo | null {
   if (!e) return null;
-  return e.presentado_el || e.valores.a_mano === 'si' || e.valores.version_textos !== version ? { sumilla: e.sumilla, cuerpo: e.cuerpo } : null;
+  // Lo presentado se muestra tal como salió.
+  const recto = e.presentado_el ? String : comillasRectas;
+  return e.presentado_el || e.valores.a_mano === 'si' || e.valores.version_textos !== version ? { sumilla: recto(e.sumilla), cuerpo: recto(e.cuerpo) } : null;
 }
 
 function Armador({
@@ -537,7 +550,7 @@ function VolverAArmar({ onConfirmar }: { onConfirmar: () => void }) {
       <Aviso texto="Se pierde lo que corregiste a mano en este texto." />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Boton titulo="Volver a armar" variante="peligro" chico onPress={onConfirmar} />
-        <Boton titulo="Cancelar" variante="texto" chico onPress={() => setConfirmando(false)} />
+        <Boton titulo="Cancelar" variante="suave" chico onPress={() => setConfirmando(false)} />
       </View>
     </View>
   );

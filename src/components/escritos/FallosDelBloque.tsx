@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Modal, ScrollView, Text, View } from 'react-native';
 
-import { Enlace } from '@/components/secciones';
+import { BotonSuave } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, Campo, Cargando, TextoSuave } from '@/components/ui';
 import type { Bloque } from '@/lib/escritos/bloques';
@@ -59,7 +59,7 @@ export function FallosDelBloque({
             chico
             onPress={() => onCitas(marcada ? citas.filter((c) => c.id !== id) : [...citas, { bloque: b.id, id, cita, dice: '' }])}
           />
-          <Enlace
+          <BotonSuave
             texto="Leer el fallo"
             onPress={() => {
               onCerrar();

@@ -72,9 +72,16 @@ export function separarPreguntas(texto: string | null): string[] {
         continue;
       }
       const corte = Math.max(...['. ', '! ', '; '].map((x) => parte.lastIndexOf(x))) + 1;
+      // «Control: se entendió «tomaría».» presenta a la pregunta que sigue.
+      if (/^control:/i.test(parte)) {
+        intro = parte;
+        continue;
+      }
       const cerrada = /[.!;]\s*$/.test(parte);
       const suelto = (cerrada ? parte : parte.slice(0, corte)).trim();
-      if (suelto) items.push(suelto);
+      // «Confirmalo con los comprobantes.» habla de la pregunta de antes: sola no se entiende.
+      if (suelto && items.length > 0 && /^(confirm|verific|control|revis|ped|preguntá)\p{L}*(lo|la|los|las)\b/iu.test(suelto)) items[items.length - 1] += ` ${suelto}`;
+      else if (suelto) items.push(suelto);
       intro = cerrada ? '' : parte.slice(corte);
     }
     if (intro.trim()) items.push(intro.trim());
@@ -99,4 +106,41 @@ export function marcarDecisivas(clases: ClaseGuardada[], preguntas: string[], de
   const suyas = van.map((d): ClaseGuardada => ({ quien: 'cliente', ...claseDe(clases, d.pregunta), pregunta: d.pregunta, clave: true, decide: d.decide.trim() }));
   const otras = clases.filter((c) => !suyas.some((s) => igualarPregunta(s.pregunta) === igualarPregunta(c.pregunta)));
   return [...suyas, ...otras.map((c) => ({ ...c, decide: null }))];
+}
+
+// --- Testigos ---------------------------------------------------------------------
+
+/** Una sola pregunta: separarPreguntas la deja en un renglón. */
+export const PREGUNTA_TESTIGOS = '¿Quiénes pueden declarar como testigos, con nombre y domicilio, y qué vio o sabe cada uno?';
+const PARA_EL_CLIENTE = '¿Quiénes podrían declarar como testigos? Decime el nombre, el domicilio y qué vio o sabe cada uno.';
+const POR_QUE_TESTIGOS = 'Lo que no está en un papel, como un acuerdo de palabra, suele probarse con testigos. Lo que anotes acá va a la prueba del escrito.';
+const VA_A_JUICIO = ['conciliacion', 'accion_judicial', 'contestacion_demanda'];
+
+type ConPreguntas = {
+  camino: string;
+  estado?: string;
+  preguntas: string | null;
+  clases_preguntas?: ClaseGuardada[];
+  preguntas_cliente?: { pregunta: string; texto: string | null }[];
+};
+
+/**
+ * Suma quién puede declarar, si nadie lo preguntó: en la demanda ya es tarde.
+ * Va una sola vez por consulta, en el primer problema que puede terminar en juicio.
+ */
+export function conTestigos<T extends ConPreguntas>(problemas: T[]): T[] {
+  const abiertos = problemas.filter((p) => p.estado !== 'descartado');
+  if (abiertos.some((p) => /\btestigos?\b/i.test(p.preguntas ?? ''))) return problemas;
+  const primero = abiertos.find((p) => VA_A_JUICIO.includes(p.camino));
+  return problemas.map((p) => {
+    if (p !== primero) return p;
+    const clases = p.clases_preguntas ?? [];
+    return {
+      ...p,
+      preguntas: [p.preguntas?.trim(), PREGUNTA_TESTIGOS].filter(Boolean).join('\n'),
+      // Si ninguna está marcada como clave, se ven todas: marcar esta escondería las demás.
+      clases_preguntas: [...clases, { pregunta: PREGUNTA_TESTIGOS, quien: 'cliente' as const, clave: clases.some((c) => c.clave), porque: POR_QUE_TESTIGOS }],
+      ...(p.preguntas_cliente ? { preguntas_cliente: [...p.preguntas_cliente, { pregunta: PREGUNTA_TESTIGOS, texto: PARA_EL_CLIENTE }] } : {}),
+    };
+  });
 }

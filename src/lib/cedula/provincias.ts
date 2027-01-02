@@ -6,6 +6,8 @@
 // Si el plazo depende del trámite y el expediente no lo dice, se pregunta:
 // ninguna respuesta queda elegida por defecto. Los otros fueros están en
 // provincias-laboral.ts, provincias-familia.ts y provincias-contencioso.ts.
+import { NOMBRE_JUSTICIA } from '../../../supabase/functions/_shared/plazos-leidos';
+
 import { REGIMENES, REGLAS, type Regimen } from '../plazos';
 import type { TipoProceso } from '../plazos/caducidad';
 import { AVISAR_RECURSO, BORRADOR, DEMANDA, ES_DE_ALIMENTOS, type TipoNotificacion } from './flujo';
@@ -437,8 +439,6 @@ export function ubicarEnRegimen(regimenId: string, reglaId: string): { tipoId: s
   return lugares.length && lugares.every((l) => l.tipoId === lugares[0].tipoId) ? { ...lugares[0], respuesta: -1, opcion: 0 } : null;
 }
 
-const NOMBRE_JUSTICIA: Record<string, string> = { nacion: 'justicia nacional o federal', caba: 'Ciudad de Buenos Aires', pba: 'Buenos Aires', cordoba: 'Córdoba', mendoza: 'Mendoza' };
-
 /** Los plazos del fuero de un expediente, para leer un proveído suyo. */
 export function reglasDelRegimen(r: Regimen | null): ReturnType<typeof reglasParaLeer> {
   return (r?.reglas ?? []).map((x) => ({ id: x.id, fuero: r!.nombre, titulo: x.titulo, desde: x.desde, norma: x.fuente.norma }));
@@ -453,7 +453,7 @@ export function reglasDelRegimen(r: Regimen | null): ReturnType<typeof reglasPar
 export function reglasParaLeer(provincias: string[] = []): { id: string; fuero: string; titulo: string; desde: string; norma: string }[] {
   const grupos = [
     // Los plazos de la Administración para resolver no nacen de una cédula.
-    { jurisdiccion: 'tdf', fuero: 'civil', reglas: REGLAS.filter((x) => !x.obligado).map((x) => ({ id: x.id, fuero: `${x.fuero}, Tierra del Fuego`, titulo: x.titulo, desde: x.desde, norma: x.fuente.norma })) },
+    { jurisdiccion: 'tdf', fuero: 'civil', reglas: REGLAS.filter((x) => !x.obligado).map((x) => ({ id: x.id, fuero: `${x.fuero}, ${NOMBRE_JUSTICIA.tdf}`, titulo: x.titulo, desde: x.desde, norma: x.fuente.norma })) },
     ...Object.entries(POR_REGIMEN).map(([id, tipos]) => {
       const { jurisdiccion, reglas } = REGIMENES.find((x) => x.id === id) as Regimen;
       const fuero = id.slice(id.indexOf('-') + 1);

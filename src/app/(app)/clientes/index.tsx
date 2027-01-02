@@ -13,7 +13,7 @@ import { Paginas, TablaDeCasos, TablaDeClientes } from '@/components/cliente/Tab
 import { TarjetaCliente } from '@/components/cliente/TarjetaCliente';
 import { montos } from '@/components/Honorarios';
 import { Pestanas } from '@/components/Pestanas';
-import { Enlace } from '@/components/secciones';
+import { BotonSuave } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Aviso, Boton, Cargando, Pantalla, Subtitulo, Tarjeta, TextoSuave, useEscritorio } from '@/components/ui';
 import {
@@ -42,7 +42,6 @@ import { clientesConPendientes, honorariosDeTodos, paraContactarA } from '@/lib/
 import { hoyISO, marcaDeEntrada } from '@/lib/fechas';
 import { mesDe, nombreMes } from '@/lib/honorarios';
 import { useCarga } from '@/lib/useCarga';
-import { CON_CREDITOS } from '@/lib/useSaldoIA';
 
 type Vista = 'atender' | 'casos' | 'clientes';
 
@@ -167,7 +166,7 @@ export default function Clientes() {
 
   const nuevo = <Boton titulo={ancha || todos.length === 0 ? 'Nuevo cliente' : 'Nuevo'} accesible="Nuevo cliente" icono="sumar" onPress={() => router.push('/clientes/nuevo')} />;
 
-  const importar = <Enlace texto="Traer mis causas desde una planilla" onPress={() => router.push({ pathname: '/importar-causas', params: { nueva: marcaDeEntrada() } })} />;
+  const importar = <BotonSuave texto="Traer mis causas desde una planilla" onPress={() => router.push({ pathname: '/importar-causas', params: { nueva: marcaDeEntrada() } })} />;
 
   let contenido: ReactNode;
   if (busqueda) {
@@ -178,13 +177,13 @@ export default function Clientes() {
           <>
             <Subtitulo>Clientes ({clientes.length.toLocaleString('es-AR')})</Subtitulo>
             <TablaDeClientes filas={clientes.slice(0, verClientes ? POR_PAGINA : CLIENTES_AL_BUSCAR)} />
-            {!verClientes && clientes.length > CLIENTES_AL_BUSCAR ? <Enlace texto="Ver más clientes" onPress={() => setVerClientes(true)} /> : null}
+            {!verClientes && clientes.length > CLIENTES_AL_BUSCAR ? <BotonSuave texto="Ver más clientes" onPress={() => setVerClientes(true)} /> : null}
             {verClientes && clientes.length > POR_PAGINA ? <TextoSuave>Se ven los primeros {POR_PAGINA}. Escribí algo más para acercarte.</TextoSuave> : null}
           </>
         ) : null}
         <Subtitulo>Casos ({casos.length.toLocaleString('es-AR')})</Subtitulo>
         {casos.length === 0 && filtros.mostrar !== 'cerrados' && cerradosQueCoinciden > 0 ? (
-          <Enlace texto={`Hay ${cerradosQueCoinciden} entre los cerrados`} onPress={() => filtrarPor({ ...filtros, mostrar: 'cerrados' })} />
+          <BotonSuave texto={`Hay ${cerradosQueCoinciden} entre los cerrados`} onPress={() => filtrarPor({ ...filtros, mostrar: 'cerrados' })} />
         ) : null}
         {listaDeCasos}
       </>
@@ -205,11 +204,11 @@ export default function Clientes() {
     contenido = (
       <>
         {abiertos.length > POCOS ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6 }}>
             <TextoSuave>
               {aLaVista === 0 ? 'Nada vence en los próximos 7 días.' : 'Lo que ya venció y lo que vence en los próximos 7 días, por cliente.'}
             </TextoSuave>
-            {resto > 0 ? <Enlace texto={`Ver los otros ${resto.toLocaleString('es-AR')} casos abiertos`} onPress={() => irA('casos')} /> : null}
+            {resto > 0 ? <BotonSuave texto={`Ver los otros ${resto.toLocaleString('es-AR')} casos abiertos`} onPress={() => irA('casos')} /> : null}
           </View>
         ) : null}
         {todos.length > 0 && tarjetas.length === 0 && (deTarjetas.tipo || deTarjetas.via || deTarjetas.cobro) ? vacio('Ningún cliente coincide con lo que elegiste.') : null}
@@ -237,7 +236,7 @@ export default function Clientes() {
       barra={
         <BarraSuperior titulo="Clientes" bajada={ancha ? 'Casos, consultas y honorarios' : undefined}>
           {honorarios.datos && todos.length > 0 ? (
-            <PildoraImporte rotulo={!ancha && CON_CREDITOS ? 'Cobrado' : `Cobrado en ${nombreMes(mesDe(hoy)).split(' ')[0]}`} valor={montos(numeros.cobrado)} visible={importes} onCambio={() => setImportes(!importes)} />
+            <PildoraImporte rotulo={!ancha ? 'Cobrado' : `Cobrado en ${nombreMes(mesDe(hoy)).split(' ')[0]}`} valor={montos(numeros.cobrado)} visible={importes} onCambio={() => setImportes(!importes)} />
           ) : null}
         </BarraSuperior>
       }

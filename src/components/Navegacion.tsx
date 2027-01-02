@@ -8,6 +8,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Contador, ContadorDelEncabezado } from './Creditos';
+import { MarcaAlCostado } from './Marca';
 import { color, noche, radio } from './tema';
 import { useEscritorio } from './ui';
 
@@ -27,6 +28,7 @@ export function BarraPrincipal(props: PropsBarra) {
       accessibilityRole="tablist"
       style={{ width: ANCHO_BARRA, flexGrow: 0, flexShrink: 0, backgroundColor: noche.barra }}
       contentContainerStyle={{ padding: 8, paddingTop: 12 + insets.top, gap: 4 }}>
+      <MarcaAlCostado />
       {state.routes.map((ruta, i) => {
         const { title, tabBarIcon } = descriptors[ruta.key].options;
         // Las rutas sin ícono (lo que llega con «Compartir») no van en la barra.

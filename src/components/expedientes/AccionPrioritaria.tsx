@@ -57,7 +57,7 @@ export function AccionPrioritaria(props: Props) {
       {resto.map(fila)}
       {cumplidos.length ? (
         <View style={{ flexDirection: 'row' }}>
-          <Boton titulo={verCumplidos ? 'Ocultar los cumplidos' : `Ver los cumplidos (${cumplidos.length})`} variante="texto" chico onPress={() => setVerCumplidos(!verCumplidos)} />
+          <Boton titulo={verCumplidos ? 'Ocultar los cumplidos' : `Ver los cumplidos (${cumplidos.length})`} variante="suave" chico onPress={() => setVerCumplidos(!verCumplidos)} />
         </View>
       ) : null}
       {verCumplidos ? cumplidos.map(fila) : null}
@@ -124,7 +124,7 @@ function Destacado({ v, expediente: exp, movimientos, clienteId, hechos, onMarca
       </View>
       {control ? <Aviso texto={control} /> : null}
       <Escrito v={v} exp={exp} clienteId={clienteId} hechos={hechos} regla={origen?.regla?.id ?? null} notificado={origen?.inicio ?? null} onAnalizar={onAnalizar} />
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: -8, marginBottom: -8 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
         <BotonBorrar titulo={v.copias.length ? 'Borrar solo el del expediente' : 'Borrar vencimiento'} onConfirmar={() => onBorrar(v)} />
       </View>
     </View>

@@ -107,5 +107,5 @@ export async function renombrarEstudio(id: string, nombre: string) {
 
 /** Texto para mandar por WhatsApp o correo con el código. */
 export function mensajeDeInvitacion(estudio: string, codigo: string) {
-  return `Te invito a sumarte al estudio «${estudio}» en la plataforma jurídica. Entrá a Cuenta → Estudio → «Tengo un código» y escribí: ${codigo} (vence en 7 días).`;
+  return `Te invito a sumarte al estudio «${estudio}» en A Término. Entrá a Cuenta → Estudio → «Tengo un código» y escribí: ${codigo} (vence en 7 días).`;
 }

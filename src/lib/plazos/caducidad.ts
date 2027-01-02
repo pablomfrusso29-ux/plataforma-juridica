@@ -9,7 +9,7 @@
  */
 
 import { diasEntre } from '../fechas';
-import { AVISO_SUSPENSION, pausaProvincial, reglaProvincial, TEXTOS, topeDePrueba, type TextosCaducidad } from './caducidad-provincias';
+import { AVISO_SUSPENSION, EN_EJECUCION_SALVO_AJENOS, pausaProvincial, reglaProvincial, TEXTOS, topeDePrueba, type TextosCaducidad } from './caducidad-provincias';
 import { feriaJudicial, feriasSinCargar, type Fuente } from './calendario';
 import { aISO, desdeISO, fechaLarga, sumar } from './fechas';
 import type { JurisdiccionConPlazos } from './jurisdicciones';
@@ -133,7 +133,7 @@ export function reglaDeCaducidad(tipo: TipoProceso, instancia: Instancia, jurisd
   if (instancia === 'incidente') return meses(3, 'tres meses', 'art. 326.2');
   // Las dos excepciones que siguen no alcanzan a sus incidentes.
   if (tipo === 'ejecucion_sentencia') {
-    return { corre: false, motivo: 'En la ejecución de sentencia no hay caducidad.', fuente: ley147('art. 329.1') };
+    return { corre: false, motivo: EN_EJECUCION_SALVO_AJENOS, fuente: ley147('art. 329.1') };
   }
   if (tipo === 'voluntario') {
     return { corre: false, motivo: 'En los procesos sucesorios y voluntarios no hay caducidad.', fuente: ley147('art. 329.2') };
@@ -153,6 +153,8 @@ export type DatosCaducidad = {
   /** Cuándo se admitió la prueba o se declaró de puro derecho. Solo cuenta donde es un tope (topeDePrueba). */
   prueba_admitida_el?: string | null;
   tipo_proceso: TipoProceso | null;
+  /** El abogado confirmó que se ejecuta una sentencia, diga lo que diga la carátula. */
+  ejecucion_sentencia?: boolean;
   instancia: Instancia;
   promovio: Promotor | null;
   rol_cliente: string | null;
@@ -162,6 +164,22 @@ export type DatosCaducidad = {
   movimientos: MovimientoCaducidad[];
   pausas: Pausa[];
 };
+
+/** El proceso que manda para la caducidad: lo que confirmó el abogado vale más que el tipo cargado. */
+export const procesoParaCaducidad = (d: Pick<DatosCaducidad, 'tipo_proceso' | 'ejecucion_sentencia'>): TipoProceso | null =>
+  d.ejecucion_sentencia ? 'ejecucion_sentencia' : d.tipo_proceso;
+
+/**
+ * La regla que se aplicaría si fuera una ejecución de sentencia, para preguntarlo
+ * en la ficha. Nula si no hay nada que preguntar: falta el tipo, ya se confirmó,
+ * la norma ya excluye la caducidad o no la excluye en lo que se tramita (incidentes).
+ */
+export function siFueraEjecucion(d: DatosCaducidad, estado: EstadoCaducidad): { motivo: string; fuente: Fuente } | null {
+  const tipo = procesoParaCaducidad(d);
+  if (!tipo || tipo === 'ejecucion_sentencia' || estado.clase === 'no_corre') return null;
+  const regla = reglaDeCaducidad('ejecucion_sentencia', d.instancia, d.jurisdiccion);
+  return regla.corre === false ? { motivo: regla.motivo, fuente: regla.fuente } : null;
+}
 
 /** Quién promovió la instancia, que es quien la tiene que impulsar. En un recurso o incidente no surge del rol. */
 export function promotor(d: Pick<DatosCaducidad, 'promovio' | 'instancia' | 'rol_cliente'>): Promotor | null {
@@ -244,13 +262,14 @@ export type EstadoCaducidad =
 export type Corre = Extract<EstadoCaducidad, { clase: 'corre' }>;
 
 export function calcularCaducidad(d: DatosCaducidad, hoy: string): EstadoCaducidad {
-  if (!d.tipo_proceso) return { clase: 'falta', que: 'tipo', sinConfirmar: [] };
+  const tipo = procesoParaCaducidad(d);
+  if (!tipo) return { clase: 'falta', que: 'tipo', sinConfirmar: [] };
   const j = d.jurisdiccion ?? 'tdf';
-  const regla = reglaDeCaducidad(d.tipo_proceso, d.instancia, j);
+  const regla = reglaDeCaducidad(tipo, d.instancia, j);
   if (regla.corre === 'confirmar') return { clase: 'confirmar', motivo: regla.motivo, fuente: regla.fuente };
   if (!regla.corre) return { clase: 'no_corre', motivo: regla.motivo, fuente: regla.fuente };
 
-  const tope = topeDePrueba(j, d.tipo_proceso, d.instancia);
+  const tope = topeDePrueba(j, tipo, d.instancia);
   if (tope && d.prueba_admitida_el && d.prueba_admitida_el <= hoy) {
     return { clase: 'no_corre', motivo: 'Ya se admitió la prueba o se declaró de puro derecho: la primera instancia no caduca.', fuente: tope };
   }

@@ -22,8 +22,8 @@ export type UsoIA = {
 };
 
 /** Dólares por millón de tokens de entrada y de salida. Los mismos precios que la cuenta del README. */
-function precioDe(modelo: string, entrada: number): [number, number] {
-  if (modelo.includes('haiku')) return entrada > 100_000 ? [0.5, 2.5] : [0.1, 0.5];
+function precioDe(modelo: string, largo: boolean): [number, number] {
+  if (modelo.includes('haiku')) return largo ? [0.5, 2.5] : [0.1, 0.5];
   if (modelo.includes('sonnet')) return [2, 10];
   return [4, 20];
 }
@@ -31,12 +31,17 @@ function precioDe(modelo: string, entrada: number): [number, number] {
 /** Deepgram Nova-3, audio grabado en un idioma: dólares por minuto. */
 const USD_POR_MINUTO = 0.0043;
 
-export function creditosDe(u: UsoIA): number {
-  if (u.tipo === 'audio') return (Number(u.cantidad) * USD_POR_MINUTO) / USD_POR_CREDITO;
-  const entrada = u.tokens_entrada ?? 0;
-  const [pe, ps] = precioDe(u.modelo ?? '', entrada);
-  return ((entrada * pe + (u.tokens_salida ?? 0) * ps) / 1e6 + (u.busquedas_web ?? 0) * 0.01) / USD_POR_CREDITO;
+/**
+ * Lo que costó, en dólares. Para un grupo de pedidos hay que decir si cada uno
+ * pasó los 100.000 tokens de entrada: el total no lo dice.
+ */
+export function dolaresDe(u: Omit<UsoIA, 'created_at'>, largo = (u.tokens_entrada ?? 0) > 100_000): number {
+  if (u.tipo === 'audio') return Number(u.cantidad) * USD_POR_MINUTO;
+  const [pe, ps] = precioDe(u.modelo ?? '', largo);
+  return ((u.tokens_entrada ?? 0) * pe + (u.tokens_salida ?? 0) * ps) / 1e6 + (u.busquedas_web ?? 0) * 0.01;
 }
+
+export const creditosDe = (u: UsoIA): number => dolaresDe(u) / USD_POR_CREDITO;
 
 // --- Planes y paquetes (propuesta) ---------------------------------------------------
 
@@ -157,7 +162,12 @@ const ESCRITOS: Record<string, { creditos: number; sinMedir?: boolean }> = {
   impugnacion: { creditos: 8, sinMedir: true },
 };
 
-export function gastoDeEscrito(tipo: string, titulo: string, materia: string | null | undefined): Gasto {
+export function gastoDeEscrito(tipo: string, titulo: string, materia: string | null | undefined, cuantos = 1): Gasto {
+  const uno = gastoDeUnEscrito(tipo, titulo, materia);
+  return cuantos > 1 ? { ...uno, nombre: `${uno.nombre} (son ${cuantos})`, creditos: uno.creditos * cuantos } : uno;
+}
+
+function gastoDeUnEscrito(tipo: string, titulo: string, materia: string | null | undefined): Gasto {
   const nombre = `Redactar: ${titulo.charAt(0).toLowerCase()}${titulo.slice(1)}`;
   // La de alimentos gastó 1; el telegrama laboral, 2.
   if (tipo === 'carta-documento') return { nombre, creditos: esFamilia(materia) ? 1 : 2 };
@@ -175,9 +185,15 @@ export const GASTOS = {
   conclusion: { nombre: 'Actualizar la conclusión', creditos: 1 },
   // El primer mensaje: 1,1 en un escrito, 0,7 en el análisis y 0,6 en un punto marcado. Los que siguen enseguida, 0,2.
   dialogo: { nombre: 'Hablar con la IA', creditos: 1 },
+  // Por escrito. El 1/1/2027, con IA real y dos demandas de familia: 1,4 y 1,5.
+  ajuste: { nombre: 'Ajustar el escrito a tus datos', creditos: 1.5 },
+  // El 1/1/2027, con IA real: 1,4 una demanda de familia que fue a buscar leyes y fallos, 0,5 una corta y 0,3 una carta documento.
+  lecturaCritica: { nombre: 'Hacer la lectura crítica', creditos: 2 },
   cedula: { nombre: 'Leer la cédula', creditos: 1 },
   movimiento: { nombre: 'Leer el PDF del expediente', creditos: 1 },
   proveido: { nombre: 'Leer el proveído', creditos: 1, sinMedir: true },
+  // Lo lee Haiku: el número es una suposición.
+  fuente: { nombre: 'Leer el PDF del fallo o de la norma', creditos: 1, sinMedir: true },
   audio: { nombre: 'Pasar el audio a texto', creditos: 1 },
   audioConResumen: { nombre: 'Pasar el audio a texto y resumirlo', creditos: 2 },
   resumen: { nombre: 'Resumir la entrevista', creditos: 1 },
@@ -192,7 +208,7 @@ export function hayQueAvisar(s: Saldo, g: Gasto, soloSiQuedanPocos: boolean): bo
   return g.creditos > 1 && !soloSiQuedanPocos;
 }
 
-export const cuantos = (n: number) => (n === 1 ? '1 crédito' : `${n} créditos`);
+export const cuantos = (n: number) => (n === 1 ? '1 crédito' : `${n.toLocaleString('es-AR')} créditos`);
 
 /** Para qué alcanza un paquete, en trabajos: un caso analizado con papeles gasta 7 y una contestación, 4. */
 export function alcanzaPara(creditos: number): string {

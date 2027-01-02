@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/source-serif-4": "^0.4.2",
     "@expo/ui": "~58.2.0",
     "@expo/vector-icons": "^15.1.1",
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -52,13 +53,14 @@
   "scripts": {
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
+    "test:ingreso": "node --import tsx --test src/lib/dosPasos.test.ts src/lib/enlace-clave.test.ts",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
     "test:plazos": "node --import tsx --test src/lib/plazos/*.test.ts src/lib/vencimientos.test.ts",
     "test:caso": "node --import tsx --test src/lib/caso.test.ts src/lib/argumentos.test.ts src/lib/filtroFuentes.test.ts",
-    "test:clientes": "node --import tsx --test src/lib/seguimiento.test.ts src/lib/seguimiento-plazos.test.ts src/lib/ficha-expediente.test.ts src/lib/clientes.test.ts src/lib/asuntos.test.ts src/lib/contrato.test.ts src/lib/etapas.test.ts src/lib/enlace-clave.test.ts src/lib/dosPasos.test.ts src/lib/saldoIA.test.ts",
+    "test:clientes": "node --import tsx --test src/lib/seguimiento.test.ts src/lib/seguimiento-plazos.test.ts src/lib/ficha-expediente.test.ts src/lib/clientes.test.ts src/lib/asuntos.test.ts src/lib/contrato.test.ts src/lib/word.test.ts src/lib/etapas.test.ts src/lib/enlace-clave.test.ts src/lib/dosPasos.test.ts src/lib/saldoIA.test.ts",
     "test:honorarios": "node --import tsx --test src/lib/honorarios.test.ts src/lib/recibos.test.ts",
     "test:catalogo": "node --import tsx --test src/lib/catalogo.test.ts src/lib/ubicarArticulos.test.ts src/lib/gruposNormas.test.ts src/lib/ordenBiblioteca.test.ts src/lib/busquedaBiblioteca.test.ts src/lib/articulosDeNorma.test.ts src/lib/usosBiblioteca.test.ts",
     "test:voces": "node --import tsx --test src/lib/voces.test.ts src/lib/porVoces.test.ts src/lib/marcas.test.ts src/lib/temasDoctrina.test.ts",
@@ -70,7 +72,8 @@
     "test:kayen": "node --import tsx --test src/lib/kayen/*.test.ts",
     "test:portales": "node --import tsx --test src/lib/portales/*.test.ts",
     "test:escritos": "node --import tsx --test src/lib/escritos/*.test.ts src/lib/expediente-sugerido.test.ts",
-    "test:tablero": "node --import tsx --test src/lib/tablero.test.ts src/lib/que-hacer.test.ts src/lib/citas.test.ts src/lib/redaccion.test.ts src/lib/presentar.test.ts src/lib/respuestas.test.ts src/lib/clases-preguntas.test.ts src/lib/como-se-hace.test.ts src/lib/convenios.test.ts src/lib/decisiones.test.ts src/lib/defensas.test.ts src/lib/vigencia.test.ts src/lib/completo.test.ts src/lib/modeloDeEscritos.test.ts src/lib/cuadro.test.ts src/lib/lectura.test.ts src/lib/mensajeCliente.test.ts src/lib/recorrido.test.ts src/lib/pedidoSinIA.test.ts src/lib/pedido-escrito.test.ts src/lib/juntar-problemas.test.ts src/lib/mejores-argumentos.test.ts src/lib/liquidacion.test.ts src/lib/escenarios.test.ts src/lib/creditos.test.ts src/lib/indices.test.ts src/lib/control-escrito.test.ts src/lib/citas-cortas.test.ts src/lib/jurisdiccion.test.ts src/lib/fallos-del-caso.test.ts src/lib/papeles.test.ts src/lib/revision.test.ts src/lib/dialogo.test.ts src/lib/dialogo-pedido.test.ts"
+    "test:administracion": "node --import tsx --test src/lib/administracion.test.ts",
+    "test:tablero": "node --import tsx --test src/lib/fallos-a-favor.test.ts src/lib/tablero.test.ts src/lib/que-hacer.test.ts src/lib/plazo-de-fondo.test.ts src/lib/citas.test.ts src/lib/redaccion.test.ts src/lib/presentar.test.ts src/lib/respuestas.test.ts src/lib/clases-preguntas.test.ts src/lib/como-se-hace.test.ts src/lib/convenios.test.ts src/lib/decisiones.test.ts src/lib/defensas.test.ts src/lib/reclamos.test.ts src/lib/vigencia.test.ts src/lib/completo.test.ts src/lib/modeloDeEscritos.test.ts src/lib/cuadro.test.ts src/lib/lectura.test.ts src/lib/mensajeCliente.test.ts src/lib/recorrido.test.ts src/lib/guia-del-paso.test.ts src/lib/camino-corto.test.ts src/lib/tipos-revisados.test.ts src/lib/pedidoSinIA.test.ts src/lib/pedido-escrito.test.ts src/lib/juntar-problemas.test.ts src/lib/mejores-argumentos.test.ts src/lib/liquidacion.test.ts src/lib/escritos/lo-que-se-dijo.test.ts src/lib/escenarios.test.ts src/lib/estimado.test.ts src/lib/creditos.test.ts src/lib/indices.test.ts src/lib/control-escrito.test.ts src/lib/demanda-completa.test.ts src/lib/demanda-corregida.test.ts src/lib/demanda-de-familia.test.ts src/lib/dos-demandas.test.ts src/lib/tanda.test.ts src/lib/control-de-reclamos.test.ts src/lib/citas-cortas.test.ts src/lib/jurisdiccion.test.ts src/lib/fallos-del-caso.test.ts src/lib/papeles.test.ts src/lib/revision.test.ts src/lib/dialogo.test.ts src/lib/dialogo-pedido.test.ts src/lib/lectura-critica.test.ts src/lib/biblioteca-en-la-charla.test.ts src/lib/comentarios-ccyc.test.ts src/lib/faltaEste.test.ts"
   },
   "private": true
 }

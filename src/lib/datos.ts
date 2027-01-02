@@ -14,7 +14,10 @@ import { etapaDelPaso, type Guia } from './etapas';
 import { hoyISO, sumarDias } from './fechas';
 import { juntar } from './juntar-problemas';
 import { PREGUNTA_LIQUIDACION } from './liquidacion';
+import { presentacionSugerida } from './escritos/bloques';
+import { gastosParaLaDemanda } from './estimado';
 import type { DatosDelEscrito } from './escritos/completar';
+import { conDato, type DatosGuardados } from './escritos/datos-guardados';
 import { copiasDe, juntarRepetidos, type VencimientoUnido } from './ficha-expediente';
 import type { ParaAgendar } from './que-hacer';
 import type { AvisoPortal } from './portales/avisos';
@@ -27,6 +30,7 @@ import type { CambioDePaso, EnSeguimiento, JuicioSeguido } from './seguimiento';
 import { tienePlazos } from './plazos/jurisdicciones';
 import { calcularCaducidad, valoresParaEscrito, type EstadoCaducidad, type TipoProceso } from './plazos/caducidad';
 import { conPedidoSinIA } from './pedidoSinIA';
+import { conTestigos } from '../../supabase/functions/_shared/preguntas';
 import { sesionCerrada, supabase } from './supabase';
 import { NOMBRE_ROL } from './tipos';
 import type {
@@ -43,6 +47,7 @@ import type {
   CuadroProblema,
   DocumentoConsulta,
   EscritoProblema,
+  LecturaDelEscrito,
   MensajeDialogo,
   Argumento,
   CampoSugerido,
@@ -209,9 +214,9 @@ export async function guardarMedioDeAviso(casoId: string, medio_aviso: MedioAvis
 
 /** El caso de un problema, con lo que hace falta para saber cómo se le puede escribir al cliente. */
 export async function casoParaPreguntar(casoId: string) {
-  const r = await supabase.from('casos').select('*, clientes(telefono), problemas(titulo, hechos, pretension)').eq('id', casoId).single();
+  const r = await supabase.from('casos').select('*, clientes(nombre, tipo, telefono), problemas(titulo, hechos, pretension)').eq('id', casoId).single();
   return o(r) as unknown as Caso & {
-    clientes: Pick<Cliente, 'telefono'> | null;
+    clientes: Pick<Cliente, 'nombre' | 'tipo' | 'telefono'> | null;
     problemas: Pick<Problema, 'titulo' | 'hechos' | 'pretension'>[];
   };
 }
@@ -285,7 +290,7 @@ function consultaClientesConPendientes() {
       '*, casos(id, titulo, etapa, tipo, paso, pasos_hechos, fecha_inicio, materia, contraparte, resultado, fecha_cierre, ' +
         'expedientes(id, tipo, numero, caratula, movimientos(fecha, titulo)), vencimientos(titulo, fecha, norma), ' +
         'tareas(titulo, fecha, created_at), notas(created_at), entrevistas(titulo, fecha_entrevista)), ' +
-        'consultas(id, titulo, fecha, analisis_estado, caso_id, contratos(estado, representa:datos->>representa), ' +
+        'consultas(id, titulo, fecha, created_at, analisis_estado, caso_id, contratos(estado, representa:datos->>representa), ' +
         'problemas(id, estado, caso_id, camino, tablero_estado, documentos, documentos_recibidos, problema_escritos(presentado_el)))',
     )
     .eq('casos.vencimientos.cumplido', false)
@@ -545,7 +550,7 @@ export async function borrarConsulta(id: string) {
 
 export async function listarProblemas(consultaId: string): Promise<Problema[]> {
   const problemas = o(await supabase.from('problemas').select('*').eq('consulta_id', consultaId).order('orden')) as Problema[];
-  return problemas.map(conPedidoSinIA);
+  return conTestigos(problemas.map(conPedidoSinIA));
 }
 
 /** Pide al servidor que analice la consulta y proponga los problemas jurídicos. */
@@ -704,7 +709,7 @@ export async function guardarCambiosDelCuadro(problemaId: string, cambios: Cambi
 export async function listarDialogo(problemaId: string, escritoId: string | null): Promise<MensajeDialogo[] | null> {
   let q = supabase
     .from('problema_dialogo')
-    .select('id, pedido, punto, estado, error, respuesta, contradicciones, alcance, cambios, decisiones, respuestas_ids, modelo, tokens_entrada, tokens_salida, created_at')
+    .select('id, pedido, punto, estado, error, respuesta, contradicciones, alcance, cambios, decisiones, respuestas_ids, fallos, modelo, tokens_entrada, tokens_salida, created_at')
     .eq('problema_id', problemaId);
   q = escritoId ? q.eq('escrito_id', escritoId) : q.is('escrito_id', null);
   const r = await q.order('created_at').order('id');
@@ -729,6 +734,29 @@ export async function cambiarEnElAnalisis(dialogoId: string, indice: number, des
 /** Qué hizo el abogado con cada cambio propuesto. */
 export async function guardarDecisionesDelDialogo(id: string, decisiones: MensajeDialogo['decisiones']) {
   o(await supabase.from('problema_dialogo').update({ decisiones }).eq('id', id).select('id'));
+}
+
+// --- Lectura crítica del escrito --------------------------------------------------------
+
+/** Las lecturas de un escrito, de la más nueva a la más vieja. Null si la base no tiene la migración. */
+export async function listarLecturas(escritoId: string): Promise<LecturaDelEscrito[] | null> {
+  const r = await supabase
+    .from('escrito_lecturas')
+    .select('id, estado, error, resumen, puntos, decisiones, modelo, tokens_entrada, tokens_salida, created_at')
+    .eq('escrito_id', escritoId)
+    .order('created_at', { ascending: false })
+    .limit(5);
+  if (r.error?.code === 'PGRST205' || r.error?.code === '42P01') return null;
+  if (r.error) throw new Error(r.error.message);
+  return r.data as unknown as LecturaDelEscrito[];
+}
+
+/** La hace el servidor: después se consulta listarLecturas. */
+export const pedirLecturaCritica = (escritoId: string, avisos: string[]) => llamarServidor({ escrito_id: escritoId, avisos }, 'lectura-critica');
+
+/** Qué hizo el abogado con cada punto. */
+export async function guardarDecisionesDeLectura(id: string, decisiones: LecturaDelEscrito['decisiones']) {
+  o(await supabase.from('escrito_lecturas').update({ decisiones }).eq('id', id).select('id'));
 }
 
 async function listarCargas(problemaIds: string[]): Promise<CargaRespuestas[]> {
@@ -833,7 +861,7 @@ export async function descartarCarga(id: string) {
 async function listarProyectos(problemaIds: string[]): Promise<EscritoProblema[]> {
   const r = await supabase
     .from('problema_escritos')
-    .select('id, user_id, problema_id, tipo, titulo, lado, paso, estado, error, iniciado_at, redactado_at, editado_at, created_at, modelo, presentado_el, presentado_en')
+    .select('id, user_id, problema_id, tipo, titulo, lado, paso, indicaciones, estado, error, iniciado_at, redactado_at, editado_at, created_at, modelo, presentado_el, presentado_en')
     .in('problema_id', problemaIds)
     .order('created_at', { ascending: false });
   // Sin la migración de redacción, todo sigue sin escritos.
@@ -853,6 +881,8 @@ export async function pedirRedaccion(datos: {
   argumentos?: PedidoArgumentos | null;
   /** La cuenta que hizo la app, para que el escrito la copie. */
   liquidacion?: string | null;
+  /** Si se piden dos demandas juntas: la segunda aprovecha lo que ya leyó la primera. */
+  tanda?: 'primera' | 'segunda';
 }): Promise<string> {
   // Con argumentos elegidos a mano, el pedido va a la función anterior.
   const { data, error } = await supabase.functions.invoke(datos.argumentos ? 'analizar-consulta' : 'redactar-escrito', {
@@ -865,6 +895,7 @@ export async function pedirRedaccion(datos: {
       indicaciones: datos.indicaciones ?? null,
       argumentos: datos.argumentos ?? null,
       liquidacion: datos.liquidacion ?? null,
+      tanda: datos.tanda,
     },
   });
   if (error) {
@@ -884,7 +915,7 @@ export async function pedirRedaccion(datos: {
 }
 
 /** Las fechas, los montos y los horarios que la IA encuentra en el caso. La cuenta la hace la app. */
-export async function leerDatosLiquidacion(problemaId: string, accion: 'datos_liquidacion' | 'datos_escenarios' = 'datos_liquidacion'): Promise<Record<string, unknown>> {
+export async function leerDatosLiquidacion(problemaId: string, accion: 'datos_liquidacion' | 'datos_escenarios' | 'datos_estimado' = 'datos_liquidacion'): Promise<Record<string, unknown>> {
   const { data, error } = await supabase.functions.invoke('redactar-escrito', { body: { accion, problema_id: problemaId } });
   if (error || !data?.datos) throw new Error('La IA no pudo leer los datos del caso. Cargalos acá abajo.');
   return data.datos as Record<string, unknown>;
@@ -1254,7 +1285,12 @@ export async function actualizarFuente(id: string, datos: Partial<DatosFuente> &
   o(await supabase.from('fuentes').update(datos).eq('id', id).select('id'));
 }
 
-export async function borrarFuente(id: string) {
+export async function borrarFuente(id: string, archivo?: string | null) {
+  // Primero el PDF: si eso falla, la fuente sigue y se puede volver a intentar.
+  if (archivo) {
+    const r = await supabase.storage.from('mis-fuentes').remove([archivo]);
+    if (r.error) throw new Error(r.error.message);
+  }
   o(await supabase.from('fuentes').delete().eq('id', id).select('id'));
 }
 
@@ -1310,7 +1346,7 @@ export async function crearExpediente(casoId: string, datos: DatosExpediente): P
 
 export async function actualizarExpediente(
   id: string,
-  datos: Partial<DatosExpediente & CambioDePaso & Pick<Expediente, 'estado' | 'tipo_proceso' | 'instancia' | 'promovio' | 'prueba_admitida_el'>>,
+  datos: Partial<DatosExpediente & CambioDePaso & Pick<Expediente, 'estado' | 'tipo_proceso' | 'ejecucion_sentencia' | 'instancia' | 'promovio' | 'prueba_admitida_el'>>,
 ): Promise<void> {
   const r = await supabase.from('expedientes').update(datos).eq('id', id).select('id');
   if (r.error?.code === 'PGRST204') throw new Error('Esto todavía no se puede guardar: falta sumar estos campos a la base.');
@@ -1443,7 +1479,7 @@ export async function borrarPausa(id: string) {
 /** Un juicio en trámite con lo necesario para calcular su caducidad. */
 export type JuicioEnTramite = Pick<
   Expediente,
-  'id' | 'caratula' | 'numero' | 'organismo' | 'jurisdiccion' | 'tipo_proceso' | 'instancia' | 'promovio' | 'rol_cliente' | 'fecha_inicio' | 'prueba_admitida_el' | 'importacion_id'
+  'id' | 'caratula' | 'numero' | 'organismo' | 'jurisdiccion' | 'tipo_proceso' | 'ejecucion_sentencia' | 'instancia' | 'promovio' | 'rol_cliente' | 'fecha_inicio' | 'prueba_admitida_el' | 'importacion_id'
 > & {
   movimientos: Pick<Movimiento, 'id' | 'fecha' | 'titulo' | 'impulsa'>[];
   expediente_pausas: PausaExpediente[];
@@ -1475,7 +1511,7 @@ export async function caducidades(casoId?: string): Promise<JuicioConCaducidad[]
 
 /** Nulo si la app no tiene las reglas de esa jurisdicción. */
 export function estadoDeCaducidad(
-  e: Pick<Expediente, 'jurisdiccion' | 'tipo_proceso' | 'instancia' | 'promovio' | 'rol_cliente' | 'fecha_inicio' | 'prueba_admitida_el' | 'importacion_id'> & {
+  e: Pick<Expediente, 'jurisdiccion' | 'tipo_proceso' | 'ejecucion_sentencia' | 'instancia' | 'promovio' | 'rol_cliente' | 'fecha_inicio' | 'prueba_admitida_el' | 'importacion_id'> & {
     movimientos: Pick<Movimiento, 'id' | 'fecha' | 'titulo' | 'impulsa'>[];
   },
   pausas: PausaExpediente[],
@@ -1701,7 +1737,18 @@ export async function agregarTareas(caso_id: string, tareas: { titulo: string; f
 }
 
 /** Agenda el plazo del problema en su caso, una sola vez; con null deja anotado que ya estaba. */
-export async function agendarPlazoDelProblema(problemaId: string, v: ParaAgendar | null, desde?: { caso_id: string; cuenta_desde: string } | null) {
+export async function agendarPlazoDelProblema(
+  problemaId: string,
+  v: ParaAgendar | null,
+  desde?: { caso_id: string; cuenta_desde: string } | null,
+  deFondo?: { casoId: string; fondo: ParaAgendar[] },
+) {
+  // Los de fondo van primero: si algo falla, el problema sigue sin marcar y se reintenta; los que ya entraron no se repiten.
+  for (const { titulo, fecha, calculado, cuenta_desde } of deFondo?.fondo ?? []) {
+    await conCuentaDesde({ caso_id: deFondo!.casoId, titulo, fecha, norma: calculado?.norma ?? null, cuenta_desde }, (x) =>
+      supabase.from('vencimientos').insert({ ...x, origen: 'calculado' }).select('id'),
+    );
+  }
   o(
     await supabase.rpc('agendar_plazo_problema', {
       p_problema_id: problemaId,
@@ -1746,7 +1793,7 @@ export async function borrarVencimiento(id: string) {
 
 export type ArchivoAdjunto = { uri: string; name: string; mimeType: string | null; size: number | null };
 
-function nombreSeguro(nombre: string) {
+export function nombreSeguro(nombre: string) {
   return nombre.normalize('NFD').replace(/[^\w.-]+/g, '_').slice(-120);
 }
 
@@ -2073,11 +2120,11 @@ export async function guardarMinutosEstimados(userId: string, datos: { minutos_p
 /**
  * Manda una cédula (PDF o fotos) al servidor para que la IA lea los datos. El
  * primer archivo es la cédula; los demás, sus otras hojas o lo que acompaña. No se guardan. Devuelve la lectura ya validada contra las reglas.
- * `provincias`: donde trabaja el abogado, para que sus plazos vayan primero.
+ * `provincias`: donde trabaja el abogado, para que se lean sus plazos y no los de todas.
  */
 export async function leerCedula(archivos: ArchivoAdjunto[], provincias: string[], senal?: AbortSignal) {
   const abiertos = await abrirParaLeer(archivos);
-  const { lectura } = await pedirLectura<{ lectura: LecturaIA }>(abiertos, { reglas: reglasParaLeer(provincias) }, senal);
+  const { lectura } = await pedirLectura<{ lectura: LecturaIA }>(abiertos, { reglas: reglasParaLeer(provincias), provincias }, senal);
   return { ...interpretarLectura(lectura, hoyISO()), archivos: archivosDeLaCedula(abiertos[0].buffer) };
 }
 
@@ -2191,6 +2238,28 @@ export async function liquidacionGuardada(problemaId: string): Promise<string | 
   return r?.respuesta ?? null;
 }
 
+/** Lo que se completó en los escritos del problema. Sin la migración, nada. */
+export async function datosGuardados(problemaId: string): Promise<DatosGuardados> {
+  return (await leerGuardados(problemaId)) ?? {};
+}
+
+/** null si no se pudo leer: ahí no hay que escribir, porque borraría lo anterior. */
+async function leerGuardados(problemaId: string): Promise<DatosGuardados | null> {
+  const { data, error } = await supabase.from('problemas').select('datos_escritos').eq('id', problemaId).maybeSingle();
+  return error || !data ? null : ((data.datos_escritos as DatosGuardados | null) ?? {});
+}
+
+/** Guarda un dato completado para los otros escritos y devuelve todos. Se lee antes para no pisar lo que se cargó en otra pantalla. */
+export async function guardarDatoDelEscrito(problemaId: string, pendiente: string, valor: string): Promise<DatosGuardados> {
+  const antes = await leerGuardados(problemaId);
+  const datos = conDato(antes ?? {}, pendiente, valor);
+  if (!antes) return datos;
+  const { error } = await supabase.from('problemas').update({ datos_escritos: datos }).eq('id', problemaId);
+  // El escrito ya quedó completo: si esto falla, a lo sumo se vuelve a pedir en el próximo.
+  if (error) console.warn('datos_escritos', error.message);
+  return datos;
+}
+
 /** Lo que ya está cargado y puede ir en un escrito del caso. No sale del dispositivo hacia la IA. */
 export async function datosParaCompletar(clienteId: string, casoId: string | null, userId: string): Promise<DatosDelEscrito> {
   const [cliente, expedientes, yo] = await Promise.all([
@@ -2281,6 +2350,24 @@ export async function obtenerEscrito(id: string): Promise<Escrito | null> {
 export async function datosDeOtroEscrito(casoId: string, modelos: string[]): Promise<Escrito['valores']> {
   const r = await supabase.from('escritos').select('valores').eq('caso_id', casoId).in('modelo', modelos).order('updated_at', { ascending: false }).limit(1).maybeSingle();
   return (o(r) as Pick<Escrito, 'valores'> | null)?.valores ?? {};
+}
+
+/** Los gastos de los hijos ya cargados por rubro en los montos o en las preguntas al cliente, para la demanda por bloques. */
+export async function gastosCargadosDelCaso(casoId: string): Promise<Record<string, string>> {
+  const r = await supabase.from('problema_respuestas').select('pregunta, respuesta, problemas!inner(caso_id)').eq('problemas.caso_id', casoId);
+  return gastosParaLaDemanda(o(r) as unknown as Pick<RespuestaProblema, 'pregunta' | 'respuesta'>[]);
+}
+
+/** Con patrocinio o como apoderado, según los escritos anteriores del cliente. */
+export async function presentacionHabitual(clienteId: string, expedienteId: string | null): Promise<string> {
+  const r = await supabase
+    .from('escritos')
+    .select('expediente_id, presentado_el, presentacion:valores->>presentacion, casos!inner(cliente_id)')
+    .eq('casos.cliente_id', clienteId)
+    .not('valores->>presentacion', 'is', null)
+    .order('created_at', { ascending: false })
+    .limit(50);
+  return presentacionSugerida(o(r) as unknown as Parameters<typeof presentacionSugerida>[0], expedienteId);
 }
 
 export async function guardarEscrito(

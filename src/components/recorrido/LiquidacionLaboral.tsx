@@ -3,13 +3,14 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
-import { Enlace, Item } from '@/components/secciones';
+import { BotonSuave, Item } from '@/components/secciones';
 import { color } from '@/components/tema';
 import { Boton, Campo, Selector, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { guardarRespuestas, leerDatosLiquidacion } from '@/lib/datos';
 import { actualizar, primerDiaDeMora, regimenDe } from '@/lib/creditos';
 import { formatoCorto, hoyISO, leerFecha } from '@/lib/fechas';
 import {
+  conComercio,
   desdeLaIA,
   faltaParaLiquidar,
   guardarComoTexto,
@@ -71,7 +72,7 @@ export function LiquidacionLaboral({
     try {
       const x = await leerDatosLiquidacion(problemaId);
       const dudas = Array.isArray(x.dudas) ? x.dudas.filter((y): y is string => typeof y === 'string') : [];
-      await guardar(desdeLaIA(x), [SIN_REVISAR, ...dudas].join(' ').slice(0, 500));
+      await guardar(desdeLaIA(x, jurisdiccion), [SIN_REVISAR, ...dudas].join(' ').slice(0, 500));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -107,12 +108,12 @@ export function LiquidacionLaboral({
           key={guardada?.respuesta ?? ''}
           inicial={d}
           onGuardar={async (x) => {
-            await guardar(x, null);
+            await guardar(conComercio(x, jurisdiccion), null);
             setCorrigiendo(false);
           }}
           onCancelar={l ? () => setCorrigiendo(false) : undefined}
         />
-        {!guardada ? <Enlace texto="Que la IA busque los datos en el caso" onPress={leer} /> : null}
+        {!guardada ? <BotonSuave texto="Que la IA busque los datos en el caso" onPress={leer} /> : null}
       </Caja>
     );
   }
@@ -170,10 +171,18 @@ export function LiquidacionLaboral({
           {l.avisos.map((x) => (
             <TextoSuave key={x}>{x}</TextoSuave>
           ))}
+          {l.reservados.length > 0 ? (
+            <Parrafo>
+              <Negrita>Solo para vos, no va en la demanda</Negrita>
+            </Parrafo>
+          ) : null}
+          {l.reservados.map((x) => (
+            <TextoSuave key={x}>{x}</TextoSuave>
+          ))}
         </View>
       ) : null}
-      {!sinRevisar ? <Enlace texto={ver ? 'Ocultar la cuenta' : 'Ver la cuenta'} onPress={() => setAbierta(!abierta)} /> : null}
-      {!sinRevisar ? <Enlace texto="Corregir los datos" onPress={() => setCorrigiendo(true)} /> : null}
+      {!sinRevisar ? <BotonSuave texto={ver ? 'Ocultar la cuenta' : 'Ver la cuenta'} onPress={() => setAbierta(!abierta)} /> : null}
+      {!sinRevisar ? <BotonSuave texto="Corregir los datos" onPress={() => setCorrigiendo(true)} /> : null}
     </Caja>
   );
 }
@@ -192,20 +201,23 @@ function Monto({ nombre, monto, fuerte }: { nombre: string; monto: string; fuert
   );
 }
 
-type Clave = Exclude<keyof DatosLiquidacion, 'despido' | 'preaviso'>;
+type Clave = Exclude<keyof DatosLiquidacion, 'despido' | 'preaviso' | 'comercio' | 'pequena'>;
 const CAMPOS: { clave: Clave; etiqueta: string; ayuda?: string }[] = [
   { clave: 'ingreso', etiqueta: 'Ingreso real (dd/mm/aaaa)' },
+  { clave: 'ingreso_registrado', etiqueta: 'Ingreso según el recibo (dd/mm/aaaa)', ayuda: 'Solo si es distinto del real.' },
   { clave: 'egreso', etiqueta: 'Egreso (dd/mm/aaaa)' },
   { clave: 'registrado', etiqueta: 'Sueldo mensual en el recibo' },
   { clave: 'sin_registrar', etiqueta: 'Pagado aparte, por mes' },
   { clave: 'pagado', etiqueta: 'Ya pagado al terminar' },
-  { clave: 'promedio_convenio', etiqueta: 'Sueldo promedio del convenio', ayuda: 'Para el tope del art. 245. Si no lo tenés, dejalo vacío.' },
+  { clave: 'promedio_convenio', etiqueta: 'Sueldo promedio del convenio', ayuda: 'Para el tope del art. 245. En Comercio lo pone la app; si no lo tenés, dejalo vacío.' },
+  { clave: 'basico', etiqueta: 'Básico de la categoría', ayuda: 'Para la diferencia del adicional por antigüedad.' },
+  { clave: 'adicional_antiguedad', etiqueta: 'Adicional por año de antigüedad, en %', ayuda: 'El que fija el convenio. En Comercio lo pone la app: 1%.' },
   { clave: 'horas_dia', etiqueta: 'Horas por día, de lunes a viernes' },
   { clave: 'horas_sabado', etiqueta: 'Horas del sábado' },
   { clave: 'horas_sabado_tarde', etiqueta: 'De esas, después de las 13' },
   { clave: 'horas_domingo', etiqueta: 'Horas del domingo' },
 ];
-const esFecha = (k: Clave): k is 'ingreso' | 'egreso' => k === 'ingreso' || k === 'egreso';
+const esFecha = (k: Clave): k is 'ingreso' | 'ingreso_registrado' | 'egreso' => k === 'ingreso' || k === 'ingreso_registrado' || k === 'egreso';
 const siNo = [
   { valor: 'si' as const, etiqueta: 'Sí' },
   { valor: 'no' as const, etiqueta: 'No' },
@@ -221,11 +233,13 @@ function Formulario({ inicial, onGuardar, onCancelar }: { inicial: DatosLiquidac
   );
   const [despido, setDespido] = useState(inicial.despido);
   const [preaviso, setPreaviso] = useState(inicial.preaviso);
+  const [comercio, setComercio] = useState(inicial.comercio);
+  const [pequena, setPequena] = useState(inicial.pequena);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
   async function guardar() {
-    const d: DatosLiquidacion = { ...inicial, despido, preaviso };
+    const d: DatosLiquidacion = { ...inicial, despido, preaviso, comercio, pequena };
     for (const { clave, etiqueta } of CAMPOS) {
       const t = textos[clave].trim();
       if (esFecha(clave)) {
@@ -268,10 +282,12 @@ function Formulario({ inicial, onGuardar, onCancelar }: { inicial: DatosLiquidac
       </View>
       <Selector etiqueta="¿Reclama la indemnización por despido?" opciones={siNo} valor={despido ? 'si' : 'no'} onCambio={(v) => v && setDespido(v === 'si')} />
       <Selector etiqueta="¿Le dieron el preaviso?" opciones={siNo} valor={preaviso ? 'si' : 'no'} onCambio={(v) => v && setPreaviso(v === 'si')} />
+      <Selector etiqueta="¿Es empleado de Comercio (convenio 130/75)?" opciones={siNo} valor={comercio ? 'si' : 'no'} onCambio={(v) => v && setComercio(v === 'si')} />
+      <Selector etiqueta="¿Está confirmado que es una pequeña empresa, de hasta 40 trabajadores? (Ley 24.467)" opciones={siNo} valor={pequena ? 'si' : 'no'} onCambio={(v) => v && setPequena(v === 'si')} />
       {error ? <Parrafo tinta={color.urgente}>{error}</Parrafo> : null}
       <View style={estilos.fila}>
         <Boton titulo="Calcular" chico cargando={guardando} onPress={guardar} />
-        {onCancelar ? <Boton titulo="Cancelar" variante="texto" chico onPress={onCancelar} /> : null}
+        {onCancelar ? <Boton titulo="Cancelar" variante="suave" chico onPress={onCancelar} /> : null}
       </View>
     </View>
   );

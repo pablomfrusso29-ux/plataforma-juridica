@@ -1,7 +1,7 @@
 // La revisión del historial: qué movimientos entran, en qué causa, y qué hay que
 // resolver. Una respuesta sobre la causa vale para todas las filas que la nombran.
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { FilaDeFiltros, Opcion, Opciones } from '@/components/cliente/Opciones';
 import { Paginas } from '@/components/cliente/Tablas';
@@ -22,9 +22,12 @@ const ESTADOS: [Estado, string][] = [
 ];
 const cuantos = (n: number, uno: string, varios: string) => `${n.toLocaleString('es-AR')} ${n === 1 ? uno : varios}`;
 
-export function RevisarHistorial({ revision, causas, resuelto, onResuelto }: { revision: RevisionHistorial; causas: CausaCargada[]; resuelto: ResueltoHistorial; onResuelto: (r: ResueltoHistorial) => void }) {
-  const { filas, enlaces, avisosDeEnlaces, tipos } = revision;
-  const de = (e: Estado) => filas.filter((f) => f.estado === e);
+export function RevisarHistorial({ revision, causas, resuelto, onResuelto, onColumnas }: { revision: RevisionHistorial; causas: CausaCargada[]; resuelto: ResueltoHistorial; onResuelto: (r: ResueltoHistorial) => void; /** Volver a elegir qué dice cada columna. */ onColumnas: () => void }) {
+  const { filas, enlaces, avisosDeEnlaces, tipos, sinCausa, vacias } = revision;
+  const [verSinCausa, setVerSinCausa] = useState(5);
+  // Las que no dicen de qué causa son se resuelven juntas, más arriba.
+  const sueltas = new Set(revision.sinCausa.flatMap((g) => g.filas.map((f) => f.id)));
+  const de = (e: Estado) => filas.filter((f) => f.estado === e && !sueltas.has(f.id));
   const [elegido, setElegido] = useState<Estado>(de('revisar').length ? 'revisar' : 'lista');
   const [pagina, setPagina] = useState(0);
   const ver = de(elegido).length ? elegido : (ESTADOS.find(([e]) => de(e).length)?.[0] ?? 'lista');
@@ -36,6 +39,7 @@ export function RevisarHistorial({ revision, causas, resuelto, onResuelto }: { r
   const dudosos = de('revisar').filter((f) => f.problemas.every((p) => p.igual));
 
   const responder = (rs: Record<string, string>) => onResuelto({ ...resuelto, respuestas: { ...resuelto.respuestas, ...rs } });
+  const marcar = (t: Record<string, boolean>) => onResuelto({ ...resuelto, tipos: { ...resuelto.tipos, ...t } });
   const todos = (x: 'si' | 'no') => responder(Object.fromEntries(dudosos.map((f) => [`igual:${f.id}`, x])));
 
   return (
@@ -62,21 +66,71 @@ export function RevisarHistorial({ revision, causas, resuelto, onResuelto }: { r
             <TextoSuave>{dudosos.length.toLocaleString('es-AR')} podrían repetir otro movimiento del mismo día.</TextoSuave>
             <View style={estilos.fila}>
               <Boton titulo="No cargar ninguno de esos" variante="secundario" chico onPress={() => todos('si')} />
-              <Boton titulo="Cargarlos todos" variante="texto" chico onPress={() => todos('no')} />
+              <Boton titulo="Cargarlos todos" variante="suave" chico onPress={() => todos('no')} />
             </View>
           </View>
         ) : null}
       </Tarjeta>
 
+      {sinCausa.length ? (
+        <Tarjeta urgente style={{ gap: 12 }}>
+          <Subtitulo>¿De qué causa son?</Subtitulo>
+          <TextoSuave>
+            {cuantos(sueltas.size, 'movimiento', 'movimientos')} sin causa: la planilla no la dice, o la escribe distinto que en tus causas. No se cargan hasta que lo resuelvas.
+          </TextoSuave>
+          <View style={estilos.fila}>
+            <Boton titulo="Elegir qué columna dice la causa" variante="secundario" chico onPress={onColumnas} />
+          </View>
+          {vacias.map((v) => (
+            <View key={v.hoja} style={{ gap: 6 }}>
+              <TextoSuave>
+                En «{v.hoja}», {cuantos(v.cuantas, 'fila no dice', 'filas no dicen')} la causa. Si la planilla la escribe solo en la primera fila de cada grupo, es la de arriba.
+              </TextoSuave>
+              <View style={estilos.fila}>
+                <Boton titulo="Es la de la fila de arriba" variante="secundario" chico onPress={() => responder({ [`arriba:${v.hoja}`]: 'si' })} />
+              </View>
+            </View>
+          ))}
+          {sinCausa.slice(0, verSinCausa).map(({ problema, filas: suyas }) => (
+            <View key={problema.causa} style={{ gap: 4 }}>
+              <TextoSuave chico>{suyas.slice(0, 3).map((f) => [f.donde, f.cargar?.fecha && formatoCorto(f.cargar.fecha), f.cargar?.titulo].filter(Boolean).join(' · ')).join(' / ')}</TextoSuave>
+              <Problema p={problema} causas={causas} mismas={suyas.length} onResponder={([k, v]) => responder({ [k]: v })} onFechas={() => {}} />
+            </View>
+          ))}
+          {sinCausa.length > verSinCausa ? (
+            <View style={estilos.fila}>
+              <Boton titulo={`Ver más (quedan ${sinCausa.length - verSinCausa})`} variante="suave" chico onPress={() => setVerSinCausa(verSinCausa + 10)} />
+            </View>
+          ) : null}
+        </Tarjeta>
+      ) : null}
+
       {tipos.length ? (
         <Tarjeta style={{ gap: 8 }}>
           <Subtitulo>¿Qué tipos entran?</Subtitulo>
-          <TextoSuave chico>Tocá uno para sumarlo o sacarlo. Los dictámenes y las notas internas empiezan afuera.</TextoSuave>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <TextoSuave chico>Entran los que tienen la marca. Los dictámenes y las notas internas empiezan sin marcar.</TextoSuave>
+          <View>
             {tipos.map((t) => (
-              <Opcion key={t.tipo} texto={t.tipo} cuenta={t.cuantos} activa={t.entra} onPress={() => onResuelto({ ...resuelto, tipos: { ...resuelto.tipos, [t.clave]: !t.entra } })} />
+              <Pressable
+                key={t.clave}
+                accessibilityRole="checkbox"
+                aria-checked={t.entra}
+                accessibilityLabel={`${t.tipo}, ${t.cuantos}`}
+                onPress={() => marcar({ [t.clave]: !t.entra })}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
+                <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: t.entra ? color.primario : color.textoSuave, backgroundColor: t.entra ? color.primario : color.superficie, alignItems: 'center', justifyContent: 'center' }}>
+                  {t.entra ? <Icono nombre="hecho" tam={14} tinta="#FFFFFF" /> : null}
+                </View>
+                <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, color: t.entra ? color.texto : color.textoSuave }}>{t.tipo}</Text>
+                <TextoSuave chico>{t.entra ? t.cuantos.toLocaleString('es-AR') : `${t.cuantos.toLocaleString('es-AR')}, no entra`}</TextoSuave>
+              </Pressable>
             ))}
           </View>
+          {tipos.some((t) => !t.entra) ? (
+            <View style={estilos.fila}>
+              <Boton titulo="Marcar todos" variante="suave" chico onPress={() => marcar(Object.fromEntries(tipos.map((t) => [t.clave, true])))} />
+            </View>
+          ) : null}
         </Tarjeta>
       ) : null}
 
@@ -152,7 +206,7 @@ function TarjetaMovimiento({
           <TextoSuave chico>
             A la agenda: {formatoCorto(m.vencimiento.fecha)}, {m.vencimiento.titulo}
           </TextoSuave>
-          <Boton titulo="No agendarla" variante="texto" chico onPress={() => onResponder([`agenda:${f.id}`, 'no'])} />
+          <Boton titulo="No agendarla" variante="suave" chico onPress={() => onResponder([`agenda:${f.id}`, 'no'])} />
         </View>
       ) : null}
       {f.repite ? <TextoSuave>{f.repite} No se carga de nuevo.</TextoSuave> : null}
@@ -166,9 +220,9 @@ function TarjetaMovimiento({
           ))
         : null}
       <View style={estilos.fila}>
-        {f.estado === 'ya_esta' ? <Boton titulo="Es otro, cargarlo igual" variante="texto" chico onPress={() => onResponder([`igual:${f.id}`, 'no'])} /> : null}
-        {f.estado === 'afuera' && afuera ? <Boton titulo="Volver a sumarlo" variante="texto" chico onPress={() => onSacar(false)} /> : null}
-        {f.estado === 'lista' || f.estado === 'revisar' ? <Boton titulo="No cargarlo" variante="texto" chico onPress={() => onSacar(true)} /> : null}
+        {f.estado === 'ya_esta' ? <Boton titulo="Es otro, cargarlo igual" variante="suave" chico onPress={() => onResponder([`igual:${f.id}`, 'no'])} /> : null}
+        {f.estado === 'afuera' && afuera ? <Boton titulo="Volver a sumarlo" variante="suave" chico onPress={() => onSacar(false)} /> : null}
+        {f.estado === 'lista' || f.estado === 'revisar' ? <Boton titulo="No cargarlo" variante="suave" chico onPress={() => onSacar(true)} /> : null}
       </View>
     </Tarjeta>
   );
@@ -185,7 +239,8 @@ function Problema({ p, causas, mismas, onResponder, onFechas }: { p: ProblemaHis
         {mismas > 1 ? ` Lo que respondas vale para ${mismas.toLocaleString('es-AR')} filas.` : ''}
       </Text>
       {p.salidas?.length ? (
-        <View style={estilos.fila}>
+        // Una carátula larga baja de renglón en vez de salirse de la pantalla.
+        <View style={p.causa ? { gap: 8 } : estilos.fila}>
           {p.salidas.map((s) => (
             <Boton key={s.etiqueta} titulo={s.etiqueta} variante="secundario" chico onPress={() => (s.responder ? onResponder(s.responder) : s.fechas && onFechas(s.fechas))} />
           ))}
@@ -199,7 +254,7 @@ function Problema({ p, causas, mismas, onResponder, onFechas }: { p: ProblemaHis
           ))}
           {buscado.length > 1 && !halladas.length ? <TextoSuave chico>No hay ninguna causa así.</TextoSuave> : null}
           <View style={estilos.fila}>
-            <Boton titulo={mismas > 1 ? 'No cargarlas' : 'No cargarla'} variante="texto" chico onPress={() => onResponder([p.causa!, 'ninguna'])} />
+            <Boton titulo={mismas > 1 ? 'No cargarlas' : 'No cargarla'} variante="suave" chico onPress={() => onResponder([p.causa!, 'ninguna'])} />
           </View>
         </>
       ) : null}

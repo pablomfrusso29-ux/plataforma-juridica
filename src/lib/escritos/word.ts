@@ -1,15 +1,35 @@
 // Documento de Word del escrito (A4, Times New Roman 12, interlineado 1,5).
 
-import { AlignmentType, Document, Paragraph, TextRun } from 'docx';
+import { AlignmentType, Document, FootnoteReferenceRun, Paragraph, TextRun } from 'docx';
 
-import { parrafos } from './rellenar';
+import { separarFallos } from './citas-al-pie';
+import { esTitulo, parrafos, SANGRIA_CM } from './rellenar';
 
 const CM = 567; // twips por centímetro
 
-export function documentoWord(sumilla: string, cuerpo: string): Document {
+/** `alPie`: los datos de los fallos van en notas al pie, y el texto se lee de corrido. */
+export function documentoWord(sumilla: string, cuerpo: string, alPie = false): Document {
+  const footnotes: Record<string, { children: Paragraph[] }> = {};
+  const conNotas = (p: string) =>
+    separarFallos(p).flatMap(({ texto, nota }) => {
+      const corrido = texto ? [new TextRun(texto)] : [];
+      if (!nota) return corrido;
+      const n = Object.keys(footnotes).length + 1;
+      footnotes[n] = { children: [new Paragraph({ alignment: AlignmentType.JUSTIFIED, spacing: { line: 240 }, children: [new TextRun({ text: ` ${nota}`, size: 20 })] })] };
+      return [...corrido, new FootnoteReferenceRun(n)];
+    });
+  const cuerpoDelWord = parrafos(cuerpo).map(
+    (p) =>
+      new Paragraph({
+        alignment: AlignmentType.JUSTIFIED,
+        ...(!p || esTitulo(p) ? {} : { indent: { firstLine: Math.round(SANGRIA_CM * CM) } }),
+        children: alPie ? conNotas(p) : [new TextRun(p)],
+      }),
+  );
   const fuente = { font: 'Times New Roman', size: 24 };
   return new Document({
-    creator: 'Plataforma jurídica',
+    creator: 'A Término',
+    footnotes,
     title: sumilla,
     styles: { default: { document: { run: fuente, paragraph: { spacing: { line: 360 } } } } },
     sections: [
@@ -21,14 +41,17 @@ export function documentoWord(sumilla: string, cuerpo: string): Document {
           },
         },
         children: [
-          new Paragraph({
-            alignment: AlignmentType.RIGHT,
-            spacing: { after: 360 },
-            children: [new TextRun({ text: sumilla, bold: true })],
-          }),
-          ...parrafos(cuerpo).map(
-            (p) => new Paragraph({ alignment: AlignmentType.JUSTIFIED, children: [new TextRun(p)] }),
-          ),
+          // Los que redacta la IA traen la sumilla en el texto.
+          ...(sumilla
+            ? [
+                new Paragraph({
+                  alignment: AlignmentType.RIGHT,
+                  spacing: { after: 360 },
+                  children: [new TextRun({ text: sumilla, bold: true })],
+                }),
+              ]
+            : []),
+          ...cuerpoDelWord,
         ],
       },
     ],

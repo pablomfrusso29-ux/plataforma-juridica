@@ -266,7 +266,7 @@ export function Calendario({
                 chico
                 onPress={() => router.push({ pathname: '/agregar-vencimiento', params: { fecha: dia, nueva: marcaDeEntrada() } })}
               />
-              <Boton titulo="Ver todo el mes" variante="texto" chico onPress={() => setDia(null)} />
+              <Boton titulo="Ver todo el mes" variante="suave" chico onPress={() => setDia(null)} />
             </Tarjeta>
           ) : null}
           <TextoSuave chico>

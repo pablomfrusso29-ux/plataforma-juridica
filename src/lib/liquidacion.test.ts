@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  aniosSinContar,
   antiguedad,
+  conComercio,
   desdeLaIA,
   diasDeVacaciones,
   faltaParaLiquidar,
@@ -11,6 +13,7 @@ import {
   leerDeTexto,
   leerNumero,
   liquidar,
+  masHabiles,
   LIQUIDACION_VACIA,
   llevaLiquidacion,
   textoDeLiquidacion,
@@ -130,4 +133,82 @@ test('solo en lo laboral privado con la relación terminada', () => {
 test('el texto lleva cada norma y el total', () => {
   const t = textoDeLiquidacion(liquidar(caso, HOY)!);
   assert.ok(t.includes('$9.840.000 (LCT, art. 245)') && /Total: \$/.test(t) && t.length < 6000, t);
+});
+
+test('lo que se suele sumar va con su monto, fuera del total', () => {
+  const d = { ...LIQUIDACION_VACIA, ingreso: '2019-03-11', egreso: '2026-12-04', registrado: 1_450_000, sin_registrar: 400_000, pagado: 900_000, horas_dia: 9, horas_sabado: 5, horas_sabado_tarde: 1 };
+  const l = liquidar(d, '2027-01-01')!;
+  assert.equal(l.total, 24_454_772.39);
+  const aparte = l.avisos.filter((x) => x.includes('No está sumado al total')).join('\n');
+  // 3.700.000, 1.611.290,32 y 2.775.000 sobre 12; y 1 h × 100 semanas × 9.250 × 50%.
+  for (const m of ['$308.333,33', '$134.274,19 ', '$231.250 ', '$462.500 ']) assert.ok(aparte.includes(m), `${m}\n${aparte}`);
+  // Sin preaviso omitido ni horas extra no hay nada para sumar.
+  assert.ok(!liquidar({ ...d, preaviso: true, horas_dia: 8, horas_sabado: 0, horas_sabado_tarde: 0 }, '2027-01-01')!.avisos.some((x) => x.includes('No está sumado')));
+});
+
+const DESPIDO: DatosLiquidacion = { ...LIQUIDACION_VACIA, ingreso: '2019-03-11', ingreso_registrado: '2020-09-01', egreso: '2026-12-04', registrado: 1_450_000, sin_registrar: 400_000, pagado: 900_000, horas_dia: 9, horas_sabado: 5, horas_sabado_tarde: 1 };
+const EL_DIA = '2027-01-01';
+
+test('lo trabajado y la integración suman justo un sueldo, tenga el mes 28, 30 o 31 días', () => {
+  for (const egreso of ['2026-12-04', '2026-11-04', '2026-04-29', '2025-02-10']) {
+    const d = { ...DESPIDO, egreso };
+    const suma = monto(d, 'Días trabajados', EL_DIA)! + monto(d, 'Integración', EL_DIA)!;
+    assert.ok(Math.abs(suma - 1_850_000) < 0.011, `${egreso}: ${suma}`);
+  }
+  assert.equal(monto(DESPIDO, 'Días trabajados', EL_DIA), 238_709.68);
+  assert.equal(monto(DESPIDO, 'Integración', EL_DIA), 1_611_290.32);
+  // Cinco meses y 238.709,68, sobre 12 (LCT, art. 123).
+  assert.equal(monto(DESPIDO, 'Aguinaldo', EL_DIA), 790_725.81);
+});
+
+test('la diferencia del adicional por antigüedad, a mano', () => {
+  // De marzo a agosto faltan dos años; de septiembre a febrero, uno. Diciembre, 4 días de 31.
+  const meses = 2 + 6 * 2 + 6 + 6 * 2 + 3 + 4 / 31;
+  assert.ok(Math.abs(aniosSinContar('2019-03-11', '2020-09-01', '2025-01-01', '2026-12-04') - meses) < 1e-9);
+  const d = { ...DESPIDO, basico: 1_000_000, adicional_antiguedad: 1 };
+  assert.equal(monto(d, 'Diferencia en el adicional', EL_DIA), 351_290.32);
+  // Sin el básico se avisa, para que se reclame igual.
+  assert.ok(liquidar(DESPIDO, EL_DIA)!.avisos.some((x) => x.startsWith('Diferencia en el adicional') && x.includes('01/09/2020')));
+  assert.ok(!liquidar({ ...DESPIDO, ingreso_registrado: '' }, EL_DIA)!.avisos.some((x) => x.includes('adicional por antigüedad')));
+});
+
+test('las horas extra habituales en la base, con su monto y sin pasar el tope', () => {
+  const aparte = (d: DatosLiquidacion) => liquidar(d, EL_DIA)!.avisos.filter((x) => x.startsWith('Horas extra habituales')).join('\n');
+  // 3 horas simples × 9.250 × 52 ÷ 12 = 120.250 por mes.
+  for (const m of ['= $120.250 por mes', '$962.000 ', '$345.233,87 ', '$93.538,03 ']) assert.ok(aparte(DESPIDO).includes(m), `${m}\n${aparte(DESPIDO)}`);
+  // Si el tope ya baja la base, sumarlas no cambia la antigüedad.
+  assert.ok(!aparte({ ...DESPIDO, promedio_convenio: 600_000 }).includes('base de la indemnización'));
+  assert.ok(!aparte({ ...DESPIDO, egreso: '2026-03-05' }).includes('base de la indemnización'));
+});
+
+test('en Comercio la app pone el tope y el adicional, según la provincia', () => {
+  const d = conComercio({ ...DESPIDO, comercio: true }, 'tdf');
+  assert.deepEqual([d.promedio_convenio, d.adicional_antiguedad], [1_538_615.43, 1]);
+  assert.equal(conComercio({ ...DESPIDO, comercio: true }, 'mendoza').promedio_convenio, 1_282_179.53);
+  assert.equal(conComercio({ ...DESPIDO, comercio: true }, 'otra').promedio_convenio, 0);
+  // Lo que cargó el abogado queda; lo que puso la app sigue a la fecha.
+  assert.equal(conComercio({ ...d, promedio_convenio: 2_000_000 }, 'tdf').promedio_convenio, 2_000_000);
+  assert.equal(conComercio({ ...d, egreso: '2025-11-30' }, 'tdf').promedio_convenio, 1_447_326.65);
+  const l = liquidar(d, EL_DIA)!;
+  assert.ok(l.avisos.some((x) => x.includes('$4.615.846,29, no baja la base') && x.includes('Disposición 254/2026')), l.avisos.join('\n'));
+  assert.ok(l.reservados.some((x) => x.includes('tope de Comercio')));
+  assert.deepEqual(leerDeTexto(guardarComoTexto(d)), d);
+});
+
+test('pequeña empresa: un mes de preaviso solo si el abogado lo confirma', () => {
+  assert.equal(monto(DESPIDO, 'Preaviso', EL_DIA), 3_700_000);
+  assert.ok(liquidar(DESPIDO, EL_DIA)!.reservados.some((x) => x.includes('24.467')));
+  const l = liquidar({ ...DESPIDO, pequena: true }, EL_DIA)!;
+  assert.equal(l.rubros.find((r) => r.nombre === 'Preaviso omitido')?.monto, 1_850_000);
+  assert.ok(!l.reservados.some((x) => x.includes('24.467')));
+  assert.ok(!guardarComoTexto(DESPIDO).includes('Pequeña'));
+});
+
+test('el certificado todavía en plazo se avisa solo al abogado', () => {
+  assert.equal(masHabiles('2026-12-04', 45), '2027-02-05');
+  const l = liquidar(DESPIDO, EL_DIA)!;
+  assert.ok(l.reservados.some((x) => x.includes('05/02/2027')) && !l.avisos.some((x) => x.includes('certificado')));
+  assert.ok(!liquidar(DESPIDO, '2027-02-08')!.reservados.some((x) => x.includes('certificado')));
+  const t = textoDeLiquidacion(liquidar(conComercio({ ...DESPIDO, comercio: true, basico: 1_000_000 }, 'tdf'), EL_DIA)!);
+  assert.ok(t.indexOf('certificado') > t.indexOf('Solo para el abogado') && t.length < 6000, String(t.length));
 });

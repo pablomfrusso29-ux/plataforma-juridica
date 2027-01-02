@@ -308,7 +308,7 @@ export function FormAcuerdo({
                 }
               }}
             />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
+            <Boton titulo="Cancelar" variante="suave" chico onPress={cerrar} />
           </View>
         </>
       )}
@@ -400,7 +400,7 @@ export function FormTiempo({
                 }
               }}
             />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
+            <Boton titulo="Cancelar" variante="suave" chico onPress={cerrar} />
           </View>
         </>
       )}
@@ -497,7 +497,7 @@ export function FormCobro({
                 }
               }}
             />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
+            <Boton titulo="Cancelar" variante="suave" chico onPress={cerrar} />
           </View>
         </>
       )}

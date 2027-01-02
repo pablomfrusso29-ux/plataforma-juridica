@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Text, View, type ColorValue } from 'react-native';
+import { type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CuidarSaldo } from '@/components/Creditos';
@@ -21,13 +21,6 @@ export default function AppLayout() {
     <>
       <EstadoClaro />
       <CuidarSaldo />
-      {process.env.EXPO_PUBLIC_COPIA ? (
-        <View style={{ backgroundColor: '#FFE9B8', paddingHorizontal: 14, paddingVertical: 5, paddingTop: insets.top + 5 }}>
-          <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '600', color: '#5C3D00' }}>
-            Copia de prueba. Ves tus mismos clientes y casos, y lo que cargues acá también queda en la app publicada.
-          </Text>
-        </View>
-      ) : null}
       <Tabs
         tabBar={(props) => <BarraPrincipal {...props} />}
         screenOptions={{

@@ -135,7 +135,7 @@ export function calendarioIcs(vencimientos: VencimientoParaAviso[], ahora: Date)
   const lineas = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Plataforma juridica//Vencimientos//ES',
+    'PRODID:-//A Termino//Vencimientos//ES',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'X-WR-CALNAME:Vencimientos',

@@ -2,10 +2,14 @@
 //
 // La app la llama con la sesión del abogado y este cuerpo:
 //
-//   { archivo_base64, mime, adjuntos?: [{ archivo_base64, mime }], reglas: [{ id, fuero, titulo, desde, norma? }] }
+//   { archivo_base64, mime, adjuntos?: [{ archivo_base64, mime }], reglas: [{ id, fuero, titulo, desde, norma? }], provincias?: [] }
 //
 // `adjuntos`: las otras hojas de la cédula, o el despacho y los escritos que
 // acompaña (en Kayén vienen aparte, como enlaces). Entre todos, hasta 10 MB.
+//
+// `provincias`: donde trabaja el abogado. A la IA van solo los plazos de esas y los
+// nacionales. Si la cédula resulta de otra, se lee de nuevo con los suyos. Sin este
+// dato van todos.
 //
 // Claude lee el documento y devuelve los datos de la notificación (fechas,
 // tribunal, carátula, número, qué se notifica) y, si corresponde, cuál de los
@@ -29,9 +33,11 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@1';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
-import { ESQUEMA_PLAZOS, leerReglas, listaDeReglas, PEDIDO_DE_PLAZOS } from '../_shared/plazos-leidos.ts';
+import { ESQUEMA_PLAZOS, faltanSusPlazos, leerJusticias, leerReglas, listaDeReglas, PEDIDO_DE_PLAZOS, reglasDeJusticias, type ReglaResumida } from '../_shared/plazos-leidos.ts';
 
-const MODELO = 'claude-opus-5-5';
+const MODELO = 'claude-sonnet-5-6';
+/** Las actuaciones del expediente no se compararon con Sonnet. */
+const MODELO_MOVIMIENTO = 'claude-opus-5-5';
 /** Tamaño máximo de los archivos juntos (antes de pasarlo a base64). */
 const MAX_BYTES = 10 * 1024 * 1024;
 /** Archivos que se leen juntos: la cédula y los que la acompañan. */
@@ -233,6 +239,7 @@ Deno.serve(async (req) => {
   }
   const reglas = leerReglas(cuerpo.reglas);
   const ids = new Set(reglas.map((r) => r.id));
+  const provincias = leerJusticias(cuerpo.provincias);
   const esquema = esMovimiento ? ESQUEMA_MOVIMIENTO : ESQUEMA;
 
   const clave = Deno.env.get('ANTHROPIC_API_KEY');
@@ -241,31 +248,39 @@ Deno.serve(async (req) => {
   if (tope) return responder(429, { error: tope });
   const claude = new Anthropic({ apiKey: clave, maxRetries: 1 });
 
+  // El servidor corta a los 150 segundos: se avisa antes, contando las dos lecturas.
+  const limite = AbortSignal.timeout(130_000);
+  const leer = (van: ReglaResumida[]) =>
+    claude.beta.messages.create(
+      {
+        model: esMovimiento ? MODELO_MOVIMIENTO : MODELO,
+        max_tokens: 10000,
+        thinking: { type: 'adaptive' },
+        output_config: { effort: 'medium', format: { type: 'json_schema', schema: esquema } },
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        system: esMovimiento ? INSTRUCCIONES_MOVIMIENTO : INSTRUCCIONES,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              ...bloques,
+              {
+                type: 'text',
+                text: esMovimiento
+                  ? 'Leé el documento y devolvé los datos del movimiento.'
+                  : `${listaDeReglas(van)}\n\nLeé el documento entero y devolvé los datos, con todos los plazos que fija.`,
+              },
+            ],
+          },
+        ],
+      },
+      { signal: limite },
+    );
+  const leido = (r: Anthropic.Beta.BetaMessage) => JSON.parse(r.content.map((b) => (b.type === 'text' ? b.text : '')).join(''));
+
   try {
-    const respuesta = await claude.beta.messages.create({
-      model: MODELO,
-      max_tokens: 10000,
-      thinking: { type: 'adaptive' },
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: esquema } },
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system: esMovimiento ? INSTRUCCIONES_MOVIMIENTO : INSTRUCCIONES,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            ...bloques,
-            {
-              type: 'text',
-              text: esMovimiento
-                ? 'Leé el documento y devolvé los datos del movimiento.'
-                : `${listaDeReglas(reglas)}\n\nLeé el documento entero y devolvé los datos, con todos los plazos que fija.`,
-            },
-          ],
-        },
-      ],
-      // El servidor corta a los 150 segundos: se avisa antes.
-    }, { signal: AbortSignal.timeout(130_000) });
+    const respuesta = await leer(provincias ? reglasDeJusticias(reglas, provincias) : reglas);
     if (respuesta.stop_reason === 'refusal') {
       return responder(422, { error: 'La IA no pudo leer este documento. Cargá los datos a mano.' });
     }
@@ -273,8 +288,18 @@ Deno.serve(async (req) => {
       return responder(422, { error: 'El documento es muy largo. Subí solo la actuación.' });
     }
     await registrarUso(admin, userId, 'cedula', { modelo: respuesta.model, usos: [respuesta.usage] });
-    const texto = respuesta.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
-    const lectura = JSON.parse(texto);
+    let lectura = leido(respuesta);
+    if (!esMovimiento && faltanSusPlazos(lectura.jurisdiccion, provincias)) {
+      try {
+        const otra = await leer(reglasDeJusticias(reglas, [lectura.jurisdiccion]));
+        // La app pidió una sola: la segunda no descuenta del cupo, pero queda lo que costó.
+        await registrarUso(admin, userId, 'cedula', { cantidad: 0, modelo: otra.model, usos: [otra.usage] });
+        if (otra.stop_reason === 'end_turn') lectura = leido(otra);
+      } catch (e) {
+        // Queda la primera: los datos están y el plazo lo elige el abogado.
+        console.error('leer-cedula, segunda lectura', e);
+      }
+    }
     // Son demasiados para enumerarlos en el esquema: lo que no está en la lista se descarta acá.
     if (!esMovimiento && !ids.has(lectura.regla_id)) lectura.regla_id = 'ninguna';
     return responder(200, esMovimiento ? { movimiento: lectura } : { lectura });

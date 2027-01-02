@@ -124,6 +124,12 @@ test('agrupa por clase, ordena fallos por fecha y oculta descartadas', () => {
   assert.equal(g.Doctrina.visibles.length, 0);
 });
 
+test('los fallos de otra provincia van después, aunque sean más nuevos', () => {
+  const fallo = (fecha: string, por_que: string) => fuente({ clase: 'Fallos', fecha, por_que });
+  const g = agruparPorClase([fallo('2026-01-01', 'Sirve. Es un fallo de Mendoza: orienta, no obliga.'), fallo('2020-01-01', 'Sirve.'), fallo('2022-01-01', 'Sirve.')]);
+  assert.deepEqual(g.Fallos.visibles.map((f) => f.fecha), ['2022-01-01', '2020-01-01', '2026-01-01']);
+});
+
 test('nunca muestra una fuente sin enlace ni registro', () => {
   const g = agruparPorClase([fuente({ url: null, fuente_id: null })]);
   assert.equal(g.Normativa.visibles.length, 0);
@@ -354,7 +360,7 @@ function funcionDelServidor(nombre: string, con: string[] = []) {
 
 test('la IA busca fallos por cuestión y no escribe fechas relativas', () => {
   const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
-  assert.match(fn, /required: \['voces', 'ccyc', 'busqueda', 'cuestiones', 'rama', 'regimenes'\]/);
+  assert.match(fn, /required: \['voces', 'ccyc', 'busqueda', 'reclamos', 'cuestiones', 'rama', 'regimenes'\]/);
   // La app muestra todos los que elige el servidor.
   assert.match(fn, new RegExp(`Fallos: ${MAXIMO_POR_CLASE.Fallos}, `));
   assert.match(fn, /En ningún campo escribas «hoy»/);
@@ -368,7 +374,18 @@ test('el tablero se arma con Haiku y con Sonnet solo si se pide', () => {
   // Ningún paso del tablero usa el modelo general.
   const tablero = fn.slice(fn.indexOf('async function pasoVoces'), fn.indexOf('const INSTRUCCIONES_REPARTO'));
   assert.doesNotMatch(tablero, /\bMODELO\b/);
-  assert.equal(tablero.match(/\.\.\.conModelo\(ctx\.modelo\)/g)?.length, 2);
+  assert.equal(tablero.match(/\.\.\.conModelo\(ctx\.modelo\)/g)?.length, 3, 'las voces o la búsqueda, cada parte y los reclamos sin fallos');
+  // Los comentarios del Código, siempre con Haiku: cuesta la veinteava parte y el pasaje se controla contra el texto.
+  assert.match(tablero.slice(tablero.indexOf('async function leerComentarios')), /^[\s\S]{0,1800}?\.\.\.conModelo\(MODELOS_TABLERO\.haiku\)/);
+});
+
+test('para elegir fuentes no se mandan las reglas de la estrategia', () => {
+  const fn = readFileSync(new URL('../../supabase/functions/analizar-consulta/index.ts', import.meta.url), 'utf8');
+  const elegir = /const INSTRUCCIONES_ELEGIR = `(.*)`;/.exec(fn)?.[1] ?? '';
+  assert.match(elegir, /TABLERO_TAREA.*TABLERO_FUENTES.*TABLERO_REGLAS/);
+  assert.doesNotMatch(elegir, /TABLERO_PUNTOS/);
+  // El tablero entero sigue llevando todo, en el mismo orden.
+  assert.match(fn, /const INSTRUCCIONES_TABLERO = `\$\{TABLERO_TAREA\}.*TABLERO_FUENTES.*TABLERO_PUNTOS.*TABLERO_REGLAS\}`/);
 });
 
 test('de la guía se leen solo las normas del régimen que toca el problema', () => {
@@ -498,7 +515,7 @@ test('los problemas de la consulta se separan con Haiku, y con el otro modelo so
 test('hay un solo camino: un botón para analizar, uno para preparar y ninguna entrada aparte', () => {
   const pantalla = leer('src/app/(app)/clientes/[clienteId]/consultas/[consultaId]/index.tsx');
   assert.equal(pantalla.match(/titulo: 'Analizar el caso'/g)?.length, 1);
-  assert.equal(pantalla.match(/titulo: `Preparar: /g)?.length, 1);
+  assert.equal(pantalla.match(/`Preparar: /g)?.length, 1);
   assert.doesNotMatch(pantalla, /[Pp]rofundo|Sonnet'|con Haiku/);
   for (const vieja of ['redactar', 'tablero']) {
     assert.match(leer(`src/app/(app)/clientes/[clienteId]/consultas/[consultaId]/${vieja}.tsx`), /<Redirect /);

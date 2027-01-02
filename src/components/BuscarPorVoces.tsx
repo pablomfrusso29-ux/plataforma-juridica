@@ -268,7 +268,7 @@ function Resultados({
         {g.deLaMateria.length ? (
           <Boton
             titulo={verMateria ? 'Ocultar las otras normas de la materia' : `Ver otras normas de la materia (${g.deLaMateria.length})`}
-            variante="texto"
+            variante="suave"
             chico
             onPress={() => setVerMateria(!verMateria)}
           />
@@ -322,7 +322,7 @@ function Resultado({
               titulo={puesta && m.id === 'descartada' ? 'Descartada' : m.titulo}
               icono={puesta ? 'hecho' : undefined}
               accesible={`${puesta ? 'Quitar la marca' : m.titulo}: ${r.titulo}`}
-              variante={puesta ? 'primario' : m.id === 'descartada' ? 'texto' : 'secundario'}
+              variante={puesta ? 'primario' : m.id === 'descartada' ? 'suave' : 'secundario'}
               chico
               cargando={guardando === m.id}
               deshabilitado={guardando !== null}
@@ -334,7 +334,7 @@ function Resultado({
             />
           );
         })}
-        {r.url ? <Boton titulo="Ver documento" variante="texto" chico onPress={() => Linking.openURL(r.url!)} /> : null}
+        {r.url ? <Boton titulo="Ver documento" variante="suave" chico onPress={() => Linking.openURL(r.url!)} /> : null}
       </View>
     </View>
   );

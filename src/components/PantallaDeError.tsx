@@ -4,6 +4,7 @@ import { Platform, Text, View } from 'react-native';
 
 import { color } from '@/components/tema';
 import { Boton, TextoSuave } from '@/components/ui';
+import { anotarError } from '@/lib/fallas';
 
 const MARCA = 'recargada-por-version';
 /** Si volvió a fallar tan pronto, no es por una versión vieja: se muestra el aviso. */
@@ -31,10 +32,13 @@ export function PantallaDeError({ error, retry }: ErrorBoundaryProps) {
   const [recarga] = useState(() => puedeRecargar(error));
 
   useEffect(() => {
-    if (!recarga) return;
+    if (!recarga) {
+      anotarError('pantalla', error);
+      return;
+    }
     sessionStorage.setItem(MARCA, String(Date.now()));
     window.location.reload();
-  }, [recarga]);
+  }, [recarga, error]);
 
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, backgroundColor: color.fondo }}>

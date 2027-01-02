@@ -151,3 +151,23 @@ export function porColumnas(hojas: HojaHistorial[]): HojaHistorial[][] {
   }
   return [...grupos.values()];
 }
+
+/** Las causas de una hoja, para saber qué columna del historial las nombra. Todavía sin revisar. */
+export function causasDeLaHoja(c: Reconocida): CausaCargada[] {
+  const de = (campo: 'numero' | 'caratula') => c.mapa.indexOf(campo);
+  return c.filas.filter((f) => !f.corrida).map((f) => ({ id: `fila ${f.n}`, numero: f.celdas[de('numero')] || null, caratula: f.celdas[de('caratula')] ?? '', jurisdiccion: 'otra', estado: 'activo', enlace: null }));
+}
+
+/** Lo que no va a entrar y por qué, para decirlo antes de cargar y después. */
+export function afueraDe(r: RevisionLibro): string[] {
+  const contar = (n: number, uno: string, varios: string) => (n ? [`${n.toLocaleString('es-AR')} ${n === 1 ? uno : varios}`] : []);
+  const c = r.causas?.causas ?? [];
+  const h = r.historial?.filas ?? [];
+  const sinCausa = h.filter((f) => f.estado === 'revisar' && f.problemas.some((p) => p.causa)).length;
+  return [
+    ...contar(c.filter((x) => x.estado === 'revisar').length, 'causa para revisar', 'causas para revisar'),
+    ...contar(sinCausa, 'movimiento sin causa', 'movimientos sin causa'),
+    ...contar(h.filter((f) => f.estado === 'revisar').length - sinCausa, 'movimiento para revisar', 'movimientos para revisar'),
+    ...contar(h.filter((f) => f.porTipo).length, 'movimiento de un tipo sin marcar', 'movimientos de tipos sin marcar'),
+  ];
+}

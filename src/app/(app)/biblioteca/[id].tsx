@@ -366,7 +366,7 @@ function ArticuloPlegable({
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <CopiarCita cita={citaDeArticulo(a, norma)} de={nombre} />
-            {onVerOriginal ? <Boton titulo="Ver en el original" variante="texto" chico onPress={() => onVerOriginal(a.id)} /> : null}
+            {onVerOriginal ? <Boton titulo="Ver en el original" variante="suave" chico onPress={() => onVerOriginal(a.id)} /> : null}
           </View>
         </View>
       ) : null}

@@ -3,16 +3,17 @@
 import { useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
-import { Enlace } from '@/components/secciones';
+import { BotonSuave } from '@/components/secciones';
 import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
 import { color } from '@/components/tema';
-import { Boton, Campo, Selector, TextoSuave } from '@/components/ui';
+import { Boton, Campo, Casilla, Selector, TextoSuave } from '@/components/ui';
 import { nombreConFecha } from '@/lib/citas';
-import { LARGO_PEDIDO, llevaExtension, normasDeOtraProvincia, type Eleccion } from '@/lib/como-se-hace';
+import { LARGO_PEDIDO, llevaExtension, normasDeOtraProvincia, type Eleccion, type RepartoDeReclamos } from '@/lib/como-se-hace';
 import { formatoLargo } from '@/lib/fechas';
 import { enContraParaAvisar } from '@/lib/pedido-escrito';
 import { NOMBRE_JURISDICCION, type Jurisdiccion } from '@/lib/portales/portales';
 import { fechasLimite, ordenarQueHacer, pasosEnOrden } from '@/lib/que-hacer';
+import { repartoDelEscrito } from '@/lib/reclamos';
 import { buscarRedaccion, redaccionesDelLado } from '@/lib/redaccion';
 import type { Consulta, FuenteProblema, Problema } from '@/lib/tipos';
 
@@ -28,9 +29,12 @@ export function Confirmar({
   consulta,
   delExpediente,
   camino,
+  demandas,
   fuentes,
   hoy,
   liquidacion,
+  montos,
+  montosSinElegir,
   faltan,
   eleccion,
   onEleccion,
@@ -41,6 +45,7 @@ export function Confirmar({
   onProvincia,
   onReanalizar,
   onVerLoQueFalta,
+  onVerMontos,
   cuadro,
 }: {
   p: Problema;
@@ -49,10 +54,16 @@ export function Confirmar({
   /** Si el caso ya tiene expediente, manda la suya. */
   delExpediente: Jurisdiccion | null;
   camino: Camino;
+  /** Si el caso lleva alimentos y algo más, las dos demandas que salen. */
+  demandas: RepartoDeReclamos[] | null;
   fuentes: FuenteProblema[];
   hoy: string;
   /** Solo en la demanda laboral. */
   liquidacion: 'cargada' | 'falta' | null;
+  /** Los montos del estimado, en un caso de familia. */
+  montos: 'elegidos' | 'falta' | null;
+  /** Los que van en este escrito y quedaron sin monto, con lo que hace falta para estimarlos. */
+  montosSinElegir: string[];
   /** Documentos y datos pendientes. */
   faltan: number;
   eleccion: Eleccion;
@@ -64,6 +75,8 @@ export function Confirmar({
   onProvincia: (j: Jurisdiccion) => Promise<unknown>;
   onReanalizar: () => void;
   onVerLoQueFalta: () => void;
+  /** Vuelve a «Cuánto se puede pedir». */
+  onVerMontos: () => void;
   /** El cuadro de la demanda, si se contesta una. */
   cuadro?: ReactNode;
 }) {
@@ -81,6 +94,7 @@ export function Confirmar({
   const sacadas = defensas.filter((d) => d.sacada).length;
   const enContra = new Set(enContraParaAvisar(fuentes, camino.escrito).map((f) => f.id));
   const fallos = fuentes.filter((f) => f.clase === 'Fallos' && f.decision !== 'descartada' && !enContra.has(f.id));
+  const reparto = repartoDelEscrito(p, camino, hoy);
   const renglon = (id: string) => ({ abierto: abierto === id, onAbrir: () => setAbierto(abierto === id ? null : id) });
 
   return (
@@ -109,11 +123,46 @@ export function Confirmar({
             opciones={redaccionesDelLado(p.lado ?? 'particular').map((r) => ({ valor: r.id, etiqueta: r.titulo }))}
             valor={camino.escrito}
             onCambio={(v) => {
-              if (v && v !== camino.escrito) onCamino({ escrito: v, paso: buscarRedaccion(v)!.titulo });
+              if (v && v !== camino.escrito) onCamino({ escrito: v, paso: buscarRedaccion(v)!.titulo, reclamos: reparto?.van ?? camino.reclamos });
               setAbierto(null);
             }}
           />
         </Renglon>
+        {reparto ? (
+          <Renglon dato="Reclamos que incluye" valor={reparto.van.join(', ')} nota={demandas ? undefined : reparto.no.length ? `Quedan afuera, para otro escrito: ${reparto.no.join(', ')}.` : 'Van todos en este escrito.'} {...renglon('reclamos')}>
+            {(p.reclamos?.lista ?? []).map(({ nombre }) => {
+              const va = reparto.van.includes(nombre);
+              return <Casilla key={nombre} texto={nombre} marcada={va} onCambio={(v) => (v || reparto.van.length > 1) && onCamino({ ...camino, reclamos: v ? [...reparto.van, nombre] : reparto.van.filter((x) => x !== nombre) })} />;
+            })}
+            {p.reclamos?.junto ? <TextoSuave>Va junto: {p.reclamos.junto}</TextoSuave> : null}
+            {p.reclamos?.aparte ? <TextoSuave>Va aparte: {p.reclamos.aparte}</TextoSuave> : null}
+          </Renglon>
+        ) : null}
+        {demandas ? (
+          <Renglon
+            dato="Cuántas demandas"
+            valor={camino.unoSolo ? 'Una sola, con todo' : demandas.map((d, i) => `${i + 1}. ${d.van.join(', ')}`).join('\n')}
+            nota={
+              camino.unoSolo
+                ? 'Los alimentos no se acumulan a otra pretensión (CCyC, art. 543): el juez puede mandar a separarlos.'
+                : `Los alimentos van aparte porque no se acumulan a otra pretensión (CCyC, art. 543).${demandas[1].van.some((n) => /reembols/i.test(n)) ? ' El reembolso va en la segunda: lo reclama tu cliente por derecho propio (art. 669).' : ''}`
+            }
+            alerta={camino.unoSolo}
+            {...renglon('demandas')}>
+            <Selector
+              etiqueta="¿Cómo las presento?"
+              opciones={[
+                { valor: 'dos', etiqueta: 'Dos demandas: los alimentos aparte' },
+                { valor: 'una', etiqueta: 'Una sola, con todo' },
+              ]}
+              valor={camino.unoSolo ? 'una' : 'dos'}
+              onCambio={(v) => {
+                onCamino({ ...camino, unoSolo: v === 'una' });
+                setAbierto(null);
+              }}
+            />
+          </Renglon>
+        ) : null}
         {cliente ? <Renglon dato="Para" valor={cliente} /> : null}
         {provincia ? (
           <Renglon dato="Jurisdicción" valor={NOMBRE_JURISDICCION[provincia]} nota={delExpediente ? 'Es la del expediente.' : undefined} {...(delExpediente ? {} : renglon('provincia'))}>
@@ -195,6 +244,9 @@ export function Confirmar({
         {liquidacion ? (
           <Renglon dato="Liquidación" valor={liquidacion === 'cargada' ? 'Va con la que calculó la app' : 'Sin cargar'} nota={liquidacion === 'falta' ? 'Los montos quedan para completar. Se carga en Evaluar.' : undefined} alerta={liquidacion === 'falta'} />
         ) : null}
+        {montos ? (
+          <Renglon dato="Montos" valor={montos === 'falta' ? 'Sin elegir' : montosSinElegir.length === 1 ? 'Falta elegir uno' : montosSinElegir.length ? `Falta elegir ${montosSinElegir.length}` : 'Van los que elegiste'} nota={montos === 'falta' ? 'En el escrito quedan en blanco, con su cuenta.' : montosSinElegir.length ? `${montosSinElegir.join('; ')}. En el escrito ${montosSinElegir.length === 1 ? 'queda' : 'quedan'} en blanco, con su cuenta.` : undefined} alerta={montos === 'falta' || montosSinElegir.length > 0} boton="Cargar" {...(montos === 'falta' || montosSinElegir.length > 0 ? { onAbrir: onVerMontos } : {})} />
+        ) : null}
         <Renglon dato="Algo más" valor={eleccion.algoMas.trim() || 'Nada'} {...renglon('algo')}>
           <Campo
             etiqueta="Qué querés sumar o cuidar"
@@ -212,7 +264,7 @@ export function Confirmar({
           <Parrafo tinta={semaforo.amarillo.texto}>
             {faltan === 1 ? 'Todavía falta 1 dato o documento.' : `Todavía faltan ${faltan} datos o documentos.`} Podés redactar igual: lo que haga falta queda marcado para completar.
           </Parrafo>
-          <Enlace texto="Ver qué falta" onPress={onVerLoQueFalta} />
+          <BotonSuave texto="Ver qué falta" onPress={onVerLoQueFalta} />
         </Caja>
       ) : null}
     </>

@@ -1,8 +1,11 @@
 // «Qué hacer» del tablero: qué paso va destacado arriba y en qué grupo queda
 // cada uno. El análisis dice para cuándo es cada paso; las fechas las calcula
 // el motor de plazos con su norma y, si están encima, mandan sobre el análisis.
+import { tiposDeDemanda, type DelCaso } from '../../supabase/functions/_shared/tipos-de-demanda';
+
 import { calcularPlazo, NOMBRE_TIPO_DIAS, type TipoDias } from './plazos';
 import { pasosDeEstrategia, type PasoEstrategia } from './redaccion';
+import { normaDelFondo, plazosDeFondoDe, textoDeFondo } from './plazo-de-fondo';
 import { plazoCortoPorConfirmar, plazoDelProblema } from './plazo-problema';
 import type { Cuando, OpcionDePaso, Problema } from './tipos';
 
@@ -10,6 +13,8 @@ import type { Cuando, OpcionDePaso, Problema } from './tipos';
 export type FechaLimite = {
   fecha: string;
   vencida: boolean;
+  /** Qué plazo es: el reclamo o el acto al que corresponde. */
+  para: string;
   origen: string;
   /** Falta controlarla con la notificación o con la oficina. */
   porConfirmar: boolean;
@@ -19,11 +24,33 @@ export type FechaLimite = {
 
 type ConPlazo = Pick<Problema, 'plazo_sugerido'>;
 
+/** El vencimiento de cada plazo de fondo del cliente: el más prudente, con las otras fechas posibles en el origen. */
+function fechasDeFondo(p: ConPlazo, hoy: string): FechaLimite[] {
+  return plazosDeFondoDe(p).flatMap((f) => {
+    const t = textoDeFondo(f, hoy);
+    if (f.corre_para === 'contraria' || !t.alerta) return [];
+    return [{
+      ...t.alerta,
+      para: t.titulo,
+      origen: [`${t.titulo}.`, t.detalle, ...t.versiones, `Son ${t.norma}`].join(' '),
+      porConfirmar: t.versiones.length > 0 || f.vencimientos[0].dudosa,
+      regla: null,
+    }];
+  });
+}
+
+/** Todas las fechas que corren para el cliente, las procesales y las de fondo. Primero las que no vencieron. */
+export function fechasLimite(p: ConPlazo, hoy: string): FechaLimite[] {
+  return enOrden([...fechasProcesales(p, hoy), ...fechasDeFondo(p, hoy)]);
+}
+
+const enOrden = (fechas: FechaLimite[]) => fechas.sort((a, b) => Number(a.vencida) - Number(b.vencida) || a.fecha.localeCompare(b.fecha));
+
 /**
- * Las fechas que corren para el cliente: la de la norma y, si es otra, la que
+ * Las fechas del plazo procesal: la de la norma y, si es otra, la que
  * indicó la notificación. Primero las que todavía no vencieron.
  */
-export function fechasLimite(p: ConPlazo, hoy: string): FechaLimite[] {
+export function fechasProcesales(p: ConPlazo, hoy: string): FechaLimite[] {
   const pl = plazoDelProblema(p);
   // Lo que tiene que resolver la Administración no es un vencimiento del abogado.
   if (!pl?.resultado || pl.regla.obligado) return [];
@@ -33,7 +60,8 @@ export function fechasLimite(p: ConPlazo, hoy: string): FechaLimite[] {
     {
       fecha: resultado.vencimiento,
       vencida: resultado.vencimiento < hoy,
-      origen: `${regla.dias} ${NOMBRE_TIPO_DIAS[regla.tipoDias]}, según la norma: ${regla.fuente.norma}.${corto ? ' Vale solo si la notificación no indicó los recursos.' : ''}`,
+      para: regla.titulo,
+      origen: `${regla.titulo}: ${regla.dias} ${NOMBRE_TIPO_DIAS[regla.tipoDias]}, según la norma: ${regla.fuente.norma}.${corto ? ' Vale solo si la notificación no indicó los recursos.' : ''}`,
       porConfirmar: !!corto,
       regla: { dias: regla.dias, tipoDias: regla.tipoDias, norma: regla.fuente.norma },
     },
@@ -42,7 +70,8 @@ export function fechasLimite(p: ConPlazo, hoy: string): FechaLimite[] {
     fechas.push({
       fecha: corto.vencimiento,
       vencida: corto.vencimiento < hoy,
-      origen: `${corto.regla.dias} ${NOMBRE_TIPO_DIAS[corto.regla.tipoDias]}, si la notificación indicó los recursos: ${corto.regla.fuente.norma}. Por confirmar con la cédula.`,
+      para: corto.regla.titulo,
+      origen: `${corto.regla.titulo}: ${corto.regla.dias} ${NOMBRE_TIPO_DIAS[corto.regla.tipoDias]}, si la notificación indicó los recursos: ${corto.regla.fuente.norma}. Por confirmar con la cédula.`,
       porConfirmar: true,
       regla: { dias: corto.regla.dias, tipoDias: corto.regla.tipoDias, norma: corto.regla.fuente.norma },
     });
@@ -53,12 +82,13 @@ export function fechasLimite(p: ConPlazo, hoy: string): FechaLimite[] {
     fechas.push({
       fecha: vencimiento,
       vencida: vencimiento < hoy,
-      origen: `${dias} días, según la notificación, contados como hábiles. Por confirmar con la oficina.`,
+      para: regla.titulo,
+      origen: `${regla.titulo}: ${dias} días, según la notificación, contados como hábiles. Por confirmar con la oficina.`,
       porConfirmar: true,
       regla: null,
     });
   }
-  return fechas.sort((a, b) => Number(a.vencida) - Number(b.vencida) || a.fecha.localeCompare(b.fecha));
+  return enOrden(fechas);
 }
 
 /** La fecha que manda entre varios problemas: la más próxima sin vencer o, si no queda ninguna, la última que venció. */
@@ -106,7 +136,7 @@ function pasosVisibles(p: Pick<Problema, 'estrategia' | 'decisiones'>): PasoAMos
 export function ordenarQueHacer(p: Pick<Problema, 'estrategia' | 'decisiones' | 'plazo_sugerido'>, hoy: string): QueHacer {
   const pasos = pasosVisibles(p);
   if (!pasos.some((x) => x.cuando)) return { primero: null, grupos: [], sinOrden: pasos };
-  const urgePlazo = apremia(fechasLimite(p, hoy), hoy);
+  const urgePlazo = apremia(fechasProcesales(p, hoy), hoy);
   const cuando = (x: PasoAMostrar): Cuando => (x.vence && urgePlazo ? 'ya' : (x.cuando ?? 'proximos'));
   const ya = pasos.filter((x) => cuando(x) === 'ya');
   const primero = ya.find((x) => x.vence) ?? ya[0] ?? null;
@@ -139,25 +169,40 @@ export function loQueSigue(x: PasoAMostrar): { paso: string; detalle: string | n
 }
 
 /**
- * El escrito que toca redactar ahora, con el paso que lo pide: el primero de
- * «Qué hacer» que termina en uno. Null si antes hay que elegir entre opciones.
+ * El escrito que toca redactar ahora, con el paso que lo pide: el que el análisis
+ * sugirió como principal o, si un plazo apremia o no figura, el primero de «Qué
+ * hacer» que termina en uno. Null si antes hay que elegir entre opciones.
  */
 export function escritoQueSigue(
-  p: Pick<Problema, 'estrategia' | 'decisiones' | 'plazo_sugerido'>,
+  p: Pick<Problema, 'estrategia' | 'decisiones' | 'plazo_sugerido'> & DelCaso & { escrito_sugerido?: string | null },
   hoy: string,
 ): { escrito: string; paso: string } | null {
-  for (const { paso: x } of pasosEnOrden(ordenarQueHacer(p, hoy))) {
-    if (x.opciones.length > 0 && !x.elegida) return null;
-    const { escrito, paso } = loQueSigue(x);
-    if (escrito) return { escrito, paso };
+  const pasos = pasosEnOrden(ordenarQueHacer(p, hoy));
+  // Un recurso administrativo no frena el daño que se quiere evitar: en un amparo, lo que va al juez se resuelve primero.
+  const alJuez = tiposDeDemanda(p).includes('amparo') ? pasos.find(({ paso: x, cuando }) => cuando !== 'despues' && (loQueSigue(x).escrito === 'demanda' || (!x.elegida && x.opciones.some((o) => o.escrito === 'demanda')))) : undefined;
+  if (alJuez) {
+    const { escrito, paso } = loQueSigue(alJuez.paso);
+    return escrito && (alJuez.paso.elegida || !alJuez.paso.opciones.length) ? { escrito, paso } : null;
   }
-  return null;
+  let primero: { escrito: string; paso: string } | null = null;
+  for (const { paso: x, cuando } of pasos) {
+    if (x.opciones.length > 0 && !x.elegida) break;
+    const { escrito, paso } = loQueSigue(x);
+    if (!escrito) continue;
+    // El sugerido trae el id del modelo: «carta-documento-intimacion» es una «carta-documento».
+    const principal = cuando !== 'despues' && !!p.escrito_sugerido?.startsWith(escrito);
+    if (principal || x.vence) return { escrito, paso };
+    primero ??= { escrito, paso };
+  }
+  return primero;
 }
 
 export type ParaAgendar = {
   titulo: string;
   fecha: string;
-  calculado: { plazo_dias: number; tipo_dias: TipoDias; norma: string } | null;
+  /** Los plazos de meses no llevan días: se guardan con su norma y desde cuándo corren. */
+  calculado: { plazo_dias: number | null; tipo_dias: TipoDias | null; norma: string } | null;
+  cuenta_desde?: string;
 };
 
 /** Va al final del título de lo que se agendó solo, si falta controlar la fecha. */
@@ -187,7 +232,7 @@ export function plazoParaAgendar(
   agendados: Agendado[],
   hoy: string,
 ): ParaAgendar | 'ya-esta' | null {
-  const limite = fechasLimite(p, hoy).find((f) => !f.vencida);
+  const limite = fechasProcesales(p, hoy).find((f) => !f.vencida);
   if (!limite) return null;
   const x = pasosVisibles(p).find((y) => y.vence);
   if (x && yaAgendado(agendados.map((v) => v.titulo), x)) return 'ya-esta';
@@ -201,6 +246,26 @@ export function plazoParaAgendar(
 }
 
 /**
+ * Los vencimientos de fondo que se agendan solos, uno por plazo: la fecha más
+ * prudente que no haya pasado. Van con su propio título, porque no siempre hay
+ * un paso que los cumpla, y se saltean los que el caso ya tiene.
+ */
+export function fondoParaAgendar(p: ConPlazo, agendados: Agendado[], hoy: string): ParaAgendar[] {
+  return plazosDeFondoDe(p).flatMap((f) => {
+    const v = f.vencimientos.find((x) => x.vence >= hoy);
+    if (f.corre_para === 'contraria' || !v) return [];
+    const titulo = `Vence el plazo para ${f.regla.reclamo}`;
+    if (agendados.some((a) => tituloSinAclaracion(a.titulo) === titulo)) return [];
+    return [{
+      titulo: `${titulo}${v.dudosa || f.vencimientos.length > 1 ? POR_CONFIRMAR : ''}`,
+      fecha: v.vence,
+      calculado: { plazo_dias: null, tipo_dias: null, norma: normaDelFondo(f) },
+      cuenta_desde: v.fecha,
+    }];
+  });
+}
+
+/**
  * Lo que se guarda al pasar un paso a «Tareas y plazos». Con una fecha límite
  * por venir, el paso vence ese día. Si ya vencieron todas, el que cumple el
  * plazo queda con la última que venció, la misma del encabezado: nunca con la
@@ -208,7 +273,7 @@ export function plazoParaAgendar(
  * `fecha: null` y va como tarea. Lleva la norma solo el paso que cumple el plazo.
  */
 export function paraAgendar(x: PasoAMostrar, p: ConPlazo, hoy: string): ParaAgendar | { titulo: string; fecha: null } {
-  const fechas = fechasLimite(p, hoy);
+  const fechas = fechasProcesales(p, hoy);
   const f = fechas.find((y) => !y.vencida) ?? (x.vence ? fechas.at(-1) : undefined);
   const titulo = loQueSigue(x).paso;
   if (!f) return { titulo, fecha: null };

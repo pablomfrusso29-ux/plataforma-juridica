@@ -217,7 +217,7 @@ function Invitar({
           <TextoSuave chico>vence el {new Date(i.vence).toLocaleDateString('es-AR')}</TextoSuave>
           <Boton
             titulo="Compartir"
-            variante="texto"
+            variante="suave"
             chico
             onPress={() => hacer(() => compartir(mensajeDeInvitacion(estudio.nombre, i.codigo)))}
           />

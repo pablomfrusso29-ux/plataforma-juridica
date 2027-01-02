@@ -214,7 +214,7 @@ function FilaArgumento({
         <Boton
           titulo="Dejar así"
           accesible={`Dejar así el ${nombre === 'titulo' ? 'título' : 'fundamento'} del argumento ${n}`}
-          variante="texto"
+          variante="suave"
           chico
           onPress={() => acciones.onAprobar(a.id, sugeridos.filter((x) => x !== nombre))}
         />
@@ -227,7 +227,7 @@ function FilaArgumento({
         {suyas.map((f) => (
           <FuenteEnArgumento key={f.id} f={f} papel={papel} onPress={() => acciones.onVer(f)} />
         ))}
-        {suyas.length === 0 ? <Boton titulo="Buscar una fuente" variante="texto" chico onPress={acciones.onBuscarFuente} /> : null}
+        {suyas.length === 0 ? <Boton titulo="Buscar una fuente" variante="suave" chico onPress={acciones.onBuscarFuente} /> : null}
       </>
     );
   };
@@ -368,7 +368,7 @@ export function ElegirArgumento({
                 <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, color: color.texto }}>{nombre}</Text>
                   {suya ? (
-                    <Boton titulo="Quitar" variante="texto" chico deshabilitado={ocupado} onPress={() => hacer(() => onQuitar(a.id))} />
+                    <Boton titulo="Quitar" variante="suave" chico deshabilitado={ocupado} onPress={() => hacer(() => onQuitar(a.id))} />
                   ) : (
                     <Boton titulo="Agregar" variante="secundario" chico deshabilitado={ocupado} onPress={() => hacer(() => onAgregar(a.id, papel, ''))} />
                   )}
@@ -394,7 +394,7 @@ export function ElegirArgumento({
           deshabilitado={!titulo.trim()}
           onPress={() => hacer(() => onAgregar(null, papel, titulo.trim()))}
         />
-        <Boton titulo="Cerrar" variante="texto" chico onPress={onCerrar} />
+        <Boton titulo="Cerrar" variante="suave" chico onPress={onCerrar} />
       </View>
     </View>
   );

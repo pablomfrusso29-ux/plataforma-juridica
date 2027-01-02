@@ -7,9 +7,6 @@ import { useSyncExternalStore } from 'react';
 import { calcularSaldo, hayQueAvisar, INICIO_CONTADOR, planDe, PLANES, type Compra, type Gasto, type IdPlan, type Saldo, type UsoIA } from './saldoIA';
 import { supabase } from './supabase';
 
-/** Solo en la copia de prueba, hasta que se decidan los precios. */
-export const CON_CREDITOS = !!process.env.EXPO_PUBLIC_COPIA;
-
 type Prueba = { plan: IdPlan; compras: Compra[]; desde: string; soloSiQuedanPocos: boolean };
 const PRUEBA_INICIAL: Prueba = { plan: 'profesional', compras: [], desde: INICIO_CONTADOR, soloSiQuedanPocos: false };
 
@@ -68,7 +65,7 @@ const saldoDe = (usos: UsoIA[], p: Prueba) => calcularSaldo({ usos, compras: p.c
 let pedido = 0;
 /** Vuelve a leer lo gastado. Si falla, queda lo último que se supo. */
 export async function refrescarSaldo(userId: string | null = estado.userId): Promise<void> {
-  if (!CON_CREDITOS || !userId) return;
+  if (!userId) return;
   const este = ++pedido;
   // Con otra cuenta no se muestra ni un momento el saldo de la anterior.
   if (estado.userId !== userId) poner({ ...VACIO, userId, prueba: await leerPrueba(userId) });
@@ -96,7 +93,7 @@ export const empezarDeNuevo = () => cambiarPrueba({ compras: [], desde: new Date
  * si hace falta. Si no se sabe el saldo, no frena el trabajo.
  */
 export async function confirmarGasto(gasto: Gasto): Promise<boolean> {
-  if (!CON_CREDITOS || !estado.saldo) return true;
+  if (!estado.saldo) return true;
   await refrescarSaldo();
   const { saldo, prueba } = estado;
   if (!saldo || !hayQueAvisar(saldo, gasto, prueba.soloSiQuedanPocos)) return true;

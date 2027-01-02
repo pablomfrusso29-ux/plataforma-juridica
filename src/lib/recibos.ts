@@ -2,6 +2,7 @@
 // recibo es una constancia: la factura se emite en ARCA y la app no la hace.
 import { formatoCorto } from './fechas';
 import { formatoMonto, type Cobro } from './honorarios';
+import { soloMatricula } from './matricula';
 
 const HASTA_29 =
   'cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciséis diecisiete dieciocho diecinueve veinte veintiuno veintidós veintitrés veinticuatro veinticinco veintiséis veintisiete veintiocho veintinueve'.split(' ');
@@ -69,7 +70,7 @@ export function reciboHtml(d: DatosDelRecibo): string {
     ['Medio de pago', cobro.medio?.trim() ?? ''],
     ['Fecha del pago', formatoCorto(cobro.fecha)],
   ].filter(([, v]) => v);
-  const datos = [abogado.matricula && `Matrícula ${abogado.matricula}`, abogado.domicilio_constituido].filter(Boolean).join(' · ');
+  const datos = [abogado.matricula && `Matrícula ${soloMatricula(abogado.matricula)}`, abogado.domicilio_constituido].filter(Boolean).join(' · ');
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${esc(tituloDelRecibo(d))}</title>
 <style>@page{size:A4;margin:2cm}body{font-family:Arial,sans-serif;font-size:12pt;line-height:1.5;color:#0f172a}
 header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1e3a8a;padding-bottom:12pt;margin-bottom:18pt}

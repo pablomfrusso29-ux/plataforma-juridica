@@ -1,5 +1,5 @@
-// «Lo que te mandó»: los audios, las fotos, los PDF y el mensaje del cliente. La
-// app los lee y en la pantalla siguiente propone qué pide.
+// «Lo que te mandó»: los audios, las fotos, los PDF, los Word y el mensaje del
+// cliente. La app los lee y en la pantalla siguiente propone qué pide.
 import * as DocumentPicker from 'expo-document-picker';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -11,7 +11,7 @@ import { color } from '@/components/tema';
 import { Aviso, Boton, Campo, Casilla, estilos, Pantalla, TextoSuave } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { tomarCompartidos } from '@/lib/compartido';
-import { cargarLoQueMando, clasificarArchivo, type ArchivoDelCliente } from '@/lib/contratos';
+import { cargarLoQueMando, clasificarArchivo, TIPOS_DE_PAPEL, type ArchivoDelCliente } from '@/lib/contratos';
 import { GASTOS } from '@/lib/saldoIA';
 import { confirmarGasto } from '@/lib/useSaldoIA';
 
@@ -39,7 +39,7 @@ export default function LoQueMando() {
   async function elegir(clase: 'audio' | 'papel') {
     // Los audios van sin filtro: Safari deja grisados los de WhatsApp. Las fotos
     // van con su formato: así el iPhone las pasa a JPG.
-    const r = await DocumentPicker.getDocumentAsync({ type: clase === 'audio' ? '*/*' : ['application/pdf', 'image/jpeg', 'image/png'], copyToCacheDirectory: true, multiple: true });
+    const r = await DocumentPicker.getDocumentAsync({ type: clase === 'audio' ? '*/*' : TIPOS_DE_PAPEL, copyToCacheDirectory: true, multiple: true });
     if (r.canceled) return;
     const { buenos, malos } = separar(r.assets);
     setArchivos((antes) => [...antes, ...buenos]);
@@ -76,7 +76,7 @@ export default function LoQueMando() {
   const titulo = contrato ? 'Revisar un contrato' : 'Lo que te mandó';
   const hay = archivos.length > 0 || (!contrato && !!mensaje.trim());
   return (
-    <Pantalla arriba={false} titulo={titulo} detalle={<TextoSuave>{contrato ? 'Cargá el contrato en PDF o en fotos, una por hoja y en orden.' : 'Cargá todo junto: la app lo lee y te dice qué pide.'}</TextoSuave>}>
+    <Pantalla arriba={false} titulo={titulo} detalle={<TextoSuave>{contrato ? 'Cargá el contrato en PDF, en Word o en fotos, una por hoja y en orden.' : 'Cargá todo junto: la app lo lee y te dice qué pide.'}</TextoSuave>}>
       <Stack.Screen options={{ title: titulo }} />
       <Seccion titulo={contrato ? 'El contrato' : 'Archivos'}>
         {archivos.map((a, i) => (
@@ -84,12 +84,12 @@ export default function LoQueMando() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Icono nombre={a.clase === 'audio' ? 'microfono' : 'documento'} tam={20} tinta={color.primario} />
               <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, color: color.texto }}>{a.nombre}</Text>
-              <Boton titulo="Sacar" accesible={`Sacar ${a.nombre}`} variante="texto" chico deshabilitado={!!subiendo} onPress={() => setArchivos(archivos.filter((x) => x !== a))} />
+              <Boton titulo="Sacar" accesible={`Sacar ${a.nombre}`} variante="suave" chico deshabilitado={!!subiendo} onPress={() => setArchivos(archivos.filter((x) => x !== a))} />
             </View>
           </Item>
         ))}
         <View style={estilos.fila}>
-          <Boton titulo={contrato ? 'Elegir PDF o fotos' : 'PDF o fotos'} icono="documento" variante="secundario" chico deshabilitado={!!subiendo} onPress={() => elegir('papel')} />
+          <Boton titulo={contrato ? 'Elegir PDF, Word o fotos' : 'PDF, Word o fotos'} icono="documento" variante="secundario" chico deshabilitado={!!subiendo} onPress={() => elegir('papel')} />
           <Boton titulo={contrato ? 'Sumar un audio' : 'Audio'} icono="microfono" variante="secundario" chico deshabilitado={!!subiendo} onPress={() => elegir('audio')} />
         </View>
         {hayAudio ? <Casilla marcada={consiente} onCambio={setConsiente} texto="El cliente autorizó que su audio se procese con un servicio externo de transcripción." /> : null}

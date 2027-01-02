@@ -14,7 +14,7 @@ async function compartir(uri: string, mimeType: string, uti: string) {
   await Sharing.shareAsync(uri, { mimeType, UTI: uti, dialogTitle: 'Guardar o enviar el escrito' });
 }
 
-export const descargarWord = (titulo: string, sumilla: string, cuerpo: string) => descargarDocumento(titulo, documentoWord(sumilla, cuerpo));
+export const descargarWord = (titulo: string, sumilla: string, cuerpo: string, alPie = false) => descargarDocumento(titulo, documentoWord(sumilla, cuerpo, alPie));
 
 export async function descargarDocumento(titulo: string, documento: Document): Promise<void> {
   const base64 = await Packer.toBase64String(documento);
@@ -30,7 +30,7 @@ export async function descargarDocumento(titulo: string, documento: Document): P
 }
 
 export async function descargarPdf(titulo: string, sumilla: string, cuerpo: string): Promise<void> {
-  const { uri } = await Print.printToFileAsync({ html: escritoHtml(sumilla, cuerpo) });
+  const { uri } = await Print.printToFileAsync({ html: escritoHtml(sumilla, cuerpo, titulo) });
   const destino = new File(Paths.cache, nombreArchivo(titulo, 'pdf'));
   if (destino.exists) destino.delete();
   await new File(uri).move(destino);

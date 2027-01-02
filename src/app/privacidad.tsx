@@ -25,7 +25,8 @@ const SECCIONES: SeccionLegal[] = [
       'De la cuenta: correo electrónico, nombre, matrícula, domicilios y provincia que cargue el abogado, y cuánto usó la inteligencia artificial.',
       'Del trabajo del abogado: clientes, consultas, casos, expedientes, partes, movimientos, vencimientos, notas, escritos, honorarios y archivos que el propio abogado carga. Pueden incluir datos sensibles, como los de salud, si el caso los tiene.',
       'De las entrevistas: el audio que sube el abogado, con la constancia del consentimiento del cliente, su transcripción y el resumen. El audio puede borrarse después de transcribirlo.',
-      'Las cédulas que se suben para calcular un plazo no se guardan: se leen y se descartan. Los PDF que se suben al historial de un expediente también se leen, y quedan guardados como adjuntos si el abogado confirma el movimiento.',
+      'Las cédulas que se suben para calcular un plazo no se guardan: se leen y se descartan. Los PDF que se suben al historial de un expediente también se leen, y quedan guardados como adjuntos si el abogado confirma el movimiento. Los PDF de fallos y normas que se suben a «Mis fuentes» se leen con IA y quedan guardados: los ve solo la cuenta que los subió.',
+      'De las fallas de la app: qué pantalla o servicio falló, cuándo, en qué tipo de dispositivo y en qué cuenta pasó, para poder arreglarlo. Antes de guardarlo se quitan nombres entre comillas, correos, enlaces y números.',
     ],
   },
   {
@@ -79,7 +80,7 @@ export default function Privacidad() {
   return (
     <TextoLegal
       titulo="Política de privacidad"
-      resumen="Qué datos guarda la plataforma jurídica, para qué, dónde están y cómo ejercer tus derechos según la Ley 25.326 de protección de los datos personales."
+      resumen="Qué datos guarda A Término, para qué, dónde están y cómo ejercer tus derechos según la Ley 25.326 de protección de los datos personales."
       secciones={SECCIONES}
       enlaces={[
         { texto: 'Texto de la Ley 25.326 en InfoLEG', href: LEY },

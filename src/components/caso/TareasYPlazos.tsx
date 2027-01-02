@@ -92,7 +92,7 @@ function FormTarea({ onAgregar }: { onAgregar: (titulo: string) => Promise<void>
                 cerrar();
               }}
             />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
+            <Boton titulo="Cancelar" variante="suave" chico onPress={cerrar} />
           </View>
         </>
       )}

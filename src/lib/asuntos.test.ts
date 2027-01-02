@@ -189,3 +189,14 @@ test('los números de arriba: abonos, vías, saldos por moneda y lo cobrado en e
   assert.deepEqual(quedan({ tipo: 'abonado', cobro: 'al_dia' }), ['A1']);
   assert.deepEqual(filtrarClientes(l, '', 'puntuales').map((x) => x.cliente.nombre), ['C']);
 });
+
+test('dos casos con títulos parecidos dicen cuándo se empezaron y si tienen escritos', () => {
+  const a = consulta([problema({ caso_id: null, estado: 'propuesto', problema_escritos: [{ presentado_el: null }, { presentado_el: null }] })], { id: 'a', titulo: 'Cuota alimentaria para el hijo; compensación por la convivencia', created_at: '2026-12-20T15:30:00Z' });
+  const b = consulta([], { id: 'b', titulo: 'Cuota alimentaria del hijo y compensación económica', created_at: '2026-12-21T12:00:00Z' });
+  const c = consulta([], { id: 'c', titulo: 'Despido sin causa' });
+  const de = (id: string, qs: ConsultaDeLista[]) => asuntosDelCliente(cliente('A', [], qs), HOY).find((x) => x.clave === `q-${id}`)!.seDistingue;
+  assert.match(de('a', [a, b, c])!, /^Empezado el 20\/12\/2026 a las \d\d:30 · 2 escritos$/);
+  assert.match(de('b', [a, b, c])!, /sin escritos$/);
+  assert.equal(de('c', [a, b, c]), undefined);
+  assert.equal(de('a', [a, c]), undefined);
+});

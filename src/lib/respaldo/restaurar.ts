@@ -35,7 +35,7 @@ commit;
 
 export function instructivo(c: Pick<Contenido, 'creado' | 'tablas' | 'archivos' | 'faltantes' | 'avisos'>): string {
   const problemas = [...c.avisos, ...c.faltantes.map((f) => `No se pudo bajar: ${f}`)];
-  return `RESPALDO DE LA PLATAFORMA JURÍDICA
+  return `RESPALDO DE A TÉRMINO
 Hecho el ${c.creado}
 
 Este archivo contiene datos de clientes protegidos por el secreto profesional.

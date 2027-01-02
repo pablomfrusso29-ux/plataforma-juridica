@@ -1,7 +1,13 @@
 // Qué fallos lee la IA y cuánto de cada uno. Los usa analizar-consulta.
 
 /** Un punto del caso que un fallo puede respaldar o contradecir, con cómo buscarlo. */
-export type Cuestion = { cuestion: string; expresiones: string[]; palabras: string };
+export type Cuestion = {
+  cuestion: string;
+  expresiones: string[];
+  palabras: string;
+  /** Para cuál de los reclamos del problema se busca, contando desde 1. Sin dato, el primero. */
+  reclamo?: number;
+};
 
 export type FalloHallado = {
   fallo_id: string;
@@ -20,22 +26,62 @@ export const LUGARES_DE_FALLOS = {
   /** Un fallo de afuera entra si llega a esta parte del puntaje del mejor de su cuestión. */
   minimo: 0.6,
 };
+/** «alternados»: uno de la provincia y uno de afuera por vez, para que una lista larga de un lado no deje al otro sin lugar. */
+type Lugares = typeof LUGARES_DE_FALLOS & { alternados?: boolean };
+
+/**
+ * Los topes crecen con los reclamos del problema: con lugares fijos, uno que
+ * junta tres reclamos dejaba a alguno sin fallos. Con uno solo queda como estaba.
+ * «mostrar» es el máximo de Fallos del tablero; el de la app es el más alto.
+ */
+export function topesDeFallos(reclamos: number): { cuestiones: number; leer: number; mostrar: number } {
+  if (reclamos <= 1) return { cuestiones: 8, leer: 20, mostrar: 10 };
+  if (reclamos === 2) return { cuestiones: 10, leer: 24, mostrar: 12 };
+  return { cuestiones: 12, leer: 26, mostrar: 15 };
+}
+
+/** Los reclamos del problema, sin repetir el nombre, con las voces del tesauro que dicen de qué es cada uno. */
+export function reclamosValidos(x: unknown, voces: Set<number>, maximo = 6): { nombre: string; voces: number[] }[] {
+  const vistos = new Set<string>();
+  return (Array.isArray(x) ? x : [])
+    .map((r) => ({
+      nombre: limpio(String(r?.nombre ?? '')).replace(/[;«»]/g, '').slice(0, 50).trim(),
+      voces: [...new Set((Array.isArray(r?.voces) ? r.voces : []).map(Number))].filter((n): n is number => voces.has(n as number)).slice(0, 3),
+    }))
+    .filter(({ nombre: n }) => n && !vistos.has(n.toLocaleLowerCase('es')) && !!vistos.add(n.toLocaleLowerCase('es')))
+    .slice(0, maximo);
+}
 
 const limpio = (t: string) => t.replace(/\s+/g, ' ').trim();
 
-/** Las cuestiones que sirven para buscar: con nombre y alguna expresión, sin repetir y hasta `maximo`. */
-export function cuestionesValidas(x: unknown, maximo = 8): Cuestion[] {
+/**
+ * Las cuestiones que sirven para buscar: con nombre y alguna expresión, sin
+ * repetir y hasta `maximo`. Con varios reclamos van alternadas (la primera de
+ * cada uno, después la segunda), para que el corte no caiga siempre en el último.
+ */
+export function cuestionesValidas(x: unknown, maximo = 8, reclamos = 1): Cuestion[] {
   if (!Array.isArray(x)) return [];
   const vistas = new Set<string>();
-  return x
+  const validas = x
     .flatMap((c): Cuestion[] => {
       const cuestion = limpio(String(c?.cuestion ?? ''));
       const expresiones = [...new Set(((c?.expresiones ?? []) as unknown[]).map((e) => limpio(String(e))).filter(Boolean))].slice(0, 5);
       const clave = cuestion.toLocaleLowerCase('es');
       if (!cuestion || !expresiones.length || vistas.has(clave)) return [];
       vistas.add(clave);
-      return [{ cuestion, expresiones, palabras: limpio(String(c?.palabras ?? '')) }];
+      const n = Number(c?.reclamo);
+      return [{ cuestion, expresiones, palabras: limpio(String(c?.palabras ?? '')), ...(reclamos > 1 ? { reclamo: Number.isInteger(n) && n >= 1 && n <= reclamos ? n : 1 } : {}) }];
+    });
+  const vuelta = new Map<number, number>();
+  return validas
+    .map((c) => {
+      const r = c.reclamo ?? 1;
+      const turno = reclamos > 1 ? (vuelta.get(r) ?? 0) : 0;
+      vuelta.set(r, turno + 1);
+      return { c, turno };
     })
+    .sort((a, b) => a.turno - b.turno || (reclamos > 1 ? a.c.reclamo! - b.c.reclamo! : 0))
+    .map(({ c }) => c)
     .slice(0, maximo);
 }
 
@@ -45,7 +91,7 @@ export function cuestionesValidas(x: unknown, maximo = 8): Cuestion[] {
  * entran solo si tratan el tema casi tanto como el mejor. De varios con el mismo
  * resumen (el tribunal repite su doctrina) va uno.
  */
-function enOrden<F extends FalloHallado>(filas: F[], lugares: typeof LUGARES_DE_FALLOS): F[] {
+function enOrden<F extends FalloHallado>(filas: F[], lugares: Lugares): F[] {
   const nota = (f: F) => f.puntaje ?? 0;
   const mejor = Math.max(0, ...filas.map(nota));
   const doctrinas = new Set<string>();
@@ -57,11 +103,14 @@ function enOrden<F extends FalloHallado>(filas: F[], lugares: typeof LUGARES_DE_
       return !doctrinas.has(doctrina) && !!doctrinas.add(doctrina);
     });
   const de = (grupo: F['grupo'], minimo: number) => distintas.filter((f) => f.grupo === grupo && nota(f) >= minimo);
-  return [
-    ...de('local', 0).slice(0, lugares.locales),
-    ...de('nacion', mejor * lugares.minimo).slice(0, lugares.nacion),
-    ...de('otra', mejor * lugares.minimo),
-  ];
+  const locales = de('local', 0).slice(0, lugares.locales);
+  const nacion = de('nacion', mejor * lugares.minimo).slice(0, lugares.nacion);
+  const otras = de('otra', mejor * lugares.minimo);
+  if (!lugares.alternados) return [...locales, ...nacion, ...otras];
+  const largo = Math.max(locales.length, nacion.length, otras.length);
+  return Array.from({ length: largo }, (_, i) => [locales[i], otras[i], nacion[i]])
+    .flat()
+    .filter((f): f is F => !!f);
 }
 
 /**
@@ -73,7 +122,7 @@ function enOrden<F extends FalloHallado>(filas: F[], lugares: typeof LUGARES_DE_
 export function repartirPorCuestion<F extends FalloHallado>(
   previos: string[],
   cuestiones: F[][],
-  lugares = LUGARES_DE_FALLOS,
+  lugares: Lugares = LUGARES_DE_FALLOS,
 ): { fallo: F; para: number[] }[] {
   const listas = cuestiones.map((filas) => enOrden(filas, lugares));
   const usados = new Set(previos);
@@ -94,12 +143,18 @@ export function repartirPorCuestion<F extends FalloHallado>(
 }
 
 /** De cuántos fallos se elige: la IA más barata mira el resumen y el final de cada uno. */
-export const LUGARES_PARA_REVISAR: typeof LUGARES_DE_FALLOS = { total: 64, porCuestion: 10, locales: 3, nacion: 2, minimo: 0.6 };
+export const LUGARES_PARA_REVISAR: Lugares = { total: 96, porCuestion: 12, locales: 5, nacion: 2, minimo: 0.6, alternados: true };
+
+/**
+ * De esos, los que se guardan para los que no tienen las palabras buscadas pero
+ * comparten una voz con un reclamo. Son pocos: la voz suele ser sugerida.
+ */
+export const LUGARES_POR_VOZ: Lugares = { total: 18, porCuestion: 6, locales: 3, nacion: 1, minimo: 0, alternados: true };
 
 /** Los que sirven para una cuestión, del más útil al menos útil. */
 export type Seleccion = { a_favor: string[]; en_contra: string[] };
 
-const POR_LADO = 3;
+const POR_LADO = 4;
 
 /**
  * Pasa los números que devolvió la IA a ids. Lo que no está en la lista, no es
@@ -116,6 +171,12 @@ export function seleccionValida(x: unknown, ids: string[], cuestiones: number): 
     destino.en_contra = deLaLista(c.en_contra);
   }
   return salida;
+}
+
+/** Junta lo elegido en varias listas: uno de cada una por vez, empezando por la primera. */
+export function juntarSelecciones(listas: Seleccion[][], cuestiones: number): Seleccion[] {
+  const alternar = (xs: string[][]) => Array.from({ length: Math.max(0, ...xs.map((x) => x.length)) }, (_, i) => xs.flatMap((x) => x[i] ?? [])).flat();
+  return Array.from({ length: cuestiones }, (_, i) => ({ a_favor: alternar(listas.map((l) => l[i].a_favor)), en_contra: alternar(listas.map((l) => l[i].en_contra)) }));
 }
 
 /**
@@ -144,7 +205,47 @@ export function repartirSeleccion<F extends FalloHallado>(previos: string[], fal
   }));
 }
 
+export type FalloDeReclamo = { ref: string; id: string; reclamos: string[]; lado: 'a_favor' | 'en_contra' };
+
+/** Los que la primera lectura marcó para ese lado de ese reclamo y nadie eligió. */
+export function sinElegir(reclamo: string, lado: FalloDeReclamo['lado'], leidos: FalloDeReclamo[], elegidos: Set<string>): string[] {
+  return leidos.filter((f) => f.reclamos.includes(reclamo) && f.lado === lado && !elegidos.has(f.id)).map((f) => f.ref);
+}
+
+/** La página que trata el tema: la que tiene más de las expresiones. Null si ninguna las nombra. */
+export function paginaDelTema<P extends { texto: string | null }>(paginas: P[], expresiones: string[]): P | null {
+  const patrones = expresiones.flatMap((e) => patron(e) ?? []);
+  let mejor: { p: P; nota: number } | null = null;
+  for (const p of paginas) {
+    const t = sinTildes(p.texto ?? '');
+    const veces = patrones.map((r) => [...t.matchAll(r)].length);
+    const nota = veces.filter(Boolean).length * 10 + Math.min(9, veces.reduce((a, b) => a + b, 0));
+    if (nota > (mejor?.nota ?? 0)) mejor = { p, nota };
+  }
+  return mejor?.p ?? null;
+}
+
 const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Las raíces de las palabras que dicen de qué es un reclamo o un tema: «Compensación económica» → compens, economi. */
+const raices = (t: string) => [...new Set((sinTildes(t).match(/[a-zñ]{6,}/g) ?? []).map((x) => x.slice(0, 7)))];
+
+/**
+ * Los de la provincia cuyo tema, anotado en la Biblioteca, es el del reclamo: se
+ * leen siempre, aunque la primera lectura los pase por alto. Primero los que más
+ * coinciden y los del tribunal más alto; `fallos` viene por orden de puntaje.
+ */
+export function delTemaDelReclamo(reclamo: string, fallos: { fallo_id: string; tribunal: string | null; tema: string }[], maximo = 3): string[] {
+  const suyas = raices(reclamo);
+  if (!suyas.length) return [];
+  const supremo = (t: string | null) => Number(/^(Superior Tribunal|Suprema Corte|Tribunal Superior)/.test(t ?? ''));
+  return fallos
+    .map((f) => ({ f, cuantas: suyas.filter((x) => raices(f.tema).includes(x)).length }))
+    .filter((x) => x.cuantas > 0 && x.cuantas * 2 >= suyas.length)
+    .sort((a, b) => b.cuantas - a.cuantas || supremo(b.f.tribunal) - supremo(a.f.tribunal))
+    .slice(0, maximo)
+    .map((x) => x.f.fallo_id);
+}
+
 const paraRegex = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** «contrato a plazo fijo» encuentra también «contratos a plazo fijo» y con un salto de línea en el medio. */

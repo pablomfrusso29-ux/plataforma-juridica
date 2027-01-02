@@ -21,7 +21,9 @@ import {
   NOMBRE_INSTANCIA,
   NOMBRE_PAUSA,
   NOMBRE_TIPO_PROCESO,
+  procesoParaCaducidad,
   promotor,
+  siFueraEjecucion,
   textosDeCaducidad,
   topeDePrueba,
   type Alerta,
@@ -38,7 +40,7 @@ import { opciones, type Expediente, type Movimiento, type PausaExpediente } from
 
 import { Icono } from './Icono';
 import { PreguntaImpulso } from './Movimientos';
-import { Desplegable, Enlace, Item, Seccion } from './secciones';
+import { BotonSuave, Desplegable, Enlace, Item, Seccion } from './secciones';
 import { color, radio } from './tema';
 import { Aviso, Boton, BotonBorrar, Campo, Etiqueta, Fila, Lista, Selector, Subtitulo, Tarjeta, TextoSuave, useEscritorio } from './ui';
 
@@ -68,6 +70,8 @@ export function SeccionCaducidad({
   if (!estado) return null;
   const alerta = alertaDeCaducidad(estado, hoy);
   const faltaElegir = estado.clase === 'falta' && estado.que !== 'inicio';
+  const proceso = procesoParaCaducidad(exp);
+  const ejecucion = siFueraEjecucion({ ...exp, jurisdiccion, movimientos, pausas }, estado);
   const sinConfirmar = estado.clase === 'corre' || estado.clase === 'falta' ? estado.sinConfirmar : [];
 
   return (
@@ -75,7 +79,7 @@ export function SeccionCaducidad({
       sobre="Régimen procesal"
       titulo="Caducidad por inactividad"
       urgente={alerta?.urgente}
-      accion={editando || faltaElegir ? null : <Boton titulo="Cambiar" accesible="Cambiar los datos del proceso" variante="texto" chico onPress={() => setEditando(true)} />}>
+      accion={editando || faltaElegir ? null : <Boton titulo="Cambiar" accesible="Cambiar los datos del proceso" variante="suave" chico onPress={() => setEditando(true)} />}>
       {editando || faltaElegir ? (
         <FormProceso
           exp={exp}
@@ -88,6 +92,21 @@ export function SeccionCaducidad({
       ) : (
         <>
           <Estado estado={estado} alerta={alerta} hoy={hoy} jurisdiccion={jurisdiccion} />
+          {ejecucion ? (
+            <PreguntaEjecucion {...ejecucion} onConfirmar={() => accion(() => actualizarExpediente(exp.id, { ejecucion_sentencia: true }))} />
+          ) : null}
+          {exp.ejecucion_sentencia ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+              <TextoSuave chico>Confirmaste que es una ejecución de sentencia.</TextoSuave>
+              <Boton
+                titulo="Deshacer"
+                accesible="Deshacer: no es una ejecución de sentencia"
+                variante="suave"
+                chico
+                onPress={() => accion(() => actualizarExpediente(exp.id, { ejecucion_sentencia: false }))}
+              />
+            </View>
+          ) : null}
           {sinConfirmar.map((m) => (
             <Item key={m.id}>
               <Text style={{ fontSize: 14, fontWeight: '500', color: color.texto }}>{m.titulo}</Text>
@@ -101,12 +120,12 @@ export function SeccionCaducidad({
             </TextoSuave>
           ) : null}
           {estado.clase === 'corre' ? <Escritos estado={estado} hoy={hoy} irAlEscrito={irAlEscrito} /> : null}
-          {estado.clase !== 'confirmar' ? <PruebaAdmitida exp={exp} jurisdiccion={jurisdiccion} accion={accion} /> : null}
+          {estado.clase !== 'confirmar' && !exp.ejecucion_sentencia ? <PruebaAdmitida exp={exp} jurisdiccion={jurisdiccion} accion={accion} /> : null}
           {estado.clase !== 'no_corre' && estado.clase !== 'confirmar' ? <Pausas exp={exp} jurisdiccion={jurisdiccion} pausas={pausas} accion={accion} /> : null}
           <View style={{ borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 6 }}>
             <TextoSuave chico>
               {[
-                exp.tipo_proceso && NOMBRE_TIPO_PROCESO[exp.tipo_proceso],
+                proceso && NOMBRE_TIPO_PROCESO[proceso],
                 exp.instancia !== 'primera' && NOMBRE_INSTANCIA[exp.instancia],
                 estado.clase !== 'no_corre' && (promotor(exp) === 'cliente' ? 'Lo impulsa tu cliente' : 'Lo impulsa la otra parte'),
               ]
@@ -117,6 +136,35 @@ export function SeccionCaducidad({
         </>
       )}
     </Seccion>
+  );
+}
+
+/** Algunos tribunales caratulan «ejecutivo» lo que es una ejecución de sentencia: lo confirma el abogado. */
+function PreguntaEjecucion({ motivo, fuente, onConfirmar }: { motivo: string; fuente: Fuente; onConfirmar: () => Promise<void> }) {
+  const [ocupado, setOcupado] = useState(false);
+  return (
+    <Item>
+      <Text style={{ fontSize: 14, fontWeight: '600', color: color.texto }}>¿Es ejecución de sentencia?</Text>
+      <TextoSuave chico>Confirmalo aunque la carátula diga otra cosa. {motivo}</TextoSuave>
+      <Norma fuente={fuente} />
+      <View style={{ flexDirection: 'row' }}>
+        <Boton
+          titulo="Sí, confirmar"
+          accesible="Sí, confirmar que es una ejecución de sentencia"
+          variante="secundario"
+          chico
+          cargando={ocupado}
+          onPress={async () => {
+            setOcupado(true);
+            try {
+              await onConfirmar();
+            } finally {
+              setOcupado(false);
+            }
+          }}
+        />
+      </View>
+    </Item>
   );
 }
 
@@ -255,11 +303,11 @@ export function FormProceso({
   onGuardar,
   onCancelar,
 }: {
-  exp: Pick<Expediente, 'tipo_proceso' | 'instancia' | 'promovio' | 'rol_cliente'>;
-  onGuardar: (d: { tipo_proceso: TipoProceso; instancia: Instancia; promovio: Promotor }) => Promise<void>;
+  exp: Pick<Expediente, 'tipo_proceso' | 'ejecucion_sentencia' | 'instancia' | 'promovio' | 'rol_cliente'>;
+  onGuardar: (d: { tipo_proceso: TipoProceso | null; ejecucion_sentencia?: boolean; instancia: Instancia; promovio: Promotor }) => Promise<void>;
   onCancelar?: () => void;
 }) {
-  const [tipo, setTipo] = useState<TipoProceso | null>(exp.tipo_proceso);
+  const [tipo, setTipo] = useState<TipoProceso | null>(procesoParaCaducidad(exp));
   const [instancia, setInstancia] = useState<Instancia>(exp.instancia);
   const [promovio, setPromovio] = useState<Promotor | null>(promotor(exp));
   const [error, setError] = useState<string | null>(null);
@@ -298,11 +346,18 @@ export function FormProceso({
             if (!promovio) return setError('Elegí quién lo inició.');
             setError(null);
             setGuardando(true);
-            await onGuardar({ tipo_proceso: tipo, instancia, promovio });
+            // Con la ejecución confirmada se conserva el tipo original, por si se deshace; otro tipo la deja sin efecto.
+            const sigue = exp.ejecucion_sentencia && tipo === 'ejecucion_sentencia';
+            await onGuardar({
+              tipo_proceso: sigue ? exp.tipo_proceso : tipo,
+              ...(exp.ejecucion_sentencia && !sigue ? { ejecucion_sentencia: false } : {}),
+              instancia,
+              promovio,
+            });
             setGuardando(false);
           }}
         />
-        {onCancelar ? <Boton titulo="Cancelar" variante="texto" chico onPress={onCancelar} /> : null}
+        {onCancelar ? <Boton titulo="Cancelar" variante="suave" chico onPress={onCancelar} /> : null}
       </View>
     </View>
   );
@@ -317,7 +372,7 @@ function PruebaAdmitida({ exp, jurisdiccion, accion }: { exp: Expediente; jurisd
     return (
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
         <TextoSuave chico>Prueba admitida o puro derecho: {formatoCorto(exp.prueba_admitida_el)}.</TextoSuave>
-        <Boton titulo="Quitar la fecha" variante="texto" chico onPress={() => accion(() => actualizarExpediente(exp.id, { prueba_admitida_el: null }))} />
+        <Boton titulo="Quitar la fecha" variante="suave" chico onPress={() => accion(() => actualizarExpediente(exp.id, { prueba_admitida_el: null }))} />
       </View>
     );
   }
@@ -338,7 +393,7 @@ function PruebaAdmitida({ exp, jurisdiccion, accion }: { exp: Expediente; jurisd
                 accion(() => actualizarExpediente(exp.id, { prueba_admitida_el: iso }));
               }}
             />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
+            <Boton titulo="Cancelar" variante="suave" chico onPress={cerrar} />
           </View>
         </>
       )}
@@ -389,7 +444,7 @@ function Reanudar({ pausa, accion }: { pausa: PausaExpediente; accion: Accion })
                 accion(() => terminarPausa(pausa.id, iso));
               }}
             />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
+            <Boton titulo="Cancelar" variante="suave" chico onPress={cerrar} />
           </View>
         </>
       )}
@@ -435,7 +490,7 @@ function FormPausa({ jurisdiccion, onAgregar }: { jurisdiccion: JurisdiccionConP
                 cerrar();
               }}
             />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
+            <Boton titulo="Cancelar" variante="suave" chico onPress={cerrar} />
           </View>
         </>
       )}
@@ -552,7 +607,7 @@ export function AlertasDelCaso({ lista }: { lista: JuicioConCaducidad[] }) {
         <TextoSuave>{a.detalle}</TextoSuave>
         <TextoSuave chico>{referencia(j)}</TextoSuave>
       </View>
-      <Enlace texto="Ver el expediente" onPress={() => abrirJuicio(j)} />
+      <BotonSuave texto="Ver el expediente" onPress={() => abrirJuicio(j)} />
     </Seccion>
   ));
 }

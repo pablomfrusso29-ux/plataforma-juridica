@@ -2,9 +2,10 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 
+import { Logo } from '@/components/Marca';
 import { SelectorJurisdiccion } from '@/components/SelectorJurisdiccion';
 import { color } from '@/components/tema';
-import { Aviso, Boton, Campo, Casilla, Pantalla, Selector, Tarjeta, TextoSuave, Titulo } from '@/components/ui';
+import { Aviso, Boton, Campo, Casilla, Pantalla, Selector, Tarjeta, TextoSuave } from '@/components/ui';
 import { pedirClaveNueva } from '@/lib/clave';
 import type { Jurisdiccion } from '@/lib/portales/portales';
 import { textosListos, VERSION_LEGAL } from '@/lib/responsable';
@@ -83,8 +84,8 @@ export default function Ingresar() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Pantalla>
         <View style={{ maxWidth: 420, width: '100%', alignSelf: 'center', gap: 16, paddingTop: 40 }}>
-          <View style={{ gap: 4 }}>
-            <Titulo>Plataforma jurídica</Titulo>
+          <View style={{ gap: 12 }}>
+            <Logo />
             <TextoSuave>Agenda de expedientes y vencimientos.</TextoSuave>
           </View>
 
@@ -148,7 +149,7 @@ export default function Ingresar() {
               onPress={enviar}
               cargando={cargando}
             />
-            {modo === 'ingresar' ? <Boton titulo="Olvidé mi contraseña" variante="texto" chico onPress={() => cambiar('olvide')} /> : null}
+            {modo === 'ingresar' ? <Boton titulo="Olvidé mi contraseña" variante="suave" chico onPress={() => cambiar('olvide')} /> : null}
           </Tarjeta>
 
           <Text style={{ fontSize: 12, color: color.textoSuave, lineHeight: 18 }}>

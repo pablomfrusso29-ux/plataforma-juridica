@@ -13,6 +13,7 @@ import { documentosDelProblema, loConsigueElAbogado } from '@/lib/recorrido';
 import type { EstadoFaltaSaber } from '@/lib/respuestas';
 import type { Problema } from '@/lib/tipos';
 
+import { Seccion } from './Guia';
 import { Caja, Negrita, Parrafo } from './piezas';
 import { ControlDelAbogado, PreguntasDePapeles } from './Preguntas';
 
@@ -56,6 +57,7 @@ export function Reunir({
 
   return (
     <>
+      <Seccion de="marcar">
       {listas.length === 0 ? (
         <Caja titulo="Documentos">
           <TextoSuave>{nota ?? 'No surgió ningún documento para pedir.'}</TextoSuave>
@@ -73,7 +75,7 @@ export function Reunir({
                 <Boton
                   titulo={ya.has(d) ? 'Deshacer' : 'Ya lo tengo'}
                   accesible={`${ya.has(d) ? 'Deshacer' : 'Ya lo tengo'}: ${d}`}
-                  variante={ya.has(d) ? 'texto' : 'secundario'}
+                  variante={ya.has(d) ? 'suave' : 'secundario'}
                   chico
                   cargando={guardando === d}
                   deshabilitado={!!guardando}
@@ -84,6 +86,7 @@ export function Reunir({
           ))}
         </Caja>
       ))}
+      </Seccion>
       {tiene || (nota && listas.length > 0) ? (
         <Caja>
           {tiene ? (
@@ -97,6 +100,7 @@ export function Reunir({
       ) : null}
       {saber ? <PreguntasDePapeles p={p} estado={saber} onSubir={onSubirPapel} recargar={recargar} onError={onError} /> : null}
       {saber ? <ControlDelAbogado p={p} estado={saber} recargar={recargar} onError={onError} /> : null}
+      <Seccion de="pedir">
       <Caja
         titulo="Mensaje para el cliente"
         detalle={
@@ -107,9 +111,10 @@ export function Reunir({
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {p.mensaje_cliente_at ? <Boton titulo="Ya me contestó" chico onPress={onContesto} /> : null}
           {p.mensaje_cliente_at ? <Boton titulo="Mandarle otro" variante="secundario" chico onPress={onPedir} /> : null}
-          {preguntas ? <Boton titulo="Ver las preguntas" variante="texto" chico onPress={onVerPreguntas} /> : null}
+          {preguntas ? <Boton titulo="Ver las preguntas" variante="suave" chico onPress={onVerPreguntas} /> : null}
         </View>
       </Caja>
+      </Seccion>
     </>
   );
 }

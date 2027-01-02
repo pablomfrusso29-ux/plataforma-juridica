@@ -2,7 +2,7 @@
 // cargado. No usa la IA: ordena lo que ya se leyó. El abogado confirma todo.
 import { normalizar } from '../tesauro';
 import { normaDelPlazo } from '../ficha-expediente';
-import type { RolParte, TipoCliente, TipoExpediente, Vencimiento } from '../tipos';
+import type { Parte, RolParte, TipoCliente, TipoExpediente, Vencimiento } from '../tipos';
 import { procesoDeLaRegla, ubicarRegla, type Proceso } from './flujo';
 import type { LecturaCedula } from './lectura';
 
@@ -63,8 +63,29 @@ export function mismoNombre(a: string, b: string): boolean {
   return corto.every((p) => largo.includes(p));
 }
 
+export type ParteDeCaratula = Pick<Parte, 'nombre' | 'rol' | 'es_cliente'>;
+
+/**
+ * La actora y la demandada que dice la carátula, para mostrarlas sin cargarlas.
+ * No se repite la que ya se agregó a mano, que puede traer más datos.
+ */
+export function partesDeLaCaratula(
+  e: { caratula: string; rol_cliente: RolParte | null },
+  cliente: string | null,
+  cargadas: Pick<Parte, 'nombre'>[],
+): ParteDeCaratula[] {
+  return leerCaratula(e.caratula).partes.flatMap(({ nombre, rol }) =>
+    !rol || cargadas.some((p) => mismoNombre(p.nombre, nombre))
+      ? []
+      : [{ nombre, rol, es_cliente: e.rol_cliente ? rol === e.rol_cliente : !!cliente && mismoNombre(cliente, nombre) }],
+  );
+}
+
+/** Un organismo no es una persona: se carga como empresa, que admite persona de contacto. */
+const ORGANISMO = /^(?:el |la )?(?:tribunal|ministerio|municipalidad|municipio|gobierno|secretaria|direccion|instituto|provincia|universidad|obra social|consorcio|sindicato|colegio|camara)\s/;
+
 export function tipoDeCliente(nombre: string): TipoCliente {
-  return /(^|\s)(s\.?\s?a\.?|s\.?\s?r\.?\s?l\.?|s\.?\s?a\.?\s?s\.?|sociedad|cooperativa|asociaci[oó]n|fundaci[oó]n)(\s|$)/i.test(nombre)
+  return ORGANISMO.test(normalizar(nombre)) || /(^|\s)(s\.?\s?a\.?|s\.?\s?r\.?\s?l\.?|s\.?\s?a\.?\s?s\.?|sociedad|cooperativa|asociaci[oó]n|fundaci[oó]n)(\s|$)/i.test(nombre)
     ? 'empresa'
     : 'persona';
 }

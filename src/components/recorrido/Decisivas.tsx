@@ -132,7 +132,7 @@ export function Decisivas({
             <Boton
               titulo="No se sabe"
               accesible={`No se sabe: ${d.pregunta}`}
-              variante="texto"
+              variante="suave"
               chico
               onPress={async () => {
                 if (await guardar(d, '', true)) await recargar();
@@ -170,7 +170,7 @@ export function Decisivas({
         <View style={{ flexDirection: 'row' }}>
           <Boton
             titulo={decisivas.length > 0 ? `${verOtras ? '▾ Cerrar' : '▸ Contestar también'} ${cuantas}` : `${verOtras ? '▾ Cerrar' : '▸ Contestar'} ${otras.length === 1 ? 'la pregunta' : `las ${otras.length} preguntas`}`}
-            variante="texto"
+            variante="suave"
             chico
             onPress={() => setVerOtras(!verOtras)}
           />
@@ -184,7 +184,7 @@ export function Decisivas({
       ) : null}
       {hayParaActualizar ? (
         <View style={{ flexDirection: 'row' }}>
-          <Boton titulo={listas > 1 ? `Actualizar con las ${listas} respuestas` : 'Actualizar la conclusión'} cargando={actualizando} deshabilitado={listas === 0} onPress={actualizar} />
+          <Boton titulo={listas > 1 ? `Actualizar con las ${listas} respuestas` : 'Actualizar la conclusión'} variante="secundario" cargando={actualizando} deshabilitado={listas === 0} onPress={actualizar} />
         </View>
       ) : null}
       {actualizando ? <TextoSuave>Revisando la conclusión con tus respuestas. Suele tardar alrededor de un minuto.</TextoSuave> : null}

@@ -179,7 +179,7 @@ function Leyendo({ lector }: { lector: LectorDeCedula }) {
   return (
     <View style={{ gap: 6, alignItems: 'flex-start' }}>
       <TextoSuave chico>Leyendo {lector.nombre ?? 'la cédula'}… Puede tardar hasta dos minutos.</TextoSuave>
-      <Boton titulo="Cancelar y completar a mano" variante="texto" chico onPress={lector.cancelar} />
+      <Boton titulo="Cancelar y completar a mano" variante="suave" chico onPress={lector.cancelar} />
     </View>
   );
 }
@@ -201,7 +201,7 @@ export function SubirCedula({ lector, lectura, comoLlego, sigue }: { lector: Lec
           <Etiqueta texto="Leída" tono="ok" />
         </View>
         <View style={{ flexDirection: 'row' }}>
-          <Boton titulo="Leer otra cédula" variante="texto" chico deshabilitado={lector.leyendo} onPress={lector.elegir} />
+          <Boton titulo="Leer otra cédula" variante="suave" chico deshabilitado={lector.leyendo} onPress={lector.elegir} />
         </View>
         {sigue ? null : <Leyendo lector={lector} />}
       </Tarjeta>
@@ -292,7 +292,7 @@ export function ArchivosDeLaCedula({ lector, comoLlego, falta }: { lector: Lecto
             .map((s) => (
               <View key={s.archivo.uri} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
                 <TextoSuave chico>{s.archivo.name}</TextoSuave>
-                {sinLeer.includes(s) ? <Boton titulo="Quitar" accesible={`Quitar ${s.archivo.name}`} variante="texto" chico deshabilitado={leyendo} onPress={() => lector.quitar(s.archivo.uri)} /> : <Etiqueta texto="Leído" tono="ok" />}
+                {sinLeer.includes(s) ? <Boton titulo="Quitar" accesible={`Quitar ${s.archivo.name}`} variante="suave" chico deshabilitado={leyendo} onPress={() => lector.quitar(s.archivo.uri)} /> : <Etiqueta texto="Leído" tono="ok" />}
               </View>
             ))
         : null}
@@ -370,7 +370,7 @@ export function LoQueLeimos({ lectura, esDeTdf }: { lectura: LecturaCedula; /** 
         </View>
       ) : null}
       <View style={{ flexDirection: 'row' }}>
-        <Boton titulo={conDetalle ? 'Ocultar el detalle' : 'Ver todo lo que se leyó'} variante="texto" chico onPress={() => setConDetalle(!conDetalle)} />
+        <Boton titulo={conDetalle ? 'Ocultar el detalle' : 'Ver todo lo que se leyó'} variante="suave" chico onPress={() => setConDetalle(!conDetalle)} />
       </View>
     </Tarjeta>
   );

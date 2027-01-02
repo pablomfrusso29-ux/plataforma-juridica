@@ -40,7 +40,7 @@ export function Historial({
           <Boton titulo="Pegar proveído" icono="pegar" chico onPress={() => onCargar('pegar')} />
           <Boton titulo="Llegó una cédula" icono="documento" variante="secundario" chico onPress={() => router.push({ pathname: '/cedula', params: { expediente: exp.id, nueva: marcaDeEntrada() } })} />
           <Boton titulo="Subir PDF" icono="adjunto" variante="secundario" chico onPress={() => onCargar('pdf')} />
-          <Boton titulo="Nuevo movimiento" icono="sumar" variante="texto" chico onPress={() => onCargar('mano')} />
+          <Boton titulo="Nuevo movimiento" icono="sumar" variante="suave" chico onPress={() => onCargar('mano')} />
         </View>
         <TextoSuave chico>Con el texto o el PDF, la IA propone el movimiento. Con la cédula, la app calcula el plazo.</TextoSuave>
       </View>
@@ -87,7 +87,7 @@ function Actuacion({
         {ultima ? null : <View style={{ flex: 1, width: 2, marginBottom: -14, backgroundColor: color.borde }} />}
       </View>
       <View
-        style={{ flex: 1, minWidth: 0, gap: 6, marginBottom: ultima ? 0 : 12, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 4, borderRadius: radio.chico, borderWidth: 1, borderColor: color.borde, backgroundColor: color.superficieSuave }}>
+        style={{ flex: 1, minWidth: 0, gap: 6, marginBottom: ultima ? 0 : 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radio.chico, borderWidth: 1, borderColor: color.borde, backgroundColor: color.superficieSuave }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, rowGap: 2 }}>
           <Text style={{ flexShrink: 1, fontSize: 15, lineHeight: 21, fontWeight: '700', color: color.texto }}>
             {NOMBRE_TIPO_MOVIMIENTO[m.tipo]}: {m.titulo}
@@ -98,13 +98,13 @@ function Actuacion({
         {(m.adjuntos ?? []).map((a) => (
           <FilaAdjunto key={a.id} a={a} onError={onError} />
         ))}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 14, marginTop: 4, borderTopWidth: 1, borderTopColor: color.borde }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 14, rowGap: 8, marginTop: 4, paddingTop: 10, borderTopWidth: 1, borderTopColor: color.borde }}>
           {onImpulso ? <Impulso valor={m.impulsa} onCambio={onImpulso} /> : <View />}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
             {onRecurso ? (
               <>
-                <Boton titulo="Aclaratoria" accesible={`Pedir aclaratoria de: ${m.titulo}`} variante="texto" chico onPress={() => onRecurso('aclaratoria')} />
-                <Boton titulo="Reposición" accesible={`Interponer reposición contra: ${m.titulo}`} variante="texto" chico onPress={() => onRecurso('reposicion')} />
+                <Boton titulo="Aclaratoria" accesible={`Pedir aclaratoria de: ${m.titulo}`} variante="suave" chico onPress={() => onRecurso('aclaratoria')} />
+                <Boton titulo="Reposición" accesible={`Interponer reposición contra: ${m.titulo}`} variante="suave" chico onPress={() => onRecurso('reposicion')} />
               </>
             ) : null}
             <BotonBorrar onConfirmar={onBorrar} />
@@ -127,7 +127,7 @@ function Impulso({ valor, onCambio }: { valor: boolean | null; onCambio: (impuls
   }
   if (cambiando) return <PreguntaImpulso onElegir={elegir} />;
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, flexShrink: 1 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, flexShrink: 1 }}>
       <View style={{ paddingVertical: 6 }}>
       <Etiqueta
         icono={valor ? 'hecho' : undefined}
@@ -137,11 +137,11 @@ function Impulso({ valor, onCambio }: { valor: boolean | null; onCambio: (impuls
       </View>
       {valor === null ? (
         <>
-          <Boton titulo="Confirmar impulso" variante="texto" chico deshabilitado={guardando} onPress={() => elegir(true)} />
-          <Boton titulo="No impulsa" variante="texto" chico deshabilitado={guardando} onPress={() => elegir(false)} />
+          <Boton titulo="Confirmar impulso" variante="suave" chico deshabilitado={guardando} onPress={() => elegir(true)} />
+          <Boton titulo="No impulsa" variante="suave" chico deshabilitado={guardando} onPress={() => elegir(false)} />
         </>
       ) : (
-        <Boton titulo="Cambiar" accesible="Cambiar si impulsa el proceso" variante="texto" chico onPress={() => setCambiando(true)} />
+        <Boton titulo="Cambiar" accesible="Cambiar si impulsa el proceso" variante="suave" chico onPress={() => setCambiando(true)} />
       )}
     </View>
   );

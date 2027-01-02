@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Arma supabase/datos/guias.sql con las guías de supabase/datos/guias/*.md.
+"""Arma supabase/datos/guias.sql con las guías de supabase/datos/guias/*.md,
+que son las de Tierra del Fuego, y las de cada provincia, en supabase/datos/guias/<jurisdicción>/*.md.
 
 Uso:
   python3 scripts/guias-a-sql.py
@@ -56,7 +57,8 @@ def arreglo(xs):
 if __name__ == '__main__':
     molde = partes(leer(DATOS / 'guias' / '_molde.md')[1])
     salida = ['-- Generado por scripts/guias-a-sql.py desde supabase/datos/guias: no editar a mano.\n', 'begin;\n']
-    for ruta in sorted((DATOS / 'guias').glob('[a-z]*.md')):
+    for ruta in sorted((DATOS / 'guias').glob('[a-z]*.md')) + sorted((DATOS / 'guias').glob('*/[a-z]*.md')):
+        jurisdiccion = 'tdf' if ruta.parent.name == 'guias' else ruta.parent.name
         datos, cuerpo = leer(ruta)
         if datos['materia'] != ruta.stem:
             sys.exit(f"{ruta.name}: la materia del encabezado es «{datos['materia']}»")
@@ -68,13 +70,13 @@ if __name__ == '__main__':
             sys.exit(f"{ruta.name}: estado desconocido «{datos['estado']}»")
         alias = [a.strip() for a in datos['alias'].split(',') if a.strip()]
         salida.append(
-            'insert into public.guias_materia (materia, titulo, alias, articulos, contenido, estado) values (\n  '
+            'insert into public.guias_materia (jurisdiccion, materia, titulo, alias, articulos, contenido, estado) values (\n  '
             + ',\n  '.join(
-                [lit(datos['materia']), lit(datos['titulo']), arreglo(alias), arreglo(ids(datos['articulos'])), lit(cuerpo), lit(datos['estado'])]
+                [lit(jurisdiccion), lit(datos['materia']), lit(datos['titulo']), arreglo(alias), arreglo(ids(datos['articulos'])), lit(cuerpo), lit(datos['estado'])]
             )
-            + '\n) on conflict (materia) do update set titulo = excluded.titulo, alias = excluded.alias,\n'
+            + '\n) on conflict (materia, jurisdiccion) do update set titulo = excluded.titulo, alias = excluded.alias,\n'
             '  articulos = excluded.articulos, contenido = excluded.contenido, estado = excluded.estado, actualizada_at = now();\n'
         )
-        print(f"{ruta.stem}: {datos['estado']}", file=sys.stderr)
+        print(f"{jurisdiccion} · {ruta.stem}: {datos['estado']}", file=sys.stderr)
     salida.append('commit;')
     (DATOS / 'guias.sql').write_text('\n'.join(salida) + '\n')

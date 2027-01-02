@@ -44,7 +44,7 @@ export default function Empezar() {
       {cliente ? (
         <Seccion titulo={cliente.nombre}>
           <OpcionesParaEmpezar clienteId={cliente.id} reemplazar />
-          <Boton titulo="Elegir otro cliente" variante="texto" chico onPress={() => setSuyo(null)} />
+          <Boton titulo="Elegir otro cliente" variante="suave" chico onPress={() => setSuyo(null)} />
         </Seccion>
       ) : null}
       {!clienteId && clientes && !cliente ? (

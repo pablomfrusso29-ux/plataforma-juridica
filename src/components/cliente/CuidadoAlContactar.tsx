@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import { ElegirMedio } from '@/components/AvisarCliente';
-import { Enlace, Seccion } from '@/components/secciones';
+import { BotonSuave, Seccion } from '@/components/secciones';
 import { Aviso, Boton, Cargando, estilos, TextoSuave } from '@/components/ui';
 import { MEDIOS, MENSAJE_NEUTRO, type CasoDelCliente, type cuidadosDelCliente } from '@/lib/avisosCliente';
 import { guardarMedioDeAviso } from '@/lib/datos';
@@ -82,7 +82,7 @@ export function CuidadoAlContactar({
                   />
                 </View>
               ) : null}
-              <Enlace texto="Cambiar cómo comunicarse" onPress={() => setCambiando(c.id)} />
+              <BotonSuave texto="Cambiar cómo comunicarse" onPress={() => setCambiando(c.id)} />
             </>
           )}
         </View>
@@ -100,7 +100,7 @@ export function CuidadoAlContactar({
             onPress={() => abrir(url)}
           />
         ) : null}
-        <Boton titulo="Cerrar" variante="texto" chico onPress={onCerrar} />
+        <Boton titulo="Cerrar" variante="suave" chico onPress={onCerrar} />
       </View>
     </Seccion>
   );

@@ -1,7 +1,10 @@
+import type { PlazoDeFondoGuardado } from '../../supabase/functions/_shared/plazos-de-fondo';
 import type { CambiosDelCuadro, Cuadro } from '../../supabase/functions/_shared/cuadro';
 import type { Alcance, Cambio } from '../../supabase/functions/_shared/dialogo';
+import type { DecisionDePunto, PuntoCritico } from '../../supabase/functions/_shared/lectura-critica';
 import type { Defensa } from '../../supabase/functions/_shared/defensas';
 import type { ClaseGuardada } from '../../supabase/functions/_shared/preguntas';
+import type { ReclamosDelProblema } from '../../supabase/functions/_shared/reclamos';
 import type { Jurisdiccion } from './portales/portales';
 import type { Instancia, MotivoPausa, Promotor, TipoProceso } from './plazos/caducidad';
 
@@ -151,6 +154,8 @@ export type Expediente = {
   fecha_inicio: string | null;
   /** Para la caducidad de instancia (solo judiciales). */
   tipo_proceso: TipoProceso | null;
+  /** El abogado confirmó que se ejecuta una sentencia, diga lo que diga la carátula. No viene si la base todavía no tiene la migración. */
+  ejecucion_sentencia?: boolean;
   instancia: Instancia;
   /** Quién inició lo que se tramita; nulo si surge del rol del cliente. */
   promovio: Promotor | null;
@@ -409,7 +414,10 @@ export type Fuente = {
   jurisdiccion: string | null;
   fecha: string | null;
   identificador: string | null;
-  url: string;
+  /** Null si lo que tiene es un PDF propio. */
+  url: string | null;
+  /** Ruta del PDF que subió el abogado. Falta si la base no tiene la migración. */
+  archivo?: string | null;
   sumario: string | null;
   texto: string | null;
   voces: string[];
@@ -467,6 +475,8 @@ export type Problema = {
   sin_ia?: boolean;
   /** Documentos pedidos que ya llegaron, por su texto. Falta si la base no tiene la migración. */
   documentos_recibidos?: string[];
+  /** Lo que se completó en los escritos, para no pedirlo otra vez. Va a la IA solo lo que elige `paraAjustar`. Falta si la base no tiene la migración. */
+  datos_escritos?: Record<string, string>;
   fuentes_huecos: string | null;
   fuentes_estado: 'buscando' | 'listas' | 'error' | null;
   fuentes_error: string | null;
@@ -480,6 +490,8 @@ export type Problema = {
   contraargumentos: { argumento: string; respuesta: string }[];
   /** Pasos con el escrito que llevan; los tableros viejos guardaban solo texto (ver pasosDeEstrategia). */
   estrategia: (string | PasoGuardado)[];
+  /** Los reclamos que reúne y cómo se combinan. Null con uno solo o en los análisis viejos; falta si la base no tiene la migración. */
+  reclamos?: ReclamosDelProblema | null;
   /** Qué opción eligió el abogado en cada paso que era una decisión (paso → opción). Falta si la base no tiene la migración. */
   decisiones?: Record<string, string>;
   /** Lado del cliente: el particular o la administración. */
@@ -587,6 +599,23 @@ export type MensajeDialogo = {
   /** Por el lugar de cada cambio en la lista. Falta: todavía no decidió. */
   decisiones: Record<string, 'aceptado' | 'descartado'>;
   respuestas_ids: string[];
+  /** Los que encontró en la Biblioteca y resuelven lo que se preguntó. `id` es la fuente del caso. */
+  fallos: { id: string; cita: string; url: string | null; lado: 'a_favor' | 'en_contra'; por_que: string }[];
+  modelo: string | null;
+  tokens_entrada: number | null;
+  tokens_salida: number | null;
+  created_at: string;
+};
+
+/** Una lectura crítica del escrito (ver supabase/functions/_shared/lectura-critica.ts). */
+export type LecturaDelEscrito = {
+  id: string;
+  estado: 'leyendo' | 'listo' | 'error';
+  error: string | null;
+  resumen: string | null;
+  puntos: PuntoCritico[];
+  /** Por el lugar de cada punto en la lista. Falta: todavía no decidió. */
+  decisiones: Record<string, DecisionDePunto>;
   modelo: string | null;
   tokens_entrada: number | null;
   tokens_salida: number | null;
@@ -608,6 +637,8 @@ export type PasoGuardado = {
   defensas?: Defensa[];
   /** Título de la opción de otro paso de la que depende este. */
   solo_con?: string | null;
+  /** De qué reclamos es, si el problema reúne varios. */
+  reclamos?: string[];
 };
 
 export type PlazoSugerido = {
@@ -618,6 +649,8 @@ export type PlazoSugerido = {
   motivo: string | null;
   /** Días que indicó la propia notificación, si no son los de la norma. */
   dias_informados?: number | null;
+  /** Plazos para iniciar un reclamo (caducidad), que corren aparte del procesal. Los análisis viejos no los traen. */
+  de_fondo?: PlazoDeFondoGuardado[];
 };
 
 export type ClaseFuente = 'Normativa' | 'Precedentes' | 'Fallos' | 'Doctrina';

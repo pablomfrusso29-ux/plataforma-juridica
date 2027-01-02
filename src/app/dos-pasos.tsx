@@ -37,7 +37,7 @@ async function prepararFactor(inscribir: boolean): Promise<{ factorId: string; a
   }
   const r = await supabase.auth.mfa.enroll({
     factorType: 'totp',
-    issuer: 'Plataforma jurídica',
+    issuer: 'A Término',
     friendlyName: `App autenticadora ${new Date().toISOString().slice(0, 19)}`,
   });
   if (r.error) throw r.error;
@@ -231,9 +231,9 @@ export default function DosPasos() {
           ) : null}
 
           {optativa ? (
-            <Boton titulo="Ahora no" variante="texto" onPress={() => router.dismissTo('/cuenta')} />
+            <Boton titulo="Ahora no" variante="suave" onPress={() => router.dismissTo('/cuenta')} />
           ) : (
-            <Boton titulo="Salir" variante="texto" onPress={() => supabase.auth.signOut()} />
+            <Boton titulo="Salir" variante="suave" onPress={() => supabase.auth.signOut()} />
           )}
         </View>
       </Pantalla>

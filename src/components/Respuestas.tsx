@@ -431,7 +431,7 @@ function Renglon({
             <TextoSuave>La tildaste como averiguada, sin escribir la respuesta. Para que el análisis la use, escribila.</TextoSuave>
           ) : null}
         </View>
-        <Boton titulo={abierta ? 'Cerrar' : boton} accesible={`${abierta ? 'Cerrar' : boton}: ${pregunta}`} variante="texto" chico onPress={onAbrir} />
+        <Boton titulo={abierta ? 'Cerrar' : boton} accesible={`${abierta ? 'Cerrar' : boton}: ${pregunta}`} variante="suave" chico onPress={onAbrir} />
       </View>
       {children}
     </View>
@@ -499,7 +499,7 @@ function FormularioRespuesta({
           onPress={() => hacer(() => onGuardar(texto.trim(), origen!))}
         />
         {onNoSeSabe ? <Boton titulo="No se pudo saber" variante="secundario" chico deshabilitado={guardando} onPress={() => hacer(onNoSeSabe)} /> : null}
-        <Boton titulo="Cancelar" variante="texto" chico deshabilitado={guardando} onPress={onCancelar} />
+        <Boton titulo="Cancelar" variante="suave" chico deshabilitado={guardando} onPress={onCancelar} />
         {onQuitar ? <BotonBorrar titulo="Borrar respuesta" onConfirmar={() => hacer(onQuitar)} /> : null}
       </View>
     </View>
@@ -1015,7 +1015,7 @@ function ElegirPreguntas({
             <Boton titulo="Ya me contestó" variante="secundario" chico onPress={onContesto} />
             <Boton
               titulo="Dejar de esperar"
-              variante="texto"
+              variante="suave"
               chico
               onPress={async () => {
                 try {
@@ -1230,7 +1230,7 @@ function CargaConError({
         <>
           <Boton
             titulo="Descartar"
-            variante="texto"
+            variante="suave"
             cargando={ocupado === 'descartar'}
             deshabilitado={!!ocupado}
             onPress={() => hacer('descartar', async () => { await descartarCarga(carga.id); await onDescartada(); })}
@@ -1368,12 +1368,12 @@ function RevisarCarga({
               {d ? (
                 <>
                   <Etiqueta texto={d === 'si' ? 'Confirmada' : anterior ? 'Queda la anterior' : 'Descartada'} tono={d === 'si' ? 'ok' : 'neutro'} />
-                  <Boton titulo="Deshacer" variante="texto" chico deshabilitado={guardando} onPress={() => decidir(i, null)} />
+                  <Boton titulo="Deshacer" variante="suave" chico deshabilitado={guardando} onPress={() => decidir(i, null)} />
                 </>
               ) : (
                 <>
                   <Boton titulo={anterior ? 'Usar esta' : 'Confirmar'} variante="secundario" chico deshabilitado={!textos[i].trim()} onPress={() => decidir(i, 'si')} />
-                  <Boton titulo={anterior ? 'Dejar la anterior' : 'Descartar'} variante="texto" chico onPress={() => decidir(i, 'no')} />
+                  <Boton titulo={anterior ? 'Dejar la anterior' : 'Descartar'} variante="suave" chico onPress={() => decidir(i, 'no')} />
                 </>
               )}
             </View>

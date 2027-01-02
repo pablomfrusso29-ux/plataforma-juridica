@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Modal, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Enlace } from '@/components/secciones';
+import { BotonSuave } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, Campo, Casilla, Etiqueta, Selector, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { nombreConFecha } from '@/lib/citas';
@@ -105,7 +105,7 @@ export function CuadroDemanda({
                   if (bien) setRehaciendo(false);
                 }}
               />
-              {rehaciendo ? <Boton titulo="Cancelar" variante="texto" chico onPress={() => setRehaciendo(false)} /> : null}
+              {rehaciendo ? <Boton titulo="Cancelar" variante="suave" chico onPress={() => setRehaciendo(false)} /> : null}
             </View>
           </>
         )}
@@ -136,7 +136,7 @@ export function CuadroDemanda({
       {cuadroViejo(guardado, p) ? <Parrafo tinta={semaforo.amarillo.texto}>El análisis cambió después de armarlo. Si cambiaron las defensas, armalo de nuevo.</Parrafo> : null}
       <View style={estilos.fila}>
         <Boton titulo="Ver el cuadro" chico variante="secundario" onPress={() => setAbierto(true)} />
-        <Boton titulo="Armarlo de nuevo" chico variante="texto" onPress={() => setRehaciendo(true)} />
+        <Boton titulo="Armarlo de nuevo" chico variante="suave" onPress={() => setRehaciendo(true)} />
       </View>
       <Modal visible={abierto} animationType="slide" onRequestClose={() => setAbierto(false)}>
         <SafeAreaView style={{ flex: 1, backgroundColor: color.fondo }}>
@@ -233,7 +233,7 @@ export function CuadroEntero({
       {cuadro.aparte.length > 0 ? (
         <Caja>
           <Parrafo>{cuadro.aparte.length === 1 ? 'Una parte de la demanda se dio por formal y no se contesta.' : `${cuadro.aparte.length} partes de la demanda se dieron por formales y no se contestan.`}</Parrafo>
-          <Enlace texto={verAparte ? 'Ocultarlas' : 'Controlarlas'} onPress={() => setVerAparte(!verAparte)} />
+          <BotonSuave texto={verAparte ? 'Ocultarlas' : 'Controlarlas'} onPress={() => setVerAparte(!verAparte)} />
           {verAparte ? cuadro.aparte.map((t, i) => <Pasaje key={i} t={t} motivo={t.motivo} />) : null}
         </Caja>
       ) : null}
@@ -370,7 +370,7 @@ function Punto({
               ) : null}
               <View style={{ flexDirection: 'row' }}>
                 <Boton titulo="Cambiar" accesible={`Cambiar la respuesta: ${x.titulo}`} variante="secundario" chico onPress={() => onEditar(true)} />
-                {x.elegida ? <Boton titulo="Volver a la pregunta" accesible={`Volver a la pregunta: ${x.titulo}`} variante="texto" chico onPress={() => onElegir(null)} /> : null}
+                {x.elegida ? <Boton titulo="Volver a la pregunta" accesible={`Volver a la pregunta: ${x.titulo}`} variante="suave" chico onPress={() => onElegir(null)} /> : null}
               </View>
             </>
           )}
@@ -399,7 +399,7 @@ function Editar({ x, onCancelar, onGuardar }: { x: PuntoAMostrar; onCancelar: ()
             setGuardando(false);
           }}
         />
-        <Boton titulo="Cancelar" variante="texto" chico onPress={onCancelar} />
+        <Boton titulo="Cancelar" variante="suave" chico onPress={onCancelar} />
       </View>
     </>
   );

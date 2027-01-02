@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, COSTAS, guiaPara, LUGARES } from '../../supabase/functions/_shared/jurisdiccion';
+import { avisoDeGuias, bloqueDeJurisdiccion, busquedasDe, codigoDeJurisdiccion, COSTAS, guiaPara, guiasDeLaJurisdiccion, LUGARES } from '../../supabase/functions/_shared/jurisdiccion';
 import { REGIMENES_DE, REGLAS_POR_REGIMEN } from '../../supabase/functions/_shared/plazos';
 import { plazoCortoPorConfirmar, plazoDelProblema } from './plazo-problema';
 import { REGIMENES, regimenesDe, type JurisdiccionConPlazos } from './plazos';
@@ -70,6 +70,101 @@ test('fuera de Tierra del Fuego, de las guías queda solo lo nacional', () => {
   }
 });
 
+/** Las guías tal como quedan en la base. */
+const cargadas = () =>
+  (['tdf', 'mendoza', 'caba', 'pba', 'cordoba', 'nacion'] as const).flatMap((jurisdiccion) => {
+    const dir = jurisdiccion === 'tdf' ? GUIAS : `${GUIAS}/${jurisdiccion}`;
+    return readdirSync(new URL(`../../${dir}`, import.meta.url))
+      .filter((f) => /^[a-z].*\.md$/.test(f))
+      .map((f) => {
+        const [encabezado, ...resto] = leer(`${dir}/${f}`).split('\n---\n');
+        return { jurisdiccion: jurisdiccion as string, materia: f.replace('.md', ''), titulo: /titulo: (.+)/.exec(encabezado)![1], articulos: [`ley-${{ tdf: 'tdf', mendoza: 'mza', caba: 'nac', pba: 'pba', cordoba: 'cba', nacion: 'nac' }[jurisdiccion]}-1`], contenido: resto.join('\n---\n').trim() };
+      });
+  });
+
+test('en Mendoza se lee la guía de Mendoza, y lo laboral suma lo nacional', () => {
+  const todas = cargadas();
+  const enMendoza = guiasDeLaJurisdiccion(todas, 'mendoza');
+  const de = (m: string) => enMendoza.find((g) => g.materia === m)!;
+  for (const m of ['danos', 'cobro', 'sucesion', 'amparo', 'familia', 'laboral']) {
+    assert.equal(de(m).local, true, m);
+    assert.match(de(m).titulo, /Mendoza/);
+    assert.deepEqual(de(m).articulos, ['ley-mza-1']);
+    assert.match(de(m).contenido, /## Trampas propias de la Provincia\n/, m);
+    assert.doesNotMatch(de(m).contenido, /Tierra del Fuego|fueguin|Superior Tribunal|justierradelfuego\.gov|\bLey (147|804|162|1496|1071)\b/, m);
+  }
+  const laboral = de('laboral').contenido;
+  assert.match(laboral, /LCT, art\. 245|art\. 245/);
+  assert.match(laboral, /### Si el cliente es el empleador/);
+  assert.match(laboral, /8 días \| Código Procesal Laboral Mendoza/);
+  for (const p of ['Qué preguntar primero', 'Qué plazos corren', 'Trampas propias de la Provincia', 'Fuentes']) assert.equal(laboral.split(`\n## ${p}\n`).length, 2, p);
+  // Lo que no tiene guía propia avisa; lo que la tiene, no.
+  assert.equal(avisoDeGuias([de('danos')], 'mendoza'), '');
+  assert.match(avisoDeGuias([de('administrativo')], 'mendoza'), /^La guía trae solo la parte nacional/);
+  assert.match(avisoDeGuias([de('danos'), de('administrativo')], 'mendoza'), /\(administrativo\) solo la parte nacional/);
+});
+
+test('en la provincia de Buenos Aires se lee su guía, sin normas de otra provincia', () => {
+  const enPba = guiasDeLaJurisdiccion(cargadas(), 'pba');
+  const de = (m: string) => enPba.find((g) => g.materia === m)!;
+  for (const m of ['danos', 'cobro', 'sucesion', 'amparo', 'familia', 'laboral']) {
+    assert.equal(de(m).local, true, m);
+    assert.match(de(m).titulo, /provincia de Buenos Aires/);
+    assert.doesNotMatch(de(m).contenido, /Tierra del Fuego|fueguin|Poder Judicial de Mendoza|Superior Tribunal|justierradelfuego\.gov|\bLey (147|804|162|1496|1071|9001|9388|9120|2144|2145|2148|17\.454|26\.589|18\.345)\b/, m);
+  }
+  const laboral = de('laboral').contenido;
+  assert.match(laboral, /### Si el cliente es el empleador/);
+  assert.match(laboral, /No hay apelación/);
+});
+
+test('en Córdoba se lee la guía de Córdoba, sin normas de otra provincia', () => {
+  const enCordoba = guiasDeLaJurisdiccion(cargadas(), 'cordoba');
+  const de = (m: string) => enCordoba.find((g) => g.materia === m)!;
+  for (const m of ['danos', 'cobro', 'sucesion', 'amparo', 'familia', 'laboral']) {
+    assert.equal(de(m).local, true, m);
+    assert.match(de(m).titulo, /Córdoba/);
+    assert.doesNotMatch(de(m).contenido, /Tierra del Fuego|fueguin|Poder Judicial de Mendoza|justierradelfuego\.gov|JUBA|\bLey (147|804|162|1496|1071|9001|9388|9120|2144|2145|2148|17\.454|26\.589|18\.345|13\.951|13\.928|15\.057)\b/, m);
+  }
+  const laboral = de('laboral').contenido;
+  assert.match(laboral, /### Si el cliente es el empleador/);
+  assert.match(laboral, /La audiencia de conciliación es el día clave/);
+});
+
+test('en la Ciudad se lee la guía de la Ciudad, sin normas de otra provincia', () => {
+  const enCaba = guiasDeLaJurisdiccion(cargadas(), 'caba');
+  const de = (m: string) => enCaba.find((g) => g.materia === m)!;
+  for (const m of ['danos', 'cobro', 'sucesion', 'amparo', 'familia', 'laboral']) {
+    assert.equal(de(m).local, true, m);
+    assert.match(de(m).titulo, /Ciudad de Buenos Aires/);
+    assert.doesNotMatch(de(m).contenido, /Tierra del Fuego|fueguin|Poder Judicial de Mendoza|Superior Tribunal|justierradelfuego\.gov|\bLey (147|804|162|1496|1071|9001|9388|9120|2144)\b/, m);
+  }
+  const laboral = de('laboral').contenido;
+  assert.match(laboral, /### Si el cliente es el empleador/);
+  assert.match(laboral, /10 días \| Ley 18\.345, art\. 68/);
+  assert.match(laboral, /Confirmar el día de la presentación qué tribunal/);
+});
+
+test('en la justicia federal se lee la guía de Nación, sin normas de una provincia', () => {
+  const enNacion = guiasDeLaJurisdiccion(cargadas(), 'nacion');
+  const de = (m: string) => enNacion.find((g) => g.materia === m)!;
+  for (const m of ['administrativo', 'danos', 'cobro', 'sucesion', 'amparo', 'familia', 'laboral']) {
+    assert.equal(de(m).local, true, m);
+    assert.match(de(m).titulo, /justicia (federal|nacional)|Administración nacional/);
+    assert.doesNotMatch(de(m).contenido, /Tierra del Fuego|fueguin|Poder Judicial de Mendoza|justierradelfuego\.gov|JUBA|\bLey (141|147|804|162|1496|1071|9001|9388|9120|2144|2145|2148|13\.951|13\.928|15\.057)\b/, m);
+  }
+  // Lo que no va a la justicia federal lo dice al empezar.
+  for (const m of ['sucesion', 'familia', 'laboral']) assert.match(de(m).contenido.split('\n## ')[0], /no va[n]? a la justicia federal/, m);
+  assert.equal(avisoDeGuias([de('administrativo')], 'nacion'), '');
+});
+
+test('donde no hay guía local no se lee la de otra provincia', () => {
+  const todas = cargadas();
+  assert.deepEqual(guiasDeLaJurisdiccion(todas, 'tdf'), todas.filter((g) => g.jurisdiccion === 'tdf'));
+  for (const g of guiasDeLaJurisdiccion(todas, 'otra')) {
+    assert.ok(!g.local && !/Ley 9001|Ley 2144/.test(g.contenido), g.materia);
+  }
+});
+
 test('el plazo de un problema de otra provincia se calcula con su código y su calendario', () => {
   const p = { plazo_sugerido: { regla_id: 'mza-contestacion', notificacion: '2026-11-02', motivo: null } };
   const pl = plazoDelProblema(p)!;
@@ -81,4 +176,10 @@ test('el plazo de un problema de otra provincia se calcula con su código y su c
   assert.equal(plazoCortoPorConfirmar(p), null);
   // Los de Tierra del Fuego siguen igual.
   assert.equal(plazoDelProblema({ plazo_sugerido: { regla_id: 'adm-reconsideracion', notificacion: null, motivo: null } })!.regimen.jurisdiccion, 'tdf');
+});
+
+test('en Tierra del Fuego la demanda de familia va al Juzgado de Familia y Minoridad', async () => {
+  const { bloqueDeJuzgado } = await import('../../supabase/functions/_shared/jurisdiccion');
+  assert.match(bloqueDeJuzgado('tdf', 'demanda', 'Derecho de familia'), /Señor\/a Juez\/a de Familia y Minoridad:/);
+  for (const x of [bloqueDeJuzgado('mendoza', 'demanda', 'Familia'), bloqueDeJuzgado('tdf', 'demanda', 'Laboral'), bloqueDeJuzgado('tdf', 'nota', 'Familia')]) assert.equal(x, '');
 });

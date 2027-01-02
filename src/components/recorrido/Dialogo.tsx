@@ -2,19 +2,21 @@
 // corrige o cuenta un dato; la IA propone cambios de a uno, y nada cambia hasta que
 // los acepta. Aceptar, descartar y deshacer no gasta créditos.
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, Text, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icono } from '@/components/Icono';
-import { Enlace } from '@/components/secciones';
+import { BotonSuave, Enlace } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, Campo, TextoSuave, estilos } from '@/components/ui';
 import { borrarRespuesta, guardarDecisionesDelDialogo, hablarConLaIA, listarDialogo } from '@/lib/datos';
+import { pedidoALaVista } from '@/lib/escritos/ajustar';
 import { creditosDe, GASTOS, type Gasto } from '@/lib/saldoIA';
 import type { MensajeDialogo } from '@/lib/tipos';
 import { useCarga } from '@/lib/useCarga';
-import { confirmarGasto, CON_CREDITOS, refrescarSaldo } from '@/lib/useSaldoIA';
+import { confirmarGasto, refrescarSaldo } from '@/lib/useSaldoIA';
 
+import { esAjuste } from '../../../supabase/functions/_shared/ajuste';
 import { diferencia, parteQueCambia, porQueRehacer, type Cambio } from '../../../supabase/functions/_shared/dialogo';
 
 import { Caja, Negrita, Parrafo, semaforo } from './piezas';
@@ -71,11 +73,14 @@ export function Charla({
   punto,
   onQuitarPunto,
   lugar,
+  comoQueda,
   antesDeHablar,
   onAplicar,
   onDatos,
+  onVerFallo,
   rehacer,
   viejos,
+  borrador,
 }: {
   problemaId: string;
   escritoId: string | null;
@@ -86,18 +91,26 @@ export function Charla({
   onQuitarPunto?: () => void;
   /** Qué parte cambia, para el título de cada cambio. */
   lugar?: (c: Cambio) => string | null;
+  /** El cambio con las citas cortas y los datos ya puestos, igual a como va a quedar. */
+  comoQueda?: (c: Cambio) => Cambio;
   /** Guarda lo corregido a mano, para que la IA lea lo mismo que está a la vista. */
   antesDeHablar?: () => Promise<void>;
   /** Hace o deshace los cambios y devuelve los que no se pudieron. */
   onAplicar: (mensaje: MensajeDialogo, indices: number[], deshacer: boolean) => Promise<number[]>;
   /** Cambió algún dato guardado del caso. */
   onDatos: () => Promise<unknown>;
+  /** Abre el fallo por la parte que interesa. Devuelve false si todavía no está entre las fuentes cargadas. */
+  onVerFallo?: (id: string) => boolean;
   rehacer: { boton: string; gasto: Gasto; onPress: (pedido: string) => Promise<unknown> };
   /** Los párrafos que quedaron con el dato anterior después del último mensaje. */
   viejos?: { dato: string; parrafo: string }[];
+  /** El mensaje sin mandar, si lo maneja quien la muestra. */
+  borrador?: { texto: string; cambiar: (t: string) => void; onEnviado: () => Promise<unknown> };
 }) {
   const { turnos, pensando, recargar, seMando } = dialogo;
-  const [pedido, setPedido] = useState('');
+  const [propio, setPropio] = useState('');
+  const pedido = borrador?.texto ?? propio;
+  const setPedido = borrador?.cambiar ?? setPropio;
   const [enviando, setEnviando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -112,6 +125,17 @@ export function Charla({
     const t = setTimeout(() => irA(lugares.current[novedad.slice(0, 36)] ?? 0), 150);
     return () => clearTimeout(t);
   }, [novedad, irA]);
+  // Lo que encontró en la Biblioteca se suma al caso: se vuelve a leer cuando termina.
+  const estabaPensando = useRef(false);
+  const estado = ultimoTurno?.estado;
+  useEffect(() => {
+    if (estado === 'pensando') estabaPensando.current = true;
+    else if (estado === 'listo' && estabaPensando.current) {
+      estabaPensando.current = false;
+      onDatos().catch(() => undefined);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [estado]);
   if (!turnos) return null;
 
   async function hacer(f: () => Promise<unknown>) {
@@ -133,6 +157,8 @@ export function Charla({
     await hacer(async () => {
       await antesDeHablar?.();
       await hablarConLaIA({ problemaId, escritoId, pedido: mensaje, punto });
+      // Antes de vaciarlo: quien lo maneja sabe qué puntos llevaba.
+      await borrador?.onEnviado();
       setPedido('');
       seMando();
       await recargar();
@@ -168,7 +194,7 @@ export function Charla({
       {turnos.length === 0 ? (
         <TextoSuave>Preguntale, corregila o contale algo que no tuvo en cuenta. Te propone los cambios y vos decidís cada uno. Lo demás queda como está.</TextoSuave>
       ) : null}
-      {turnos.length > A_LA_VISTA ? <Enlace texto={todos ? 'Ver solo los últimos' : `Ver los ${turnos.length - A_LA_VISTA} mensajes anteriores`} onPress={() => setTodos(!todos)} /> : null}
+      {turnos.length > A_LA_VISTA ? <BotonSuave texto={todos ? 'Ver solo los últimos' : `Ver los ${turnos.length - A_LA_VISTA} mensajes anteriores`} onPress={() => setTodos(!todos)} /> : null}
 
       {visibles.map((m) => (
         <View key={m.id} onLayout={(e) => (lugares.current[m.id] = e.nativeEvent.layout.y)}>
@@ -177,6 +203,10 @@ export function Charla({
             cortado={m.estado === 'pensando' && !pensando}
             ocupado={ocupado}
             lugar={lugar}
+            comoQueda={comoQueda}
+            onVerFallo={(f) => {
+              if (!onVerFallo?.(f.id) && f.url) Linking.openURL(f.url).catch(() => setError('No se pudo abrir el fallo.'));
+            }}
             onAceptar={(indices) => aplicar(m, indices)}
             onDeshacer={(i) => aplicar(m, [i], true)}
             onDescartar={(indices) => descartar(m, indices)}
@@ -219,7 +249,7 @@ export function Charla({
           <Parrafo tinta={semaforo.amarillo.texto}>
             <Negrita>Conviene hacerlo de nuevo. </Negrita>
             {porque}
-            {CON_CREDITOS ? ` Gasta unos ${enCreditos(rehacer.gasto.creditos)}.` : ''} Lo que contaste ya está guardado en el caso y lo va a tener en cuenta.
+            {` Gasta unos ${enCreditos(rehacer.gasto.creditos)}.`} Lo que contaste ya está guardado en el caso y lo va a tener en cuenta.
           </Parrafo>
           <View style={{ flexDirection: 'row' }}>
             <Boton titulo={rehacer.boton} variante="secundario" chico cargando={ocupado} onPress={() => hacer(() => rehacer.onPress(ultimo?.pedido ?? ''))} />
@@ -247,14 +277,14 @@ export function Charla({
           multiline
           maxLength={LARGO_MENSAJE}
           editable={!enviando}
-          placeholder={escritoId ? 'Por ejemplo: el 23/12 le depositaron lo que faltaba y tengo el comprobante.' : 'Por ejemplo: el riesgo del plazo no va, porque la cédula llegó el 15.'}
+          placeholder={escritoId ? 'Por ejemplo: sumá fallos de la provincia que nos apoyen, y fijate si hay alguno en contra.' : 'Por ejemplo: el riesgo del plazo no va, porque la cédula llegó el 15.'}
           ayuda={`Si tenés varias cosas, mandalas juntas: gasta menos.${
-            !CON_CREDITOS ? '' : punto ? ' Cada mensaje sobre un solo punto gasta cerca de 0,6 créditos.' : ` El primer mensaje gasta cerca de ${escritoId ? '1,1' : '0,7'} créditos, y los que mandes enseguida, bastante menos.`
-          }`}
+            punto ? ' Cada mensaje sobre un solo punto gasta cerca de 0,6 créditos.' : ` El primer mensaje gasta cerca de ${escritoId ? '1,1' : '0,7'} créditos, y los que mandes enseguida, bastante menos.`
+          } Si le pedís fallos, suma cerca de 0,3.`}
         />
         <View style={[estilos.fila, { alignItems: 'center', justifyContent: 'space-between' }]}>
           <Boton titulo="Enviar" chico cargando={enviando || pensando} deshabilitado={!pedido.trim()} onPress={enviar} />
-          {CON_CREDITOS && gastado > 0 ? <TextoSuave chico>Esta charla gastó {enCreditos(gastado)}.</TextoSuave> : null}
+          {gastado > 0 ? <TextoSuave chico>Esta charla gastó {enCreditos(gastado)}.</TextoSuave> : null}
         </View>
       </View>
     </View>
@@ -266,6 +296,8 @@ function Turno({
   cortado,
   ocupado,
   lugar,
+  comoQueda,
+  onVerFallo,
   onAceptar,
   onDeshacer,
   onDescartar,
@@ -277,6 +309,8 @@ function Turno({
   cortado: boolean;
   ocupado: boolean;
   lugar?: (c: Cambio) => string | null;
+  comoQueda?: (c: Cambio) => Cambio;
+  onVerFallo: (f: MensajeDialogo['fallos'][number]) => void;
   onAceptar: (indices: number[]) => void;
   onDeshacer: (indice: number) => void;
   onDescartar: (indices: number[]) => void;
@@ -286,30 +320,37 @@ function Turno({
 }) {
   const [olvidado, setOlvidado] = useState(false);
   const pendientes = m.cambios.flatMap((_, i) => (m.decisiones[String(i)] ? [] : [i]));
+  const todosJuntos =
+    pendientes.length > 1 ? (
+      <View style={estilos.fila}>
+        <Boton titulo={pendientes.length === m.cambios.length ? `Aceptar los ${pendientes.length}` : `Aceptar los ${pendientes.length} que faltan`} chico deshabilitado={ocupado} onPress={() => onAceptar(pendientes)} />
+        <Boton titulo="Descartar todos" variante="suave" chico deshabilitado={ocupado} onPress={() => onDescartar(pendientes)} />
+      </View>
+    ) : null;
   return (
     <View style={{ gap: 10 }}>
       <View style={{ alignSelf: 'flex-end', maxWidth: '92%', padding: 12, borderRadius: radio.medio, borderBottomRightRadius: 4, backgroundColor: color.primarioSuave, gap: 2 }}>
         {m.punto ? <Text style={{ fontSize: 13, lineHeight: 18, color: color.primario }}>Sobre: {m.punto}</Text> : null}
-        <Parrafo>{m.pedido}</Parrafo>
+        <Parrafo>{pedidoALaVista(m.pedido)}</Parrafo>
       </View>
 
       {m.estado === 'pensando' && !cortado ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityLiveRegion="polite">
           <ActivityIndicator color={color.primario} />
-          <TextoSuave>Lo está revisando. Tarda menos de un minuto.</TextoSuave>
+          <TextoSuave>Lo está revisando. Tarda menos de un minuto, o algo más si busca en la Biblioteca.</TextoSuave>
         </View>
       ) : null}
       {m.estado === 'error' || cortado ? (
         <View style={{ gap: 6 }}>
           <Aviso texto={m.error ?? 'Se cortó antes de contestar.'} />
-          <Enlace texto="Volver a escribirlo" onPress={onRepetir} />
+          <BotonSuave texto="Volver a escribirlo" onPress={onRepetir} />
         </View>
       ) : null}
       {m.respuesta && m.estado === 'listo' ? <Parrafo>{m.respuesta}</Parrafo> : null}
       {m.contradicciones.length > 0 ? (
         <View style={{ gap: 4, padding: 12, borderRadius: radio.chico, borderWidth: 1, borderColor: semaforo.amarillo.borde, backgroundColor: semaforo.amarillo.fondo }}>
           <Parrafo tinta={semaforo.amarillo.texto}>
-            <Negrita>No coincide con el caso</Negrita>
+            <Negrita>{esAjuste(m.pedido) ? 'Para aclarar antes de firmar' : 'No coincide con el caso'}</Negrita>
           </Parrafo>
           {m.contradicciones.map((x) => (
             <Parrafo key={x} tinta={semaforo.amarillo.texto}>
@@ -319,10 +360,27 @@ function Turno({
         </View>
       ) : null}
 
+      {m.fallos.length > 0 ? (
+        <View style={{ gap: 12, padding: 12, borderRadius: radio.chico, backgroundColor: color.superficieSuave, borderWidth: 1, borderColor: color.borde }}>
+          <Parrafo>
+            <Negrita>{m.fallos.length === 1 ? 'Encontró 1 fallo en la Biblioteca' : `Encontró ${m.fallos.length} fallos en la Biblioteca`}</Negrita>
+          </Parrafo>
+          {[...m.fallos].sort((a, b) => a.lado.localeCompare(b.lado)).map((f) => (
+            <View key={f.id} style={{ gap: 2 }}>
+              <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '700', color: f.lado === 'en_contra' ? color.peligro : color.ok }}>{f.lado === 'en_contra' ? 'En contra' : 'A favor'}</Text>
+              <Enlace texto={f.cita} onPress={() => onVerFallo(f)} />
+              <TextoSuave>{f.por_que}</TextoSuave>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {/* Con muchos, abajo de todo no se encuentra. */}
+      {pendientes.length > A_LA_VISTA ? todosJuntos : null}
       {m.cambios.map((c, i) => (
         <CambioPropuesto
           key={i}
-          c={c}
+          c={m.decisiones[String(i)] ? c : (comoQueda?.(c) ?? c)}
           numero={i + 1}
           titulo={lugar?.(c) ?? null}
           decision={m.decisiones[String(i)]}
@@ -332,17 +390,12 @@ function Turno({
           onVolver={() => (m.decisiones[String(i)] === 'aceptado' ? onDeshacer(i) : onReconsiderar(i))}
         />
       ))}
-      {pendientes.length > 1 ? (
-        <View style={estilos.fila}>
-          <Boton titulo={pendientes.length === m.cambios.length ? `Aceptar los ${pendientes.length}` : `Aceptar los ${pendientes.length} que faltan`} chico deshabilitado={ocupado} onPress={() => onAceptar(pendientes)} />
-          <Boton titulo="Descartar todos" variante="texto" chico deshabilitado={ocupado} onPress={() => onDescartar(pendientes)} />
-        </View>
-      ) : null}
+      {todosJuntos}
 
       {m.respuestas_ids.length > 0 && !olvidado ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6 }}>
           <TextoSuave chico>{m.respuestas_ids.length === 1 ? 'El dato que contaste quedó guardado en el caso.' : `Los ${m.respuestas_ids.length} datos que contaste quedaron guardados en el caso.`}</TextoSuave>
-          <Enlace
+          <BotonSuave
             texto={m.respuestas_ids.length === 1 ? 'No guardarlo' : 'No guardarlos'}
             onPress={async () => {
               await onOlvidar();
@@ -355,7 +408,7 @@ function Turno({
   );
 }
 
-const TITULO_DE: Record<Cambio['accion'], string> = { reemplazar: 'Cambia', insertar_despues: 'Agrega', borrar: 'Saca' };
+export const TITULO_DE: Record<Cambio['accion'], string> = { reemplazar: 'Cambia', insertar_despues: 'Agrega', borrar: 'Saca' };
 
 function CambioPropuesto({
   c,
@@ -386,7 +439,7 @@ function CambioPropuesto({
           <Text style={{ fontWeight: '700' }}>{si ? 'Aceptado' : 'Descartado'}. </Text>
           {c.motivo}
         </Text>
-        <Boton titulo="Deshacer" accesible={`Deshacer el ${cual}`} variante="texto" chico deshabilitado={ocupado} onPress={onVolver} />
+        <Boton titulo="Deshacer" accesible={`Deshacer el ${cual}`} variante="suave" chico deshabilitado={ocupado} onPress={onVolver} />
       </View>
     );
   }
@@ -399,7 +452,7 @@ function CambioPropuesto({
       <Diferencia c={c} />
       <View style={estilos.fila}>
         <Boton titulo="Aceptar" accesible={`Aceptar el ${cual}`} variante="secundario" chico deshabilitado={ocupado} onPress={onAceptar} />
-        <Boton titulo="Descartar" accesible={`Descartar el ${cual}`} variante="texto" chico deshabilitado={ocupado} onPress={onDescartar} />
+        <Boton titulo="Descartar" accesible={`Descartar el ${cual}`} variante="suave" chico deshabilitado={ocupado} onPress={onDescartar} />
       </View>
     </View>
   );
@@ -408,7 +461,7 @@ function CambioPropuesto({
 const IGUALES_A_LA_VISTA = 12;
 
 /** Lo que sale tachado y lo que entra marcado; lo que sigue igual, recortado si es largo. */
-function Diferencia({ c }: { c: Cambio }) {
+export function Diferencia({ c }: { c: Cambio }) {
   const tramos = c.accion === 'reemplazar' ? diferencia(c.antes, c.texto) : [c.accion === 'borrar' ? ({ que: 'sale', texto: c.antes } as const) : ({ que: 'entra', texto: c.texto } as const)];
   return (
     <Text selectable style={{ fontSize: 15, lineHeight: 23, color: color.texto }}>

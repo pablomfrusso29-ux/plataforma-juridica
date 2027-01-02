@@ -156,3 +156,24 @@ test('cada salida trae sus pasos en orden, y los análisis viejos siguen andando
   const viejo = ordenarQueHacer(p({ estrategia: viejas, decisiones: { 'Elegir con la clienta': 'Apelar' } }), HOY);
   assert.deepEqual(loQueSigue(viejo.primero!).pasos, []);
 });
+
+test('el escrito principal del análisis va antes que una nota', () => {
+  const pasos = [paso('Avisar al hermano', { escrito: 'nota' }), paso('Iniciar la sucesión', { escrito: 'demanda' })];
+  const x = (escrito_sugerido: string | null, estrategia = pasos) => escritoQueSigue({ ...p({ estrategia }), escrito_sugerido }, HOY)?.escrito;
+  assert.equal(x('demanda'), 'demanda');
+  assert.equal(x(null), 'nota');
+  assert.equal(x('recurso-jerarquico'), 'nota');
+  assert.equal(x('carta-documento-intimacion', [pasos[0], paso('Intimar', { escrito: 'carta-documento' })]), 'carta-documento');
+  // Lo que cumple un plazo no se saltea.
+  assert.equal(x('demanda', [paso('Contestar', { escrito: 'nota', vence: true }), pasos[1]]), 'nota');
+});
+
+test('en un amparo, ir al juez se decide antes que el recurso administrativo', () => {
+  const recurso = paso('Presentar reconsideración', { escrito: 'recurso-reconsideracion', vence: true, cuando: 'ya' });
+  const decidir = paso('Decidir el amparo', { decision: true, cuando: 'ya', opciones: [opcion('Amparar ya', 'demanda'), opcion('Acordar', 'nota')] });
+  const caso = (titulo: string, decisiones = {}) => ({ ...p({ titulo, decisiones, estrategia: [recurso, decidir] }) });
+  const obra = 'Corte de la cobertura de salud';
+  assert.equal(escritoQueSigue(caso(obra), HOY), null);
+  assert.equal(escritoQueSigue(caso(obra, { 'Decidir el amparo': 'Amparar ya' }), HOY)?.escrito, 'demanda');
+  assert.equal(escritoQueSigue(caso('Multa'), HOY)?.escrito, 'recurso-reconsideracion');
+});

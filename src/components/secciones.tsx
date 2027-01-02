@@ -43,10 +43,16 @@ export function Item({ children }: { children: ReactNode }) {
   return <View style={{ borderTopWidth: 1, borderTopColor: color.linea, paddingTop: 10, gap: 4 }}>{children}</View>;
 }
 
+/** Acción menor dentro de un panel: un botón celeste. */
+export function BotonSuave({ texto, onPress, accesible }: { texto: string; onPress: () => void; accesible?: string }) {
+  return <Boton titulo={texto} accesible={accesible} variante="suave" chico onPress={onPress} />;
+}
+
+/** El nombre de algo que se abre (una carátula, un fallo, una norma): va subrayado. Para una acción, `BotonSuave`. */
 export function Enlace({ texto, onPress }: { texto: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={{ paddingVertical: 6 }}>
-      <Text style={{ color: color.primario, fontWeight: '600', fontSize: 14 }}>{texto}</Text>
+    <Pressable accessibilityRole="link" onPress={onPress} style={({ pressed }) => [{ paddingVertical: 6 }, pressed && { opacity: 0.6 }]}>
+      <Text style={{ color: color.primario, fontWeight: '600', fontSize: 14, lineHeight: 20, textDecorationLine: 'underline' }}>{texto}</Text>
     </Pressable>
   );
 }
@@ -54,7 +60,7 @@ export function Enlace({ texto, onPress }: { texto: string; onPress: () => void 
 export function Desplegable({ titulo, boton, children }: { titulo: string; /** Se abre con un botón en vez de un enlace. */ boton?: boolean; children: (cerrar: () => void) => ReactNode }) {
   const [abierto, setAbierto] = useState(false);
   if (!abierto && boton) return <Boton titulo={titulo} icono="cobro" onPress={() => setAbierto(true)} />;
-  if (!abierto) return <Enlace texto={`+ ${titulo}`} onPress={() => setAbierto(true)} />;
+  if (!abierto) return <BotonSuave texto={`+ ${titulo}`} onPress={() => setAbierto(true)} />;
   return (
     <View style={{ gap: 10, backgroundColor: color.neutroSuave, borderRadius: radio.chico, padding: 12 }}>
       {children(() => setAbierto(false))}
@@ -130,7 +136,7 @@ export function FormNota({ onAgregar }: { onAgregar: (texto: string) => Promise<
                 cerrar();
               }}
             />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
+            <Boton titulo="Cancelar" variante="suave" chico onPress={cerrar} />
           </View>
         </>
       )}

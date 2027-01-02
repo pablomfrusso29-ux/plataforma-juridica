@@ -1,9 +1,10 @@
 // Función del servidor: redacta los escritos del recorrido en cinco pasos.
 //
-//   { problema_id, accion: 'redactar', tipo, lado, paso?, indicaciones?, liquidacion? }
+//   { problema_id, accion: 'redactar', tipo, lado, paso?, indicaciones?, liquidacion?, tanda? }
 //     Redacta el proyecto con los hechos, las fuentes del análisis, la guía de
 //     la materia y el texto de sus artículos. Las normas de la guía que cita se
 //     suman a las fuentes del problema. La liquidación viene calculada por la app.
+//     `tanda`: 'primera' o 'segunda' si se piden dos demandas juntas (_shared/tanda.ts).
 //   { escrito_id, accion: 'redactar_seguir', desde }
 //     Sigue un escrito que no entró en una corrida.
 //   { problema_id, accion: 'datos_escenarios' }
@@ -12,6 +13,8 @@
 //   { problema_id, accion: 'datos_liquidacion' }
 //     Lee del caso las fechas, los montos y los horarios para la liquidación
 //     laboral. No calcula ni guarda nada: la cuenta la hace la app.
+//   { problema_id, accion: 'datos_estimado' }
+//     Lo mismo en un caso de familia, para estimar cuánto se puede pedir.
 //
 // Está aparte de analizar-consulta para no cambiar la app publicada mientras se
 // prueba. Cuando el recorrido la reemplace, se borra «redactar» de allá.
@@ -20,18 +23,32 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@1';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
+import { fondoParaLaIA } from '../_shared/plazos-de-fondo.ts';
 import { avisosDeRevision, bloqueDeRevision, revisionDelProblema } from '../_shared/revision.ts';
 import { faltaDosPasos, pedirIA } from '../_shared/acceso.ts';
 import { articulosDeConvenios, vencimientosDelCaso } from '../_shared/datos-del-caso.ts';
 import { avisosDelCuadro, bloqueDelCuadro, fuenteDelCuadro, sacarMarcas, type CambiosDelCuadro, type Cuadro } from '../_shared/cuadro.ts';
 import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
+import { bloqueDeEstrategia, reclamosAparte, reclamosDelEscrito } from '../_shared/estrategia-del-escrito.ts';
+import { guiasDelTipo } from '../_shared/tipos-de-demanda.ts';
+import { avisoDeNormasDeBase, bloqueDeNormasDeBase, normasDeBase, type NormaDeBase } from '../_shared/normas-de-base.ts';
+import { articulosDeCautelar, bloqueDeFamilia } from '../_shared/demanda-de-familia.ts';
+import { bloqueDeEntrevistas } from '../_shared/entrevistas.ts';
+import { avisoDeHijoMayor, bloqueDeFallos, EMPIEZA_LO_RESUELTO, loResuelto, paginaDeLaCita, type Resuelto } from '../_shared/fallos-a-favor.ts';
+import { ARTICULO_DE_HABILITACION, bloqueDeFeria } from '../_shared/feria.ts';
 import { bloqueDeDefensas, llevaDefensas } from '../_shared/defensas.ts';
 import { MODELO_DE_ESCRITOS } from '../_shared/modelo-de-escritos.ts';
 import { notaDeVigencia, REGLA_DE_VIGENCIA } from '../_shared/vigencia.ts';
+import { ESQUEMA_ESTIMADO, INSTRUCCIONES_ESTIMADO, PREGUNTA_ESTIMADO } from '../_shared/estimado.ts';
 import { ESQUEMA_ESCENARIOS, INSTRUCCIONES_ESCENARIOS } from '../_shared/escenarios.ts';
-import { AVISO_GUIA_NACIONAL, bloqueDeJurisdiccion, codigoDeJurisdiccion, COSTAS, guiaPara } from '../_shared/jurisdiccion.ts';
+import { avisoDeGuias, bloqueDeJurisdiccion, bloqueDeJuzgado, codigoDeJurisdiccion, COSTAS, guiasDeLaJurisdiccion } from '../_shared/jurisdiccion.ts';
 import { avisoDeIncompleto, hastaDondeSirve, llegoAlFinal, partesQueFaltan } from '../_shared/completo.ts';
+import { ARTICULOS_DE_TASA, BLOQUE_DE_TASA, llevaTasa } from '../_shared/tasa.ts';
+import { bloqueDeRecibidos } from '../_shared/papeles.ts';
 import { documentosParaRedactar } from '../_shared/lectura.ts';
+import { fueLeida } from '../_shared/fuente-leida.ts';
+import { armarPedido, esperaDeLaTanda, leerTanda, type Parte, type Tanda } from '../_shared/tanda.ts';
+import { entradaConCache } from '../_shared/uso-con-cache.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
 
 const MODELO_DATOS = 'claude-haiku-5-5';
@@ -133,21 +150,16 @@ function detalleDeError(err: unknown): string {
   return texto.length > 400 ? texto.slice(0, 400) + '…' : texto;
 }
 
-type Guia = { materia: string; titulo: string; alias: string[]; articulos: string[]; contenido: string };
+type Guia = { jurisdiccion: string; materia: string; titulo: string; alias: string[]; articulos: string[]; contenido: string; local?: boolean };
 
 async function guiasVigentes(admin: SupabaseClient): Promise<Guia[]> {
   const { data, error } = await admin
     .from('guias_materia')
-    .select('materia, titulo, alias, articulos, contenido')
+    .select('jurisdiccion, materia, titulo, alias, articulos, contenido')
     .eq('estado', 'vigente')
     .order('materia');
   if (error) console.error('guias_materia', error.message);
   return (data ?? []) as Guia[];
-}
-
-function guiasDe(guias: Guia[], materia: string | null): Guia[] {
-  const m = (materia ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  return m ? guias.filter((g) => g.alias.some((a) => m.includes(a))) : [];
 }
 
 /** Los artículos que nombra un texto: «245», «92 bis» y también los de «231 a 233». */
@@ -391,16 +403,31 @@ Reglas que no se negocian:
 - Usá solo los hechos que te paso. Si falta un dato necesario (nombres, domicilios, número de expediente, fechas, montos, órgano), escribí [completar: qué falta] en su lugar. Nunca inventes datos.
 - Si hay <respuestas_del_abogado>, son hechos averiguados después de la consulta: valen más que el relato si se contradicen. Lo que dijo el cliente se afirma como su versión; lo que contó otra persona no va como un hecho probado.
 - Si hay <revision_del_abogado>, es lo último que resolvió y manda sobre todo lo demás, también sobre el cuadro de la demanda. Lo que figura SIN DECIDIR no se afirma, no se niega y no se usa como argumento: va una marca, por ejemplo [completar: si la empresa recibió los telegramas, y cuándo].
+- Antes de poner una marca, buscá el dato en los hechos, en el relato, en <entrevista> y en las respuestas: si está, usalo. La entrevista es una transcripción automática: puede equivocar una palabra o juntar lo que dijeron dos personas. Si un dato se entiende mal o se contradice, va la marca y se avisa en faltantes. Las respuestas del abogado valen más. Lo que el cliente dijo en su contra no va en el escrito: va en faltantes. La ciudad donde alguien vive, vivió o trabaja, en qué trabaja cada uno y qué tareas hacía suelen estar dichos al pasar. De la ciudad sale el distrito judicial. Si solo falta una parte, la marca pide esa parte: «trabaja en una fábrica, [completar: nombre del empleador del demandado]». Si una respuesta dice que algo no se hizo o no existe, no va una marca para pedirlo: contá que no se hizo si sirve al planteo, o no lo nombres y avisalo en faltantes si perjudica.
 - Lo que nadie sabe no se afirma. Si una respuesta dice «no se pudo saber», o un hecho que favorece al cliente no surge del relato, de una respuesta ni de un documento, no lo escribas como ocurrido ni digas que se acompaña su prueba: poné la marca en lugar del hecho, y en faltantes explicá qué se pierde si no se prueba. Lo que el cliente sostuvo en una carta se cuenta como lo que dijo en esa carta. Vale para todo el escrito, también para las defensas, la buena fe y el cierre.
-- La marca reemplaza al hecho, nunca lo acompaña: si al borrarla queda una frase que lo da por ocurrido, está mal escrita. Mal: «El aviso fue dado en tiempo y forma [completar: confirmar la constancia]». Bien: «[completar: fecha y medio del aviso, si se dio y hay constancia]». Ninguna marca empieza con «confirmar» o «verificar»: lo que hay que confirmar va en faltantes.
+- La marca reemplaza al hecho, nunca lo acompaña: si al borrarla queda una frase que lo da por ocurrido, está mal escrita. Mal: «El aviso fue dado en tiempo y forma [completar: confirmar la constancia]». Bien: «[completar: fecha y medio del aviso, si se dio y hay constancia]». Vale igual para los pasos previos al juicio, como la mediación, una intimación o un reclamo administrativo: si el caso no dice que se hizo, no digas que se presentó, que terminó ni que se acompaña su constancia. Mal: «El formulario fue presentado el [completar: fecha]». Bien: «[completar: si se hizo la mediación, cuándo se presentó el formulario y cómo terminó]». Ninguna marca empieza con «confirmar» o «verificar»: lo que hay que confirmar va en faltantes.
 - Si el cliente dice que algo se hizo, pero de palabra o sin constancia, contá solo que se hizo, sin sumarle fecha, plazo, forma ni respaldo que nadie dijo («en tiempo y forma», «debidamente», «según surge de los recibos»), y avisá en faltantes que no hay constancia. Que se haya pagado, depositado, entregado o avisado algo no se deduce de que correspondía hacerlo.
-- En la prueba documental van solo los documentos del caso que te paso y los que una respuesta dice que el cliente tiene. Los que habría que buscar no se ofrecen como si estuvieran: cada uno va entero en su marca, por ejemplo [completar: constancia de los aportes, si existe]. Que una respuesta diga que algo se hizo no quiere decir que haya una constancia: no escribas «según la constancia que acompaño».
+- Una fecha sin año es la última que pasó antes de hoy: escribila con ese año, sin marca, y poné en faltantes «Confirmá: » con el año que dedujiste.
+- En la prueba documental van solo los documentos del caso que te paso, los de <papeles_recibidos> y los que una respuesta dice que el cliente tiene. Los que habría que buscar no se ofrecen como si estuvieran: cada uno va entero en su marca, por ejemplo [completar: constancia de los aportes, si existe]. Que una respuesta diga que algo se hizo no quiere decir que haya una constancia: no escribas «según la constancia que acompaño».
+- Los de <papeles_recibidos> se ofrecen como acompañados, nombrados por lo que son y sin marca ni «si existe»: «partida de nacimiento del hijo», «recibos de sueldo de los últimos meses de ese trabajo». Van solo los que sirven a este escrito. Si el renglón es tan general que no dice qué papel es («cualquier papel sobre…»), va una marca que pida solo cuál es. No digas en faltantes que falta conseguir alguno de ellos ni que no hay documentos: si hace falta, avisá que la app no los leyó y que hay que controlar qué dicen.
+- Los testigos que nombra una respuesta van en la prueba testimonial con su nombre, su domicilio y el hecho sobre el que declara cada uno. Lo que falte de alguno va en su marca con su nombre, que lo nombra: [completar: domicilio de y el nombre del testigo]; no agregues marcas de testigos que nadie nombró. Si nadie los nombró, poné las marcas [completar: nombre del primer testigo], con el hecho que tendría que probar, y avisalo en faltantes. Si una norma de la lista limita cuántos se admiten en un reclamo, respetá ese límite y aclará para qué reclamo va cada uno.
 - Tampoco se afirma ni se anuncia lo que dice un documento que no te paso: su fecha, su causa o su contenido van en una marca. Ofrecerlo como prueba no es saber qué dice.
 - Antes de decir que un documento de la otra parte omite, no precisa o contradice algo, buscalo en su texto completo. Si el documento lleva leido_en_parte, o no se leyó, no afirmes que algo falta en él ni supongas qué dice lo que no se leyó. De eso el abogado ya recibe un aviso: no lo repitas en faltantes.
 - Al contestar una demanda, respondé cada cláusula de convenio, norma, documento y medio de prueba que la demanda invoca. Si una norma de la lista le da la razón en un punto, no la niegues: defendé con los hechos (que se pagó, que no corresponde ese período) y avisalo en faltantes. Si una norma de la lista perjudica al cliente y la demanda no la invoca, no la nombres en el escrito: explicala en faltantes con «Confirmá: ».
+- Lo que se complete se pega tal cual: la oración tiene que quedar bien con una respuesta corta. Si es un sí o un no, la marca ocupa la oración entera. Si el dato es de otro momento, la marca lo dice: «[completar: edad que tenía el demandado al empezar la unión, en marzo de 2015]».
+- Cada marca pide un solo dato. «[completar: nombre y DNI del hijo]» va como «[completar: nombre del hijo], DNI [completar: DNI del hijo]».
+- Un dato que va en varios lugares lleva en todos la misma marca, con las mismas palabras: el abogado lo completa una vez y se pone en todos. El monto que se pide en el objeto es el mismo del derecho y del petitorio; la base de cálculo va en otra marca.
+- Estos datos los completa la aplicación si la marca dice exactamente esto: [completar: nombre del cliente], [completar: DNI del cliente], [completar: domicilio real del cliente], [completar: nombre del letrado], [completar: matrícula], [completar: domicilio constituido], [completar: domicilio electrónico]. Después de una marca de domicilio no agregues la ciudad.
+- Lo que ya está cargado no se vuelve a pedir. Si de los hechos surge que el cliente vive hoy en la vivienda o el inmueble del que habla el escrito, su dirección es el domicilio del cliente: poné [completar: domicilio real del cliente] también ahí, y no una marca aparte. Si se fue de esa casa, o no se sabe, va otra marca.
+- Habla la parte que presenta el escrito: ella denuncia, estima, pide y ofrece. De la otra parte se dice lo que tiene o hace: «tiene ingresos que estimo en…», no «denuncia ingresos que estimo en…», salvo que los haya denunciado en un papel del caso.
+- Lo que se pide es lo mismo en todo el escrito: cada pedido del objeto tiene el punto que lo funda y vuelve en el petitorio, y el petitorio no pide nada que no esté en el objeto, salvo lo de trámite.
+- El encabezado de una demanda nombra al juez una sola vez y sin marcas: si no sabés el número de juzgado, no lo pongas ni lo pidas.
+- Antes de escribir una duración, comparala con las fechas. Si el caso da la duración pero no la fecha de inicio, escribí la duración y poné la fecha en su marca.
+- Los importes van con signo y puntos: $2.500.000. Las comillas del escrito son las rectas ("), no las angulares.
+- Los datos de las otras personas, siempre con estas palabras, para que la aplicación reconozca los que el abogado ya completó en otro escrito: [completar: nombre y apellido del demandado], [completar: DNI del demandado], [completar: domicilio real del demandado], [completar: nombre y apellido del hijo], [completar: DNI del hijo], [completar: fecha de nacimiento del hijo], [completar: fecha de inicio de la convivencia]. Si el nombre de pila ya está, pedí solo [completar: apellido del hijo]. Con varios hijos, sumá el nombre de cada uno a la marca.
 - Las personas humanas van por su rol entre corchetes cuando el dato no está (por ejemplo [completar: nombre del cliente]). No pongas nombres que no estén en los hechos.
 - Citá normas, artículos, fallos, dictámenes y doctrina solo de la lista de fuentes, y solo con la marca de su número entre dobles corchetes, por ejemplo [[F2]], en el lugar donde va la cita. El servidor reemplaza la marca por la cita entre paréntesis: no repitas en la frase el número de la norma o del artículo, y si van varias juntas ponelas seguidas, [[F2]] [[F5]]. Citá cada fuente donde sostiene lo que decís, no en cada renglón. Nunca escribas una cita, un número de artículo, de ley o de fallo que no salga de una fuente de la lista. Si un argumento depende de una norma que no está en la lista, no lo pongas en el escrito: contalo en faltantes. No dejes normas para completar en el texto.
-- Si transcribís un pasaje, usá solo el pasaje verificado de esa fuente, entre comillas, seguido de su marca.
+- Si transcribís un pasaje, usá solo el pasaje verificado de esa fuente, entre comillas, seguido de su marca. La oración entera, con lo citado adentro, tiene que concordar: si el pasaje empieza con un verbo o no encaja, tomá un tramo más corto del mismo pasaje o contalo con tus palabras, sin comillas.
 - Respetá el lado: si el cliente es la administración, el escrito es del organismo (dictamen, providencia, proyecto de resolución, demanda de lesividad); si es el particular, el escrito lo presenta el particular.
 - ${REGLA_DE_VIGENCIA} Podés nombrar el artículo con su marca para identificar el rubro o la obligación, aclarando «en el texto que regía a esa fecha». Sostené el punto con los hechos y las demás fuentes, y en faltantes poné «Confirmá: » con el artículo, desde cuándo rige el texto que tiene la app y para qué hace falta el anterior. Lo que un cambio parcial no tocó se cita normalmente.
 - No escribas URLs.
@@ -413,8 +440,9 @@ Si hay una <guia>, es la del estudio para esta materia. Seguila en la vía, el t
 
 Si hay una <liquidacion>, la calculó la aplicación con los datos del caso:
 - Copiala en el escrito rubro por rubro, con esos mismos montos y ese total. No recalcules, no redondees ni agregues montos propios.
-- Un rubro que corresponde y no está en la cuenta se reclama igual, con [completar: monto] y su norma, siempre que la norma esté en la lista.
+- Un rubro que corresponde y no está en la cuenta se reclama igual, con su norma, siempre que la norma esté en la lista. Si los supuestos traen su monto («no está sumado al total»), va con ese monto, aparte del total y aclarando que no lo integra. Si no lo traen, va con [completar: monto].
 - Lo que la cuenta da por prescripto no se reclama. Lo que indica como supuesto se aclara en el escrito.
+- Lo que está bajo «Solo para el abogado» no va en el escrito, ni como aclaración: va en faltantes con «Confirmá: ».
 Si no hay <liquidacion>, calculá solo lo que surja directo de los hechos y mostrá la cuenta.
 
 Cómo se escribe:
@@ -441,19 +469,21 @@ function citaEnEscrito(f: { cita: string; titulo: string; pagina: number | null 
 
 function resolverCitas(
   texto: string,
-  fuentes: { id: string; cita: string; titulo: string; pagina: number | null }[],
+  fuentes: { id: string; clase: string; cita: string; titulo: string; pagina: number | null; resuelto?: Resuelto | null }[],
 ): { texto: string; usadas: string[]; desconocidas: string[] } {
   const usadas = new Set<string>();
   const desconocidas: string[] = [];
   const salida = texto
-    .replace(/\[\[\s*F(\d+)\s*\]\]/gi, (_m, n: string) => {
+    .replace(/\[\[\s*F(\d+)(?:[\s,:]*(?:p(?:[áa]g)?\.?\s*(\d+)|(sin p[áa]gina)))?\s*\]\]/gi, (_m, n: string, pagina: string | undefined, sin: string | undefined, lugar: number) => {
       const f = fuentes[Number(n) - 1];
       if (!f) {
         desconocidas.push(`F${n}`);
         return '[completar: cita]';
       }
       usadas.add(f.id);
-      return `(${citaEnEscrito(f)})`;
+      if (f.clase !== 'Fallos') return `(${citaEnEscrito(f)})`;
+      const donde = paginaDeLaCita(f, sin ? 0 : pagina ? Number(pagina) : null, texto.slice(Math.max(0, lugar - 900), lugar));
+      return `(${[(f.cita || f.titulo).trim(), donde].filter(Boolean).join(', ')})`;
     })
     .replace(/https?:\/\/\S+/gi, '');
   return { texto: salida, usadas: [...usadas], desconocidas };
@@ -478,7 +508,15 @@ function escritoParcial(json: string): { titulo: string; texto: string } {
 
 /** Largo de cada artículo de la guía que lee quien redacta. */
 const LARGO_ARTICULO = 1300;
+/** Los del Código van enteros: el 526 dice al final que la decisión se inscribe. */
+const LARGO_CCYC = 2600;
 const LARGO_RELATO = 6000;
+
+async function entrevistasDe(admin: SupabaseClient, consultaId: string) {
+  const { data, error } = await admin.from('entrevistas').select('tipo_audio, fecha_entrevista, transcripcion').eq('consulta_id', consultaId).eq('estado', 'lista').order('fecha_entrevista');
+  if (error) throw error;
+  return data ?? [];
+}
 
 /** La liquidación viaja al final de las indicaciones, así la tiene también la corrida que sigue. */
 const CON_LIQUIDACION = /\n*<liquidacion>\n([\s\S]*?)\n<\/liquidacion>$/;
@@ -486,6 +524,7 @@ const CON_LIQUIDACION = /\n*<liquidacion>\n([\s\S]*?)\n<\/liquidacion>$/;
 type Fuente = {
   id: string;
   clave?: string | null;
+  fuente_id?: string | null;
   clase: string;
   cita: string;
   titulo: string;
@@ -497,9 +536,17 @@ type Fuente = {
   texto?: string | null;
   /** Desde cuándo rige el texto, si cambió. */
   vigencia?: string;
+  /** De un fallo: qué resolvió y en qué página. */
+  resuelto?: Resuelto | null;
   /** Artículo de la guía que todavía no es fuente del problema. */
   articulo?: ArticuloBiblioteca;
+  /** Lo mismo, si es del Código Civil y Comercial. */
+  ccyc?: ArticuloCcyc;
+  /** Está solo por lo que pide este escrito: en otro del mismo caso puede no ir. */
+  propio?: boolean;
 };
+
+type ArticuloCcyc = { articulo: number; epigrafe: string | null; texto: string; fuente_url: string | null };
 
 /** Costas (código procesal de la jurisdicción) y caso federal (Ley 48, art. 14): van en toda demanda y en toda contestación. */
 const deTodoJuicio = (tipo: string, jurisdiccion: string): string[] =>
@@ -514,9 +561,10 @@ async function jurisdiccionDelProblema(admin: SupabaseClient, problemaId: string
 }
 
 /** Artículos de la guía que no están entre las fuentes ni los descartó el abogado. */
-async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], deConvenio: string[], tipo: string, jurisdiccion: string, yaEstan: Set<string | null>): Promise<Fuente[]> {
+async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], deConvenio: string[], tipo: string, jurisdiccion: string, deTasa: string[], deCautelar: string[], yaEstan: Set<string | null>): Promise<Fuente[]> {
   const delTipo = deTodoJuicio(tipo, jurisdiccion);
-  const ids = [...new Set([...guias.flatMap((g) => g.articulos), ...delTipo, ...deConvenio])].filter((id) => !yaEstan.has(id));
+  const siempre = new Set([...guias.flatMap((g) => g.articulos), ...delTipo, ...deConvenio]);
+  const ids = [...new Set([...guias.flatMap((g) => g.articulos), ...delTipo, ...deConvenio, ...deTasa, ...deCautelar])].filter((id) => !yaEstan.has(id));
   if (!ids.length) return [];
   const { data, error } = await admin
     .from('biblioteca_articulos')
@@ -536,13 +584,61 @@ async function articulosDeGuia(admin: SupabaseClient, guias: Guia[], deConvenio:
         titulo,
         pagina: null,
         pasaje: null,
-        por_que: delTipo.includes(a.id) ? 'Va en todo juicio.' : deConvenio.includes(a.id) ? 'Es del convenio colectivo que nombra el caso o de un acuerdo que lo completa.' : 'La indica la guía de la materia.',
+        por_que: delTipo.includes(a.id) ? 'Va en todo juicio.' : !siempre.has(a.id) && deTasa.includes(a.id) ? 'Dice qué reclamo paga tasa de justicia y cuál no.' : !siempre.has(a.id) && deCautelar.includes(a.id) ? 'Es de las medidas cautelares o de la acumulación de reclamos.' : deConvenio.includes(a.id) ? 'Es del convenio colectivo que nombra el caso o de un acuerdo que lo completa.' : 'La indica la guía de la materia.',
         posicion: 'neutra',
         regla: recortar(a.texto_vigente, LARGO_ARTICULO),
         vigencia: notaDeVigencia(a),
         articulo: a,
+        propio: !siempre.has(a.id),
       };
-    });
+    })
+    // Al final, para que los demás lleven el mismo número en todos los escritos del caso.
+    .sort((a, b) => Number(a.propio) - Number(b.propio));
+}
+
+/** En qué página resuelve cada fallo y qué dice ahí. Si no se puede leer, el escrito sale igual. */
+async function resueltosDe(admin: SupabaseClient, ids: string[]): Promise<Map<string, Resuelto>> {
+  if (!ids.length) return new Map();
+  const de = () => admin.from('fallos_todos_paginas');
+  const [hojas, todas] = await Promise.all([
+    de().select('fallo_id, pagina, texto').in('fallo_id', ids).filter('texto', 'match', EMPIEZA_LO_RESUELTO).order('pagina', { ascending: false }).limit(200),
+    de().select('fallo_id, pagina').in('fallo_id', ids).order('pagina', { ascending: false }).limit(1000),
+  ]);
+  if (hojas.error ?? todas.error) {
+    console.error('resueltosDe', (hojas.error ?? todas.error)!.message);
+    return new Map();
+  }
+  return new Map(
+    ids.flatMap((id): [string, Resuelto][] => {
+      const r = loResuelto(hojas.data!.filter((h) => h.fallo_id === id), todas.data!.find((h) => h.fallo_id === id)?.pagina ?? 0);
+      return r ? [[id, r]] : [];
+    }),
+  );
+}
+
+/** Las normas de base de cada reclamo que no están entre las fuentes ni las descartó el abogado. */
+async function articulosDeBase(admin: SupabaseClient, normas: NormaDeBase[], yaEstan: Set<string | null | undefined>): Promise<Fuente[]> {
+  const faltan = normas.filter((n) => !yaEstan.has(`ccyc:${n.articulo}`));
+  if (!faltan.length) return [];
+  const { data, error } = await admin.from('ccyc_articulos').select('articulo, epigrafe, texto, fuente_url').in('articulo', faltan.map((n) => n.articulo)).order('articulo');
+  if (error) throw error;
+  return (data as ArticuloCcyc[])
+    .filter((a) => a.texto)
+    .map((a) => ({
+      id: `guia:ccyc:${a.articulo}`,
+      clave: `ccyc:${a.articulo}`,
+      clase: 'Normativa',
+      cita: `Código Civil y Comercial de la Nación (Ley 26.994), art. ${a.articulo}`,
+      titulo: `CCyC, art. ${a.articulo}${a.epigrafe ? `. ${a.epigrafe}` : ''}`,
+      pagina: null,
+      pasaje: null,
+      por_que: faltan.find((n) => n.articulo === a.articulo)!.para,
+      posicion: 'neutra',
+      regla: null,
+      texto: a.texto,
+      ccyc: a,
+      propio: true,
+    }));
 }
 
 /** Desde cuándo rige cada artículo que ya es fuente del problema. Sin este dato el escrito sale igual. */
@@ -555,10 +651,34 @@ async function vigenciasDe(admin: SupabaseClient, ids: string[]): Promise<Map<st
 
 /** Las normas de la guía que citó el escrito pasan a ser fuentes del problema. Devuelve los ids definitivos. */
 async function guardarCitadas(admin: SupabaseClient, problemaId: string, userId: string, lista: Fuente[], usadas: string[], orden: number): Promise<string[]> {
-  const nuevas = lista.filter((f) => f.articulo && usadas.includes(f.id));
+  const nuevas = lista.filter((f) => (f.articulo || f.ccyc) && usadas.includes(f.id));
   if (!nuevas.length) return usadas;
+  const claveDe = (f: Fuente) => (f.ccyc ? `ccyc:${f.ccyc.articulo}` : `articulo:${f.articulo!.id}`);
   const { error } = await admin.from('problema_fuentes').upsert(
     nuevas.map((f, i) => {
+      if (f.ccyc) {
+        return {
+          user_id: userId,
+          problema_id: problemaId,
+          clase: 'Normativa',
+          origen: 'ccyc',
+          fuente_tipo: 'ccyc',
+          fuente_id: String(f.ccyc.articulo),
+          norma_id: null,
+          clave: claveDe(f),
+          titulo: f.titulo,
+          cita: f.cita,
+          organo: null,
+          url: f.ccyc.fuente_url,
+          enlace_publico: !!f.ccyc.fuente_url,
+          texto: f.ccyc.texto,
+          jerarquia: null,
+          por_que: 'La citó el escrito: es una norma de base del reclamo.',
+          posicion: 'neutra',
+          fuerza: 'vinculante',
+          orden: orden + i + 1,
+        };
+      }
       const a = f.articulo!;
       const url = a.url ?? a.biblioteca_normas?.url ?? null;
       return {
@@ -569,7 +689,7 @@ async function guardarCitadas(admin: SupabaseClient, problemaId: string, userId:
         fuente_tipo: 'articulo',
         fuente_id: a.id,
         norma_id: a.norma_id,
-        clave: `articulo:${a.id}`,
+        clave: claveDe(f),
         titulo: f.titulo,
         cita: f.cita,
         organo: a.biblioteca_normas?.ambito ?? null,
@@ -586,9 +706,10 @@ async function guardarCitadas(admin: SupabaseClient, problemaId: string, userId:
     { onConflict: 'problema_id,clave', ignoreDuplicates: true },
   );
   if (error) throw error;
-  const { data, error: e } = await admin.from('problema_fuentes').select('id, fuente_id').eq('problema_id', problemaId).in('fuente_id', nuevas.map((f) => f.articulo!.id));
+  const { data, error: e } = await admin.from('problema_fuentes').select('id, clave').eq('problema_id', problemaId).in('clave', nuevas.map(claveDe));
   if (e) throw e;
-  const definitivo = new Map((data as { id: string; fuente_id: string }[]).map((x) => [`guia:${x.fuente_id}`, x.id]));
+  const porClave = new Map((data as { id: string; clave: string }[]).map((x) => [x.clave, x.id]));
+  const definitivo = new Map(nuevas.map((f) => [f.id, porClave.get(claveDe(f))]));
   return usadas.flatMap((id) => (id.startsWith('guia:') ? (definitivo.get(id) ?? []) : id));
 }
 
@@ -600,7 +721,7 @@ async function cuadroDelProblema(admin: SupabaseClient, problemaId: string, tipo
   return (data as { cuadro: Cuadro; cambios: CambiosDelCuadro } | null) ?? null;
 }
 
-async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: string, userId: string, token: string, sigue = false, yaCompletado = false) {
+async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: string, userId: string, token: string, sigue = false, yaCompletado = false, tanda: Tanda = null) {
   const fallar = (mensaje: string) =>
     admin.from('problema_escritos').update({ estado: 'error', error: mensaje, texto: null, faltantes: [], fuentes_ids: [] }).eq('id', escritoId);
   let uso: Uso | null = null;
@@ -612,12 +733,12 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
     const tipo = REDACCIONES[e.tipo];
     const { data: p, error: errorP } = await admin
       .from('problemas')
-      .select('titulo, hechos, pretension, por_que_camino, materia, contraparte, plazos, plazo_sugerido, estrategia, decisiones, consulta_id, consultas(relato, fecha, caso_id, clientes(tipo))')
+      .select('titulo, hechos, pretension, por_que_camino, materia, contraparte, plazos, plazo_sugerido, estrategia, decisiones, documentos_recibidos, consulta_id, consultas(relato, fecha, caso_id, clientes(tipo))')
       .eq('id', e.problema_id)
       .single();
     if (errorP || !p) throw errorP ?? new Error('problema');
     const consulta = p.consultas as unknown as { relato: string | null; fecha: string; caso_id: string | null; clientes: { tipo: string } | null } | null;
-    const [{ data: todas, error: errorF }, { data: docs, error: errorD }, respuestas, vigentes, jurisdiccion, vencimientos, cuadro] = await Promise.all([
+    const [{ data: todas, error: errorF }, { data: docs, error: errorD }, respuestas, vigentes, jurisdiccion, vencimientos, cuadro, audios] = await Promise.all([
       admin
         .from('problema_fuentes')
         .select('id, clave, clase, cita, titulo, pagina, pasaje, por_que, posicion, regla, texto, decision, fuente_id, orden')
@@ -629,73 +750,108 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       jurisdiccionDelProblema(admin, e.problema_id),
       vencimientosDelCaso(admin, consulta?.caso_id),
       cuadroDelProblema(admin, e.problema_id, e.tipo),
+      entrevistasDe(admin, p.consulta_id),
     ]);
     if (errorF ?? errorD) throw errorF ?? errorD;
     const revision = await revisionDelProblema(admin, e.problema_id, respuestas);
     const documentos = documentosParaRedactar(docs ?? []);
     const relato = consulta?.relato?.trim() ?? '';
     if (relato.length > LARGO_RELATO) documentos.avisos.push(`Para redactar se leyó solo el comienzo de tu relato, unos ${LARGO_RELATO.toLocaleString('es-AR')} caracteres de ${relato.length.toLocaleString('es-AR')}. Controlá que el escrito cuente lo que sigue.`);
-    const deLaMateria = guiasDe(vigentes, p.materia).map((g) => guiaPara(g, jurisdiccion));
+    const entrevistas = bloqueDeEntrevistas(audios);
+    if (entrevistas.aviso) documentos.avisos.push(entrevistas.aviso);
+    const deLaMateria = guiasDelTipo(guiasDeLaJurisdiccion(vigentes, jurisdiccion), p);
     const guias = e.tipo === 'demanda' && consulta?.clientes?.tipo !== 'empresa' ? deLaMateria.map(sinParteDelEmpleador) : deLaMateria;
     const fuentes = (todas ?? []) as (Fuente & { decision: string | null; fuente_id: string | null; orden: number | null })[];
     const deConvenio = await articulosDeConvenios(admin, [p.titulo, p.materia, p.hechos, p.pretension, ...respuestas.map((r) => `${r.pregunta ?? ''} ${r.respuesta}`)].filter(Boolean).join('\n'));
-    const elegidas = fuentes.filter((f) => f.decision !== 'descartada');
+    const elegidas = fuentes.filter((f) => f.decision !== 'descartada' && fueLeida(f));
+    const reclamos = reclamosDelEscrito(e.indicaciones);
+    const reclama = reclamos?.join('\n') ?? [p.titulo, p.pretension, e.paso].filter(Boolean).join('\n');
+    const conTasa = llevaTasa({ tipo: e.tipo, jurisdiccion, materia: p.materia ?? '', reclama });
+    const reclamo = {
+      tipo: e.tipo,
+      materia: p.materia ?? '',
+      reclama,
+      hechos: p.hechos ?? '',
+      ccyc: elegidas.flatMap((f) => (/^ccyc:\d+$/.test(f.clave ?? '') ? [Number(f.fuente_id)] : [])),
+    };
+    const deBase = normasDeBase(reclamo);
+    const feria = e.tipo === 'demanda' ? bloqueDeFeria(String(e.created_at).slice(0, 10)) : '';
+    const resueltos = await resueltosDe(admin, elegidas.flatMap((f) => (f.clase === 'Fallos' && f.fuente_id ? [f.fuente_id] : [])));
     const vigencias = await vigenciasDe(admin, elegidas.flatMap((f) => (f.clase === 'Normativa' && f.fuente_id ? [f.fuente_id] : [])));
-    const lista: Fuente[] = [...elegidas.map((f) => ({ ...f, vigencia: vigencias.get(f.fuente_id ?? '') })), ...(await articulosDeGuia(admin, guias, deConvenio, e.tipo, jurisdiccion, new Set(fuentes.map((f) => f.fuente_id))))];
+    const lista: Fuente[] = [...elegidas.map((f) => ({ ...f, vigencia: vigencias.get(f.fuente_id ?? ''), resuelto: resueltos.get(f.fuente_id ?? '') })), ...(await articulosDeGuia(admin, guias, deConvenio, e.tipo, jurisdiccion, conTasa ? ARTICULOS_DE_TASA : [], [...articulosDeCautelar(reclamo, jurisdiccion), ...(feria && jurisdiccion === 'tdf' ? [ARTICULO_DE_HABILITACION] : [])], new Set(fuentes.map((f) => f.fuente_id)))), ...(await articulosDeBase(admin, deBase, new Set(fuentes.map((f) => f.clave))))];
     const ultima = Math.max(0, ...fuentes.map((f) => f.orden ?? 0));
 
-    const plazo = p.plazo_sugerido as { motivo: string | null } | null;
+    const plazo = p.plazo_sugerido as { motivo: string | null; de_fondo?: unknown } | null;
     const liquidacion = CON_LIQUIDACION.exec(e.indicaciones ?? '')?.[1];
     const indicaciones = (e.indicaciones ?? '').replace(CON_LIQUIDACION, '').trim();
-    const contenido = [
-      `Tipo de escrito: ${tipo.titulo}. Estructura sugerida: ${tipo.estructura}`,
-      `El cliente es ${e.lado === 'administracion' ? 'la administración (el organismo público)' : `el particular (${consulta?.clientes?.tipo === 'empresa' ? 'una empresa' : 'una persona'})`}.`,
-      `Problema: ${p.titulo}`,
-      p.materia && `Materia: ${p.materia}`,
-      p.contraparte && `Contraparte: ${p.contraparte}`,
-      p.hechos && `Hechos: ${p.hechos}`,
-      p.pretension && `Lo que pide el cliente: ${p.pretension}`,
-      p.por_que_camino && `Camino: ${p.por_que_camino}`,
-      p.plazos && `Plazos mencionados: ${p.plazos}`,
-      plazo?.motivo && `Plazo según el tablero: ${plazo.motivo}`,
-      consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`,
-      `Fecha de hoy: ${String(e.created_at).slice(0, 10)}`,
-      bloqueDeVencimientos(vencimientos),
-      bloqueDeJurisdiccion(jurisdiccion),
+    const renglones = lista.map(
+      (f, i) =>
+        `[F${i + 1}] (${f.clase}, ${f.posicion}) ${citaEnEscrito(f)}${f.vigencia ? `\n${f.vigencia}` : ''}\nPor qué aplica: ${f.por_que}${f.pasaje ? `\nPasaje verificado: «${f.pasaje}»` : ''}${f.resuelto ? `\nCómo terminó (p. ${f.resuelto.pagina}): «${f.resuelto.texto}»` : ''}${(f.regla || f.texto) && !f.pasaje ? `\nQué dice: ${recortar(f.regla || f.texto, f.regla && !f.articulo ? 600 : f.clave?.startsWith('ccyc:') ? LARGO_CCYC : LARGO_ARTICULO)}` : ''}`,
+    );
+    const enFuentes = (xs: string[]) => xs.length > 0 && `<fuentes>\n${xs.join('\n\n')}\n</fuentes>`;
+    const comunes = tanda ? lista.filter((f) => !f.propio).length : renglones.length;
+    const comun = (texto: Parte['texto']): Parte => ({ texto, comun: true });
+    const propio = (texto: Parte['texto']): Parte => ({ texto });
+    const partes: Parte[] = [
+      propio(`Tipo de escrito: ${tipo.titulo}. Estructura sugerida: ${tipo.estructura}`),
+      comun(`El cliente es ${e.lado === 'administracion' ? 'la administración (el organismo público)' : `el particular (${consulta?.clientes?.tipo === 'empresa' ? 'una empresa' : 'una persona'})`}.`),
+      comun(`Problema: ${p.titulo}`),
+      comun(p.materia && `Materia: ${p.materia}`),
+      comun(p.contraparte && `Contraparte: ${p.contraparte}`),
+      comun(p.hechos && `Hechos: ${p.hechos}`),
+      comun(p.pretension && `Lo que pide el cliente: ${p.pretension}`),
+      comun(p.por_que_camino && `Camino: ${p.por_que_camino}`),
+      comun(p.plazos && `Plazos mencionados: ${p.plazos}`),
+      comun(plazo?.motivo && `Plazo según el tablero: ${plazo.motivo}`),
+      comun(fondoParaLaIA(plazo?.de_fondo)),
+      comun(consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`),
+      comun(`Fecha de hoy: ${String(e.created_at).slice(0, 10)}`),
+      comun(bloqueDeVencimientos(vencimientos)),
+      comun(bloqueDeJurisdiccion(jurisdiccion)),
+      comun(bloqueDeJuzgado(jurisdiccion, e.tipo, `${p.materia ?? ''} ${p.titulo}`)),
       // Al contestar, los datos para calcular el reclamo no van: sería hacerle la cuenta al actor.
-      bloqueDeRespuestas(e.tipo === 'contestacion-demanda' ? respuestas.filter((r) => r.pregunta !== 'Datos para la liquidación') : respuestas),
-      bloqueDeRevision(revision),
-      e.paso && `Paso de la estrategia: ${e.paso}`,
-      bloqueDeDecisiones(p.estrategia, p.decisiones as Record<string, string> | null),
-      llevaDefensas(p.estrategia, e.tipo) && bloqueDeDefensas(p.estrategia, p.decisiones as Record<string, string> | null),
-      cuadro &&
+      comun(bloqueDeRespuestas(e.tipo === 'contestacion-demanda' ? respuestas.filter((r) => r.pregunta !== 'Datos para la liquidación').filter((r) => r.pregunta !== PREGUNTA_ESTIMADO) : respuestas)),
+      comun(bloqueDeRevision(revision)),
+      comun(bloqueDeRecibidos(p.documentos_recibidos as string[] | null)),
+      propio(e.paso && `Paso de la estrategia: ${e.paso}`),
+      propio(bloqueDeEstrategia(p.estrategia, p.decisiones as Record<string, string> | null, e.tipo, tipo.estructura, reclamos)),
+      propio(bloqueDeDecisiones(p.estrategia, p.decisiones as Record<string, string> | null)),
+      propio(llevaDefensas(p.estrategia, e.tipo) && bloqueDeDefensas(p.estrategia, p.decisiones as Record<string, string> | null)),
+      propio(cuadro &&
         bloqueDelCuadro(cuadro.cuadro, cuadro.cambios, (id) => {
           const f = fuenteDelCuadro(cuadro.cuadro, id, lista);
           return f && `[[F${lista.indexOf(f) + 1}]]`;
-        }),
-      tipo.reglas && `<reglas_de_este_escrito>\n${tipo.reglas}\n</reglas_de_este_escrito>`,
-      indicaciones && `<indicaciones_del_abogado>\n${indicaciones}\n</indicaciones_del_abogado>`,
-      liquidacion && `<liquidacion>\n${liquidacion}\n</liquidacion>`,
-      relato && `<relato>\n${recortar(relato, LARGO_RELATO)}\n</relato>`,
-      ...documentos.bloques,
-      jurisdiccion !== 'tdf' && guias.length > 0 && AVISO_GUIA_NACIONAL,
-      bloqueDeGuias(guias),
-      `<fuentes>\n${
-        lista
-          .map(
-            (f, i) =>
-              `[F${i + 1}] (${f.clase}, ${f.posicion}) ${citaEnEscrito(f)}${f.vigencia ? `\n${f.vigencia}` : ''}\nPor qué aplica: ${f.por_que}${f.pasaje ? `\nPasaje verificado: «${f.pasaje}»` : ''}${(f.regla || f.texto) && !f.pasaje ? `\nQué dice: ${recortar(f.regla || f.texto, f.regla && !f.articulo ? 600 : LARGO_ARTICULO)}` : ''}`,
-          )
-          .join('\n\n') || '(no hay fuentes en el tablero)'
-      }\n</fuentes>`,
-    ]
-      .filter(Boolean)
-      .join('\n\n');
+        })),
+      propio(bloqueDeNormasDeBase(deBase, (n) => {
+        const i = lista.findIndex((f) => f.clave === `ccyc:${n}`);
+        return i < 0 ? null : `[[F${i + 1}]]`;
+      })),
+      propio(bloqueDeFamilia(reclamo, { aparte: reclamosAparte(e.indicaciones), jurisdiccion })),
+      // Los cortos no llevan fallos, y si el abogado eligió no citarlos, tampoco.
+      propio(/petitorio/i.test(tipo.estructura) && !/^No cites ni nombres fallos/m.test(e.indicaciones ?? '') && bloqueDeFallos(lista, reclamos, jurisdiccion, (f) => `[[F${lista.indexOf(f) + 1}]]`)),
+      propio(feria),
+      propio(conTasa && BLOQUE_DE_TASA),
+      propio(tipo.reglas && `<reglas_de_este_escrito>\n${tipo.reglas}\n</reglas_de_este_escrito>`),
+      propio(indicaciones && `<indicaciones_del_abogado>\n${indicaciones}\n</indicaciones_del_abogado>`),
+      propio(liquidacion && `<liquidacion>\n${liquidacion}\n</liquidacion>`),
+      comun(relato && `<relato>\n${recortar(relato, LARGO_RELATO)}\n</relato>`),
+      comun(entrevistas.bloque),
+      ...documentos.bloques.map((texto) => comun(texto)),
+      comun(avisoDeGuias(guias, jurisdiccion)),
+      comun(bloqueDeGuias(guias)),
+      comun(enFuentes(renglones.length ? renglones.slice(0, comunes) : ['(no hay fuentes en el tablero)'])),
+      propio(enFuentes(renglones.slice(comunes))),
+    ];
+    const { comun: compartido, propio: contenido } = armarPedido(partes, tanda);
 
     const previo = sigue ? ((e.texto as string | null) ?? '') : '';
     const usadasAntes = previo ? (e.fuentes_ids as string[]) : [];
     const avisosAntes = previo ? (e.faltantes as string[]) : [];
     const pendientes = previo ? partesQueFaltan(previo, e.tipo) : [];
+    if (tanda === 'segunda') {
+      const { data: primera } = await admin.from('problema_escritos').select('created_at').eq('problema_id', e.problema_id).eq('estado', 'generando').lt('created_at', e.created_at).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      await new Promise((seguir) => setTimeout(seguir, esperaDeLaTanda(tanda, primera?.created_at, Date.now())));
+    }
     const { mensaje, entera: r } = await pedirHastaElTope(claude, {
       model: MODELO_DE_ESCRITOS,
       max_tokens: TOPE_DE_SALIDA,
@@ -708,13 +864,15 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
           role: 'user',
           content: previo
             ? `${contenido}\n\n<ya_redactado>\n${previo}\n</ya_redactado>\n\nEl escrito quedó cortado donde termina <ya_redactado>, que ya tiene las citas puestas por el servidor. Seguilo desde ahí, con las mismas reglas y las mismas marcas, hasta el final.${llegoAlFinal(previo, e.tipo) ? ' Si ya está completo, dejá el texto vacío.' : ' Seguí hasta la firma: no lo cierres antes ni lo resumas.'}${pendientes.length ? ` Todavía le falta ${pendientes.join(', ')}: va entero, con su título, después de lo que quede del capítulo en curso.` : ''} Si termina en un título, seguí con el texto de ese capítulo sin repetir el título. En texto devolvé solo lo que falta, sin repetir nada. En faltantes poné lo que quedó para completar en todo el escrito.`
-            : contenido,
+            : compartido
+              ? [{ type: 'text', text: compartido, cache_control: { type: 'ephemeral' } }, { type: 'text', text: contenido }]
+              : contenido,
         },
       ],
     });
     if (mensaje) {
-      uso = mensaje.usage;
       modelo = mensaje.model;
+      uso = { ...mensaje.usage, input_tokens: entradaConCache(modelo, mensaje.usage) };
     }
     if (r?.stop_reason === 'refusal') {
       await fallar('La IA no pudo redactar este escrito.');
@@ -778,13 +936,16 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       // Queda lo que hay, con el aviso arriba de todo, y no descuenta del cupo.
       cortada = true;
     }
+    const citadas = new Set(usadas);
+    const { data: conClave } = deBase.length ? await admin.from('problema_fuentes').select('id, clave').eq('problema_id', e.problema_id).like('clave', 'ccyc:%') : { data: [] };
+    const articulosCitados = (conClave ?? []).flatMap((f) => (citadas.has(f.id) && /^ccyc:\d+$/.test(f.clave) ? [Number(f.clave.slice(5))] : []));
     const { error: errorGuardar } = await admin
       .from('problema_escritos')
       .update({
         titulo: (previo ? e.titulo : s.titulo.trim()) || tipo.titulo,
         texto: definitivo,
         // Lo que no se leyó va primero: puede cambiar todo lo demás.
-        faltantes: [...[avisoDeIncompleto(incompleto) ?? []].flat(), ...documentos.avisos, ...avisosDeRevision(revision), ...(cuadro ? avisosDelCuadro(cuadro.cuadro, cuadro.cambios, contestados) : []), ...s.faltantes.map((x) => sacarMarcas(resolverCitas(x.trim(), lista).texto).texto).filter((x) => x.length > 5), ...avisosAntes, ...resto.desconocidas.map(avisoDeCita)],
+        faltantes: [...[avisoDeIncompleto(incompleto) ?? []].flat(), ...documentos.avisos, ...avisosDeRevision(revision), ...(cuadro ? avisosDelCuadro(cuadro.cuadro, cuadro.cambios, contestados) : []), ...s.faltantes.map((x) => sacarMarcas(resolverCitas(x.trim(), lista).texto).texto).filter((x) => x.length > 5), ...avisoDeNormasDeBase(deBase, articulosCitados), ...avisoDeHijoMayor(lista.filter((f) => f.clase === 'Fallos' && citadas.has(f.id)), definitivo), ...avisosAntes, ...resto.desconocidas.map(avisoDeCita)],
         fuentes_ids: usadas,
         estado: 'listo',
         error: null,
@@ -805,7 +966,10 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
 const INSTRUCCIONES_DATOS = `Leés un caso laboral de un estudio jurídico argentino y sacás los datos para una liquidación. No calculás nada: la cuenta la hace un programa.
 
 - Usá solo lo que está escrito. Lo que no surge va vacío: "" en las fechas y -1 en los números. Las respuestas del abogado valen más que el relato.
-- ingreso: el día en que empezó a trabajar de verdad, aunque lo hayan registrado después. egreso: el día en que terminó la relación (si lo despidieron por carta, el día en que la recibió). Fechas en formato aaaa-mm-dd.
+- ingreso: el día en que empezó a trabajar de verdad, aunque lo hayan registrado después. egreso: el día en que terminó la relación (si lo despidieron por carta, el día en que la recibió). Fechas en formato aaaa-mm-dd. Si una fecha no dice el año, es la última que pasó antes de hoy.
+- ingreso_registrado: la fecha de ingreso que figura en el recibo o en el registro, solo si es distinta de la real; si no, "".
+- basico: el sueldo básico de la categoría, solo si el caso lo da separado del total del recibo.
+- comercio: true solo si consta que se le aplica el convenio de empleados de Comercio (130/75). Que trabaje en un comercio no alcanza.
 - registrado: el sueldo mensual que figura en el recibo más nuevo. sin_registrar: lo que cobraba por mes fuera del recibo; 0 solo si se dice que no había.
 - pagado: lo que el empleador pagó al terminar o después, en total; 0 si se dice que no pagó nada.
 - horas_dia: horas que trabajaba cada día de lunes a viernes. horas_sabado: horas del sábado. horas_sabado_tarde: de esas, las posteriores a las 13. horas_domingo: horas del domingo. Si se dan los horarios, sumalos; un día que se dice que no trabajaba va en 0.
@@ -818,10 +982,13 @@ const numero = { type: 'number' } as const;
 const ESQUEMA_DATOS = {
   type: 'object',
   additionalProperties: false,
-  required: ['ingreso', 'egreso', 'registrado', 'sin_registrar', 'pagado', 'horas_dia', 'horas_sabado', 'horas_sabado_tarde', 'horas_domingo', 'despido', 'preaviso', 'trabajador', 'dudas'],
+  required: ['ingreso', 'ingreso_registrado', 'egreso', 'basico', 'comercio', 'registrado', 'sin_registrar', 'pagado', 'horas_dia', 'horas_sabado', 'horas_sabado_tarde', 'horas_domingo', 'despido', 'preaviso', 'trabajador', 'dudas'],
   properties: {
     ingreso: { type: 'string' },
+    ingreso_registrado: { type: 'string' },
     egreso: { type: 'string' },
+    basico: numero,
+    comercio: { type: 'boolean' },
     registrado: numero,
     sin_registrar: numero,
     pagado: numero,
@@ -836,7 +1003,17 @@ const ESQUEMA_DATOS = {
   },
 } as const;
 
-async function datosDeLiquidacion(admin: SupabaseClient, claude: Anthropic, problemaId: string, userId: string, escenarios: boolean) {
+/** Lo que se lee del caso para que la app haga una cuenta. */
+const QUE_LEE = {
+  datos_liquidacion: [INSTRUCCIONES_DATOS, ESQUEMA_DATOS],
+  datos_escenarios: [INSTRUCCIONES_ESCENARIOS, ESQUEMA_ESCENARIOS],
+  datos_estimado: [INSTRUCCIONES_ESTIMADO, ESQUEMA_ESTIMADO],
+} as const;
+type Lectura = keyof typeof QUE_LEE;
+
+async function datosDeLiquidacion(admin: SupabaseClient, claude: Anthropic, problemaId: string, userId: string, accion: Lectura) {
+  const escenarios = accion === 'datos_escenarios';
+  const [system, schema] = QUE_LEE[accion];
   const [{ data: p, error }, respuestas] = await Promise.all([
     admin.from('problemas').select('titulo, hechos, consulta_id, consultas(relato, fecha)').eq('id', problemaId).single(),
     leerRespuestas(admin, problemaId),
@@ -852,8 +1029,8 @@ async function datosDeLiquidacion(admin: SupabaseClient, claude: Anthropic, prob
     {
       model: MODELO_DATOS,
       max_tokens: 6000,
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: escenarios ? ESQUEMA_ESCENARIOS : ESQUEMA_DATOS } },
-      system: escenarios ? INSTRUCCIONES_ESCENARIOS : INSTRUCCIONES_DATOS,
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema } },
+      system,
       messages: [
         {
           role: 'user',
@@ -915,20 +1092,20 @@ Deno.serve(async (req) => {
     return enSegundoPlano(redactar(admin, claude, cuerpo.escrito_id, userId, token, true, cuerpo.completado === true), { estado: 'siguiendo' });
   }
 
-  const escenarios = cuerpo.accion === 'datos_escenarios';
-  if (cuerpo.accion !== 'redactar' && cuerpo.accion !== 'datos_liquidacion' && !escenarios) return responder(400, { error: 'Acción desconocida.' });
+  const lectura = typeof cuerpo.accion === 'string' && Object.hasOwn(QUE_LEE, cuerpo.accion) ? (cuerpo.accion as Lectura) : null;
+  if (cuerpo.accion !== 'redactar' && !lectura) return responder(400, { error: 'Acción desconocida.' });
   if (!esUuid(cuerpo.problema_id)) return responder(400, { error: 'Falta problema_id.' });
   const tope = await pedirIA(admin, userId, { accion: String(cuerpo.accion), grupo: 'analisis', problemaId: cuerpo.problema_id });
   if (tope) return responder(429, { error: tope });
   const { data: problema } = await admin.from('problemas').select('id').eq('id', cuerpo.problema_id).in('user_id', colegas).maybeSingle();
   if (!problema) return responder(404, { error: 'El problema no existe o no es tuyo.' });
 
-  if (cuerpo.accion !== 'redactar') {
+  if (lectura) {
     try {
-      return responder(200, { datos: await datosDeLiquidacion(admin, claude, cuerpo.problema_id, userId, escenarios) });
+      return responder(200, { datos: await datosDeLiquidacion(admin, claude, cuerpo.problema_id, userId, lectura) });
     } catch (err) {
       console.error(cuerpo.accion, detalleDeError(err));
-      return responder(502, { error: 'La IA no pudo leer los datos para la liquidación. Cargalos a mano o probá de nuevo.' });
+      return responder(502, { error: 'La IA no pudo leer los datos del caso. Cargalos a mano o probá de nuevo.' });
     }
   }
 
@@ -951,5 +1128,5 @@ Deno.serve(async (req) => {
     .select('id')
     .single();
   if (error || !escrito) return responder(500, { error: 'No se pudo crear el escrito.' });
-  return enSegundoPlano(redactar(admin, claude, escrito.id, userId, token), { estado: 'redactando', escrito_id: escrito.id });
+  return enSegundoPlano(redactar(admin, claude, escrito.id, userId, token, false, false, leerTanda(cuerpo.tanda)), { estado: 'redactando', escrito_id: escrito.id });
 });

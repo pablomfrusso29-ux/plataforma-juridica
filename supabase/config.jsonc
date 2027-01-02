@@ -482,6 +482,12 @@
     },
     "indexar-fallos": {
       "verify_jwt": false
+    },
+    "leer-fuente": {
+      "verify_jwt": false
+    },
+    "lectura-critica": {
+      "verify_jwt": false
     }
   },
 

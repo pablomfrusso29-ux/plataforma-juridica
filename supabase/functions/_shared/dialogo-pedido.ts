@@ -2,6 +2,7 @@
 // probarlo. Las instrucciones y el tamaño de cada parte salen de las pruebas del
 // 31/12/2026: sin el texto de las normas y sin el pedido entero de redacción, sumar
 // un dato a una contestación gastó 1,1 créditos contra 3,8 de escribirla de nuevo.
+import { REGLAS_DE_LA_BIBLIOTECA, type FalloElegido } from './biblioteca-en-la-charla.ts';
 import type { Alcance, Cambio, CambioCrudo, Numerado } from './dialogo.ts';
 
 const REGLAS = `Escribís en español rioplatense, claro y corto.
@@ -11,8 +12,10 @@ Reglas que no se negocian:
 - Buscá todos los lugares donde ese dato o ese argumento aparece o se da por supuesto (negativas, reconocimientos, hechos, defensas, liquidación, prueba, petitorio) y proponé el cambio en cada uno, para que no quede ninguna contradicción.
 - Lo que cuenta el abogado es un dato suyo: usalo, pero no digas que hay una constancia ni que se acompaña un documento, salvo que lo diga o esté entre los documentos.
 - Si lo que dice contradice un documento del caso o una respuesta anterior, avisalo en contradicciones con el documento y lo que dice, y no lo pases por alto. Si afirmarlo en el escrito sería falso según un documento, no propongas el cambio hasta que lo aclare.
-- Nunca inventes hechos, normas ni fallos. Citá solo lo que está en el material, con la misma forma de cita. Si hace falta una norma que no está, decilo.
+- Nunca inventes hechos, normas ni fallos. Citá solo lo que está en el material, con la misma forma de cita, o lo que traigas de la Biblioteca.
+${REGLAS_DE_LA_BIBLIOTECA}
 - Lo que falta va como [completar: qué falta].
+- Nada cambia hasta que el abogado acepta: en respuesta decí «Propongo…», nunca «agregué» ni «sumé», y nombrá solo los capítulos que tienen un cambio en cambios. Antes de contestar, compará lo que dice respuesta con la lista.
 - Si pregunta algo y no pide un cambio, contestá en no más de cuatro oraciones y dejá cambios vacío.
 - alcance: "consulta" si no hay cambios; "puntual" si alcanza con uno o pocos lugares; "varios" si toca varias partes pero la estrategia sigue igual; "rehacer" si cambia la defensa principal, lo que se reconoce o niega en lo central, o habría que tocar más de un tercio del texto. En "rehacer" no propongas cambios: explicá en respuesta qué cambia y por qué conviene rehacerlo.
 - Si el abogado acepta o descarta cambios, el sistema te lo dice: el texto vigente es el que resulta de eso. No vuelvas a proponer lo que descartó si no lo pide.
@@ -21,7 +24,9 @@ Reglas que no se negocian:
 export const SISTEMA_ESCRITO = `Sos el asistente de un abogado argentino que está revisando el proyecto de un escrito. El escrito va con cada párrafo numerado (P1, P2…). El abogado te habla: pregunta, corrige o aporta datos, y vos proponés cambios por párrafo que él acepta o descarta.
 
 ${REGLAS}
-- En cada cambio: parrafo (el número), accion (reemplazar, insertar_despues o borrar), texto (el párrafo completo como queda, sin su número; vacío si se borra) y motivo (hasta doce palabras). No repitas párrafos que no cambian. No pongas los números de párrafo en los textos: en respuesta nombrá el capítulo.`;
+- En cada cambio: parrafo (el número), accion (reemplazar, insertar_despues o borrar), texto (el párrafo completo como queda, sin su número; vacío si se borra) y motivo (hasta doce palabras). No repitas párrafos que no cambian. No pongas los números de párrafo en los textos: en respuesta nombrá el capítulo.
+- Una pretensión nueva, también una medida cautelar o las litisexpensas, lleva su cambio en el objeto, en el capítulo que la funda y en el petitorio. Si alguno ya la tiene, decilo en respuesta. En el motivo de cada uno poné «va junto con el objeto» o «va junto con el petitorio», para que no se acepte uno solo.
+- Habla la parte que presenta el escrito: ella denuncia, estima, pide y ofrece. Lo que se sabe de la otra parte no lo denuncia la otra parte. Mal: «él denuncia ingresos que estimo en…». Bien: «él tiene ingresos que estimo en…».`;
 
 export const SISTEMA_PUNTO = `${SISTEMA_ESCRITO}
 - El abogado marcó un punto y habla de ese. Proponé cambios solo en los párrafos del punto marcado. Del resto ves nada más que el comienzo: si lo que pide obliga a tocar otra parte, decí en respuesta qué capítulos habría que revisar.`;
@@ -35,7 +40,7 @@ const s = { type: 'string' } as const;
 export const ESQUEMA_DIALOGO = {
   type: 'object',
   additionalProperties: false,
-  required: ['respuesta', 'datos', 'contradicciones', 'alcance', 'cambios'],
+  required: ['respuesta', 'datos', 'contradicciones', 'alcance', 'cambios', 'fallos'],
   properties: {
     respuesta: s,
     datos: { type: 'array', items: s, description: 'Datos nuevos del caso que aportó el abogado, para guardarlos.' },
@@ -50,17 +55,27 @@ export const ESQUEMA_DIALOGO = {
         properties: { parrafo: s, accion: { type: 'string', enum: ['reemplazar', 'insertar_despues', 'borrar'] }, texto: s, motivo: s },
       },
     },
+    fallos: {
+      type: 'array',
+      description: 'Solo los que trajo buscar_fallos y resuelven el punto. Si no buscaste, vacío.',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['marca', 'lado', 'por_que', 'pasaje'],
+        properties: { marca: { ...s, description: 'Sin corchetes.' }, lado: { type: 'string', enum: ['a_favor', 'en_contra'] }, por_que: s, pasaje: s },
+      },
+    },
   },
 } as const;
 
-export type SalidaDialogo = { respuesta: string; datos: string[]; contradicciones: string[]; alcance: Alcance; cambios: CambioCrudo[] };
+export type SalidaDialogo = { respuesta: string; datos: string[]; contradicciones: string[]; alcance: Alcance; cambios: CambioCrudo[]; fallos?: FalloElegido[] };
 
 const numerado = (p: Pick<Numerado, 'numero' | 'texto'>) => `[P${p.numero}] ${p.texto.trim()}`;
 
 /** Solo los títulos: con su texto el pedido casi se duplica y no mejoró los cambios. */
 export const bloqueDeCitadas = (citas: string[]) =>
   citas.length
-    ? `<normas_citadas>\nEstán en la Biblioteca, acá van solo los títulos. No afirmes qué dice un artículo más allá de lo que ya está escrito. Si hace falta leer uno, decilo en respuesta.\n${citas.join('\n')}\n</normas_citadas>`
+    ? `<normas_citadas>\nEstán en la Biblioteca, acá van solo los títulos. No afirmes qué dice un artículo más allá de lo que ya está escrito. Si hace falta saber qué dice uno, leelo con leer_articulos.\n${citas.join('\n')}\n</normas_citadas>`
     : '';
 
 /** Las del punto marcado, con lo que dicen. */
@@ -128,3 +143,6 @@ export function datosParaGuardar(s: SalidaDialogo, yaEstan: string[]): string[] 
     .map((d) => d.trim().slice(0, 5000))
     .filter((d) => d && !vistos.has(igual(d)) && vistos.add(igual(d)));
 }
+
+/** Si el pedido va a necesitar la Biblioteca, conviene guardar la lectura: la IA vuelve a leerla después de buscar. */
+export const pideLaBiblioteca = (pedido: string) => /\b(art(s|[ií]culos?)?\b\.?|ley(es)?|decretos?|c[oó]digo|norma|fallos?|jurisprudencia|precedentes?|antecedentes?|sentencias?|biblioteca)\b/i.test(pedido);

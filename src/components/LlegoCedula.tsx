@@ -510,7 +510,7 @@ function Flujo({
         {(expediente || esNuevo) && activos.length > 0 ? (
           <Boton
             titulo="Elegir otro"
-            variante="texto"
+            variante="suave"
             chico
             onPress={() => {
               setElegido(null);
@@ -648,7 +648,7 @@ function Flujo({
       {enLista ? varios.formulario : null}
       {elegido && leidosDelActo.length > 0 && (enLista || aMano) ? (
         <View style={{ flexDirection: 'row' }}>
-          <Boton titulo={aMano ? 'Volver a los plazos leídos' : 'Elegir yo qué me notifican'} variante="texto" chico onPress={() => setAMano(!aMano)} />
+          <Boton titulo={aMano ? 'Volver a los plazos leídos' : 'Elegir yo qué me notifican'} variante="suave" chico onPress={() => setAMano(!aMano)} />
         </View>
       ) : null}
     </>
@@ -769,7 +769,7 @@ function Flujo({
 
 /** En la computadora, qué hacer y el botón quedan fijos mientras se completa lo de al lado. */
 const PEGADO = { position: 'sticky', top: 16 } as unknown as ViewStyle;
-/** La barra de arriba, el cartel de la copia de prueba y los márgenes. */
+/** La barra de arriba y los márgenes. */
 const ALTO_DE_LA_BARRA = 130;
 
 /** Qué se notifica, según la lectura. `sugerida`: la cédula no trae el plazo y se deduce de lo que acompaña. */
@@ -909,7 +909,7 @@ function Listo({ g }: { g: Guardado }) {
         variante="secundario"
         onPress={() => router.push({ pathname: '/clientes/[clienteId]/casos/[casoId]/expedientes/[id]', params: irA }, { withAnchor: true })}
       />
-      <Boton titulo="Cargar otra cédula" variante="texto" onPress={() => router.setParams({ expediente: undefined, compartida: undefined, nueva: marcaDeEntrada() })} />
+      <Boton titulo="Cargar otra cédula" variante="suave" onPress={() => router.setParams({ expediente: undefined, compartida: undefined, nueva: marcaDeEntrada() })} />
       {g.despues ? (
         <Tarjeta style={{ gap: 4 }}>
           <Subtitulo>Qué sigue</Subtitulo>

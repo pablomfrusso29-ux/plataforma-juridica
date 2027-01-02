@@ -45,6 +45,7 @@ import {
 } from '@/lib/datos';
 import { analizarElCaso } from '@/lib/empezar-caso';
 import { formatoCorto, hoyISO } from '@/lib/fechas';
+import { partesDeLaCaratula } from '@/lib/cedula/expediente';
 import { esContraparte, unirVencimientos } from '@/lib/ficha-expediente';
 import { alertaDeCaducidad, tienePlazos } from '@/lib/plazos';
 import { AVISO_OTRA_JURISDICCION, NOMBRE_JURISDICCION } from '@/lib/portales/portales';
@@ -142,6 +143,7 @@ export default function DetalleExpediente() {
   const judicial = exp.tipo === 'judicial';
   const activo = exp.estado === 'activo';
   const proximo = datos.vencimientos.find((v) => !v.cumplido);
+  const deCaratula = partesDeLaCaratula(exp, datos.cliente, datos.partes);
   const conCaducidad = judicial && activo && tienePlazos(exp.jurisdiccion);
   const caducidad = conCaducidad ? estadoDeCaducidad({ ...exp, movimientos: datos.movimientos }, datos.pausas, hoy) : null;
   const alerta = caducidad ? alertaDeCaducidad(caducidad, hoy) : null;
@@ -252,11 +254,19 @@ export default function DetalleExpediente() {
               ) : null}
 
               <Seccion sobre="Sujetos procesales" titulo="Partes del expediente">
-                {datos.partes.length === 0 ? <TextoSuave>Sin partes cargadas.</TextoSuave> : null}
+                {datos.partes.length + deCaratula.length === 0 ? <TextoSuave>La carátula no dice quiénes son las partes. Podés agregarlas.</TextoSuave> : null}
+                {deCaratula.map((p) => (
+                  <FilaParte
+                    key={p.rol}
+                    p={{ ...p, detalle: 'según la carátula' }}
+                    contraparte={esContraparte(p, exp.rol_cliente)}
+                    onDetalle={p.es_cliente ? undefined : (detalle) => accion(() => agregarParte({ expediente_id: id, ...p, detalle }))}
+                  />
+                ))}
                 {datos.partes.map((p) => (
                   <FilaParte key={p.id} p={p} contraparte={esContraparte(p, exp.rol_cliente)} onBorrar={() => accion(() => borrarParte(p.id))} />
                 ))}
-                <FormParte cliente={datos.cliente} rolCliente={exp.rol_cliente} onAgregar={(p) => accion(() => agregarParte({ expediente_id: id, ...p }))} />
+                <FormParte key={deCaratula.length ? 'sumar' : 'primera'} cliente={datos.cliente} rolCliente={exp.rol_cliente} rolInicial={deCaratula.length ? 'tercero' : 'actora'} onAgregar={(p) => accion(() => agregarParte({ expediente_id: id, ...p }))} />
               </Seccion>
 
               {judicial && activo ? (
@@ -316,9 +326,21 @@ export default function DetalleExpediente() {
 
 // --- Piezas -----------------------------------------------------------------
 
-function FilaParte({ p, contraparte, onBorrar }: { p: Parte; contraparte: boolean; onBorrar: () => Promise<void> }) {
+function FilaParte({
+  p,
+  contraparte,
+  onBorrar,
+  onDetalle,
+}: {
+  p: Omit<Parte, 'id' | 'expediente_id'>;
+  contraparte: boolean;
+  /** Las que salen de la carátula no se borran: se corrige la carátula. */
+  onBorrar?: () => Promise<void>;
+  onDetalle?: (detalle: string) => Promise<void>;
+}) {
+  const [detalle, setDetalle] = useState('');
   return (
-    <View style={{ gap: 2, paddingHorizontal: 12, paddingTop: 10, borderRadius: radio.chico, borderWidth: 1, borderColor: color.borde, backgroundColor: color.superficieSuave }}>
+    <View style={{ gap: 6, paddingHorizontal: 12, paddingVertical: 10, borderRadius: radio.chico, borderWidth: 1, borderColor: color.borde, backgroundColor: color.superficieSuave }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
         <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, fontWeight: '700', color: color.texto }}>{p.nombre}</Text>
         {p.es_cliente ? <Etiqueta texto="Tu cliente" tono="ok" /> : contraparte ? <Etiqueta texto="Contraparte" /> : null}
@@ -327,8 +349,21 @@ function FilaParte({ p, contraparte, onBorrar }: { p: Parte; contraparte: boolea
         <View style={{ flexShrink: 1 }}>
           <TextoSuave chico>{[NOMBRE_ROL[p.rol], p.detalle].filter(Boolean).join(' · ')}</TextoSuave>
         </View>
-        <BotonBorrar onConfirmar={onBorrar} />
+        {onBorrar ? <BotonBorrar onConfirmar={onBorrar} /> : null}
       </View>
+      {onDetalle ? (
+        <Desplegable titulo="Agregar su abogado o domicilio">
+          {(cerrar) => (
+            <>
+              <Campo etiqueta="Abogado, domicilio constituido u otro dato" value={detalle} onChangeText={setDetalle} />
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Boton titulo="Guardar" chico deshabilitado={!detalle.trim()} onPress={() => onDetalle(detalle.trim())} />
+                <Boton titulo="Cancelar" variante="suave" chico onPress={cerrar} />
+              </View>
+            </>
+          )}
+        </Desplegable>
+      ) : null}
     </View>
   );
 }
@@ -336,15 +371,17 @@ function FilaParte({ p, contraparte, onBorrar }: { p: Parte; contraparte: boolea
 function FormParte({
   cliente,
   rolCliente,
+  rolInicial,
   onAgregar,
 }: {
   /** Nombre del cliente del caso, para no volver a escribirlo. */
   cliente: string | null;
   rolCliente: RolParte | null;
+  rolInicial: RolParte;
   onAgregar: (p: { nombre: string; rol: RolParte; es_cliente: boolean; detalle: string | null }) => Promise<void>;
 }) {
   const [nombre, setNombre] = useState('');
-  const [rol, setRol] = useState<RolParte>('actora');
+  const [rol, setRol] = useState<RolParte>(rolInicial);
   const [esCliente, setEsCliente] = useState(false);
   const [detalle, setDetalle] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -386,7 +423,7 @@ function FormParte({
                 cerrar();
               }}
             />
-            <Boton titulo="Cancelar" variante="texto" chico onPress={cerrar} />
+            <Boton titulo="Cancelar" variante="suave" chico onPress={cerrar} />
           </View>
         </>
       )}
