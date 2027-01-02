@@ -3168,7 +3168,8 @@ async function fallosCitados(ctx: Contexto, cuestiones: Cuestion[], leidos: Fila
       const { data, error } = await admin
         .from('fallos_prueba')
         .select('id, tribunal, fecha, caratula, cita, url, expediente, jurisdiccion, con_paginas, texto_calidad, resumen_oficial, resultado_oficial')
-        .in('expediente', t);
+        .in('expediente', t)
+        .is('sin_efecto', null);
       if (error) console.error('fallos citados', error.message);
       return (data ?? []) as Record<string, unknown>[];
     }),
