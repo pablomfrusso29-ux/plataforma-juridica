@@ -939,7 +939,7 @@ el Tablero se arma en cuatro pasos (voces, sitios oficiales, fuentes y estrategi
 cada uno en su propio pedido. Las fuentes de la Biblioteca se eligen y se muestran
 mientras sigue la búsqueda en sitios oficiales, que se corta a los 60 segundos. Lo que falta hacer queda en `tablero_borradores`: si
 un paso se corta, se repite solo una vez y, si vuelve a fallar, la app muestra el
-error con «Reintentar», que sigue desde ese paso. El cupo se descuenta recién
+error con «Reintentar», que sigue desde ese paso. Si en el medio se cargaron respuestas, también sigue desde ahí: la estrategia las tiene en cuenta y el análisis avisa que no se volvieron a buscar fuentes (`_shared/retomar.ts`). Empieza de cero si pasó un día o si se pide otro modelo. El cupo se descuenta recién
 cuando el tablero queda listo. Puesta en marcha: migración
 `20270105000000_tablero_por_pasos.sql` y volver a publicar `analizar-consulta`.
 
