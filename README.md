@@ -855,6 +855,11 @@ Cada paso se puede saltear; «Bajar así» baja los Word como están. En la fich
 cliente, dos casos con títulos parecidos dicen cuándo se empezaron y cuántos escritos
 tienen (`seDistingue`, en `src/lib/asuntos.ts`).
 
+En «¿Lo entendí bien?», antes de validar, se ve qué papeles trajo y cuáles faltan
+(`PapelesDelCaso.tsx`). Lo que se sube desde un faltante queda tildado. Lo que se sube
+por otro lado se tilda si el nombre del archivo lo dice con claridad
+(`src/lib/papeles-traidos.ts`); ante la duda, no. Siempre se puede deshacer.
+
 Si el escrito es un telegrama o una carta documento, se lee entero ahí mismo y las etapas
 son Redactar, Mandar, Esperar y Decidir (`src/lib/despues-de-la-carta.ts` y
 `useDespuesDeLaCarta.tsx`). Se anota cuándo salió y cuándo lo recibieron; el plazo se lee

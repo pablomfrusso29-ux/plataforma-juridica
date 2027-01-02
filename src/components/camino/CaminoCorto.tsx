@@ -55,6 +55,7 @@ import { leerReclamos } from '../../../supabase/functions/_shared/reclamos';
 import { partirRespuesta, unirRespuesta } from '../../../supabase/functions/_shared/revision';
 
 import { HojaEnVivo, type ParteDeLaHoja } from './HojaEnVivo';
+import { PapelesDelCaso } from './PapelesDelCaso';
 import { Bloque, DeFondo, Girando, Plata, Plegado, Pregunta, Renglon, estilos, useLetra, type Destacado, type Vista } from './piezas';
 import { ElTextoEntero, useDespuesDeLaCarta } from './useDespuesDeLaCarta';
 
@@ -488,6 +489,7 @@ export function CaminoCorto({
                   ) : null}
                 </Bloque>
               ))}
+          {corrigiendo ? null : <PapelesDelCaso consultaId={datos.consulta.id} problemas={activos} documentos={datos.documentos} recargar={recargar} />}
           {activos.length > 1 ? (
             <Selector
               etiqueta="¿Cómo los trabajamos?"
