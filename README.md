@@ -135,7 +135,7 @@ La app no supone una provincia. Cada consulta guarda la suya (`consultas.jurisdi
 
 Aclaratoria y reposición con IA: desde el expediente («Aclaratoria y reposición») o desde «Llegó una cédula», el editor suma «Redactar con IA» a la plantilla. La función `redactar-recurso` lee el expediente (la resolución elegida, el historial, los vencimientos y, si hay consulta, sus hechos y papeles), redacta con Sonnet y devuelve el texto sin guardarlo; la carátula y los datos del cliente y del letrado los pone la app. `supabase/functions/_shared/recursos.ts` dice qué artículos rigen en cada fuero, por plazo del motor, y suma hasta cinco del mismo código por lo que se plantea. Sin normas cargadas para esa provincia o ese fuero, el escrito sale con la marca para completarlas. La apelación en subsidio va solo si el abogado la tilda. Pruebas: `npm run test:escritos`. No lleva migración: primero la función, después la app.
 
-Para sumar una provincia: el código en `src/lib/portales/portales.ts`, en `_shared/jurisdiccion.ts` y en los controles de la base (`perfiles`, `consultas`, `expedientes`, `ambitos_ajenos`, `buscar_biblioteca`); sus normas; y su régimen de plazos. Las guías por materia, en `supabase/datos/guias/<código>/` (falta la justicia federal). En «Llegó una cédula», la vía administrativa de las otras provincias va con el plazo elegido de la lista. La caducidad, en `src/lib/plazos/caducidad-provincias.ts`.
+Para sumar una provincia: el código en `src/lib/portales/portales.ts`, en `_shared/jurisdiccion.ts` y en los controles de la base (`perfiles`, `consultas`, `expedientes`, `ambitos_ajenos`, `buscar_biblioteca`); sus normas; y su régimen de plazos. Las guías por materia, en `supabase/datos/guias/<código>/`. En «Llegó una cédula», la vía administrativa de las otras provincias va con el plazo elegido de la lista. La caducidad, en `src/lib/plazos/caducidad-provincias.ts`.
 
 Velocidad de la búsqueda: `buscar_biblioteca` compara lo escrito con el título de cada artículo, y esos títulos están guardados con un índice en `biblioteca_titulos` (migración `20270223000000_titulos_de_la_biblioteca.sql`, prueba `supabase/tests/99zl-titulos-de-la-biblioteca.sql`). La llenan los disparadores al cargar o cambiar una norma o un artículo: no hay que escribirla a mano. Si cambia cómo arma el título la vista `biblioteca_fuentes`, hay que cambiar también `titulo_de_articulo`.
 
@@ -812,7 +812,7 @@ npm run test:plazos
   esté aprobado y corré `python3 scripts/guias-a-sql.py`. Los tests de plazos
   controlan que cada plazo de la guía exista en el motor con la misma norma.
   Las de la raíz son de Tierra del Fuego; las de otra provincia van en una
-  carpeta con su código (`guias/mendoza/`, `guias/caba/`, `guias/pba/`, `guias/cordoba/`). Donde falta la local se usa solo la
+  carpeta con su código (`guias/mendoza/`, `guias/caba/`, `guias/pba/`, `guias/cordoba/`; la justicia federal, en `guias/nacion/`). Donde falta la local se usa solo la
   parte nacional, y la laboral local se suma a la nacional. Orden de
   publicación: migración `20270402000000_guias_por_provincia.sql`, funciones
   `analizar-consulta` y `redactar-escrito`, y al final `guias.sql`.
