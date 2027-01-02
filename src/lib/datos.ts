@@ -10,6 +10,7 @@ import { archivosDeLaCedula } from './kayen/enlace';
 import type { MovimientoDeCaso } from './caso';
 import type { ClienteDeLista } from './clientes';
 import type { CambiosDelCuadro } from '../../supabase/functions/_shared/cuadro';
+import type { CambiosDeLaHoja, HojaProblema } from './hoja-cliente';
 import { etapaDelPaso, type Guia } from './etapas';
 import { hoyISO, sumarDias } from './fechas';
 import { juntar } from './juntar-problemas';
@@ -636,6 +637,8 @@ export type DatosTablero = {
   cargas: CargaRespuestas[];
   /** El cuadro de cada demanda por contestar; null si la base todavía no tiene la migración. */
   cuadros: CuadroProblema[] | null;
+  /** La hoja para el cliente de cada problema; null si la base todavía no tiene la migración. */
+  hojas: HojaProblema[] | null;
   /** Vencimientos ya agendados en los casos de estos problemas. */
   agendados: { caso_id: string; titulo: string; fecha: string; plazo_dias: number | null }[];
   /** Las pendientes de los casos ya abiertos: no se suman dos veces. */
@@ -649,9 +652,9 @@ export async function obtenerTablero(consultaId: string): Promise<DatosTablero |
   if (!consulta) return null;
   const problemas = await listarProblemas(consultaId);
   const ids = problemas.map((p) => p.id);
-  if (ids.length === 0) return { consulta, cliente: consulta.clientes, problemas, fuentes: [], voces: [], escritos: [], argumentos: null, respuestas: null, cargas: [], cuadros: null, agendados: [], tareas: [] };
+  if (ids.length === 0) return { consulta, cliente: consulta.clientes, problemas, fuentes: [], voces: [], escritos: [], argumentos: null, respuestas: null, cargas: [], cuadros: null, hojas: null, agendados: [], tareas: [] };
   const casoIds = [...new Set(problemas.flatMap((p) => (p.caso_id ? [p.caso_id] : [])))];
-  const [fuentes, voces, escritos, argumentos, respuestas, cargas, cuadros, agendados, tareas] = await Promise.all([
+  const [fuentes, voces, escritos, argumentos, respuestas, cargas, cuadros, hojas, agendados, tareas] = await Promise.all([
     supabase.from('problema_fuentes').select('*').in('problema_id', ids).order('orden'),
     supabase.from('problema_voces').select('problema_id, voz_id, origen, voces(id, nombre)').in('problema_id', ids),
     listarProyectos(ids),
@@ -659,6 +662,7 @@ export async function obtenerTablero(consultaId: string): Promise<DatosTablero |
     listarRespuestas(ids),
     listarCargas(ids),
     listarCuadros(ids),
+    listarHojas(ids),
     casoIds.length ? supabase.from('vencimientos').select('caso_id, titulo, fecha, plazo_dias').in('caso_id', casoIds) : null,
     casoIds.length ? supabase.from('tareas').select('caso_id, titulo').eq('hecha', false).in('caso_id', casoIds) : null,
   ]);
@@ -674,6 +678,7 @@ export async function obtenerTablero(consultaId: string): Promise<DatosTablero |
     respuestas,
     cargas,
     cuadros,
+    hojas,
     agendados: agendados ? o(agendados) : [],
     tareas: tareas ? o(tareas) : [],
   };
@@ -694,6 +699,20 @@ export async function listarRespuestas(problemaIds: string[]): Promise<Respuesta
 async function listarCuadros(problemaIds: string[]): Promise<CuadroProblema[] | null> {
   const r = await supabase.from('problema_cuadros').select('problema_id, documentos, estado, error, iniciado_at, hecho_at, cuadro, cambios').in('problema_id', problemaIds);
   return r.error ? null : (r.data as unknown as CuadroProblema[]);
+}
+
+async function listarHojas(problemaIds: string[]): Promise<HojaProblema[] | null> {
+  const r = await supabase.from('problema_hojas').select('problema_id, estado, error, iniciado_at, hecho_at, huella, hoja, cambios').in('problema_id', problemaIds);
+  return r.error ? null : (r.data as unknown as HojaProblema[]);
+}
+
+/** Arma la hoja para el cliente con el análisis ya hecho. Usa la IA. */
+export async function pedirHoja(p: Pick<Problema, 'id' | 'documentos'>) {
+  await llamarServidor({ problema_id: p.id, ...(p.documentos && { documentos: p.documentos }) }, 'hoja-cliente');
+}
+
+export async function guardarCambiosDeLaHoja(problemaId: string, cambios: CambiosDeLaHoja) {
+  o(await supabase.from('problema_hojas').update({ cambios }).eq('problema_id', problemaId).select('problema_id'));
 }
 
 /** Arma de cero el cuadro de la demanda. Usa la IA. */

@@ -72,6 +72,7 @@ Al cargarle un expediente, pasa solo a «Juicio o trámite».
 | `problemas` | Problemas jurídicos propuestos por el análisis: hechos, pretensión, camino, urgencia, plazos, documentos, preguntas, estado (propuesto, aceptado, descartado), caso que abrió y normas y fallos encontrados con su enlace |
 | `problema_argumentos` y `argumento_fuentes` | Matriz de argumentos del tablero: argumento, fundamento, objeción y respuesta, con las fuentes que lo sostienen o juegan en contra. La IA puede proponer el título y el fundamento vacíos (`proponer_argumentos`, Haiku, sin usar el cupo); `sugeridos` dice cuáles faltan revisar. El cotejo de cada cita está en `problema_fuentes.cotejada_el`. «Reanalizar» conserva las citas decididas, cotejadas o usadas en un argumento |
 | `problema_cuadros` | Cuadro «Qué dice la demanda / Qué le contestamos» de un caso del demandado: cada punto con su postura (se niega, se reconoce o se discute), prueba y norma. Lo arma `cuadro-demanda` solo cuando el abogado lo pide; el cuadro lo escribe solo el servidor y el abogado guarda sus cambios en `cambios`. El servidor parte la demanda en tramos y avisa los que no quedaron en ningún punto; `redactar-escrito` avisa los puntos que la contestación no respondió |
+| `problema_hojas` | Hoja «Qué decirle a tu cliente» de cada problema. La escribe solo la función `hoja-cliente`; el abogado guarda en `cambios` el camino, los textos corregidos y lo tildado |
 | `tareas` | Próximos pasos de cada caso |
 | `casos` | Cada asunto del cliente: título, materia, contraparte, etapa, resultado y fechas |
 | `expedientes` | Del caso. Carátula, número, tipo (judicial o administrativo), organismo, jurisdicción, fuero, rol del cliente, estado, enlace al portal judicial |
@@ -859,6 +860,21 @@ En «¿Lo entendí bien?», antes de validar, se ve qué papeles trajo y cuáles
 (`PapelesDelCaso.tsx`). Lo que se sube desde un faltante queda tildado. Lo que se sube
 por otro lado se tilda si el nombre del archivo lo dice con claridad
 (`src/lib/papeles-traidos.ts`); ante la duda, no. Siempre se puede deshacer.
+
+La pantalla de qué conviene es la hoja **«Qué decirle a tu cliente»** (`useHojaDelCliente.tsx`,
+textos en `src/lib/hoja-cliente.ts`): los caminos, lo imprescindible, lo que ayuda, lo que no hace
+falta, los avisos y, aparte, lo que es solo para el abogado. De ahí sale la hoja corta del cliente,
+que se corrige, se manda por el WhatsApp del abogado o se imprime. La arma una vez la función
+`hoja-cliente`, con el análisis ya hecho (Sonnet, menos de 1 crédito según la estimación; falta medirlo con
+casos reales), y queda en `problema_hojas`; lo que cambia el abogado va en `cambios`. Cada norma tiene que
+ser una fuente del análisis o de la Biblioteca y el pasaje se busca en su texto; si no, dice «Sin norma
+cargada: confirmalo». Al cliente no le llegan montos, normas ni cifras sin respaldo
+(`_shared/hoja-cliente.ts`). Los papeles se tildan en la misma lista que «¿Lo entendí bien?». Si parece un
+caso de violencia, no se manda nada hasta acordar un medio seguro. **Orden para publicar: la migración
+`20270407000000_hoja_para_el_cliente.sql`, después `npx supabase functions deploy hoja-cliente
+--no-verify-jwt` (controla la sesión adentro) y al final la app.** Sin la migración sigue la pantalla de
+antes. Pruebas: `npm run test:tablero` y `supabase/tests/99zzs-hoja-para-el-cliente.sql`. Capturas, con un
+caso inventado, en `docs/capturas/hoja-cliente/`.
 
 Si el escrito es un telegrama o una carta documento, se lee entero ahí mismo y las etapas
 son Redactar, Mandar, Esperar y Decidir (`src/lib/despues-de-la-carta.ts` y

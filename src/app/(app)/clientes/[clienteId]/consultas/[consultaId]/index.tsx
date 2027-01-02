@@ -60,6 +60,7 @@ import { hablaDePlata } from '@/lib/camino-corto';
 import { preguntasPorContestar } from '@/lib/clases-preguntas';
 import { COMO_SIEMPRE, type Eleccion, type RepartoDeReclamos } from '@/lib/como-se-hace';
 import { cuadroEnCurso } from '@/lib/cuadro';
+import { escritoDelCamino, hojaEnCurso } from '@/lib/hoja-cliente';
 import { TITULO_PROVISORIO } from '@/lib/empezar-caso';
 import { formatoCorto, formatoLargo, hoyISO } from '@/lib/fechas';
 import { juntar, vanJuntos } from '@/lib/juntar-problemas';
@@ -181,6 +182,7 @@ export default function RecorridoDelCaso() {
     (datos?.audios ?? []).some((a) => a.estado === 'transcribiendo') ||
     problemas.some((p) => tableroEnCurso(p, ahora)) ||
     (datos?.cuadros ?? []).some((c) => cuadroEnCurso(c, ahora)) ||
+    (datos?.hojas ?? []).some((h) => hojaEnCurso(h, ahora)) ||
     (datos?.escritos ?? []).some((e) => e.estado === 'generando');
 
   // Mientras el servidor trabaja, actualizar cada 5 segundos.
@@ -291,7 +293,7 @@ export default function RecorridoDelCaso() {
   const sigue = p && propuesto ? caminoConLasDos(p, propuesto, hoy) : propuesto;
   const confirmado = p && listo && paso === 4 && porConfirmar?.problemaId === p.id ? porConfirmar : null;
   // Mientras se confirma siempre hay un camino, aunque falte elegir algo.
-  const camino = p ? (caminos[p.id] ?? sigue ?? confirmado?.camino ?? null) : null;
+  const camino = p ? (caminos[p.id] ?? (listo ? escritoDelCamino(datos?.hojas?.find((h) => h.problema_id === p.id)) : null) ?? sigue ?? confirmado?.camino ?? null) : null;
   const eleccion = (p && elecciones[p.id]) || COMO_SIEMPRE;
   const porContestar = p && listo && saber ? preguntasPorContestar(p, saber) : { decisivas: [], otras: [] };
   const sinUsar = saber?.sinUsar ?? 0;

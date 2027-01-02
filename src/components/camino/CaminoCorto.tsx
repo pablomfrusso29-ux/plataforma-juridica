@@ -54,10 +54,11 @@ import { claseDe, opcionesDe } from '../../../supabase/functions/_shared/pregunt
 import { leerReclamos } from '../../../supabase/functions/_shared/reclamos';
 import { partirRespuesta, unirRespuesta } from '../../../supabase/functions/_shared/revision';
 
-import { HojaEnVivo, type ParteDeLaHoja } from './HojaEnVivo';
+import { HojaEnVivo, PapelDelCliente, type ParteDeLaHoja } from './HojaEnVivo';
 import { PapelesDelCaso } from './PapelesDelCaso';
 import { Bloque, DeFondo, Girando, Plata, Plegado, Pregunta, Renglon, estilos, useLetra, type Destacado, type Vista } from './piezas';
 import { ElTextoEntero, useDespuesDeLaCarta } from './useDespuesDeLaCarta';
+import { useHojaDelCliente } from './useHojaDelCliente';
 
 const creditos = (n: number) => `Usa ${n.toLocaleString('es-AR')} ${n === 1 ? 'crédito' : 'créditos'}.`;
 const numeroDe = (t: string) => Number(t.replace(/\D/g, '')) || null;
@@ -309,8 +310,24 @@ export function CaminoCorto({
     onSalir,
   });
 
+  const paraElCliente = useHojaDelCliente({
+    p,
+    fila: datos.hojas?.find((h) => h.problema_id === p?.id) ?? null,
+    puede: listo && !!datos.hojas,
+    sola: escritos.length === 0,
+    ahora,
+    hoy,
+    camino,
+    telefono: datos.cliente?.telefono ?? null,
+    total: liquidacion?.total ?? null,
+    recargar,
+    onCamino,
+    onElegirOpcion,
+    onComunicacion: onPedirPapeles,
+  });
+
   // Cada pantalla arranca desde arriba.
-  const clave = `${actual.id}-${dato}-${paso}-${porElegir}-${redactando}-${carta.paso}`;
+  const clave = `${actual.id}-${dato}-${paso}-${porElegir}-${redactando}-${carta.paso}-${paraElCliente.paso}`;
   useEffect(() => {
     desplazable.current?.scrollTo({ y: 0, animated: false });
   }, [clave]);
@@ -335,6 +352,7 @@ export function CaminoCorto({
   };
   const volver = () => {
     setFallo(null);
+    if (actual.tipo === 'plan' && paraElCliente.paso) return paraElCliente.volver();
     if (actual.tipo === 'listo' && dato) return setCompletando(false);
     if (actual.tipo === 'listo' && carta.paso && carta.volver()) return;
     if (actual.tipo === 'listo' && directo) return setDirecto(false);
@@ -662,33 +680,91 @@ export function CaminoCorto({
     const sinRevisar = camino ? avisoSinRevisar(p, camino.escrito, provincia) : null;
     const hechos = tocaOtro ? 0 : escritos.length;
     const antes = tocaOtro && camino?.escrito === 'demanda' ? antesDeDemandar(p, hoy) : null;
+    if (paraElCliente.espera && !hechos) return paraElCliente.espera;
+    if (paraElCliente.vista) return paraElCliente.vista;
+
+    const cuesta = gasto ? creditos(gasto.creditos) : '';
+    // Lo que hay que saber o decidir antes de redactar, con la hoja o sin ella.
+    const avisos = (
+      <>
+        {sinRevisar ? <Aviso tono="primario" texto={sinRevisar} /> : null}
+        {antes ? <Aviso texto={`Antes de la demanda, el análisis pide: ${antes.charAt(0).toLowerCase()}${antes.slice(1).replace(/\.$/, '')}.`} /> : null}
+        {salen && paraElCliente.hoja ? <Text style={estilos.texto}>Salen dos demandas: los alimentos van aparte porque no se acumulan a otra pretensión (CCyC, art. 543).</Text> : null}
+        {salen ? (
+          <View style={{ flexDirection: ancha ? 'row' : 'column', gap: 14 }}>
+            {salen.map((s, i) => (
+              <View key={s.van.join()} style={ancha ? { flex: 1 } : undefined}>
+                <Bloque titulo={`${i + 1}. ${enFrase(s.van)}`}>
+                  {s.van.map((n) => (conviene(n) ? <Text key={n} style={estilos.nota}>{conviene(n)}</Text> : null))}
+                </Bloque>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </>
+    );
+    // Si los caminos de la hoja son esas opciones, se eligen ahí.
+    const enLaHoja = paraElCliente.hoja?.caminos.some((c) => c.accion?.opcion && sinElegir[0]?.opciones.some((o) => o.titulo === c.accion!.opcion));
+    const decisiones = (
+      <>
+        {!redaccion && !enLaHoja ? sinElegir.slice(0, 1).map((x) => <Opciones key={x.paso} paso={x} onElegir={(o) => onElegirOpcion(x.paso, o)} />) : null}
+        {!redaccion && sinElegir.length === 0 ? <Renglon icono="carpeta" titulo="Ver lo que conviene hacer" detalle="El análisis no propuso un escrito" accion="Abrir" onPress={() => onTodo(4)} /> : null}
+        {porDecidir.map((x) => (
+          <Bloque key={x.titulo}>
+            <DecidirDefensa defensa={x} onDecidir={onDecidirDefensa} />
+          </Bloque>
+        ))}
+        {redaccion ? puntosDelEscrito : null}
+      </>
+    );
+    const alFinal = (
+      <>
+        {sinUsar > 0 ? <Renglon icono="reiterar" titulo="Revisar el consejo con lo que contestaste" detalle={`Optativo: el escrito ya usa tus respuestas. ${creditos(GASTOS.conclusion.creditos)}`} accion="Revisar" ocupado={actualizando} onPress={onActualizar} /> : null}
+        <View>
+          {base.length ? (
+            <Plegado titulo="Ver en qué se basa">
+              <Bloque>
+                {base.map((f) => (
+                  <View key={f.id}>
+                    <Text selectable style={[estilos.texto, { fontWeight: '600' }]}>{f.cita}</Text>
+                    {f.por_que ? <Text selectable style={estilos.nota}>{f.por_que}</Text> : null}
+                  </View>
+                ))}
+                <Renglon titulo="Ver todo el análisis" accion="Abrir" onPress={() => onTodo(4)} />
+              </Bloque>
+            </Plegado>
+          ) : null}
+          {camino ? (
+            <Plegado titulo="Prefiero hacer otra cosa">
+              <View style={{ gap: 10 }}>
+                {hechos && paraElCliente.hoja && redaccion ? <Renglon titulo="Redactar de nuevo" detalle={cuesta} onPress={() => { setElegida(null); onRedactar(); }} /> : null}
+                {puedeUna ? <Renglon titulo="Una sola demanda, con todo" detalle="El juez puede pedir que separes los alimentos" onPress={() => onCamino({ ...camino, unoSolo: true })} /> : null}
+                {camino.unoSolo ? <Renglon titulo="Dos demandas" detalle="Los alimentos, aparte" onPress={() => onCamino({ ...camino, unoSolo: undefined })} /> : null}
+                {p.lado !== 'administracion' && camino.escrito !== 'carta-documento' && !tocaOtro ? <Renglon titulo="Primero, una carta documento" onPress={() => onCamino({ escrito: 'carta-documento', paso: 'Carta documento o telegrama' })} /> : null}
+                <Renglon titulo="Ver todos los caminos" accion="Abrir" onPress={() => onTodo(4)} />
+              </View>
+            </Plegado>
+          ) : null}
+        </View>
+      </>
+    );
+    const puntos = sinDecidir ? `${sinDecidir === 1 ? 'Queda 1 punto' : `Quedan ${sinDecidir} puntos`} sin decidir: ${sinDecidir === 1 ? 'va marcado' : 'van marcados'} en el escrito.` : '';
+    if (paraElCliente.hoja) {
+      return paraElCliente.laTuya({
+        antes: <>{avisos}{decisiones}</>,
+        despues: alFinal,
+        otro: hechos ? { titulo: 'Seguir', onPress: () => sigue() } : paraElCliente.sinEscrito ? null : redaccion && !faltaDecidir && !actualizando ? { titulo: salen ? 'Redactar las dos' : 'Redactar el escrito', onPress: onRedactar } : null,
+        nota: faltaDecidir ? 'Decidí arriba si planteás la defensa.' : hechos ? 'La hoja no usa créditos.' : paraElCliente.sinEscrito ? 'Este camino no lleva un escrito.' : redaccion ? [cuesta && `${salen ? 'Las dos demandas' : redaccion.titulo}: u${cuesta.slice(1)}`, puntos].filter(Boolean).join(' ') : 'Elegí un camino para redactar.',
+      });
+    }
     return {
       cuerpo: (
         <>
           <Pregunta ayuda={salen ? 'Los alimentos van aparte porque no se acumulan a otra pretensión (CCyC, art. 543).' : camino && redaccion ? camino.paso : 'Hay más de un camino y la decisión es tuya.'}>
             {salen ? 'Conviene presentar dos demandas' : redaccion ? `Conviene preparar: ${redaccion.titulo.charAt(0).toLowerCase()}${redaccion.titulo.slice(1)}` : '¿Cómo seguimos?'}
           </Pregunta>
-          {sinRevisar ? <Aviso tono="primario" texto={sinRevisar} /> : null}
-          {antes ? <Aviso texto={`Antes de la demanda, el análisis pide: ${antes.charAt(0).toLowerCase()}${antes.slice(1).replace(/\.$/, '')}.`} /> : null}
-          {salen ? (
-            <View style={{ flexDirection: ancha ? 'row' : 'column', gap: 14 }}>
-              {salen.map((s, i) => (
-                <View key={s.van.join()} style={ancha ? { flex: 1 } : undefined}>
-                  <Bloque titulo={`${i + 1}. ${enFrase(s.van)}`}>
-                    {s.van.map((n) => (conviene(n) ? <Text key={n} style={estilos.nota}>{conviene(n)}</Text> : null))}
-                  </Bloque>
-                </View>
-              ))}
-            </View>
-          ) : null}
-          {!redaccion ? sinElegir.slice(0, 1).map((x) => <Opciones key={x.paso} paso={x} onElegir={(o) => onElegirOpcion(x.paso, o)} />) : null}
-          {!redaccion && sinElegir.length === 0 ? <Renglon icono="carpeta" titulo="Ver lo que conviene hacer" detalle="El análisis no propuso un escrito" accion="Abrir" onPress={() => onTodo(4)} /> : null}
-          {porDecidir.map((x) => (
-            <Bloque key={x.titulo}>
-              <DecidirDefensa defensa={x} onDecidir={onDecidirDefensa} />
-            </Bloque>
-          ))}
-          {redaccion ? puntosDelEscrito : null}
+          {avisos}
+          {decisiones}
           {p.riesgos[0] ? (
             <View style={{ flexDirection: 'row', gap: 12, padding: 18, borderRadius: 14, backgroundColor: color.urgenteSuave }}>
               <Icono nombre="alerta" tam={22} tinta={color.urgente} />
@@ -698,39 +774,15 @@ export function CaminoCorto({
               </Text>
             </View>
           ) : null}
-          {sinUsar > 0 ? <Renglon icono="reiterar" titulo="Revisar el consejo con lo que contestaste" detalle={`Optativo: el escrito ya usa tus respuestas. ${creditos(GASTOS.conclusion.creditos)}`} accion="Revisar" ocupado={actualizando} onPress={onActualizar} /> : null}
-          <View>
-            {base.length ? (
-              <Plegado titulo="Ver en qué se basa">
-                <Bloque>
-                  {base.map((f) => (
-                    <View key={f.id}>
-                      <Text selectable style={[estilos.texto, { fontWeight: '600' }]}>{f.cita}</Text>
-                      {f.por_que ? <Text selectable style={estilos.nota}>{f.por_que}</Text> : null}
-                    </View>
-                  ))}
-                  <Renglon titulo="Ver todo el análisis" accion="Abrir" onPress={() => onTodo(4)} />
-                </Bloque>
-              </Plegado>
-            ) : null}
-            {camino ? (
-              <Plegado titulo="Prefiero hacer otra cosa">
-                <View style={{ gap: 10 }}>
-                  {puedeUna ? <Renglon titulo="Una sola demanda, con todo" detalle="El juez puede pedir que separes los alimentos" onPress={() => onCamino({ ...camino, unoSolo: true })} /> : null}
-                  {camino.unoSolo ? <Renglon titulo="Dos demandas" detalle="Los alimentos, aparte" onPress={() => onCamino({ ...camino, unoSolo: undefined })} /> : null}
-                  {p.lado !== 'administracion' && camino.escrito !== 'carta-documento' && !tocaOtro ? <Renglon titulo="Primero, una carta documento" onPress={() => onCamino({ escrito: 'carta-documento', paso: 'Carta documento o telegrama' })} /> : null}
-                  <Renglon titulo="Ver todos los caminos" accion="Abrir" onPress={() => onTodo(4)} />
-                </View>
-              </Plegado>
-            ) : null}
-          </View>
+          {paraElCliente.pedirla}
+          {alFinal}
         </>
       ),
       principal: hechos
         ? { titulo: 'Seguir', onPress: () => sigue() }
         : { titulo: salen ? 'Redactar las dos' : 'Redactar', cargando: avanzando, deshabilitado: !redaccion || faltaDecidir || actualizando, onPress: onRedactar },
       otro: hechos && redaccion ? { titulo: 'Redactar de nuevo', onPress: () => { setElegida(null); onRedactar(); } } : null,
-      nota: faltaDecidir ? 'Decidí arriba si planteás la defensa.' : [gasto ? creditos(gasto.creditos) : '', sinDecidir ? `${sinDecidir === 1 ? 'Queda 1 punto' : `Quedan ${sinDecidir} puntos`} sin decidir: ${sinDecidir === 1 ? 'va marcado' : 'van marcados'} en el escrito.` : ''].filter(Boolean).join(' '),
+      nota: faltaDecidir ? 'Decidí arriba si planteás la defensa.' : [cuesta, puntos].filter(Boolean).join(' '),
     };
   }
 
@@ -884,7 +936,7 @@ export function CaminoCorto({
             <Plegado titulo="Otras cosas que podés hacer">
               <View style={{ gap: 10 }}>
                 {faltan.length || porElegir || porAjustar.length ? <Renglon icono="editar" titulo="Terminar lo que quedó sin hacer" detalle="Datos, ajustes o cambios sin decidir" onPress={() => { setDirecto(false); setSinDato([]); setSinAjustar(false); setBajado(false); }} /> : null}
-                {porPedir || p?.mensaje_cliente_at ? <Renglon icono="mensaje" hecho={!!p?.mensaje_cliente_at} titulo={p?.mensaje_cliente_at ? 'Ya le pediste los papeles' : `Pedirle ${porPedir} ${porPedir === 1 ? 'papel' : 'papeles'} a ${nombreCliente}`} detalle={p?.mensaje_cliente_at ? 'Cuando conteste, cargalo acá' : 'En un solo mensaje, ya escrito'} accion="Abrir" onPress={() => (p?.mensaje_cliente_at ? onTodo(3) : onPedirPapeles())} /> : null}
+                {paraElCliente.hoja && !p?.mensaje_cliente_at ? <Renglon icono="mensaje" titulo={`Mandarle la hoja a ${nombreCliente}`} detalle="Qué se puede hacer, qué tiene que traer y qué no hace falta" accion="Abrir" onPress={() => { setElegida('plan'); paraElCliente.ir('revisar'); }} /> : porPedir || p?.mensaje_cliente_at ? <Renglon icono="mensaje" hecho={!!p?.mensaje_cliente_at} titulo={p?.mensaje_cliente_at ? 'Ya le pediste los papeles' : `Pedirle ${porPedir} ${porPedir === 1 ? 'papel' : 'papeles'} a ${nombreCliente}`} detalle={p?.mensaje_cliente_at ? 'Cuando conteste, cargalo acá' : 'En un solo mensaje, ya escrito'} accion="Abrir" onPress={() => (p?.mensaje_cliente_at ? onTodo(3) : onPedirPapeles())} /> : null}
                 {carta.titulo ? <Renglon icono="editar" titulo="Cambiar algo del texto" accion="Abrir" onPress={() => onTodo(5, escritos[0].id)} /> : null}
                 <Renglon icono="ia" titulo="Buscar por dónde lo atacarían" detalle="Avisos y lectura crítica, dentro del escrito" accion="Abrir" onPress={() => onTodo(5, escritos[0]?.id)} />
               </View>
@@ -956,7 +1008,7 @@ export function CaminoCorto({
             <Text style={{ fontSize: 14, color: noche.texto }}>{datos.cliente?.nombre}</Text>
             <Text numberOfLines={2} style={[letra.titulo, { fontSize: 24, lineHeight: 29, color: '#FFFFFF' }]}>{datos.consulta.titulo}</Text>
           </View>
-          <HojaEnVivo encabezado={encabezado} partes={partesDeLaHoja} texto={actual.tipo === 'listo' ? (primero?.texto ?? null) : null} dos={actual.tipo === 'listo' ? escritos.length > 1 : !!salen && actual.tipo === 'plan'} />
+          {actual.tipo === 'plan' && paraElCliente.papel ? <PapelDelCliente partes={paraElCliente.papel} /> : <HojaEnVivo encabezado={encabezado} partes={partesDeLaHoja} texto={actual.tipo === 'listo' ? (primero?.texto ?? null) : null} dos={actual.tipo === 'listo' ? escritos.length > 1 : !!salen && actual.tipo === 'plan'} />}
         </View>
       ) : null}
       <View style={{ flex: 1, minWidth: 0 }}>
