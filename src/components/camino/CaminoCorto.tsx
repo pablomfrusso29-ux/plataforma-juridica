@@ -23,6 +23,7 @@ import { separarPreguntas } from '@/lib/caso';
 import { citasEnOrden } from '@/lib/citas-cortas';
 import type { RepartoDeReclamos } from '@/lib/como-se-hace';
 import { datosGuardados, datosParaCompletar, guardarDatoDelEscrito, guardarDecisionesDelDialogo, guardarEscritoProblema, guardarRespuestas, hablarConLaIA, listarDialogo, obtenerEscritoProblema, type DatosTablero } from '@/lib/datos';
+import { antesDeDemandar, esCarta, ETAPAS_CARTA } from '@/lib/despues-de-la-carta';
 import { avisosDeLoCompletado, ayudaDelDato, paraAjustar, pedidoDeAjuste } from '@/lib/escritos/ajustar';
 import { comoQuedaElCambio, resolverCambios } from '@/lib/escritos/cambios';
 import { pendientesDelTexto, ponerDato, propuestaPara } from '@/lib/escritos/completar';
@@ -54,15 +55,14 @@ import { leerReclamos } from '../../../supabase/functions/_shared/reclamos';
 import { partirRespuesta, unirRespuesta } from '../../../supabase/functions/_shared/revision';
 
 import { HojaEnVivo, type ParteDeLaHoja } from './HojaEnVivo';
-import { Bloque, DeFondo, Girando, Plata, Plegado, Pregunta, Renglon, estilos, useLetra } from './piezas';
+import { Bloque, DeFondo, Girando, Plata, Plegado, Pregunta, Renglon, estilos, useLetra, type Destacado, type Vista } from './piezas';
+import { ElTextoEntero, useDespuesDeLaCarta } from './useDespuesDeLaCarta';
 
 const creditos = (n: number) => `Usa ${n.toLocaleString('es-AR')} ${n === 1 ? 'crédito' : 'créditos'}.`;
 const numeroDe = (t: string) => Number(t.replace(/\D/g, '')) || null;
 const mensajeDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export type PasoDeTodo = 1 | 2 | 3 | 4 | 5;
-type Destacado = { titulo: string; icono?: NombreIcono; cargando?: boolean; deshabilitado?: boolean; onPress: () => void };
-type Vista = { cuerpo: ReactNode; principal: Destacado | null; otro?: { titulo: string; onPress: () => void } | null; nota?: string | null };
 
 /** El alto para que el relato se lea entero, hasta un tope. */
 const altoDelRelato = (texto: string, porRenglon: number) => {
@@ -154,7 +154,7 @@ export function CaminoCorto({
   que: QueReclama | null;
   guardada: RespuestaProblema | null;
   /** La liquidación laboral o lo que se arriesga, si el caso lo lleva. */
-  liquidacion: { titulo: string; contenido: ReactNode; hecha: boolean } | null;
+  liquidacion: { titulo: string; contenido: ReactNode; hecha: boolean; /** Lo que da la cuenta. */ total: number | null } | null;
   camino: Camino | null;
   /** Las dos demandas, si salen dos. */
   salen: RepartoDeReclamos[] | null;
@@ -184,6 +184,7 @@ export function CaminoCorto({
 }) {
   const ancha = useEscritorio();
   const { width } = useWindowDimensions();
+  const conHoja = width >= 1100;
   const letra = useLetra();
   const { sesion } = useAuth();
   const desplazable = useRef<ScrollViewInstance>(null);
@@ -203,6 +204,7 @@ export function CaminoCorto({
   const [guardando, setGuardando] = useState(false);
   const [fallo, setFallo] = useState<string | null>(null);
   const [bajado, setBajado] = useState(false);
+  const [trasLaCarta, setTrasLaCarta] = useState(false);
 
   // --- Cómo está el caso ---
   const hoy = hoyISO();
@@ -214,18 +216,25 @@ export function CaminoCorto({
   const contexto = { hoy, inicioJuicio, jurisdiccion: provincia, pagaHoy: p ? cuotaQueYaPaga(p, respuestas) : null };
   const estimado = que ? estimar(d, que, contexto) : null;
   const confirmado = !!p && estaConfirmado(p) && (!!p.tablero_estado || armando);
-  const escritos = p ? escritosALaVista(datos.escritos.filter((e) => e.problema_id === p.id), null) : [];
+  const todos = p ? escritosALaVista(datos.escritos.filter((e) => e.problema_id === p.id), null) : [];
+  // La carta ya mandada se sigue hasta que haya otro escrito más nuevo; después no estorba.
+  const mandada = todos[0] && esCarta(todos[0]) && todos[0].presentado_el ? todos[0] : null;
+  const sinMandadas = todos.filter((e) => !(esCarta(e) && e.presentado_el));
+  const escritos = mandada ? [mandada] : sinMandadas.length ? sinMandadas : todos;
+  const unaCarta = escritos.length === 1 && esCarta(escritos[0]) && escritos[0].estado === 'listo' ? escritos[0] : null;
+  /** Ya contestaron la carta, o no, y toca el escrito que sigue. */
+  const tocaOtro = !!unaCarta && trasLaCarta;
   const fuentes = datos.fuentes.filter((f) => f.problema_id === p?.id);
   const conPlata = !!que?.alimentos;
   const pantallas = pantallasDelCamino({
     hayProblemas: activos.length > 0 && !analizando,
     confirmado,
-    gana: conPlata ? { hecha: d.ingreso_otro !== null || saltadas.includes('gana') } : null,
-    gasta: conPlata ? { hecha: d.gastos !== null || saltadas.includes('gasta') } : null,
-    preguntas: p && saber ? preguntasDelCamino(p, saber, vistas, conPlata) : [],
+    gana: conPlata ? { hecha: d.ingreso_otro !== null || tocaOtro || saltadas.includes('gana') } : null,
+    gasta: conPlata ? { hecha: d.gastos !== null || tocaOtro || saltadas.includes('gasta') } : null,
+    preguntas: p && saber ? preguntasDelCamino(p, saber, vistas, conPlata).map((x) => ({ ...x, hecha: x.hecha || tocaOtro })) : [],
     listo,
     montos: que && datos.respuestas ? { hecha: hayElegidos(d.elegidos) || saltadas.includes('montos'), sinAnalisis: true } : liquidacion ? { hecha: saltadas.includes('montos'), sinAnalisis: false } : null,
-    hayEscritos: escritos.length > 0,
+    hayEscritos: escritos.length > 0 && !tocaOtro,
   });
   const actual = pantallaActual(pantallas, elegida);
   const lugar = pantallas.indexOf(actual);
@@ -276,8 +285,31 @@ export function CaminoCorto({
   /** El dato que se está preguntando. */
   const dato = completando && paso === 'completar' ? sinPedir[0] : null;
 
+  const carta = useDespuesDeLaCarta({
+    escrito: unaCarta && !dato && (unaCarta.presentado_el || paso === 'bajar') ? unaCarta : null,
+    texto: bajables?.lista[0]?.texto ?? null,
+    p,
+    consultaId: datos.consulta.id,
+    nombreCliente,
+    provincia,
+    respuestas,
+    reclamado: liquidacion?.total ?? null,
+    recargar: async () => {
+      await recargar();
+      await recargarEscritos();
+    },
+    onBajar: () => bajar(),
+    onEscritoQueSigue: (c) => {
+      onCamino(c);
+      setElegida(null);
+      setTrasLaCarta(true);
+    },
+    onTodo,
+    onSalir,
+  });
+
   // Cada pantalla arranca desde arriba.
-  const clave = `${actual.id}-${dato}-${paso}-${porElegir}-${redactando}`;
+  const clave = `${actual.id}-${dato}-${paso}-${porElegir}-${redactando}-${carta.paso}`;
   useEffect(() => {
     desplazable.current?.scrollTo({ y: 0, animated: false });
   }, [clave]);
@@ -303,7 +335,12 @@ export function CaminoCorto({
   const volver = () => {
     setFallo(null);
     if (actual.tipo === 'listo' && dato) return setCompletando(false);
+    if (actual.tipo === 'listo' && carta.paso && carta.volver()) return;
     if (actual.tipo === 'listo' && directo) return setDirecto(false);
+    if (tocaOtro && (actual.tipo === 'montos' || (actual.tipo === 'plan' && !pantallas.some((x) => x.tipo === 'montos')))) {
+      setElegida(null);
+      return setTrasLaCarta(false);
+    }
     const antes = pantallas.slice(0, lugar).reverse().find((x) => x.tipo !== 'analizando');
     if (antes) setElegida(antes.id);
     else onSalir();
@@ -621,6 +658,8 @@ export function CaminoCorto({
     const gasto = camino && redaccion ? gastoDeEscrito(camino.escrito, redaccion.titulo, p.materia, salen?.length) : null;
     const puedeUna = !!salen && !!camino;
     const sinRevisar = camino ? avisoSinRevisar(p, camino.escrito, provincia) : null;
+    const hechos = tocaOtro ? 0 : escritos.length;
+    const antes = tocaOtro && camino?.escrito === 'demanda' ? antesDeDemandar(p, hoy) : null;
     return {
       cuerpo: (
         <>
@@ -628,6 +667,7 @@ export function CaminoCorto({
             {salen ? 'Conviene presentar dos demandas' : redaccion ? `Conviene preparar: ${redaccion.titulo.charAt(0).toLowerCase()}${redaccion.titulo.slice(1)}` : '¿Cómo seguimos?'}
           </Pregunta>
           {sinRevisar ? <Aviso tono="primario" texto={sinRevisar} /> : null}
+          {antes ? <Aviso texto={`Antes de la demanda, el análisis pide: ${antes.charAt(0).toLowerCase()}${antes.slice(1).replace(/\.$/, '')}.`} /> : null}
           {salen ? (
             <View style={{ flexDirection: ancha ? 'row' : 'column', gap: 14 }}>
               {salen.map((s, i) => (
@@ -676,7 +716,7 @@ export function CaminoCorto({
                 <View style={{ gap: 10 }}>
                   {puedeUna ? <Renglon titulo="Una sola demanda, con todo" detalle="El juez puede pedir que separes los alimentos" onPress={() => onCamino({ ...camino, unoSolo: true })} /> : null}
                   {camino.unoSolo ? <Renglon titulo="Dos demandas" detalle="Los alimentos, aparte" onPress={() => onCamino({ ...camino, unoSolo: undefined })} /> : null}
-                  {p.lado !== 'administracion' && camino.escrito !== 'carta-documento' ? <Renglon titulo="Primero, una carta documento" onPress={() => onCamino({ escrito: 'carta-documento', paso: 'Carta documento o telegrama' })} /> : null}
+                  {p.lado !== 'administracion' && camino.escrito !== 'carta-documento' && !tocaOtro ? <Renglon titulo="Primero, una carta documento" onPress={() => onCamino({ escrito: 'carta-documento', paso: 'Carta documento o telegrama' })} /> : null}
                   <Renglon titulo="Ver todos los caminos" accion="Abrir" onPress={() => onTodo(4)} />
                 </View>
               </Plegado>
@@ -684,10 +724,10 @@ export function CaminoCorto({
           </View>
         </>
       ),
-      principal: escritos.length
+      principal: hechos
         ? { titulo: 'Seguir', onPress: () => sigue() }
         : { titulo: salen ? 'Redactar las dos' : 'Redactar', cargando: avanzando, deshabilitado: !redaccion || faltaDecidir || actualizando, onPress: onRedactar },
-      otro: escritos.length && redaccion ? { titulo: 'Redactar de nuevo', onPress: () => { setElegida(null); onRedactar(); } } : null,
+      otro: hechos && redaccion ? { titulo: 'Redactar de nuevo', onPress: () => { setElegida(null); onRedactar(); } } : null,
       nota: faltaDecidir ? 'Decidí arriba si planteás la defensa.' : [gasto ? creditos(gasto.creditos) : '', sinDecidir ? `${sinDecidir === 1 ? 'Queda 1 punto' : `Quedan ${sinDecidir} puntos`} sin decidir: ${sinDecidir === 1 ? 'va marcado' : 'van marcados'} en el escrito.` : ''].filter(Boolean).join(' '),
     };
   }
@@ -817,6 +857,8 @@ export function CaminoCorto({
       };
     }
 
+    if (carta.vista) return carta.vista;
+
     const porPedir = p ? documentosPendientes(p).length : 0;
     const sinRevisar = p && !presentados && escritos.some((e) => e.tipo === 'demanda') ? avisoSinRevisar(p, 'demanda', provincia) : null;
     const otros = activos.filter((x) => x.id !== p?.id && !datos.escritos.some((e) => e.problema_id === x.id));
@@ -824,13 +866,14 @@ export function CaminoCorto({
     return {
       cuerpo: (
         <>
-          <Pregunta ayuda={presentados ? 'Cuando haya una novedad, contala y te digo cómo sigue.' : faltan.length ? `${faltan.length === 1 ? 'Queda 1 dato' : `Quedan ${faltan.length} datos`} sin completar: ${faltan.length === 1 ? 'va marcado' : 'van marcados'} en amarillo.` : 'Leelo entero antes de firmar.'}>
-            {presentados ? 'Ya está presentado' : bajado ? (varios ? (escritos.length === 2 ? 'Bajaste los dos Word' : 'Bajaste los Word') : 'Bajaste el Word') : varios ? (escritos.length === 2 ? 'Tus dos escritos están para bajar' : 'Tus escritos están para bajar') : 'Tu escrito está para bajar'}
+          <Pregunta ayuda={presentados ? 'Cuando haya una novedad, contala y te digo cómo sigue.' : faltan.length ? `${faltan.length === 1 ? 'Queda 1 dato' : `Quedan ${faltan.length} datos`} sin completar: ${faltan.length === 1 ? 'va marcado' : 'van marcados'} en amarillo.` : carta.titulo ? 'Leelo entero antes de mandarlo.' : 'Leelo entero antes de firmar.'}>
+            {carta.titulo ? carta.titulo : presentados ? 'Ya está presentado' : bajado ? (varios ? (escritos.length === 2 ? 'Bajaste los dos Word' : 'Bajaste los Word') : 'Bajaste el Word') : varios ? (escritos.length === 2 ? 'Tus dos escritos están para bajar' : 'Tus escritos están para bajar') : 'Tu escrito está para bajar'}
           </Pregunta>
           {errorDeEscritos ? <Aviso texto={errorDeEscritos} /> : null}
           {sinRevisar ? <Aviso tono="primario" texto={sinRevisar} /> : null}
           {avisoDeError}
-          {leer}
+          {carta.titulo ? (conHoja || !bajables?.lista[0] ? null : <ElTextoEntero texto={bajables.lista[0].texto} abierto />) : leer}
+          {carta.comoSigue}
           {presentados ? null : avisosDeLoCompletado(bajables?.guardados ?? {}).map((a) => <Aviso key={a} texto={a} />)}
           {presentados ? null : porAclarar.length ? <LoQueDijo m={{ contradicciones: porAclarar, respuesta: null }} /> : null}
           {presentados ? (
@@ -840,17 +883,21 @@ export function CaminoCorto({
               <View style={{ gap: 10 }}>
                 {faltan.length || porElegir || porAjustar.length ? <Renglon icono="editar" titulo="Terminar lo que quedó sin hacer" detalle="Datos, ajustes o cambios sin decidir" onPress={() => { setDirecto(false); setSinDato([]); setSinAjustar(false); setBajado(false); }} /> : null}
                 {porPedir || p?.mensaje_cliente_at ? <Renglon icono="mensaje" hecho={!!p?.mensaje_cliente_at} titulo={p?.mensaje_cliente_at ? 'Ya le pediste los papeles' : `Pedirle ${porPedir} ${porPedir === 1 ? 'papel' : 'papeles'} a ${nombreCliente}`} detalle={p?.mensaje_cliente_at ? 'Cuando conteste, cargalo acá' : 'En un solo mensaje, ya escrito'} accion="Abrir" onPress={() => (p?.mensaje_cliente_at ? onTodo(3) : onPedirPapeles())} /> : null}
+                {carta.titulo ? <Renglon icono="editar" titulo="Cambiar algo del texto" accion="Abrir" onPress={() => onTodo(5, escritos[0].id)} /> : null}
                 <Renglon icono="ia" titulo="Buscar por dónde lo atacarían" detalle="Avisos y lectura crítica, dentro del escrito" accion="Abrir" onPress={() => onTodo(5, escritos[0]?.id)} />
               </View>
             </Plegado>
           )}
+          {todos.filter((e) => esCarta(e) && e.presentado_el && !escritos.includes(e)).map((e) => (
+            <Renglon key={e.id} icono="documento" titulo={e.titulo} detalle="Ya se mandó" accion="Leer" onPress={() => onTodo(5, e.id)} />
+          ))}
           {otros.map((x) => (
             <Renglon key={x.id} icono="judicial" titulo={`Seguir con: ${x.titulo}`} accion="Seguir" onPress={() => onOtroProblema(x.id)} />
           ))}
         </>
       ),
-      principal: { titulo: varios ? (escritos.length === 2 ? 'Bajar los dos Word' : 'Bajar los Word') : 'Bajar el Word', icono: 'bajar', cargando: guardando, deshabilitado: !bajables?.lista.length, onPress: () => void bajar() },
-      otro: presentados || !bajado ? null : { titulo: 'Marcar como presentado', onPress: () => onTodo(5, escritos[0].id) },
+      principal: { titulo: varios ? (escritos.length === 2 ? 'Bajar los dos Word' : 'Bajar los Word') : 'Bajar el Word', icono: 'bajar', cargando: guardando, deshabilitado: !bajables?.lista.length, onPress: () => void bajar().then((bien) => bien && carta.titulo && carta.ir('mandaste')) },
+      otro: carta.titulo ? { titulo: 'Ya lo mandé', onPress: () => carta.ir('mandaste') } : presentados || !bajado ? null : { titulo: 'Marcar como presentado', onPress: () => onTodo(5, escritos[0].id) },
       nota: porElegir ? 'Los cambios que no decidiste no van en el Word.' : 'No usa créditos.',
     };
   }
@@ -866,7 +913,6 @@ export function CaminoCorto({
     : listoVista();
 
   // --- La hoja del costado ---
-  const conHoja = width >= 1100;
   const nuevo = (ids: string[]) => ids.includes(pantallas[lugar - 1]?.id ?? '');
   // El escrito del que se está hablando.
   const primero = (paso === 'decidir' && conPropuestas[0]) || bajables?.lista[0];
@@ -887,7 +933,10 @@ export function CaminoCorto({
   ];
   const encabezado = p ? (listo && redaccion ? redaccion.titulo : p.titulo) : null;
 
-  const etapa = etapaDe(actual.tipo);
+  // Con una carta, las etapas son las de mandarla y esperar la respuesta.
+  const enLaCarta = actual.tipo === 'listo' && !!unaCarta;
+  const etapas: readonly string[] = enLaCarta ? ETAPAS_CARTA : ETAPAS;
+  const etapa = enLaCarta ? carta.etapa : etapaDe(actual.tipo);
   const margen = ancha ? 40 : 18;
   const pastilla = (icono: NombreIcono, titulo: string, onPress: () => void) => (
     <Pressable accessibilityRole="button" accessibilityLabel={titulo} onPress={onPress} style={({ pressed }) => ({ minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: ancha ? 16 : 12, borderRadius: 999, borderWidth: 1, borderColor: '#DBE3EE', backgroundColor: pressed ? color.primarioSuave : color.superficie })}>
@@ -911,11 +960,12 @@ export function CaminoCorto({
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: margen, paddingTop: ancha ? 20 : 12 }}>
           {pastilla('volver', 'Volver', volver)}
-          <View accessibilityLabel={`Etapa ${etapa + 1} de 3: ${ETAPAS[etapa]}`} accessible style={{ flexDirection: 'row', alignItems: 'center', gap: ancha ? 12 : 8 }}>
-            {ETAPAS.map((x, i) => (
+          <View accessibilityLabel={`Etapa ${etapa + 1} de ${etapas.length}: ${etapas[etapa]}`} accessible style={{ flexDirection: 'row', alignItems: 'center', gap: ancha ? 12 : 8 }}>
+            {etapas.map((x, i) => (
               <View key={x} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                 <View style={[{ width: 10, height: 10, borderRadius: 5, backgroundColor: i < etapa ? color.okFuerte : i === etapa ? color.primario : '#CBD5E1' }, i === etapa && { boxShadow: '0 0 0 5px #DBEAFE' }]} />
-                <Text style={{ fontSize: ancha ? 15 : 13, fontWeight: i === etapa ? '700' : '400', color: i === etapa ? color.primario : color.textoAyuda }}>{x}</Text>
+                {/* En el celular, cuatro nombres no entran: queda el de ahora. */}
+                {ancha || etapas.length < 4 || i === etapa ? <Text style={{ fontSize: ancha ? 15 : 13, fontWeight: i === etapa ? '700' : '400', color: i === etapa ? color.primario : color.textoAyuda }}>{x}</Text> : null}
               </View>
             ))}
           </View>

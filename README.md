@@ -855,6 +855,15 @@ Cada paso se puede saltear; «Bajar así» baja los Word como están. En la fich
 cliente, dos casos con títulos parecidos dicen cuándo se empezaron y cuántos escritos
 tienen (`seDistingue`, en `src/lib/asuntos.ts`).
 
+Si el escrito es un telegrama o una carta documento, se lee entero ahí mismo y las etapas
+son Redactar, Mandar, Esperar y Decidir (`src/lib/despues-de-la-carta.ts` y
+`useDespuesDeLaCarta.tsx`). Se anota cuándo salió y cuándo lo recibieron; el plazo se lee
+del propio texto, se puede corregir, y la fecha límite va a la agenda como vencimiento
+manual, porque no sale de una norma. Los días hábiles se cuentan sin la feria judicial.
+Según lo que contesten, propone el escrito que sigue o compara el monto con la
+liquidación. Todo queda en una respuesta del problema que también lee la IA al redactar.
+No lleva migración, no toca el servidor y no usa IA hasta redactar.
+
 «Todo el caso» abre los cinco pasos, con todo lo demás; «Ir paso a paso» vuelve. Los
 enlaces que apuntan a un paso, a un apartado o a un escrito abren ahí directamente.
 

@@ -1098,7 +1098,7 @@ export default function RecorridoDelCaso() {
             onReintentar={() => p && analizar([p], true)}
             que={queMontos?.alimentos && dejaLosAlimentos(p!) && !camino?.reclamos?.some((r) => /aliment/i.test(r)) ? (queMontos.compensacion ? { ...queMontos, alimentos: false } : null) : queMontos}
             guardada={p ? estimadoDe(p).guardada : null}
-            liquidacion={listo && !queMontos && montosEnEvaluar ? { titulo: p && llevaEscenarios(p, camino?.escrito) ? '¿Cuánto se arriesga?' : '¿Cuánto reclamamos?', contenido: cuentaLaboral, hecha: conMontos } : null}
+            liquidacion={listo && !queMontos && montosEnEvaluar ? { titulo: p && llevaEscenarios(p, camino?.escrito) ? '¿Cuánto se arriesga?' : '¿Cuánto reclamamos?', contenido: cuentaLaboral, hecha: conMontos, total: (p && liquidacionDe(p).cuenta?.total) || null } : null}
             camino={camino}
             salen={salen}
             redaccion={redaccion ?? null}

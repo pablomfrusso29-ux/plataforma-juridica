@@ -1,6 +1,6 @@
 // La hoja de la izquierda: el escrito que se va armando con lo que ya se sabe. Es
 // un borrador a la vista, no el texto final: el que redacta la IA lo reemplaza.
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { color } from '@/components/tema';
 
@@ -18,7 +18,7 @@ const Barras = ({ anchos }: { anchos: number[] }) => (
 );
 
 /** El texto con lo que falta completar en amarillo. */
-function ConMarcas({ texto }: { texto: string }) {
+export function ConMarcas({ texto }: { texto: string }) {
   return texto.split(/(\[completar:[^\]]*\])/i).map((t, i) =>
     /^\[completar:/i.test(t) ? (
       <Text key={i} style={{ backgroundColor: color.urgenteSuave, color: color.urgente }}>
@@ -36,13 +36,16 @@ export function HojaEnVivo({ encabezado, partes, texto, dos }: { encabezado: str
   return (
     <View aria-label="El escrito que se va armando" style={{ flex: 1, minHeight: 0 }}>
       {dos ? <View style={[estilos.papel, { backgroundColor: '#DBE3EE', transform: [{ translateX: 10 }, { translateY: -6 }, { rotate: '2.2deg' }] }]} /> : null}
-      <View style={[estilos.papel, { padding: 30, boxShadow: '0 24px 60px rgba(2, 6, 23, 0.45)' }]}>
+      <View style={[estilos.papel, { boxShadow: '0 24px 60px rgba(2, 6, 23, 0.45)' }]}>
         {texto ? (
-          <Text style={cuerpo}>
-            <ConMarcas texto={texto.slice(0, 2600)} />
-          </Text>
+          // Entero, para leerlo de corrido. La hoja sigue 24 más abajo del borde de la pantalla.
+          <ScrollView key={texto.slice(0, 80)} tabIndex={0} accessibilityLabel="El texto del escrito" contentContainerStyle={{ padding: 30, paddingBottom: 84 }}>
+            <Text selectable style={cuerpo}>
+              <ConMarcas texto={texto} />
+            </Text>
+          </ScrollView>
         ) : (
-          <View style={{ gap: 12 }}>
+          <View style={{ gap: 12, padding: 30 }}>
             {encabezado ? <Text style={[letra.titulo, { fontSize: 15, lineHeight: 21, textAlign: 'center', color: '#1E293B' }]}>{encabezado}</Text> : <Barras anchos={[64]} />}
             {partes.map((x, i) => (
               <View key={i} style={{ gap: 2 }}>
