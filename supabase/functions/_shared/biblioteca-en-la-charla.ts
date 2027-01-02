@@ -140,7 +140,7 @@ const corto = (t: string, n: number) => {
 
 // --- Fallos -------------------------------------------------------------------------
 
-type Fallo = FalloHallado & { tribunal: string; caratula: string; cita: string | null; url: string | null; pagina: number | null; texto: string | null; jurisdiccion: string | null; con_paginas: boolean | null };
+type Fallo = FalloHallado & { tribunal: string; caratula: string; cita: string | null; url: string | null; pagina: number | null; texto: string | null; jurisdiccion: string | null; con_paginas: boolean | null; sin_efecto?: string | null };
 
 /** Cuántos lee. Con menos de ocho de la provincia se perdían fallos que resolvían el punto. */
 const LUGARES = {
@@ -173,7 +173,7 @@ async function porNombre(admin: SupabaseClient, usuario: string, nombre: string)
   // A quien no puede ver la base, no se le trae nada.
   const { data: lector } = await admin.from('fallos_prueba_lectores').select('user_id').eq('user_id', usuario).maybeSingle();
   if (!lector) return [];
-  const campos = 'id, tribunal, caratula, cita, url, jurisdiccion, con_paginas, resumen_oficial, resultado_oficial';
+  const campos = 'id, tribunal, caratula, cita, url, jurisdiccion, con_paginas, resumen_oficial, resultado_oficial, sin_efecto';
   const expediente = /\d[\d.\-/]*\/\d{2,4}|\d{4,}/.exec(nombre)?.[0];
   const q = admin.from('fallos_prueba').select(campos).limit(3);
   const { data, error } = await (expediente ? q.ilike('expediente', `%${expediente}%`) : q.ilike('caratula', `%${nombre.replace(/[%_\\]/g, ' ').trim()}%`));
@@ -225,6 +225,8 @@ async function buscarFallos(
         const lugar = f.grupo === 'otra' || (nombrado && f.jurisdiccion) ? ` Tribunal de ${f.jurisdiccion}: si no es la del caso, orienta y no obliga.` : '';
         return [
           `[${f.fallo_id}] (p. ${donde}) ${f.cita?.trim() || [f.tribunal, f.caratula].join(', ')}.${lugar}`,
+          // Solo llega si el abogado lo nombró: la búsqueda por tema no los trae.
+          f.sin_efecto && `QUEDÓ SIN EFECTO: ${f.sin_efecto} Avisáselo al abogado. No lo cites ni lo propongas como precedente.`,
           f.resumen && `Resumen del tribunal: ${corto(f.resumen, LARGO_RESUMEN)}`,
           venia && `Qué venía decidido: ${venia}`,
           `Texto de esa página: ${extractoDe(hoja, expresiones, LARGO_EXTRACTO)}`,
@@ -311,7 +313,7 @@ export async function fuentesDe(admin: SupabaseClient, marcas: string[], paginas
     }
   if (fallos.length) {
     const [filas, hojas] = await Promise.all([
-      leer<{ id: string; tribunal: string; fecha: string | null; caratula: string; cita: string | null; url: string; con_paginas: boolean | null }>(admin.from('fallos_prueba').select('id, tribunal, fecha, caratula, cita, url, con_paginas').in('id', fallos)),
+      leer<{ id: string; tribunal: string; fecha: string | null; caratula: string; cita: string | null; url: string; con_paginas: boolean | null }>(admin.from('fallos_prueba').select('id, tribunal, fecha, caratula, cita, url, con_paginas').in('id', fallos).is('sin_efecto', null)),
       leer<{ fallo_id: string; pagina: number; texto: string }>(admin.from('fallos_todos_paginas').select('fallo_id, pagina, texto').in('fallo_id', fallos)),
     ]);
     for (const f of filas) {

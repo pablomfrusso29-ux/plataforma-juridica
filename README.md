@@ -976,3 +976,5 @@ Las voces de cada fuente salen de `fuente_voces` (migración `20261226000000_voc
 - `biblioteca/revisar` (solo rol editor, `"rol": "editor"` en app_metadata): cola de sugeridas en tandas de 20 para validar, descartar o cambiar la voz. La base solo deja hacerlo a un editor y exige que quede firmado con su usuario y la hora.
 - Pruebas: `npm run test:voces` (búsqueda y armado de voces) y `supabase/tests/70-voces.sql` (permisos). Capturas en `docs/capturas/voces/`.
 
+
+Fallos sin efecto: cuando otro tribunal anula una sentencia, se completa `fallos_prueba.sin_efecto` con una oración («Anulado por … el … (expte. …).») y `sin_efecto_por` con el id del fallo que la anuló, si está en la Biblioteca. El fallo se sigue leyendo, con el aviso arriba, pero no entra en los análisis, la charla por tema ni los bloques de escritos. No se marca el que fue revocado solo en parte. Migración `20270403000000_fallos_sin_efecto.sql`, prueba `supabase/tests/99zzq-fallos-sin-efecto.sql`. **Orden: la migración, después `analizar-consulta`, `dialogar` y `lectura-critica`, y al final la app.**

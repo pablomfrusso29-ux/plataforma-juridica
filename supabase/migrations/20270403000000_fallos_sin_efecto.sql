@@ -1,5 +1,5 @@
 -- Un fallo que otro tribunal anuló no se puede citar como si valiera. Hasta acá
--- el aviso estaba solo en el tema, que la IA no lee: el análisis podía traerlo.
+-- el aviso estaba solo en el tema, que es texto libre: la búsqueda lo traía igual.
 --
 -- Con la marca, el fallo sigue en la Biblioteca (se puede buscar y leer, con el
 -- aviso arriba), pero no entra en los análisis ni en los bloques de los escritos.
@@ -47,7 +47,7 @@ as $$
   ) x;
 $$;
 
--- En estas dos cambia un renglón: se toca solo ese, sobre la versión vigente, y
+-- En estas tres cambia un renglón: se toca solo ese, sobre la versión vigente, y
 -- si no está una única vez la migración se corta.
 do $$
 declare
@@ -59,6 +59,9 @@ begin
       ('public.buscar_fallos_por_cuestion'::regproc,
         'from public.fallos_prueba f where f.busqueda @@ con_palabras',
         'from public.fallos_prueba f where f.busqueda @@ con_palabras and f.sin_efecto is null'),
+      ('public.buscar_fallos_por_voz'::regproc,
+        'from con_voz c join public.fallos_prueba f on f.id = c.id',
+        'from con_voz c join public.fallos_prueba f on f.id = c.id and f.sin_efecto is null'),
       ('public.marcar_fuente_por_voces'::regproc,
         $v$raise exception 'Esa fuente no está en la Biblioteca.' using errcode = 'P0002';$v$,
         $n$if p_tipo = 'fallo' and exists (select 1 from public.fallos_prueba b where b.id = p_fuente_id and b.sin_efecto is not null and public.leo_los_fallos()) then
