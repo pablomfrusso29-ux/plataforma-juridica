@@ -221,7 +221,7 @@ En Tierra del Fuego, el plazo sale del tipo de proceso y de lo que se tramita (L
 
 La app no decide qué movimiento impulsa el proceso: lo confirma el abogado (`movimientos.impulsa`), y mientras falte confirmar alguno cuenta desde el último confirmado y lo pregunta. No calcula el plazo de prescripción menor del art. 326.3: lo recuerda en la ficha. El tipo de proceso se guarda en `expedientes.tipo_proceso` y las suspensiones en `expediente_pausas` (migración `20270118000000_caducidad_de_instancia.sql`, prueba `supabase/tests/99m-caducidad.sql`). **La migración va antes que la app:** las pantallas ya leen las columnas nuevas.
 
-Cada feria judicial se carga a mano en `src/lib/plazos/calendario.ts`; si falta una, la ficha lo avisa.
+Cada feria judicial se carga a mano en `supabase/functions/_shared/calendario.ts`; si falta una, la ficha lo avisa. El mismo calendario se le manda a la IA al analizar, redactar, conversar y en la lectura crítica (`_shared/feriados.ts`): al cambiarlo hay que volver a publicar `analizar-consulta`, `redactar-escrito`, `redactar-recurso`, `dialogar` y `lectura-critica`.
 
 Las reglas de Nación, Buenos Aires, CABA, Córdoba y Mendoza están en `src/lib/plazos/caducidad-provincias.ts`, cada una con su artículo. Nación, Buenos Aires y CABA no cuentan las ferias; Córdoba descuenta solo enero y solo en los plazos de hasta seis meses (Ley 8465, art. 340); Mendoza cuenta días corridos, también los de feria (Ley 9001, art. 79.III), y la primera instancia deja de caducar cuando se admite la prueba (art. 78.II), que se anota en la ficha (`expedientes.prueba_admitida_el`). Lo que no surge de la norma leída devuelve «confirmar» y no se calcula: el laboral de Nación, Buenos Aires, CABA y Córdoba, varios amparos y ejecuciones fiscales, y los incidentes de Buenos Aires.
 
@@ -779,7 +779,7 @@ Todo el cálculo vive en `src/lib/plazos/` y no depende de la base ni de la red.
   demanda de la Ley 3918 de Mendoza. **A vigilar:** la apertura del fuero laboral de
   la Ciudad (Ley 6790) y de las cámaras del trabajo bonaerenses.
 - `FALTA_CARGAR` dice en pantalla qué no está.
-- `calendarios-otras.ts`: feriados locales y ferias. Lo que solo se encontró en una
+- `_shared/calendarios-otras.ts`: feriados locales y ferias. Lo que solo se encontró en una
   fuente secundaria queda `no_laborable`: se cuenta como hábil y se avisa.
 - `calcularPlazo` recibe `fuero` (Tierra del Fuego) o `regimen`. «Llegó una
   cédula» propone el plazo en Tierra del Fuego y en lo civil y comercial y lo laboral de las otras.

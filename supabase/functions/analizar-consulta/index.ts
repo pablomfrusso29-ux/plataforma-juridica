@@ -105,6 +105,7 @@ import { conTestigos, marcarDecisivas, opcionesDe, opcionesLimpias, separarPregu
 import { REGIMENES_DE, REGLAS_POR_REGIMEN } from '../_shared/plazos.ts';
 import { BLOQUE_DE_FONDO, fondoParaGuardar, fondoParaLaIA, INSTRUCCIONES_DE_FONDO, type PlazoDeFondoGuardado, REGLAS_DE_FONDO, sinReglasInternas } from '../_shared/plazos-de-fondo.ts';
 import { bloqueDeRevision, revisionDelProblema } from '../_shared/revision.ts';
+import { bloqueDeFeriados } from '../_shared/feriados.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
 
 const MODELO = 'claude-opus-5-5';
@@ -2719,6 +2720,7 @@ async function leerProblema(admin: SupabaseClient, problemaId: string) {
     `Camino sugerido: ${p.camino}. ${p.por_que_camino ?? ''}`,
     p.plazos && `Plazos mencionados: ${p.plazos}`,
     consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`,
+    bloqueDeFeriados(jurisdiccion, new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10)),
     bloqueDeVencimientos(vencimientos),
     bloqueDeJurisdiccion(jurisdiccion),
     bloqueDeRespuestas(respuestas),
