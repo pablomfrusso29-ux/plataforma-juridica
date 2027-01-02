@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -56,6 +56,19 @@ export default function FichaFallo() {
         </TextoSuave>
       }
       acciones={<Acciones f={f} />}>
+      {f.sin_efecto ? (
+        <View style={{ gap: 8, alignItems: 'flex-start' }}>
+          <Aviso texto={`Este fallo quedó sin efecto. ${f.sin_efecto} No lo cites como vigente: la app no lo usa en los análisis ni en los escritos.`} />
+          {f.sin_efecto_por ? (
+            <Boton
+              titulo="Ver el fallo que lo dejó sin efecto"
+              variante="secundario"
+              chico
+              onPress={() => router.push(`/biblioteca/fallos/${f.sin_efecto_por}`)}
+            />
+          ) : null}
+        </View>
+      ) : null}
       {/* Si se llegó por una palabra del texto, en el celular va primero la página donde está. */}
       <Columnas proporcion={1} derechaPrimero={!!pagina} izquierda={<Resumen f={f} />} derecha={texto} />
     </Pantalla>
@@ -77,7 +90,7 @@ function Acciones({ f }: { f: Fallo }) {
         chico
         onPress={async () => {
           try {
-            await Clipboard.setStringAsync(f.cita);
+            await Clipboard.setStringAsync(f.sin_efecto ? `${f.cita} (sin efecto: ${f.sin_efecto})` : f.cita);
             setAviso('Cita copiada');
           } catch {
             setAviso('No se pudo copiar');

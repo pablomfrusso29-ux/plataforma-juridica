@@ -42,6 +42,10 @@ export type Fallo = Omit<FalloEncontrado, 'por' | 'pagina' | 'extracto' | 'total
   resultado: string | null;
   /** ocr: el texto se leyó de un PDF escaneado y puede tener errores. */
   texto_calidad: 'digital' | 'ocr';
+  /** Qué lo dejó sin efecto («Anulado por…»): se puede leer, pero no citar como vigente. */
+  sin_efecto: string | null;
+  /** El fallo que lo dejó sin efecto, si está en la Biblioteca. */
+  sin_efecto_por: string | null;
   paginas: string[];
   voces: { id: number; nombre: string }[];
 };
@@ -73,7 +77,7 @@ export async function obtenerFallo(id: string): Promise<Fallo | null> {
     supabase
       .from('fallos_prueba')
       .select(
-        'id, caratula, tribunal, fecha, tipo, numero, jurisdiccion, con_paginas, expediente, cita, url, enlace_propio, tema, resultado, voces_oficiales, resumen_oficial, resultado_oficial, texto_calidad',
+        'id, caratula, tribunal, fecha, tipo, numero, jurisdiccion, con_paginas, expediente, cita, url, enlace_propio, tema, resultado, voces_oficiales, resumen_oficial, resultado_oficial, texto_calidad, sin_efecto, sin_efecto_por',
       )
       .eq('id', id)
       .maybeSingle(),
@@ -90,12 +94,13 @@ export async function obtenerFallo(id: string): Promise<Fallo | null> {
   };
 }
 
-/** Los que tienen alguna de esas voces, para citarlos en un bloque de un escrito. */
+/** Los que tienen alguna de esas voces, para citarlos en un bloque de un escrito. Sin los que quedaron sin efecto. */
 export async function fallosDelBloque(b: { voces: string[]; antes?: RegExp }): Promise<FalloDelBloque[]> {
   const r = await supabase
     .from('fallos_prueba_voces')
     .select('voces!inner(nombre), fallos_prueba!inner(id, cita, jurisdiccion, fecha, tema, voces_oficiales, resumen_oficial)')
-    .in('voces.nombre', b.voces);
+    .in('voces.nombre', b.voces)
+    .is('fallos_prueba.sin_efecto', null);
   if (r.error) throw new Error(r.error.message);
   const porId = new Map<string, FalloDelBloque>();
   for (const x of r.data as unknown as { voces: { nombre: string }; fallos_prueba: Omit<FalloDelBloque, 'voces'> }[]) {
