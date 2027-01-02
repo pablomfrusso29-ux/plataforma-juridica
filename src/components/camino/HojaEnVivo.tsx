@@ -2,7 +2,8 @@
 // un borrador a la vista, no el texto final: el que redacta la IA lo reemplaza.
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { color } from '@/components/tema';
+import { color, noche } from '@/components/tema';
+import { CIERRE, SALUDO } from '@/lib/hoja-cliente';
 
 import { useLetra } from './piezas';
 
@@ -65,6 +66,31 @@ export function HojaEnVivo({ encabezado, partes, texto, dos }: { encabezado: str
             ))}
           </View>
         )}
+      </View>
+    </View>
+  );
+}
+
+/** Lo que recibe el cliente, tal como va quedando. */
+export function PapelDelCliente({ partes }: { partes: { titulo: string; texto: string }[] }) {
+  const letra = useLetra();
+  const cuerpo = [letra.hoja, { fontSize: 15, lineHeight: 24, color: '#1E293B' }];
+  return (
+    <View style={{ flex: 1, minHeight: 0, gap: 10 }}>
+      <Text style={{ fontSize: 14, fontWeight: '600', color: noche.texto }}>Lo que recibe tu cliente</Text>
+      <View style={{ flex: 1, minHeight: 0 }}>
+        <View style={[estilos.papel, { boxShadow: '0 24px 60px rgba(2, 6, 23, 0.45)' }]}>
+          <ScrollView tabIndex={0} accessibilityLabel="Lo que recibe tu cliente" contentContainerStyle={{ padding: 30, paddingBottom: 84, gap: 14 }}>
+            <Text style={cuerpo}>{SALUDO}</Text>
+            {partes.map((x) => (
+              <View key={x.titulo} style={{ gap: 3 }}>
+                <Text style={[letra.titulo, { fontSize: 16, lineHeight: 23, color: '#1E293B' }]}>{x.titulo}</Text>
+                <Text selectable style={cuerpo}>{x.texto}</Text>
+              </View>
+            ))}
+            <Text style={cuerpo}>{CIERRE}</Text>
+          </ScrollView>
+        </View>
       </View>
     </View>
   );
