@@ -12,18 +12,19 @@ import { PanelDocumento } from '@/components/CitaVerificable';
 import { DatoEnElTexto, PanelDeDatos, type ManejoDeDatos, type Marcas } from '@/components/escritos/DatosQueFaltan';
 import { LeerEscrito } from '@/components/LeerEscrito';
 import { Presentar } from '@/components/Presentar';
-import { BotonSuave, Enlace, Item } from '@/components/secciones';
+import { Enlace, Item } from '@/components/secciones';
 import { color, radio } from '@/components/tema';
 import { Aviso, Boton, BotonBorrar, Campo, Cargando, Selector, TextoSuave, estilos, useEscritorio } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { leerEscrito } from '@/lib/argumentos';
+import { conResuelto, repartirAvisos, resueltosDe, type AvisosResueltos } from '@/lib/avisos-del-escrito';
 import { nombreConFecha } from '@/lib/citas';
 import { comillasRectas } from '@/lib/comillas';
 import { acortarCitas, citasEnOrden, citadasEnElTexto, sinCitasDe } from '@/lib/citas-cortas';
 import { conPedidoNuevo, eleccionGuardada, LARGO_PEDIDO, llevaExtension, type Eleccion } from '@/lib/como-se-hace';
 import { conDuracionContada, controlarEscrito } from '@/lib/control-escrito';
 import { avisoSinRevisar } from '@/lib/tipos-revisados';
-import { borrarEscritoProblema, datosGuardados, datosParaCompletar, guardarDatoDelEscrito, guardarDecisionesDeLectura, guardarDecisionesDelDialogo, guardarEscritoProblema, hablarConLaIA, obtenerEscritoProblema } from '@/lib/datos';
+import { borrarEscritoProblema, datosGuardados, datosParaCompletar, guardarAvisosResueltos, guardarDatoDelEscrito, guardarDecisionesDeLectura, guardarDecisionesDelDialogo, guardarEscritoProblema, hablarConLaIA, obtenerEscritoProblema } from '@/lib/datos';
 import { avisosDeLoCompletado, paraAjustar, pedidoDeAjuste } from '@/lib/escritos/ajustar';
 import { DONDE_SE_CARGA, NOMBRE_DATO, pendientesDelTexto, ponerDato, propuestaPara } from '@/lib/escritos/completar';
 import { avisoDeFallosSinUsar, fallosSinUsar } from '../../../supabase/functions/_shared/fallos-a-favor';
@@ -49,6 +50,7 @@ import { deshacerCambio, loQueQuedoViejo, parrafosDe, puntoDe, type Cambio } fro
 
 import { pedidoDeCorreccion } from '../../../supabase/functions/_shared/lectura-critica';
 
+import { AvisosDelEscrito } from './AvisosDelEscrito';
 import { Charla, Desplazable, HojaDeCharla, useDialogo } from './Dialogo';
 import { LecturaCritica, useLecturaCritica } from './LecturaCritica';
 import { Seccion } from './Guia';
@@ -107,7 +109,8 @@ export function Escrito({
   const [texto, setTexto] = useState<string | null>(null);
   const [modo, setModo] = useState<'leer' | 'editar'>('leer');
   const [vista, setVista] = useState<FuenteProblema | null>(null);
-  const [todosLosAvisos, setTodosLosAvisos] = useState(false);
+  /** Lo recién resuelto, mientras se guarda. */
+  const [resueltosAhora, setResueltosAhora] = useState<AvisosResueltos | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const dialogo = useDialogo(p.id, escritoId);
@@ -204,8 +207,6 @@ export function Escrito({
   // Un fallo a favor que no se usó se nombra: lo suma o lo deja el abogado.
   const elegido = eleccionGuardada(e.indicaciones);
   if (!presentado && elegido.fallos && llevaExtension(e.tipo)) delTexto.push(...avisoDeFallosSinUsar(fallosSinUsar(fuentes.filter(fueLeida), elegido.reclamos?.van ?? null, e.fuentes_ids, actual, e.faltantes)));
-  // Lo que se contradice se ve siempre, sin tapar lo más grave que avisó la IA.
-  const avisosALaVista = delTexto.length + AVISOS_A_LA_VISTA;
   const revisar = [
     ...(incompleto ? [incompleto] : []),
     ...delTexto,
@@ -215,7 +216,10 @@ export function Escrito({
   ];
   // Lo corregido a mano y sin guardar, contra lo que estaba: avisa dónde quedó el dato viejo.
   const viejos = texto === null || presentado ? [] : loQueQuedoViejo(completar(redactado).texto, texto);
-  const cuantosAvisos = revisar.length + sinLeer.length + sinVerificar.length;
+  const conResueltos = { redactado_at: e.redactado_at, avisos_resueltos: resueltosAhora ?? e.avisos_resueltos };
+  const resueltos = resueltosDe(conResueltos);
+  const pendientes = repartirAvisos([...revisar, ...sinVerificar], resueltos);
+  const cuantosAvisos = pendientes.enElTexto.length + pendientes.paraConfirmar.length + sinLeer.length;
   const deUnaVez = completado.sinCargar;
   const porRenglon = ancha ? 80 : 34;
   const renglones = actual.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / porRenglon)), 0);
@@ -225,6 +229,20 @@ export function Escrito({
     await recargar();
     setTexto(null);
   }
+
+  const resolver = (aviso: string, resuelto: boolean) => {
+    const nuevos = conResuelto(conResueltos, aviso, resuelto);
+    setResueltosAhora(nuevos);
+    hacer(async () => {
+      try {
+        await guardarAvisosResueltos(escritoId, nuevos);
+      } catch (x) {
+        setResueltosAhora(null);
+        await recargar();
+        throw x;
+      }
+    });
+  };
 
   // --- Los datos que faltan ---
   const porCompletar = !presentado && faltan.length > 0;
@@ -616,18 +634,27 @@ export function Escrito({
             </Caja>
           ) : null}
           {sinRevisar ? <Aviso tono="primario" texto={sinRevisar} /> : null}
-          {!presentado && revisar.length > 0 ? (
-            <Caja titulo="Antes de firmar" detalle="Primero lo más grave. Lo controla la app. Que no avise algo no quiere decir que esté bien." tono="amarillo">
-              {(todosLosAvisos ? revisar : revisar.slice(0, avisosALaVista)).map((x) => (
-                <Parrafo key={x}>{x}</Parrafo>
-              ))}
+          {!presentado ? (
+            <AvisosDelEscrito
+              avisos={[...revisar, ...sinVerificar]}
+              resueltos={resueltos}
+              quedanMarcas={faltan.length > 0}
+              onResolver={e.avisos_resueltos ? resolver : undefined}
+              onCorregir={
+                modo === 'leer'
+                  ? () => {
+                      setModo('editar');
+                      // En el celular el texto está en la otra pestaña.
+                      if (!ancha) setCostado('completar');
+                    }
+                  : undefined
+              }>
               {contada ? (
                 <View style={{ flexDirection: 'row' }}>
                   <Boton titulo={`Poner ${contada.anios}`} variante="secundario" chico onPress={() => hacer(() => guardar(contada.texto), 'Corregido')} />
                 </View>
               ) : null}
-              {revisar.length > avisosALaVista ? <BotonSuave texto={todosLosAvisos ? 'Ver menos' : `Ver los ${revisar.length}`} onPress={() => setTodosLosAvisos(!todosLosAvisos)} /> : null}
-            </Caja>
+            </AvisosDelEscrito>
           ) : null}
           {!presentado && sinLeer.length > 0 ? (
             <Caja titulo={sinLeer.length === 1 ? 'Cita 1 fuente que la IA no leyó' : `Cita ${sinLeer.length} fuentes que la IA no leyó`} detalle="La app tiene solo el enlace, así que no sabe si dicen lo que se afirma. Leelas, o sacá las citas: el resto del texto queda igual." tono="amarillo">
@@ -639,13 +666,6 @@ export function Escrito({
               <View style={{ flexDirection: 'row' }}>
                 <Boton titulo={sinLeer.length === 1 ? 'Sacar esta cita' : 'Sacar estas citas'} variante="secundario" chico onPress={() => hacer(() => guardar(sinCitasDe(actual, sinLeer)), 'Citas quitadas')} />
               </View>
-            </Caja>
-          ) : null}
-          {!presentado && sinVerificar.length > 0 ? (
-            <Caja titulo="Citas para controlar" tono="amarillo">
-              {sinVerificar.map((x, i) => (
-                <Parrafo key={i}>{x}</Parrafo>
-              ))}
             </Caja>
           ) : null}
           {cargarUnaVez}

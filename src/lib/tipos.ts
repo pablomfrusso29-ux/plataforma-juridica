@@ -826,6 +826,8 @@ export type EscritoProblema = {
   created_at: string;
   /** Con qué argumentos se redactó. Null si se pidió sin ellos; falta si la base no tiene la migración. */
   argumentos?: ArgumentosDelEscrito | null;
+  /** Los avisos que el abogado dio por resueltos. Falta si la base no tiene la migración. */
+  avisos_resueltos?: { de?: string | null; textos?: string[] };
 } & Presentacion;
 
 /** Lo que se le pide al servidor: argumentos en orden y si se contesta la objeción de cada uno. */
