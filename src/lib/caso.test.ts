@@ -88,6 +88,11 @@ test('las preguntas numeradas en un solo renglón se separan', () => {
 });
 
 test('una aclaración no queda como pregunta suelta', () => {
+  const explicada = '¿Entraste el 5 de abril de 2018 o antes? Dijiste « casi diez años », y esa fecha da algo menos de nueve.';
+  assert.deepEqual(separarPreguntas(`${explicada}\n¿Firmaste algo?`), [explicada, '¿Firmaste algo?']);
+  assert.deepEqual(separarPreguntas('¿Firmó algo? Hay que pedir el legajo.'), ['¿Firmó algo?', 'Hay que pedir el legajo.']);
+  assert.deepEqual(separarPreguntas('¿Firmó algo? Confirmar la fecha.'), ['¿Firmó algo?', 'Confirmar la fecha.']);
+  assert.deepEqual(separarPreguntas('El recibo no dice la fecha. ¿Cuándo entró?'), ['El recibo no dice la fecha.', '¿Cuándo entró?']);
   assert.deepEqual(separarPreguntas('¿Cuánto le pasa por mes? Confirmalo con los comprobantes.'), ['¿Cuánto le pasa por mes? Confirmalo con los comprobantes.']);
   assert.deepEqual(separarPreguntas('Control: se entendió «Tomaría» al hablar del crédito. ¿Con qué banco es?'), ['Control: se entendió «Tomaría» al hablar del crédito. ¿Con qué banco es?']);
 });

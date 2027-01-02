@@ -259,7 +259,7 @@ export function conLiquidacion(d: DatosEscenarios, l: DatosLiquidacion | null, r
     ingreso_empresa: elegir(d.ingreso_empresa, l.ingreso),
     sueldo_empresa: elegir(d.sueldo_empresa, l.registrado),
     sueldo_demanda: d.sueldo_demanda || (l.sin_registrar > 0 ? l.registrado + l.sin_registrar : 0),
-    pagado: elegir(d.pagado, l.pagado),
+    pagado: elegir(d.pagado, l.pagado ?? 0),
     promedio_convenio: elegir(d.promedio_convenio, l.promedio_convenio),
     preaviso: revisada ? l.preaviso : d.preaviso || l.preaviso,
   };
