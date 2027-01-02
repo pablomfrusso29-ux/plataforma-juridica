@@ -30,6 +30,7 @@ import {
   type FuenteDelRecurso,
   type TipoRecurso,
 } from '../_shared/recursos.ts';
+import { bloqueDeFeriados } from '../_shared/feriados.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
 import { notaDeVigencia } from '../_shared/vigencia.ts';
 
@@ -214,7 +215,7 @@ Deno.serve(async (req) => {
                 hoy: new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }),
                 fuentes,
               },
-              bloqueDeJurisdiccion(jurisdiccion),
+              `${bloqueDeJurisdiccion(jurisdiccion)}\n\n${bloqueDeFeriados(jurisdiccion, new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10))}`,
             ),
           },
         ],

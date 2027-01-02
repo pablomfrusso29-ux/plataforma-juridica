@@ -9,9 +9,8 @@
  * Mantenimiento anual: feria de invierno (`INVIERNO`) y asuetos de fin de año.
  */
 
-import type { DiaEspecial, Feria, Fuente } from './calendario';
-import { domingoDePascua, fecha, sumar } from './fechas';
-import type { JurisdiccionConPlazos } from './jurisdicciones';
+import type { DiaEspecial, Feria, Fuente, JurisdiccionConPlazos } from './calendario.ts';
+import { domingoDePascua, fecha, sumar } from './calendario-fechas.ts';
 
 type Otra = Exclude<JurisdiccionConPlazos, 'tdf'>;
 

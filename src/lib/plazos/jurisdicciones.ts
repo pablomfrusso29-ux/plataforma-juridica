@@ -1,8 +1,8 @@
 // Jurisdicciones con plazos cargados. Los códigos son los de `expedientes.jurisdiccion`.
 
-import type { Jurisdiccion } from '../portales/portales';
+import type { JurisdiccionConPlazos } from './calendario';
 
-export type JurisdiccionConPlazos = Exclude<Jurisdiccion, 'otra'>;
+export type { JurisdiccionConPlazos };
 
 /** Quién puede declarar inhábil un día para los plazos judiciales. */
 export const AUTORIDAD_JUDICIAL: Record<JurisdiccionConPlazos, string> = {

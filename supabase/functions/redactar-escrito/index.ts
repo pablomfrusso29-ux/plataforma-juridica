@@ -49,6 +49,7 @@ import { documentosParaRedactar } from '../_shared/lectura.ts';
 import { fueLeida } from '../_shared/fuente-leida.ts';
 import { armarPedido, esperaDeLaTanda, leerTanda, type Parte, type Tanda } from '../_shared/tanda.ts';
 import { entradaConCache } from '../_shared/uso-con-cache.ts';
+import { bloqueDeFeriados } from '../_shared/feriados.ts';
 import { bloqueDeVencimientos } from '../_shared/vencimientos.ts';
 
 const MODELO_DATOS = 'claude-haiku-5-5';
@@ -806,6 +807,7 @@ async function redactar(admin: SupabaseClient, claude: Anthropic, escritoId: str
       comun(fondoParaLaIA(plazo?.de_fondo)),
       comun(consulta?.fecha && `Fecha de la consulta: ${consulta.fecha}`),
       comun(`Fecha de hoy: ${String(e.created_at).slice(0, 10)}`),
+      comun(bloqueDeFeriados(jurisdiccion, String(e.created_at).slice(0, 10))),
       comun(bloqueDeVencimientos(vencimientos)),
       comun(bloqueDeJurisdiccion(jurisdiccion)),
       comun(bloqueDeJuzgado(jurisdiccion, e.tipo, `${p.materia ?? ''} ${p.titulo}`)),

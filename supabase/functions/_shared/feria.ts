@@ -1,7 +1,7 @@
 // La feria judicial al presentar una demanda con algo urgente. En enero hay feria
 // en todo el país; la de invierno y los últimos días de diciembre cambian cada
 // año y en cada provincia, así que ahí el pedido va por si coincide. Las fechas
-// exactas las tiene el calendario de la app (src/lib/plazos/calendario.ts).
+// exactas las tiene el calendario de la app (calendario.ts).
 
 /** Ley 147 de Tierra del Fuego, art. 165: habilitación de días y horas para lo urgente. */
 export const ARTICULO_DE_HABILITACION = 'ley-tdf-147-165';

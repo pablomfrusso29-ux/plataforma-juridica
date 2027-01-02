@@ -17,6 +17,7 @@ import { fuentesDe, loLeido, marcasDe, usarHerramienta, type Citable } from '../
 import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
 import { numerar } from '../_shared/dialogo.ts';
 import { fueLeida } from '../_shared/fuente-leida.ts';
+import { bloqueDeFeriados } from '../_shared/feriados.ts';
 import { bloqueDeJurisdiccion } from '../_shared/jurisdiccion.ts';
 import { documentosParaRedactar } from '../_shared/lectura.ts';
 import {
@@ -233,9 +234,10 @@ async function leer(admin: SupabaseClient, claude: Anthropic, id: string, userId
     const plazo = [p.plazo_sugerido?.motivo, fondoParaLaIA(p.plazo_sugerido?.de_fondo)].filter(Boolean).join('\n');
     const relato = p.consultas?.relato?.trim();
 
+    const hoy = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);
     const contexto = [
       `Escrito: ${e.titulo}. Lo presenta ${e.lado === 'administracion' ? 'la administración (el organismo público)' : `el particular (${p.consultas?.clientes?.tipo === 'empresa' ? 'una empresa' : 'una persona'})`}.`,
-      `Fecha de hoy: ${new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10)}`,
+      `Fecha de hoy: ${hoy}`,
       `<escrito>\n${numerar(e.texto)}\n</escrito>`,
       `<caso>\n${[
         `Problema: ${p.titulo}`,
@@ -244,6 +246,7 @@ async function leer(admin: SupabaseClient, claude: Anthropic, id: string, userId
         p.hechos && `Hechos: ${p.hechos}`,
         p.pretension && `Lo que pide el cliente: ${p.pretension}`,
         bloqueDeJurisdiccion(jurisdiccion),
+        bloqueDeFeriados(jurisdiccion, hoy),
         bloqueDeRespuestas(respuestas),
         bloqueDeRevision(await revisionDelProblema(admin, fila.problema_id, respuestas)),
         bloqueDeDecisiones(p.estrategia, p.decisiones),

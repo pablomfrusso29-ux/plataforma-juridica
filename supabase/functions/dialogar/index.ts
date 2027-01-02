@@ -23,6 +23,7 @@ import { conReglasDelAjuste } from '../_shared/ajuste.ts';
 import { analisisNumerado, cambiarAnalisis, soloLosPosibles, textoDelAnalisis, type PartesDelAnalisis } from '../_shared/analisis-en-renglones.ts';
 import { fuentesDe, HERRAMIENTAS, loLeido, marcasDe, ponerCitas, usarHerramienta } from '../_shared/biblioteca-en-la-charla.ts';
 import { bloqueDeDecisiones } from '../_shared/decisiones.ts';
+import { bloqueDeFeriados } from '../_shared/feriados.ts';
 import { numerar, numerarSegun, prepararCambios, puntoDe, type Cambio, type Numerado } from '../_shared/dialogo.ts';
 import {
   bloqueConTexto,
@@ -197,12 +198,14 @@ const CAMPOS_DEL_PROBLEMA = 'titulo, hechos, pretension, materia, contraparte, e
 async function leerCaso(admin: SupabaseClient, problemaId: string) {
   const { data: p, error } = await admin.from('problemas').select(CAMPOS_DEL_PROBLEMA).eq('id', problemaId).single();
   if (error || !p) throw error ?? new Error('problema');
-  const [{ data: docs, error: errorD }, { data: fuentes, error: errorF }, todas] = await Promise.all([
+  const [{ data: docs, error: errorD }, { data: fuentes, error: errorF }, todas, jurisdiccion] = await Promise.all([
     admin.from('consulta_documentos').select('nombre, texto, estado, error, paginas_total, sin_leer').eq('consulta_id', p.consulta_id).order('created_at'),
     admin.from('problema_fuentes').select('id, clase, cita, titulo, pagina, pasaje, regla, texto, decision, fuente_tipo, fuente_id').eq('problema_id', problemaId).order('orden'),
     leerRespuestas(admin, problemaId),
+    jurisdiccionDe(admin, problemaId),
   ]);
   if (errorD ?? errorF) throw errorD ?? errorF;
+  const hoy = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);
   const consulta = p.consultas as unknown as { relato: string | null; clientes: { tipo: string } | null } | null;
   const relato = consulta?.relato?.trim();
   const decisiones = p.decisiones as Record<string, string> | null;
@@ -216,6 +219,8 @@ async function leerCaso(admin: SupabaseClient, problemaId: string) {
       p.contraparte && `Contraparte: ${p.contraparte}`,
       p.hechos && `Hechos: ${p.hechos}`,
       p.pretension && `Lo que pide el cliente: ${p.pretension}`,
+      `Fecha de hoy: ${hoy}`,
+      bloqueDeFeriados(jurisdiccion, hoy),
       bloqueDeRespuestas(respuestas),
       bloqueDeRevision(await revisionDelProblema(admin, problemaId, respuestas)),
       relato && `<relato>\n${recortar(relato, LARGO_RELATO)}\n</relato>`,
